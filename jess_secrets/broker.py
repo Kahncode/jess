@@ -23,7 +23,7 @@ from starlette.concurrency import run_in_threadpool
 from jess_secrets.effects import AllowedEffects
 from jess_secrets.errors import NoAnswerError, NotSentError, RefusedAddressError, RefusedHeaderError
 from jess_secrets.google import allowlist, mail, maps
-from jess_secrets.google.access import AccessTokens
+from jess_secrets.google.access import AccessTokens, SignIn
 from jess_secrets.google.jess_calendar import JessCalendars
 from jess_secrets.google.writes import Ask, WriteRules, write_of
 from jess_secrets.runs import RevokedRuns
@@ -33,6 +33,7 @@ from shared.calendar_contract import UseCalendar
 from shared.core.logging import get_logger
 from shared.effect_contract import Grant, TrustRules
 from shared.forward_contract import ForwardRequest, ForwardResponse, RevokeRun
+from shared.sign_in_contract import Permission
 from shared.stream_contract import StreamHead
 
 MAX_RESPONSE_BYTES = 10 * 1024 * 1024
@@ -141,8 +142,9 @@ class Broker:
 
     async def _mail(self, request: ForwardRequest, url: httpx2.URL, host: str, sign_in: str) -> ForwardResponse:
         try:
-            asked = mail.mail_request(request.method, url, request.headers, request.body)
+            asked = mail.mail_request(request.method, url, request.headers, request.body, request.effect)
             _check_header(request)
+            _check_granted(asked.needs, sign_in)
             stopped = await mail.stops(asked, self._reader(request))
         except RefusedAddressError:
             raise _refused(request, host) from None
@@ -222,6 +224,11 @@ def _refused(request: ForwardRequest, host: str) -> RefusedAddressError:
 def _check_header(request: ForwardRequest) -> None:
     if (request.secret_header.lower(), request.secret_prefix) != ("authorization", "Bearer "):
         raise RefusedHeaderError
+
+
+def _check_granted(needs: Permission | None, sign_in: str) -> None:
+    if needs is not None and needs not in SignIn.of(sign_in).granted:
+        raise RefusedAddressError
 
 
 def address_of(text: str) -> tuple[httpx2.URL, str]:

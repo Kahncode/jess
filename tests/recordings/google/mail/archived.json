@@ -1,0 +1,21 @@
+{
+  "about": "Emails archived, all at once",
+  "request": {
+    "method": "POST",
+    "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/batchModify",
+    "body": {
+      "ids": [
+        "18f1"
+      ],
+      "addLabelIds": [],
+      "removeLabelIds": [
+        "INBOX"
+      ]
+    }
+  },
+  "response": {
+    "status": 204,
+    "headers": {},
+    "body": null
+  }
+}

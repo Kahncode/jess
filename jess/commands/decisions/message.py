@@ -1,0 +1,31 @@
+"""The messages a card shows beside it: the one it is about, and yours that it comes from."""
+
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import BaseModel
+
+
+class AskedIn(BaseModel, frozen=True):
+    """What you wrote that an approval comes from, and in which chat."""
+
+    chat_id: UUID
+    title: str
+    text: str
+    at: datetime
+
+
+class MessageShown(BaseModel, frozen=True):
+    """The message a card is about, whole, as plain text: what a yes sends, or the draft as it is in the mailbox."""
+
+    # The draft of Jess's it is, which "Change it" names (`POST /api/mail/drafts/{draft_id}/change`)
+    draft_id: UUID | None = None
+    to: list[str] = []
+    cc: list[str] = []
+    bcc: list[str] = []
+    subject: str | None = None
+    text: str
+    # Their names
+    files: list[str] = []
+    # Where it opens: the thread in the mailbox, or the app that sends it with the text filled in
+    link: str | None = None

@@ -135,11 +135,11 @@ What's acceptable during time off differs for every person and every trip (a ski
 - **Only five kinds can push** [features §22]: a decision whose deadline would pass before your next check-in; a failure of something you depend on; something you asked to be told about, at a time or on a condition (§3.3); your check-in times; a working session with Jess starting. Everything else goes to the inbox only. The kinds are an enum in code; no model can create a new kind.
 - **Gate in code**, applied to every candidate notification:
   1. **Time off** (§3.11): only what the period's rules let through.
-  2. **Quiet hours** (outside your personal and work windows, in your current zone, §3.10): held until they end, except explicit reminders and check-ins (D152).
+  2. **Quiet hours** (outside your personal and work windows, in your current zone, §3.10): held until they end, except explicit reminders and check-ins (D162).
   3. **Daily limit**, none unless you set one (D157): explicit reminders and check-ins don't count. Over it, items go to the inbox and the next check-in, and the last push of the day says how many wait and the earliest decide-by.
   4. **Decision deadlines:** pushed only if the next check-in comes after the decide-by; Jess picks a time outside quiet hours before the deadline.
   5. **Grouping:** notifications due within a few minutes of each other become one.
-  6. **Already raised:** a matter whose card is open or dismissed isn't raised again unless its material state changed (`decisions`, §2.4, D151); failures follow the one-alert-per-incident rule (§3.1).
+  6. **Already raised:** a matter whose card is open or dismissed isn't raised again unless its material state changed (`decisions`, §2.4, D161); failures follow the one-alert-per-incident rule (§3.1).
 - **Delivery:**
   - **Web Push (VAPID)** to every registered device, its text encrypted for that device (D155). The VAPID key is a credential: `secrets` holds it and sends. An address to push to is accepted only when its host is a known browser push service's, so none can point into the network; iOS only once the app is added to the home screen. A notification's title is the assistant's name, from `assistant_name` (§1.19).
   - If the app is open and focused on a device, that device shows the notice in the app instead, and other devices aren't pushed.

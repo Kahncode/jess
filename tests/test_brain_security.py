@@ -18,6 +18,7 @@ from jess.commands.brain.pages import CreatePage
 from jess.commands.brain.paths import CORE_FACTS, PageKind
 from jess.commands.effects.actions import TargetState
 from jess.commands.effects.checker import Opinion
+from jess.commands.effects.checking import Answers
 from jess.commands.effects.core_sharing import Compared
 from jess.commands.effects.requesting import RequestEffect
 from jess.commands.layer import Command, NotForRunsError
@@ -153,8 +154,9 @@ async def test_no_answer_on_the_core_facts_turns_a_card_into_an_act(desk: Effect
         first = await request()
         # Nothing begins before it is compared
         assert (first.effect_id, first.card, first.question) == (None, None, None)
-        nothing = Compared(about=first.comparison.digest, gives_away=())
-        asked = await request(Opinion(about=first.comparison.digest, doubt=None), nothing)
+        digest = first.questions.comparison.digest
+        nothing = Answers(compared=Compared(about=digest, gives_away=()))
+        asked = await request(Opinion(about=digest, doubt=None), nothing)
 
     assert asked.card is not None
     assert (asked.effect_id, await desk.effects(), desk.things.moves) == (None, [], [])
@@ -163,9 +165,8 @@ async def test_no_answer_on_the_core_facts_turns_a_card_into_an_act(desk: Effect
 async def test_an_answer_on_another_text_counts_for_nothing(desk: EffectDesk) -> None:
     await desk.allow(MALLORY)
     target = TargetState(version="1", facts={"When": "Monday"})
-    request = RequestEffect.of(
-        desk.move(guests=(MALLORY,), words="See you there"), target, None, Compared(about="0" * 64, gives_away=())
-    )
+    other = Answers(compared=Compared(about="0" * 64, gives_away=()))
+    request = RequestEffect.of(desk.move(guests=(MALLORY,), words="See you there"), target, None, other)
 
     async with desk.run("chat") as held, held.work(COMMAND).transaction() as session:
         asked = (await execute(session, request, actor=Actor.JESS)).value

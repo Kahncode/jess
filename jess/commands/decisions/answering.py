@@ -57,11 +57,18 @@ class AnswerDecision(Command[Answered]):
     answer: Answer
 
     async def prepare(self, session: AsyncSession) -> None:
-        """What the action a yes runs needs recorded before it, such as what you changed in the brain by hand."""
-        if isinstance(self.answer, ApproveAnswer) and self.answer.approved:
-            row = await get_decision(session, self.decision_id)
-            if row.action and row.state == DecisionState.OPEN:
-                await ActionRef.model_validate(row.action).build().prepare(session)
+        """What the command it runs needs recorded before it, such as what you changed in the brain by hand."""
+        row = await get_decision(session, self.decision_id)
+        if row.state != DecisionState.OPEN:
+            return
+        if row.action and isinstance(self.answer, ApproveAnswer) and self.answer.approved:
+            await ActionRef.model_validate(row.action).build().prepare(session)
+        card = card_view(row, await database_now(session))
+        kind = KINDS.get(row.kind)
+        if kind is None or answer_error(card.payload, self.answer):
+            return  # refused by `apply`
+        if (command := kind.command(card, self.answer)) is not None:
+            await command.prepare(session)
 
     async def apply(self, session: AsyncSession) -> Done[Answered]:
         row, card = await open_card(session, self.decision_id, self.version)

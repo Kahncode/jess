@@ -42,7 +42,18 @@ class EventChanges(_Spec):
     event_id: UUID
 
 
-type ConditionSpec = Annotated[ItemStatusIs | TimePasses | EventEnds | EventChanges, Field(discriminator="kind")]
+class ReplyArrives(_Spec):
+    """When someone else writes in a thread of emails. An automatic answer isn't one: its return date moves the deadline."""
+
+    kind: Literal["mail.replied"] = "mail.replied"
+    connection_id: UUID
+    # The provider's id
+    thread_id: Annotated[str, Field(min_length=1, max_length=255)]
+
+
+type ConditionSpec = Annotated[
+    ItemStatusIs | TimePasses | EventEnds | EventChanges | ReplyArrives, Field(discriminator="kind")
+]
 
 
 class OnCondition(_Spec):

@@ -82,13 +82,21 @@ class ChatDesk:
     @asynccontextmanager
     async def follow(self, run_id: str, after: int = 0) -> AsyncIterator[AsyncIterator[dict[str, Any]]]:
         """The run's events as a client gets them."""
-        url, database = libpq_url(self.settings.database.app_url()), self.models.database
-        async with listening(url, CHANNEL) as wait:
-            chunks = follow_run(
-                database, wait, user_id=self.models.user, token=self.token, run_id=UUID(run_id), after=after
-            )
-            yield _events(chunks)
-            await chunks.aclose()  # pyright: ignore[reportAttributeAccessIssue]
+        async with following(
+            self.settings, self.models.database, run_id, user=self.models.user, token=self.token, after=after
+        ) as events:
+            yield events
+
+
+@asynccontextmanager
+async def following(  # noqa: PLR0913 - what a stream needs
+    settings: JessSettings, database: Database, run_id: str, *, user: UUID, token: str, after: int = 0
+) -> AsyncIterator[AsyncIterator[dict[str, Any]]]:
+    """The run's events as a client gets them, on any desk."""
+    async with listening(libpq_url(settings.database.app_url()), CHANNEL) as wait:
+        chunks = follow_run(database, wait, user_id=user, token=token, run_id=UUID(run_id), after=after)
+        yield _events(chunks)
+        await chunks.aclose()  # pyright: ignore[reportAttributeAccessIssue]
 
 
 async def _events(chunks: AsyncIterator[str]) -> AsyncIterator[dict[str, Any]]:

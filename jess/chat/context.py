@@ -1,13 +1,13 @@
 """
 What a chat's model reads (tech §4.5), in one order, so that the provider's cache holds.
 
-1. The stable part: the prompt, how to work with you, yours then that of the space of the chat's item, your soul file,
-   the core facts, then the tools. Kept with the chat until it is compacted, so it is byte for byte the same in every
+1. The stable part: the prompt, an interview's its own, how to work with you, yours then that of the space of the
+   chat's item, your soul file, the core facts, then the tools. Kept with the chat until it is compacted, so it is byte for byte the same in every
    turn: what you save meanwhile is read from then on.
 2. The boundary of the cache (`jess.agents.loop`).
-3. What was said, then what is true now: the time, the chat's items, your scheduling rules, the guide you are on, and the core
-   facts once they aren't those of the stable part. Each is given again only once it changed, so nothing said before is
-   rewritten.
+3. What was said, then what is true now: the time, the chat's items, your scheduling rules, how the interview about your
+   writing goes, the guide you are on, and the core facts once they aren't those of the stable part. Each is given
+   again only once it changed, so nothing said before is rewritten.
 """
 
 import json
@@ -28,6 +28,7 @@ from jess.agents.prompts import prompt
 from jess.ai.failures import RequestRefusedError
 from jess.assistant import assistant_name
 from jess.chat.pictures import with_pictures
+from jess.chat.rituals import ritual_part
 from jess.chat.store import linked_items, touch
 from jess.commands.agreement.soul import read_soul
 from jess.commands.agreement.texts import how_to_work
@@ -36,6 +37,7 @@ from jess.commands.decisions.views import item_space
 from jess.commands.items.read import read_item
 from jess.commands.scheduling.rules import list_rules
 from jess.commands.settings import read_settings
+from jess.commands.writing.interviews import interview_of, interview_so_far
 from jess.db.chat_models import Chat, Message
 from jess.jobs import Work
 from jess.outside.gate import Gate
@@ -49,7 +51,10 @@ _MOST_ITEMS, _ITEM_LENGTH = 5, 12_000
 async def stable_part(session: AsyncSession, chat: Chat, data: Path | None, core_facts: str | None) -> str:
     if chat.stable is not None:
         return chat.stable
-    stable = prompt("chat", await assistant_name(session, data))
+    name = await assistant_name(session, data)
+    stable = prompt("interview" if await interview_of(session, chat.id) else "chat", name)
+    if part := await ritual_part(session, chat.id, name):
+        stable += f"\n\n{part}"
     items = await linked_items(session, chat.id)
     if working := await how_to_work(session, await item_space(session, items[0] if items else None)):
         stable += f"\n\n{working}"
@@ -111,6 +116,8 @@ async def true_now(
     zone = ZoneInfo((await read_settings(session)).home_time_zone or "UTC")
     given = [now.astimezone(zone).strftime(f"It is %A %Y-%m-%d %H:%M, {zone.key}.")]
     blocks = [items, _block("scheduling rules", _json(await list_rules(session)))]
+    if (interview := await interview_of(session, chat.id)) is not None:
+        blocks.append(_block("interview", json.dumps(await interview_so_far(session, interview), ensure_ascii=False)))
     if chat.guide is not None:
         blocks.append(_block("setup guide", json.dumps(chat.guide, ensure_ascii=False)))
     return given + [each for each in blocks if not alike(_last_like(history, each) or "", each)]

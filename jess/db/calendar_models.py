@@ -23,6 +23,7 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
 )
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
 from jess.db.base import Base, created_at_column, user_id_column
@@ -87,6 +88,8 @@ class CalendarEventRow(Base):
     link: Mapped[str | None] = mapped_column(Text)
     # The address of who wrote it, None when unknown
     author: Mapped[str | None] = mapped_column(Text)
+    # The addresses of its other guests who didn't decline
+    guests: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
     # Its title, description and place may be someone else's words (tech §1.3)
     untrusted: Mapped[bool] = mapped_column(Boolean, server_default="true")
     created_at: Mapped[datetime] = created_at_column()

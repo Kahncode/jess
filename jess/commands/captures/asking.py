@@ -6,6 +6,7 @@ Later leaves a card in the Inbox. However long it stays there, its item is a can
 
 from collections.abc import Collection
 from datetime import datetime, time, timedelta
+from hashlib import sha256
 from typing import Any, Self, override
 from uuid import UUID, uuid7
 
@@ -15,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.calendars.days import zone_or_utc
 from jess.commands.captures.placing import Placed, Placing
 from jess.commands.captures.reading import Reading
-from jess.commands.captures.views import CaptureState, Outcome, get_capture, undone
+from jess.commands.captures.views import CaptureState, Outcome, Source, get_capture, undone
 from jess.commands.decisions.beside import CaptureBeside
 from jess.commands.decisions.effects import close
 from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
@@ -35,6 +36,7 @@ from jess.db.capture_models import Capture, CaptureThing
 from jess.db.models import Decision, Item
 
 QUESTION, PROPOSALS = "captures.question", "captures.proposals"
+_WHERE: dict[str, str] = {Source.MAIL: "this email"}
 _THING, _CAPTURE = "capture_thing:", "capture:"
 # A question is wanted within two days, and before the day its task is due
 _WITHIN = timedelta(days=2)
@@ -131,18 +133,20 @@ async def _decide_by(session: AsyncSession, reading: Reading) -> datetime:
 
 async def ask_to_add(session: AsyncSession, capture: Capture) -> None:
     """The one card for what is proposed and not answered yet; none once nothing is."""
-    count = len(await things_of(session, capture.id, Outcome.PROPOSED))
+    proposed = await things_of(session, capture.id, Outcome.PROPOSED)
+    count = len(proposed)
     if not count:
         await _close(session, Decision.matter_key == f"{_CAPTURE}{capture.id}")
         return
-    where = "this picture" if capture.media_type else "what you shared"
+    where = "this picture" if capture.media_type else _WHERE.get(capture.source, "what you shared")
     title = f"Add what I found in {where}?" if count == 1 else f"Add the {count} things I found in {where}?"
     payload = ConfirmPayload(title=title, yes_label="Add it" if count == 1 else "Add them all", no_label="Leave out")
     decide_by = await database_now(session) + _WITHIN
     card = RaiseDecision(
         kind=PROPOSALS,
         matter_key=f"{_CAPTURE}{capture.id}",
-        material=str(count),
+        # One more email of the thread may add as many as you answered
+        material=sha256("".join(str(each.id) for each in proposed).encode()).hexdigest(),
         payload=payload,
         decide_by=decide_by,
     )

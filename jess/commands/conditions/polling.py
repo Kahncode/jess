@@ -7,17 +7,18 @@ once: when its check says so, or once its deadline has come, whichever comes fir
 have no late limit, §3.4). Firing is a command (`conditions.fire`), whose change set is in Activity; its wake goes.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Literal, Self
 from uuid import UUID
 
+from pydantic import AwareDatetime
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.conditions.pausing import ConditionNotFoundError, held
 from jess.commands.conditions.registry import next_check, run_check
-from jess.commands.conditions.words import came_true
+from jess.commands.conditions.words import came_true, moment
 from jess.commands.layer import Actor, Command, Done, execute
 from jess.commands.series import clock
 from jess.db.reminder_models import Condition, ConditionState, Reminder
@@ -70,6 +71,29 @@ class FireCondition(Command[None]):
         return cls(condition_id=reminder.condition.id, by="check")
 
 
+class MoveDeadline(Command[None]):
+    """Whoever is waited for says they are away: it waits until they are back."""
+
+    command = "conditions.move_deadline"
+    condition_id: UUID
+    to: AwareDatetime
+
+    async def apply(self, session: AsyncSession) -> Done[None]:
+        condition = await _locked(session, self.condition_id)
+        if condition is None:
+            raise ConditionNotFoundError
+        if condition.fired_at is not None:
+            return Done("It came true already", None)
+        await session.execute(update(Condition).where(Condition.id == condition.id).values(deadline=self.to))
+        said = f"They are away, so I wait until {await moment(session, self.to)}"
+        return Done(said, None, space_id=await _space(session, condition.id))
+
+    @classmethod
+    async def example(cls, session: AsyncSession) -> Self:
+        fired = await FireCondition.example(session)
+        return cls(condition_id=fired.condition_id, to=clock.now().replace(microsecond=0) + timedelta(days=30))
+
+
 async def claim_conditions(session: AsyncSession, now: datetime, limit: int) -> int:
     """
     Claim the conditions due a check: each queues its check, and its wake moves to the next. Return how many.
@@ -110,6 +134,9 @@ async def _check(session: AsyncSession, condition: Condition, now: datetime) -> 
             set_={"state": excluded.state, "checked_at": excluded.checked_at},
         )
     )
+    if checked.deadline is not None and not checked.fire and checked.deadline != condition.deadline:
+        await execute(session, MoveDeadline(condition_id=condition.id, to=checked.deadline), actor=Actor.SYSTEM)
+        await session.refresh(condition)
     return checked.fire
 
 

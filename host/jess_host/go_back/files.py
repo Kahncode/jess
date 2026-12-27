@@ -8,6 +8,7 @@ image. No secret is ever an argument: what is one goes through the standard inpu
 
 import json
 import os
+import re
 import shutil
 import subprocess
 from collections.abc import Sequence
@@ -29,6 +30,7 @@ _FULL_BACKUPS = Path("backups") / "db" / "basebackups_005"
 _CHANGES = Path("backups") / "db" / "wal_005"
 _SENTINEL = "_backup_stop_sentinel.json"
 _OLDER = "/srv/jess/older"
+_SOURCE = re.compile(r"[0-9a-f]{64}")
 
 
 class SystemBackups:
@@ -64,7 +66,9 @@ class SystemBackups:
     def fetch_older(self, at: str, to: Path) -> str:
         self.remove(to)
         _folder(to, self._jess)
-        answer = self.one_shot("secrets-fetch", volumes=[f"{to}:/fetched"], given=json.dumps({"until": at}))
+        asked = {"until": at, "sources_here": sources_here(self._root)}
+        answer = self.one_shot("secrets-fetch", volumes=[f"{to}:/fetched"], given=json.dumps(asked))
+        keep_sources(to, self._root)
         give_to_postgres(to)
         try:
             return str(json.loads(answer.strip().splitlines()[-1])["backup"])
@@ -179,6 +183,34 @@ class SystemBackups:
 def _folder(path: Path, owner: tuple[int, int]) -> None:
     path.mkdir(mode=0o700, parents=True)
     os.chown(path, *owner)
+
+
+def sources_here(root: Path) -> list[str]:
+    """The files you added whose copy is on this server, by their hash."""
+    try:
+        return sorted(path.name for path in (root / layout.SOURCE_BACKUPS).iterdir() if _SOURCE.fullmatch(path.name))
+    except OSError as error:
+        msg = f"The copies of your files can't be listed: {error.strerror}"
+        raise UpdateError(msg) from error
+
+
+def keep_sources(fetched: Path, root: Path) -> None:
+    """
+    Files you added, fetched by the `jess` user, among the local copies: Jess's worker puts back those it misses.
+
+    Named by their content, so one that is there already is the same.
+    """
+    folder = fetched / "sources"
+    if not folder.exists():
+        return
+    try:
+        for path in folder.iterdir():
+            path.chmod(0o640)
+            path.replace(root / layout.SOURCE_BACKUPS / path.name)
+        folder.rmdir()
+    except OSError as error:
+        msg = f"The files you added can't be put in place: {error.strerror}"
+        raise UpdateError(msg) from error
 
 
 def give_to_postgres(folder: Path, group: int = layout.POSTGRES_ID) -> None:

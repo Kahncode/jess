@@ -44,8 +44,13 @@ RUN_COMMANDS = frozenset(
         "brain.remember",
         "brain.correct",
         "brain.forget",
+        # What comes out of a part of a ritual, on the page you gave it: the marked parts of one that has any
+        "rituals.keep",
         # Who it is with. When a person can be reached, and what is known of them, is yours to say
         "items.set_people",
+        "people.start_page",
+        # How often to be in touch with someone, when you say so in a chat or a part of a ritual
+        "people.keep_in_touch",
         "labels.create",
         "labels.rename",
         "labels.add_to_item",
@@ -73,15 +78,23 @@ class GivenTo(StrEnum):
     CHAT = "chat"
     ROUTINE = "routine"
     BACKGROUND = "background"
+    # A part of your own in a ritual, by itself or as a chat
+    RITUAL = "ritual"
+    # The chat of the interview about how you write: only the tools that name it
+    INTERVIEW = "interview"
     # A run another run started
     SUB_RUN = "sub_run"
 
 
-EVERY_RUN = frozenset(GivenTo)
+IN_INTERVIEWS = frozenset({GivenTo.INTERVIEW})
+EVERY_RUN = frozenset(GivenTo) - IN_INTERVIEWS
 # A sub-run never asks you anything: only the run that started it does (tech §1.4)
 NOT_SUB_RUNS = EVERY_RUN - {GivenTo.SUB_RUN}
 # Only you start a replan or move a block, by saying so
 CHAT_ONLY = frozenset({GivenTo.CHAT})
+# A part of a ritual has the tools of a chat, as its words are yours (tech §3.13). Not those that change a ritual
+IN_RITUALS = frozenset({GivenTo.RITUAL})
+CHATS = CHAT_ONLY | IN_RITUALS
 
 
 @dataclass(frozen=True)

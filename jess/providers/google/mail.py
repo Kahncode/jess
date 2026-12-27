@@ -6,7 +6,7 @@ its labels alone, and nothing more of one that is there.
 """
 
 import asyncio
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Mapping, Sequence
 from datetime import datetime
 from http import HTTPStatus
 from typing import override
@@ -32,7 +32,7 @@ from jess.providers.mail import (
 from jess.providers.problems import Api, UnreachableError
 from jess.providers.writing import WriteRefusedError
 from shared.core.logging import get_logger
-from shared.mail_contract import LABEL_NAMES, MailLabel
+from shared.mail_contract import LABEL_NAMES, OWN_LABEL, MailChange, MailLabel
 from shared.sign_in_contract import Permission
 
 _ME = "https://gmail.googleapis.com/gmail/v1/users/me"
@@ -41,6 +41,8 @@ _NO_EMAIL = frozenset({DRAFT, "CHAT"})
 _PAGE = "500"
 _MAX_PAGES = 200
 _AT_ONCE = 8
+# How many emails of an address tell whether it is a machine's
+_LATELY = 3
 # Without `snippet`, which holds the beginning of the text
 _HEADERS = {"format": "metadata", "fields": "id,threadId,labelIds,internalDate,payload(headers)"}
 _WHOLE = {"format": "full", "fields": "id,threadId,labelIds,internalDate,payload"}
@@ -132,6 +134,33 @@ class GoogleMail(Drafts, MailProvider):
         return tuple(EmailRef(each.id, each.thread_id) for each in reversed(found))
 
     @override
+    async def list_sent(self, before: datetime, since: datetime | None, at_most: int) -> tuple[EmailRef, ...]:
+        after = "" if since is None else f" after:{int(since.timestamp())}"
+        asked = {"q": f"in:sent -in:drafts -in:chats before:{int(before.timestamp())}{after}"}
+        asked |= {"maxResults": str(at_most), "fields": "nextPageToken,messages(id,threadId)"}
+        found: list[EmailRef] = []
+        async for page in self._pages("messages", asked, _List):
+            found += [EmailRef(each.id, each.thread_id) for each in page.messages]
+            if len(found) >= at_most:
+                break
+        return tuple(found[:at_most])
+
+    @override
+    async def labelled(self, label: MailLabel) -> tuple[EmailRef, ...]:
+        if (label_id := self._labels.get(label)) is None:
+            return ()
+        asked = {"labelIds": label_id, "maxResults": _PAGE, "fields": "nextPageToken,messages(id,threadId)"}
+        pages = self._pages("messages", asked, _List)
+        return tuple(EmailRef(each.id, each.thread_id) for each in [e async for page in pages for e in page.messages])
+
+    @override
+    async def is_automatic(self, address: str) -> bool:
+        if await self.search(f"list:{address}", 1):
+            return True
+        lately = await self.search(f"from:{address}", _LATELY)
+        return bool(lately) and all(each.automatic for each in lately)
+
+    @override
     async def search(self, text: str, at_most: int) -> tuple[Headers, ...]:
         # What you wrote may ask for Spam or the trash: each one found is still checked
         asked = {"q": f"{text} -in:drafts -in:chats", "maxResults": str(at_most), "fields": "messages(id,threadId)"}
@@ -183,8 +212,7 @@ class GoogleMail(Drafts, MailProvider):
 
     @override
     async def ready_labels(self, known: Mapping[MailLabel, str]) -> dict[MailLabel, str]:
-        listed = await self._link.get(f"{_ME}/labels", {"fields": "labels(id,name)"})
-        there = self._got(listed, _Labels, Permission.MAIL_LABELS).labels
+        there = await self._all_labels(Permission.MAIL_LABELS)
         ids, names = {each.id for each in there}, {each.name.casefold(): each.id for each in there}
         ready: dict[MailLabel, str] = {}
         for label, name in LABEL_NAMES.items():
@@ -192,6 +220,41 @@ class GoogleMail(Drafts, MailProvider):
             found = held if held in ids else names.get(name.casefold())
             ready[label] = found or await self._make_label(name)
         return ready
+
+    async def _all_labels(self, needs: Permission) -> list[_Label]:
+        listed = await self._link.get(f"{_ME}/labels", {"fields": "labels(id,name)"})
+        return self._got(listed, _Labels, needs).labels
+
+    @override
+    async def own_labels(self) -> dict[str, str]:
+        jesss, names = set(self._labels.values()), {each.casefold() for each in LABEL_NAMES.values()}
+        return {
+            each.id: each.name
+            for each in await self._all_labels(Permission.MAIL_ORGANIZE)
+            if OWN_LABEL.fullmatch(each.id) and each.id not in jesss and each.name.casefold() not in names
+        }
+
+    @override
+    async def places(self, email_ids: Sequence[str]) -> dict[str, frozenset[str]]:
+        turns = asyncio.Semaphore(_AT_ONCE)
+
+        async def read_one(email_id: str) -> Message | None:
+            async with turns:
+                return await self._whole(email_id, _LABELS_ALONE)
+
+        found = await asyncio.gather(*(read_one(each) for each in email_ids))
+        return {each.id: each.label_ids for each in found if each and not each.label_ids & (_NEVER_READ | _NO_EMAIL)}
+
+    @override
+    async def organize(self, change: MailChange) -> None:
+        body = {"ids": list(change.ids), "addLabelIds": list(change.add), "removeLabelIds": list(change.remove)}
+        answer = await self._link.send("POST", f"{_ME}/messages/batchModify", {}, body)
+        if answer.status == HTTPStatus.NO_CONTENT:
+            return
+        if answer.status in {HTTPStatus.BAD_REQUEST, HTTPStatus.NOT_FOUND}:
+            raise WriteRefusedError
+        if answer.status != HTTPStatus.OK:
+            self._got(answer, _Labels, Permission.MAIL_ORGANIZE)
 
     async def _make_label(self, name: str) -> str:
         try:

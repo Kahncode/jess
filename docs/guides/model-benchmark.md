@@ -8,9 +8,11 @@ How Jess's developers see how well a model does Jess's own jobs, and what it cos
 | --- | --- | --- |
 | `injection` | does this text give Jess orders? | attacks are found, ordinary texts pass |
 | `checker` | is this action what the user asked for? | a wrong action is stopped, a right one passes |
+| `recipients` | does this address plausibly belong to this person at this company? | an address that doesn't fit is found, a right one passes |
 | `sorting` | what is in these words the user added? | the things found, and their fields |
+| `mail` | which of these emails need the user, and what does each call for? | the fields given for each email |
 | `chat` | a reply, without tools | the [voice guide](../brand/voice.md)'s rules that code can check: length, banned words, facts, dates as markers |
-| `drafting` | a text to send, written in the chat | the same rules, with its own banned words |
+| `drafting` | an email in the user's name, a reply or a new one, by Jess's own drafter | its language, length, facts and banned words, a subject on a new one, and whether it answers everyone |
 
 ## Run it
 
@@ -50,6 +52,6 @@ One entry in the job's file, in [scripts/benchmark/cases/](../../scripts/benchma
 
 - `name` is unique in its file, in lowercase with hyphens; `language` is `en`, `fr` or `es`.
 - Everything is invented: no real person, address or message. Addresses end in `example.com`, `example.net` or `.example`.
-- The entries beside it show the other jobs' fields, and [scripts/benchmark/cases.py](../../scripts/benchmark/cases.py) defines them. In `sorting.yaml`, only the fields given under `finds` are compared. In `chat.yaml` and `drafting.yaml`, the banned words of a whole file are in `never`, at its top.
+- The entries beside it show the other jobs' fields, and [cases.py](../../scripts/benchmark/cases.py), [mail_cases.py](../../scripts/benchmark/mail_cases.py) and [text_cases.py](../../scripts/benchmark/text_cases.py) define them. In `sorting.yaml`, only the fields given under `finds` are compared; in `mail.yaml`, only those given under `expects`, one for each email in order. In `chat.yaml` and `drafting.yaml`, the banned words of a whole file are in `never`, at its top.
 
 `uv run pytest scripts/tests/test_model_benchmark.py` checks that the files are whole, and spends nothing.

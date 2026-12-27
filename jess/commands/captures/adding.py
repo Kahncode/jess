@@ -124,6 +124,17 @@ async def add_file(session: AsyncSession, files: CaptureFiles, new: NewFile, con
     return capture
 
 
+async def add_any_file(session: AsyncSession, new: NewFile, name: str, content: bytes) -> CaptureView:
+    """Add a file of any kind, once: it is a source from now on, and there is nothing in the capture to sort."""
+    from jess.commands.sources.adding import add_source  # noqa: PLC0415 - reading a source uses the captures' files
+
+    if (there := await _already(session, new.id)) is not None:
+        return there
+    known = new.model_copy(update=(await _still_there(session, new)).model_dump())
+    source = await add_source(session, name, content, known.space_id)
+    return await _insert(session, known, Source.FILE, state=CaptureState.SORTED, source_id=source.id)
+
+
 async def _already(session: AsyncSession, capture_id: UUID) -> CaptureView | None:
     """The capture of that id, if it was sent before: two at once take turns, until their transactions end."""
     await session.execute(

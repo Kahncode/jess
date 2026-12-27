@@ -1,0 +1,162 @@
+"""
+The rows of the table of runs (tech §1.3, §1.4): what each kind of run that exists may use, run and send.
+
+They are written out on purpose. A new kind of run, tool, command of a tool or way out fails `tests/test_run_table.py`
+until its row says it.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+# Each tool, with the commands it runs
+READS = dict.fromkeys(
+    (
+        "brain_read",
+        "brain_search",
+        "calendar_read",
+        "days_read",
+        "items_read",
+        "items_search",
+        "labels_list",
+        "people_find",
+        "people_history",
+        "plan_read",
+        "read_source",
+        "rituals_read",
+        "rules_read",
+        "search_sources",
+        "settings_read",
+        "spaces_list",
+    ),
+    frozenset[str](),
+)
+ITEMS = {
+    "items_bring_back": {"items.bring_back"},
+    "items_change": {"items.change"},
+    "items_complete": {"items.complete"},
+    "items_create": {"items.create", "items.note_area", "items.set_people", "objectives.add"},
+    "items_drop": {"items.drop"},
+    "items_set_aside": {"items.set_aside"},
+    "items_set_people": {"items.set_people"},
+    "items_split": {"items.split"},
+    "items_wait": {"items.wait"},
+    "items_write_notes": {"items.save_body"},
+    "labels_add_to_item": {"labels.add_to_item"},
+    "labels_create": {"labels.create"},
+    "labels_remove_from_item": {"labels.remove_from_item"},
+    "labels_rename": {"labels.rename"},
+}
+ASKS = {
+    "ask_user": {"decisions.raise"},
+    "rules_propose_add": {"decisions.raise_approval"},
+    "rules_propose_change": {"decisions.raise_approval"},
+    "rules_propose_remove": {"decisions.raise_approval"},
+    "settings_propose": {"decisions.raise_approval"},
+}
+# What Jess knows. Once a run read someone else's words, a correction, a deletion and the core facts are a card
+BRAIN = {
+    "brain_correct": {"brain.correct", "decisions.raise_approval"},
+    "brain_forget": {"brain.forget", "decisions.raise_approval"},
+    "brain_link": {"brain.link"},
+    "brain_remember": {"brain.create_page", "brain.remember", "decisions.raise_approval", "people.start_page"},
+}
+# The way out of Jess: what these do is decided by the trust rules (`effects.request`)
+WAY_OUT = dict.fromkeys(
+    ("event_cancel", "event_change", "event_create", "event_invite", "event_move", "event_remove_guests"),
+    frozenset({"effects.request", "own_events.record", "own_events.record_told"}),
+)
+# Jess's own blocks, on its own calendar
+PLAN = {
+    "blocks_move": {"blocks.move"},
+    "blocks_unpin": {"blocks.unpin"},
+    "plan_next_week": {"plan.next_week"},
+    "plan_replan": {"decisions.raise", "plan.close_cards", "plan.write"},
+}
+# When a person can be reached, asked with a card, and how often to be in touch: only as you say, in a chat or a ritual
+OF_PEOPLE = {"people_keep_in_touch": {"people.keep_in_touch"}, "people_propose_hours": {"decisions.raise_approval"}}
+# What runs by itself changes on your yes. Only a chat asks, and never one that is a part of a ritual
+CHANGE_RITUALS = {"rituals_propose": {"decisions.raise_approval"}}
+# Your mail, only in a chat: found, and written for you to approve. A message Jess can't send is a card
+MAIL = {
+    "mail_find": set[str](),
+    "mail_write": {"decisions.raise", "effects.request"},
+    "message_hand_off": {"decisions.raise"},
+}
+KEEP_IN_RITUAL = {"ritual_keep": {"rituals.keep"}}
+
+# The interview about how you write: a question, and a card with the page's changes. Nothing else, not even to read
+INTERVIEW = {"writing_ask": {"decisions.raise"}, "writing_propose": {"decisions.raise_approval"}}
+
+# Finds times to offer, and remembers them until they are answered. Never for a sub-run, which writes to nobody
+OFFERS = {"calendar_free_times": frozenset[str]()}
+
+type Tools = Mapping[str, set[str] | frozenset[str]]
+SUB_RUN: Tools = READS | ITEMS
+UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT | OFFERS
+# An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
+AGENT_RUNS: dict[str, Tools | None] = {
+    "chat": UNWATCHED | PLAN | OF_PEOPLE | CHANGE_RITUALS | MAIL,
+    # A part of your own in a ritual, by itself or as a chat
+    "ritual": UNWATCHED | PLAN | OF_PEOPLE | KEEP_IN_RITUAL,
+    "wake": UNWATCHED,
+    "test_fire": UNWATCHED,
+    "background": UNWATCHED,
+    "run": SUB_RUN,
+    "answer": None,
+}
+# A chat's turn, by what the chat is for
+CHATS_OF_THEIR_OWN: dict[str, Tools] = {"interview": INTERVIEW}
+
+
+@dataclass(frozen=True)
+class ModelRun:
+    """One typed answer of a model: no tool, no way out, and the commands its code runs with the answer."""
+
+    commands: frozenset[str]
+    tainted: bool = False
+
+
+MODEL_RUNS = {
+    # The reader: all it does is write down the text of a file
+    ("sources.read_run", "shared"): ModelRun(frozenset(), tainted=True),
+    ("captures.sort_run", "yours"): ModelRun(frozenset({"captures.sort"})),
+    # The reader (tech §1.3): private data beside someone else's words
+    ("captures.sort_run", "shared"): ModelRun(frozenset({"captures.propose"}), tainted=True),
+    ("items.split_run", "yours"): ModelRun(frozenset({"items.split"})),
+    ("agreement.read_strict", "yours"): ModelRun(frozenset({"decisions.raise"})),
+    # A ritual's first lines, from its rows
+    ("rituals.word_run", "yours"): ModelRun(frozenset()),
+    # Your sent emails: what it saw is for the interview, never for the page
+    ("writing.read_sent", "yours"): ModelRun(frozenset()),
+    # The reader again: what it files away is decided by the trust rules
+    ("mail.sort_run", "shared"): ModelRun(
+        frozenset(
+            {"mail.propose", "effects.request", "decisions.raise", "mail.close_meeting", "own_events.record_told"}
+        ),
+        tainted=True,
+    ),
+    # The reader once more: all it leaves is the notes, which no command writes and no tool answers
+    ("calendar.notes_run", "shared"): ModelRun(frozenset(), tainted=True),
+    # A reply you allowed: whether it is sent is decided by the trust rules, and the card of a draft sends nothing
+    ("mail.write_run", "shared"): ModelRun(frozenset({"effects.request", "decisions.raise"}), tainted=True),
+    # Which of your emails wait for an answer: it leaves nothing but that
+    ("mail.asks_run", "shared"): ModelRun(frozenset(), tainted=True),
+    # An email that asks again: always a card
+    ("mail.chase_run", "shared"): ModelRun(frozenset({"effects.request", "decisions.raise"}), tainted=True),
+    # What you changed in a draft: a line to offer for your page
+    ("mail.learn_run", "shared"): ModelRun(frozenset({"decisions.raise"}), tainted=True),
+}
+
+
+# Those that need an account
+OF_MAIL = {
+    "mail.sort_run",
+    "mail.write_run",
+    "mail.learn_run",
+    "mail.asks_run",
+    "mail.chase_run",
+    "writing.read_sent",
+    "calendar.notes_run",
+}
+# Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `ritual` row
+AGENT_JOBS = {"rituals.part_run"}

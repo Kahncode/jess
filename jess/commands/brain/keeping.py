@@ -9,6 +9,7 @@ their claim.
 from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Annotated
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,7 +18,8 @@ from jess.commands.brain.facts import FactFrom, FactText, RememberFact, SaidWord
 from jess.commands.brain.in_runs import RunAtWork, Said, find_said, plain
 from jess.commands.brain.known import Confidence, Fact
 from jess.commands.brain.loaded import pages_now
-from jess.commands.brain.pages import CreatePage
+from jess.commands.brain.named import without_page
+from jess.commands.brain.pages import CreatePage, SeveralPeopleError
 from jess.commands.brain.paths import (
     CORE_FACTS,
     FOLDERS,
@@ -25,10 +27,14 @@ from jess.commands.brain.paths import (
     BadPathError,
     PageKind,
     folder_of,
+    kind_of,
     new_path,
     resolve,
 )
 from jess.commands.layer import Actor, execute
+from jess.commands.people.persons import StartPage
+from jess.commands.people.views import at_page, page_of_person
+from jess.db.people_models import Person
 
 # Whose claim it is when the run doesn't say
 _SOMEONE = "something I read"
@@ -46,6 +52,8 @@ class NewFact(BaseModel):
     # Of who or what it is about, "Marta Lind"; for the core facts, anything
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=NAME_MAX_LENGTH + 20)]
     text: FactText
+    # A person's id, when several have this name
+    person_id: UUID | None = None
     # The user's own words that say it, copied from their message. Null: they didn't say it
     said: SaidWords | None = None
     # What it was worked out from, "4 invoices", or who claims it, "an email from Marta"
@@ -83,10 +91,10 @@ def how_known(run: RunAtWork, text: str, said: Said | None, source: str | None) 
 async def keep_fact(session: AsyncSession, run: RunAtWork, new: NewFact) -> Kept:
     """On its page, made when there is none. The core facts of a run that read someone else's words are refused."""
     pages = await pages_now(session)
-    path = CORE_FACTS if new.kind is PageKind.CORE else _page_of(new.kind, new.name, pages.content)
+    path = await _path_of(session, new, pages.content)
     known = how_known(run, new.text, await said_in(session, run, new.said), new.source)
     if path is None:
-        path = (await execute(session, CreatePage(kind=new.kind, name=new.name), actor=Actor.JESS)).value.path
+        path, pages = await _new_page(session, new), await pages_now(session)
     there = _alike(known.text, new.name, pages.page(path).facts)
     text = known.text
     if there is not None:
@@ -97,6 +105,28 @@ async def keep_fact(session: AsyncSession, run: RunAtWork, new: NewFact) -> Kept
     fact = RememberFact(path=path, text=text, confidence=known.confidence, source=known.source, said=new.said)
     done = await execute(session, fact, actor=Actor.JESS)
     return Kept(path, known.confidence, new=done.change_set_id is not None)
+
+
+async def _path_of(session: AsyncSession, new: NewFact, pages: Collection[str]) -> str | None:
+    """None: there is no page yet. Refused, before anything is written, when several people have the name."""
+    if new.kind is PageKind.CORE:
+        return CORE_FACTS
+    if new.kind is PageKind.PERSON and new.person_id is not None:
+        return await page_of_person(session, new.person_id)
+    path = _page_of(new.kind, new.name, pages)
+    if new.kind is PageKind.PERSON and new.name not in pages:
+        people = await without_page(session, new.name)
+        if people and path is not None and kind_of(path) is PageKind.PERSON:
+            people.append(await at_page(session, Person, path))
+        if len(people) > 1:
+            raise SeveralPeopleError(new.name, people)
+    return path
+
+
+async def _new_page(session: AsyncSession, new: NewFact) -> str:
+    if new.kind is PageKind.PERSON and new.person_id is not None:
+        return (await execute(session, StartPage(person_id=new.person_id), actor=Actor.JESS)).value.path
+    return (await execute(session, CreatePage(kind=new.kind, name=new.name), actor=Actor.JESS)).value.path
 
 
 def names_core_facts(name: str) -> bool:

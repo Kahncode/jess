@@ -12,7 +12,6 @@ from jess.commands.decisions.answering import AnswerDecision
 from jess.commands.decisions.templates import ChooseAnswer
 from jess.commands.runs.missed import RunMissed
 from jess.commands.runs.registry import Outcome, Routine, RunResult, register_routine
-from jess.commands.runs.routines import EXAMPLE, label
 from jess.commands.runs.starting import try_routine
 from jess.db.database import Database
 from jess.settings import JessSettings
@@ -82,6 +81,6 @@ async def test_a_missed_card_shows_what_was_missed_and_skip_says_when_it_runs_ag
     (card,) = await inbox(api)
 
     assert card["payload"]["title"].startswith("Missed while I was offline: ")
-    assert [thing["name"] for thing in card["beside"]["things"]] == [label(EXAMPLE.name)]
+    assert [thing["name"] for thing in card["beside"]["things"]] == ["The daily example"]
     assert card["beside"]["late_reminders"] == []
     assert await answer(database, user_id, card, "skip") == "Skipped. It runs again at its next time."

@@ -686,16 +686,17 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Why:* the agents that build Jess can't read anyone's real mail.
 *Became:* [tech §1.5].
 
+**D151. Domains are looked up at Google's public DNS and at their own registry, by the part someone registered.** (27/12/26) `secrets` asks DNS over HTTPS (`dns.google`), and the registration data where IANA says that ending is kept. For `anna@mail.contoso.example`, only `contoso.example` is asked for, so whether a name under it gets mail stays "couldn't check".
+*Why:* a run chooses the address, and a lookup of a whole name would reach its owner's servers before you said yes: a way to send data out. HTTPS needs no new library, and Google has your calendars and mail already.
+*Rejected:* the server's own DNS with a DNS library, for the same lookups; a service that gathers registration data, which would learn every new address's domain.
+*Became:* [tech §1.5].
+
+**D152. A file is read by a process of the worker that the kernel holds to its own memory, and its text is kept in the database.** (27/12/26) The process gets the file on its standard input, with an empty environment, limits, and a seccomp filter that leaves it no way to open a file, a socket or a program. Where the filter can't be set, no file is read. The parsers are pypdf, PDFium to draw scanned pages, openpyxl, and Python's standard library. Amends [tech §2.9], where the extracted text was a file beside the original.
+*Why:* a parser taken over by a file has nothing to take and nowhere to send it. The text in one place is deleted, backed up and gone back to with its row.
+*Rejected:* a container for parsing, one more to run and update, still with a network and files of its own to take away; bubblewrap in the worker, which needs user namespaces its container doesn't have; LibreOffice or Tika, large programs in other languages; PyMuPDF, under the AGPL; a library for each of Word and PowerPoint, which add little to reading their XML.
+*Became:* [tech §1.11, §2.9].
+
 ## Notifications and rituals (26/12/26)
-
-**D151. What Jess has already raised is remembered on its card, not in a list of its own.** (26/12/26) The card holds what it is about and the state it was raised with. Dismissed, it comes back only when that state changed. Replaces the `issues` table.
-*Why:* cards have worked this way since M1. A second list could disagree with them.
-*Became:* [tech §2.4, §3.12].
-
-**D152. Quiet hours are the time outside your windows, and nothing else to set.** (26/12/26) Only what you gave a time gets through: your reminders and your check-ins. A failure waits for the end of them.
-*Why:* Jess can fix little at night with your help, and the outside heartbeat already tells you when Jess itself is down.
-*Rejected:* hours of their own, which would be a second place for the same thing; letting "critical" failures through, which nothing defined.
-*Became:* [features §22], [tech §3.12].
 
 **D153. A task that slipped is moved into free time by itself, and Jess asks only when that would disturb something.** (26/12/26) It tells you, with Undo. It asks when another task would have to move, when the due date would be missed, or when the week has no room left.
 *Why:* the task is still in the week's plan, so finding it a new time isn't a decision. Settles features §7, where the wrap moved it, against §10 and §12, where it was proposed.
@@ -727,6 +728,15 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 
 **D160. Once a month, Jess compares your models with what is on offer, and suggests a change when one is better or cheaper.** (26/12/26) From the public benchmark scores and prices in OpenRouter's list, by a script. It never changes a model itself, and tests nothing on your server (D122).
 *Became:* [tech §4.3].
+
+**D161. What Jess has already raised is remembered on its card, not in a list of its own.** (26/12/26) The card holds what it is about and the state it was raised with. Dismissed, it comes back only when that state changed. Replaces the `issues` table.
+*Why:* cards have worked this way since M1. A second list could disagree with them.
+*Became:* [tech §2.4, §3.12].
+
+**D162. Quiet hours are the time outside your windows, and nothing else to set.** (26/12/26) Only what you gave a time gets through: your reminders and your check-ins. A failure waits for the end of them.
+*Why:* Jess can fix little at night with your help, and the outside heartbeat already tells you when Jess itself is down.
+*Rejected:* hours of their own, which would be a second place for the same thing; letting "critical" failures through, which nothing defined.
+*Became:* [features §22], [tech §3.12].
 
 ---
 

@@ -209,10 +209,10 @@ class Page:
             if there.fact.known.confidence.strength >= fact.known.confidence.strength:
                 return self
             return self._replacing({there.start: (there.end, _marked(there, fact.known))})
-        return self._adding(FACTS, f"- {fact.text} {fact.known}")
+        return self.adding(FACTS, f"- {fact.text} {fact.known}")
 
     def with_link(self, name: str) -> Page:
-        return self._adding(LINKS, f"- [[{name}]]")
+        return self.adding(LINKS, f"- [[{name}]]")
 
     def with_links_to(self, name: str, leads: Callable[[str], bool]) -> Page:
         """The links that lead there, by the name they use, with this name; the rest of each stays."""
@@ -262,7 +262,7 @@ class Page:
 
         return Page(tuple(lines()))
 
-    def _adding(self, name: str, entry: str) -> Page:
+    def adding(self, name: str, entry: str) -> Page:
         """An entry added after the section's last, or in a new section, before the history."""
         end_of_line = line_break(self.lines[0]) if self.lines else "\n"
         section = self._section(name)

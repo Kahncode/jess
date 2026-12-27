@@ -94,6 +94,7 @@ class CreateEvent(OwnEvent):
 
     async def perform(self, doing: Doing) -> None:
         started, provider = datetime.now(UTC), await provider_of(doing, self.calendar)
+        guests = self.change().adds_guests
         # Its id at the provider is the effect's own, so it can't be made twice
         event_id = UUID(doing.key).hex
         after = EventContent(
@@ -106,8 +107,11 @@ class CreateEvent(OwnEvent):
             starts_on=self.starts.on,
             ends_on=self.ends.on,
         )
-        written = Written(self.calendar, event_id, None, after, None, self._done(), self.space_id, told=False)
-        etag = await write_once(provider, written, lambda: provider.create_event(self.calendar.ref, event_id, after))
+        what = self.calendar, event_id, None, after, None, self._done(), self.space_id
+        written = Written(*what, told=bool(guests), adds_guests=guests)
+        etag = await write_once(
+            provider, written, lambda: provider.create_event(self.calendar.ref, event_id, after, guests=guests)
+        )
         await record(doing, written, etag, started)
 
 

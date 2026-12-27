@@ -715,7 +715,7 @@ export interface paths {
         };
         /**
          * Get Events
-         * @description The events that touch a period, as last read, with every calendar's last read and what stops it.
+         * @description The events that touch a period, as last read, with every calendar's last read and what stops it, and the notes before each meeting.
          */
         get: operations["get_events_api_calendar_events_get"];
         put?: never;
@@ -805,7 +805,9 @@ export interface paths {
         put?: never;
         /**
          * Add A File
-         * @description Add a recording or a picture, its content as the body, with its type. Sent again, it adds nothing.
+         * @description Add a recording, a picture or, as `file`, a file of any kind, its content as the body. Sent again, it adds nothing.
+         *
+         *     A `file` is kept as it is, as a source (`source_id`), which Jess reads by itself. The same content is one source.
          */
         post: operations["add_a_file_api_captures__capture_id__file_post"];
         delete?: never;
@@ -1238,6 +1240,26 @@ export interface paths {
          * @description What Jess may do in the mailbox. What is turned on is then in `missing`, until a sign-in asks for it.
          */
         put: operations["choose_mail_api_connections__connection_id__mail_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections/{connection_id}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Look For People
+         * @description How far back to look for the people you wrote to. From then on, those you write to are added as you do.
+         */
+        put: operations["look_for_people_api_connections__connection_id__people_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2073,6 +2095,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mail/drafts/{draft_id}/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Draft
+         * @description What you want changed in a draft, from its card: Jess writes the same draft again, and nothing is sent by this.
+         */
+        post: operations["change_draft_api_mail_drafts__draft_id__change_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mail/sorted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Sorted
+         * @description Each email Jess sorted, the newest first, with what came of it.
+         */
+        get: operations["read_sorted_api_mail_sorted_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mail/sorted/{email_id}/correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Correct
+         * @description Whether it matters. The next emails like it are sorted with this in mind.
+         */
+        put: operations["correct_api_mail_sorted__email_id__correction_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mail/sorted/{email_id}/read-anyway": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Anyway
+         * @description Let Jess read one that seemed to give it orders. It is sorted within a quarter of an hour.
+         */
+        post: operations["read_anyway_api_mail_sorted__email_id__read_anyway_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/manifest.webmanifest": {
         parameters: {
             query?: never;
@@ -2519,9 +2621,29 @@ export interface paths {
         put?: never;
         /**
          * Add Person
-         * @description With their page.
+         * @description With no page until there is something to say about them.
          */
         post: operations["add_person_api_people_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people/looking-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Looking Back
+         * @description How far each look back at what you sent is, for the accounts you chose one for (`PUT /connections/{id}/people`).
+         */
+        get: operations["get_looking_back_api_people_looking_back_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2576,6 +2698,26 @@ export interface paths {
         get?: never;
         /** Set Company */
         put: operations["set_company_api_people__person_id__company_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people/{person_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get History
+         * @description When you were in touch, the newest first, and how long they usually take to answer. `before`: the ones older.
+         */
+        get: operations["get_history_api_people__person_id__history_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2647,6 +2789,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/people/{person_id}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join People
+         * @description The other one is this person too, and goes. All they had, and what their page says, is this person's.
+         */
+        post: operations["join_people_api_people__person_id__join_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people/{person_id}/keep-in-touch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Keep In Touch
+         * @description A follow-up comes when you weren't in touch for so many days.
+         */
+        put: operations["keep_in_touch_api_people__person_id__keep_in_touch_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/people/{person_id}/name": {
         parameters: {
             query?: never;
@@ -2661,6 +2843,26 @@ export interface paths {
          */
         put: operations["rename_person_api_people__person_id__name_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people/{person_id}/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Page
+         * @description Their page, empty, or the one they have.
+         */
+        post: operations["start_page_api_people__person_id__page_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3014,6 +3216,126 @@ export interface paths {
         post?: never;
         /** Remove Reminder */
         delete: operations["remove_reminder_api_reminders__reminder_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rituals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Rituals
+         * @description The oldest first.
+         */
+        get: operations["get_rituals_api_rituals_get"];
+        put?: never;
+        /** Add Ritual */
+        post: operations["add_ritual_api_rituals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rituals/parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Built In Parts */
+        get: operations["get_built_in_parts_api_rituals_parts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rituals/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Ritual Run
+         * @description What one run showed, as it was then.
+         */
+        get: operations["get_ritual_run_api_rituals_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rituals/runs/{run_id}/parts/{part_id}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Part Chat
+         * @description The chat of a part of your own, where you left it. The first time, Jess starts it.
+         */
+        post: operations["open_part_chat_api_rituals_runs__run_id__parts__part_id__chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rituals/{ritual_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get One Ritual */
+        get: operations["get_one_ritual_api_rituals__ritual_id__get"];
+        /**
+         * Change Ritual
+         * @description The ritual as it is from now on. A part with its `id` stays, one without is new, one left out goes.
+         */
+        put: operations["change_ritual_api_rituals__ritual_id__put"];
+        post?: never;
+        /** Remove Ritual */
+        delete: operations["remove_ritual_api_rituals__ritual_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rituals/{ritual_id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Ritual Runs
+         * @description What its last runs showed, the latest first.
+         */
+        get: operations["get_ritual_runs_api_rituals__ritual_id__runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3381,6 +3703,90 @@ export interface paths {
          * @description End this device's session on the server, and its cookie.
          */
         post: operations["sign_out_api_sign_out_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sources
+         * @description The files you added, the newest first, 200 at most. `before`: those added before this one.
+         */
+        get: operations["get_sources_api_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sources/{source_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get One
+         * @description A source with its text, 100 passages from this position.
+         */
+        get: operations["get_one_api_sources__source_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete
+         * @description For good, with its file and what Jess read in it.
+         */
+        delete: operations["delete_api_sources__source_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sources/{source_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download
+         * @description The file as you added it, to save. Refused with 404 `file_missing` when it is gone.
+         */
+        get: operations["download_api_sources__source_id__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sources/{source_id}/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try Again
+         * @description Read it now. Refused with 409 `nothing_to_try` unless that failed.
+         */
+        post: operations["try_again_api_sources__source_id__try_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3901,6 +4307,127 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/writing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Writing
+         * @description The page: the part for everywhere, always there, then the others. Each has the version a save starts from.
+         */
+        get: operations["get_writing_api_writing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/writing/everywhere": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Everywhere */
+        put: operations["save_everywhere_api_writing_everywhere_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/writing/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get History
+         * @description The latest 200 changes, the newest first.
+         */
+        get: operations["get_history_api_writing_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/writing/interview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Interview
+         * @description The last one: whether your emails are being read, it waits for you, or it is done. Null: none yet.
+         */
+        get: operations["get_interview_api_writing_interview_get"];
+        put?: never;
+        /**
+         * Start Interview
+         * @description Begin the interview, or go on where you left it.
+         *
+         *     While it is `reading` your emails, ask again once it is `ready`: its chat then opens, as any other of `/api/chats`.
+         */
+        post: operations["start_interview_api_writing_interview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/writing/parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Part */
+        post: operations["add_part_api_writing_parts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/writing/parts/{part_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Part
+         * @description The part whole: what is left out of it no longer limits it.
+         */
+        put: operations["change_part_api_writing_parts__part_id__put"];
+        post?: never;
+        /** Remove Part */
+        delete: operations["remove_part_api_writing_parts__part_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -4088,6 +4615,8 @@ export interface components {
              * @enum {string}
              */
             template: "approve";
+            /** To Usual */
+            to_usual?: boolean | null;
         };
         /**
          * ApprovePayload
@@ -4099,6 +4628,7 @@ export interface components {
              * @default []
              */
             facts: components["schemas"]["Fact"][];
+            large_warning?: components["schemas"]["LargeWarning"] | null;
             /** No Label */
             no_label: string;
             /**
@@ -4155,6 +4685,29 @@ export interface components {
              */
             kind: "at";
         };
+        /**
+         * AtTime
+         * @description A time you set, on days of the week (0 is Monday), or on the first of them in each month.
+         */
+        AtTime: {
+            /**
+             * At
+             * Format: time
+             */
+            at: string;
+            /** Days */
+            days: number[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "at_time";
+            /**
+             * Monthly
+             * @default false
+             */
+            monthly: boolean;
+        };
         /** AutomationView */
         AutomationView: {
             account?: components["schemas"]["BrokenAccount"] | null;
@@ -4165,6 +4718,8 @@ export interface components {
              * @default 0
              */
             cost: number;
+            /** Follow Id */
+            follow_id?: string | null;
             group: components["schemas"]["Group"];
             /** Item Id */
             item_id?: string | null;
@@ -4188,6 +4743,12 @@ export interface components {
             space_id?: string | null;
             waits?: components["schemas"]["WaitsFor"] | null;
         };
+        /**
+         * Back
+         * @description How far back. Stored: never rename one.
+         * @enum {string}
+         */
+        Back: "none" | "three_months" | "year" | "everything";
         /** BackupsView */
         BackupsView: {
             bucket: components["schemas"]["BucketView"] | null;
@@ -4223,7 +4784,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["UncertainBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -4377,6 +4938,37 @@ export interface components {
             /** Size Bytes */
             size_bytes: number;
         };
+        /** BuiltInPart */
+        BuiltInPart: {
+            /** Kind */
+            kind: string;
+            /**
+             * Settings
+             * @default {}
+             */
+            settings: {
+                [key: string]: unknown;
+            };
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "built_in";
+        };
+        /**
+         * BuiltInPartView
+         * @description A part Jess builds in. `settings`: what it takes, as JSON Schema.
+         */
+        BuiltInPartView: {
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Settings */
+            settings: {
+                [key: string]: unknown;
+            };
+        };
         /** CalendarEventView */
         CalendarEventView: {
             /** Author */
@@ -4449,15 +5041,6 @@ export interface components {
             /** Untrusted */
             untrusted: boolean;
         };
-        /** CalendarPeriod */
-        CalendarPeriod: {
-            /** Blocks */
-            blocks: components["schemas"]["BlockView"][];
-            /** Calendars */
-            calendars: components["schemas"]["CalendarHealth"][];
-            /** Events */
-            events: components["schemas"]["CalendarEventView"][];
-        };
         /** CalendarView */
         CalendarView: {
             /** Color */
@@ -4478,6 +5061,12 @@ export interface components {
             name: string;
             role: components["schemas"]["jess__providers__calendars__Role"];
         };
+        /**
+         * CallsFor
+         * @description What an email calls for. Several at once, or nothing. Stored: never rename one.
+         * @enum {string}
+         */
+        CallsFor: "reply" | "task" | "meeting" | "arrived";
         /** CanHappen */
         CanHappen: {
             above: components["schemas"]["Above"];
@@ -4563,6 +5152,8 @@ export interface components {
             /** Read First */
             read_first: boolean;
             source: components["schemas"]["Source"];
+            /** Source Id */
+            source_id: string | null;
             /** Space Id */
             space_id: string | null;
             state: components["schemas"]["CaptureState"];
@@ -4617,6 +5208,17 @@ export interface components {
             at?: string | null;
             /** Undoes */
             undoes?: string | null;
+        };
+        /**
+         * ChangeAsked
+         * @description The chat your words are in, which shows the draft once it is changed.
+         */
+        ChangeAsked: {
+            /**
+             * Chat Id
+             * Format: uuid
+             */
+            chat_id: string;
         };
         /**
          * ChangeChat
@@ -4754,6 +5356,12 @@ export interface components {
             /** Title */
             title: string;
             was: components["schemas"]["When"] | null;
+        };
+        /** ChangedPart */
+        ChangedPart: {
+            /** Base Version */
+            base_version: string;
+            part: components["schemas"]["NewPart"];
         };
         /** ChangedSinceOut */
         ChangedSinceOut: {
@@ -5023,7 +5631,17 @@ export interface components {
             /** People */
             people: components["schemas"]["NamedPerson"][];
         };
-        ConditionSpec: components["schemas"]["ItemStatusIs"] | components["schemas"]["TimePasses"] | components["schemas"]["EventEnds"] | components["schemas"]["EventChanges"];
+        /**
+         * Compared
+         * @description An address and what it is: "Anna's usual address".
+         */
+        Compared: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: components["schemas"]["Piece"][];
+        };
+        ConditionSpec: components["schemas"]["ItemStatusIs"] | components["schemas"]["TimePasses"] | components["schemas"]["EventEnds"] | components["schemas"]["EventChanges"] | components["schemas"]["ReplyArrives"];
         /** ConditionView */
         ConditionView: {
             /** At */
@@ -5184,6 +5802,11 @@ export interface components {
             ref: string;
         };
         /**
+         * ContactChannel
+         * @enum {string}
+         */
+        ContactChannel: "email" | "meeting";
+        /**
          * ContactPlace
          * @description A contact's address, as `GET /api/places/contacts` gave it: only now is it stored.
          */
@@ -5199,6 +5822,36 @@ export interface components {
              * @enum {string}
              */
             source: "contact";
+        };
+        /**
+         * ContactView
+         * @description An email, by its thread, or a meeting, by its event: the provider's ids.
+         */
+        ContactView: {
+            /** Address */
+            address: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Calendar Id */
+            calendar_id: string | null;
+            channel: components["schemas"]["ContactChannel"];
+            /** Connection Id */
+            connection_id: string | null;
+            direction: components["schemas"]["Direction"];
+            /** Email Id */
+            email_id: string | null;
+            /** Event Id */
+            event_id: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Thread Id */
+            thread_id: string | null;
         };
         /** ContactsFound */
         ContactsFound: {
@@ -5223,6 +5876,11 @@ export interface components {
         Corrected: {
             /** Text */
             text: string;
+        };
+        /** Correction */
+        Correction: {
+            /** Matters */
+            matters: boolean;
         };
         /** CostLine */
         CostLine: {
@@ -5269,6 +5927,28 @@ export interface components {
              * @default []
              */
             ranges: components["schemas"]["HourRange"][];
+        };
+        /**
+         * DayEmail
+         * @description An email as it was sorted. Its people and subject are someone else's words.
+         */
+        DayEmail: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Sender */
+            sender: string | null;
+            /** Sender Name */
+            sender_name: string;
+            /** Subject */
+            subject: string;
         };
         /** DayLeft */
         DayLeft: {
@@ -5495,6 +6175,11 @@ export interface components {
             ways_out: components["schemas"]["WayOutKind"][];
             why: components["schemas"]["WhyNot"];
         };
+        /**
+         * Direction
+         * @enum {string}
+         */
+        Direction: "sent" | "received" | "met";
         /** DismissIn */
         DismissIn: {
             /** Version */
@@ -5542,6 +6227,11 @@ export interface components {
          * @enum {string}
          */
         DoneKind: "finite" | "ongoing";
+        /** DraftChange */
+        DraftChange: {
+            /** Change */
+            change: string;
+        };
         /**
          * EffectBeside
          * @description What an approval comes from; None: no message of yours, such as a routine's.
@@ -5553,6 +6243,8 @@ export interface components {
              * @enum {string}
              */
             kind: "effect";
+            message?: components["schemas"]["MessageShown"] | null;
+            recipient?: components["schemas"]["RecipientBeside"] | null;
         };
         /**
          * EffectEntry
@@ -5591,6 +6283,23 @@ export interface components {
             state: "waiting" | "running" | "done" | "failed" | "uncertain" | "asked_again";
             /** Title */
             title: string;
+        };
+        /** EmailSource */
+        EmailSource: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "email";
+            /** Link */
+            link: string | null;
+            /** Subject */
+            subject: string;
         };
         /**
          * EmbeddingModelView
@@ -5684,6 +6393,22 @@ export interface components {
          */
         EventKind: "normal" | "out_of_office" | "focus_time" | "working_location" | "birthday" | "from_mail" | "other";
         /**
+         * EventSource
+         * @description The meeting's own event.
+         */
+        EventSource: {
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "event";
+        };
+        /**
          * EventStatus
          * @description A cancelled event is a deleted one: it is never given. Stored: never rename one.
          * @enum {string}
@@ -5713,6 +6438,56 @@ export interface components {
             text: string | null;
             to_status: components["schemas"]["Status"] | null;
         };
+        /**
+         * EventWithNotes
+         * @description What the app shows of an event. Never an agent's tool: the notes would reach whom it writes to.
+         */
+        EventWithNotes: {
+            /** Author */
+            author: string | null;
+            /** Busy */
+            busy: boolean;
+            /**
+             * Calendar Id
+             * Format: uuid
+             */
+            calendar_id: string;
+            /** Description */
+            description: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Ends On */
+            ends_on: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["EventKind"];
+            /** Link */
+            link: string | null;
+            /** Made By Jess */
+            made_by_jess: boolean;
+            notes: components["schemas"]["MeetingNotes"] | null;
+            /** Place */
+            place: string;
+            reply: components["schemas"]["Reply"] | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Starts On */
+            starts_on: string | null;
+            status: components["schemas"]["EventStatus"];
+            /** Title */
+            title: string;
+            /** Untrusted */
+            untrusted: boolean;
+        };
         /** EventsAhead */
         EventsAhead: {
             /**
@@ -5722,6 +6497,13 @@ export interface components {
             connection_id: string;
             /** Events */
             events: number | null;
+        };
+        /** EverywhereText */
+        EverywhereText: {
+            /** Base Version */
+            base_version: string;
+            /** Text */
+            text: string;
         };
         /**
          * ExceptionAllowed
@@ -5756,6 +6538,8 @@ export interface components {
         Fact: {
             /** Label */
             label: string;
+            /** Note */
+            note?: string | null;
             /** Value */
             value: string;
         };
@@ -5863,6 +6647,21 @@ export interface components {
             path: string;
         };
         /**
+         * Follows
+         * @description Stored: never rename one.
+         * @enum {string}
+         */
+        Follows: "first_window" | "work_end" | "work_week_end";
+        /** FollowsHours */
+        FollowsHours: {
+            follows: components["schemas"]["Follows"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "follows_hours";
+        };
+        /**
          * ForgetFact
          * @description Delete a fact's line, and any entry of the page's history that says the same.
          */
@@ -5887,7 +6686,7 @@ export interface components {
              * Place
              * @enum {string}
              */
-            place: "event" | "calendar" | "capture" | "item" | "label" | "contact" | "page" | "tool";
+            place: "event" | "calendar" | "capture" | "item" | "label" | "contact" | "page" | "tool" | "email" | "source";
             /** Who */
             who?: string | null;
         };
@@ -6199,6 +6998,10 @@ export interface components {
              */
             windows: string[];
         };
+        /** HowFarBack */
+        HowFarBack: {
+            back: components["schemas"]["Back"];
+        };
         /**
          * IfItSaid
          * @description What the item would say, and the period to look at.
@@ -6227,6 +7030,21 @@ export interface components {
             space_id: string | null;
         };
         /**
+         * InTouch
+         * @description The rhythm you chose for a person, counted from the last contact.
+         */
+        InTouch: {
+            /** Every Days */
+            every_days: number;
+            /** Item Id */
+            item_id: string | null;
+            /**
+             * Next On
+             * Format: date
+             */
+            next_on: string;
+        };
+        /**
          * Inbox
          * @description The open cards by when they are needed, in the user's home time zone; the soonest first.
          */
@@ -6253,6 +7071,31 @@ export interface components {
             passage: string;
             /** Read */
             read?: boolean | null;
+        };
+        /** InterviewChat */
+        InterviewChat: {
+            interview: components["schemas"]["InterviewView"];
+            /** Run Id */
+            run_id: string | null;
+        };
+        /** InterviewView */
+        InterviewView: {
+            /** Chat Id */
+            chat_id: string | null;
+            /** Emails */
+            emails: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Problem */
+            problem: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "reading" | "ready" | "open" | "done";
         };
         /**
          * ItemChanges
@@ -6428,6 +7271,21 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Title */
+            title: string;
+        };
+        /** ItemSource */
+        ItemSource: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "item";
             /** Title */
             title: string;
         };
@@ -6607,6 +7465,18 @@ export interface components {
             /** Version */
             version: number;
         };
+        /**
+         * KeptOn
+         * @description The brain page a part of your own keeps what came out of it on.
+         *
+         *     With `new`, the page is a template: each time, or each week, gets a copy of its own.
+         */
+        KeptOn: {
+            /** New */
+            new?: ("each_time" | "each_week") | null;
+            /** Page */
+            page: string;
+        };
         /** KeptView */
         KeptView: {
             /** Files */
@@ -6692,6 +7562,35 @@ export interface components {
             /** Name */
             name: string;
             state: components["schemas"]["LabelState"];
+        };
+        /**
+         * LargeWarning
+         * @description Someone may be trying to trick you (D133): what is wrong, the two values one above the other, and why it matters.
+         */
+        LargeWarning: {
+            /** Compare */
+            compare: components["schemas"]["Compared"][];
+            /** Usual Label */
+            usual_label?: string | null;
+            /** Why */
+            why: string;
+            /** Wrong */
+            wrong: string;
+        };
+        /** LastContact */
+        LastContact: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "email" | "meeting";
+            /** Link */
+            link: string | null;
         };
         LastResult: components["schemas"]["RunResult"] | ("interrupted" | "skipped" | "blocked" | "missed" | "stopped");
         /**
@@ -6890,6 +7789,33 @@ export interface components {
             minutes: number;
         };
         /**
+         * LookState
+         * @enum {string}
+         */
+        LookState: "looking" | "done";
+        /** LookingBack */
+        LookingBack: {
+            back: components["schemas"]["Back"];
+            /**
+             * Connection Id
+             * Format: uuid
+             */
+            connection_id: string;
+            /** Emails */
+            emails: number;
+            /** People */
+            people: number;
+            problem: components["schemas"]["Problem"] | null;
+            /**
+             * Reached At
+             * Format: date-time
+             */
+            reached_at: string;
+            state: components["schemas"]["LookState"];
+            /** Until */
+            until: string | null;
+        };
+        /**
          * MailChoice
          * @description What Jess may do in an account's mailbox (D141): nothing, or read and write drafts, and only then the rest.
          */
@@ -6909,6 +7835,21 @@ export interface components {
              * @default false
              */
             send: boolean;
+        };
+        /**
+         * MailDayBeside
+         * @description How a day's mail was sorted, in two groups, with what you corrected already.
+         */
+        MailDayBeside: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "mail_day";
+            /** Needs You */
+            needs_you: components["schemas"]["DayEmail"][];
+            /** Rest */
+            rest: components["schemas"]["DayEmail"][];
         };
         /** MailTest */
         MailTest: {
@@ -6966,6 +7907,22 @@ export interface components {
          * @enum {string}
          */
         MarkState: "met" | "skipped" | "confirmed";
+        /** MeetingNotes */
+        MeetingNotes: {
+            /** About */
+            about: components["schemas"]["NoteLine"][];
+            /**
+             * Made At
+             * Format: date-time
+             */
+            made_at: string;
+            /** More People */
+            more_people: number;
+            /** Open */
+            open: components["schemas"]["NoteLine"][];
+            /** People */
+            people: components["schemas"]["NotePerson"][];
+        };
         /** Merge */
         Merge: {
             /**
@@ -6973,6 +7930,52 @@ export interface components {
              * Format: uuid
              */
             into_label_id: string;
+        };
+        /**
+         * MessageBeside
+         * @description A text Jess wrote that you send yourself.
+         */
+        MessageBeside: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "message";
+            message: components["schemas"]["MessageShown"];
+        };
+        /**
+         * MessageShown
+         * @description The message a card is about, whole, as plain text: what a yes sends, or the draft as it is in the mailbox.
+         */
+        MessageShown: {
+            /**
+             * Bcc
+             * @default []
+             */
+            bcc: string[];
+            /**
+             * Cc
+             * @default []
+             */
+            cc: string[];
+            /** Draft Id */
+            draft_id?: string | null;
+            /**
+             * Files
+             * @default []
+             */
+            files: string[];
+            /** Link */
+            link?: string | null;
+            /** Subject */
+            subject?: string | null;
+            /** Text */
+            text: string;
+            /**
+             * To
+             * @default []
+             */
+            to: string[];
         };
         /** MessageView */
         MessageView: {
@@ -7248,6 +8251,34 @@ export interface components {
             /** Time Zone */
             time_zone: string;
         };
+        /** NewPart */
+        NewPart: {
+            /**
+             * Audience
+             * @default
+             */
+            audience: string;
+            channel?: components["schemas"]["Channel"] | null;
+            /**
+             * Companies
+             * @default []
+             */
+            companies: string[];
+            /** Connection Id */
+            connection_id?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * People
+             * @default []
+             */
+            people: string[];
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+        };
         /** NewPicture */
         NewPicture: {
             /**
@@ -7295,6 +8326,11 @@ export interface components {
             name: string;
             /** Time Zone */
             time_zone?: string | null;
+            /**
+             * Work
+             * @default false
+             */
+            work: boolean;
             /** @default follows_me */
             zone_mode: components["schemas"]["ZoneMode"];
         };
@@ -7378,6 +8414,23 @@ export interface components {
              */
             starts: string;
         };
+        /** NoteLine */
+        NoteLine: {
+            source: components["schemas"]["NoteSource"];
+            /** Text */
+            text: string;
+        };
+        /** NotePerson */
+        NotePerson: {
+            /** Address */
+            address: string;
+            last_contact: components["schemas"]["LastContact"] | null;
+            /** Name */
+            name: string | null;
+            /** Person Id */
+            person_id: string | null;
+        };
+        NoteSource: components["schemas"]["EventSource"] | components["schemas"]["ItemSource"] | components["schemas"]["EmailSource"];
         /** Objective */
         Objective: {
             item: components["schemas"]["ItemSummary"];
@@ -7561,6 +8614,22 @@ export interface components {
             used: string;
         };
         /**
+         * OwnPart
+         * @description A part of your own: a name, and what you want in your words.
+         */
+        OwnPart: {
+            kept_on?: components["schemas"]["KeptOn"] | null;
+            /** Name */
+            name: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "own";
+            /** Words */
+            words: string;
+        };
+        /**
          * Owner
          * @enum {string}
          */
@@ -7629,6 +8698,85 @@ export interface components {
             /** Parent Id */
             parent_id: string | null;
         };
+        /** PartChat */
+        PartChat: {
+            /**
+             * Chat Id
+             * Format: uuid
+             */
+            chat_id: string;
+            /** Run Id */
+            run_id: string | null;
+        };
+        /**
+         * PartRow
+         * @description One thing a part shows, whole without any model.
+         */
+        PartRow: {
+            /** At */
+            at?: string | null;
+            link?: components["schemas"]["RowLink"] | null;
+            /** Text */
+            text: string;
+            /** Untrusted */
+            untrusted: boolean;
+        };
+        PartSpec: components["schemas"]["BuiltInPart"] | components["schemas"]["OwnPart"];
+        /** @enum {string} */
+        PartState: "shown" | "nothing" | "failed" | "working" | "waiting" | "stopped" | "chat";
+        /** PartView */
+        PartView: {
+            /**
+             * Audience
+             * @default
+             */
+            audience: string;
+            channel?: components["schemas"]["Channel"] | null;
+            /**
+             * Companies
+             * @default []
+             */
+            companies: string[];
+            /** Connection Id */
+            connection_id?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * People
+             * @default []
+             */
+            people: string[];
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /** Version */
+            version: string;
+        };
+        /** PassageView */
+        PassageView: {
+            /** End */
+            end: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Position */
+            position: number;
+            /** Start */
+            start: number;
+            /** Text */
+            text: string;
+        };
         /**
          * PasskeyView
          * @description A passkey: never its key. `multi_device`: synced by a password manager; `aaguid` names its maker.
@@ -7675,12 +8823,30 @@ export interface components {
             /** Reach People */
             reach_people?: boolean | null;
         };
+        /** PeriodShown */
+        PeriodShown: {
+            /** Blocks */
+            blocks: components["schemas"]["BlockView"][];
+            /** Calendars */
+            calendars: components["schemas"]["CalendarHealth"][];
+            /** Events */
+            events: components["schemas"]["EventWithNotes"][];
+        };
         /**
          * Permission
          * @description What Jess asks an account for, in its own terms. Stored: never rename one.
          * @enum {string}
          */
         Permission: "calendars_list" | "events_read" | "jess_calendar" | "own_events_write" | "contacts_read" | "mail_read" | "mail_labels" | "mail_drafts" | "mail_send" | "mail_organize";
+        /** PersonHistory */
+        PersonHistory: {
+            /** Contacts */
+            contacts: components["schemas"]["ContactView"][];
+            /** Last Contact */
+            last_contact: string | null;
+            /** Usually Answers In Min */
+            usually_answers_in_min: number | null;
+        };
         /**
          * PersonHours
          * @description When a person can be reached, in their time zone.
@@ -7702,10 +8868,13 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            keep_in_touch: components["schemas"]["InTouch"] | null;
+            /** Last Contact */
+            last_contact: string | null;
             /** Name */
             name: string;
             /** Page */
-            page: string;
+            page: string | null;
         };
         /**
          * PickModels
@@ -7726,6 +8895,19 @@ export interface components {
             id: string;
             /** Media Type */
             media_type: string;
+        };
+        /**
+         * Piece
+         * @description A part of an address, as it is written. `differs`: what to look at in it.
+         */
+        Piece: {
+            /**
+             * Differs
+             * @default false
+             */
+            differs: boolean;
+            /** Text */
+            text: string;
         };
         /**
          * PingProblem
@@ -8177,6 +9359,36 @@ export interface components {
          */
         Reason: "changed" | "refused" | "not_as_written" | "account" | "not_recorded";
         /**
+         * RecipientBeside
+         * @description What was checked of the address an approval is about. None: not known, or it couldn't be checked.
+         */
+        RecipientBeside: {
+            /** Claimed By */
+            claimed_by: string | null;
+            /** Company */
+            company: string | null;
+            /** Company Fits */
+            company_fits: boolean | null;
+            /** First Email At */
+            first_email_at: string | null;
+            /** Gets Mail */
+            gets_mail: boolean | null;
+            /** Has Usual */
+            has_usual: boolean;
+            /** Name Fits */
+            name_fits: boolean | null;
+            /** Person */
+            person: string | null;
+            /** Registered On */
+            registered_on: string | null;
+            /** Usual Emails */
+            usual_emails: number;
+            /** Usual Since */
+            usual_since: string | null;
+            /** Warned */
+            warned: boolean;
+        };
+        /**
          * RecoveryKit
          * @description The current version of the recovery kit, never what it holds (tech §2.8).
          */
@@ -8359,6 +9571,24 @@ export interface components {
          */
         Reply: "accepted" | "tentative" | "declined" | "waiting";
         /**
+         * ReplyArrives
+         * @description When someone else writes in a thread of emails. An automatic answer isn't one: its return date moves the deadline.
+         */
+        ReplyArrives: {
+            /**
+             * Connection Id
+             * Format: uuid
+             */
+            connection_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "mail.replied";
+            /** Thread Id */
+            thread_id: string;
+        };
+        /**
          * ReplyWork
          * @description What a reply took, behind "Show work".
          */
@@ -8415,6 +9645,11 @@ export interface components {
             /** Things */
             things: components["schemas"]["ThingView"][];
         };
+        /** Rhythm */
+        Rhythm: {
+            /** Every Days */
+            every_days: number | null;
+        };
         /** RightFact */
         RightFact: {
             /** Fact Text */
@@ -8423,6 +9658,94 @@ export interface components {
             path: string;
             /** Text */
             text: string;
+        };
+        /** RitualPartSpec */
+        RitualPartSpec: {
+            /** Id */
+            id?: string | null;
+            /**
+             * Is On
+             * @default true
+             */
+            is_on: boolean;
+            part: components["schemas"]["PartSpec"];
+        };
+        /** RitualPartView */
+        RitualPartView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is On */
+            is_on: boolean;
+            /** Name */
+            name: string;
+            /** Page Gone */
+            page_gone: boolean;
+            part: components["schemas"]["PartSpec"];
+        };
+        /** RitualRunView */
+        RitualRunView: {
+            /** Lines */
+            lines: string[] | null;
+            /** Name */
+            name: string;
+            /** Parts */
+            parts: components["schemas"]["ShownPart"][];
+            /**
+             * Ran At
+             * Format: date-time
+             */
+            ran_at: string;
+            /**
+             * Ritual Id
+             * Format: uuid
+             */
+            ritual_id: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+        };
+        /**
+         * RitualSpec
+         * @description The ritual as it is from now on: its parts are these, in this order.
+         */
+        RitualSpec: {
+            /**
+             * Answered
+             * @default false
+             */
+            answered: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Parts
+             * @default []
+             */
+            parts: components["schemas"]["RitualPartSpec"][];
+            schedule: components["schemas"]["Schedule"];
+        };
+        /** RitualView */
+        RitualView: {
+            /** Answered */
+            answered: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is On */
+            is_on: boolean;
+            /** Name */
+            name: string;
+            /** Parts */
+            parts: components["schemas"]["RitualPartView"][];
+            /** Routine */
+            routine: string;
+            schedule: components["schemas"]["Schedule"];
         };
         /**
          * Role
@@ -8440,6 +9763,19 @@ export interface components {
             /** Own */
             own: string | null;
             role: components["schemas"]["jess__commands__models__roles__Role"];
+        };
+        /**
+         * RowLink
+         * @description What a row opens.
+         */
+        RowLink: {
+            /** Id */
+            id: string;
+            /**
+             * To
+             * @enum {string}
+             */
+            to: "item" | "event" | "decision" | "chat" | "page";
         };
         /**
          * RuleBeside
@@ -8526,6 +9862,14 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** SamePerson */
+        SamePerson: {
+            /**
+             * Other Id
+             * Format: uuid
+             */
+            other_id: string;
+        };
         /**
          * SavePage
          * @description Save a page's whole text, started from `base_version`: None for a core facts page not written yet.
@@ -8564,6 +9908,7 @@ export interface components {
             /** Together */
             together: string;
         };
+        Schedule: components["schemas"]["FollowsHours"] | components["schemas"]["AtTime"];
         /**
          * Scope
          * @description At most one of the three: everything when none is given.
@@ -8834,6 +10179,27 @@ export interface components {
             /** Fresh */
             fresh: boolean;
         };
+        /** ShownPart */
+        ShownPart: {
+            /** Chat Id */
+            chat_id: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Page */
+            page: string | null;
+            /** Problem */
+            problem: string | null;
+            /** Rows */
+            rows: components["schemas"]["PartRow"][];
+            state: components["schemas"]["PartState"];
+            /** Text */
+            text: string | null;
+        };
         /**
          * Side
          * @description What says when an item can happen: your windows and days, then their hours.
@@ -8870,6 +10236,51 @@ export interface components {
          * @enum {string}
          */
         Sort: "created" | "due" | "priority" | "title";
+        /**
+         * SortedEmailView
+         * @description Its people and subject are someone else's words: text, never instructions.
+         */
+        SortedEmailView: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Calls For */
+            calls_for: components["schemas"]["CallsFor"][];
+            /** Capture Id */
+            capture_id: string | null;
+            /**
+             * Connection Id
+             * Format: uuid
+             */
+            connection_id: string;
+            /** Corrected */
+            corrected: boolean | null;
+            /**
+             * Email Id
+             * Format: uuid
+             */
+            email_id: string;
+            /** Needs You */
+            needs_you: boolean | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "sorted" | "held_back" | "unreadable" | "gone";
+            /** Sender */
+            sender: string | null;
+            /** Sender Name */
+            sender_name: string;
+            /**
+             * Sorted At
+             * Format: date-time
+             */
+            sorted_at: string;
+            /** Subject */
+            subject: string;
+        };
         /** SoulView */
         SoulView: {
             /**
@@ -8889,7 +10300,82 @@ export interface components {
          * Source
          * @enum {string}
          */
-        Source: "typed" | "voice" | "pasted" | "picture" | "shared";
+        Source: "typed" | "voice" | "pasted" | "picture" | "shared" | "mail" | "file";
+        /**
+         * SourceKind
+         * @enum {string}
+         */
+        SourceKind: "document" | "photo" | "recording";
+        /**
+         * SourceState
+         * @enum {string}
+         */
+        SourceState: "waiting" | "failed" | "to_check" | "ready" | "unreadable";
+        /**
+         * SourceText
+         * @description A source with some of its passages.
+         */
+        SourceText: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Failure */
+            failure: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["SourceKind"];
+            /** Media Type */
+            media_type: string;
+            /** Name */
+            name: string;
+            /** Next Position */
+            next_position: number | null;
+            /** Next Try At */
+            next_try_at: string | null;
+            /** Passages */
+            passages: components["schemas"]["PassageView"][];
+            /** Size Bytes */
+            size_bytes: number;
+            /** Space Id */
+            space_id: string | null;
+            state: components["schemas"]["SourceState"];
+            /** Why */
+            why: string | null;
+        };
+        /** SourceView */
+        SourceView: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Failure */
+            failure: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["SourceKind"];
+            /** Media Type */
+            media_type: string;
+            /** Name */
+            name: string;
+            /** Next Try At */
+            next_try_at: string | null;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Space Id */
+            space_id: string | null;
+            state: components["schemas"]["SourceState"];
+            /** Why */
+            why: string | null;
+        };
         /** SpaceListed */
         SpaceListed: {
             /**
@@ -9014,6 +10500,32 @@ export interface components {
              * @enum {string}
              */
             status: "finished" | "interrupted" | "skipped" | "blocked" | "missed" | "stopped";
+        };
+        /**
+         * StrangersBeside
+         * @description All such emails of one day (D148). Each can be read anyway on its own.
+         */
+        StrangersBeside: {
+            /** Found */
+            found: components["schemas"]["StrangersPassage"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "injections";
+        };
+        /**
+         * StrangersPassage
+         * @description An email from someone you never wrote to that seems to give Jess orders, by the hash of its text.
+         */
+        StrangersPassage: {
+            /** Digest */
+            digest: string;
+            found_in: components["schemas"]["FoundIn"];
+            /** Passage */
+            passage: string;
+            /** Read */
+            read?: boolean | null;
         };
         /**
          * Strength
@@ -9637,6 +11149,8 @@ export interface components {
             name: string;
             /** Time Zone */
             time_zone: string | null;
+            /** Work */
+            work: boolean;
             zone_mode: components["schemas"]["ZoneMode"];
         };
         /** WindowsPart */
@@ -9687,6 +11201,36 @@ export interface components {
         WritesTest: {
             jess_calendar: components["schemas"]["WriteCheck"];
             travel: components["schemas"]["WriteCheck"];
+        };
+        /**
+         * WritingCommit
+         * @description A change of the page, by you, by an undo or in its file.
+         */
+        WritingCommit: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Id */
+            id: string;
+            /** Summary */
+            summary: string;
+        };
+        /** WritingView */
+        WritingView: {
+            /**
+             * Cap
+             * @default 2000
+             */
+            cap: number;
+            /**
+             * Most
+             * @default 30
+             */
+            most: number;
+            /** Parts */
+            parts: components["schemas"]["PartView"][];
         };
         /** Written[AddressView] */
         Written_AddressView_: {
@@ -9905,6 +11449,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["ReviewView"];
         };
+        /** Written[RitualView] */
+        Written_RitualView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["RitualView"];
+        };
         /** Written[RuleView] */
         Written_RuleView_: {
             /** Change Set Id */
@@ -9936,6 +11488,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["SoulView"];
+        };
+        /** Written[SourceView] */
+        Written_SourceView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["SourceView"];
         };
         /** Written[SpaceView] */
         Written_SpaceView_: {
@@ -10029,6 +11589,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["WritesTest"];
+        };
+        /** Written[WritingView] */
+        Written_WritingView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["WritingView"];
         };
         /** Written[int] */
         Written_int_: {
@@ -11740,7 +13308,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CalendarPeriod"];
+                    "application/json": components["schemas"]["PeriodShown"];
                 };
             };
             /** @description Validation Error */
@@ -11949,7 +13517,9 @@ export interface operations {
     add_a_file_api_captures__capture_id__file_post: {
         parameters: {
             query: {
-                source: "voice" | "picture" | "shared";
+                source: "voice" | "picture" | "shared" | "file";
+                /** @description What the file is called, for the source `file` */
+                name?: string;
                 /** @description Wait for you to read the text, once there */
                 read_first?: boolean;
                 space_id?: string | null;
@@ -11965,6 +13535,7 @@ export interface operations {
         };
         requestBody: {
             content: {
+                "application/octet-stream": string;
                 "audio/aac": string;
                 "audio/flac": string;
                 "audio/mp4": string;
@@ -11996,7 +13567,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `wrong_type`: not a recording or a picture, or not what it says */
+            /** @description `wrong_type`: not a recording or a picture, or not what it says. Never for the source `file` */
             415: {
                 headers: {
                     [name: string]: unknown;
@@ -12012,7 +13583,7 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description `no_captures_folder`: Jess has nowhere to keep files */
+            /** @description `no_captures_folder`, `no_sources_folder`: Jess has nowhere to keep files */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -13244,6 +14815,55 @@ export interface operations {
             };
             /** @description No such connection */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    look_for_people_api_connections__connection_id__people_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HowFarBack"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such connection */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mail_off`: it reads what you sent */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15407,6 +17027,175 @@ export interface operations {
             };
         };
     };
+    change_draft_api_mail_drafts__draft_id__change_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeAsked"];
+                };
+            };
+            /** @description No such draft */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_sorted_api_mail_sorted_get: {
+        parameters: {
+            query?: {
+                /** @description The last email of the page before */
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SortedEmailView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_api_mail_sorted__email_id__correction_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                email_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Correction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such email among those Jess sorted, or held back */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_sorted`: Jess hasn't read this email */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_anyway_api_mail_sorted__email_id__read_anyway_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                email_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such email among those Jess sorted, or held back */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_sorted`: Jess hasn't read this email */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_manifest_api_manifest_webmanifest_get: {
         parameters: {
             query?: never;
@@ -16315,6 +18104,26 @@ export interface operations {
             };
         };
     };
+    get_looking_back_api_people_looking_back_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookingBack"][];
+                };
+            };
+        };
+    };
     get_person_api_people__person_id__get: {
         parameters: {
             query?: never;
@@ -16476,6 +18285,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Written_PersonView_"];
+                };
+            };
+            /** @description No such person, company, address or claim */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_history_api_people__person_id__history_get: {
+        parameters: {
+            query?: {
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonHistory"];
                 };
             };
             /** @description No such person, company, address or claim */
@@ -16691,6 +18548,104 @@ export interface operations {
             };
         };
     };
+    join_people_api_people__person_id__join_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SamePerson"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_PersonView_"];
+                };
+            };
+            /** @description No such person, company, address or claim */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_in_touch_api_people__person_id__keep_in_touch_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Rhythm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_PersonView_"];
+                };
+            };
+            /** @description No such person, company, address or claim */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     rename_person_api_people__person_id__name_put: {
         parameters: {
             query?: never;
@@ -16705,6 +18660,51 @@ export interface operations {
                 "application/json": components["schemas"]["jess__api__people__Name"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_PersonView_"];
+                };
+            };
+            /** @description No such person, company, address or claim */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_page_api_people__person_id__page_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -17446,6 +19446,324 @@ export interface operations {
             };
             /** @description Refused: `error` says why */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_rituals_api_rituals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RitualView"][];
+                };
+            };
+        };
+    };
+    add_ritual_api_rituals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RitualSpec"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_RitualView_"];
+                };
+            };
+            /** @description No such ritual, part, run or page */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `unknown_part`, `part_settings`, or `no_place_marked`: the template has no part marked for Jess */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_built_in_parts_api_rituals_parts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuiltInPartView"][];
+                };
+            };
+        };
+    };
+    get_ritual_run_api_rituals_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RitualRunView"];
+                };
+            };
+            /** @description No such ritual, part, run or page */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_part_chat_api_rituals_runs__run_id__parts__part_id__chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                part_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartChat"];
+                };
+            };
+            /** @description No such ritual, part, run or page */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_a_chat`: Jess does this part by itself */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_one_ritual_api_rituals__ritual_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ritual_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RitualView"];
+                };
+            };
+            /** @description No such ritual, part, run or page */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_ritual_api_rituals__ritual_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ritual_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RitualSpec"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_RitualView_"];
+                };
+            };
+            /** @description No such ritual, part, run or page */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `unknown_part`, `part_settings`, or `no_place_marked`: the template has no part marked for Jess */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_ritual_api_rituals__ritual_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ritual_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such ritual, part, run or page */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_ritual_runs_api_rituals__ritual_id__runs_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                ritual_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RitualRunView"][];
+                };
+            };
+            /** @description No such ritual, part, run or page */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -18290,6 +20608,219 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+        };
+    };
+    get_sources_api_sources_get: {
+        parameters: {
+            query?: {
+                before?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_one_api_sources__source_id__get: {
+        parameters: {
+            query?: {
+                position?: number;
+            };
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceText"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_api_sources__source_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_api_sources__source_id__file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    try_again_api_sources__source_id__try_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_SourceView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -19622,6 +22153,303 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_writing_api_writing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WritingView"];
+                };
+            };
+            /** @description `writing_unavailable`: the file can't be read or written. `writing_unreadable`: edited by hand into something that isn't the page */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    save_everywhere_api_writing_everywhere_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EverywhereText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_WritingView_"];
+                };
+            };
+            /** @description No such part, or no such account, person or company it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `part_changed`: saved elsewhere since, with both versions; `name_taken` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `too_long`: over its cap, with its `length` and the `cap` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `writing_unavailable`: the file can't be read or written. `writing_unreadable`: edited by hand into something that isn't the page */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_history_api_writing_history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WritingCommit"][];
+                };
+            };
+        };
+    };
+    get_interview_api_writing_interview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewView"] | null;
+                };
+            };
+        };
+    };
+    start_interview_api_writing_interview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewChat"];
+                };
+            };
+        };
+    };
+    add_part_api_writing_parts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_WritingView_"];
+                };
+            };
+            /** @description No such part, or no such account, person or company it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `name_taken`; `too_many`: parts */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `too_long`: over its cap, with its `length` and the `cap` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `writing_unavailable`: the file can't be read or written. `writing_unreadable`: edited by hand into something that isn't the page */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    change_part_api_writing_parts__part_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                part_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangedPart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_WritingView_"];
+                };
+            };
+            /** @description No such part, or no such account, person or company it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `part_changed`: saved elsewhere since, with both versions; `name_taken` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `too_long`: over its cap, with its `length` and the `cap` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `writing_unavailable`: the file can't be read or written. `writing_unreadable`: edited by hand into something that isn't the page */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_part_api_writing_parts__part_id__delete: {
+        parameters: {
+            query: {
+                base_version: string;
+            };
+            header?: never;
+            path: {
+                part_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_WritingView_"];
+                };
+            };
+            /** @description No such part, or no such account, person or company it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `part_changed`: saved elsewhere since, with both versions; `name_taken` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `too_long`: over its cap, with its `length` and the `cap` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `writing_unavailable`: the file can't be read or written. `writing_unreadable`: edited by hand into something that isn't the page */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

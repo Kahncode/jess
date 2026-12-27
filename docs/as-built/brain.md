@@ -57,7 +57,7 @@ What Jess remembers and recalls by itself. The tools are in `jess/tools/brain.py
 | Tool | Given to | What it does |
 | --- | --- | --- |
 | `brain_search`, `brain_read` | every run | the pages that answer, each with a passage; a page whole, by its path or name |
-| `brain_remember` | all but sub-runs | a fact kept once on its page, made when there is none (`keeping.py`) |
+| `brain_remember` | all but sub-runs | a fact kept once on its page, made when there is none (`keeping.py`); of several people with the name, by the person's id |
 | `brain_link`, `brain_correct`, `brain_forget` | all but sub-runs | as the commands |
 
 - **How Jess knows a fact is set by code.** `stated` takes words of yours (`said`), which are looked for in your messages of the run's own chat; without them it is `inferred`. Words Jess wrote around your answer to a card, an option it wrote, a reply and another chat's messages don't count. Code finds your message; how the fact is reworded from it is the model's.
@@ -70,6 +70,7 @@ What Jess remembers and recalls by itself. The tools are in `jess/tools/brain.py
 - **The core facts** (`core.py`) are in the stable part of a chat's turn, a background agent's, the sorting's and the splitting's prompts, and in their sources. What a text for someone else gives away of them is [a warning](effects.md#the-core-facts). They never hold a claim, and a fact of another kind named "Core facts" is refused. A write over the cap gives Jess the size, and it shortens them with the same tools. When the file can't be read, the run goes on without them.
 - **When the brain can't be searched**, the tool says so and code ends the chat's reply with a line that says it too. Without GBrain, `way: files` tells the model that only words were looked for.
 - **Before a long chat is shortened**, its facts are kept by the same rules ([chat](chat.md)).
+- **Parts marked for Jess:** on a page with any, a run writes in them and nowhere else ([rituals](rituals.md#on-a-page)).
 
 ## Files, commits and undo together
 

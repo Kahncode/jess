@@ -20,6 +20,8 @@ from jess.commands.runs.leases import RunKind
 from jess.commands.scheduling.rules import RemoveRule, list_rules
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.settings import ChangeSettings
+from jess.commands.writing.kept import read_file, write_page
+from jess.commands.writing.page import WritingPage, everywhere
 from jess.db.database import Database
 from jess.jobs import Work
 from jess.settings import JessSettings, SecretsSettings
@@ -49,12 +51,17 @@ YOURS = (
     "trust_rules",
     "approval_grants",
     "declines",
+    "mail_corrections",
     "proposal_answers",
     # How to work with you, and the soul file
     "agreement_docs",
     "agreement_revisions",
+    # How you write, whose file is compared too
+    "writing_pages",
     # What runs by itself, and when
     "routines",
+    "rituals",
+    "ritual_parts",
 )
 ALL_TOOLS = frozenset().union(*(each.commands for each in TOOLS.values()))
 
@@ -69,7 +76,8 @@ async def desk(
 
 async def yours(work: Work) -> dict[str, list[str]]:
     async with work.transaction() as session:
-        return {
+        page = str(await read_file(session))
+        return {"writing": [page]} | {
             table: sorted((await session.execute(text(f"SELECT to_jsonb(t)::text FROM {table} t"))).scalars())  # noqa: S608
             for table in YOURS
         }
@@ -97,6 +105,18 @@ async def test_with_every_tool_granted_a_run_changes_nothing_that_is_only_yours(
     assert await yours(work) == before
 
 
+async def test_no_run_writes_the_page_on_how_you_write_whatever_calls_it(
+    database: Database, user_id: uuid.UUID
+) -> None:
+    work = Work(database, user_id)
+    before = await yours(work)
+    client, shouting = SecretsClient(SecretsSettings()), WritingPage(everywhere=everywhere("Shout."))
+    async with agent_run(work, client) as held, held.work(RUN_COMMANDS).transaction() as session:
+        with pytest.raises(NotForRunsError):
+            await write_page(session, None, shouting, "Changed")
+    assert await yours(work) == before
+
+
 async def test_a_run_never_writes_in_your_own_calendar(desk: PlanningDesk) -> None:
     async with desk.work.transaction() as session:
         command = await COMMANDS["plan.write"].example(session)
@@ -117,7 +137,13 @@ def test_a_tool_on_a_command_that_is_yours_cannot_be_registered() -> None:
 
 
 @pytest.mark.parametrize(
-    ("trigger", "name"), [("background", "plan_replan"), ("test_fire", "blocks_move"), ("run", "settings_propose")]
+    ("trigger", "name"),
+    [
+        ("background", "plan_replan"),
+        ("test_fire", "blocks_move"),
+        ("run", "settings_propose"),
+        ("ritual", "rituals_propose"),
+    ],
 )
 async def test_a_tool_outside_the_grant_is_neither_offered_nor_run(desk: PlanningDesk, trigger: Any, name: str) -> None:  # noqa: ANN401
     async with (

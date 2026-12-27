@@ -1,8 +1,9 @@
 """
 Where a person or a company can be written to or called, on each channel (features §18, tech §1.5).
 
-One you give is known. One read from outside is claimed, with its source, and only you make it known: `is_known` is
-what the check of a recipient reads, and never counts a claim.
+One you give is known. One read from outside is claimed, with its source, and only you make it known: the check of a
+recipient (`jess.commands.effects.recipients`) never counts a claim. One you wrote to yourself is known too
+(`jess.commands.people.from_mail`), unless it is nearly the same as another known one.
 """
 
 import uuid
@@ -10,11 +11,12 @@ from typing import Annotated, Self
 from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, model_validator
-from sqlalchemy import ColumnElement, delete, exists, func, insert, select, update
+from sqlalchemy import ColumnElement, delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.brain.known import one_line
 from jess.commands.layer import Actor, Command, Done, NotFoundError, execute
+from jess.commands.people.history import note_kept
 from jess.commands.people.views import AddressView, Channel, Source, example_person, get_company, get_person
 from jess.commands.scheduling.hours import refuse
 from jess.db.people_models import ContactAddress
@@ -74,12 +76,6 @@ class Whose(BaseModel):
         return whose & (row.channel == channel) & (func.lower(row.address) == func.lower(address))
 
 
-async def is_known(session: AsyncSession, whose: Whose, channel: Channel, address: str) -> bool:
-    """Whether you confirmed that this is theirs. One that is only claimed isn't known."""
-    query = select(exists().where(whose.is_at(channel, address), ContactAddress.claimed_by.is_(None)))
-    return bool((await session.execute(query)).scalar_one())
-
-
 async def _there(session: AsyncSession, whose: Whose, new: NewAddress) -> AddressView | None:
     """The same address of theirs, locked."""
     query = select(ContactAddress).where(whose.is_at(new.channel, new.address)).with_for_update()
@@ -91,6 +87,8 @@ async def _insert(session: AsyncSession, whose: Whose, new: NewAddress, claimed_
     view = AddressView(id=uuid.uuid7(), **new.model_dump(), claimed_by=claimed_by)
     of = {"person_id": whose.person_id, "organisation_id": whose.company_id}
     await session.execute(insert(ContactAddress).values(user_id=await require_user(session), **of, **view.model_dump()))
+    if new.channel is Channel.EMAIL:
+        await note_kept(session, [new.address])
     return view
 
 
@@ -105,7 +103,7 @@ class AddAddress(Command[AddressView], Whose):
         name = await self.name(session, alone=True)
         if (view := await _there(session, self, self.new)) is None:
             view = await _insert(session, self, self.new, None)
-        elif view.claimed_by is not None:
+        else:
             view = await _confirm(session, view)
         return Done(f'Added an address of "{name}"', view)
 
@@ -136,7 +134,9 @@ class ClaimAddress(Command[AddressView], Whose):
 
 
 async def _confirm(session: AsyncSession, view: AddressView) -> AddressView:
-    await session.execute(update(ContactAddress).where(ContactAddress.id == view.id).values(claimed_by=None))
+    """Your word, also over what an email you sent said."""
+    known = update(ContactAddress).where(ContactAddress.id == view.id).values(claimed_by=None, by_mail=False)
+    await session.execute(known)
     return view.model_copy(update={"claimed_by": None})
 
 

@@ -24,7 +24,7 @@ from jess.commands.planning.view import read_plan
 from jess.commands.planning.ways_out import MoveToNextWeek, next_week
 from jess.commands.planning.writing import WritePlan
 from jess.outside.sources import Whose, declare
-from jess.tools.registry import CHAT_ONLY, Call, Nothing, Result, command_tool, tool
+from jess.tools.registry import CHATS, Call, Nothing, Result, command_tool, tool
 
 
 class NoArguments(BaseModel):
@@ -97,7 +97,7 @@ async def read(call: Call, _: NoArguments) -> Result:
     "Plan the week again: the solver places every task around the events, the rules and the pinned blocks, and the"
     " blocks are written to the Jess calendar.",
     NoArguments,
-    given_to=CHAT_ONLY,
+    given_to=CHATS,
     answers=Replanned,
     commands=(WritePlan, ClosePlanCards, RaiseDecision),
 )
@@ -116,7 +116,7 @@ async def replan(call: Call, _: NoArguments) -> Result:
     "blocks_move",
     "Move a planned block to another time, with its event. It is then pinned: a replan leaves it there.",
     BlockMoved,
-    given_to=CHAT_ONLY,
+    given_to=CHATS,
     answers=Nothing,
     commands=(MoveBlock,),
 )
@@ -132,7 +132,7 @@ async def move(call: Call, to: BlockMoved) -> Result:
     "plan_next_week",
     "Leave a task for the first week after those planned.",
     ItemLater,
-    given_to=CHAT_ONLY,
+    given_to=CHATS,
     answers=ItemView,
     commands=(MoveToNextWeek,),
 )
@@ -146,5 +146,5 @@ async def leave_for_later(call: Call, wanted: ItemLater) -> Result:
 
 
 command_tool(
-    UnpinBlock, "blocks_unpin", "Let the next replan move a pinned block again.", answers=Nothing, given_to=CHAT_ONLY
+    UnpinBlock, "blocks_unpin", "Let the next replan move a pinned block again.", answers=Nothing, given_to=CHATS
 )

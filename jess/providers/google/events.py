@@ -30,6 +30,7 @@ from jess.providers.events import (
 )
 from jess.providers.google.answers import read
 from jess.providers.link import Link
+from jess.providers.mail import ADDRESS_LENGTH
 from jess.providers.problems import Api, CalendarClosedError, UnreachableError
 from shared.calendar_contract import JESS_PROPERTY
 from shared.core.logging import get_logger
@@ -42,7 +43,7 @@ _CONTROL = frozenset({"Cc", "Cs"})
 _FIELDS = (
     "nextPageToken,nextSyncToken,items(id,status,etag,htmlLink,eventType,iCalUID,recurringEventId,summary,description,location,"
     "start(date,dateTime),end(date,dateTime),transparency,creator(email),organizer(email),guestsCanModify,"
-    "attendees(self,responseStatus),extendedProperties(private))"
+    "attendees(self,email,resource,responseStatus),extendedProperties(private))"
 )
 _ALWAYS = {"maxResults": _PAGE, "singleEvents": "true", "fields": _FIELDS}
 _LINK_HOSTS = frozenset({"www.google.com", "calendar.google.com"})
@@ -74,6 +75,8 @@ class _Person(BaseModel):
 
 class _Guest(BaseModel):
     is_self: bool = Field(default=False, alias="self")
+    email: str = ""
+    resource: bool = False
     answer: Literal["accepted", "tentative", "declined", "needsAction"] = Field(
         default="needsAction", alias="responseStatus"
     )
@@ -182,8 +185,15 @@ def _event(event: _Event) -> CalendarEvent:
         made_by_jess=JESS_PROPERTY in event.properties.private,
         author=event.creator.email.lower() or None,
         organizer=event.organizer.email.lower() or None,
+        guests=_guests(event),
         guests_can_edit=event.guests_can_modify,
     )
+
+
+def _guests(event: _Event) -> tuple[str, ...]:
+    others = (each for each in event.attendees if not each.is_self and not each.resource and each.answer != "declined")
+    addresses = (plain(each.email, ADDRESS_LENGTH).strip().lower() for each in others)
+    return tuple(sorted({each for each in addresses if "@" in each}))
 
 
 def _times(event: _Event) -> dict[str, Any]:

@@ -26,3 +26,5 @@ data:
 # The recordings and pictures you add, until they are read
 captures:
   root: ".tmp/jess/captures"
+sources:
+  root: ".tmp/jess/sources"

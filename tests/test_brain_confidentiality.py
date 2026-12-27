@@ -16,6 +16,7 @@ from jess.commands.effects import core_sharing
 from jess.commands.effects.core_sharing import UNCHECKED
 from jess.commands.people.addresses import AddAddress, NewAddress
 from jess.commands.people.companies import SetCompany
+from jess.commands.people.persons import AddPerson
 from jess.commands.people.views import Channel
 from jess.commands.runs.leases import HeldRun
 from jess.db.database import Database
@@ -33,7 +34,7 @@ from tests.items import run
 from tests.own_events_desk import Yours, own_events_desk
 
 MARTA, PAUL, BOB, OFFICE = "marta@example.com", "paul@example.com", "bob@example.com", "office@example.com"
-NOBODY = "nobody@example.com"
+NOBODY, ADA = "nobody@example.com", "ada@example.com"
 CORE = """## Facts
 - Lives in Lisbon (you said, 2026-11-03)
 - On holiday from 03/02 to 10/02 (you said, 2026-12-01)
@@ -77,6 +78,10 @@ async def know(work: Work) -> None:
             await run(session, SetCompany(person_id=people[name], company_id=companies[company]))
             email = NewAddress(channel=Channel.EMAIL, address=address)
             await run(session, AddAddress(person_id=people[name], new=email))
+        # You wrote to her, and there is nothing to say about her yet
+        ada = (await run(session, AddPerson(name="Ada"))).id
+        await run(session, SetCompany(person_id=ada, company_id=companies["Contoso"]))
+        await run(session, AddAddress(person_id=ada, new=NewAddress(channel=Channel.EMAIL, address=ADA)))
         office = NewAddress(channel=Channel.EMAIL, address=OFFICE)
         await run(session, AddAddress(company_id=companies["Contoso"], new=office))
 
@@ -110,6 +115,8 @@ async def warned(desk: EffectDesk, held: HeldRun, *guests: str, words: str = "Se
         ("Contoso", (OFFICE,), None),
         ("Marta", (MARTA,), None),
         ("Marta", (PAUL,), None),
+        ("Contoso", (ADA,), None),
+        ("Northwind", (ADA,), "**Contoso**"),
         ("Website", (MARTA, BOB), None),
         ("Launch", (MARTA,), None),
         ("Lunch", (PAUL,), None),

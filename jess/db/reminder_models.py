@@ -21,7 +21,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from jess.db.base import Base, created_at_column, user_id_column
 from jess.db.item_models import STATUSES
 
-CONDITION_KINDS = "('items.status', 'time.passed', 'events.ended', 'events.changed')"
+CONDITION_KINDS = "('items.status', 'time.passed', 'events.ended', 'events.changed', 'mail.replied')"
 CONDITION_CHECKS = {
     "kind": f"kind IN {CONDITION_KINDS}",
     "what": (
@@ -32,7 +32,10 @@ CONDITION_CHECKS = {
     "event": (
         "CASE WHEN kind IN ('events.ended', 'events.changed')"
         " THEN account_id IS NOT NULL AND calendar_id IS NOT NULL AND event_id IS NOT NULL"
-        " ELSE account_id IS NULL AND calendar_id IS NULL AND event_id IS NULL END"
+        " AND thread_id IS NULL"
+        " WHEN kind = 'mail.replied'"
+        " THEN account_id IS NOT NULL AND thread_id IS NOT NULL AND calendar_id IS NULL AND event_id IS NULL"
+        " ELSE account_id IS NULL AND calendar_id IS NULL AND event_id IS NULL AND thread_id IS NULL END"
     ),
     "status": f"status IN {STATUSES}",
     "fired": "(fired_at IS NULL) = (fired_by IS NULL) AND (fired_at IS NULL) = (fired_for IS NULL)",
@@ -76,6 +79,8 @@ class Condition(Base):
     account_id: Mapped[str | None] = mapped_column(Text)
     calendar_id: Mapped[str | None] = mapped_column(Text)
     event_id: Mapped[str | None] = mapped_column(Text)
+    # mail.replied: the thread, of the account above, by the provider's id
+    thread_id: Mapped[str | None] = mapped_column(Text)
     deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     fired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     fired_by: Mapped[str | None] = mapped_column(Text)

@@ -23,7 +23,7 @@ from jess.providers.mail import (
     PositionForgottenError,
 )
 from jess.providers.problems import Api, ApiSwitchedOffError, PermissionMissingError, Problem, ProviderError
-from shared.mail_contract import MailLabel
+from shared.mail_contract import MailChange, MailLabel
 from shared.sign_in_contract import Permission
 
 BUDGET, ANSWER, IN_SPAM, RESTORED = "18f1", "18f3", "18f2", "18f5"
@@ -72,6 +72,16 @@ class MailContract(ABC):
             await mail.read_new("7")
         assert await mail.list_since(SINCE) == (EmailRef(BUDGET, BUDGET), EmailRef(ANSWER, BUDGET))
 
+    async def test_where_emails_are_and_which_labels_are_yours(self) -> None:
+        mail = self.provider(MailSituation.MAILBOX)
+
+        # One Jess's by its id, one by its name; and nothing of an email in Spam
+        assert await mail.own_labels() == {"Label_11": "Invoices"}
+        there = await mail.places([BUDGET, IN_SPAM])
+        assert there.keys() == {BUDGET}
+        assert "INBOX" in there[BUDGET]
+        await mail.organize(MailChange(ids=(BUDGET,), remove=("INBOX",)))
+
     async def test_an_email_says_who_wrote_it_and_whose_words_it_holds(self) -> None:
         mail = self.provider(MailSituation.MAILBOX)
 
@@ -107,6 +117,14 @@ class MailContract(ABC):
         assert thread is not None
         assert [each.headers.ref.external_id for each in thread.emails] == [BUDGET, ANSWER]
         assert thread.labels == {MailLabel.TASK}
+
+    async def test_the_emails_with_a_label_of_jess_are_listed(self) -> None:
+        mail = self.provider(MailSituation.MAILBOX)
+        (first, *_) = await mail.labelled(MailLabel.TASK)
+        thread = await mail.read_thread(first.thread_id)
+        assert thread is not None
+        assert MailLabel.TASK in thread.labels
+        assert await mail.labelled(MailLabel.FOLLOW) == ()
 
     async def test_a_search_gives_headers_and_leaves_spam_out(self) -> None:
         found = await self.provider(MailSituation.MAILBOX).search("budget", 5)

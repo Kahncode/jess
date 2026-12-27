@@ -10,7 +10,7 @@ Every request is made before anything is written, as for the calendars (`jess.co
 
 import asyncio
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from uuid import UUID
@@ -23,6 +23,7 @@ from jess.db.mail_models import EmailRow, Mailbox
 from jess.db.user import require_user
 from jess.providers.mail import EmailRef, Headers, MailProvider, NewMail, PositionForgottenError
 from jess.providers.problems import ProviderError
+from shared.mail_contract import MailLabel
 
 # What a mailbox just connected starts with
 FIRST = timedelta(days=14)
@@ -83,6 +84,28 @@ async def _known(session: AsyncSession, connection_id: UUID, ids: Sequence[str])
     return set((await session.execute(query)).scalars())
 
 
+async def read_labelled(mail: MailProvider) -> dict[MailLabel, tuple[EmailRef, ...]]:
+    """The emails you handed to Jess with a label that follows their thread. Raises a `ProviderError`."""
+    return {label: await mail.labelled(label) for label in (MailLabel.FOLLOW, MailLabel.MANAGE)}
+
+
+async def missing(
+    session: AsyncSession,
+    mail: MailProvider,
+    connection_id: UUID,
+    labelled: Mapping[MailLabel, Sequence[EmailRef]] | None,
+    found: Sequence[Headers],
+) -> tuple[Headers, ...]:
+    """Of those labelled, the ones Jess never read, such as one older than the first read. The newest first."""
+    refs = {each.external_id: each for refs in (labelled or {}).values() for each in refs}
+    known = await _known(session, connection_id, list(refs)) | {each.ref.external_id for each in found}
+    new = [each for each in refs if each not in known][:AT_ONCE]
+    read: list[Headers | None] = []
+    for start in range(0, len(new), _TOGETHER):
+        read += await asyncio.gather(*(mail.read_headers(each) for each in new[start : start + _TOGETHER]))
+    return tuple(each for each in read if each is not None)
+
+
 async def keep(session: AsyncSession, connection_id: UUID, found: Sequence[Headers]) -> None:
     user_id = await require_user(session)
     rows = [
@@ -104,5 +127,6 @@ def _values(ref: EmailRef, headers: Headers) -> dict[str, object]:
         "cc_addresses": [each.address for each in headers.cc],
         "subject": headers.subject,
         "sent": headers.sent,
+        "automatic": headers.automatic,
         "untrusted": not headers.your_subject,
     }

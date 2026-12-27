@@ -119,7 +119,7 @@ async def test_each_command_and_its_undo_are_one_commit_each(
     before, commits = files(data), len(log(data))
 
     async with database.transaction(user_id=user_id) as session:
-        done = await execute(session, command, actor=Actor.JESS)
+        done = await execute(session, command, actor=Actor.YOU if command.only_yours else Actor.JESS)
     assert done.change_set_id is not None
     assert files(data) != before
     assert len(log(data)) == commits + 1

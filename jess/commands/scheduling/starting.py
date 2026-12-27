@@ -27,6 +27,7 @@ _WINDOWS = {
     "Deep work": _on((0, 2), "09:00", "11:30"),
     "Personal": [*_on((0, 1, 2, 3, 4), "18:30", "21:30"), *_on((5, 6), "10:00", "20:00")],
 }
+_FOR_WORK = frozenset({"Work", "Deep work"})
 _RULES: tuple[Parameters, ...] = (
     LimitDayRule(minutes=360),
     LongestWithoutBreakRule(minutes=120, break_minutes=10),
@@ -43,7 +44,8 @@ class StartScheduling(Command[None]):
         names = set((await session.execute(select(func.lower(Window.name)))).scalars())
         for name, weekly in _WINDOWS.items():
             if name.lower() not in names:
-                await write_window(session, NewWindow.model_validate({"name": name, "hours": {"weekly": weekly}}))
+                window = {"name": name, "hours": {"weekly": weekly}, "work": name in _FOR_WORK}
+                await write_window(session, NewWindow.model_validate(window))
         kinds = set((await session.execute(select(SchedulingRule.kind).where(Scope().matches()))).scalars())
         for parameters in _RULES:
             if parameters.kind not in kinds:

@@ -38,6 +38,7 @@ export const KINDS: Record<Kind, { label: string; filter: string; icon: IconName
 export function idOf(automation: Automation): string {
   if (automation.routine) return `routine:${automation.routine}`;
   if (automation.condition_id) return `condition:${automation.condition_id}`;
+  if (automation.follow_id) return `follow:${automation.follow_id}`;
   return `reminder:${automation.reminder_id ?? automation.name}`;
 }
 

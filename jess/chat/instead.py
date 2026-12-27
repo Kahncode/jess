@@ -2,7 +2,7 @@
 "No, because…" (features §9, D16): what you say with a no to an approval is a new instruction, not a final no.
 
 It goes in the chat that asked, as if you had written it there, or in a new one when a routine or background work asked.
-Its turn revises what was asked, and shows a new card.
+Its turn revises what was asked, and shows a new card. "Change it" on a draft does the same (`change_in`).
 """
 
 from uuid import UUID
@@ -12,7 +12,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.chat.sending import NewChat, create_chat
 from jess.chat.store import add_message, close_lost, lock_chat, open_turn, touch, turn_at_work
 from jess.commands.decisions.templates import ANSWER, PAYLOAD, ApproveAnswer
-from jess.commands.effects.approving import KIND, asked_of
+from jess.commands.effects.approving import asked_of
+from jess.commands.effects.cards import KIND
+from jess.commands.effects.emails import EmailTold
+from jess.commands.keys import KeyInAnswerError, find_keys
+from jess.commands.mail.drafts import DraftNotFoundError
+from jess.commands.mail_replies.kept import draft_row
 from jess.db.chat_models import Chat
 from jess.db.decision_models import Decision
 from jess.outside.markers import marked, new_mark
@@ -26,15 +31,41 @@ async def instruction_in(session: AsyncSession, card: Decision) -> UUID | None:
     if not isinstance(answer, ApproveAnswer) or answer.reason is None:
         return None
     asked, title = await asked_of(session, card.id), PAYLOAD.validate_python(card.payload).title
-    chat_id = asked.chat_id if asked.chat_id and await session.get(Chat, asked.chat_id) else None
+    return await _say(session, asked.chat_id, title, 'No to "{}".', answer.reason, tainted=asked.tainted)
+
+
+async def change_in(session: AsyncSession, draft_id: UUID, change: str) -> tuple[UUID, UUID | None]:
+    """What you want changed in a draft, in the chat that wrote it. The chat, and the turn to start, as above."""
+    row = await draft_row(session, draft_id)
+    if row is None or row.state != "open" or row.shown is None:
+        raise DraftNotFoundError
+    if find_keys(change):
+        raise KeyInAnswerError
+    title = EmailTold.model_validate(row.shown).subject or "No subject"
+    chat_id = await _chat(session, row.chat_id, title, tainted=True)
+    told = f'Change the draft "{{}}" (draft_id {row.id}).'
+    return chat_id, await _say(session, chat_id, title, told, change, tainted=True)
+
+
+async def _chat(session: AsyncSession, chat_id: UUID | None, title: str, *, tainted: bool) -> UUID:
+    """The one that asked, or a new one."""
+    chat_id = chat_id if chat_id and await session.get(Chat, chat_id) else None
     if chat_id is None:
         chat_id = (await create_chat(session, NewChat())).chat_id
         # The card may quote words of someone else
-        await touch(session, chat_id, title=title[:_TITLE_LENGTH], tainted=asked.tainted)
+        await touch(session, chat_id, title=title[:_TITLE_LENGTH], tainted=tainted)
+    return chat_id
+
+
+async def _say(  # noqa: PLR0913 - what is said, and where
+    session: AsyncSession, chat_id: UUID | None, title: str, about: str, words: str, *, tainted: bool
+) -> UUID | None:
+    """`about`: code's own words around the title."""
+    chat_id = await _chat(session, chat_id, title, tainted=tainted)
     chat = await lock_chat(session, chat_id)
     await close_lost(session, chat_id)
     # The card's words may be someone else's, and what you say isn't: they stay marked in it
-    shown = marked(title, new_mark()) if asked.tainted or chat.tainted else title
-    await add_message(session, chat_id, f'No to "{shown}". {answer.reason}', answer.reason)
+    shown = marked(title, new_mark()) if tainted or chat.tainted else title
+    await add_message(session, chat_id, f"{about.replace('{}', shown)} {words}", words)
     await touch(session, chat_id)
     return None if await turn_at_work(session, chat.id) else await open_turn(session, chat)

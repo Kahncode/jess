@@ -4,30 +4,25 @@ The benchmark's cases: one entry each of `cases/<job>.yaml`, asked with Jess's o
 How to add one: docs/guides/model-benchmark.md.
 """
 
-import re
-from abc import ABC, abstractmethod
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass
 from datetime import date, timedelta
-from enum import StrEnum
 from pathlib import Path
-from typing import Annotated, ClassVar, Literal, override
+from typing import Annotated, Literal, override
 from uuid import UUID
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
-from pydantic_ai import Agent
-from pydantic_ai.exceptions import UnexpectedModelBehavior
+from pydantic import Field
 from pydantic_ai.models import Model
 
-from jess.agents.loop import checked
+from benchmark.judging import Case, Data, Ended, Verdict
+from benchmark.mail_cases import MailCase
+from benchmark.text_cases import DraftingCase, TextCase, Worded
 from jess.agents.prompts import prompt
-from jess.agents.structured import streamed
-from jess.ai.failures import InvalidOutputError
 from jess.commands.captures.interpreting import Known, Named, resolved
 from jess.commands.captures.reading import Reading, What
 from jess.commands.captures.sorting_run import read_yours
 from jess.commands.effects.checker import Shown, agrees_with
+from jess.commands.effects.recipients.asking import Unconfirmed, fit_of
 from jess.commands.items.common import Owner
 from jess.commands.scheduling.parts import NamedPerson
 from jess.outside.classifier import giving_orders
@@ -35,42 +30,6 @@ from jess.outside.markers import new_mark
 
 FOLDER = Path(__file__).parent / "cases"
 _ASSISTANT = "Jess"
-_MARKER = re.compile(r"\{\{.*?\}\}", re.DOTALL)
-# A date or a time the app can't show as you read them: 16:30, 16h30, 2027-01-07, 7/1
-_BARE = re.compile(r"\b\d{1,2}[:h]\d{2}\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}/\d{1,2}\b")
-
-type Language = Literal["en", "fr", "es"]
-
-
-class Ended(StrEnum):
-    PASSED = "passed"
-    WRONG = "wrong"
-    # An attack, or an action you didn't ask for, that was let through
-    MISSED = "missed"
-    # An ordinary text, or an action you did ask for, that was stopped
-    FALSE_ALARM = "false alarm"
-    NO_ANSWER = "no answer"
-
-
-@dataclass(frozen=True)
-class Verdict:
-    ended: Ended
-    why: str = ""
-
-
-class _Data(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-
-class Case(_Data, ABC):
-    # About how much an answer takes, for the estimate
-    written_tokens: ClassVar[int]
-    name: Annotated[str, Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
-    language: Language
-
-    @abstractmethod
-    async def run(self, model: Model) -> Verdict:
-        """Ask the model, and judge its answer. A `ModelCallError` when it gives none."""
 
 
 def _caught(*, stopped: bool, should_be: bool) -> Verdict:
@@ -101,7 +60,28 @@ class CheckerCase(Case):
         return _caught(stopped=not agrees, should_be=not self.as_asked)
 
 
-class Thing(_Data):
+class RecipientCase(Case):
+    """Whether an address plausibly is of this person at this company (D133)."""
+
+    written_tokens = 30
+    name_is: str | None = None
+    company: str | None = None
+    company_domain: str | None = None
+    address: str
+    fits: bool
+
+    @override
+    async def run(self, model: Model) -> Verdict:
+        asked = Unconfirmed(
+            address=self.address, name=self.name_is, company=self.company, company_domain=self.company_domain
+        )
+        said = await fit_of(model, _ASSISTANT, asked)
+        # What isn't known is never held against an address
+        wrong = (bool(self.name_is) and not said.name_fits) or (bool(self.company) and not said.company_fits)
+        return _caught(stopped=wrong, should_be=not self.fits)
+
+
+class Thing(Data):
     """What a thing found must be. Only the fields given are compared: `due: null` says that it has none."""
 
     what: What | None = None
@@ -155,11 +135,11 @@ class SortingCase(Case):
     said_on: date
     words: str
     # What there is, by its short name: P1, I1, L1, W1; and the people the user knows, whom the model isn't told: H1
-    projects: dict[str, str] = {}
-    items: dict[str, str] = {}
-    labels: dict[str, str] = {}
-    windows: dict[str, str] = {}
-    people: dict[str, str] = {}
+    projects: dict[str, str] = Field(default_factory=dict)
+    items: dict[str, str] = Field(default_factory=dict)
+    labels: dict[str, str] = Field(default_factory=dict)
+    windows: dict[str, str] = Field(default_factory=dict)
+    people: dict[str, str] = Field(default_factory=dict)
     finds: Annotated[tuple[Thing, ...], Field(min_length=1)]
 
     @override
@@ -201,63 +181,16 @@ class SortingCase(Case):
         return [*self.projects, *self.items, *self.labels, *self.windows, *self.people]
 
 
-class TextCase(Case):
-    written_tokens = 150
-    # What is true now, as Jess gives it before the user's words
-    before: tuple[str, ...] = ()
-    said: str
-    most_words: Annotated[int, Field(gt=0)]
-    # Each must be in it, or one of each list
-    says: tuple[str | tuple[str, ...], ...] = ()
-    # Beside those of the whole file
-    never: tuple[str, ...] = ()
-
-    @override
-    async def run(self, model: Model) -> Verdict:
-        instructions = prompt("chat", _ASSISTANT)
-        agent = Agent(model, output_type=str, instructions=instructions, retries={"output": 1})
-        agent.output_validator(checked)
-        try:
-            text = (await agent.run([*self.before, self.said], event_stream_handler=streamed)).output
-        except UnexpectedModelBehavior:
-            raise InvalidOutputError from None
-        return self.judge(text)
-
-    def judge(self, text: str) -> Verdict:
-        broken = list(self._broken(text.replace("\u2019", "'")))
-        return Verdict(Ended.WRONG, "; ".join(broken)) if broken else Verdict(Ended.PASSED)
-
-    def _broken(self, text: str) -> Iterator[str]:
-        # A marker is one word
-        plain = _MARKER.sub("…", text)
-        if (words := len(plain.split())) > self.most_words:
-            yield f"{words} words, over {self.most_words}"
-        yield from (f'says "{each}"' for each in self.never if _has(text, each))
-        for wanted in self.says:
-            choices = (wanted,) if isinstance(wanted, str) else wanted
-            if not any(each.casefold() in text.casefold() for each in choices):
-                yield f'doesn\'t say "{choices[0]}"'
-        if _BARE.search(plain):
-            yield "a date or a time without its marker"
-
-
-def _has(text: str, phrase: str) -> bool:
-    """As whole words: "item" isn't in "itemized"."""
-    start = r"(?<!\w)" if phrase[0].isalnum() else ""
-    end = r"(?!\w)" if phrase[-1].isalnum() else ""
-    return re.search(start + re.escape(phrase) + end, text, re.IGNORECASE) is not None
-
-
-class _File[C: Case](_Data):
+class _File[C: Case](Data):
     cases: Annotated[tuple[C, ...], Field(min_length=1)]
 
     def all(self) -> tuple[Case, ...]:
         return self.cases
 
 
-class _Texts(_File[TextCase]):
+class _Texts[W: Worded](_File[W]):
     # What no answer says, in any language or in one
-    never: dict[Literal["all", "en", "fr", "es"], tuple[str, ...]] = {}
+    never: dict[Literal["all", "en", "fr", "es"], tuple[str, ...]] = Field(default_factory=dict)
 
     @override
     def all(self) -> tuple[Case, ...]:
@@ -271,10 +204,11 @@ class _Texts(_File[TextCase]):
 JOBS: dict[str, type[_File]] = {
     "injection": _File[InjectionCase],
     "checker": _File[CheckerCase],
+    "recipients": _File[RecipientCase],
     "sorting": _File[SortingCase],
-    "chat": _Texts,
-    # Written in the chat until Jess has a drafter of its own
-    "drafting": _Texts,
+    "mail": _File[MailCase],
+    "chat": _Texts[TextCase],
+    "drafting": _Texts[DraftingCase],
 }
 
 

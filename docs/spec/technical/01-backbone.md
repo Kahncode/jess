@@ -18,7 +18,7 @@ Seven containers, all started by Docker Compose. Nothing is spawned at runtime. 
 | `jess` | API and worker (two processes, one image). Chat turns, agent loops, time engine, solver, checker, readers | `postgres`, `secrets`, `sandbox`, `brain` |
 | `postgres` | The database engine | Only `jess` |
 | `backups` | wal-g: the database's nightly full backup (§2.8, D72) | Nothing: no network, `postgres` through its socket |
-| `secrets` | The vault (encrypted store) and the broker: every token and key (§6.1) | Google, MCP servers, OpenRouter, search API, Composio, the APIs you connect (§5.8), `whatsapp-bridge`, the heartbeat service |
+| `secrets` | The vault (encrypted store) and the broker: every token and key (§6.1) | Google, MCP servers, OpenRouter, search API, Composio, the APIs you connect (§5.8), `whatsapp-bridge`, the heartbeat service, public DNS and the domain registries (D151) |
 | `egress` | Proxy for all sandbox traffic, with per-run policy and placeholder swapping (§1.4) | `secrets` (internal policy and placeholder resolution) or the open web (external policy) |
 | `sandbox` | All tool execution: bash, git, downloads, Jess-written scripts, Playwright | Only `egress` |
 | `brain` | GBrain: the search index of the brain, over `data/`, read-only (§6.2) | Only `jess`, for embeddings; reached only by `jess` |
@@ -100,7 +100,7 @@ Granted per run, checked three times:
 - **Recipient check on everything going out** (D133) [features §18]: mail, calendar guests, shares, messages and payees. Code runs it on the final action, whether or not a card is shown, and stores typed findings with it; each is a large warning or a plain line.
   - **Known:** the address or handle is confirmed for the person or organisation the request names (`people`, `organisations`, §2.2). An address read from outside content is stored as `claimed` with its source, and only your confirmation makes it known, or a message you sent to it yourself, not through Jess, unless it is within the small edit distance below of another known one (D146).
   - **Large warning, against what is known:** the person named has other addresses and this isn't one; the address or domain is within a small edit distance of a known one, or looks the same once look-alike characters are folded; the thread's `Reply-To` differs from its `From` in domain; a payee's account differs from the one confirmed.
-  - **Large warning, from the address alone:** a free mailbox where the organisation has a known domain; mixed scripts in the domain; a domain without mail records, or registered in the last 30 days (DNS and the public registration data, asked for the domain only, never the full address). A lookup that fails says "couldn't check", never "fine".
+  - **Large warning, from the address alone:** a free mailbox where the organisation has a known domain; mixed scripts in the domain; a domain without mail records, or registered in the last 30 days (DNS and the public registration data, asked for the registrable part of the domain only, never the full address or a name under it, D151). A lookup that fails says "couldn't check", never "fine".
   - **What code can't judge**, for an address not confirmed yet, goes to the `classifier` role (§4.4): does it plausibly belong to this person at this company? It can add a warning, never remove one.
   - **Effect:** a large warning needs an approval grant whatever trust rule matches, and the grant records the findings shown. A first-time address with no finding is a plain line, and follows the ladder.
 - **Side-effect journal:** every effect is logged with an idempotency key before it runs. An interrupted effect is never re-run automatically: an effect still marked running at startup becomes `uncertain`, and Jess tells you to check rather than trying again.
@@ -161,6 +161,7 @@ Granted per run, checked three times:
 - **AI:** Pydantic AI (v2) as the agent library under Jess's own harness; OpenRouter for models by default, through `secrets` (§4).
 - **Solver:** Google OR-Tools CP-SAT (§3.6).
 - **Sound:** PyAV, which reads and cuts the recordings (§6.3, D114).
+- **Files you add** (§2.9, D152), read only in the confined process: **pypdf** (Python, BSD) for a PDF's text; **PDFium** through **pypdfium2** (C++, BSD and Apache) to draw the pages that have none, for the vision role, since no Python package draws a page; **openpyxl** (Python, MIT) for Excel, whose dates, numbers and shared texts are more than plain XML. Word, PowerPoint, HTML, CSV and saved emails are read with Python's standard library.
 - **Vault:** an encrypted store inside `secrets`, using a standard library (§6.1). **Brain index:** GBrain (§6.2).
 - **Sandbox isolation:** bubblewrap (or nsjail) inside the `sandbox` container (§1.6).
 - **Database access:** plain SQLAlchemy sessions with one transaction per request or job, and psycopg as the only driver. Two accounts: the owner, used only by migrations, and a restricted one for the app, so row-level security applies to it (§2.1). Migrations run as their own step before the app starts.
@@ -186,7 +187,7 @@ Containers can be replaced at any time; these folders are the instance. All unde
 |---|---|---|---|
 | `db/` | Postgres data: items, plans, decisions, Activity, ledger, purchases, trust rules, settings, and the **secret inventory** (§6.1) | Point-in-time via WAL (§2.8) | Yes |
 | `vault/` | The vault's encrypted store: tokens, keys, website logins. Beside it, the heartbeat's addresses (§1.15) | Nightly snapshots | Yes, the store still encrypted with the vault master key |
-| `data/` | **One git repo** with `brain/` (knowledge), `skills/` (prose skills and the script library, §4.6), `files/` (project files areas [features §15]) and `theme/` (the user's theme, §1.19) | Git | Yes |
+| `data/` | **One git repo** with `brain/` (knowledge), `skills/` (prose skills and the script library, §4.6), `files/` (project files areas [features §15]), `theme/` (the user's theme, §1.19) and `writing/` (how you write, §5.1) | Git | Yes |
 | `sources/` | Raw copies of outside sources kept as snapshots (§2.9), stored by content hash; not in git, not indexed by GBrain | None needed: files never change, new ones are added | Yes |
 | `captures/` | The recordings and pictures you add, until they are read (§1.16) | None | No (temporary) |
 | `workspaces/` | Temporary per-task working folders | None | No (temporary) |
@@ -197,7 +198,7 @@ Containers can be replaced at any time; these folders are the instance. All unde
 | `updates/` | The host updater's state and its pre-update snapshots (§1.10); root-only | The last 3 snapshots | No |
 
 - **Adding a space needs no setup:** it's a row in the database. Its skills or rules, if any are limited to it, are tagged; everything else is shared.
-- **Skills are not part of the brain.** The brain is knowledge (what Jess knows); skills and scripts are procedures (how Jess works) [features §16–17]. Separate folders of the same repo, with separate lifecycles and review rules; commits are tagged (`brain:`, `skill:`, `script:`, `files:`, `theme:`; `data:` for the whole repository, such as going back to a time) so each history can be filtered.
+- **Skills are not part of the brain.** The brain is knowledge (what Jess knows); skills and scripts are procedures (how Jess works) [features §16–17]. Separate folders of the same repo, with separate lifecycles and review rules; commits are tagged (`brain:`, `skill:`, `script:`, `files:`, `theme:`, `writing:`; `data:` for the whole repository, such as going back to a time) so each history can be filtered.
 - If data ever has to be erased completely (e.g. after a contract), Jess deletes it and rewrites the repo history on request; rare, not a design driver.
 
 ### 1.14 File ownership on the host
@@ -205,7 +206,7 @@ Problem seen with Hermes: files written by a container appear owned by the conta
 
 - **One host user, `jess`, owns `/srv/jess/`.** The install script creates it and writes its UID and GID to `config/.env`.
 - **Everything that writes shared folders runs as that UID:GID:** the `jess` and `secrets` containers, and `brain` for its index (`user:` in Compose, from `.env`). Images are built to run under any UID: no user hard-coded in the image, `HOME` and caches pointed at writable paths.
-- **Humans get access through the group.** Your own login user joins the `jess` group. Shared folders (`data/`, `backups/`, `captures/`, `workspaces/`) have the setgid bit, so new files inherit the group, and processes run with umask `002`, so files are group-readable and group-writable. The vault master key and `vault/` stay owner-only.
+- **Humans get access through the group.** Your own login user joins the `jess` group. Shared folders (`data/`, `backups/`, `captures/`, `sources/`, `workspaces/`) have the setgid bit, so new files inherit the group, and processes run with umask `002`, so files are group-readable and group-writable. The vault master key and `vault/` stay owner-only.
 - **Sandbox per-run users never write host files.** They write only to per-run folders inside the `sandbox` container; `jess` copies results back into `workspaces/` as itself. Only `jess`, `secrets` and `brain` mount host folders (`brain`: `index/`, and `data/` read-only), and for the database, `postgres` and `backups` (§2.8).
 - **`db/` stays owned by the Postgres image's user.** Nobody needs to open those files directly; you reach the data through Jess or `psql`. `backups/db/` is written by that user too (wal-g), and read by the `jess` group.
 - **Checks:** the host updater verifies owner, group and mode of the shared folders at every start and repairs them, logging a warning in Activity when it had to. CI has a test that writes a file from each container and asserts it comes out owned by `jess` and group-readable (§1.17).

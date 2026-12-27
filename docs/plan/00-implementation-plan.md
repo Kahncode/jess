@@ -34,7 +34,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
     - **Leases and fence tokens, parked runs for background approvals, the stable/per-run context with its cache test, the capped human part of always-on context, flush before compaction** in M6, with the harness.
     - **Declines, target re-checks, the untrusted-source list, untrusted-text markers and the invariant tests** in M8. **Placeholders, per-run isolation and hardening** in M11b, the **sub-run denylist** in M14 (D116).
     - **Fact confidence and the core facts page** in M9, with the brain; GBrain's comparison with a plain Postgres baseline in the M9 brain spike.
-    - **"Never raise the same issue twice"** in M11, with the notification gate (on the card, D151).
+    - **"Never raise the same issue twice"** in M11, with the notification gate (on the card, D161).
     - **Scripts first, the script library and the code curator** in M12, which is rewritten around them.
     - **Payments** stay unspecced until they are specced; that spec is a prerequisite of M19. **Budget** ideas stay parked; M6 builds the compute budget as currently specced.
 
@@ -312,8 +312,8 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Depends on:** M10.
 **Scope:**
 - **Web Push** (VAPID, the key and the sending in `secrets`), `push_subscriptions`, encrypted for each device, in-app display instead of push on the focused device [tech §3.12].
-- Notification gate in code: the five allowed kinds as an enum, each on or off, quiet hours from the windows and current zone (D152), a daily limit only if set (D157), decision deadlines pushed only when the next check-in is too late, grouping, already-raised check, time-off hook (filled in M17) [tech §3.12; features §22].
-- **Never raise the same issue twice:** on the card, as since M1 (D151); failures follow the one-alert-per-incident rule from M2 [tech §2.4, §3.12; features §9].
+- Notification gate in code: the five allowed kinds as an enum, each on or off, quiet hours from the windows and current zone (D162), a daily limit only if set (D157), decision deadlines pushed only when the next check-in is too late, grouping, already-raised check, time-off hook (filled in M17) [tech §3.12; features §22].
+- **Never raise the same issue twice:** on the card, as since M1 (D161); failures follow the one-alert-per-incident rule from M2 [tech §2.4, §3.12; features §9].
 - `notifications` table, "why did you ping me?", "less of this", at once (D154) [tech §3.12].
 - **Decide-by times** on every decision; check-in placement [features §9b].
 - Failures of things you depend on notify (backups, calendar reads, connections, the security self-check) [features §22; tech §1.18].

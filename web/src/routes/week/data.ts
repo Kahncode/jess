@@ -4,7 +4,7 @@ import { api, dataOf, type Schemas } from "@/api/client";
 import { addUnits } from "@/routes/projects/repeats";
 import { liveQuery } from "@/shell/live";
 
-export type Period = Schemas["CalendarPeriod"];
+export type Period = Schemas["PeriodShown"];
 export type CalendarEvent = Schemas["CalendarEventView"];
 export type Block = Schemas["BlockView"];
 export type Calendar = Schemas["CalendarHealth"];

@@ -3,14 +3,17 @@
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import exists, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands import Actor, Command, execute
 from jess.commands.items.common import ItemView, Preset
 from jess.commands.items.create import CreateItem
 from jess.commands.layer import ChangeSetRow, recording
+from jess.commands.people.addresses import Whose
+from jess.commands.people.views import Channel
 from jess.commands.spaces import CreateSpace
+from jess.db.people_models import ContactAddress
 
 
 async def run[T](session: AsyncSession, command: Command[T]) -> T:
@@ -45,3 +48,9 @@ async def big_project(session: AsyncSession, space_id: UUID, size: int) -> UUID:
             {"space": space_id, "project": project.id},
         )
     return project.id
+
+
+async def is_known(session: AsyncSession, whose: Whose, channel: Channel, address: str) -> bool:
+    """Whether this is theirs, and not only by someone's claim."""
+    query = select(exists().where(whose.is_at(channel, address), ContactAddress.claimed_by.is_(None)))
+    return bool((await session.execute(query)).scalar_one())

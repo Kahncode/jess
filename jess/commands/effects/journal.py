@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.effects.actions import EffectRef
 from jess.commands.effects.deciding import Wanted
+from jess.commands.effects.recipients.findings import CheckedAddress
 from jess.commands.layer import Actor, Command, CommandError, Done, NotFoundError, execute
 from jess.db.effect_models import ApprovalGrant, EffectRow
 from jess.db.user import require_user
@@ -36,7 +37,7 @@ class NotWaitingError(CommandError):
         super().__init__("Nothing approved waits here")
 
 
-def _values(wanted: Wanted) -> dict[str, Any]:
+def _values(wanted: Wanted, checked: Sequence[CheckedAddress]) -> dict[str, Any]:
     ref, claim = EffectRef.of(wanted.effect), wanted.claim
     return {
         "action": ref.action,
@@ -52,11 +53,18 @@ def _values(wanted: Wanted) -> dict[str, Any]:
         "undoable": claim.undoable,
         "tainted": claim.tainted,
         "run_id": wanted.asker.run_id,
+        "recipient_findings": [each.model_dump(mode="json") for each in checked],
     }
 
 
-async def begin(
-    session: AsyncSession, wanted: Wanted, *, rule_id: UUID | None, level: Level | None, reasons: Sequence[str]
+async def begin(  # noqa: PLR0913 - what the line keeps
+    session: AsyncSession,
+    wanted: Wanted,
+    *,
+    rule_id: UUID | None,
+    level: Level | None,
+    reasons: Sequence[str],
+    checked: Sequence[CheckedAddress],
 ) -> UUID:
     """The line of an effect its run makes at once: by your rule, or because it answers your message."""
     effect_id, asker = uuid.uuid7(), wanted.asker
@@ -76,14 +84,20 @@ async def begin(
             fence_token=asker.fence_token,
             not_before=func.now(),
             started_at=func.now(),
-            **_values(wanted),
+            **_values(wanted, checked),
         )
     )
     return effect_id
 
 
-async def wait(
-    session: AsyncSession, wanted: Wanted, *, grant: ApprovalGrant, hold: timedelta, reasons: Sequence[str]
+async def wait(  # noqa: PLR0913 - as above
+    session: AsyncSession,
+    wanted: Wanted,
+    *,
+    grant: ApprovalGrant,
+    hold: timedelta,
+    reasons: Sequence[str],
+    checked: Sequence[CheckedAddress],
 ) -> UUID:
     """The line of an effect you said yes to, until it is made."""
     effect_id = uuid.uuid7()
@@ -99,7 +113,7 @@ async def wait(
             level=Level.TELL.value,
             reasons=list(reasons),
             not_before=func.now() + hold,
-            **_values(wanted),
+            **_values(wanted, checked),
         )
     )
     return effect_id

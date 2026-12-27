@@ -18,7 +18,7 @@ const at = (day: number, hour: number) => new Date(2026, 11, day, hour).toISOStr
 // Wednesday 16/12/26, noon where the tests run
 const NOW = new Date(2026, 11, 16, 12);
 
-type Period = Schemas["CalendarPeriod"];
+type Period = Schemas["PeriodShown"];
 const CALENDARS = [
   calendar("Work"),
   calendar("Home", { color: "#0b8043" }),

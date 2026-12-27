@@ -22,6 +22,7 @@ from jess.commands.secrets.streaming import OpenedStream, opened
 from jess.settings import SecretsSettings
 from shared.approval_contract import AskApproval, NewPasskey, PasskeyAnswer, Question, Trusted
 from shared.calendar_contract import UseCalendar
+from shared.domain_contract import LOOKUP_SECONDS, AskDomain, DomainFacts
 from shared.effect_contract import Claim, Grant, TrustRules
 from shared.forward_contract import ForwardRequest, ForwardResponse, RevokeRun, RunLease
 from shared.heartbeat_contract import Heartbeat, HeartbeatView
@@ -91,6 +92,12 @@ class SecretsClient(SecretsCalls):
         """The same client for one effect: each write names it, `secrets` checks what allows it, and `sent` knows of it."""
         mine = copy.copy(self)
         mine._effect, mine._sent = effect, sent  # noqa: SLF001
+        return mine
+
+    def without_effect(self) -> Self:
+        """The same client for what an effect leaves to do that needs no yes of its own."""
+        mine = copy.copy(self)
+        mine._effect, mine._sent = None, Sent()  # noqa: SLF001
         return mine
 
     async def keep_grant(self, grant: Grant) -> None:
@@ -170,6 +177,13 @@ class SecretsClient(SecretsCalls):
         if self._effect is not None and request.method not in _READS:
             says["effect"] = self._effect
         return request.model_copy(update=says)
+
+    async def domain(self, domain: str) -> DomainFacts:
+        """What is publicly known of a domain. Never pass an address: a domain is all that may leave."""
+        asked = AskDomain(domain=domain).model_dump_json()
+        return DomainFacts.model_validate_json(
+            await self._call("POST", "/domains", body=asked, wait=LOOKUP_SECONDS + 1)
+        )
 
     async def use_calendar(self, asked: UseCalendar) -> None:
         """Pass your yes on: this calendar is the Jess calendar. AddressNotAllowedError: it can't be."""

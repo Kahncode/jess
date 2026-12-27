@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from collections.abc import Collection
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Annotated, Any
 from uuid import UUID
@@ -15,6 +16,7 @@ from jess.commands.layer import Actor, NotFoundError, execute
 from jess.commands.scheduling.hours import Hours, read_hours
 from jess.commands.scheduling.parts import NamedPerson
 from jess.db.brain_models import BrainPage
+from jess.db.contact_models import ContactMade
 from jess.db.people_models import ContactAddress, ItemPerson, Organisation, Person
 from jess.db.scheduling_models import OpeningHours
 
@@ -58,16 +60,29 @@ class ClaimedHours(PersonHours):
     claimed_by: str
 
 
+class InTouch(BaseModel):
+    """The rhythm you chose for a person, counted from the last contact."""
+
+    every_days: int
+    # The day a follow-up comes, if nothing happens before. Past: it is there
+    next_on: date
+    # The follow-up that is open now
+    item_id: UUID | None
+
+
 class PersonView(BaseModel):
     id: UUID
     name: str
-    # Their page in the brain
-    page: str
+    # Their page in the brain, null until there is something to say about them
+    page: str | None
     company: NamedCompany | None
     addresses: list[AddressView]
     # Null: nobody said, so they limit nothing
     hours: PersonHours | None
     claimed_hours: ClaimedHours | None
+    # The latest email or meeting with an address you know is theirs. Null: none that Jess knows of
+    last_contact: datetime | None
+    keep_in_touch: InTouch | None
 
 
 class CompanyView(BaseModel):
@@ -122,18 +137,46 @@ async def _addresses(session: AsyncSession, column: Any, ids: Collection[UUID]) 
     return found
 
 
+async def last_contacts(session: AsyncSession, person_ids: Collection[UUID] | None = None) -> dict[UUID, datetime]:
+    """Worked out from the contacts at each one's known addresses. A claimed one counts for nobody."""
+    address = ContactAddress
+    query = (
+        select(address.person_id, func.max(ContactMade.at))
+        .join(ContactMade, ContactMade.address == func.lower(address.address))
+        .where(address.person_id.is_not(None), address.channel == Channel.EMAIL, address.claimed_by.is_(None))
+        .group_by(address.person_id)
+    )
+    if person_ids is not None:
+        query = query.where(address.person_id.in_(person_ids))
+    return {person_id: at for person_id, at in (await session.execute(query)).all() if person_id}
+
+
+async def read_rhythms(session: AsyncSession, person_ids: Collection[UUID] | None = None) -> dict[UUID, InTouch]:
+    from jess.commands.people.in_touch import read_rows  # noqa: PLC0415 - it uses these views
+
+    rows = await read_rows(session, person_ids)
+    return {
+        each.person_id: InTouch(
+            every_days=each.every_days, next_on=each.next_on, item_id=each.item_id if each.is_open else None
+        )
+        for each in rows
+    }
+
+
 async def list_people(session: AsyncSession, person_ids: Collection[UUID] | None = None) -> list[PersonView]:
     """Those people, or everyone, by name."""
     query = (
         select(Person.id, Person.name, BrainPage.path, Organisation.id.label("company_id"), Organisation.name)
-        .join(BrainPage, BrainPage.id == Person.page_id)
+        .outerjoin(BrainPage, BrainPage.id == Person.page_id)
         .outerjoin(Organisation, Organisation.id == Person.organisation_id)
         .order_by(func.lower(Person.name), Person.id)
     )
     if person_ids is not None:
         query = query.where(Person.id.in_(person_ids))
     rows = (await session.execute(query)).all()
-    addresses = await _addresses(session, ContactAddress.person_id, [row[0] for row in rows])
+    ids = [row[0] for row in rows]
+    addresses = await _addresses(session, ContactAddress.person_id, ids)
+    contacts, rhythms = await last_contacts(session, person_ids), await read_rhythms(session, person_ids)
     known, claimed = await _hours(session)
     return [
         PersonView(
@@ -144,6 +187,8 @@ async def list_people(session: AsyncSession, person_ids: Collection[UUID] | None
             addresses=addresses.get(person_id, []),
             hours=known.get(person_id),
             claimed_hours=claimed.get(person_id),
+            last_contact=contacts.get(person_id),
+            keep_in_touch=rhythms.get(person_id),
         )
         for person_id, name, page, company_id, company in rows
     ]
@@ -209,11 +254,19 @@ async def at_page(session: AsyncSession, table: type[Person | Organisation], pat
     return (await session.execute(query)).scalar_one()
 
 
-async def page_of(session: AsyncSession, table: type[Person | Organisation], row_id: UUID) -> str:
-    query = select(BrainPage.path).join(table, BrainPage.id == table.page_id).where(table.id == row_id)
-    if (path := (await session.execute(query)).scalar_one_or_none()) is None:
-        raise PersonNotFoundError if table is Person else CompanyNotFoundError
+async def page_of_company(session: AsyncSession, company_id: UUID) -> str:
+    query = select(BrainPage.path).join(Organisation, BrainPage.id == Organisation.page_id)
+    if (path := (await session.execute(query.where(Organisation.id == company_id))).scalar_one_or_none()) is None:
+        raise CompanyNotFoundError
     return path
+
+
+async def page_of_person(session: AsyncSession, person_id: UUID) -> str | None:
+    """None: they have none yet."""
+    query = select(BrainPage.path).select_from(Person).outerjoin(BrainPage, BrainPage.id == Person.page_id)
+    if (row := (await session.execute(query.where(Person.id == person_id))).one_or_none()) is None:
+        raise PersonNotFoundError
+    return row[0]
 
 
 def with_people(item_ids: Collection[UUID]) -> Select[UUID, UUID, str]:

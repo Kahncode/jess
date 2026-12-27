@@ -11,6 +11,9 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from jess.commands.decisions.day_email import DayEmail
+from jess.commands.decisions.message import AskedIn, MessageShown
+from jess.commands.decisions.recipient import RecipientBeside
 from jess.commands.decisions.templates import Fact
 from jess.commands.scheduling.kinds import Parameters
 from jess.commands.scheduling.scope import ScopeView
@@ -198,8 +201,8 @@ class RuleBeside(_Beside):
 class FoundIn(BaseModel, frozen=True):
     """Where a text from outside is, and who wrote it, as far as Jess knows."""
 
-    place: Literal["event", "calendar", "capture", "item", "label", "contact", "page", "tool"]
-    # The event's, the capture's, the task's, the label's; None: it has none
+    place: Literal["event", "calendar", "capture", "item", "label", "contact", "page", "tool", "email", "source"]
+    # The event's, the capture's, the task's, the label's, the file's; None: it has none
     id: UUID | None = None
     # The event's or the task's title, the label's name, the path of a page of the brain, or how it came: `shared`, `pasted`. Someone else's words too
     name: str | None = None
@@ -219,13 +222,36 @@ class InjectionBeside(_Beside):
     read: bool | None = None
 
 
-class AskedIn(BaseModel, frozen=True):
-    """What you wrote that an approval comes from, and in which chat."""
+class StrangersPassage(BaseModel, frozen=True):
+    """An email from someone you never wrote to that seems to give Jess orders, by the hash of its text."""
 
-    chat_id: UUID
-    title: str
-    text: str
-    at: datetime
+    found_in: FoundIn
+    passage: str
+    digest: str
+    # Whether you let models read it; None: you didn't answer
+    read: bool | None = None
+
+
+class StrangersBeside(_Beside):
+    """All such emails of one day (D148). Each can be read anyway on its own."""
+
+    kind: Literal["injections"] = "injections"
+    found: list[StrangersPassage]
+
+
+class MailDayBeside(_Beside):
+    """How a day's mail was sorted, in two groups, with what you corrected already."""
+
+    kind: Literal["mail_day"] = "mail_day"
+    needs_you: list[DayEmail]
+    rest: list[DayEmail]
+
+
+class MessageBeside(_Beside):
+    """A text Jess wrote that you send yourself."""
+
+    kind: Literal["message"] = "message"
+    message: MessageShown
 
 
 class EffectBeside(_Beside):
@@ -233,6 +259,10 @@ class EffectBeside(_Beside):
 
     kind: Literal["effect"] = "effect"
     asked: AskedIn | None
+    # None: each address is known, or there are several with nothing wrong
+    recipient: RecipientBeside | None = None
+    # None: the effect sends no message
+    message: MessageShown | None = None
 
 
 class UncertainBeside(_Beside):
@@ -260,7 +290,10 @@ type Beside = Annotated[
     | AllowBeside
     | RuleBeside
     | InjectionBeside
+    | StrangersBeside
+    | MailDayBeside
     | EffectBeside
+    | MessageBeside
     | UncertainBeside,
     Field(discriminator="kind"),
 ]

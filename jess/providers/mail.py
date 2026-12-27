@@ -5,15 +5,16 @@ Nothing in Spam or in the trash is ever read: it is as if it weren't there. What
 logged: ids, people, subject and date are all that is kept of it (`jess.commands.mail`).
 """
 
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Annotated, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from jess.providers.writing import WriteError
-from shared.mail_contract import MailLabel
+from shared.email_content import EmailContent
+from shared.mail_contract import MailChange, MailLabel
 
 SUBJECT_LENGTH = 1000
 ADDRESS_LENGTH = 320
@@ -79,6 +80,8 @@ class Headers:
     message_id: str = ""
     references: str = ""
     labels: frozenset[MailLabel] = frozenset()
+    # Where it asks for the answer, when that isn't who wrote it
+    reply_to: Person | None = None
 
     @property
     def your_subject(self) -> bool:
@@ -130,8 +133,17 @@ Address = Annotated[
 _Reference = Annotated[str, StringConstraints(max_length=8000, pattern=_LINE)]
 
 
+class DraftFile(BaseModel):
+    """A file that goes with it."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    name: Annotated[str, StringConstraints(min_length=1, max_length=255, pattern=_LINE)]
+    kind: Annotated[str, StringConstraints(max_length=100, pattern=r"^[a-z]+/[a-z0-9.+-]+$")]
+    content: Annotated[bytes, Field(repr=False)]
+
+
 class DraftContent(BaseModel):
-    """All a draft says, as plain text."""
+    """All a draft says, as plain text, and its files."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -144,6 +156,7 @@ class DraftContent(BaseModel):
     thread_id: str | None = None
     in_reply_to: _Reference = ""
     references: _Reference = ""
+    files: Annotated[tuple[DraftFile, ...], Field(max_length=20)] = ()
 
 
 @dataclass(frozen=True)
@@ -159,6 +172,9 @@ class Draft:
     ref: DraftRef
     # None: it holds what Jess couldn't write again as it is, such as an address of another form
     content: DraftContent | None
+    # As it would leave: what is approved and sent. None: it can't be read with certainty, so it is never sent
+    email: EmailContent | None
+    raw: bytes = field(repr=False)
 
 
 class MailProvider(Protocol):
@@ -172,6 +188,18 @@ class MailProvider(Protocol):
 
     async def list_since(self, at: datetime) -> tuple[EmailRef, ...]:
         """Every email that arrived or was sent since, the oldest first."""
+        ...
+
+    async def list_sent(self, before: datetime, since: datetime | None, at_most: int) -> tuple[EmailRef, ...]:
+        """What you sent before then, to the second, the newest first. `since`: not older."""
+        ...
+
+    async def labelled(self, label: MailLabel) -> tuple[EmailRef, ...]:
+        """Every email with this label of Jess's. A later one in the same thread hasn't it."""
+        ...
+
+    async def is_automatic(self, address: str) -> bool:
+        """Whether it is a list's, or all it wrote you lately is a newsletter or a machine's. `address`: a plain one."""
         ...
 
     async def search(self, text: str, at_most: int) -> tuple[Headers, ...]:
@@ -194,6 +222,18 @@ class MailProvider(Protocol):
         """The id of each of Jess's labels: the one known, if it is still there, or one of its name, or a new one."""
         ...
 
+    async def own_labels(self) -> dict[str, str]:
+        """The labels you made, by id, with their names: neither the provider's own nor Jess's."""
+        ...
+
+    async def places(self, email_ids: Sequence[str]) -> dict[str, frozenset[str]]:
+        """Where each email is: `INBOX`, and the ids of its labels. One that may not be read isn't there."""
+        ...
+
+    async def organize(self, change: MailChange) -> None:
+        """Move emails, all in one write. Raises a `WriteError` too; an `UnreachableError` may have moved them."""
+        ...
+
     async def read_draft(self, draft_id: str) -> Draft | None:
         """None: you sent or deleted it."""
         ...
@@ -208,4 +248,12 @@ class MailProvider(Protocol):
 
     async def delete_draft(self, draft_id: str, version: str) -> None:
         """Delete it, if this is still its version. Raises a `WriteError` otherwise."""
+        ...
+
+    async def send(self, draft: Draft, raw: bytes) -> EmailRef:
+        """
+        Send what this draft says, if this is still its version. The draft stays: delete it. Raises a `WriteError` too.
+
+        `raw`: the draft's own, or the same to another address. After an `UnreachableError` it may have been sent.
+        """
         ...

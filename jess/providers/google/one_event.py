@@ -10,9 +10,12 @@ from jess.providers.google.events import Properties, When, plain
 from jess.providers.writing import EventContent, KeptEvent
 from shared.calendar_contract import JESS_PROPERTY
 
+_NAME = 200
+
 
 class _Someone(BaseModel):
     email: str = ""
+    name: str = Field(default="", alias="displayName")
     is_self: bool = Field(default=False, alias="self")
 
 
@@ -42,6 +45,7 @@ def kept_event(event: OneEvent) -> KeptEvent:
         yours=event.organizer.is_self,
         made_by_jess=JESS_PROPERTY in event.properties.private,
         guests=_guests(event),
+        guest_names={each.email: name for each in event.attendees if (name := plain(each.name, _NAME).strip())},
         repeats=bool(event.recurrence),
         zone=event.start.zone if event.start else None,
     )

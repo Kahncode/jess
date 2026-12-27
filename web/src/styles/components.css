@@ -59,9 +59,9 @@ dialog.modal:not([open]) { display: none; }
 /* A warning that takes the whole card: its title on amber. Never the approval's frame */
 .card.loud { padding: 0; gap: 0; overflow: hidden; }
 .card.loud > * { padding: 12px 16px; }
-.card.loud > .title { display: flex; gap: 8px; align-items: flex-start; padding-block: 14px; background: var(--status-soon); color: var(--on-soon); }
-.card.loud > .title h3 { color: inherit; }
-.card.loud > .title .icon { flex: none; margin-top: 4px; }
+:is(.card, .approval).loud > .title { display: flex; gap: 8px; align-items: flex-start; padding-block: 14px; background: var(--status-soon); color: var(--on-soon); }
+.loud > .title h3 { color: inherit; }
+.loud > .title .icon { flex: none; margin-top: 4px; }
 .passage { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .chip { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--line); border-radius: var(--radius); padding: 2px 8px; font-size: 14px; line-height: 20px; background: var(--paper-raised); white-space: nowrap; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--status-idle); flex: none; }
@@ -109,6 +109,13 @@ dialog.modal:not([open]) { display: none; }
 .approval dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .approval .warn { display: flex; gap: 10px; background: color-mix(in oklab, var(--status-soon) 15%, var(--paper-raised)); border-block: 1px solid color-mix(in oklab, var(--status-soon) 50%, transparent); }
 .approval .warn .icon { margin-top: 4px; }
+/* A large warning: someone may be trying to trick you (D133). The addresses one above the other, what differs marked */
+.approval .compare { display: grid; gap: 12px; border-bottom: 1px solid var(--line); }
+.approval .compare dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.approval .compare dd { font-size: 21px; line-height: 30px; }
+.approval .compare dd + dt { margin-top: 8px; }
+.approval mark { background: none; color: inherit; font-weight: 700; text-decoration: underline 3px var(--status-soon); text-underline-offset: 5px; }
+.approval .action { display: flex; gap: 8px; align-items: center; padding-bottom: 0; }
 .approval .allow { display: flex; gap: 10px; align-items: center; min-height: var(--control); cursor: pointer; }
 .approval .allow input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--ink); }
 .approval .quoted { background: var(--paper-sunken); border-radius: var(--radius); padding: 8px 12px; white-space: pre-line; }

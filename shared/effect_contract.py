@@ -14,6 +14,7 @@ from uuid import UUID
 from pydantic import AwareDatetime, BeforeValidator, StringConstraints
 
 from shared.calendar_contract import EventChange
+from shared.mail_contract import MailChange, MailSend
 from shared.secrets_contract import Connection, Data
 
 # The `error` code of an effect nothing allows
@@ -33,8 +34,12 @@ LADDER = (Level.ASK, Level.TELL, Level.SILENT)
 
 
 def address_key(address: object) -> object:
-    """One address, however it is written: a rule for `Marta@example.com` is one for `marta@example.com`."""
-    return address.strip().casefold() if isinstance(address, str) else address
+    """
+    One address, however it is written: a rule for `Marta@example.com` is one for `marta@example.com`.
+
+    Lower case, not `casefold`, which makes one of two domains: `straße.example` and `strasse.example`.
+    """
+    return address.strip().lower() if isinstance(address, str) else address
 
 
 ActionName = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$", max_length=80)]
@@ -73,6 +78,10 @@ class Grant(Data):
     version: str | None
     # Of an event of yours: the one change it is for
     event: EventChange | None = None
+    # Of where emails are: the one change it is for
+    mail: MailChange | None = None
+    # The one email it lets out
+    send: MailSend | None = None
     expires_at: AwareDatetime
 
 
@@ -87,6 +96,10 @@ class Claim(Data):
     digest: Digest
     # What it changes of an event of yours, which `secrets` compares with the request
     event: EventChange | None = None
+    # What it changes of where emails are, compared in the same way
+    mail: MailChange | None = None
+    # The email it sends, compared in the same way
+    send: MailSend | None = None
     recipients: tuple[Address, ...] = ()
     reaches_others: bool
     undoable: bool

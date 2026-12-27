@@ -45,10 +45,14 @@ export function spokenWhen(format: Formatter, at: string): string {
   return `${spokenDay(format, at)} ${format.time(at)}`;
 }
 
+/** After "received": "today at 09:41", "Tue 22/12 at 09:41". */
+export function spokenDayAt(format: Formatter, at: string): string {
+  return `${spokenDay(format, at)} at ${format.time(at)}`;
+}
+
 /** After a comma: "at 12:00" today, "tomorrow at 12:00" another day. */
 function spokenAt(format: Formatter, at: string): string {
-  const time = format.time(at);
-  return format.day(at) === "Today" ? `at ${time}` : `${spokenDay(format, at)} at ${time}`;
+  return format.day(at) === "Today" ? `at ${format.time(at)}` : spokenDayAt(format, at);
 }
 
 /** The line under a card's answers, for the kinds that have their own; undefined for the others. */

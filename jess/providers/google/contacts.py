@@ -12,6 +12,8 @@ from shared.sign_in_contract import Permission
 _CONTACTS = "https://people.googleapis.com/v1/people/me/connections"
 _SEARCH = "https://people.googleapis.com/v1/people:searchContacts"
 _FOUND_AT_MOST = "10"
+_PAGE, _MAX_PAGES = "1000", 25
+_NAMED = "nextPageToken,connections(resourceName,names(displayName),emailAddresses(value))"
 
 
 class _Page(BaseModel):
@@ -37,6 +39,11 @@ class _Person(BaseModel):
     addresses: list[_Address] = []
 
 
+class _Everyone(BaseModel):
+    connections: list[_Person] = []
+    next_page_token: str | None = Field(default=None, alias="nextPageToken")
+
+
 class _Result(BaseModel):
     person: _Person
 
@@ -53,6 +60,18 @@ class GoogleContacts:
     async def try_reading(self) -> None:
         answer = await self._link.get(_CONTACTS, {"personFields": "names", "pageSize": "1"})
         read(answer, _Page, api=Api.CONTACTS, needs=Permission.CONTACTS_READ, project=self._project)
+
+    async def everyone(self) -> tuple[Contact, ...]:
+        asked = {"personFields": "names,emailAddresses", "pageSize": _PAGE, "fields": _NAMED}
+        found: list[Contact] = []
+        for _ in range(_MAX_PAGES):
+            answer = await self._link.get(_CONTACTS, asked)
+            page = read(answer, _Everyone, api=Api.CONTACTS, needs=Permission.CONTACTS_READ, project=self._project)
+            found += [_contact(person) for person in page.connections]
+            if page.next_page_token is None:
+                break
+            asked["pageToken"] = page.next_page_token
+        return tuple(each for each in found if each.emails)
 
     async def find(self, name: str) -> tuple[Contact, ...]:
         # An empty query is how Google is told to load the contacts it then searches
