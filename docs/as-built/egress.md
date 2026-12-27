@@ -30,14 +30,13 @@ Whatever the policy, no private, loopback, link-local, carrier-grade, tailnet or
 ## Keys
 
 - **Which:** API keys and bot tokens of outside services. Never those Jess itself uses: Google's, Google Maps' and OpenRouter's.
-- **Where:** a key goes to those of the run's hosts that its own list in the vault allows, over TLS. It takes its placeholder's place in a header or in the address, never in a body.
+- **Where:** a key goes to the run's hosts, over TLS. Its own list in the vault must allow every one of them, or `secrets` refuses the run (D174): a service may repeat the key in a redirect, and the proxy can't find it in every form an address holds it. So a script that uses the keys of two services needs a run for each. It takes its placeholder's place in a header or in the address, never in a body.
 - **Without its right placeholder**, a request to such a host is refused. If a run has two keys for one host, each request needs both.
-- **At the run's other hosts**, the key and its placeholder don't go out, for a service may repeat the key in a redirect. A request with one in a header fails (502); in an address, it is replaced by `removed`. The key is recognised by its longest stretch of letters, digits and `._~-`; one without 12 of them in a row is only given to a run whose hosts may all get it.
 - **Uses** are in the vault's record of uses, with the run. The proxy reports them within a second, after the request.
 
 What this doesn't do:
 
-- **An answer isn't masked.** A service that repeats its caller's key in what it answers tells it to the run. Code that has it that way can disguise it and send it to another of its hosts. The proxy's own answers, logs and errors never hold a key.
+- **An answer isn't masked.** A service that repeats its caller's key in what it answers tells it to the run. The run can send it to no other host than those that may get it, but it can hand it back in its result. The proxy's own answers, logs and errors never hold a key.
 - **A request in progress isn't cut** when its run is stopped; the next one is refused. It ends with the run's process, which the sandbox will kill. WebSockets are therefore off: the proxy removes `Upgrade`, or one would stay open for good.
 
 ## What was reached

@@ -193,3 +193,10 @@ def test_the_sandbox_s_way_out_shares_its_keys_with_nobody(services: dict[str, d
         "egress",
         "secrets",
     }
+
+
+def test_a_stopped_run_s_way_out_closes_within_2_seconds() -> None:
+    """The proxy uses an answer of `secrets` no longer than this. What it does then: test_egress_proxy."""
+    config = yaml.safe_load((COMPOSE.parent / "egress" / "config.yaml").read_text(encoding="utf-8"))
+    lasts = config["tenancy"]["config"]
+    assert (lasts["fresh_for"], lasts["stale_for"]) == ("1s", "1s")

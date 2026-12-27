@@ -4,8 +4,7 @@ The sandbox's way out, against the real proxy (tech §1.4): each line of docs/re
 What the network alone enforces, no way round the proxy, is checked on the running stack by CI's `stack` job.
 """
 
-import time
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -20,9 +19,19 @@ METADATA = "169.254.169.254"
 
 @pytest.fixture
 def bench(tmp_path: Path) -> Iterator[Bench]:
+    yield from _bench(tmp_path)
+
+
+@pytest.fixture
+def asking_each_time(tmp_path: Path) -> Iterator[Bench]:
+    """Its proxy uses an answer of `secrets` once. The shipped one, for a second (test_compose)."""
+    yield from _bench(tmp_path, answers_last="1ns")
+
+
+def _bench(tmp_path: Path, answers_last: str | None = None) -> Iterator[Bench]:
     folder = tmp_path / "way out é"
     folder.mkdir()
-    with egress_bench(folder) as ready:
+    with egress_bench(folder, answers_last) as ready:
         yield ready
     # Whatever the test did, at the most talkative level
     assert not [line for line in ready.log if VALUE in line or CREDENTIAL in line]
@@ -71,25 +80,24 @@ def test_without_its_right_placeholder_nothing_goes_to_a_key_s_host(bench: Bench
     assert {each.result for each in bench.reached(5)} == {ReachResult.REFUSED}
 
 
-@pytest.mark.parametrize("value", [VALUE, "sk/invented+8c1e0d7a22b4=="])
-def test_a_key_never_reaches_a_host_outside_its_list_by_a_redirect_either(bench: Bench, value: str) -> None:
+def test_a_key_never_reaches_a_host_outside_its_list_by_a_redirect_either(bench: Bench) -> None:
     host, other = bench.outside.at(API), bench.outside.at(OTHER)
-    key = bench.key(host, value=value)
-    run = bench.run(host, other, keys=(key,))
+    key = bench.key(host)
+    run = bench.run(host, keys=(key,))
     placeholder = run.placeholder(key)
     # In the place of the redirect's address, the service repeats the key it was sent
     sent_on = run.get(host, f"/to/{other}", Authorization=f"Bearer {placeholder}")
-    assert (sent_on.status, sent_on.location) == (302, f"https://{other}/?key={value}")
+    assert (sent_on.status, sent_on.location) == (302, f"https://{other}/?key={VALUE}")
     del bench.outside.received[:]
 
-    run.get(other, f"/?key={value}")
-    run.get(other, f"/?key={placeholder}")
-    in_headers = [run.get(other, Authorization=f"Bearer {each}").status for each in (placeholder, value)]
-    assert in_headers == [502, 502]
-    assert run.get(other, "/plain").status == 200
-    received = [f"{each.path} {each.headers}" for each in bench.outside.received]
-    assert received
-    assert not [each for each in received if value in each or placeholder in each]
+    # However the address holds it, one that can't be read as a query included
+    forms = ("/?key={}", "/?{}", "/?{}=1", "/?key={}&x=%zz", "/?key={};a=1", "/{}")
+    followed = [run.get(other, form.format(each)).status for form in forms for each in (VALUE, placeholder)]
+    followed += [run.get(other, Authorization=f"Bearer {each}").status for each in (VALUE, placeholder)]
+    assert set(followed) == {403}
+    # Nor named inside the tunnel to the key's own host
+    assert run.get(host, Host=other, Authorization=f"Bearer {placeholder}").status == 400
+    assert bench.outside.received == []
 
 
 def test_a_run_reaches_its_own_hosts_alone_while_another_runs(bench: Bench) -> None:
@@ -130,25 +138,26 @@ def test_an_address_no_run_may_reach_is_refused_when_dialed(bench: Bench) -> Non
     assert results.count(ReachResult.FAILED) == 2 * len(hosts)
 
 
-def test_a_stopped_run_reaches_nothing_2_seconds_later(bench: Bench) -> None:
+def test_a_stopped_run_reaches_nothing_once_the_proxy_asks_again(asking_each_time: Bench) -> None:
+    bench = asking_each_time
     host = bench.outside.at(API)
     stopped, going_on = bench.run(host), bench.run(host)
     assert stopped.get(host).status == 200
     lease = stopped.lease
     revoked = bench.jess.post("/runs/revoke", json={"run": str(lease.run), "token": lease.token})
     assert revoked.is_success
-    _refused_within(2, lambda: stopped.get(host).status, {403})
+    assert stopped.get(host).status == 403
     assert going_on.get(host).status == 200
 
 
-def test_with_secrets_down_nothing_passes(bench: Bench) -> None:
+def test_with_secrets_down_nothing_passes(asking_each_time: Bench) -> None:
+    bench = asking_each_time
     host = bench.outside.at(API)
     known, new = bench.run(host), bench.run(host)
     assert known.get(host).status == 200
     bench.stop_secrets.set()
     assert bench.secrets_stopped.wait(10)
-    assert new.get(host).status == 503
-    _refused_within(2, lambda: known.get(host).status, {503})
+    assert [run.get(host).status for run in (new, known)] == [503, 503]
 
 
 def test_a_connection_can_t_stay_open_as_a_websocket(bench: Bench) -> None:
@@ -158,10 +167,3 @@ def test_a_connection_can_t_stay_open_as_a_websocket(bench: Bench) -> None:
     [received] = bench.outside.received
     assert "upgrade" not in received.headers
     assert received.headers["user-agent"] == "a run"
-
-
-def _refused_within(seconds: float, ask: Callable[[], int], refusals: set[int]) -> None:
-    until = time.monotonic() + seconds
-    while (status := ask()) not in refusals:
-        assert time.monotonic() < until, status
-        time.sleep(0.05)

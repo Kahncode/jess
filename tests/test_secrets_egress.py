@@ -101,10 +101,10 @@ async def test_only_an_outside_service_s_key_goes_to_a_run_and_only_to_its_hosts
     ]
     for key in refused:
         assert (await service.call("POST", "/egress", asked(keys=[key]))).is_client_error
-    # Too short to be told apart on its way to the run's other host
-    short = service.key(value="a/b/c")
-    assert (await service.call("POST", "/egress", asked(keys=[short], hosts=[HOST, "example.org"]))).is_client_error
-    assert (await service.call("POST", "/egress", asked(keys=[short]))).is_success
+    # Nor beside a host that may not get it: a service can repeat a key in a redirect
+    key = service.key()
+    assert (await service.call("POST", "/egress", asked(keys=[key], hosts=[HOST, "example.org"]))).is_client_error
+    assert (await service.call("POST", "/egress", asked(keys=[key]))).is_success
 
 
 async def test_a_way_out_lasts_as_its_lease_and_a_deleted_key_ends_it(service: Service) -> None:

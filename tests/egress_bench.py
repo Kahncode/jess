@@ -9,26 +9,30 @@ The program is the one of the image `deploy/compose.yaml` pins, which CI takes o
 
 import json
 import os
+import re
 import shlex
 import shutil
 import ssl
 import subprocess
 import threading
-from collections.abc import Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from http.client import HTTPConnection, HTTPResponse, HTTPSConnection
 from ipaddress import ip_network
 from pathlib import Path
+from queue import SimpleQueue
 from uuid import UUID, uuid7
 
 import httpx2
 import pytest
 import yaml
+from fastapi import FastAPI, Request, Response
 from pydantic import SecretStr
 
 from jess_secrets.api import Proxy, create_app
+from jess_secrets.callers import PROXY_PATH
 from jess_secrets.crypto import new_key
 from jess_secrets.egress.keys import CA_CERTIFICATE, TOKENS_KEY, create_keys
 from jess_secrets.vault import Vault
@@ -127,6 +131,8 @@ class Bench:
     secrets_port: int
     stop_secrets: threading.Event
     secrets_stopped: threading.Event
+    # One for each report of the proxy that `secrets` took
+    reports: SimpleQueue[None]
     outside: Outside
     folder: Path
     proxy: int = 0
@@ -153,15 +159,16 @@ class Bench:
 
     def reached(self, wanted: int) -> list[Reached]:
         """Once the proxy reported that many requests, which it does within a second."""
-        until, found = datetime.now(UTC) + timedelta(seconds=10), []
-        while len(found) < wanted and datetime.now(UTC) < until:
-            found = [Reached.model_validate(each) for each in self.jess.get("/egress/reached").json()]
+        while len(answered := self.jess.get("/egress/reached").json()) < wanted:
+            self.reports.get(timeout=10)
+        found = [Reached.model_validate(each) for each in answered]
         assert len(found) == wanted
         return found
 
 
 @contextmanager
-def egress_bench(folder: Path) -> Iterator[Bench]:
+def egress_bench(folder: Path, answers_last: str | None = None) -> Iterator[Bench]:
+    """`answers_last`: how long the proxy uses an answer of `secrets`, in the place of what is shipped."""
     binary = program()
     keys = {name: folder / name for name in ("proxy", "tokens", "sandbox")}
     for each in keys.values():
@@ -169,21 +176,35 @@ def egress_bench(folder: Path) -> Iterator[Bench]:
     create_keys(keys["proxy"], keys["tokens"], keys["sandbox"])
     vault = Vault.open(folder / "vault.db", new_key())
     public = [name for name, address in NAMES.items() if address == PUBLIC]
-    with outside(folder, public) as service, names_server(NAMES) as names, _secrets(vault, keys["tokens"]) as secrets:
+    proxy = Proxy(SecretStr(CREDENTIAL), keys["tokens"] / TOKENS_KEY)
+    app = create_app(vault, SecretStr(TOKEN), Path("no backups folder"), proxy=proxy)
+    reports = _reports_of(app)
+    with outside(folder, public) as service, names_server(NAMES) as names, _secrets(app) as secrets:
         address, stop, stopped = secrets
         headers = {"Authorization": f"Bearer {TOKEN}"}
         with httpx2.Client(base_url=address, headers=headers, timeout=10) as jess:
             port = int(address.rpartition(":")[2])
-            bench = Bench(vault, jess, port, stop, stopped, service, folder)
-            with _proxy(bench, binary, address, names):
+            bench = Bench(vault, jess, port, stop, stopped, reports, service, folder)
+            with _proxy(bench, binary, address, names, answers_last):
                 yield bench
 
 
+def _reports_of(app: FastAPI) -> SimpleQueue[None]:
+    taken: SimpleQueue[None] = SimpleQueue()
+
+    @app.middleware("http")
+    async def tell(request: Request, answer: Callable[[Request], Awaitable[Response]]) -> Response:
+        answered = await answer(request)
+        if request.url.path == f"{PROXY_PATH}reports":
+            taken.put(None)
+        return answered
+
+    return taken
+
+
 @contextmanager
-def _secrets(vault: Vault, tokens: Path) -> Iterator[tuple[str, threading.Event, threading.Event]]:
+def _secrets(app: FastAPI) -> Iterator[tuple[str, threading.Event, threading.Event]]:
     """Its address, what stops it before the end, and whether it has."""
-    proxy = Proxy(SecretStr(CREDENTIAL), tokens / TOKENS_KEY)
-    app = create_app(vault, SecretStr(TOKEN), Path("no backups folder"), proxy=proxy)
     stop, stopped, ready = threading.Event(), threading.Event(), threading.Event()
     addresses: list[str] = []
 
@@ -205,11 +226,14 @@ def _secrets(vault: Vault, tokens: Path) -> Iterator[tuple[str, threading.Event,
 
 
 @contextmanager
-def _proxy(bench: Bench, binary: str, secrets: str, names: str) -> Iterator[None]:
-    """The shipped files, with the container's paths and addresses replaced, and nothing else."""
+def _proxy(bench: Bench, binary: str, secrets: str, names: str, answers_last: str | None) -> Iterator[None]:
+    """The shipped files, with the container's paths and addresses replaced, and `answers_last` if given."""
     credential = bench.folder / "egress_token"
     credential.write_text(CREDENTIAL, encoding="utf-8")
     config = (SHIPPED / "config.yaml").read_text(encoding="utf-8")
+    if answers_last:
+        config, replaced = re.subn(r'(fresh_for|stale_for): "\w+"', rf'\1: "{answers_last}"', config)
+        assert replaced == 2
     ours = bench.folder / "config.yaml"
     ours.write_text(
         config.replace("/run/jess/egress-keys", str(bench.folder / "proxy")).replace("http://secrets:8082", secrets),

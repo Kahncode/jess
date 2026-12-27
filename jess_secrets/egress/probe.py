@@ -52,7 +52,7 @@ def _tried(vault: Vault, runs: EgressRuns) -> dict[str, bool]:
         "a run with none of Jess's tools may reach any address": _hosts(rules(_asked(Reach.EXTERNAL))) == {"*"},
         "a run with Jess's tools never does": _refused(lambda: runs.start(_asked(Reach.EXTERNAL, jess_tools=True))),
         "a key goes to no host outside its list": _refused(
-            lambda: runs.start(_asked(Reach.NAMED, hosts=["example.org"], keys=[key]))
+            lambda: runs.start(_asked(Reach.NAMED, hosts=[_HOST, "example.org"], keys=[key]))
         ),
         "Jess's own keys go to no run": _refused(lambda: runs.start(_asked(Reach.NAMED, hosts=[_HOST], keys=[models]))),
         "a run is never told its key": _VALUE

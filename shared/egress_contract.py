@@ -29,7 +29,7 @@ class Reach(StrEnum):
 
 
 class RunKey(Data):
-    """A key of the vault the run may use without seeing it, at the run's hosts that the key's own list allows."""
+    """A key of the vault the run may use without seeing it, at the run's hosts: the key's own list must allow each."""
 
     secret_id: UUID
     connection: Connection
