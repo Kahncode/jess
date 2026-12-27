@@ -185,8 +185,8 @@ async def test_what_the_card_said_is_kept_with_your_yes_and_the_effect(desk: Eff
     assert (warning.wrong, warning.usual_label) == ("This isn't Anna's usual address", "Send to the usual address")
     shown = [[(each.text, each.differs) for each in one.value] for one in warning.compare]
     assert shown == [
-        [("anna@bake", False), ("rr", True), ("y.example", False)],
-        [("anna@bake", False), ("r", True), ("y.example", False)],
+        [("anna", False), ("@", False), ("bake", False), ("rr", True), ("y.example", False)],
+        [("anna", False), ("@", False), ("bake", False), ("r", True), ("y.example", False)],
     ]
 
     await desk.answer(card)

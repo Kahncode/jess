@@ -6,7 +6,7 @@ from jess.commands.decisions.templates import Compared, Fact, LargeWarning, Piec
 from jess.commands.effects.actions import Effect
 from jess.commands.effects.recipients.findings import CheckedAddress, Found, first_large
 from jess.commands.effects.saying import bold, listed
-from jess.commands.people.alike import folded
+from jess.commands.people.alike import folded, nearly
 
 _NAME = 60
 _DOMAIN_WRONG = {Found.FREE_MAILBOX, Found.MIXED_SCRIPTS, Found.NO_MAIL, Found.NEW_DOMAIN, Found.WRONG_COMPANY}
@@ -110,17 +110,27 @@ def _whole(one: str, other: str) -> tuple[list[Piece], list[Piece]]:
 
 
 def _differing(one: str, other: str) -> tuple[list[Piece], list[Piece]]:
-    """The signs that differ. One that was only added has the one before it marked too, so both show where to look."""
-    shortest = min(len(one), len(other))
-    start = next((at for at in range(shortest) if one[at] != other[at]), shortest)
-    end = next((at for at in range(shortest - start) if one[-1 - at] != other[-1 - at]), shortest - start)
-    if min(len(one), len(other)) - end <= start:
-        start = max(start - 1, 0)
-    here, there = (_pieces(each, start, len(each) - end) for each in (one, other))
+    """The signs that differ, before and after the @. Two other names at nearly the same domain are only that."""
+    (name, _, domain), (its_name, _, its_domain) = one.rpartition("@"), other.rpartition("@")
+    names = _signs(name, its_name) if nearly(name, its_name) else (_pieces(name), _pieces(its_name))
+    domains = _signs(domain, its_domain)
+    here, there = ([*names[at], Piece(text="@"), *domains[at]] for at in (0, 1))
     return here, there
 
 
-def _pieces(text: str, start: int, end: int) -> list[Piece]:
+def _signs(one: str, other: str) -> tuple[list[Piece], list[Piece]]:
+    """One that was only added has the one before it marked too, so both show where to look."""
+    if one == other:
+        return _pieces(one), _pieces(other)
+    shortest = min(len(one), len(other))
+    start = next((at for at in range(shortest) if one[at] != other[at]), shortest)
+    end = next((at for at in range(shortest - start) if one[-1 - at] != other[-1 - at]), shortest - start)
+    if shortest - end <= start:
+        start = max(start - 1, 0)
+    return _pieces(one, start, len(one) - end), _pieces(other, start, len(other) - end)
+
+
+def _pieces(text: str, start: int = 0, end: int = 0) -> list[Piece]:
     parts = (text[:start], False), (text[start:end], True), (text[end:], False)
     return [Piece(text=part, differs=differs) for part, differs in parts if part]
 
@@ -148,10 +158,7 @@ def _difference(about: CheckedAddress) -> str:
     like = about.like or ""
     if folded(like) == folded(about.address):
         return "The letters look the same, but they aren't."
-    if (
-        like.rpartition("@")[0] != about.address.rpartition("@")[0]
-        and like.rpartition("@")[2] != about.address.rpartition("@")[2]
-    ):
+    if not nearly(like.rpartition("@")[0], about.address.rpartition("@")[0]):
         return "Its domain is nearly the same as one you know."
     return "One letter is different."
 
