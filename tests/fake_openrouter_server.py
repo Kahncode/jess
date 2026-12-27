@@ -86,6 +86,11 @@ def create_app() -> FastAPI:
         for reply in replies:
             app.state.models.add(reply)
 
+    @app.get("/control/asked")
+    async def asked() -> list[str]:
+        """What the models were given to read since the reset, each call as it was sent."""
+        return [call.content.decode() for call in app.state.models.fake.calls]
+
     @app.post("/control/said", status_code=status.HTTP_204_NO_CONTENT)
     async def add_said(said: list[str]) -> None:
         """What is heard in the next pieces of recordings, in order, after those given before. Then none is."""
