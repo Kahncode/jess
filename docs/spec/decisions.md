@@ -738,6 +738,54 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Rejected:* hours of their own, which would be a second place for the same thing; letting "critical" failures through, which nothing defined.
 *Became:* [features §22], [tech §3.12].
 
+**D163. Scripts may use any published Python package, without asking.** (27/12/26) Code guards it: versions locked by hash, none published in the last 7 days, known vulnerabilities checked when it is added and every week. It is installed in a sandbox run that reaches only the package index and holds none of your data.
+*Why:* without packages Jess writes worse code of its own. Bad ones are rare and mostly taken down within days, and a card naming a package means nothing to most people.
+*Rejected:* a card for each new package; only the packages of the image.
+*Became:* [tech §4.6].
+
+**D164. Jess looks back on its work only when there is something to learn.** (27/12/26) Once per chat or run, after it goes quiet, when you corrected it, when something failed and then worked, or after 10 tool calls or more. At most one change comes out of it.
+*Why:* Hermes looks back every 10 tool calls and is told that most sessions should change a skill, which fills the library with noise ([hermes.md](../research/hermes.md), §9.3).
+*Became:* [tech §4.6].
+
+**D165. One word: a routine is anything Jess runs by itself, and "ritual" goes.** (27/12/26) Amends D156. The morning brief, the evening wrap and the weekly review are routines Jess ships. Any routine of yours is made of parts: built in, in your words, a script or a skill. It starts at a time, or when something happens. M11 is built with the old word; M12 renames.
+*Why:* two words for one thing, plus the timer underneath, was more to learn than there is to know.
+*Became:* [features §10, §17], [tech §3.13].
+
+**D166. A script uses Jess's own tools for your data, and never holds a token of yours.** (27/12/26) Its calls have the same grants, trust ladder, undo and record as an agent's. For another service it can use a key it never sees.
+*Why:* an email can't talk a script into anything, but a model wrote it. With a token, one bug sends 200 emails without a card.
+*Rejected:* scripts that talk to Google themselves.
+*Became:* [tech §1.3, §1.4, §4.6].
+
+**D167. A script that reads your data reaches only services you allowed, and that is the only card a script needs.** (27/12/26) Asked once per service, for all scripts; giving a service's key is a yes. A script that reads nothing of yours may reach any public address. The rest goes live when its checks pass. What it does outside Jess asks as always, and what was learned from outside words stays a draft.
+*Why:* Jess is meant to write many scripts, and a card for each would be tapped without reading. Naming the service is how D120 already closes the way out.
+*Rejected:* a card for each new script; never your data and the internet in one script, which forbids sending an invoice to your accounting tool.
+*Became:* [features §17], [tech §1.3, §4.6].
+
+**D168. A skill nobody used for 90 days is parked, never deleted.** (27/12/26) It leaves the list Jess always sees, stays findable, and comes back when used. One a routine uses is never parked.
+*Why:* personal work can be yearly. Hermes archives after 30 days.
+*Became:* [features §17], [tech §4.6].
+
+**D169. The proxy is iron-proxy, and bubblewrap separates runs.** (27/12/26) Both tried ([sandbox-spikes.md](../research/sandbox-spikes.md)). `secrets` tells the proxy what each run may reach. The sandbox gets a seccomp and an AppArmor profile of our own.
+*Rejected:* a proxy of our own on mitmproxy; nsjail; AppArmor turned off for the sandbox.
+*Became:* [tech §1.4, §1.6].
+
+**D170. What Jess does twice, it offers to keep, as a script first and a skill last.** (27/12/26) One question and the same rules for both. Code written for a task ends with it unless it is kept.
+*Why:* repetition is the sign that it is worth keeping. A library of everything ever done once would be mostly waste.
+*Rejected:* keeping every piece of code without asking; a question each time code is written; an "always" on the offer, which would pile up things nobody needs.
+*Became:* [features §17], [tech §4.6].
+
+**D171. A script that crashes is repaired by Jess, then run again, and nobody is asked to review code.** (27/12/26) A crash is a bug, whatever the script was for. The work it was doing waits, a planning rule's replan included. The repair works from the error and the shape of the data, never from someone else's words, so its fix can go live. A card comes only after 3 tries, about the task and not the code.
+*Rejected:* a fix that waits as a draft, which no user could judge; showing the repair run the email that broke the script, which would let that email write code; leaving out a soft planning rule that crashed.
+*Became:* [features §17], [tech §3.6, §4.6].
+
+**D172. A weekly routine keeps the brain in order, apart from the one for skills and scripts.** (27/12/26) It works on one group of pages at a time and never changes a line you wrote.
+*Why:* separate runs keep each context small.
+*Became:* [features §16], [tech §6.2].
+
+**D173. An update to a skill you changed is put together with yours.** (27/12/26) Where both changed the same thing, yours stays. You see what is new before it is used.
+*Rejected:* choosing one version whole, which loses either your changes or the update.
+*Became:* [features §17], [tech §4.6].
+
 ---
 
 ## Visual direction (06–13/12/26)

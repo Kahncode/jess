@@ -4,6 +4,7 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
+import type { Schemas } from "@/api/client";
 import type { ButtonAnswer } from "@/components/decision";
 import { FailureCard } from "@/components/failure";
 import { Icon } from "@/components/icon";
@@ -16,6 +17,7 @@ import { Facts, Part } from "@/routes/inbox/beside";
 import type { Card } from "@/routes/inbox/data";
 import { HowWritten, WhereAgreed } from "@/routes/inbox/email-words";
 import { withMeeting } from "@/routes/inbox/meeting-words";
+import { hasOwnAside } from "@/routes/inbox/mail-data";
 import { foundIn } from "@/routes/inbox/effect-words";
 import { type BesidePart, recipientParts } from "@/routes/inbox/recipient-words";
 import { besideOf, type BesideOf, spokenWhen, timeOrWhen } from "@/routes/inbox/time-words";
@@ -110,31 +112,38 @@ const AloneLink = () => (
   </Link>
 );
 
+/** What you wrote that a card comes from, and its chat. */
+export function Asked({ asked }: { asked: Schemas["AskedIn"] }) {
+  const format = useFormat();
+  return (
+    <Part title="What you asked">
+      <Outside source={`You, in "${asked.title}", ${spokenWhen(format, asked.at)}`}>
+        <p className="note-text">{asked.text}</p>
+      </Outside>
+      <p className="small">
+        <Link className="link" to="/chats" search={{ open: asked.chat_id }}>
+          Open the chat
+        </Link>
+      </p>
+    </Part>
+  );
+}
+
 interface ApprovingProps {
   effect: BesideOf<"effect">;
   checked: BesidePart[];
   ticks: boolean;
+  /** The email that agreed its meeting. */
+  agreedIn?: string | null | undefined;
 }
 
 /** Beside an approval: what you wrote that it comes from, what was checked, and what the tick means. */
-function Approving({ effect, checked, ticks }: ApprovingProps) {
-  const format = useFormat();
-  const { asked, email_id, message } = effect;
+export function Approving({ effect, checked, ticks, agreedIn }: ApprovingProps) {
+  const { asked, message } = effect;
   return (
     <>
-      {asked && (
-        <Part title="What you asked">
-          <Outside source={`You, in "${asked.title}", ${spokenWhen(format, asked.at)}`}>
-            <p className="note-text">{asked.text}</p>
-          </Outside>
-          <p className="small">
-            <Link className="link" to="/chats" search={{ open: asked.chat_id }}>
-              Open the chat
-            </Link>
-          </p>
-        </Part>
-      )}
-      {email_id && !message && <WhereAgreed emailId={email_id} />}
+      {asked && <Asked asked={asked} />}
+      {agreedIn && <WhereAgreed emailId={agreedIn} />}
       {checked.map(({ title, text, rows }) => (
         <Part key={title} title={title}>
           {text && <p>{text}</p>}
@@ -219,10 +228,19 @@ export function EffectAside({ card }: { card: Card }) {
   const checked = withMeeting(ofGuest, effect?.meeting);
   const says = effect?.asked ?? effect?.email_id ?? effect?.message;
   const approving = effect && (says ?? (checked.length > 0 || ticks));
+  // An email's are beside the email itself (mail-aside.tsx)
+  if (hasOwnAside(card)) return null;
   if (!injection && !uncertain && !approving) return null;
   return (
     <aside className="inbox-aside">
-      {effect && <Approving effect={effect} checked={checked} ticks={ticks} />}
+      {effect && (
+        <Approving
+          effect={effect}
+          checked={checked}
+          ticks={ticks}
+          agreedIn={effect.message ? null : effect.email_id}
+        />
+      )}
       {injection && <Warned {...injection} />}
       {uncertain && <ToCheck {...uncertain} />}
     </aside>

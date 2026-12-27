@@ -8,7 +8,10 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.effects.emails import EmailTold
+from jess.commands.runs.leases import HeldRun
+from jess.commands.runs.parking import carry_sources
 from jess.db.mail_models import MailDraftRow
+from jess.db.time_models import Run
 from shared.email_content import EmailContent, digest_of
 from shared.mail_contract import SentFile
 
@@ -44,3 +47,12 @@ async def left_open(session: AsyncSession, connection_id: UUID | None = None) ->
 
 async def note(session: AsyncSession, draft_id: UUID, **values: Any) -> None:  # noqa: ANN401 - its columns
     await session.execute(update(MailDraftRow).where(MailDraftRow.id == draft_id).values(**values))
+
+
+async def carry_from(session: AsyncSession, before: UUID | None, held: HeldRun) -> None:
+    """A run writes again what another wrote: what that one had read, and its taint, are its own too."""
+    if before is None or before == held.id:
+        return
+    await carry_sources(session, before, held.id)
+    if (await session.execute(select(Run.tainted).where(Run.id == before))).scalar_one_or_none():
+        await session.execute(update(Run).where(Run.id == held.id).values(tainted=True))

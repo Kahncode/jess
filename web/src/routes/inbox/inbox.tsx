@@ -14,6 +14,7 @@ import { Band, Keys, List, PhoneTop } from "@/routes/inbox/parts";
 import { CleanupAside } from "@/routes/inbox/backup-cards";
 import { EffectAside } from "@/routes/inbox/effect-cards";
 import { LearningAside } from "@/routes/inbox/learning-cards";
+import { MailAside } from "@/routes/inbox/mail-aside";
 import { PlanAside } from "@/routes/inbox/plan-cards";
 import { TimeAside } from "@/routes/inbox/beside";
 import { ShownCard } from "@/routes/inbox/shown-card";
@@ -174,6 +175,7 @@ function Pane({ flow, shown }: { flow: ReturnType<typeof useFlow>; shown: Shown 
       {!closed && <CleanupAside card={card} />}
       {!closed && <AccountAside card={card} />}
       {!closed && <EffectAside card={card} />}
+      {!closed && <MailAside card={card} />}
     </div>
   );
 }

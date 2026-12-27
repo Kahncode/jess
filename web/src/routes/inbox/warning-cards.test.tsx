@@ -56,7 +56,12 @@ const warned = (usual: string | null, recipient: Partial<Schemas["RecipientBesid
     },
     {
       kind: "effects.approve",
-      beside: { kind: "effect", asked: null, recipient: { ...RECIPIENT, ...recipient } },
+      beside: {
+        kind: "effect",
+        action: "tests.move",
+        asked: null,
+        recipient: { ...RECIPIENT, ...recipient },
+      },
     },
   );
 

@@ -2,17 +2,18 @@
 // All of it comes from the payload, which code wrote from the real action. What the card is about but isn't the action
 // (your message, someone else's words) stays out of it. Change it opens under the frame.
 
-import { type SubmitEvent, useState } from "react";
+import { useState } from "react";
 
 import type { Action } from "@/components/actions";
 import { ApprovalCard } from "@/components/approval";
-import { Button } from "@/components/button";
 import type { ButtonAnswer } from "@/components/decision";
-import { Field } from "@/components/field";
 import { Markdown } from "@/components/markdown";
 import { type Answering, useCardKeys } from "@/routes/inbox/answering";
 import { ChangeKept } from "@/routes/inbox/backup-cards";
+import { ChangeForm } from "@/routes/inbox/change-form";
 import { type Card, isCleanup, isEffect, isUpdate } from "@/routes/inbox/data";
+import { draftOf } from "@/routes/inbox/mail-data";
+import { Changeable } from "@/routes/inbox/text-change";
 import { footOf } from "@/routes/inbox/time-words";
 import { useFormat } from "@/shell/format";
 
@@ -72,11 +73,13 @@ function Filled({
   own,
   ...on
 }: { card: Card; payload: Approval; own?: Own } & Answering) {
-  const foot = useFoot(card);
+  const draft = draftOf(card) !== undefined;
+  const foot = `${useFoot(card)}${draft ? " The draft is in Gmail too." : ""}`;
   const answers = useAnswers(payload, own);
   return (
     <ApprovalCard
-      title={payload.title}
+      title={draft ? "Send this email" : payload.title}
+      quoted={payload.quoted ? { name: "Text", text: payload.quoted } : undefined}
       facts={payload.facts.map((fact) => ({
         name: fact.label,
         value: fact.value,
@@ -106,42 +109,17 @@ function Filled({
   );
 }
 
-/** What to do instead: a new instruction, which comes back as a card of its own (D16). */
-function Instead({ onSay, onClose }: { onSay: (reason: string) => void; onClose: () => void }) {
-  const [reason, setReason] = useState("");
-  const submit = (event: SubmitEvent) => {
-    event.preventDefault();
-    if (reason.trim()) onSay(reason.trim());
-  };
-  return (
-    <form className="grid gap-3" onSubmit={submit}>
-      <Field
-        label="What should change?"
-        hint="I do nothing yet. I come back with a new card."
-        value={reason}
-        maxLength={2000}
-        autoFocus
-        required
-        onChange={(event) => {
-          setReason(event.target.value);
-        }}
-      />
-      <div className="flex gap-2">
-        <Button type="submit" variant="primary" action="edit">
-          Change it this way
-        </Button>
-        <Button action="close" onClick={onClose}>
-          Leave it as it is
-        </Button>
-      </div>
-    </form>
-  );
-}
-
 /** An approval as its kind draws it: Change it opens how much of the backups to keep, or what an effect should be. */
 export function ApproveCard({ card, ...on }: { card: Card } & Answering) {
   const [changing, setChanging] = useState(false);
   const cleanup = isCleanup(card);
+  // An email: the draft that is in the mailbox too is written again, on this card
+  if (draftOf(card))
+    return (
+      <Changeable card={card}>
+        {(onChange) => <Approve card={card} own={{ yes: "send", onChange }} {...on} />}
+      </Changeable>
+    );
   if (!cleanup && !isEffect(card)) return <Approve card={card} {...on} />;
   const own: Own = {
     ...(cleanup && { yes: "delete" }),
@@ -154,7 +132,8 @@ export function ApproveCard({ card, ...on }: { card: Card } & Answering) {
       <Approve card={card} own={own} {...on} />
       {changing && cleanup && <ChangeKept card={card} />}
       {changing && !cleanup && (
-        <Instead
+        <ChangeForm
+          hint="I do nothing yet. I come back with a new card."
           onSay={(reason) => {
             on.onAnswer({ template: "approve", approved: false, reason }, "Change it");
             on.onDone();

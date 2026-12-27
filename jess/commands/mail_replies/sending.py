@@ -61,7 +61,7 @@ class SendEmail(Effect):
     does_for = "email"
     goes_to = "This email goes to"
     happened, did_not = "It was sent", "It wasn't"
-    yes_label, no_label = "Send", "Don't send"
+    yes_label, no_label = "Send it", "Don't send"
     can_look: ClassVar[bool] = True
     connection: Connection
     connection_id: UUID

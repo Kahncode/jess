@@ -49,8 +49,8 @@ export interface ApprovalProps {
 function Facts({ facts, quoted }: Pick<ApprovalProps, "facts" | "quoted">) {
   return (
     <dl>
-      {facts.map((fact) => (
-        <div key={fact.name} className="contents">
+      {facts.map((fact, i) => (
+        <div key={`${fact.name}:${String(i)}`} className="contents">
           <dt>{fact.name}</dt>
           <dd>
             {fact.value}

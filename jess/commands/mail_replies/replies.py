@@ -52,7 +52,7 @@ class WriteReply(Effect):
 
     action = "mail.write_reply"
     provider: ClassVar[Provider | None] = Provider.GOOGLE
-    does = "write replies"
+    does = "write a reply when someone expects one"
     happened, did_not = "It was written", "It wasn't"
     yes_label, no_label = "Write it", "No reply"
     connection: ConnectionName

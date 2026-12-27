@@ -10,21 +10,23 @@ from typing import Any, ClassVar
 from urllib.parse import quote
 from uuid import UUID, uuid7
 
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.assistant import assistant_name
-from jess.commands.decisions.beside import MessageBeside
+from jess.commands.decisions.asked import asked_in
 from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
-from jess.commands.decisions.message import MessageShown
+from jess.commands.decisions.message import MessageBeside, MessageShown
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ConfirmPayload, Fact, Template
-from jess.commands.decisions.views import DecisionView, database_now
+from jess.commands.decisions.views import DecisionState, DecisionView, database_now
 from jess.commands.effects.actions import OWN, Declared, Doing, Effect, TargetState
 from jess.commands.effects.checking import answers_to, questions_of, said_of
 from jess.commands.effects.deciding import Wanted, asker_of
-from jess.commands.layer import Actor, Command, execute
+from jess.commands.layer import Actor, Command, NotFoundError, execute
 from jess.commands.mail_replies.drafting import Message, drafter
+from jess.commands.mail_replies.kept import carry_from
 from jess.commands.mail_replies.knowing import what_jess_knows
 from jess.commands.people.views import Channel, get_person
 from jess.commands.runs.leases import HeldRun
@@ -73,6 +75,28 @@ class HandOff(Effect):
         raise NotImplementedError
 
 
+class HandedOver(BaseModel, frozen=True):
+    """What its card keeps: the message, whom it is for, and the run and chat that wrote it."""
+
+    message: MessageShown
+    person_id: UUID
+    run_id: UUID
+    chat_id: UUID | None
+
+
+class NoSuchMessageError(NotFoundError):
+    def __init__(self) -> None:
+        super().__init__("There is no such message: its card was answered")
+
+
+async def handed_over(session: AsyncSession, decision_id: UUID) -> tuple[Decision, HandedOver]:
+    """The message on this open card, to change it."""
+    card = await session.get(Decision, decision_id)
+    if card is None or card.kind != KIND.name or card.state != DecisionState.OPEN:
+        raise NoSuchMessageError
+    return card, HandedOver.model_validate(card.about)
+
+
 class HandOffKind(DecisionKind):
     name = HandOff.action
     template = Template.CONFIRM
@@ -82,19 +106,24 @@ class HandOffKind(DecisionKind):
         return None
 
     async def beside(self, session: AsyncSession, card: DecisionView) -> MessageBeside | None:
-        about = (await session.get_one(Decision, card.id)).about
-        return None if about is None else MessageBeside(message=MessageShown.model_validate(about))
+        kept = HandedOver.model_validate((await session.get_one(Decision, card.id)).about)
+        return MessageBeside(message=kept.message, asked=await asked_in(session, kept.run_id, kept.chat_id))
 
 
 KIND = register_kind(HandOffKind())
 
 
-async def hand_off(held: HeldRun, person_id: UUID, say: str) -> DecisionView:
-    """Write it, and raise its card."""
+async def hand_off(held: HeldRun, person_id: UUID, say: str, changes: UUID | None = None) -> DecisionView:
+    """Write it, and raise its card. `changes`: the open card of the message to write again, which says it from then on."""
     from jess.agents.prompts import prompt  # noqa: PLC0415 - the agents use the commands
     from jess.agents.structured import structured  # noqa: PLC0415
 
     async with held.record.transaction() as session:
+        matter, now_says = f"{KIND.name}:{uuid7()}", None
+        if changes is not None:
+            card, kept = await handed_over(session, changes)
+            matter, now_says = card.matter_key, kept.message.text
+            await carry_from(session, kept.run_id, held)
         person = await get_person(session, person_id)
         number = await _number(session, person_id)
         # A person is in no space: what the text costs, and is asked about, is the first one's
@@ -103,20 +132,23 @@ async def hand_off(held: HeldRun, person_id: UUID, say: str) -> DecisionView:
     how = await how_to_write(held, Recipient(Channel.WHATSAPP, address=number, person_id=person_id), answers=False)
     knows = await what_jess_knows(held, (), None, person_id)
     told = [f"Today is {today:%A %Y-%m-%d}.", f"What is known:\n{knows}" if knows else ""]
-    told.append(f"What the user wants said:\n{say}")
+    told += [f"The message as it is:\n{now_says}" if now_says else "", f"What the user wants said:\n{say}"]
     instructions = f"{prompt('write-message', name)}\n\n{how.instructions}"
     said = await structured(await drafter(held, None), instructions, "\n\n".join(filter(None, told)), Message)
     warnings = await _warnings(held, HandOff(space_id=space_id, person_id=person_id, words=said.text))
     link = f"https://wa.me/{number.lstrip('+')}?text={quote(said.text, safe='')}" if number else None
     payload = ConfirmPayload(
-        title=f"Message for {person.name}"[:_TITLE],
+        title=f"Your message to {person.name}"[:_TITLE],
         line="\n\n".join(warnings) or None,
         yes_label="I sent it",
-        no_label="Leave it",
+        no_label="Not needed",
     )
-    about = MessageShown(text=said.text, link=link).model_dump(mode="json")
-    raised = RaiseDecision(kind=KIND.name, matter_key=f"{KIND.name}:{uuid7()}", payload=payload, about=about)
+    message = MessageShown(text=said.text, link=link, person=person.name)
     async with held.work(frozenset({RaiseDecision.command})).transaction() as session:
+        asker = await asker_of(session)
+        about = HandedOver(message=message, person_id=person_id, run_id=held.id, chat_id=asker.chat_id)
+        kept_with = about.model_dump(mode="json")
+        raised = RaiseDecision(kind=KIND.name, matter_key=matter, payload=payload, about=kept_with, again=True)
         card = (await execute(session, raised, actor=Actor.JESS)).value
     assert card is not None  # noqa: S101 - a new matter is always raised
     return card

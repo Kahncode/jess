@@ -2135,6 +2135,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mail/messages/{decision_id}/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Handed Over
+         * @description The same for a message you send yourself, by its open card.
+         */
+        post: operations["change_handed_over_api_mail_messages__decision_id__change_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mail/sorted": {
         parameters: {
             query?: never;
@@ -4693,6 +4713,8 @@ export interface components {
             large_warning?: components["schemas"]["LargeWarning"] | null;
             /** No Label */
             no_label: string;
+            /** Quoted */
+            quoted?: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -6004,6 +6026,10 @@ export interface components {
              * Format: date-time
              */
             at: string;
+            /** Calls For */
+            calls_for: string[];
+            /** Corrected */
+            corrected: boolean | null;
             /**
              * Id
              * Format: uuid
@@ -6293,16 +6319,13 @@ export interface components {
          * @enum {string}
          */
         DoneKind: "finite" | "ongoing";
-        /** DraftChange */
-        DraftChange: {
-            /** Change */
-            change: string;
-        };
         /**
          * EffectBeside
          * @description What an approval comes from; None: no message of yours, such as a routine's.
          */
         EffectBeside: {
+            /** Action */
+            action: string;
             asked: components["schemas"]["AskedIn"] | null;
             /** Email Id */
             email_id?: string | null;
@@ -7719,6 +7742,21 @@ export interface components {
         };
         LastResult: components["schemas"]["RunResult"] | ("interrupted" | "skipped" | "blocked" | "missed" | "stopped");
         /**
+         * Learned
+         * @description A correction of yours. Its sender's name is someone else's words.
+         */
+        Learned: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Matters */
+            matters: boolean;
+            /** Sender */
+            sender: string;
+        };
+        /**
          * Left
          * @description Why a write couldn't be taken back.
          * @enum {string}
@@ -7971,6 +8009,8 @@ export interface components {
              * @enum {string}
              */
             kind: "mail_day";
+            /** Learned */
+            learned: components["schemas"]["Learned"][];
             /** Needs You */
             needs_you: components["schemas"]["DayEmail"][];
             /** Rest */
@@ -8076,6 +8116,9 @@ export interface components {
          * @description A text Jess wrote that you send yourself.
          */
         MessageBeside: {
+            asked?: components["schemas"]["AskedIn"] | null;
+            /** Email Id */
+            email_id?: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -8088,6 +8131,8 @@ export interface components {
          * @description The message a card is about, whole, as plain text: what a yes sends, or the draft as it is in the mailbox.
          */
         MessageShown: {
+            /** Account */
+            account?: string | null;
             /**
              * Bcc
              * @default []
@@ -8107,6 +8152,8 @@ export interface components {
             files: string[];
             /** Link */
             link?: string | null;
+            /** Person */
+            person?: string | null;
             /** Subject */
             subject?: string | null;
             /** Text */
@@ -10471,6 +10518,8 @@ export interface components {
              * @enum {string}
              */
             outcome: "sorted" | "held_back" | "unreadable" | "gone";
+            /** Reply */
+            reply: ("ready" | "sent") | null;
             /** Sender */
             sender: string | null;
             /** Sender Name */
@@ -10760,6 +10809,11 @@ export interface components {
             routine?: string | null;
             /** Space Id */
             space_id?: string | null;
+        };
+        /** TextChange */
+        TextChange: {
+            /** Change */
+            change: string;
         };
         /** TextIn */
         TextIn: {
@@ -17252,7 +17306,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DraftChange"];
+                "application/json": components["schemas"]["TextChange"];
             };
         };
         responses: {
@@ -17312,6 +17366,48 @@ export interface operations {
             };
             /** @description `mail_unread`: the mailbox can't be read now */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_handed_over_api_mail_messages__decision_id__change_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TextChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeAsked"];
+                };
+            };
+            /** @description No such message */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

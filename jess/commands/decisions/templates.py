@@ -136,6 +136,8 @@ class ApprovePayload(_Data):
     title: PlainText
     # Twelve of the action, and eight of what changed when Jess asks again
     facts: Annotated[list[Fact], Field(max_length=20)] = []
+    # The text a yes sends, whole and exact, which the card quotes: only ever text
+    quoted: str | None = None
     warning: Markdown | None = None
     # Above everything else, in place of the title
     large_warning: LargeWarning | None = None

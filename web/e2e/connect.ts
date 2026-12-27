@@ -25,8 +25,15 @@ export async function saveSecret(jess: Page, path: string, value: string): Promi
   expect(saved).toBe(true);
 }
 
+/** What Jess may do in the account's mailbox, as chosen before the sign-in. */
+interface MailChoice {
+  on: boolean;
+  send?: boolean;
+  organize?: boolean;
+}
+
 /** Connect an account of the fake Google. Returns the address of its connection in the API. */
-export async function connect(jess: Page, account = ACCOUNT): Promise<string> {
+export async function connect(jess: Page, account = ACCOUNT, mail?: MailChoice): Promise<string> {
   const spaces = await jess.evaluate(async () => {
     return (await (await fetch("/api/spaces")).json()) as { id: string }[];
   });
@@ -34,6 +41,7 @@ export async function connect(jess: Page, account = ACCOUNT): Promise<string> {
   const added = await write<{ value: { id: string } }>(jess, "POST", "/api/connections", body);
   const connection = `/api/connections/${added.value.id}`;
   await saveSecret(jess, `${connection}/client/fields`, JSON.stringify(APP));
+  if (mail) await write(jess, "PUT", `${connection}/mail`, mail);
   const signIn = await write<{ address: string }>(jess, "POST", `${connection}/sign-in`);
   expect(signIn.address.startsWith(GOOGLE)).toBe(true);
 

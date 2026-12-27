@@ -21,6 +21,9 @@ import {
   isUncertain,
 } from "@/routes/inbox/data";
 import { InjectionWarning, Uncertain } from "@/routes/inbox/effect-cards";
+import { HandOff, MailDraft, WriteReply } from "@/routes/inbox/mail-cards";
+import { isHandOff, isMailDraft, isWriteReply } from "@/routes/inbox/mail-data";
+import { MailDay, Strangers } from "@/routes/inbox/mail-day";
 import { KitCard } from "@/routes/inbox/kit-card";
 import { besideOf, FAILED, footOf } from "@/routes/inbox/time-words";
 import { OfferedRule } from "@/routes/rules/offered";
@@ -188,6 +191,16 @@ function Account({ card, soon, ...on }: { card: Card; soon: boolean } & Answerin
   return <AccountCard card={card} decideBy={decideBy(card, soon, useFormat())} {...on} />;
 }
 
+/** A card about mail, or a message, which has its own look. */
+function mailCard(card: Card, on: Answering) {
+  if (isWriteReply(card)) return <WriteReply card={card} {...on} />;
+  if (isMailDraft(card)) return <MailDraft card={card} {...on} />;
+  if (isHandOff(card)) return <HandOff card={card} {...on} />;
+  if (besideOf(card, "mail_day")) return <MailDay card={card} {...on} />;
+  if (besideOf(card, "injections")) return <Strangers card={card} {...on} />;
+  return null;
+}
+
 /** A card as its template draws it. */
 export function InboxCard({
   card,
@@ -201,6 +214,8 @@ export function InboxCard({
     const title = (card.payload as { title?: unknown }).title;
     return <Unknown title={typeof title === "string" ? title : undefined} />;
   }
+  const mail = mailCard(card, on);
+  if (mail) return mail;
   if (template === "approve") return <ApproveCard card={card} {...on} />;
   if (isInjection(card)) return <InjectionWarning card={card} {...on} />;
   if (isUncertain(card)) return <Uncertain card={card} {...on} />;

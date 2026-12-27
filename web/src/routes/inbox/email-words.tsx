@@ -4,21 +4,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
-import { api, dataOf } from "@/api/client";
 import { OutsideLink } from "@/components/outside-link";
 import { Outside } from "@/components/surfaces";
 import { Part } from "@/routes/inbox/beside";
+import { emailQuery } from "@/routes/inbox/mail-data";
 import { spokenWhen } from "@/routes/inbox/time-words";
 import { HOW_YOU_WRITE } from "@/routes/writing/data";
 import { useFormat } from "@/shell/format";
-
-const emailQuery = (id: string) => ({
-  queryKey: ["mail", "email", id],
-  queryFn: async () =>
-    dataOf(await api.GET("/api/mail/emails/{email_id}", { params: { path: { email_id: id } } })),
-  // An email doesn't change
-  staleTime: Infinity,
-});
 
 /** The email that settled it. */
 export function WhereAgreed({ emailId }: { emailId: string }) {

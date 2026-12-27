@@ -209,12 +209,18 @@ async def test_a_reply_nobody_asked_for_is_asked_about_once_for_each_thread(desk
     await _sorted_with_a_reply(desk)
     card = await desk.card()
     assert (card["payload"]["title"], desk.mail.box.drafts) == ("Write a reply", {})
-    assert card["payload"]["tick"] == "Don't ask again to write replies in Personal"
+    assert card["payload"]["tick"] == "Don't ask again to write a reply when someone expects one in Personal"
+    # What it answers is read from the mailbox, for the card
+    path = f"/api/mail/emails/{card['beside']['email_id']}"
+    email = (await desk.mail.jess.api.get(path)).json()
+    assert (email["sender"], email["text"], email["cut"]) == (ADA, "Can you come on Monday?", False)
 
     await desk.mail.answer(card, approved=True)
     desk.mail.models.answers = [writes("Monday works.")]
     await desk.later()
-    assert (await desk.card())["beside"]["message"]["text"] == "Monday works."
+    reply = (await desk.card())["beside"]
+    assert (reply["message"]["text"], reply["email_id"]) == ("Monday works.", card["beside"]["email_id"])
+    assert [each["reply"] for each in await desk.mail.sorted()] == ["ready"]
 
     # The next one in the thread is answered in the same draft, with no other question
     await desk.mail.receive("The floor", "Or on Tuesday?", thread=first)

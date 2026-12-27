@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
@@ -61,14 +61,14 @@ it("previews the draft, and Keep makes it the live theme", async () => {
     "aria-checked",
     "true",
   );
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(themeHref()).toMatch(/^\/api\/theme\/live\//);
   });
   fireEvent.click(screen.getByRole("button", { name: "Preview" }));
   expect(themeHref()).toMatch(/^\/api\/theme\/draft\//);
   fireEvent.click(within(await screen.findByRole("status")).getByRole("button", { name: "Keep" }));
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     expect(themeHref()).toBe(
       `/api/theme/live/theme.css?v=${encodeURIComponent("2026-12-20T09:00:00Z")}`,
     );

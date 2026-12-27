@@ -13,7 +13,7 @@ inboxTests();
 interface Beside {
   email_id?: string;
   meeting?: Schemas["MeetingChecked"];
-  message?: { text: string };
+  message?: { draft_id: string; text: string };
 }
 const approval = (id: string, title: string, beside: Beside) => {
   const of = { to: ["ada@example.org"], cc: [], bcc: [], files: [] };
@@ -31,6 +31,7 @@ const approval = (id: string, title: string, beside: Beside) => {
       kind: "effects.approve",
       beside: {
         kind: "effect",
+        action: beside.message ? "mail.send" : "calendar.create",
         asked: null,
         email_id: beside.email_id ?? null,
         meeting: beside.meeting ?? null,
@@ -87,7 +88,7 @@ it("still opens the approval when the email can't be read", async () => {
 });
 
 it("leads from a reply to how you write", async () => {
-  fakeJess([approval("reply", "Send this reply", { message: { text: "Hi Ada" } })]);
+  fakeJess([approval("reply", "Send this reply", { message: { draft_id: "d1", text: "Hi Ada" } })]);
   renderAt("/inbox?open=reply");
   const link = (await aside()).getByRole("link", { name: "How you write" });
   expect(link).toHaveAttribute("href", "/settings/how-you-write");

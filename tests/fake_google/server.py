@@ -195,6 +195,13 @@ def list_drafts(request: Request, account: str) -> list[Item]:
     return [{"id": draft, "message": mail.messages[message]} for draft, message in mail.drafts.items()]
 
 
+@controls.get("/accounts/{account}/sent")
+def list_sent(request: Request, account: str) -> list[Item]:
+    """What is in Sent, the oldest first."""
+    messages = _google(request).accounts[account].mail.messages.values()
+    return [each for each in messages if "SENT" in each["labelIds"]]
+
+
 @controls.put("/places/{place}", status_code=status.HTTP_204_NO_CONTENT)
 def put_place(request: Request, place: str, body: NewPlace) -> None:
     location = {"latitude": body.latitude, "longitude": body.longitude}

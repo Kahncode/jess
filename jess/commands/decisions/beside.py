@@ -11,7 +11,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from jess.commands.decisions.day_email import DayEmail
+from jess.commands.decisions.day_email import MailDayBeside
 from jess.commands.decisions.message import AskedIn, MeetingChecked, MessageBeside, MessageShown
 from jess.commands.decisions.recipient import RecipientBeside
 from jess.commands.decisions.templates import Fact
@@ -239,24 +239,18 @@ class StrangersBeside(_Beside):
     found: list[StrangersPassage]
 
 
-class MailDayBeside(_Beside):
-    """How a day's mail was sorted, in two groups, with what you corrected already."""
-
-    kind: Literal["mail_day"] = "mail_day"
-    needs_you: list[DayEmail]
-    rest: list[DayEmail]
-
-
 class EffectBeside(_Beside):
     """What an approval comes from; None: no message of yours, such as a routine's."""
 
     kind: Literal["effect"] = "effect"
+    # Its name in code, such as `mail.write_reply`
+    action: str
     asked: AskedIn | None
     # None: each address is known, or there are several with nothing wrong
     recipient: RecipientBeside | None = None
     # None: the effect sends no message
     message: MessageShown | None = None
-    # The email it comes from (`GET /api/mail/emails/{email_id}`): the one that agreed a meeting
+    # The email it answers, or the one that agreed its meeting (`GET /api/mail/emails/{email_id}`)
     email_id: UUID | None = None
     # What was checked of that meeting
     meeting: MeetingChecked | None = None
