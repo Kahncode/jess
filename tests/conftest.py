@@ -9,12 +9,14 @@ The server is either:
   process (`-n 0`).
 """
 
+import gc
 import os
 import uuid
 from collections.abc import AsyncIterator, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import psycopg
 import pytest
@@ -25,7 +27,8 @@ from psycopg import sql
 from pydantic import SecretStr
 from pytest_postgresql import factories
 from sqlalchemy import URL, create_engine, insert, make_url, pool
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
+from sqlalchemy.util import LRUCache
 
 from jess.api import main
 from jess.api.guard import CSRF_HEADER, CSRF_VALUE
@@ -49,7 +52,9 @@ APP_PASSWORD = "jess_app_dev"  # noqa: S105
 # Jess's address in tests/config.yaml: the API's clients are there, and send it as their writes' Origin
 ADDRESS = "https://jess.test"
 
-postgresql_proc = factories.postgresql_proc(port=None)
+# Its data is thrown away and its databases live for one test: nothing to compile queries for, tidy up, or recover
+_THROWAWAY = "-c jit=off -c autovacuum=off -c full_page_writes=off -c synchronous_commit=off"
+postgresql_proc = factories.postgresql_proc(port=None, postgres_options=_THROWAWAY)
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -87,6 +92,42 @@ def routes_worked_out_once() -> Iterator[None]:
 
     with pytest.MonkeyPatch.context() as patched:
         patched.setattr(main, "add_routes", add_routes)
+        yield
+
+
+class _CompiledSql(LRUCache[Any, Any]):
+    """What SQLAlchemy keeps of each statement, without the engine's own dialect in its key: every engine's is the same."""
+
+    def get(self, key: Any, default: Any = None) -> Any:  # noqa: ANN401
+        return super().get(key[1:], default)
+
+    def __setitem__(self, key: Any, value: Any) -> None:  # noqa: ANN401
+        super().__setitem__(key[1:], value)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def code_left_out_of_collections() -> None:
+    """What importing the code and collecting the tests made stays for the whole run: never look through it again."""
+    gc.collect()
+    gc.freeze()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def sql_compiled_once() -> Iterator[None]:
+    """
+    Every engine of a run shares its compiled SQL, as every transaction of the app's one engine does.
+
+    Each test has an engine of its own, which would compile all its statements again.
+    """
+    compiled = _CompiledSql(5000)
+
+    def create(*args: Any, **options: Any) -> AsyncEngine:  # noqa: ANN401
+        engine = create_async_engine(*args, **options)
+        engine.sync_engine.update_execution_options(compiled_cache=compiled)
+        return engine
+
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr("jess.db.database.create_async_engine", create)
         yield
 
 
