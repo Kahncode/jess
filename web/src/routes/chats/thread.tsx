@@ -8,6 +8,7 @@ import { Icon } from "@/components/icon";
 import { Markdown } from "@/components/markdown";
 import { Working } from "@/components/progress";
 import { written } from "@/lib/markers";
+import { type InterviewChat, questionOf } from "@/routes/writing/interview-chat";
 import { useChats } from "@/shell/chats-context";
 import { useFormat } from "@/shell/format";
 import { useUndo } from "@/shell/undo-context";
@@ -86,9 +87,10 @@ interface Line {
 }
 
 /** The messages, and your answers to approvals where you gave them. */
-function useLines(chat: Chat): Line[] {
+function useLines(chat: Chat, interview: InterviewChat | null): Line[] {
   const format = useFormat();
-  const { said } = sortOut(chat);
+  // An interview opens with its name as if you had said it, so that Jess speaks first: you didn't
+  const said = sortOut(chat).said.slice(interview ? 1 : 0);
   const last = said.findLast(({ author }) => author === "jess");
   const messages = said.map((message) => ({
     at: message.created_at,
@@ -140,12 +142,15 @@ export interface ThreadProps {
   back: string;
   /** What is being sent: shown at once. */
   sending: string | null;
+  /** It is the interview about how you write. */
+  interview?: InterviewChat | null | undefined;
   children?: ReactNode;
 }
 
-export function Thread({ chat, reply, back, sending, children }: ThreadProps) {
+export function Thread(props: ThreadProps) {
+  const { chat, reply, back, sending, interview = null, children } = props;
   const { caught } = useChats();
-  const lines = useLines(chat);
+  const lines = useLines(chat, interview);
   const { question } = chat;
   const end = useFollowEnd(`${String(lines.length)}:${reply?.text ?? ""}:${sending ?? ""}`);
   return (
@@ -159,7 +164,11 @@ export function Thread({ chat, reply, back, sending, children }: ThreadProps) {
           key={question.id}
           card={question}
           back={back}
-          foot="Also in your Inbox. Or just type: I read that instead."
+          foot={
+            interview
+              ? questionOf(interview)
+              : "Also in your Inbox. Or just type: I read that instead."
+          }
         />
       )}
       {caught
