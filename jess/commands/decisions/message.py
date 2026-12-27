@@ -16,6 +16,16 @@ class AskedIn(BaseModel, frozen=True):
     at: datetime
 
 
+class MeetingChecked(BaseModel, frozen=True):
+    """What code looked at for a meeting agreed by email, whose event an approval creates."""
+
+    # Whether nothing else takes that time; None: not every calendar could be read. The card closes once its event is there
+    free: bool | None
+    minutes: int
+    # Where the length comes from: the emails or your answer, your last meetings with them, or nothing: an hour
+    length_from: Literal["said", "usual", "default"]
+
+
 class MessageShown(BaseModel, frozen=True):
     """The message a card is about, whole, as plain text: what a yes sends, or the draft as it is in the mailbox."""
 

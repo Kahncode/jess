@@ -158,6 +158,14 @@ it("starts the interview from the empty page, and opens its chat once the emails
   });
 });
 
+it("says the page was read from an interview only once it is done", async () => {
+  const { state } = open({ parts: PARTS, interview: interview() });
+  expect(await screen.findByText(/^Read from what you change/)).toBeInTheDocument();
+  state.interview = interview({ state: "done" });
+  changed(["writing_interviews"]);
+  expect(await screen.findByText(/^Read from 30 emails you sent, your interview/)).toBeVisible();
+});
+
 it("goes on with the interview you left halfway", async () => {
   const { router } = open({ parts: [everywhere("")], interview: interview() });
   fireEvent.click(await screen.findByRole("button", { name: "Go on with the interview" }));

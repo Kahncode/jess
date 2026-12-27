@@ -109,9 +109,11 @@ function Learned() {
 
 function ReadFrom({ interview }: { interview: Interview | null }) {
   const format = useFormat();
+  // Until you answer its changes, at its end, nothing of an interview is on the page
+  const done = interview?.state === "done" ? interview : null;
   const from = [
-    ...(interview?.emails ? [`${String(interview.emails)} emails you sent`] : []),
-    ...(interview?.chat_id ? [`your interview on ${format.shortDay(interview.begun_at)}`] : []),
+    ...(done?.emails ? [`${String(done.emails)} emails you sent`] : []),
+    ...(done ? [`your interview on ${format.shortDay(done.begun_at)}`] : []),
     "what you change in my drafts",
   ];
   const all =

@@ -3,6 +3,7 @@
 import { screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 
+import type { Schemas } from "@/api/client";
 import { renderAt } from "@/test/app";
 import { card, fakeJess } from "@/test/fake-jess";
 import { inboxTests } from "@/test/inbox";
@@ -11,6 +12,7 @@ inboxTests();
 
 interface Beside {
   email_id?: string;
+  meeting?: Schemas["MeetingChecked"];
   message?: { text: string };
 }
 const approval = (id: string, title: string, beside: Beside) => {
@@ -31,6 +33,7 @@ const approval = (id: string, title: string, beside: Beside) => {
         kind: "effect",
         asked: null,
         email_id: beside.email_id ?? null,
+        meeting: beside.meeting ?? null,
         message: beside.message ? { ...of, ...beside.message } : null,
       },
     },
@@ -61,6 +64,18 @@ it("shows the words a meeting was agreed in as text, with whose they are", async
   expect(beside.getByRole("link", { name: "Open the email" })).toHaveAttribute("href", EMAIL.link);
   // What you approve is the event alone: the approval holds none of their words
   expect(screen.getByRole("region", { name: /^Approval/ })).not.toHaveTextContent("Thursday");
+});
+
+it("says what was checked of the meeting, and that a long email goes on", async () => {
+  const meeting = { free: false, minutes: 60, length_from: "usual" } as const;
+  fakeJess([approval("visit", "Create this event and invite", { email_id: "e1", meeting })], {
+    "GET /api/mail/emails/e1": () => Response.json({ ...EMAIL, cut: true }),
+  });
+  renderAt("/inbox?open=visit");
+  const beside = await aside();
+  expect(beside.getByText("Your calendar").nextSibling).toHaveTextContent(/^Something else is on/);
+  expect(beside.getByText("Length").nextSibling).toHaveTextContent(/^1 h, as your last meetings/);
+  expect(await beside.findByText(/There is more of it in your mailbox/)).toBeInTheDocument();
 });
 
 it("still opens the approval when the email can't be read", async () => {

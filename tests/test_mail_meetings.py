@@ -93,6 +93,8 @@ async def test_an_agreed_meeting_is_one_card_with_its_event_and_its_invitation(d
     email = (await desk.jess.api.get(f"/api/mail/emails/{card['beside']['email_id']}")).json()
     assert (email["sender"], email["text"], email["yours"]) == (ADA, "Tuesday at three it is.", False)
 
+    assert card["beside"]["meeting"] == {"free": True, "minutes": 60, "length_from": "default"}
+
     # Nothing is asked twice, and no model is called again
     asked = desk.asked()
     await desk.wake()
@@ -200,6 +202,23 @@ async def test_it_lasts_as_long_as_meetings_with_them_usually_do(desk: SortingMa
     await _settled(desk, agreed(_day(desk)))
 
     assert (await _facts(desk))["When"].endswith("15:00 to 15:30")
+    (card,) = await desk.cards("effects.approve")
+    assert card["beside"]["meeting"] == {"free": True, "minutes": 30, "length_from": "usual"}
+
+
+async def test_its_card_says_when_something_else_takes_the_time_or_a_calendar_cannot_be_read(desk: SortingMail) -> None:
+    starts_at = datetime.combine(_day(desk), time(14), UTC)
+    other = event(
+        "dentist", (starts_at + timedelta(minutes=30)).isoformat(), (starts_at + timedelta(hours=2)).isoformat()
+    )
+    desk.jess.google.events.put(ME, other)
+    await _settled(desk, agreed(starts_at.date(), "14:00", zone="UTC", minutes=45))
+    (card,) = await desk.cards("effects.approve")
+    assert card["beside"]["meeting"] == {"free": False, "minutes": 45, "length_from": "said"}
+
+    await desk.run("UPDATE calendar_syncs SET problem = 'unreachable'")
+    (card,) = await desk.cards("effects.approve")
+    assert card["beside"]["meeting"]["free"] is None
 
 
 @pytest.mark.parametrize(

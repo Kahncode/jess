@@ -39,6 +39,7 @@ export function WhereAgreed({ emailId }: { emailId: string }) {
         <p className="note-text">{email.text}</p>
       </Outside>
       <p className="small">
+        {email.cut && "There is more of it in your mailbox. "}
         <OutsideLink href={email.link}>Open the email</OutsideLink>
       </p>
     </Part>

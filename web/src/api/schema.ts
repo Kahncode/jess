@@ -6311,6 +6311,7 @@ export interface components {
              * @enum {string}
              */
             kind: "effect";
+            meeting?: components["schemas"]["MeetingChecked"] | null;
             message?: components["schemas"]["MessageShown"] | null;
             recipient?: components["schemas"]["RecipientBeside"] | null;
         };
@@ -8031,6 +8032,21 @@ export interface components {
          * @enum {string}
          */
         MarkState: "met" | "skipped" | "confirmed";
+        /**
+         * MeetingChecked
+         * @description What code looked at for a meeting agreed by email, whose event an approval creates.
+         */
+        MeetingChecked: {
+            /** Free */
+            free: boolean | null;
+            /**
+             * Length From
+             * @enum {string}
+             */
+            length_from: "said" | "usual" | "default";
+            /** Minutes */
+            minutes: number;
+        };
         /** MeetingNotes */
         MeetingNotes: {
             /** About */

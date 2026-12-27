@@ -12,7 +12,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from jess.commands.decisions.day_email import DayEmail
-from jess.commands.decisions.message import AskedIn, MessageBeside, MessageShown
+from jess.commands.decisions.message import AskedIn, MeetingChecked, MessageBeside, MessageShown
 from jess.commands.decisions.recipient import RecipientBeside
 from jess.commands.decisions.templates import Fact
 from jess.commands.scheduling.kinds import Parameters
@@ -258,6 +258,8 @@ class EffectBeside(_Beside):
     message: MessageShown | None = None
     # The email it comes from (`GET /api/mail/emails/{email_id}`): the one that agreed a meeting
     email_id: UUID | None = None
+    # What was checked of that meeting
+    meeting: MeetingChecked | None = None
 
 
 class UncertainBeside(_Beside):

@@ -15,6 +15,7 @@ import { type Answering, useCardKeys } from "@/routes/inbox/answering";
 import { Facts, Part } from "@/routes/inbox/beside";
 import type { Card } from "@/routes/inbox/data";
 import { HowWritten, WhereAgreed } from "@/routes/inbox/email-words";
+import { withMeeting } from "@/routes/inbox/meeting-words";
 import { foundIn } from "@/routes/inbox/effect-words";
 import { type BesidePart, recipientParts } from "@/routes/inbox/recipient-words";
 import { besideOf, type BesideOf, spokenWhen, timeOrWhen } from "@/routes/inbox/time-words";
@@ -111,12 +112,12 @@ const AloneLink = () => (
 
 interface ApprovingProps {
   effect: BesideOf<"effect">;
-  recipient: BesidePart[];
+  checked: BesidePart[];
   ticks: boolean;
 }
 
-/** Beside an approval: what you wrote that it comes from, what was checked of its address, and what the tick means. */
-function Approving({ effect, recipient, ticks }: ApprovingProps) {
+/** Beside an approval: what you wrote that it comes from, what was checked, and what the tick means. */
+function Approving({ effect, checked, ticks }: ApprovingProps) {
   const format = useFormat();
   const { asked, email_id, message } = effect;
   return (
@@ -134,7 +135,7 @@ function Approving({ effect, recipient, ticks }: ApprovingProps) {
         </Part>
       )}
       {email_id && !message && <WhereAgreed emailId={email_id} />}
-      {recipient.map(({ title, text, rows }) => (
+      {checked.map(({ title, text, rows }) => (
         <Part key={title} title={title}>
           {text && <p>{text}</p>}
           {rows && <Facts rows={rows} />}
@@ -214,13 +215,14 @@ export function EffectAside({ card }: { card: Card }) {
   const ticks =
     payload.template === "approve" &&
     Boolean(payload.tick && !payload.warning && !payload.large_warning);
-  const recipient = effect?.recipient ? recipientParts(format, effect.recipient) : [];
+  const ofGuest = effect?.recipient ? recipientParts(format, effect.recipient) : [];
+  const checked = withMeeting(ofGuest, effect?.meeting);
   const says = effect?.asked ?? effect?.email_id ?? effect?.message;
-  const approving = effect && (says ?? (recipient.length > 0 || ticks));
+  const approving = effect && (says ?? (checked.length > 0 || ticks));
   if (!injection && !uncertain && !approving) return null;
   return (
     <aside className="inbox-aside">
-      {effect && <Approving effect={effect} recipient={recipient} ticks={ticks} />}
+      {effect && <Approving effect={effect} checked={checked} ticks={ticks} />}
       {injection && <Warned {...injection} />}
       {uncertain && <ToCheck {...uncertain} />}
     </aside>

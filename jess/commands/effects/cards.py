@@ -17,6 +17,7 @@ from jess.commands.decisions.raising import Card, raise_card
 from jess.commands.decisions.templates import ApproveAnswer, ApprovePayload, Fact, Template
 from jess.commands.decisions.views import Answered, DecisionState, DecisionView, database_now
 from jess.commands.effects.actions import EffectRef
+from jess.commands.effects.agreed import email_agreed_in, meeting_checked
 from jess.commands.effects.approving import HOLD, ApproveEffect, DeclineEffect, asked_of, tick_of
 from jess.commands.effects.checking import Said
 from jess.commands.effects.deciding import Wanted
@@ -30,8 +31,6 @@ from jess.commands.keys import KeyInAnswerError, find_keys
 from jess.commands.layer import Command, Done, Executed
 from jess.commands.secrets.client import SecretsClient
 from jess.db.chat_models import Chat, Message
-from jess.db.mail_meeting_models import MailMeeting
-from jess.db.mail_models import EmailRow
 from jess.db.models import Decision, Space
 
 # An approval nobody answers is a no after a week
@@ -83,7 +82,7 @@ class EffectKind(ApprovalKind):
         return int(HOLD.total_seconds()) if reaches else 0
 
     async def beside(self, session: AsyncSession, card: DecisionView) -> EffectBeside:
-        """Your last message its run answers: the reason it asks at all."""
+        """What it comes from, what it sends, and what was checked."""
         asked = await asked_of(session, card.id)
         effect, recipient = asked.effect.build(), await recipient_beside(session, asked.checked)
         told, message = effect.told(asked.target), None
@@ -98,20 +97,13 @@ class EffectKind(ApprovalKind):
                 files=[each.name for each in told.files],
                 link=await effect.page(session),
             )
-        email_id = await email_agreed_in(session, card.id)
-        if asked.run_id is None or asked.chat_id is None:
-            return EffectBeside(asked=None, recipient=recipient, message=message, email_id=email_id)
-        query = (
-            select(Message.text, Message.created_at, Chat.title)
-            .join(Chat, Chat.id == Message.chat_id)
-            .where(Message.run_id == asked.run_id, Message.author == "you")
-            .order_by(Message.id.desc())
-            .limit(1)
+        return EffectBeside(
+            asked=await _asked_in(session, asked),
+            recipient=recipient,
+            message=message,
+            email_id=await email_agreed_in(session, card.id),
+            meeting=await meeting_checked(session, card.id),
         )
-        if (row := (await session.execute(query)).first()) is None:
-            return EffectBeside(asked=None, recipient=recipient, message=message, email_id=email_id)
-        said = AskedIn(chat_id=asked.chat_id, title=row.title, text=row.text, at=row.created_at)
-        return EffectBeside(asked=said, recipient=recipient, message=message, email_id=email_id)
 
     async def carry_out(
         self,
@@ -126,20 +118,20 @@ class EffectKind(ApprovalKind):
         return None
 
 
-async def email_agreed_in(session: AsyncSession, card_id: UUID) -> UUID | None:
-    """The last email of the thread that agreed the meeting the card is for. None: it is for none."""
+async def _asked_in(session: AsyncSession, asked: ApproveEffect) -> AskedIn | None:
+    """Your last message its run answers: the reason it asks at all."""
+    if asked.run_id is None or asked.chat_id is None:
+        return None
     query = (
-        select(EmailRow.id)
-        .join(
-            MailMeeting,
-            (MailMeeting.connection_id == EmailRow.connection_id) & (MailMeeting.thread_id == EmailRow.thread_id),
-        )
-        # One that came since is looked at by the next run
-        .where(MailMeeting.decision_id == card_id, EmailRow.at <= MailMeeting.seen_at)
-        .order_by(EmailRow.at.desc(), EmailRow.id.desc())
+        select(Message.text, Message.created_at, Chat.title)
+        .join(Chat, Chat.id == Message.chat_id)
+        .where(Message.run_id == asked.run_id, Message.author == "you")
+        .order_by(Message.id.desc())
         .limit(1)
     )
-    return (await session.execute(query)).scalar_one_or_none()
+    if (row := (await session.execute(query)).first()) is None:
+        return None
+    return AskedIn(chat_id=asked.chat_id, title=row.title, text=row.text, at=row.created_at)
 
 
 KIND = register_kind(EffectKind())

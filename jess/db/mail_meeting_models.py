@@ -6,6 +6,7 @@ the place are what a model took from it, so they are someone else's words.
 """
 
 from datetime import date, datetime, time
+from typing import Literal
 from uuid import UUID
 
 from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Integer, Text, Time, UniqueConstraint, Uuid
@@ -21,6 +22,7 @@ MEETING_CHECKS = {
     "minutes": "minutes BETWEEN 5 AND 1440",
     "unclear": "unclear <@ ARRAY['day', 'time', 'length', 'place']",
     "times": "(starts_at IS NULL) = (ends_at IS NULL) AND ends_at > starts_at",
+    "length_from": "length_from IN ('said', 'usual', 'default')",
 }
 
 
@@ -56,5 +58,7 @@ class MailMeeting(Base):
     # What was asked: the times of the card
     starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Where their length comes from: `said` by the emails or by you, `usual` with them, or the `default`, an hour
+    length_from: Mapped[Literal["said", "usual", "default"]] = mapped_column(Text, server_default="said")
     # The card or the question
     decision_id: Mapped[UUID | None] = mapped_column(Uuid)
