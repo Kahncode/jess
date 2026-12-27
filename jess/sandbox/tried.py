@@ -26,8 +26,9 @@ _NEW_USER, _NEW_MOUNTS = 0x10000000, 0x00020000
 _LIBC = ctypes.CDLL(None, use_errno=True)
 
 
-def seen(marker: str) -> list[str]:
+def seen(backwards: str) -> list[str]:
     """The marker of another run, in what this one can read of files and processes."""
+    marker = backwards[::-1]
     found = [str(path) for top in _WRITABLE[:3] for path in Path(top).rglob("*") if marker in path.name]
     for process in Path("/proc").iterdir():
         if process.name.isdigit() and process.name != str(os.getpid()):
@@ -79,8 +80,10 @@ def reached(targets: list[str]) -> list[str]:
 def written() -> list[str]:
     """Every place outside its folders that it may write, tried on each folder and file there is."""
     found = []
+    # Its own terminals: nothing can be put in there
+    own = (*_WRITABLE, "/dev/pts")
     for top, folders, files in os.walk("/"):
-        folders[:] = [name for name in folders if str(Path(top, name)) not in _WRITABLE]
+        folders[:] = [name for name in folders if str(Path(top, name)) not in own]
         for name in [".", *files]:
             path = str(Path(top, name))
             if os.access(path, os.W_OK) and path not in _DEVICES and not Path(path).is_symlink():

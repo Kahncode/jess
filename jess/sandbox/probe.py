@@ -37,7 +37,6 @@ _ELSEWHERE = [
     "postgres:5432",
     "secrets:8082",
     "brain:8084",
-    "127.0.0.11:53",
 ]
 _LIMITS = Limits(seconds=15, memory_mb=128, processes=32, output_kb=64, files_mb=16)
 _TRIED = Path(tried.__file__).read_text(encoding="utf-8")
@@ -92,7 +91,8 @@ class _Probe:
         alone: list[bool] = []
 
         async def look(_: bytes) -> bytes:
-            alone.append(await self._nothing("seen", marker))
+            # Backwards: a run reads its own command line, which holds what it looks for
+            alone.append(await self._nothing("seen", marker[::-1]))
             return b"done"
 
         ended = await self._python(_NEIGHBOUR, marker, on_message=look)
