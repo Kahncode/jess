@@ -217,9 +217,8 @@ def _refused(connection: psycopg.Connection, statement: sql.Composed, params: tu
         return True
 
 
-@pytest.mark.parametrize("acting_for", [None, "another user"])
 def test_the_app_account_reads_and_writes_no_row_of_another_user(
-    filled: ScratchDatabase, app_connection: psycopg.Connection, acting_for: str | None
+    filled: ScratchDatabase, app_connection: psycopg.Connection
 ) -> None:
     with filled.owner_connection() as owner:
         tables = _tables(owner, USER_TABLES)
@@ -230,23 +229,24 @@ def test_the_app_account_reads_and_writes_no_row_of_another_user(
         keys = {t: owner.execute(KEYS, (t,)).fetchone() for t in tables}
         computed = _tables(owner, GENERATED)
     assert [t for t, row in rows.items() if row is None] == [], "fill() must write a row in every table of user data"
-    if acting_for:
-        app_connection.execute("SELECT set_config('jess.user_id', %s, false)", (str(uuid.uuid4()),))
-
-    seen, written = {}, {}
-    for table in sorted(tables):
-        name, (key,) = sql.Identifier(table), (sql.Identifier(keys[table][0]),)  # pyright: ignore[reportOptionalSubscript]
-        seen[table] = app_connection.execute(sql.SQL("SELECT count(*) FROM {}").format(name)).fetchone()
-        row = rows[table][0]  # pyright: ignore[reportOptionalSubscript]
-        columns = sql.SQL(", ").join(sql.Identifier(each) for each in row if each not in computed)
-        added = sql.SQL("INSERT INTO {0} ({1}) SELECT {1} FROM jsonb_populate_record(NULL::{0}, %s::jsonb)")
-        written[table] = [
-            _refused(app_connection, sql.SQL("UPDATE {} SET {} = {}").format(name, key, key)),
-            _refused(app_connection, sql.SQL("DELETE FROM {}").format(name)),
-            _refused(app_connection, added.format(name, columns), (Jsonb(row),)),
-        ]
-    assert seen == dict.fromkeys(tables, (0,))
-    assert written == {table: [True, True, True] for table in tables}
+    # With no user, then as another one, on the same rows: filling every table is slow
+    for user in (None, uuid.uuid4()):
+        if user:
+            app_connection.execute("SELECT set_config('jess.user_id', %s, false)", (str(user),))
+        seen, written = {}, {}
+        for table in sorted(tables):
+            name, (key,) = sql.Identifier(table), (sql.Identifier(keys[table][0]),)  # pyright: ignore[reportOptionalSubscript]
+            seen[table] = app_connection.execute(sql.SQL("SELECT count(*) FROM {}").format(name)).fetchone()
+            row = rows[table][0]  # pyright: ignore[reportOptionalSubscript]
+            columns = sql.SQL(", ").join(sql.Identifier(each) for each in row if each not in computed)
+            added = sql.SQL("INSERT INTO {0} ({1}) SELECT {1} FROM jsonb_populate_record(NULL::{0}, %s::jsonb)")
+            written[table] = [
+                _refused(app_connection, sql.SQL("UPDATE {} SET {} = {}").format(name, key, key)),
+                _refused(app_connection, sql.SQL("DELETE FROM {}").format(name)),
+                _refused(app_connection, added.format(name, columns), (Jsonb(row),)),
+            ]
+        assert seen == dict.fromkeys(tables, (0,)), f"for {user}"
+        assert written == {table: [True, True, True] for table in tables}, f"for {user}"
 
 
 def test_every_table_with_a_user_id_is_recorded_by_the_command_layer_or_bookkeeping(
