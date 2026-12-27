@@ -1,31 +1,20 @@
-// The mail cards (daily-1-mail.js): what each answers, a text changed in its place, and that an email is only ever text.
+// The approvals about mail (daily-1-mail.js): what each answers, a text changed in its place, and that an email is only
+// ever text.
 
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { renderAt } from "@/test/app";
 import { card, fakeJess, setOnline } from "@/test/fake-jess";
 import { FakeEventSource } from "@/test/fakes";
 import { inboxTests, saved, tap } from "@/test/inbox";
+import { EVIL, expectOnlyText, message, READ, RUNS } from "@/test/mail";
 
 inboxTests();
 
 type Card = Schemas["DecisionView"];
 
-const EVIL = '<img src="https://track.example/p.png" onerror="alert(1)">';
-const RUNS = "[Click](javascript:alert(1)) <script>alert(2)</script>";
-const EMAIL = {
-  sender: "ada@example.com",
-  sender_name: `Ada ${EVIL}`,
-  subject: `The floor ${EVIL}`,
-  at: "2026-12-17T08:52:00Z",
-  yours: false,
-  text: `Can you come on Monday? ${RUNS}`,
-  cut: false,
-  link: "javascript:alert(3)",
-};
-const READ = { "GET /api/mail/emails/e1": () => Response.json(EMAIL) };
 const none = { asked: null, recipient: null, message: null };
 
 const ASK = card(
@@ -49,18 +38,6 @@ const ASK = card(
   },
 );
 
-const message = (text: string) => ({
-  draft_id: "d1",
-  to: ["ada@example.com"],
-  cc: [],
-  bcc: [],
-  subject: "Re: The floor",
-  text,
-  files: [],
-  account: "work@example.org",
-  person: null,
-  link: "https://mail.google.com/mail/u/0/#all/1",
-});
 const reply = (text: string, version = 1): Card =>
   card(
     "reply",
@@ -91,60 +68,12 @@ const reply = (text: string, version = 1): Card =>
     },
   );
 
-const draft = (link: string) =>
-  card(
-    "draft",
-    {
-      template: "confirm",
-      title: "Your reply to ada@example.com is in Gmail",
-      line: null,
-      yes_label: "Keep it in Gmail",
-      no_label: "No reply needed",
-    },
-    {
-      kind: "mail.draft",
-      beside: {
-        kind: "message",
-        message: { ...message(`Monday works. ${EVIL}`), link },
-        asked: null,
-        email_id: "e1",
-      },
-    },
-  );
-const WHATSAPP = (link: string | null) =>
-  card(
-    "tom",
-    {
-      template: "confirm",
-      title: "Your message to Tom",
-      line: null,
-      yes_label: "I sent it",
-      no_label: "Not needed",
-    },
-    {
-      kind: "messages.hand_off",
-      beside: {
-        kind: "message",
-        message: { ...message("Running late"), draft_id: null, to: [], link, person: "Tom" },
-        asked: { chat_id: "c1", title: "Saturday", text: "Tell Tom", at: "2026-12-17T10:12:00Z" },
-        email_id: null,
-      },
-    },
-  );
-
 const changed = () => {
   act(() => {
     FakeEventSource.latest().emit("changed", { tables: ["decisions"] });
   });
 };
 const frame = () => screen.getByRole("region", { name: "Approval: Send this email" });
-
-/** Nothing of an email became an element of the page: no picture, no script, no link that runs. */
-function expectOnlyText() {
-  expect(document.querySelector("img[src^='http'], script[src], [onerror]")).toBeNull();
-  for (const link of document.querySelectorAll("a[href]"))
-    expect(link.getAttribute("href")).toMatch(/^(\/|https:)/);
-}
 
 describe("an email's words", () => {
   it("are only ever text, beside the card and outside the approval's frame", async () => {
@@ -275,55 +204,5 @@ describe("a reply that is ready", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("This changed before your answer");
     expect(await screen.findByText("Tuesday works.")).toBeInTheDocument();
     expect(jess.state.posted).toHaveLength(1);
-  });
-});
-
-describe("what you send yourself", () => {
-  it("opens the draft in Gmail, which answers nothing, and takes No reply needed", async () => {
-    const opened = vi.spyOn(window, "open").mockReturnValue(null);
-    const { state } = fakeJess([draft("https://mail.google.com/mail/u/0/#all/1")], READ);
-    renderAt("/inbox");
-    await screen.findByRole("region", { name: "Your reply to ada@example.com is in Gmail" });
-    expect(screen.queryByRole("region", { name: /^Approval/ })).toBeNull();
-    expectOnlyText();
-    tap(/^Open in Gmail/);
-    expect(opened).toHaveBeenCalledWith(
-      "https://mail.google.com/mail/u/0/#all/1",
-      "_blank",
-      "noopener,noreferrer",
-    );
-    expect(state.posted).toEqual([]);
-    tap(/^No reply needed/);
-    await waitFor(() => {
-      expect(state.posted[0]?.body.answer).toEqual({ template: "confirm", confirmed: false });
-    });
-  });
-
-  it("never opens a link that isn't a page of the web", async () => {
-    fakeJess([draft("javascript:alert(1)")], READ);
-    renderAt("/inbox");
-    await screen.findByRole("region", { name: /is in Gmail$/ });
-    expect(screen.queryByRole("button", { name: /^Open in Gmail/ })).toBeNull();
-  });
-
-  it("opens WhatsApp with the text, and that is the answer", async () => {
-    const opened = vi.spyOn(window, "open").mockReturnValue(null);
-    const { state } = fakeJess([WHATSAPP("https://wa.me/4400?text=Running%20late")]);
-    renderAt("/inbox");
-    await screen.findByRole("region", { name: "Your message to Tom is ready" });
-    expect(screen.getByText("Tell Tom")).toBeInTheDocument();
-    tap(/^Open in WhatsApp/);
-    expect(opened).toHaveBeenCalledOnce();
-    await waitFor(() => {
-      expect(state.posted[0]?.body.answer).toEqual({ template: "confirm", confirmed: true });
-    });
-  });
-
-  it("gives a message to copy when there is no number", async () => {
-    fakeJess([WHATSAPP(null)]);
-    renderAt("/inbox");
-    expect(await screen.findByText(/no WhatsApp number for Tom/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^I sent it/ })).toBeInTheDocument();
   });
 });
