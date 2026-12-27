@@ -8,17 +8,19 @@ import type { Schemas } from "@/api/client";
 
 export type GuideContext = Schemas["GuideContext"];
 
-/** Where something is said: in a chat, or in one it starts, on an item or a guide. */
+/** Where something is said: in a chat, or in one it starts, on an item, a guide or a page of the Brain. */
 export interface Place {
   /** null: a new chat. */
   chatId: string | null;
   itemIds?: string[] | undefined;
   guide?: GuideContext | undefined;
+  /** The page of the Brain it is about, by its path. */
+  page?: string | undefined;
 }
 
 /** The same chat, or the same place to start one. */
 export const samePlace = (one: Place, other: Place) =>
-  one.chatId === other.chatId && one.guide?.id === other.guide?.id;
+  one.chatId === other.chatId && one.guide?.id === other.guide?.id && one.page === other.page;
 
 /** A message that may hold a key: Jess hasn't it. */
 export interface HeldBack {

@@ -21,6 +21,9 @@ import { useReply } from "./use-reply";
 import { type Talk, useTalk } from "./use-talk";
 import { makes } from "./words";
 
+/** "companies/Contoso.md" is Contoso. */
+const pageName = (path: string) => (path.split("/").at(-1) ?? path).replace(/\.md$/, "");
+
 function Back({ onBack }: { onBack: () => void }) {
   return (
     <button type="button" className="link back" onClick={onBack}>
@@ -172,14 +175,17 @@ export function Conversation({ id, onBack }: { id: string; onBack: () => void })
 
 /** No chat yet: what you write starts one. */
 export function NewChat({
+  page,
   onBack,
   onStarted,
 }: {
+  /** The page of the Brain it is about, by its path. */
+  page?: string | undefined;
   onBack: () => void;
   onStarted: (id: string) => void;
 }) {
   const { name } = useAssistant();
-  const talk = useTalk({ chatId: null }, { onStarted });
+  const talk = useTalk({ chatId: null, page }, { onStarted });
   const said = talk.held ?? talk.sending;
   return (
     <div className="chat" data-side="chat">
@@ -191,9 +197,13 @@ export function NewChat({
             <Held talk={talk} />
             {!said && (
               <div className="empty">
-                <h2>What do you need?</h2>
+                <h2>
+                  {page ? `What should I know about ${pageName(page)}?` : "What do you need?"}
+                </h2>
                 <p className="muted">
-                  Pick a chat, or start one. A reply carries on when you close it.
+                  {page
+                    ? "I have its page in front of me. Say what is wrong, or what is missing."
+                    : "Pick a chat, or start one. A reply carries on when you close it."}
                 </p>
               </div>
             )}

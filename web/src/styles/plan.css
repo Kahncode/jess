@@ -109,7 +109,7 @@
 .p-doc ul { list-style: disc; }
 .p-doc ol { list-style: decimal; }
 .p-doc a { color: var(--accent-ink); }
-.p-doc h3, .p-doc h4 { margin: 0; }
+.p-doc h3, .p-doc h4 { margin: 0; font: 600 var(--text-question) var(--font-heading); }
 .p-doc blockquote { margin: 0; padding-left: 12px; border-left: 3px solid var(--line); color: var(--ink-muted); }
 .p-doc pre { margin: 0; font-family: var(--font-code); font-size: 13px; line-height: 20px; background: var(--paper-sunken); border-radius: var(--radius); padding: 12px; overflow: auto; }
 .p-doc code { font-family: var(--font-code); font-size: 0.9em; }

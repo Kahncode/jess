@@ -92,12 +92,16 @@ class Pages:
         found = (resolve(link, path, self.content) for link in self.page(path).links)
         return list(dict.fromkeys(each for each in found if each is not None and each != path))
 
+    def names_outside(self, path: str) -> bool:
+        """Whether its name, or that of a page it links to, may be someone else's words."""
+        return not self.named_outside.isdisjoint([path, *self._linked(path)])
+
     def loaded(self, path: str) -> LoadedPage:
         linked = self._linked(path)
         about = [path, *linked]
         return LoadedPage(
             path=path,
-            untrusted=_holds_claim(self.page(path)) or not self.named_outside.isdisjoint(about),
+            untrusted=holds_claim(self.page(path)) or self.names_outside(path),
             projects=[each for each in about if kind_of(each) is PageKind.PROJECT],
             people=[each for each in about if kind_of(each) in {PageKind.PERSON, PageKind.COMPANY}],
         )
@@ -113,7 +117,7 @@ class Pages:
         )
 
 
-def _holds_claim(page: Page) -> bool:
+def holds_claim(page: Page) -> bool:
     """Whether a line, wherever it is, says that someone else claims it: their words are in the page."""
     known = (split_fact(line)[1] for line in page.lines)
     return any(each is not None and each.confidence is Confidence.CLAIMED for each in known)

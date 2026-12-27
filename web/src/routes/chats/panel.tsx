@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
+import { KINDS } from "@/routes/brain/words";
 import { itemQuery } from "@/routes/projects/data";
 import { KIND_WORD } from "@/routes/projects/page/more";
 import { dueDay } from "@/routes/projects/words";
@@ -57,7 +58,7 @@ function About({ item }: { item: Schemas["ItemRef"] }) {
 
 export function Panel({ chat, back }: { chat: Chat; back: string }) {
   const format = useFormat();
-  const { changed, items } = chat;
+  const { changed, items, page } = chat;
   const { refused } = useAnswers();
   return (
     <>
@@ -68,6 +69,17 @@ export function Panel({ chat, back }: { chat: Chat; back: string }) {
         <section className="sec">
           <h3>Changed tasks</h3>
           <Facts facts={changed.map((task) => [task.title, changeWords(format, task)])} />
+        </section>
+      )}
+      {page && (
+        <section className="sec">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3>{KINDS[page.kind]}</h3>
+            <Link className="link small" to="/brain" search={{ open: page.path }}>
+              Open it
+            </Link>
+          </div>
+          <p>{page.name}</p>
         </section>
       )}
       {items.slice(0, MOST_ITEMS).map((item) => (

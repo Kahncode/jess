@@ -17,6 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.chat.pictures import MOST_PICTURES, CheckedPicture, NewPicture, add_pictures, checked_picture
 from jess.chat.store import add_message, close_lost, link_items, lock_chat, open_turn, touch, turn_at_work
+from jess.commands.brain.pages import PagePath, read_content
+from jess.commands.brain.paths import name_of
 from jess.commands.items.common import get_item
 from jess.commands.keys import FoundKey, MightBeKeyError, find_keys, looks_random, without_keys
 from jess.commands.layer import CommandError, NotFoundError
@@ -58,6 +60,8 @@ class NewChat(BaseModel):
     # The task or project on screen
     item_ids: Annotated[list[UUID], Field(max_length=20)] = []
     guide: GuideContext | None = None
+    # The page of the brain on screen
+    page: PagePath | None = None
     # Its own model; None: the one conversations use
     model: str | None = None
     send_anyway: bool = False
@@ -115,10 +119,22 @@ async def create_chat(session: AsyncSession, new: NewChat) -> Sent:
     if new.model is not None:
         await price_of(session, new.model)
     items = [await get_item(session, item_id) for item_id in new.item_ids]
+    if new.page is not None:
+        await read_content(session, new.page)
     guide = None if new.guide is None else new.guide.without_keys()
-    title = checked.text if checked else items[0].title if items else guide.name if guide else "New chat"
+    title = (
+        checked.text
+        if checked
+        else items[0].title
+        if items
+        else guide.name
+        if guide
+        else name_of(new.page)
+        if new.page
+        else "New chat"
+    )
     kept = None if guide is None else guide.model_dump(mode="json")
-    chat = Chat(user_id=await require_user(session), title=_title(title), model=new.model, guide=kept)
+    chat = Chat(user_id=await require_user(session), title=_title(title), model=new.model, guide=kept, page=new.page)
     chat.id = uuid7()
     session.add(chat)
     await session.flush()

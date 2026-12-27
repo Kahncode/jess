@@ -1,6 +1,6 @@
 # Brain
 
-Linked Markdown pages that you and Jess both write (features §16, §16b; tech §6.2; D136 to D138; migrations 0059 and 0063). Part of the [backend](backend.md); in the API and in [runs](#in-runs). It has no screen of its own yet: [a person's page](frontend.md) shows the summary and the facts of theirs, to confirm or delete. `jess/commands/brain/`. A page in `people/` or `companies/` is also [a person or a company](people.md).
+Linked Markdown pages that you and Jess both write (features §16, §16b; tech §6.2; D136 to D138; migrations 0059 and 0063). Part of the [backend](backend.md); in the API and in [runs](#in-runs); its screen is [the Brain](frontend.md), and [a person's page](frontend.md) shows the summary and the facts of theirs, to confirm or delete. `jess/commands/brain/`. A page in `people/` or `companies/` is also [a person or a company](people.md).
 
 ## A page
 
@@ -92,6 +92,17 @@ What Jess remembers and recalls by itself. The tools are in `jess/tools/brain.py
 - **By words**, a page's name counts as its text, case and accents don't, and a rarer word counts more. A page found by its name alone shows its first line that isn't a heading.
 
 Tests: `tests/test_brain_search.py`, on answers in the form GBrain gives, with its notices.
+
+## An answer
+
+`answer.py`, for the Brain's search once you press Enter: `GET /api/brain/answer?q=`. The pages are those `search_brain` finds, the best 8 at most, each cut at 12,000 characters. One typed call of the model for conversations reads them and nothing else, in a run of kind `model` that has no tools. When the search finds no page, no model is called.
+
+- **The answer** is null when none of the pages has it. Otherwise it comes with the files it was read from: code refuses a file or a fact that wasn't given, the call is asked again once, then fails.
+- **How sure it is:** the model names the facts it rests on, and code takes the weakest of them, with its source. The model can only make it less sure than that. When it names no fact, as for something in the rest of a page's text, the model's word counts only when it is weaker than `stated`. Otherwise how sure it is isn't known: `confidence` is null, and the screen says so.
+- **Someone else's words** go through the [gate](outside-words.md) before the model reads them, and are marked (`jess/outside/pages.py`). Of a page whose claims are all among its facts, only the claims are, so one held back leaves the rest to read. Any other page that is [someone else's](#in-runs), by its name, a link or a claim elsewhere in it, is checked and marked whole. Each page is a source of the run, and taints it as in any other. When something was held back, or couldn't be checked, `left_out` says so.
+- **Refused:** 409 `over_limit` (it counts as background work), `no_model`, `no_model_key` or `model_gone`; 502 when the model fails. The run's output keeps neither the question nor the answer, and a key in the question is taken out.
+
+Tests: `tests/test_brain_answer.py`.
 
 Tests of runs: `tests/test_brain_of_runs.py` (what no run may write, the cards, the cap) and `tests/test_brain_in_chats.py` (recall in another chat, taint, sources, the stable part, shortening).
 

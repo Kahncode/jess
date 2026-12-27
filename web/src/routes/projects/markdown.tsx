@@ -2,7 +2,10 @@
 // React elements, never as HTML: a tag in the notes is text, so nothing in them can run, and an attribute can't be
 // written. A link opens only on the web or in mail; an image never loads, it is a link to its address.
 
-import type { ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { type ReactNode, use } from "react";
+
+import { PageLinks } from "./page-links";
 
 const SAFE_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
 
@@ -25,9 +28,22 @@ function link(href: string, children: ReactNode, key: number): ReactNode {
   );
 }
 
-// The earliest of these is read first: an image, a link, code, bold, italic
+/** `[[Marta]]`, or `[[people/Marta|her]]`: the page of the Brain it leads to, inside the app. */
+function PageLink({ whole, name, shown }: { whole: string; name: string; shown: string }) {
+  const pages = use(PageLinks);
+  if (!pages) return whole;
+  const path = pages.get(name.trim());
+  if (!path) return shown;
+  return (
+    <Link className="link" to="/brain" search={{ open: path }}>
+      {shown}
+    </Link>
+  );
+}
+
+// The earliest of these is read first: a page of the Brain, an image, a link, code, bold, italic
 const INLINE =
-  /!\[([^\]]*)\]\(([^)\s]*)\)|\[([^\]]+)\]\(([^)\s]*)\)|`([^`]+)`|\*\*(.+?)\*\*|__(.+?)__|\*(.+?)\*|_(.+?)_/;
+  /\[\[([^[\]|#\n]+)(?:#[^[\]|\n]*)?(?:\|([^[\]\n]*))?\]\]|!\[([^\]]*)\]\(([^)\s]*)\)|\[([^\]]+)\]\(([^)\s]*)\)|`([^`]+)`|\*\*(.+?)\*\*|__(.+?)__|\*(.+?)\*|_(.+?)_/;
 
 /** One line's text, with its marks. */
 function inline(text: string): ReactNode[] {
@@ -40,8 +56,10 @@ function inline(text: string): ReactNode[] {
       break;
     }
     if (found.index > 0) out.push(rest.slice(0, found.index));
-    const [whole, alt, src, label, href, code, bold, bold2, em, em2] = found;
-    if (src !== undefined) out.push(link(src, alt?.trim() ? alt : "Image", key));
+    const [whole, page, shown, alt, src, label, href, code, bold, bold2, em, em2] = found;
+    if (page !== undefined)
+      out.push(<PageLink key={key} whole={whole} name={page} shown={shown ?? page} />);
+    else if (src !== undefined) out.push(link(src, alt?.trim() ? alt : "Image", key));
     else if (href !== undefined) out.push(link(href, inline(label ?? ""), key));
     else if (code !== undefined) out.push(<code key={key}>{code}</code>);
     else if (bold !== undefined || bold2 !== undefined)
@@ -50,6 +68,11 @@ function inline(text: string): ReactNode[] {
     rest = rest.slice(found.index + whole.length);
   }
   return out;
+}
+
+/** One line of a page, such as a fact, with its marks. */
+export function Inline({ text }: { text: string }) {
+  return <>{inline(text)}</>;
 }
 
 const BULLET = /^\s*[-*+]\s+/;

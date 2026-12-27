@@ -5,9 +5,9 @@ What a chat's model reads (tech §4.5), in one order, so that the provider's cac
    chat's item, your soul file, the core facts, then the tools. Kept with the chat until it is compacted, so it is byte for byte the same in every
    turn: what you save meanwhile is read from then on.
 2. The boundary of the cache (`jess.agents.loop`).
-3. What was said, then what is true now: the time, the chat's items, your scheduling rules, how the interview about your
-   writing goes, the guide you are on, and the core facts once they aren't those of the stable part. Each is given
-   again only once it changed, so nothing said before is rewritten.
+3. What was said, then what is true now: the time, the chat's items or page of the brain, your scheduling rules, how the
+   interview about your writing goes, the guide you are on, and the core facts once they aren't those of the stable part.
+   Each is given again only once it changed, so nothing said before is rewritten.
 """
 
 import json
@@ -33,6 +33,7 @@ from jess.chat.store import linked_items, touch
 from jess.commands.agreement.soul import read_soul
 from jess.commands.agreement.texts import how_to_work
 from jess.commands.brain import core
+from jess.commands.brain.loaded import pages_now
 from jess.commands.decisions.views import item_space
 from jess.commands.items.read import read_item
 from jess.commands.scheduling.rules import list_rules
@@ -110,12 +111,12 @@ def core_facts_changed(stable: str, core_facts: str | None, history: Sequence[Mo
 
 
 async def true_now(
-    session: AsyncSession, chat: Chat, items: str, history: Sequence[ModelMessage], now: datetime
+    session: AsyncSession, chat: Chat, about: Sequence[str], history: Sequence[ModelMessage], now: datetime
 ) -> list[str]:
-    """What changed since it was last given, the time always. `items`: the block of the chat's own (`items_now`)."""
+    """What changed since it was last given, the time always. `about`: what the chat is on (`items_now`, `page_now`)."""
     zone = ZoneInfo((await read_settings(session)).home_time_zone or "UTC")
     given = [now.astimezone(zone).strftime(f"It is %A %Y-%m-%d %H:%M, {zone.key}.")]
-    blocks = [items, _block("scheduling rules", _json(await list_rules(session)))]
+    blocks = [*about, _block("scheduling rules", _json(await list_rules(session)))]
     if (interview := await interview_of(session, chat.id)) is not None:
         blocks.append(_block("interview", json.dumps(await interview_so_far(session, interview), ensure_ascii=False)))
     if chat.guide is not None:
@@ -141,6 +142,21 @@ async def items_now(work: Work, gate: Gate, chat_id: UUID) -> str:
         kept = {name: each for name, each in shown.content.items() if each is not None}
         said.append(cut(json.dumps(kept, ensure_ascii=False), _ITEM_LENGTH))
     return _block("items of this chat", "\n".join(said) or "None")
+
+
+async def page_now(work: Work, gate: Gate, path: str | None) -> list[str]:
+    """The page of the brain the chat was opened on, as it is now: a source of its run, checked and marked as a tool's."""
+    if path is None:
+        return []
+    async with work.transaction() as session:
+        pages = await pages_now(session)
+        if path not in pages.content:
+            # Without its name, which may be someone else's words
+            return [_block("page of the brain", "It was deleted, renamed or not written yet")]
+        page = pages.read(path)
+        await record_sources(session, gate.held.id, loaded_in(page))
+    shown = (await gate.answer(page, ())).content
+    return [_block("page of the brain", f"{shown['path']}\n{cut(shown['text'], _ITEM_LENGTH)}")]
 
 
 def _json(models: Iterable[BaseModel]) -> str:

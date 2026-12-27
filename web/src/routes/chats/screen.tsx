@@ -1,4 +1,5 @@
-// Chats' place in the app: its address, and its entry in Jess's menu (src/screens.ts). `open`: a chat, or `new`.
+// Chats' place in the app: its address, and its entry in Jess's menu (src/screens.ts). `open`: a chat, or `new`, on
+// `page`, one of the Brain's, when there is one.
 
 import { createRoute } from "@tanstack/react-router";
 
@@ -9,10 +10,12 @@ import { ChatsScreen } from "./chats";
 const chatsRoute = createRoute({
   getParentRoute: () => frameRoute,
   path: "/chats",
-  validateSearch: (search: Record<string, unknown>): { open?: string } =>
-    typeof search.open === "string" ? { open: search.open } : {},
+  validateSearch: ({ open, page }: Record<string, unknown>): { open?: string; page?: string } => ({
+    ...(typeof open === "string" && { open }),
+    ...(typeof page === "string" && { page }),
+  }),
   component: function Chats() {
-    return <ChatsScreen open={chatsRoute.useSearch().open} />;
+    return <ChatsScreen {...chatsRoute.useSearch()} />;
   },
 });
 
