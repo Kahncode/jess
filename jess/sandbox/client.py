@@ -22,6 +22,8 @@ from shared.sandbox_frames import ALIVE_SECONDS, MOST_BYTES, PATH, PROTOCOL, Fra
 _REACHED_WITHIN_SECONDS = 20
 _TRY_AGAIN_SECONDS = 0.5
 _ANSWER_SECONDS = 10
+# Messages of a run not yet answered; then it waits
+_MOST_WAITING = 16
 
 # What the run says, a line at a time, and the answer to it, if any
 OnMessage = Callable[[bytes], Awaitable[bytes | None]]
@@ -169,15 +171,41 @@ async def _started(reader: StreamReader) -> None:
 async def _to_its_end(
     reader: StreamReader, writer: StreamWriter, on_message: OnMessage | None, most_bytes: int
 ) -> Ended:
+    """Its frames are read while a message is answered: it may end meanwhile, and says why."""
+    messages: asyncio.Queue[bytes] = asyncio.Queue(_MOST_WAITING)
+    try:
+        async with asyncio.TaskGroup() as both:
+            answering = both.create_task(_answer(messages, writer, on_message))
+            ended = await _read(reader, messages, most_bytes)
+            # Each message it sent is heard, also when nobody waits for the answer any more
+            await messages.join()
+            answering.cancel()
+            return ended
+    except ExceptionGroup as group:
+        # The one that stopped the other: what `on_message` raised, as it raised it
+        raise group.exceptions[0] from None
+
+
+async def _answer(messages: asyncio.Queue[bytes], writer: StreamWriter, on_message: OnMessage | None) -> None:
+    while True:
+        message = await messages.get()
+        answer = None if on_message is None else await on_message(message)
+        # It may have ended
+        if answer is not None and not writer.is_closing():
+            with contextlib.suppress(ConnectionError):
+                writer.write(frame(Kind.MESSAGE, answer))
+                await writer.drain()
+        messages.task_done()
+
+
+async def _read(reader: StreamReader, messages: asyncio.Queue[bytes], most_bytes: int) -> Ended:
     parts = {Kind.OUT: bytearray(), Kind.ERR: bytearray(), Kind.FILES: bytearray()}
     while (said := await read_frame(reader)) is not None:
         kind, content = said
         if kind in parts:
             parts[kind] += content
         elif kind is Kind.MESSAGE:
-            if on_message is not None and (answer := await on_message(content)) is not None:
-                writer.write(frame(Kind.MESSAGE, answer))
-                await writer.drain()
+            await messages.put(content)
         elif kind is Kind.ENDED:
             ended = _Ended.model_validate_json(content)
             whole = ended.reason is Reason.FINISHED and parts[Kind.FILES]

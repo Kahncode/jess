@@ -96,6 +96,24 @@ async def test_a_run_over_a_limit_ends_and_says_which(
     assert len(ended.out) <= limits.output_kb * 1024
 
 
+async def test_a_run_that_ends_while_jess_answers_it_still_says_why(running: Running) -> None:
+    heard = asyncio.Event()
+
+    async def slowly(_: bytes) -> bytes:
+        # Both places are free once the service let go of the run
+        places = running.service.places
+        async with places.one(for_chat=True), places.one(for_chat=True):
+            pass
+        heard.set()
+        return b"too late"
+
+    code = "import os, time; os.write(int(os.environ['JESS_CHANNEL']), b'who?\\n'); time.sleep(60)"
+    async with asyncio.timeout(_WITHIN_SECONDS):
+        ended = await running.jess.run(_python(code, limits=Limits(seconds=2)), for_chat=True, on_message=slowly)
+    assert ended.reason is Reason.TIME
+    assert heard.is_set()
+
+
 async def test_stop_ends_the_program(running: Running) -> None:
     said: asyncio.Queue[int] = asyncio.Queue()
 
