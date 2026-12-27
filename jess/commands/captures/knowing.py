@@ -57,10 +57,10 @@ async def known_for(session: AsyncSession, capture: Capture, also: Collection[UU
     zone, settings = await zone_or_utc(session), await read_settings(session)
     today = capture.created_at.astimezone(zone).date()
     known = Known(
-        projects=_refs("P", _named(projects)),
-        items=_refs("I", _named(near)),
-        labels=_refs("L", named),
-        windows=_refs("W", [Named(each.id, each.name) for each in await list_windows(session)]),
+        projects=refs("P", as_named(projects)),
+        items=refs("I", as_named(near)),
+        labels=refs("L", named),
+        windows=refs("W", [Named(each.id, each.name) for each in await list_windows(session)]),
         places=await _places(session),
         people=await everyone(session),
         areas=await areas_named(session),
@@ -75,11 +75,11 @@ async def known_for(session: AsyncSession, capture: Capture, also: Collection[UU
     return Beside(known, shown, frozenset(each.id for each in everything))
 
 
-def _named(items: Iterable[OpenItem]) -> list[Named]:
+def as_named(items: Iterable[OpenItem]) -> list[Named]:
     return [Named(each.id, " ".join(each.title.split()), outside=each.tainted) for each in items]
 
 
-def _refs(letter: str, named: Iterable[Named]) -> dict[str, Named]:
+def refs(letter: str, named: Iterable[Named]) -> dict[str, Named]:
     return {f"{letter}{number}": each for number, each in enumerate(named, start=1)}
 
 

@@ -11,7 +11,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.syncing import INTERVAL, LONGEST_ASKED, LONGEST_WAIT
-from jess.commands.mail.finding import find_new, keep
+from jess.commands.mail.finding import Found, find_new, keep
 from jess.commands.mail.opening import hold_mail, open_mail
 from jess.commands.mail.setup import save_mailbox, set_up_rest
 from jess.commands.mail_replies.following import follow_later, mark_untrusted, sent_by_jess
@@ -25,6 +25,7 @@ from jess.jobs.repeated import forget_ended, queued_values
 from jess.providers.mail import Headers, MailProvider
 from jess.providers.problems import ProviderError, RateLimitedError
 from jess.settings import get_settings
+from shared.mail_contract import MailLabel
 from shared.sign_in_contract import Permission
 
 _JOB = "mail.read"
@@ -78,6 +79,7 @@ async def poll_mailbox(session: AsyncSession, client: SecretsClient, connection_
     await keep(session, connection_id, found.headers)
     await mark_untrusted(session, connection_id, by_jess)
     await _note_people(session, connection_id, written, found.headers)
+    await _follow_labels(session, connection_id, found)
     if found.error is not None:
         await _failed(session, connection_id, found.error, now)
         return
@@ -87,6 +89,14 @@ async def poll_mailbox(session: AsyncSession, client: SecretsClient, connection_
     if found.position is not None:
         done |= {"position": found.position, "complete_at": now, "next_read_at": now + INTERVAL}
     await save_mailbox(session, connection_id, done)
+
+
+async def _follow_labels(session: AsyncSession, connection_id: UUID, found: Found) -> None:
+    from jess.commands.going_through.starting import follow_labels  # noqa: PLC0415 - the sources use the mail
+
+    has_it = {each.ref.thread_id for each in found.headers if MailLabel.TASK in each.labels}
+    grown = {each.ref.thread_id for each in found.headers}
+    await follow_labels(session, connection_id, has_it | found.labelled, grown)
 
 
 async def _new_people(

@@ -55,16 +55,18 @@ def shortlist(text: str, items: Sequence[OpenItem]) -> list[OpenItem]:
     return list(dict.fromkeys([*alike[:_MOST_ALIKE], *items[:_MOST_RECENT]]))
 
 
+def alike(one: str, other: str) -> float:
+    """How close two titles are: 2 for the same, 0 for two that aren't close."""
+    if key_of(one) == key_of(other):
+        return 2.0
+    mine, theirs = _stems(one), _stems(other)
+    share = len(mine & theirs) / min(len(mine), len(theirs)) if mine and theirs else 0.0
+    return share if share >= _ALIKE else 0.0
+
+
 def maybe_same(title: str, items: Iterable[OpenItem]) -> list[OpenItem]:
     """The items whose title is close to this one, exactly the same first."""
-    mine, key = _stems(title), key_of(title)
-    found = []
-    for each in items:
-        theirs = _stems(each.title)
-        if key_of(each.title) == key:
-            found.append((2.0, each))
-        elif mine and theirs and (share := len(mine & theirs) / min(len(mine), len(theirs))) >= _ALIKE:
-            found.append((share, each))
+    found = [(share, each) for each in items if (share := alike(title, each.title))]
     return [each for _, each in sorted(found, key=lambda pair: -pair[0])]
 
 

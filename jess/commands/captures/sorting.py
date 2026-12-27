@@ -34,6 +34,10 @@ _WORDS = (
 )
 
 
+# Of a source gone through: what these change is known, and you may allow each by its own kind (features §5b)
+_OF_SOURCES = frozenset({"fact", "update"})
+
+
 class NotToSortError(CommandError):
     code = "not_to_sort"
 
@@ -119,7 +123,7 @@ async def propose(
     placing, outcomes = Placing(session, capture), []
     for position, reading in enumerate(readings, start=after):
         placed = Placed(Outcome.NOTHING if reading.what is What.NOTHING else Outcome.PROPOSED, None)
-        if placed.outcome is Outcome.PROPOSED and await placing.is_new(reading):
+        if placed.outcome is Outcome.PROPOSED and (reading.kind in _OF_SOURCES or await placing.is_new(reading)):
             adding = await adding_of(session, capture, reading)
             if adding is not None and await adds_alone(session, adding):
                 placed = await placing.place(reading)

@@ -30,7 +30,7 @@ What decides whether Jess acts, asks or refuses, and makes each effect once (tec
 
 ### Files you added
 
-`file_sources.py`. Nothing says yet whom a [file](sources.md) is about, so one the run had read goes to nobody else without a warning, unless a message of yours that the run answers names it.
+`file_sources.py`. A [file](sources.md#going-through-it) goes by topic: a passage the run had read goes without a warning when its project is one the text is for, or inside one, or when everyone it goes to is the person it is about or works with them, at an address you confirmed. A passage of no topic, or of two, and a file read as a whole go to nobody else without one, unless a message of yours that the run answers names the file. A thread's passage may also go to those who are in the thread. The projects of a thread are those of the items it led to, by the sorting of its emails or by going through it.
 
 ### Pages of the brain
 

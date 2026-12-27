@@ -7,6 +7,7 @@ from uuid import UUID
 from sqlalchemy import (
     ARRAY,
     BigInteger,
+    Boolean,
     CheckConstraint,
     Computed,
     DateTime,
@@ -38,7 +39,7 @@ class SourceRow(Base):
     __table_args__ = (
         UniqueConstraint("user_id", "sha256"),
         UniqueConstraint("connection_id", "external_id"),
-        CheckConstraint("kind IN ('document', 'photo', 'recording')", name="kind"),
+        CheckConstraint("kind IN ('document', 'photo', 'recording', 'thread')", name="kind"),
         CheckConstraint("storage IN ('snapshot', 'reference')", name="storage"),
         CheckConstraint(
             "CASE storage WHEN 'snapshot' THEN sha256 IS NOT NULL"
@@ -60,7 +61,8 @@ class SourceRow(Base):
     kind: Mapped[str] = mapped_column(Text, server_default="document")
     # Copied here, or linked to at its provider
     storage: Mapped[str] = mapped_column(Text, server_default="snapshot")
-    connection_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("connections.id"))
+    # A plain id: what was taken from an account's thread stays once the account is removed, and is its own again if that is undone
+    connection_id: Mapped[UUID | None] = mapped_column(Uuid)
     external_id: Mapped[str | None] = mapped_column(Text)
     sha256: Mapped[str | None] = mapped_column(Text)
     # As whoever made it called it: someone else's words too
@@ -88,7 +90,9 @@ class SourceSegment(Base):
     """
     A passage of a source's text, by the characters it spans: what a search finds, and what a link leads to.
 
-    Cut by length until the source is split by topic, which gives each its summary and what it is about.
+    Cut by length until the source is split by topic: none then holds words of two topics, but for a sentence that is
+    about both. A thread is only linked (`storage`), so of its topics a segment keeps where they are, the hash of the
+    words there, and the excerpt alone as its `text`.
     """
 
     __tablename__ = "source_segments"
@@ -100,6 +104,7 @@ class SourceSegment(Base):
             " 'reference')",
             name="classification",
         ),
+        CheckConstraint("(part IS NULL) = (digest IS NULL)", name="linked"),
         Index("ix_source_segments_search", "search", postgresql_using="gin"),
     )
 
@@ -112,11 +117,45 @@ class SourceSegment(Base):
     start: Mapped[int] = mapped_column(Integer)
     end: Mapped[int] = mapped_column(Integer)
     text: Mapped[str] = mapped_column(Text)
+    # Of a thread: the email, by the provider's id, whose text `start` and `end` count in, and the hash of the words there
+    part: Mapped[str | None] = mapped_column(Text)
+    digest: Mapped[str | None] = mapped_column(Text)
     summary: Mapped[str | None] = mapped_column(Text)
     classification: Mapped[str | None] = mapped_column(Text)
-    project_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("items.id"), index=True)
-    person_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("people.id"), index=True)
+    project_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("items.id", ondelete="SET NULL"), index=True)
+    person_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("people.id", ondelete="SET NULL"), index=True)
     search: Mapped[Any] = mapped_column(TSVECTOR, Computed(SEARCHED, persisted=True), deferred=True)
+
+
+class SourceReview(Base):
+    """
+    The going through of a source (features §5b): where it is, and the capture whose one card shows what was found.
+
+    No command writes it. Its own trigger writes the live events, as the source's.
+    """
+
+    __tablename__ = "source_reviews"
+    __table_args__ = (
+        CheckConstraint("state IN ('waiting', 'failed', 'done')", name="state"),
+        CheckConstraint("(state = 'failed') = (failure IS NOT NULL) AND (failure IS NULL) = (why IS NULL)", name="why"),
+        CheckConstraint("tries >= 0", name="tries"),
+    )
+
+    source_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("sources.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    capture_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("captures.id", ondelete="SET NULL"), index=True)
+    # `waiting` for its run, `failed` for now or for good, `done`
+    state: Mapped[str] = mapped_column(Text)
+    failure: Mapped[str | None] = mapped_column(Text)
+    why: Mapped[str | None] = mapped_column(Text)
+    tries: Mapped[int] = mapped_column(Integer, server_default="0")
+    next_try_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The emails of a thread gone through already, by the provider's ids: the next time is about the others
+    emails: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+    # You put the label "Jess" on the thread: it is gone through again when it grows, while the label is there
+    labelled: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    run_id: Mapped[UUID | None] = mapped_column(Uuid)
+    created_at: Mapped[datetime] = created_at_column()
 
 
 class SourceLink(Base):

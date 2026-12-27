@@ -150,7 +150,8 @@ One messy piece of outside material (a meeting transcript, an email thread, a do
 | Table | Holds |
 |---|---|
 | `sources` | One row per ingested source: kind (email thread, meeting transcript, document, photo, pasted text), provider and connection, external id, storage mode (`reference` / `snapshot`), content hash and path in `sources/` (snapshots only), occurred at, participants (linked to brain people where matched), space, ingestion status, `tainted` (always true) |
-| `source_segments` | One row per topic: source, span (character offsets, or start and end time for transcripts), its text, short summary (tainted free text), classification, the project or person it belongs to |
+| `source_segments` | One row per topic: source, span (character offsets, or start and end time for transcripts), its text (of a `reference` source the excerpt alone, with the hash of the words there), short summary (tainted free text), classification, the project or person it belongs to |
+| `source_reviews` | The going through of a source: its state, the capture whose card shows what was found, and of a thread the emails gone through already |
 | `source_links` | Many-to-many between segments and items or brain pages, with a relation (`created`, `updated`, `evidence`) and the short excerpt the link relies on |
 
 - **Storage mode per connection**, chosen at connect time with a suggested default: `reference` for Gmail and Drive (attachments included); `snapshot` for meeting-note tools such as Granola, uploads, photos of paper documents, pasted text, and providers whose history expires (e.g. Slack on a free plan). Reference sources keep the external id, hash and the excerpts in `source_links`, so a linked item stays understandable if the original is deleted.

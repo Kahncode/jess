@@ -26,7 +26,7 @@ from jess.db.item_models import Item
 from jess.db.mail_models import EmailRow
 from jess.db.mail_sorting_models import SortedEmail
 from jess.db.people_models import ContactAddress, Person
-from jess.db.run_models import RunSource
+from jess.db.source_models import SourceReview, SourceRow
 
 _SUBJECT = 80
 
@@ -42,12 +42,12 @@ class Linked:
 async def linked_to(session: AsyncSession, thread: ThreadRef | None) -> Linked:
     if thread is None:
         return Linked()
-    items = (
-        select(CaptureThing.item_id)
-        .join(SortedEmail, SortedEmail.capture_id == CaptureThing.capture_id)
-        .join(EmailRow, EmailRow.id == SortedEmail.email_id)
-        .where(EmailRow.connection_id == thread.connection_id, EmailRow.thread_id == thread.thread_id)
-        .where(CaptureThing.item_id.is_not(None))
+    sorted_ = select(SortedEmail.capture_id).join(EmailRow, EmailRow.id == SortedEmail.email_id)
+    sorted_ = sorted_.where(EmailRow.connection_id == thread.connection_id, EmailRow.thread_id == thread.thread_id)
+    through = select(SourceReview.capture_id).join(SourceRow, SourceRow.id == SourceReview.source_id)
+    through = through.where(SourceRow.connection_id == thread.connection_id, SourceRow.external_id == thread.thread_id)
+    items = select(CaptureThing.item_id).where(
+        CaptureThing.capture_id.in_(sorted_) | CaptureThing.capture_id.in_(through), CaptureThing.item_id.is_not(None)
     )
     found = {each for each in (await session.execute(items)).scalars() if each is not None}
     if not found:
@@ -59,23 +59,18 @@ async def linked_to(session: AsyncSession, thread: ThreadRef | None) -> Linked:
 
 
 async def other_threads(
-    session: AsyncSession, sources: Sequence[RunSource], declared: Declared, linked: Linked
+    session: AsyncSession, read: Sequence[ThreadRef], declared: Declared, linked: Linked
 ) -> list[str]:
-    """Those the run read that aren't of everyone it goes to, by their subject."""
-    read = [
-        ThreadRef(connection_id=each.connection_id, thread_id=each.thread_id)
-        for each in sources
-        if each.connection_id and each.thread_id
-    ]
+    """Of those the run read, the ones that aren't of everyone it goes to, by their subject."""
     if not read:
         return []
     own = await own_addresses(session)
     to = {each.address.lower() for each in declared.recipients} - own
-    companies = await _companies_of(session, to)
+    companies = await companies_of(session, to)
     found = []
     for thread in dict.fromkeys(read):
         inside, subject = await _in_thread(session, thread)
-        theirs = set((await _companies_of(session, inside)).values()) - {None}
+        theirs = set((await companies_of(session, inside)).values()) - {None}
         others = {each for each in to if each not in inside and companies.get(each) not in theirs}
         same_project = thread != declared.thread and bool(
             linked.projects.keys() & (await linked_to(session, thread)).projects.keys()
@@ -94,7 +89,7 @@ async def _in_thread(session: AsyncSession, thread: ThreadRef) -> tuple[set[str]
     return people, rows[0].subject if rows else ""
 
 
-async def _companies_of(session: AsyncSession, addresses: Collection[str]) -> dict[str, UUID | None]:
+async def companies_of(session: AsyncSession, addresses: Collection[str]) -> dict[str, UUID | None]:
     company = func.coalesce(ContactAddress.organisation_id, Person.organisation_id)
     query = (
         select(func.lower(ContactAddress.address), company)

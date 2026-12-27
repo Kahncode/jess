@@ -15,7 +15,7 @@ async def adding_of(session: AsyncSession, capture: Capture, reading: Reading) -
         space_id = await Placing(session, capture).space_of(reading)
     except NoSpaceError:
         return None
-    adding = Adding(space_id=space_id, source=capture.source, kind=reading.what)
+    adding = Adding(space_id=space_id, source=capture.source, kind=reading.kind)
     return adding if adding.is_known else None
 
 

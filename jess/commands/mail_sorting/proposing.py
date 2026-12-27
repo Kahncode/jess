@@ -23,6 +23,7 @@ from jess.db.capture_models import Capture
 from jess.db.connection_models import Connection
 from jess.db.mail_models import EmailRow
 from jess.db.mail_sorting_models import SortedEmail
+from jess.db.source_models import SourceReview, SourceRow
 from jess.db.user import require_user
 
 
@@ -59,15 +60,26 @@ class ProposeFromMail(Command[None]):
         return cls(email_id=email_id, readings=readings)
 
 
-async def _capture_of(session: AsyncSession, email: EmailRow, space_id: UUID) -> Capture:
-    """The thread's, made with its first task."""
-    of_thread = (
+async def capture_of_thread(session: AsyncSession, connection_id: UUID, thread_id: str) -> UUID | None:
+    """The one card of a thread, whether its emails were sorted or it was gone through first. None: it has none yet."""
+    of_emails = (
         select(SortedEmail.capture_id)
         .join(EmailRow, EmailRow.id == SortedEmail.email_id)
-        .where(EmailRow.connection_id == email.connection_id, EmailRow.thread_id == email.thread_id)
+        .where(EmailRow.connection_id == connection_id, EmailRow.thread_id == thread_id)
         .where(SortedEmail.capture_id.is_not(None))
     )
-    capture_id = (await session.execute(of_thread.limit(1))).scalar_one_or_none()
+    of_source = (
+        select(SourceReview.capture_id)
+        .join(SourceRow, SourceRow.id == SourceReview.source_id)
+        .where(SourceRow.connection_id == connection_id, SourceRow.external_id == thread_id)
+        .where(SourceReview.capture_id.is_not(None))
+    )
+    return (await session.execute(of_emails.union(of_source).limit(1))).scalar_one_or_none()
+
+
+async def _capture_of(session: AsyncSession, email: EmailRow, space_id: UUID) -> Capture:
+    """The thread's, made with its first task."""
+    capture_id = await capture_of_thread(session, email.connection_id, email.thread_id)
     if capture_id is None:
         capture_id = uuid.uuid7()
         values = {"source": Source.MAIL, "outside": True, "state": CaptureState.SORTED, "space_id": space_id}

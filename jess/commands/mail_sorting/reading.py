@@ -31,14 +31,14 @@ class _Said(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-def _storable(words: object) -> object:
+def storable(words: object) -> object:
     """Without the one character PostgreSQL takes in no text."""
     return words.replace("\0", "") if isinstance(words, str) else words
 
 
 class ToDo(_Said):
-    title: Annotated[Name, BeforeValidator(_storable)]
-    notes: Annotated[str, StringConstraints(max_length=2_000), BeforeValidator(_storable)] = ""
+    title: Annotated[Name, BeforeValidator(storable)]
+    notes: Annotated[str, StringConstraints(max_length=2_000), BeforeValidator(storable)] = ""
     due: Day | None = None
     minutes: Estimate | None = None
 
@@ -55,6 +55,8 @@ class EmailRead(_Said):
     # A day or a time to meet is proposed in it: the user's answer, which isn't sorted, may settle it
     proposes_time: bool = False
     to_do: Annotated[list[ToDo], Field(max_length=10)] = []
+    # It is about several matters, each with something in it for the user
+    several: bool = False
     # The user is done with it: it can leave the inbox
     archive: bool = False
     # One of the labels given, by its short name

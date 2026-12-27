@@ -51,7 +51,7 @@ An email is someone else's words ([Other people's words](outside-words.md)), exc
 
 ## Labels
 
-"Jess", "Jess: manage" and "Jess: follow" are made at connection, or found by their names, and their ids kept: one you rename is still found. A thread that is read says which it has. Nothing follows from them yet.
+"Jess", "Jess: manage" and "Jess: follow" are made at connection, or found by their names, and their ids kept: one you rename is still found. A thread that is read says which it has. "Jess" has the thread [gone through](sources.md#going-through-it): the mailbox's history says which threads were given it. Nothing follows from the other two yet.
 
 ## Drafts
 

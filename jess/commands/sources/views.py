@@ -1,16 +1,20 @@
 """A source as the API and the tools show it, and reading them (tech §2.9)."""
 
+from collections.abc import Collection
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import NotFoundError
-from jess.db.source_models import SourceRow, SourceSegment
+from jess.db.connection_models import Connection
+from jess.db.source_models import SourceReview, SourceRow, SourceSegment
+from jess.providers.registry import thread_page
+from shared.sign_in_contract import Provider
 
 MOST_LISTED = 200
 MOST_PASSAGES = 100
@@ -20,6 +24,8 @@ class SourceKind(StrEnum):
     DOCUMENT = "document"
     PHOTO = "photo"
     RECORDING = "recording"
+    # Of emails: only linked, its text stays in the mailbox
+    THREAD = "thread"
 
 
 class SourceState(StrEnum):
@@ -64,8 +70,23 @@ class PassageView(BaseModel):
     text: str
 
 
+class GoingThroughView(BaseModel):
+    """The going through of a source, by its topics."""
+
+    model_config = ConfigDict(from_attributes=True)
+    state: Literal["waiting", "failed", "done"]
+    failure: str | None
+    why: str | None
+    next_try_at: datetime | None
+    # The one whose card shows what was found: `/api/captures/{id}/review`
+    capture_id: UUID | None
+
+
 class SourceText(SourceView):
     """A source with some of its passages."""
+
+    # None: nobody asked, or its text isn't read yet
+    going_through: GoingThroughView | None
 
     passages: list[PassageView]
     # The position to ask from for the rest; None: there is no more
@@ -128,7 +149,8 @@ def as_file(row: SourceRow) -> SourceFile:
     )
 
 
-def as_passage(name: str, each: SourceSegment) -> SourcePassage:
+def as_passage(name: str, each: SourceSegment, link: str | None = None) -> SourcePassage:
+    """`link`: to a thread in its mailbox."""
     return SourcePassage(
         source_id=each.source_id,
         passage_id=each.id,
@@ -136,7 +158,7 @@ def as_passage(name: str, each: SourceSegment) -> SourcePassage:
         position=each.position,
         label=each.label,
         text=each.text,
-        link=link_to(each.source_id, each.position),
+        link=link or link_to(each.source_id, each.position),
     )
 
 
@@ -157,9 +179,20 @@ async def get_source(session: AsyncSession, source_id: UUID, *, lock: bool = Fal
     return row
 
 
+async def thread_links(session: AsyncSession, source_ids: Collection[UUID]) -> dict[UUID, str]:
+    """Of those that are threads, each one's page in its mailbox. None once its account is removed."""
+    query = select(SourceRow.id, SourceRow.external_id, Connection.provider, Connection.name)
+    query = query.join(Connection, Connection.id == SourceRow.connection_id).where(SourceRow.id.in_(source_ids))
+    return {
+        row.id: thread_page(Provider(row.provider), row.external_id, row.name) for row in await session.execute(query)
+    }
+
+
 async def list_sources(session: AsyncSession, before: UUID | None = None) -> list[SourceView]:
-    """The newest first. `before`: those added before this one."""
-    query = select(SourceRow).order_by(SourceRow.id.desc()).limit(MOST_LISTED)
+    """The files, the newest first. `before`: those added before this one."""
+    query = (
+        select(SourceRow).where(SourceRow.kind != SourceKind.THREAD).order_by(SourceRow.id.desc()).limit(MOST_LISTED)
+    )
     if before is not None:
         query = query.where(SourceRow.id < before)
     return [view(each) for each in (await session.execute(query)).scalars()]
@@ -178,7 +211,10 @@ async def read_source(session: AsyncSession, source_id: UUID, position: int = 0)
     row = await get_source(session, source_id)
     found, following = await passages_from(session, source_id, position, MOST_PASSAGES)
     shown = [PassageView.model_validate(each, from_attributes=True) for each in found]
-    return SourceText(**view(row).model_dump(), passages=shown, next_position=following)
+    query = select(SourceReview).where(SourceReview.source_id == source_id).execution_options(populate_existing=True)
+    review = (await session.execute(query)).scalar_one_or_none()
+    through = None if review is None else GoingThroughView.model_validate(review)
+    return SourceText(**view(row).model_dump(), going_through=through, passages=shown, next_position=following)
 
 
 async def used_files(session: AsyncSession) -> set[str]:

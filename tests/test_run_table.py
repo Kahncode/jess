@@ -26,10 +26,20 @@ from tests.brain_desk import data_folder
 from tests.capture_desk import Capturing
 from tests.conftest import write_headers
 from tests.fake_openrouter import Reply, calls
+from tests.going_through_desk import Found, steps
 from tests.mail_sorting_desk import SortingMail, read, sorting_mail, to_do
 from tests.meeting_notes_desk import Noting, notes
 from tests.ritual_desk import EVERY_DAY, GREETING, built_in
-from tests.run_rows import AGENT_JOBS, AGENT_RUNS, CHATS_OF_THEIR_OWN, MODEL_RUNS, OF_MAIL, WAY_OUT, ModelRun
+from tests.run_rows import (
+    AGENT_JOBS,
+    AGENT_RUNS,
+    CHATS_OF_THEIR_OWN,
+    MODEL_RUNS,
+    OF_MAIL,
+    OF_SOURCES,
+    WAY_OUT,
+    ModelRun,
+)
 from tests.sorting_desk import add, there
 from tests.sorting_model import found, thing
 from tests.source_desk import source_desk
@@ -73,9 +83,6 @@ async def _start(desk: Capturing, job: str, words: str) -> None:
         await add(
             desk, "Paint the fence", found(thing("Paint the fence")), source="shared" if words == "shared" else "typed"
         )
-    elif job == "sources.read_run":
-        assert (await desk.send(b"The rate is 3%", "text/plain", "file", name="rates.txt")).is_success
-        await desk.work()
     elif job == "items.split_run":
         item = await there(desk, "Paint the house", estimate_min=600)
         desk.desk.outside.answers = [_steps()]
@@ -125,12 +132,27 @@ async def _held_to(row: ModelRun, desk: Capturing | SortingMail, asked: list[fro
         assert _offered(request.content) == ["final_result"]
 
 
-@pytest.mark.parametrize(("job", "words"), [each for each in MODEL_RUNS if each[0] not in OF_MAIL])
+@pytest.mark.parametrize(("job", "words"), [each for each in MODEL_RUNS if each[0] not in OF_MAIL | OF_SOURCES])
 async def test_a_models_run_has_no_tool_and_only_the_commands_of_its_row(
     desk: Capturing, asked: list[frozenset[str]], job: str, words: str
 ) -> None:
     await _start(desk, job, words)
     await _held_to(MODEL_RUNS[job, words], desk, asked)
+
+
+async def test_so_do_the_reading_of_a_file_and_the_going_through_it(
+    desk: Capturing, asked: list[frozenset[str]]
+) -> None:
+    desk.desk.outside.answers = [*steps(Found("The rate", "Tell Ada the rate"))]
+    assert (await desk.send(b"The rate is 3%", "text/plain", "file", name="rates.txt")).is_success
+    await desk.work()
+    # One after the other
+    rows = [MODEL_RUNS[job, "shared"] for job in ("sources.read_run", "sources.go_run")]
+    assert frozenset().union(*asked) == rows[0].commands | rows[1].commands
+    runs = (await desk.run("SELECT kind, grants, tainted, result FROM runs ORDER BY id")).all()
+    assert [tuple(each) for each in runs] == [("model", [], True, "silent"), ("model", [], True, "deliver")]
+    for request in desk.desk.outside.calls:
+        assert _offered(request.content) == ["final_result"]
 
 
 @pytest.fixture
