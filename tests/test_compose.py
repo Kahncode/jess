@@ -64,7 +64,13 @@ def test_only_secrets_mounts_the_vault_and_its_key(services: dict[str, dict[str,
     }
     assert holders == {
         "secrets-key": {("vault", True), ("config/vault-key", False)},
-        "secrets": {("vault", False), ("config/vault-key", True), ("backups", True), ("backups/vault", False)},
+        "secrets": {
+            ("vault", False),
+            ("config/vault-key", True),
+            ("config/run-tokens", True),
+            ("backups", True),
+            ("backups/vault", False),
+        },
         "secrets-rotate": {("vault", False), ("config/vault-key", False)},
         "secrets-fetch": {("vault", False), ("config/vault-key", True)},
     }
@@ -73,7 +79,7 @@ def test_only_secrets_mounts_the_vault_and_its_key(services: dict[str, dict[str,
         assert services[one_shot]["network_mode"] == "none"
     for asked_for in ("secrets-rotate", "secrets-fetch", "postgres-restore", "postgres-restore-test"):
         assert services[asked_for]["profiles"]  # never started with the stack
-    assert services["secrets"]["networks"] == ["secrets", "secrets-internet"]
+    assert services["secrets"]["networks"] == ["secrets", "secrets-internet", "egress-secrets"]
 
 
 def test_the_database_s_backups_are_made_with_no_network_and_never_written_by_jess(
@@ -151,3 +157,39 @@ def test_the_brain_reads_the_pages_writes_its_index_and_reaches_jess_alone(
     assert not [name for name, service in services.items() if "brain" in service.get("depends_on", {})]
     networks = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))["networks"]
     assert networks["brain"]["internal"] is True
+
+
+def test_the_sandbox_s_way_out_shares_its_keys_with_nobody(services: dict[str, dict[str, Any]]) -> None:
+    egress = services["egress"]
+    assert (egress["networks"], egress["secrets"]) == (
+        ["sandbox", "egress-secrets", "egress-internet"],
+        ["egress_token"],
+    )
+    assert (egress["cap_drop"], egress["read_only"]) == (["ALL"], True)
+    assert "ports" not in egress
+    # Docker shows a container's environment
+    assert "environment" not in egress
+    assert "@sha256:" in egress["image"]
+    holders = {
+        (name, mount["source"].rsplit("/", 1)[1], mount.get("read_only", False))
+        for name, service in services.items()
+        for mount in _mounts(service)
+        if mount["source"].endswith(("/egress-keys", "/run-tokens", "/sandbox-ca"))
+    }
+    assert holders == {
+        ("egress-keys", "egress-keys", False),
+        ("egress-keys", "run-tokens", False),
+        ("egress-keys", "sandbox-ca", False),
+        ("egress", "egress-keys", True),
+        ("secrets", "run-tokens", True),
+    }
+    assert services["egress-keys"]["network_mode"] == "none"
+    on_them = {
+        network: {name for name, service in services.items() if network in service.get("networks", [])}
+        for network in ("sandbox", "egress-secrets", "egress-internet")
+    }
+    assert on_them == {"sandbox": {"egress"}, "egress-secrets": {"egress", "secrets"}, "egress-internet": {"egress"}}
+    assert {name for name, service in services.items() if "egress_token" in service.get("secrets", [])} == {
+        "egress",
+        "secrets",
+    }

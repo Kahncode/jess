@@ -20,6 +20,7 @@ from jess.commands.layer import Actor, CommandError, record_entry
 from jess.commands.runs.registry import Need
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.inventory import SecretView, read_secret
+from jess.commands.secrets.reached import record_reached
 from jess.commands.secrets.recording import record_secret_events
 from jess.commands.secrets.refusals import VaultCannotOpenError
 from jess.db.secret_models import SecretRow
@@ -85,6 +86,7 @@ async def follow_vault(session: AsyncSession, client: SecretsClient) -> bool:
     else:
         opens = True
         await record_secret_events(session, client)
+        await record_reached(session, client)
     statement = select(SecretRow).execution_options(populate_existing=True).with_for_update()
     rows = [row for row in (await session.execute(statement)).scalars() if row.id in known]
     waiting = [row for row in rows if row.missing_since is not None and row.back_at is None]

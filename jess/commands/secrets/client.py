@@ -13,7 +13,8 @@ import httpx2
 from pydantic import AwareDatetime, TypeAdapter
 
 from jess.commands.layer import NotForRunsError
-from jess.commands.secrets.calling import SecretsCalls, Sent
+from jess.commands.secrets.calling import Sent
+from jess.commands.secrets.egress import EgressCalls
 from jess.commands.secrets.refusals import (
     SecretsLostError,
     SecretsUnavailableError,
@@ -69,7 +70,7 @@ _HEARTBEAT: TypeAdapter[HeartbeatView | None] = TypeAdapter(HeartbeatView | None
 _EVENTS: TypeAdapter[list[SecretEvent]] = TypeAdapter(list[SecretEvent])
 
 
-class SecretsClient(SecretsCalls):
+class SecretsClient(EgressCalls):
     def __init__(self, settings: SecretsSettings, transport: httpx2.AsyncBaseTransport | None = None) -> None:
         """`transport`: tests give the service itself."""
         super().__init__(settings, transport)
