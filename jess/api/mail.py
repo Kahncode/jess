@@ -14,9 +14,11 @@ from jess.chat.instead import change_in
 from jess.chat.sending import Words
 from jess.chat.turns import Turns
 from jess.commands import Actor, execute
+from jess.commands.mail.showing import EmailShown, show_email
 from jess.commands.mail_sorting.learning import CorrectSorting
 from jess.commands.mail_sorting.letting_in import ReadEmailAnyway
 from jess.commands.mail_sorting.views import MOST_LISTED, SortedEmailView, list_sorted
+from jess.commands.secrets.client import SecretsClient
 
 router = APIRouter(prefix="/mail", tags=["mail"])
 _REFUSED: dict[int | str, dict[str, Any]] = {
@@ -41,6 +43,20 @@ class ChangeAsked(BaseModel):
     """The chat your words are in, which shows the draft once it is changed."""
 
     chat_id: UUID
+
+
+@router.get(
+    "/emails/{email_id}",
+    responses={
+        HTTPStatus.NOT_FOUND: {"description": "No such email, or it is gone from the mailbox"},
+        HTTPStatus.CONFLICT: {"description": "`mail_unread`: the mailbox can't be read now"},
+    },
+)
+@unlogged
+async def read_one(request: Request, session: Session, email_id: UUID) -> EmailShown:
+    """One email, read from the mailbox now."""
+    client: SecretsClient = request.app.state.secrets
+    return await show_email(session, client, email_id)
 
 
 @router.get("/sorted")

@@ -18,6 +18,7 @@ from jess.commands.writing.commands import AddPart, ChangePart, RemovePart, Writ
 from jess.commands.writing.interviews import InterviewView, read_interview
 from jess.commands.writing.kept import read_history
 from jess.commands.writing.page import NewPart, PartText
+from jess.commands.writing.so_far import InterviewSoFar, read_so_far
 
 router = APIRouter(prefix="/writing", tags=["writing"])
 _ADDED: dict[int | str, dict[str, Any]] = {
@@ -101,6 +102,13 @@ async def remove_part(session: Session, part_id: UUID, base_version: Annotated[s
 async def get_interview(session: Session) -> InterviewView | None:
     """The last one: whether your emails are being read, it waits for you, or it is done. Null: none yet."""
     return await read_interview(session)
+
+
+@router.get("/interview/so-far")
+@unlogged
+async def get_so_far(session: Session) -> InterviewSoFar | None:
+    """What the last one gathered, by part: your emails' habits, and what you answered. Nothing is saved before the end."""
+    return await read_so_far(session)
 
 
 @router.post("/interview")

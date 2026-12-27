@@ -2115,6 +2115,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mail/emails/{email_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read One
+         * @description One email, read from the mailbox now.
+         */
+        get: operations["read_one_api_mail_emails__email_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mail/sorted": {
         parameters: {
             query?: never;
@@ -4412,6 +4432,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/writing/interview/so-far": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get So Far
+         * @description What the last one gathered, by part: your emails' habits, and what you answered. Nothing is saved before the end.
+         */
+        get: operations["get_so_far_api_writing_interview_so_far_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/writing/parts": {
         parameters: {
             query?: never;
@@ -5872,8 +5912,12 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Link */
+            link: string | null;
             /** Thread Id */
             thread_id: string | null;
+            /** Title */
+            title: string | null;
         };
         /** ContactsFound */
         ContactsFound: {
@@ -6260,6 +6304,8 @@ export interface components {
          */
         EffectBeside: {
             asked: components["schemas"]["AskedIn"] | null;
+            /** Email Id */
+            email_id?: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -6305,6 +6351,31 @@ export interface components {
             state: "waiting" | "running" | "done" | "failed" | "uncertain" | "asked_again";
             /** Title */
             title: string;
+        };
+        /**
+         * EmailShown
+         * @description Someone else's words, the name and the subject too: only ever text.
+         */
+        EmailShown: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Cut */
+            cut: boolean;
+            /** Link */
+            link: string;
+            /** Sender */
+            sender: string | null;
+            /** Sender Name */
+            sender_name: string;
+            /** Subject */
+            subject: string;
+            /** Text */
+            text: string;
+            /** Yours */
+            yours: boolean;
         };
         /** EmailSource */
         EmailSource: {
@@ -7119,8 +7190,20 @@ export interface components {
             /** Run Id */
             run_id: string | null;
         };
+        /** InterviewSoFar */
+        InterviewSoFar: {
+            /** Asked */
+            asked: number;
+            /** Parts */
+            parts: components["schemas"]["PartSoFar"][];
+        };
         /** InterviewView */
         InterviewView: {
+            /**
+             * Begun At
+             * Format: date-time
+             */
+            begun_at: string;
             /** Chat Id */
             chat_id: string | null;
             /** Emails */
@@ -8762,6 +8845,18 @@ export interface components {
             /** Untrusted */
             untrusted: boolean;
         };
+        /**
+         * PartSoFar
+         * @description A part, with what the interview has for it. Neither: it wasn't asked about yet.
+         */
+        PartSoFar: {
+            /** Name */
+            name: string;
+            /** Said */
+            said: components["schemas"]["SaidOfPart"][];
+            /** Seen */
+            seen: string;
+        };
         PartSpec: components["schemas"]["BuiltInPart"] | components["schemas"]["OwnPart"];
         /** @enum {string} */
         PartState: "shown" | "nothing" | "failed" | "working" | "waiting" | "stopped" | "chat";
@@ -9945,6 +10040,13 @@ export interface components {
             path: string;
             /** Text */
             text: string;
+        };
+        /** SaidOfPart */
+        SaidOfPart: {
+            /** Answer */
+            answer: string;
+            /** Question */
+            question: string;
         };
         /** SamePerson */
         SamePerson: {
@@ -17165,6 +17267,51 @@ export interface operations {
             };
         };
     };
+    read_one_api_mail_emails__email_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                email_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailShown"];
+                };
+            };
+            /** @description No such email, or it is gone from the mailbox */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mail_unread`: the mailbox can't be read now */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_sorted_api_mail_sorted_get: {
         parameters: {
             query?: {
@@ -22432,6 +22579,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InterviewChat"];
+                };
+            };
+        };
+    };
+    get_so_far_api_writing_interview_so_far_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewSoFar"] | null;
                 };
             };
         };

@@ -88,6 +88,10 @@ async def test_an_agreed_meeting_is_one_card_with_its_event_and_its_invitation(d
     assert facts["When"].endswith(f"{here:%d/%m, %H:%M} to {here + timedelta(hours=1):%H:%M}")
     assert (facts["Google emails"], facts["Place"]) == (ADA, "Main street 1")
     assert not desk.jess.google.writes.writes
+    # The words that settled it, read from the mailbox for the card
+    (card,) = await desk.cards("effects.approve")
+    email = (await desk.jess.api.get(f"/api/mail/emails/{card['beside']['email_id']}")).json()
+    assert (email["sender"], email["text"], email["yours"]) == (ADA, "Tuesday at three it is.", False)
 
     # Nothing is asked twice, and no model is called again
     asked = desk.asked()

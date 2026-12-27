@@ -113,6 +113,11 @@ async def test_a_name_or_an_amount_of_your_emails_never_reaches_the_page(desk: S
         ("Everywhere", "", "Signs with Alex."),
         ("Clients", "", "Formal."),
     ]
+    gathered = ok(await desk.jess.api.get(f"{INTERVIEW}/so-far"))
+    assert [(each["name"], each["seen"]) for each in gathered["parts"]] == [
+        ("Everywhere", "Signs with Alex."),
+        ("Clients", "Formal."),
+    ]
 
     # The interview reads only that, and what it would write of someone you know is refused
     async with desk.session() as session:
@@ -156,6 +161,9 @@ async def test_left_halfway_it_goes_on_and_asks_nothing_twice(desk: SortingMail,
     await replied(desk)
     offered = json.loads(desk.models.calls[0].content)["tools"]
     assert {each["function"]["name"] for each in offered} == {"writing_ask", "writing_propose"}
+    gathered = ok(await desk.jess.api.get(f"{INTERVIEW}/so-far"))
+    said = [{"question": "How do you greet a client?", "answer": "Hi and the first name"}]
+    assert gathered == {"asked": 1, "parts": [{"name": "Everywhere", "seen": "", "said": said}]}
 
     # Back another day: the same chat, which knows what was asked
     back = ok(await desk.jess.write(INTERVIEW))

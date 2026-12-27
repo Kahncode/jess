@@ -12,7 +12,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from jess.commands.decisions.day_email import DayEmail
-from jess.commands.decisions.message import AskedIn, MessageShown
+from jess.commands.decisions.message import AskedIn, MessageBeside, MessageShown
 from jess.commands.decisions.recipient import RecipientBeside
 from jess.commands.decisions.templates import Fact
 from jess.commands.scheduling.kinds import Parameters
@@ -247,13 +247,6 @@ class MailDayBeside(_Beside):
     rest: list[DayEmail]
 
 
-class MessageBeside(_Beside):
-    """A text Jess wrote that you send yourself."""
-
-    kind: Literal["message"] = "message"
-    message: MessageShown
-
-
 class EffectBeside(_Beside):
     """What an approval comes from; None: no message of yours, such as a routine's."""
 
@@ -263,6 +256,8 @@ class EffectBeside(_Beside):
     recipient: RecipientBeside | None = None
     # None: the effect sends no message
     message: MessageShown | None = None
+    # The email it comes from (`GET /api/mail/emails/{email_id}`): the one that agreed a meeting
+    email_id: UUID | None = None
 
 
 class UncertainBeside(_Beside):

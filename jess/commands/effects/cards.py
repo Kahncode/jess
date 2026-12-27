@@ -30,6 +30,8 @@ from jess.commands.keys import KeyInAnswerError, find_keys
 from jess.commands.layer import Command, Done, Executed
 from jess.commands.secrets.client import SecretsClient
 from jess.db.chat_models import Chat, Message
+from jess.db.mail_meeting_models import MailMeeting
+from jess.db.mail_models import EmailRow
 from jess.db.models import Decision, Space
 
 # An approval nobody answers is a no after a week
@@ -96,8 +98,9 @@ class EffectKind(ApprovalKind):
                 files=[each.name for each in told.files],
                 link=await effect.page(session),
             )
+        email_id = await email_agreed_in(session, card.id)
         if asked.run_id is None or asked.chat_id is None:
-            return EffectBeside(asked=None, recipient=recipient, message=message)
+            return EffectBeside(asked=None, recipient=recipient, message=message, email_id=email_id)
         query = (
             select(Message.text, Message.created_at, Chat.title)
             .join(Chat, Chat.id == Message.chat_id)
@@ -106,9 +109,9 @@ class EffectKind(ApprovalKind):
             .limit(1)
         )
         if (row := (await session.execute(query)).first()) is None:
-            return EffectBeside(asked=None, recipient=recipient, message=message)
+            return EffectBeside(asked=None, recipient=recipient, message=message, email_id=email_id)
         said = AskedIn(chat_id=asked.chat_id, title=row.title, text=row.text, at=row.created_at)
-        return EffectBeside(asked=said, recipient=recipient, message=message)
+        return EffectBeside(asked=said, recipient=recipient, message=message, email_id=email_id)
 
     async def carry_out(
         self,
@@ -121,6 +124,22 @@ class EffectKind(ApprovalKind):
         if isinstance(answer, ApproveAnswer) and answer.reason and find_keys(answer.reason):
             raise KeyInAnswerError
         return None
+
+
+async def email_agreed_in(session: AsyncSession, card_id: UUID) -> UUID | None:
+    """The last email of the thread that agreed the meeting the card is for. None: it is for none."""
+    query = (
+        select(EmailRow.id)
+        .join(
+            MailMeeting,
+            (MailMeeting.connection_id == EmailRow.connection_id) & (MailMeeting.thread_id == EmailRow.thread_id),
+        )
+        # One that came since is looked at by the next run
+        .where(MailMeeting.decision_id == card_id, EmailRow.at <= MailMeeting.seen_at)
+        .order_by(EmailRow.at.desc(), EmailRow.id.desc())
+        .limit(1)
+    )
+    return (await session.execute(query)).scalar_one_or_none()
 
 
 KIND = register_kind(EffectKind())
