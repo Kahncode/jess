@@ -18,7 +18,7 @@ from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.effects.emails import EmailTold, ThreadRef
 from jess.commands.effects.requesting import RequestEffect
 from jess.commands.items.common import get_item
-from jess.commands.mail_replies.hand_off import hand_off
+from jess.commands.mail_replies.hand_off import hand_off, handed_over
 from jess.commands.mail_replies.kept import draft_row, left_open, open_in
 from jess.commands.mail_replies.offering import offer
 from jess.commands.mail_replies.wanted import CantWriteError, Wish, held_files
@@ -103,7 +103,10 @@ class EmailWanted(BaseModel):
 
 class MessageWanted(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    person_id: UUID
+    # Whom it is for; not needed to change one
+    person_id: UUID | None = None
+    # The card of the message to change
+    decision_id: UUID | None = None
     say: _Say
 
 
@@ -260,12 +263,20 @@ async def _account(
 @tool(
     "message_hand_off",
     "Write a message for someone the user reaches on WhatsApp or by text, which you can't send. A card shows it with a"
-    " link that opens WhatsApp with the text, and the user sends it. Give what to say in `say`, not the finished text.",
+    " link that opens WhatsApp with the text, and the user sends it. Give `person_id`, or `decision_id` to change one, and what to say in `say`, not the"
+    " finished text.",
     MessageWanted,
     answers=AskedCard,
     given_to=CHAT_ONLY,
     commands=(RaiseDecision,),
 )
 async def hand_over(call: Call, wanted: MessageWanted) -> Result:
-    card = await hand_off(call.held, wanted.person_id, wanted.say)
+    person_id = wanted.person_id
+    if wanted.decision_id is not None:
+        async with call.transaction() as session:
+            person_id = (await handed_over(session, wanted.decision_id))[1].person_id
+    if person_id is None:
+        words = "Say whom it is for"
+        raise CantWriteError(words)
+    card = await hand_off(call.held, person_id, wanted.say, wanted.decision_id)
     return Result("Wrote a message to send", AskedCard(decision_id=card.id), card.id)

@@ -10,13 +10,15 @@ from pydantic import BaseModel, ConfigDict
 from jess.api.dependencies import Session
 from jess.api.guard import unlogged
 from jess.api.written import Written
-from jess.chat.instead import change_in
+from jess.chat.instead import change_in, change_message
 from jess.chat.sending import Words
 from jess.chat.turns import Turns
 from jess.commands import Actor, execute
+from jess.commands.mail.showing import EmailShown, show_email
 from jess.commands.mail_sorting.learning import CorrectSorting
 from jess.commands.mail_sorting.letting_in import ReadEmailAnyway
 from jess.commands.mail_sorting.views import MOST_LISTED, SortedEmailView, list_sorted
+from jess.commands.secrets.client import SecretsClient
 
 router = APIRouter(prefix="/mail", tags=["mail"])
 _REFUSED: dict[int | str, dict[str, Any]] = {
@@ -31,7 +33,7 @@ class Correction(BaseModel):
     matters: bool
 
 
-class DraftChange(BaseModel):
+class TextChange(BaseModel):
     model_config = ConfigDict(extra="forbid")
     # As you say it: "Shorter, and Thursday instead"
     change: Words
@@ -41,6 +43,20 @@ class ChangeAsked(BaseModel):
     """The chat your words are in, which shows the draft once it is changed."""
 
     chat_id: UUID
+
+
+@router.get(
+    "/emails/{email_id}",
+    responses={
+        HTTPStatus.NOT_FOUND: {"description": "No such email, or it is gone from the mailbox"},
+        HTTPStatus.CONFLICT: {"description": "`mail_unread`: the mailbox can't be read now"},
+    },
+)
+@unlogged
+async def read_one(request: Request, session: Session, email_id: UUID) -> EmailShown:
+    """One email, read from the mailbox now."""
+    client: SecretsClient = request.app.state.secrets
+    return await show_email(session, client, email_id)
 
 
 @router.get("/sorted")
@@ -68,9 +84,19 @@ async def read_anyway(session: Session, email_id: UUID) -> Written[None]:
 
 @router.post("/drafts/{draft_id}/change", responses={HTTPStatus.NOT_FOUND: {"description": "No such draft"}})
 @unlogged
-async def change_draft(request: Request, session: Session, draft_id: UUID, body: DraftChange) -> ChangeAsked:
+async def change_draft(request: Request, session: Session, draft_id: UUID, body: TextChange) -> ChangeAsked:
     """What you want changed in a draft, from its card: Jess writes the same draft again, and nothing is sent by this."""
     chat_id, run_id = await change_in(session, draft_id, body.change)
+    turns: Turns = request.app.state.turns
+    await turns.start_after(session, run_id)
+    return ChangeAsked(chat_id=chat_id)
+
+
+@router.post("/messages/{decision_id}/change", responses={HTTPStatus.NOT_FOUND: {"description": "No such message"}})
+@unlogged
+async def change_handed_over(request: Request, session: Session, decision_id: UUID, body: TextChange) -> ChangeAsked:
+    """The same for a message you send yourself, by its open card."""
+    chat_id, run_id = await change_message(session, decision_id, body.change)
     turns: Turns = request.app.state.turns
     await turns.start_after(session, run_id)
     return ChangeAsked(chat_id=chat_id)

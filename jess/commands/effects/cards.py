@@ -9,10 +9,11 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.decisions.asked import asked_in
 from jess.commands.decisions.beside import EffectBeside
 from jess.commands.decisions.effects import ActionRef, close
 from jess.commands.decisions.kinds import AnyAnswer, ApprovalKind, register_kind
-from jess.commands.decisions.message import AskedIn, MessageShown
+from jess.commands.decisions.message import MessageShown
 from jess.commands.decisions.raising import Card, raise_card
 from jess.commands.decisions.templates import ApproveAnswer, ApprovePayload, Fact, Template
 from jess.commands.decisions.views import Answered, DecisionState, DecisionView, database_now
@@ -29,7 +30,7 @@ from jess.commands.effects.recipients.saying import (
 from jess.commands.keys import KeyInAnswerError, find_keys
 from jess.commands.layer import Command, Done, Executed
 from jess.commands.secrets.client import SecretsClient
-from jess.db.chat_models import Chat, Message
+from jess.db.mail_models import MailDraftRow
 from jess.db.models import Decision, Space
 
 # An approval nobody answers is a no after a week
@@ -47,7 +48,9 @@ class EffectKind(ApprovalKind):
             msg = f"{self.name} approves an effect"
             raise TypeError(msg)
         effect = action.effect.build()
+        told = effect.told(action.target)
         return ApprovePayload(
+            quoted=told.text if told else None,
             title=effect.title(),
             facts=[
                 *action.changed[:_MOST_CHANGES],
@@ -96,19 +99,13 @@ class EffectKind(ApprovalKind):
                 files=[each.name for each in told.files],
                 link=await effect.page(session),
             )
-        if asked.run_id is None or asked.chat_id is None:
-            return EffectBeside(asked=None, recipient=recipient, message=message)
-        query = (
-            select(Message.text, Message.created_at, Chat.title)
-            .join(Chat, Chat.id == Message.chat_id)
-            .where(Message.run_id == asked.run_id, Message.author == "you")
-            .order_by(Message.id.desc())
-            .limit(1)
+        return EffectBeside(
+            asked=await asked_in(session, asked.run_id, asked.chat_id),
+            action=effect.action,
+            recipient=recipient,
+            message=message,
+            email_id=await _email_of(session, asked),
         )
-        if (row := (await session.execute(query)).first()) is None:
-            return EffectBeside(asked=None, recipient=recipient, message=message)
-        said = AskedIn(chat_id=asked.chat_id, title=row.title, text=row.text, at=row.created_at)
-        return EffectBeside(asked=said, recipient=recipient, message=message)
 
     async def carry_out(
         self,
@@ -121,6 +118,15 @@ class EffectKind(ApprovalKind):
         if isinstance(answer, ApproveAnswer) and answer.reason and find_keys(answer.reason):
             raise KeyInAnswerError
         return None
+
+
+async def _email_of(session: AsyncSession, asked: ApproveEffect) -> UUID | None:
+    """The email it answers: the one its draft does, or the one it names itself."""
+    if (draft_id := asked.effect.build().drafted()) is not None:
+        query = select(MailDraftRow.email_id).where(MailDraftRow.id == draft_id)
+        return (await session.execute(query)).scalar_one_or_none()
+    named = asked.effect.arguments.get("email_id")
+    return UUID(named) if isinstance(named, str) else named
 
 
 KIND = register_kind(EffectKind())

@@ -13,10 +13,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.connections.views import read_row, vault_name
-from jess.commands.decisions.beside import MessageBeside
+from jess.commands.decisions.asked import asked_in
 from jess.commands.decisions.effects import close
 from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
-from jess.commands.decisions.message import MessageShown
+from jess.commands.decisions.message import MessageBeside, MessageShown
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ConfirmAnswer, ConfirmPayload, Template
 from jess.commands.decisions.views import DecisionState, DecisionView, database_now, get_decision
@@ -85,15 +85,17 @@ async def show_draft(work: Work, client: SecretsClient, effect: SendEmail, asker
         answers = await answers_to(work, client, questions)
         async with work.transaction() as session:
             said = await said_of(session, wanted, answers)
-        warnings, title = [*said.warnings, *journal_lines(said.checked)], wanted.effect.title()
+        warnings, shown = [*said.warnings, *journal_lines(said.checked)], wanted.effect
     except CantSendError as error:
-        warnings, title = [str(error)], effect.title()
+        warnings, shown = [str(error)], effect
+    assert isinstance(shown, SendEmail)  # noqa: S101 - as it was given
+    title = _title(shown)
     material = hashlib.sha256("\n".join((version, title, *warnings)).encode()).hexdigest()
     payload = ConfirmPayload(
-        title=f"Ready in Gmail: {title}"[:_TITLE],
+        title=title,
         line="\n\n".join(warnings) or None,
         yes_label="Keep it in Gmail",
-        no_label=WAIT_A_WEEK if effect.chase else "Delete the draft",
+        no_label=WAIT_A_WEEK if effect.chase else "No reply needed" if effect.answering else "Delete the draft",
     )
     about = {"draft_id": str(effect.draft_id), "effect": EffectRef.of(effect).model_dump(mode="json")}
     raised = RaiseDecision(
@@ -101,6 +103,14 @@ async def show_draft(work: Work, client: SecretsClient, effect: SendEmail, asker
     )
     async with work.transaction() as session:
         return (await execute(session, raised, actor=Actor.JESS)).value
+
+
+def _title(effect: SendEmail) -> str:
+    """Whom it goes to is said beside, whole."""
+    whom = f" to {effect.to[0]}" if effect.to else ""
+    what = "reply" if effect.answering else "email"
+    said = f"Your {what}{whom} is in Gmail"
+    return said if len(said) <= _TITLE else f"Your {what} is in Gmail"
 
 
 class DraftKind(DecisionKind):
@@ -129,6 +139,8 @@ class DraftKind(DecisionKind):
         told = EmailTold.model_validate(row.shown)
         address = (await read_row(session, row.connection_id)).name
         return MessageBeside(
+            asked=await asked_in(session, row.run_id, row.chat_id),
+            email_id=row.email_id,
             message=MessageShown(
                 draft_id=row.id,
                 to=list(told.to),
@@ -137,8 +149,9 @@ class DraftKind(DecisionKind):
                 subject=told.subject,
                 text=told.text,
                 files=[each.name for each in told.files],
+                account=address,
                 link=mail_page(Provider.GOOGLE, row.thread_id, address),
-            )
+            ),
         )
 
 
