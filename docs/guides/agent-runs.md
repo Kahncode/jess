@@ -49,6 +49,18 @@ register_part(PartKind("mail.to_answer", "Mail to answer", Mails, to_answer))  #
 - **A tool for a part of the user's own** is given to `GivenTo.RITUAL`: `CHATS` for one a chat has too, `CHAT_ONLY` for one that changes what runs by itself.
 - **A write on a page** goes through `write_page`, which refuses a run anything outside the parts marked for Jess.
 
+## Writing in the user's name
+
+Every text a run writes in the user's name goes through one function ([as built](../as-built/writing.md#what-a-draft-is-given)):
+
+```python
+style = await how_to_write(held, Recipient(Channel.EMAIL, account_id, "ada@example.com"), answers=True)
+```
+
+- `style.instructions` goes in the prompt's instructions, and `style.examples` beside the text to answer. Never give a draft an email of the user's to anyone else.
+- Keep `style.part_id` with the draft. When the user changes the draft, call `learn_from_edit(held, Edit(draft_id, part_id, wrote, yours))`.
+- No run writes the page itself: a tool can only raise a card.
+
 ## Words from outside
 
 Whatever someone else may have written is checked for orders to Jess and marked before a model reads it ([as built](../as-built/outside-words.md)). Code does it, from what each source declares; what declares nothing is taken as someone else's, and a test fails.

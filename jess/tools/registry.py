@@ -80,11 +80,14 @@ class GivenTo(StrEnum):
     BACKGROUND = "background"
     # A part of your own in a ritual, by itself or as a chat
     RITUAL = "ritual"
+    # The chat of the interview about how you write: only the tools that name it
+    INTERVIEW = "interview"
     # A run another run started
     SUB_RUN = "sub_run"
 
 
-EVERY_RUN = frozenset(GivenTo)
+IN_INTERVIEWS = frozenset({GivenTo.INTERVIEW})
+EVERY_RUN = frozenset(GivenTo) - IN_INTERVIEWS
 # A sub-run never asks you anything: only the run that started it does (tech §1.4)
 NOT_SUB_RUNS = EVERY_RUN - {GivenTo.SUB_RUN}
 # Only you start a replan or move a block, by saying so

@@ -13,6 +13,8 @@ _BY_TRIGGER = {
     "test_fire": GivenTo.ROUTINE,
     "background": GivenTo.BACKGROUND,
     "ritual": GivenTo.RITUAL,
+    # No trigger of its own: a chat's turn
+    "interview": GivenTo.INTERVIEW,
     "run": GivenTo.SUB_RUN,
 }
 

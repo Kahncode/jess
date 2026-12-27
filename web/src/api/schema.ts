@@ -4201,6 +4201,127 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/writing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Writing
+         * @description The page: the part for everywhere, always there, then the others. Each has the version a save starts from.
+         */
+        get: operations["get_writing_api_writing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/writing/everywhere": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Everywhere */
+        put: operations["save_everywhere_api_writing_everywhere_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/writing/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get History
+         * @description The latest 200 changes, the newest first.
+         */
+        get: operations["get_history_api_writing_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/writing/interview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Interview
+         * @description The last one: whether your emails are being read, it waits for you, or it is done. Null: none yet.
+         */
+        get: operations["get_interview_api_writing_interview_get"];
+        put?: never;
+        /**
+         * Start Interview
+         * @description Begin the interview, or go on where you left it.
+         *
+         *     While it is `reading` your emails, ask again once it is `ready`: its chat then opens, as any other of `/api/chats`.
+         */
+        post: operations["start_interview_api_writing_interview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/writing/parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Part */
+        post: operations["add_part_api_writing_parts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/writing/parts/{part_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Part
+         * @description The part whole: what is left out of it no longer limits it.
+         */
+        put: operations["change_part_api_writing_parts__part_id__put"];
+        post?: never;
+        /** Remove Part */
+        delete: operations["remove_part_api_writing_parts__part_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -5123,6 +5244,12 @@ export interface components {
             /** Title */
             title: string;
             was: components["schemas"]["When"] | null;
+        };
+        /** ChangedPart */
+        ChangedPart: {
+            /** Base Version */
+            base_version: string;
+            part: components["schemas"]["NewPart"];
         };
         /** ChangedSinceOut */
         ChangedSinceOut: {
@@ -6170,6 +6297,13 @@ export interface components {
             /** Events */
             events: number | null;
         };
+        /** EverywhereText */
+        EverywhereText: {
+            /** Base Version */
+            base_version: string;
+            /** Text */
+            text: string;
+        };
         /**
          * ExceptionAllowed
          * @description As a run's `did_not_fit` offered it.
@@ -6736,6 +6870,31 @@ export interface components {
             passage: string;
             /** Read */
             read?: boolean | null;
+        };
+        /** InterviewChat */
+        InterviewChat: {
+            interview: components["schemas"]["InterviewView"];
+            /** Run Id */
+            run_id: string | null;
+        };
+        /** InterviewView */
+        InterviewView: {
+            /** Chat Id */
+            chat_id: string | null;
+            /** Emails */
+            emails: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Problem */
+            problem: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "reading" | "ready" | "open" | "done";
         };
         /**
          * ItemChanges
@@ -7799,6 +7958,34 @@ export interface components {
             /** Time Zone */
             time_zone: string;
         };
+        /** NewPart */
+        NewPart: {
+            /**
+             * Audience
+             * @default
+             */
+            audience: string;
+            channel?: components["schemas"]["Channel"] | null;
+            /**
+             * Companies
+             * @default []
+             */
+            companies: string[];
+            /** Connection Id */
+            connection_id?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * People
+             * @default []
+             */
+            people: string[];
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+        };
         /** NewPicture */
         NewPicture: {
             /**
@@ -8227,6 +8414,41 @@ export interface components {
         PartSpec: components["schemas"]["BuiltInPart"] | components["schemas"]["OwnPart"];
         /** @enum {string} */
         PartState: "shown" | "nothing" | "failed" | "working" | "waiting" | "stopped" | "chat";
+        /** PartView */
+        PartView: {
+            /**
+             * Audience
+             * @default
+             */
+            audience: string;
+            channel?: components["schemas"]["Channel"] | null;
+            /**
+             * Companies
+             * @default []
+             */
+            companies: string[];
+            /** Connection Id */
+            connection_id?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * People
+             * @default []
+             */
+            people: string[];
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /** Version */
+            version: string;
+        };
         /**
          * PasskeyView
          * @description A passkey: never its key. `multi_device`: synced by a password manager; `aaguid` names its maker.
@@ -10550,6 +10772,36 @@ export interface components {
             jess_calendar: components["schemas"]["WriteCheck"];
             travel: components["schemas"]["WriteCheck"];
         };
+        /**
+         * WritingCommit
+         * @description A change of the page, by you, by an undo or in its file.
+         */
+        WritingCommit: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Id */
+            id: string;
+            /** Summary */
+            summary: string;
+        };
+        /** WritingView */
+        WritingView: {
+            /**
+             * Cap
+             * @default 2000
+             */
+            cap: number;
+            /**
+             * Most
+             * @default 30
+             */
+            most: number;
+            /** Parts */
+            parts: components["schemas"]["PartView"][];
+        };
         /** Written[AddressView] */
         Written_AddressView_: {
             /** Change Set Id */
@@ -10899,6 +11151,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["WritesTest"];
+        };
+        /** Written[WritingView] */
+        Written_WritingView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["WritingView"];
         };
         /** Written[int] */
         Written_int_: {
@@ -21197,6 +21457,303 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_writing_api_writing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WritingView"];
+                };
+            };
+            /** @description `writing_unavailable`: the file can't be read or written. `writing_unreadable`: edited by hand into something that isn't the page */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    save_everywhere_api_writing_everywhere_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EverywhereText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_WritingView_"];
+                };
+            };
+            /** @description No such part, or no such account, person or company it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `part_changed`: saved elsewhere since, with both versions; `name_taken` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `too_long`: over its cap, with its `length` and the `cap` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `writing_unavailable`: the file can't be read or written. `writing_unreadable`: edited by hand into something that isn't the page */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_history_api_writing_history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WritingCommit"][];
+                };
+            };
+        };
+    };
+    get_interview_api_writing_interview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewView"] | null;
+                };
+            };
+        };
+    };
+    start_interview_api_writing_interview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewChat"];
+                };
+            };
+        };
+    };
+    add_part_api_writing_parts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_WritingView_"];
+                };
+            };
+            /** @description No such part, or no such account, person or company it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `name_taken`; `too_many`: parts */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `too_long`: over its cap, with its `length` and the `cap` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `writing_unavailable`: the file can't be read or written. `writing_unreadable`: edited by hand into something that isn't the page */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    change_part_api_writing_parts__part_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                part_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangedPart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_WritingView_"];
+                };
+            };
+            /** @description No such part, or no such account, person or company it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `part_changed`: saved elsewhere since, with both versions; `name_taken` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `too_long`: over its cap, with its `length` and the `cap` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `writing_unavailable`: the file can't be read or written. `writing_unreadable`: edited by hand into something that isn't the page */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_part_api_writing_parts__part_id__delete: {
+        parameters: {
+            query: {
+                base_version: string;
+            };
+            header?: never;
+            path: {
+                part_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_WritingView_"];
+                };
+            };
+            /** @description No such part, or no such account, person or company it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `part_changed`: saved elsewhere since, with both versions; `name_taken` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `too_long`: over its cap, with its `length` and the `cap` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `writing_unavailable`: the file can't be read or written. `writing_unreadable`: edited by hand into something that isn't the page */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

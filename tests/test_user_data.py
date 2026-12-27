@@ -60,6 +60,7 @@ from shared.approval_contract import Action
 from tests.conftest import ScratchDatabase, signed_in_token
 from tests.mail_rows import fill_mail
 from tests.secrets_service import FakeVault, added, used
+from tests.writing_desk import fill_writing
 
 USER_TABLES: LiteralString = """
     SELECT table_name::text FROM information_schema.columns
@@ -101,6 +102,7 @@ async def fill(session: AsyncSession) -> None:
     await write_to_log(session, item.id, EntryKind.NOTE, "6.5 km, slow but fine.", actor=Actor.YOU)
     await fill_planning_tables(session, item.id)
     await fill_run_tables(session, item.id)
+    await fill_writing(session)
     await start_replan(session)
     await reserve(session, Purpose(Role.CHAT), "example/large", Decimal("0.01"), typed=False)
     await keep_listed(

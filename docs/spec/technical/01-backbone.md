@@ -186,7 +186,7 @@ Containers can be replaced at any time; these folders are the instance. All unde
 |---|---|---|---|
 | `db/` | Postgres data: items, plans, decisions, Activity, ledger, purchases, trust rules, settings, and the **secret inventory** (§6.1) | Point-in-time via WAL (§2.8) | Yes |
 | `vault/` | The vault's encrypted store: tokens, keys, website logins. Beside it, the heartbeat's addresses (§1.15) | Nightly snapshots | Yes, the store still encrypted with the vault master key |
-| `data/` | **One git repo** with `brain/` (knowledge), `skills/` (prose skills and the script library, §4.6), `files/` (project files areas [features §15]) and `theme/` (the user's theme, §1.19) | Git | Yes |
+| `data/` | **One git repo** with `brain/` (knowledge), `skills/` (prose skills and the script library, §4.6), `files/` (project files areas [features §15]), `theme/` (the user's theme, §1.19) and `writing/` (how you write, §5.1) | Git | Yes |
 | `sources/` | Raw copies of outside sources kept as snapshots (§2.9), stored by content hash; not in git, not indexed by GBrain | None needed: files never change, new ones are added | Yes |
 | `captures/` | The recordings and pictures you add, until they are read (§1.16) | None | No (temporary) |
 | `workspaces/` | Temporary per-task working folders | None | No (temporary) |
@@ -197,7 +197,7 @@ Containers can be replaced at any time; these folders are the instance. All unde
 | `updates/` | The host updater's state and its pre-update snapshots (§1.10); root-only | The last 3 snapshots | No |
 
 - **Adding a space needs no setup:** it's a row in the database. Its skills or rules, if any are limited to it, are tagged; everything else is shared.
-- **Skills are not part of the brain.** The brain is knowledge (what Jess knows); skills and scripts are procedures (how Jess works) [features §16–17]. Separate folders of the same repo, with separate lifecycles and review rules; commits are tagged (`brain:`, `skill:`, `script:`, `files:`, `theme:`; `data:` for the whole repository, such as going back to a time) so each history can be filtered.
+- **Skills are not part of the brain.** The brain is knowledge (what Jess knows); skills and scripts are procedures (how Jess works) [features §16–17]. Separate folders of the same repo, with separate lifecycles and review rules; commits are tagged (`brain:`, `skill:`, `script:`, `files:`, `theme:`, `writing:`; `data:` for the whole repository, such as going back to a time) so each history can be filtered.
 - If data ever has to be erased completely (e.g. after a contract), Jess deletes it and rewrites the repo history on request; rare, not a design driver.
 
 ### 1.14 File ownership on the host

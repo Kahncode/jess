@@ -40,6 +40,7 @@ from jess.commands import (
     spaces,
     travel,
     updates,
+    writing,
 )
 from jess.commands.layer import COMMANDS, Actor, Command, CommandError, Done, Executed, NotFoundError, execute
 from jess.commands.undo import undo
@@ -89,4 +90,5 @@ __all__ = [
     "travel",
     "undo",
     "updates",
+    "writing",
 ]

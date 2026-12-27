@@ -56,6 +56,7 @@ from jess.api.trust import router as trust_router
 from jess.api.updates import router as updates_router
 from jess.api.user_settings import router as settings_router
 from jess.api.web_app import API_PREFIX, serve_web_app
+from jess.api.writing import router as writing_router
 from jess.chat.turns import Turns
 from jess.commands import CommandError
 from jess.commands.brain.index import BrainIndex
@@ -121,6 +122,7 @@ def add_routes(app: FastAPI) -> None:
         models_router,
         costs_router,
         agreement_router,
+        writing_router,
         brain_router,
         connections_router,
         mail_router,
