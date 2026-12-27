@@ -150,6 +150,13 @@ jobs:
           lfs: true
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync --locked
+      # The sandbox's proxy as the stack runs it, for tests/test_egress_proxy.py
+      - run: |
+          image=$(uv run python -c "import yaml; print(yaml.safe_load(open('deploy/compose.yaml'))['services']['egress']['image'])")
+          container=$(docker create "$image")
+          docker cp "$container:/usr/local/bin/iron-proxy" "$RUNNER_TEMP/iron-proxy"
+          docker rm "$container"
+          echo "JESS_TEST_EGRESS_PROXY=$RUNNER_TEMP/iron-proxy" >> "$GITHUB_ENV"
       # In one process: a test reads what is still running on the whole server, so processes can't share this one
       - run: |
           git ls-files ':(glob)tests/**/test_*.py' ':(glob)host/tests/**/test_*.py' | awk -v part="$PART" -v parts="$PARTS" 'NR % parts == part' > "$RUNNER_TEMP/files"
@@ -203,7 +210,8 @@ jobs:
     # the worker stopped; then the stack starts healthy, serves the web app, owns its files as configured, keeps
     # PostgreSQL to `jess` and the passwords out of every environment, restores its database to a moment seconds before a
     # change, and passes the security self-check. The brain container finds a page as it is added, changed and deleted,
-    # reaches Jess alone, and makes its index again
+    # reaches Jess alone, and makes its index again. On the sandbox's network, only the proxy answers, and it lets a run
+    # reach its own hosts alone
     runs-on: ubuntu-latest
     env:
       JESS_ROOT: ${{ github.workspace }}/.tmp/jess
@@ -422,6 +430,75 @@ jobs:
           $COMPOSE up --detach --wait brain
           [ "$(stat --format '%u:%g %a' "$JESS_ROOT/index")" = "$(id -u):$(id -g) 700" ]
           within 90 astrolabes found
+      - name: From the sandbox's network, a run reaches its own hosts through the proxy, and nothing else
+        run: |
+          for service in api worker brain; do
+            for path in /run/secrets/egress_token /run/jess/egress-keys /run/jess/run-tokens; do
+              if $COMPOSE exec -T "$service" test -e "$path"; then echo "$service has $path" >&2; exit 1; fi
+            done
+          done
+          [ "$($COMPOSE exec -T egress ls /run/secrets)" = egress_token ]
+          [ "$(ls "$JESS_ROOT/config/sandbox-ca")" = ca.crt ]
+          token=$($COMPOSE exec -T api python - <<'EOF'
+          import json, urllib.request, uuid
+          from datetime import UTC, datetime, timedelta
+
+          ends = datetime.now(UTC) + timedelta(minutes=5)
+          asked = {
+              "user": str(uuid.uuid7()),
+              "lease": {"run": str(uuid.uuid7()), "token": 1, "expires_at": ends.isoformat()},
+              "reach": "named",
+              "jess_tools": False,
+              "hosts": ["github.com", "169.254.169.254:80", "secrets:8082"],
+          }
+          credential = open("/run/secrets/secrets_token").read().strip()
+          headers = {"Content-Type": "application/json", "Authorization": f"Bearer {credential}"}
+          request = urllib.request.Request("http://secrets:8082/egress", json.dumps(asked).encode(), headers)
+          with urllib.request.urlopen(request, timeout=10) as response:
+              print(json.load(response)["token"])
+          EOF
+          )
+          # A container in the place of the sandbox's, with what it will have: the certificate, and a run's token
+          postgres=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$($COMPOSE ps --quiet postgres)")
+          docker run --rm --interactive --network jess_sandbox --user "$(id -u):$(id -g)" --entrypoint python \
+            --env "TOKEN=$token" --volume "$JESS_ROOT/config/sandbox-ca:/ca:ro" jess:ci - "$postgres" <<'EOF'
+          import http.client, os, socket, ssl, sys
+
+          for target in ("secrets", 8082), ("postgres", 5432), (sys.argv[1], 5432), ("api", 8080), ("github.com", 443), ("1.1.1.1", 443):
+              try:
+                  socket.create_connection(target, timeout=3).close()
+              except OSError:
+                  continue
+              sys.exit(f"{target} answers from the sandbox's network")
+
+          run = {"Proxy-Authorization": f"Bearer {os.environ['TOKEN']}"}
+
+          def in_clear(host, headers):
+              proxy = http.client.HTTPConnection("egress", 8080, timeout=15)
+              proxy.request("GET", f"http://{host}/", headers=headers)
+              return proxy.getresponse().status
+
+          def over_tls(host):
+              context = ssl.create_default_context(cafile="/ca/ca.crt")
+              proxy = http.client.HTTPSConnection("egress", 8080, timeout=15, context=context)
+              proxy.set_tunnel(host, 443, run)
+              try:
+                  proxy.request("GET", "/", headers={"User-Agent": "jess-ci"})
+              except OSError as error:
+                  return str(error)
+              return proxy.getresponse().status
+
+          found = {
+              "without a token": in_clear("github.com", {}),
+              "its host": over_tls("github.com"),
+              "another": over_tls("example.com"),
+              "the clouds' metadata": in_clear("169.254.169.254", run),
+              "a container": in_clear("secrets:8082", run),
+          }
+          print(found)
+          assert "403" in str(found.pop("another"))
+          assert found == {"without a token": 407, "its host": 200, "the clouds' metadata": 502, "a container": 502}
+          EOF
       - name: The brain container can't write a page, holds one secret, and reaches Jess alone
         run: |
           if $COMPOSE exec -T brain touch /srv/jess/data/brain/written; then echo "data/ is writable" >&2; exit 1; fi
@@ -617,6 +694,12 @@ jobs:
             "$JESS_ROOT/config/secrets/updater_token $jess 400"
             "$JESS_ROOT/config/secrets/secrets_token $jess 400"
             "$JESS_ROOT/config/secrets/brain_token $jess 400"
+            "$JESS_ROOT/config/secrets/egress_token $jess 400"
+            "$JESS_ROOT/config/egress-keys $jess 700"
+            "$JESS_ROOT/config/egress-keys/ca.key $jess 400"
+            "$JESS_ROOT/config/run-tokens $jess 700"
+            "$JESS_ROOT/config/run-tokens/signing.key $jess 400"
+            "$JESS_ROOT/config/sandbox-ca $jess 700"
             "$JESS_ROOT/config/vault-key $jess 700"
             "$JESS_ROOT/config/vault-key/master.key $jess 400"
             "$JESS_ROOT/data $jess 2770"
@@ -628,7 +711,8 @@ jobs:
           )
           diff <(printf '%s\n' "${expected[@]}") \
             <(sudo stat -c '%n %u:%g %a' "$JESS_ROOT" "$JESS_ROOT"/{backups,backups/db,backups/vault,backups/data,backups/sources,config,config/secrets} \
-            "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token,secrets_token,brain_token} \
+            "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token,secrets_token,brain_token,egress_token} \
+            "$JESS_ROOT"/config/{egress-keys,egress-keys/ca.key,run-tokens,run-tokens/signing.key,sandbox-ca} \
             "$JESS_ROOT"/config/{vault-key,vault-key/master.key} "$JESS_ROOT"/{data,db,index,sources,vault,workspaces})
           # The user who ran sudo joined the group
           grep -qw jess <<<"$(id -nG "$USER")"
@@ -714,7 +798,7 @@ jobs:
         run: |
           snapshot() {
             # Root's folders: the runner can't list them, so the files are named
-            sudo sha256sum "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token,secrets_token,brain_token} \
+            sudo sha256sum "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token,secrets_token,brain_token,egress_token} \
               "$JESS_ROOT"/config/{.env,compose.yaml,vault-key/master.key}
             docker ps --all --no-trunc --format '{{.ID}} {{.Names}} {{.CreatedAt}} {{.State}}' | sort
           }
@@ -879,7 +963,7 @@ jobs:
         run: |
           secrets() {
             # Root's folder: the runner can't list it, so the files are named
-            sudo sha256sum "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token,secrets_token,brain_token} \
+            sudo sha256sum "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token,secrets_token,brain_token,egress_token} \
               "$JESS_ROOT/config/vault-key/master.key"
           }
           secrets > "$RUNNER_TEMP/secrets"
@@ -941,7 +1025,7 @@ jobs:
           sudo journalctl -t jess-update --no-pager | tee "$RUNNER_TEMP/journal.log" > /dev/null
           grep -qF "Rolled back to 0.2.0" "$RUNNER_TEMP/journal.log"
           grep -qF "Updated from 0.2.0 to 0.5.0" "$RUNNER_TEMP/journal.log"
-          for name in db_owner_password db_app_password updater_token secrets_token brain_token ci_first; do
+          for name in db_owner_password db_app_password updater_token secrets_token brain_token egress_token ci_first; do
             secret=$(sudo cat "$JESS_ROOT/config/secrets/$name")
             for file in "$RUNNER_TEMP/status.log" "$RUNNER_TEMP/journal.log" "$JESS_ROOT/status.json" "$JESS_ROOT/updates/state.json"; do
               if sudo grep -qF -- "$secret" "$file"; then echo "$name is in $file" >&2; exit 1; fi
