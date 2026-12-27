@@ -17,6 +17,7 @@ from jess.db.run_models import RunReached
 from jess_secrets.api import Proxy, create_app
 from jess_secrets.crypto import new_key
 from jess_secrets.egress.keys import CA_CERTIFICATE, CA_KEY, TOKENS_KEY, TOKENS_PUBLIC, create_keys
+from jess_secrets.egress.probe import probe
 from jess_secrets.vault import Vault
 from shared.egress_contract import Reached, ReachResult
 from shared.secrets_contract import Kind
@@ -122,6 +123,12 @@ async def test_a_way_out_lasts_as_its_lease_and_a_deleted_key_ends_it(service: S
     assert (await service.may(newer["token"])).status_code == 200
     assert (await service.call("DELETE", f"/secrets/{key['secret_id']}?user={USER}")).is_success
     assert (await service.may(newer["token"])).status_code == 403
+
+
+def test_every_rule_the_self_check_tries_holds() -> None:
+    rules = probe()
+    assert rules
+    assert [rule for rule, holds in rules.items() if not holds] == []
 
 
 def test_the_keys_are_made_once_and_only_the_certificate_is_the_sandbox_s(service: Service) -> None:

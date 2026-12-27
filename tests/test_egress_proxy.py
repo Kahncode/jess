@@ -64,9 +64,11 @@ def test_without_its_right_placeholder_nothing_goes_to_a_key_s_host(bench: Bench
         # The key would travel in clear
         run.get_in_clear(host, Authorization=f"Bearer {run.placeholder(key)}"),
     ]
-    assert [answer.status for answer in refused] == [403] * 4
+    # A tunnel asked for inside the tunnel is a request like another
+    refused.append(run.get(host, method="CONNECT"))
+    assert [answer.status for answer in refused] == [403] * 5
     assert bench.outside.received == []
-    assert {each.result for each in bench.reached(4)} == {ReachResult.REFUSED}
+    assert {each.result for each in bench.reached(5)} == {ReachResult.REFUSED}
 
 
 @pytest.mark.parametrize("value", [VALUE, "sk/invented+8c1e0d7a22b4=="])
@@ -111,7 +113,7 @@ def test_nobody_passes_without_a_run_s_token(bench: Bench) -> None:
     run = bench.run(host)
     signed, _, _ = run.given.token.rpartition(".")
     assert run.get(host, token="").status == 407
-    assert run.get(host, token=f"{signed}.{'A' * 86}").status in {403, 407}
+    assert run.get(host, token=f"{signed}.{'A' * 86}").status == 407
     assert bench.outside.received == []
 
 

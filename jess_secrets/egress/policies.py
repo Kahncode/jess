@@ -70,7 +70,7 @@ def _entries(key: OpenedKey, hosts: list[str]) -> list[dict[str, object]]:
         raise EgressNotAllowedError
     given = key.given
     entries = [
-        _swap(given.placeholder, given.stage, _at(its, require_tls=True), in_address=True),
+        _swap(given.placeholder, given.stage, _inside_tls(its), in_address=True),
         _swap(given.stage, key.value, _at(its), in_address=True, require=True),
     ]
     if others:
@@ -101,11 +101,14 @@ def _allowed(host: str) -> Rules:
     return [{"host": name, "ports": [port], "methods": [*_METHODS, "CONNECT"]}]
 
 
-def _at(hosts: list[str], *, require_tls: bool = False) -> Rules:
-    return [
-        {"host": name, "ports": [port], "methods": _METHODS, "require_tls": require_tls}
-        for name, port in map(_split, hosts)
-    ]
+def _at(hosts: list[str]) -> Rules:
+    """Every request but a tunnel's opening, which is in clear. One asked for inside a tunnel is a request too."""
+    in_clear: Rules = [{"host": name, "ports": [port], "methods": _METHODS} for name, port in map(_split, hosts)]
+    return in_clear + _inside_tls(hosts)
+
+
+def _inside_tls(hosts: list[str]) -> Rules:
+    return [{"host": name, "ports": [port], "require_tls": True} for name, port in map(_split, hosts)]
 
 
 def _split(host: str) -> tuple[str, int]:

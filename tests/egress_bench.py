@@ -82,7 +82,9 @@ class ARun:
     def placeholder(self, key: RunKey) -> str:
         return self.given.placeholders[key.secret_id]
 
-    def get(self, host: str, path: str = "/", *, token: str | None = None, **headers: str) -> Answer:
+    def get(
+        self, host: str, path: str = "/", *, token: str | None = None, method: str = "GET", **headers: str
+    ) -> Answer:
         """Over HTTPS, through the proxy. Its own refusal of a tunnel counts as the answer."""
         name, _, port = host.partition(":")
         to = HTTPSConnection(
@@ -91,7 +93,7 @@ class ARun:
         token = self.given.token if token is None else token
         to.set_tunnel(name, int(port or 443), {"Proxy-Authorization": f"Bearer {token}"} if token else {})
         try:
-            to.request("GET", path, headers={name.replace("_", "-"): value for name, value in headers.items()})
+            to.request(method, path, headers={name.replace("_", "-"): value for name, value in headers.items()})
         except OSError as error:
             # The status follows, such as 403 Forbidden
             _, _, said = str(error).partition("Tunnel connection failed: ")
