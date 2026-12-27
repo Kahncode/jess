@@ -128,7 +128,7 @@ def _routes(app: FastAPI) -> list[tuple[str, str]]:
 async def test_no_route_answers_with_the_master_key_or_the_check_code(
     jess: Jess, user_id: UUID, caplog: pytest.LogCaptureFixture, tmp_path: Path
 ) -> None:
-    """Every route of Jess and of `secrets`, each with its caller's credential, once the kit was written and its code typed."""
+    """Every route of Jess and of `secrets`, called as its caller does, once the kit was written and its code typed."""
     jess.vault.store(user=user_id, details=details(), value="sk-1")
     kit = jess.vault.write_kit("")
     proxy = Proxy(SecretStr("the-proxy-credential"), tmp_path / "no signing key")
