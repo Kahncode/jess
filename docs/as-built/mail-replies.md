@@ -24,12 +24,14 @@ A reply ready when someone expects one, in Gmail and on its card, sent only as y
 
 - **To send:** the card shows the account, each recipient, the subject, the text and the files, read from the draft itself. The whole message is `beside`, in `message`. "Don't ask again" names the recipients.
 - **Drafts only:** with sending off or not granted, or a draft of more than 6 recipients or 3 files, or one Jess can't show whole, the card is no approval. It opens the draft in Gmail, and says the same warnings.
-- **No** takes Jess's draft out of the mailbox 10 seconds later, once Undo is no longer offered (`leaving.py`). A card nobody answers in a week does the same. A draft you edited stays, and is yours.
+- **No** takes Jess's draft out of the mailbox once Undo is no longer offered (`leaving.py`): 10 seconds later for a card to send, at the next read of the mailbox for one of drafts only. A draft you edited stays, and is yours.
+- **Unanswered,** a card to send ends after a week, which takes the draft out too. A card of drafts only stays until you answer it, or send or delete the draft.
+- **"Keep it in Gmail",** on a card of drafts only, leaves the draft to you: Jess no longer follows it.
 
 ## Sending
 
 - **What a yes is for:** the draft, its version, everyone it goes to, the subject, the text, the HTML form and the files (`MailSend` in `shared/mail_contract.py`). Any edit is another version, so an edit between your yes and the sending asks again.
-- **`secrets` reads the email itself** (`shared/email_content.py`): what it says must be what the grant or the claim holds, and every recipient must be declared. An email with an HTML form is read only when that form has the same words as the plain one, and each of its links written out in it. Otherwise it can't be shown whole, and is yours to send from Gmail. Without a yes, once the run has read an email, only rules naming every recipient let it out.
+- **`secrets` reads the email itself** (`shared/email_content.py`): what it says must be what the grant or the claim holds, and every recipient must be declared. An email with an HTML form is read only when that form has the same words as the plain one, each of its links written out in it, and no image from elsewhere. Otherwise it can't be shown whole, and is yours to send from Gmail. Without a yes, once the run has read an email, only rules naming every recipient let it out.
 - **How it leaves:** by Gmail's `messages/send`, with the bytes of the draft that was checked. `drafts/send` would send whatever the draft says by then, and is always refused. The draft is then deleted.
 - **Once:** the draft is marked `sending` before anything leaves. After no answer, the email is [looked for](effects.md) in Sent before you are told anything, by a job when the run is stopped meanwhile, and is never sent again.
 
