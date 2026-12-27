@@ -45,8 +45,16 @@ BEGIN
 END $$;
 `;
 
+// The brain's pages, which are files: those of the journey before would still be there
+const FORGET_THE_PAGES = `
+import shutil
+from jess.settings import get_settings
+shutil.rmtree(get_settings().data.root / "brain", ignore_errors=True)
+`;
+
 /** Jess as just installed: no user, no passkey, nothing of theirs. */
 export function emptyJess(): void {
   const psql = ["psql", "--dbname", "jess", "--quiet", "--set", "ON_ERROR_STOP=1"];
   inContainer("postgres", psql, ["--user", "postgres"], FORGET_THE_USER);
+  inContainer("api", ["python", "-c", FORGET_THE_PAGES]);
 }

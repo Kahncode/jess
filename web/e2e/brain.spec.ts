@@ -15,7 +15,7 @@ async function ask(jess: Page, models: Models, question: string, tool: object, r
   await jess.goto("/today");
   await jess.getByRole("textbox", { name: "Ask Jess" }).fill(question);
   await jess.getByRole("textbox", { name: "Ask Jess" }).press("Enter");
-  await expect(jess.getByText(reply)).toBeVisible();
+  await expect(jess.getByRole("paragraph").filter({ hasText: reply })).toBeVisible();
 }
 
 test("Jess recalls the page you edited, and you confirm what it worked out", async ({
