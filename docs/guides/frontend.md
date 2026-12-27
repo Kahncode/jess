@@ -73,12 +73,13 @@ The navigation is built from `web/src/screens.ts`, so a screen is listed only on
 2. Export it as a `Screen` (`web/src/shell/registry.ts`): the route, its other addresses if any (`more`, such as the whole page of a project, `/projects/<id>`), and its entry: the label, the address, the icon, a tab or Jess's menu, and its `order` among them (the comment of `ScreenEntry` gives each screen's).
 3. Add it to `SCREENS` in `web/src/screens.ts`. The router adds its route, the header and the phone show its tab or menu entry, and `/` opens the first tab.
 4. When it shows one task or project, call `useItemOnScreen(id)` (`web/src/shell/chats-context.ts`), `null` while none is open: a chat started from the Jess bar is then about it.
+5. Show words that may be someone else's (an email, an event, a name) as text, and a link that comes with them with `<OutsideLink>` (`web/src/components/outside-link.tsx`): it is a link only at an `https` address.
 
 `web/src/routes/activity/screen.tsx` is the example; `web/src/routes/projects/screen.tsx` has a second address. Test the screen through the router (`renderAt` of `web/src/test/app.tsx`, with `serve` and `fakeEventSource` of `web/src/test/fakes.ts`).
 
 ## Adding a settings page
 
-A page is a `SettingsPage` (`web/src/shell/registry.ts`): its id (its address, `/settings/<id>`), its title, the line under it in the phone's list, and its component, which shows the page's content only: the frame gives the list, the title on a phone and Back. Add it to `SETTINGS_PAGES` in `web/src/screens.ts`, in the order of `setup-settings.js`. Settings joins Jess's menu with its first page. The pages are in `web/src/routes/settings/` (`pages.ts` lists them); a setting changes with `useChangeSettings()` (`data.ts`), which shows the change on the undo line and gives every screen the new settings at once.
+A page is a `SettingsPage` (`web/src/shell/registry.ts`): its id (its address, `/settings/<id>`), its title, the line under it in the phone's list, and its component, which shows the page's content only: the frame gives the list, the title on a phone and Back. Add it to `SETTINGS_PAGES` in `web/src/screens.ts`, in the order of `setup-settings.js`. To ask before leaving a page with text not saved, use the router's `useBlocker`, as `AskBeforeLeaving` does in `web/src/routes/settings/how-you-write.tsx`. Settings joins Jess's menu with its first page. The pages are in `web/src/routes/settings/` (`pages.ts` lists them); a setting changes with `useChangeSettings()` (`data.ts`), which shows the change on the undo line and gives every screen the new settings at once.
 
 ## Secrets
 
