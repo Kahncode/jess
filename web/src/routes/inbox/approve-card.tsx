@@ -32,11 +32,20 @@ function useFoot(card: Card): string {
     : "Nothing happens without your yes.";
 }
 
-function Approve({ card, own, ...on }: { card: Card; own?: Own } & Answering) {
+type Approval = Extract<Card["payload"], { template: "approve" }>;
+
+/**
+ * The buttons. Under a large warning (D133) the safe one is first, nothing can be changed, and only no has a key: the
+ * inbox's keys press the button that shows them, so going fast never sends to an address that doesn't fit.
+ */
+function useAnswers({ large_warning, yes_label, no_label }: Approval, own?: Own): ButtonAnswer[] {
   const keys = useCardKeys();
-  const foot = useFoot(card);
-  const payload = card.payload;
-  if (payload.template !== "approve") return null;
+  const yes: ButtonAnswer = { id: "yes", label: yes_label, action: own?.yes ?? "confirm" };
+  const no: ButtonAnswer = { id: "no", label: no_label, action: "close", shortcut: keys.no };
+  if (large_warning) {
+    const usual = large_warning.usual_label;
+    return usual ? [{ id: "usual", label: usual, action: "confirm" }, yes, no] : [no, yes];
+  }
   const change: ButtonAnswer[] = own
     ? [
         {
@@ -48,25 +57,48 @@ function Approve({ card, own, ...on }: { card: Card; own?: Own } & Answering) {
         },
       ]
     : [];
-  const answers: ButtonAnswer[] = [
-    { id: "yes", label: payload.yes_label, action: own?.yes ?? "confirm", shortcut: keys.yes },
-    ...change,
-    { id: "no", label: payload.no_label, action: "close", shortcut: keys.no },
-  ];
+  return [{ ...yes, shortcut: keys.yes }, ...change, no];
+}
+
+function Approve({ card, ...on }: { card: Card; own?: Own } & Answering) {
+  return card.payload.template === "approve" ? (
+    <Filled card={card} payload={card.payload} {...on} />
+  ) : null;
+}
+
+function Filled({
+  card,
+  payload,
+  own,
+  ...on
+}: { card: Card; payload: Approval; own?: Own } & Answering) {
+  const foot = useFoot(card);
+  const answers = useAnswers(payload, own);
   return (
     <ApprovalCard
       title={payload.title}
-      facts={payload.facts.map((fact) => ({ name: fact.label, value: fact.value }))}
+      facts={payload.facts.map((fact) => ({
+        name: fact.label,
+        value: fact.value,
+        note: fact.note,
+      }))}
       warning={payload.warning ? <Markdown text={payload.warning} /> : undefined}
+      largeWarning={payload.large_warning ?? undefined}
       tick={payload.tick ?? undefined}
       answers={answers}
       foot={foot}
       armed={on.armed}
       onAnswer={(id, ticked) => {
-        const yes = id === "yes";
+        const usual = id === "usual";
+        const yes = usual || id === "yes";
         on.onAnswer(
-          { template: "approve", approved: yes, ...(yes && ticked && { dont_ask_again: true }) },
-          yes ? payload.yes_label : payload.no_label,
+          {
+            template: "approve",
+            approved: yes,
+            ...(yes && ticked && { dont_ask_again: true }),
+            ...(usual && { to_usual: true }),
+          },
+          answers.find((answer) => answer.id === id)?.label ?? id,
         );
       }}
       onDone={on.onDone}
