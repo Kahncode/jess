@@ -62,11 +62,16 @@ class Standing:
 
 def among(follow: MailFollow) -> ColumnElement[bool]:
     """The emails an answer may be among: the thread's, and those of whoever a task waits on, in any thread."""
+    address = follow.address if follow.wait_id is not None else None
+    return answers_among(follow.connection_id, follow.thread_id, address)
+
+
+def answers_among(connection_id: UUID, thread_id: str | None, address: str | None) -> ColumnElement[bool]:
     parts: list[ColumnElement[bool]] = []
-    if follow.thread_id is not None:
-        parts.append(in_thread(follow.connection_id, follow.thread_id))
-    if follow.address is not None and follow.wait_id is not None:
-        parts.append(func.lower(EmailRow.sender) == follow.address)
+    if thread_id is not None:
+        parts.append(in_thread(connection_id, thread_id))
+    if address is not None:
+        parts.append(func.lower(EmailRow.sender) == address)
     return or_(*parts)
 
 

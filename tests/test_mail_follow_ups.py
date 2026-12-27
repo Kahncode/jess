@@ -7,13 +7,14 @@ from uuid import UUID
 
 import pytest
 
-from jess.commands.mail_follow_ups import keeping
+from jess.commands.mail_follow_ups import chasing, keeping
 from jess.db.database import Database
+from jess.providers.problems import UnreachableError
 from jess.settings import JessSettings
 from tests.conftest import write_headers
 from tests.mail_follow_desk import AWAY, FOLLOW_UP, Following, asks
 from tests.mail_replies_desk import ADA, WANTS_AN_ANSWER, Replies, replies_desk, writes
-from tests.mail_sorting_desk import read
+from tests.mail_sorting_desk import read, to_do
 
 
 @pytest.fixture
@@ -88,6 +89,25 @@ async def test_an_answer_closes_the_card_and_takes_the_draft_away(desk: Followin
     assert desk.mail.box.drafts == {}
 
 
+async def test_a_mailbox_that_fails_after_the_draft_is_written_only_delays_the_card(
+    desk: Following, replies: Replies, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await desk.ask()
+    with monkeypatch.context() as cut:
+
+        async def unreachable(*_: object) -> None:
+            raise UnreachableError
+
+        cut.setattr(chasing, "offer", unreachable)
+        await desk.wake(FOLLOW_UP, days=8)
+    assert await desk.cards() == []
+    await desk.poll()
+    await replies.later()
+    assert desk.mail.box.drafts == {}
+    await desk.wake(FOLLOW_UP, days=9)
+    assert (len(await desk.cards()), len(desk.mail.box.drafts)) == (1, 1)
+
+
 async def test_an_out_of_office_answer_moves_the_wait_to_their_return(desk: Following) -> None:
     thread = await desk.ask()
     back = datetime.now(UTC).date() + timedelta(days=20)
@@ -131,6 +151,17 @@ async def test_the_label_follows_whatever_the_email_says_and_taking_it_off_stops
     assert (await desk.lines(), await desk.cards()) == ([], [])
 
 
+async def test_taking_the_label_off_closes_the_card_of_an_old_email(desk: Following) -> None:
+    # Too old to be asked what it waits for
+    thread = desk.send(at=datetime.now(UTC) - timedelta(days=5))
+    await desk.poll()
+    await desk.label(thread, "Jess: follow")
+    await desk.wake(FOLLOW_UP, days=8)
+    assert len(await desk.cards()) == 1
+    await desk.label(thread, "Jess: follow", on=False)
+    assert await desk.cards() == []
+
+
 async def test_a_managed_thread_writes_every_reply_and_sends_only_to_those_you_allowed(
     desk: Following, replies: Replies
 ) -> None:
@@ -155,11 +186,15 @@ async def test_a_paused_space_holds_it(desk: Following) -> None:
     assert len(await desk.cards()) == 1
 
 
-async def _waits(desk: Following) -> str:
-    item = await desk.item("Order the floor")
-    body = {"who": "Ada", "what": "The plan", "chase_on": (datetime.now(UTC).date() + timedelta(days=3)).isoformat()}
+async def _wait(desk: Following, item: str, *, who: str = "Ada", what: str = "The plan", days: int = 3) -> None:
+    body = {"who": who, "what": what, "chase_on": (datetime.now(UTC).date() + timedelta(days=days)).isoformat()}
     path = f"/api/items/{item}/wait"
     assert (await desk.mail.jess.api.post(path, json=body, headers=write_headers())).is_success
+
+
+async def _waits(desk: Following) -> str:
+    item = await desk.item("Order the floor")
+    await _wait(desk, item)
     return item
 
 
@@ -190,6 +225,45 @@ async def test_a_dropped_task_or_one_jess_is_paused_on_is_not_chased(desk: Follo
         assert (await desk.mail.jess.api.patch(path, json=body, headers=write_headers())).is_success
     await desk.wake(days=4)
     assert await desk.cards() == []
+
+
+async def _tasks(desk: Following, replies: Replies, *titles: str) -> list[str]:
+    """Tasks found in one email of Ada's, which you accepted."""
+    await replies.effects.allow(None, action="add.mail.task")
+    await desk.mail.receive("The floor", at=datetime.now(UTC) - timedelta(hours=1))
+    await desk.mail.wake(read(to_do(*titles)))
+    query = "SELECT id FROM items WHERE title = :title"
+    return [str((await desk.mail.run(query, title=each)).scalar_one()) for each in titles]
+
+
+async def test_nobody_else_in_the_thread_is_asked_for_someone_jess_does_not_know(
+    desk: Following, replies: Replies
+) -> None:
+    (item,) = await _tasks(desk, replies, "Fix the tap")
+    await _wait(desk, item, who="Bob the plumber")
+    await desk.wake(days=4)
+    assert (await desk.lines(), await desk.cards()) == ([], [])
+    await desk.mail.receive("The tap", at=datetime.now(UTC))
+    assert await desk.status(item) == "waiting"
+
+
+async def test_two_tasks_that_wait_on_one_thread_are_asked_for_at_once_and_end_with_one_answer(
+    desk: Following, replies: Replies
+) -> None:
+    floor, tap = await _tasks(desk, replies, "Order the floor", "Fix the tap")
+    await _wait(desk, tap, who=ADA, what="The tap's size", days=4)
+    await _wait(desk, floor, who=ADA, what="The plan", days=3)
+    await desk.wake(days=2)
+    assert await desk.cards() == []
+    # On the first day of the two
+    (line,) = await desk.lines()
+    assert line["item_id"] == floor
+    await desk.wake(FOLLOW_UP, days=3.9)
+    assert len(await desk.cards()) == 1
+    desk.answer(next(iter(desk.mail.box.messages.values()))["threadId"], at=datetime.now(UTC) + timedelta(seconds=1))
+    await desk.poll()
+    assert [await desk.status(each) for each in (floor, tap)] == ["not_started", "not_started"]
+    assert (await desk.cards(), await desk.lines()) == ([], [])
 
 
 async def _task(desk: Following, replies: Replies, *, answers: bool = True) -> tuple[str, str]:

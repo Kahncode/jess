@@ -39,14 +39,12 @@ class MailFollow(Base):
     # Yours on the thread, and since when
     label: Mapped[str | None] = mapped_column(Text)
     labelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # Of `waiting_on`: a plain reference, as an undo may take it away
+    # Of `waiting_on`: a plain reference, as an undo may take it away. Of several on one thread, the next to chase
     wait_id: Mapped[UUID | None] = mapped_column(Uuid)
     # The wait that was chased, by when it began: it isn't again, unless you said to wait
     settled_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # You said to wait: not before then
     snoozed_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # When a follow-up last left
-    chased_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # The run that writes the follow-up, and the draft it wrote, until what becomes of it is known
     run_id: Mapped[UUID | None] = mapped_column(Uuid, index=True)
     draft_id: Mapped[UUID | None] = mapped_column(Uuid)

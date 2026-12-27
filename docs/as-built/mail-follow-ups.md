@@ -8,7 +8,7 @@ Nothing you wait for is forgotten, and nothing is chased too early (features §3
 
 - **An email of yours that asks for something** (`asking.py`, job `mail.asks_run`): the last one of a thread, sent in the last 3 days. One typed answer of a model, from a tainted run with no tools, says whether something has to come back. One that seems to give orders asks for nothing. A follow-up that Jess sent is followed with no model.
 - **"Jess: follow"** on a thread follows it, whatever it says. **"Jess: manage"** does too, and [every reply](#a-managed-thread) is written. The labels are read with the mailbox, whenever something changed in it. Taking one off stops it.
-- **A task that waits on someone** (`waits.py`), when code finds where to ask again: an address in "who", or a person you know by that name with an address you confirmed, and the thread the task came from if they are in it. Otherwise nothing is asked again. A new email leaves from the account of the task's space, or the only one there is.
+- **A task that waits on someone** (`waits.py`), when code finds where to ask again: an address in "who", or a person you know by that name with an address you confirmed, and the thread the task came from if they wrote in it. Otherwise nothing is asked again. Several tasks may wait on one thread: it is asked again as one, on the first of their days, for all whose day came, and an answer there ends every one of those waits. A new email leaves from the account of the task's space, or the only one there is.
 
 Each shows as one line in Automations (`views.py`, kind `follow_up`, with `follow_id`), and nowhere else, until it is time.
 
@@ -25,7 +25,7 @@ Each shows as one line in Automations (`views.py`, kind `follow_up`, with `follo
 
 `routine.py`, the routine `mail.follow_up`, every 15 minutes, skipped when there is nothing to do. `chasing.py`, job `mail.chase_run`, one run for each.
 
-- **The mailbox itself is read** just before writing, and again just before the card. An answer Jess hadn't found yet leaves no card and no draft. One that comes later closes the card, and takes the draft away unless you edited it.
+- **The mailbox itself is read** just before writing, and again just before the card. An answer Jess hadn't found yet leaves no card and no draft. One that comes later closes the card, and takes the draft away unless you edited it. A run cut short before its card, as when the mailbox can't be read, leaves no draft either, and it is tried again.
 - **One card,** always, whatever your rules say (`Declared.asks`), with no "Don't ask again": send, change, or "Wait a week". Where the account only has drafts, it opens in Gmail.
 - **Once each time:** a thread is asked again only after another email of yours, or once the week you said is over. A card that ended without an answer isn't raised again.
 - **Never beside a draft of Jess's** that waits for you in the same thread.

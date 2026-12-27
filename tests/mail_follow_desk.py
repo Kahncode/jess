@@ -76,6 +76,9 @@ class Following:
         """You put Jess's label on every email of the thread, or take it off."""
         label = next(key for key, each in self.mail.box.labels.items() if each == name)
         for each in [e for e in self.mail.box.messages.values() if e["threadId"] == thread]:
+            if not on and label not in each["labelIds"]:
+                # A draft of Jess's, written since
+                continue
             self.mail.box.move(each["id"], **{"add" if on else "take": label})
         await self.poll()
 

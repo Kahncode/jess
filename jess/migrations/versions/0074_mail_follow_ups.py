@@ -80,7 +80,6 @@ def upgrade() -> None:
         sa.Column("wait_id", sa.Uuid(), nullable=True),
         _moment("settled_for"),
         _moment("snoozed_until"),
-        _moment("chased_at"),
         sa.Column("run_id", sa.Uuid(), nullable=True),
         sa.Column("draft_id", sa.Uuid(), nullable=True),
         created_at_column(),

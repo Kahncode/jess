@@ -19,7 +19,8 @@ from jess.commands.mail.drafts import delete_draft
 from jess.commands.mail.opening import open_mail
 from jess.commands.mail.threads import in_thread
 from jess.commands.mail_follow_ups.following import follow_of, set_follow
-from jess.commands.mail_follow_ups.standing import Standing, Stands, standing
+from jess.commands.mail_follow_ups.standing import Stands, standing
+from jess.commands.mail_follow_ups.waits import waits_to_ask
 from jess.commands.mail_replies.kept import open_in
 from jess.commands.mail_replies.leaving import let_go
 from jess.commands.mail_replies.offering import offer
@@ -29,6 +30,7 @@ from jess.commands.mail_replies.writing import write_email
 from jess.commands.runs.agents import agent_job, queue_run
 from jess.commands.runs.leases import HeldRun, NewRun, RunKind
 from jess.commands.runs.registry import Outcome, RunResult
+from jess.db.item_models import WaitingOn
 from jess.db.mail_follow_models import MailFollow
 from jess.db.mail_models import EmailRow
 from jess.providers.mail import DraftChangedError, Headers
@@ -84,7 +86,7 @@ async def write_follow_up(held: HeldRun) -> Outcome:
     except CommandError as error:
         # Such as a thread that seems to give orders: trying again wouldn't change it
         async with held.work().transaction() as session:
-            await set_follow(session, chase.follow.id, settled_for=await database_now(session))
+            await set_follow(session, chase.follow.id, settled_for=await database_now(session), draft_id=None)
         return Outcome(result=RunResult.FAILED, output=f"No follow-up was written. {error}")
     return Outcome(result=RunResult.DELIVER, output=f"Wrote a follow-up: {acted.state}")
 
@@ -94,7 +96,8 @@ async def _chase(held: HeldRun, *, asked: bool = False) -> _Chase | None:
     async with held.record.transaction() as session:
         if (follow := await follow_of(session, held.id)) is None:
             return None
-        stands = await standing(session, follow, await zone_or_utc(session))
+        zone = await zone_or_utc(session)
+        stands = await standing(session, follow, zone)
         wanted = {Stands.WAITING, Stands.SETTLED} if asked else {Stands.WAITING}
         if stands.stands not in wanted or stands.since is None:
             return None
@@ -105,11 +108,14 @@ async def _chase(held: HeldRun, *, asked: bool = False) -> _Chase | None:
             email = (await session.execute(query)).scalar_one_or_none()
         if email is None and follow.address is None:
             return None
-        return _Chase(follow, stands.since, email, _say(stands, email))
+        waits = []
+        if stands.wait is not None and stands.due is not None:
+            waits = await waits_to_ask(session, follow, max(stands.due, await database_now(session)), zone)
+        return _Chase(follow, stands.since, email, _say(waits, email))
 
 
-def _say(stands: Standing, email: EmailRow | None) -> str:
-    what = f"The user still waits for this: {stands.wait.what}. " if stands.wait is not None else ""
+def _say(waits: list[WaitingOn], email: EmailRow | None) -> str:
+    what = f"The user still waits for this: {'; '.join(each.what for each in waits)}. " if waits else ""
     if email is None:
         return f"{what}Ask for it, shortly and kindly."
     return (
@@ -132,7 +138,7 @@ async def _is_answered(held: HeldRun, chase: _Chase) -> bool:
 
 
 async def _note(held: HeldRun, chase: _Chase, effect: SendEmail) -> None:
-    """Before it is asked: cut short, there is no card rather than two."""
+    """Before it is asked: cut short, the draft without a card is taken away, and it is tried again (`keeping`)."""
     async with held.work().transaction() as session:
         values = {"draft_id": effect.draft_id, "settled_for": await database_now(session)}
         if chase.email is None:
