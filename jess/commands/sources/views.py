@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import NotFoundError
 from jess.db.connection_models import Connection
-from jess.db.source_models import SourceReview, SourceRow, SourceSegment
+from jess.db.source_models import SourceLink, SourceReview, SourceRow, SourceSegment
 from jess.providers.registry import thread_page
 from shared.sign_in_contract import Provider
 
@@ -88,6 +88,9 @@ class SourceText(SourceView):
     # None: nobody asked, or its text isn't read yet
     going_through: GoingThroughView | None
 
+    # A thread's page in its mailbox. None for a file, and once its account is removed
+    link: str | None
+    # Of a thread, whose text stays in the mailbox, the excerpts kept
     passages: list[PassageView]
     # The position to ask from for the rest; None: there is no more
     next_position: int | None
@@ -121,6 +124,21 @@ class SourcePassage(BaseModel):
     untrusted: bool = True
 
 
+class PassageOf(BaseModel):
+    """Where something was said, for what a source gone through led to."""
+
+    source_id: UUID
+    segment_id: UUID
+    name: str
+    # Where in it: "Page 3"
+    label: str
+    excerpt: str
+    # To the passage of a file, or the thread in its mailbox
+    link: str
+    # What going through it said it is, such as `you_promised`; None: a passage about several things
+    topic: str | None
+
+
 class SourceNotFoundError(NotFoundError):
     def __init__(self) -> None:
         super().__init__("No such file: it may have been deleted")
@@ -131,6 +149,19 @@ Position = Annotated[int, Field(ge=0)]
 
 def view(row: SourceRow) -> SourceView:
     return SourceView.model_validate(row, from_attributes=True)
+
+
+def passage_of(source: SourceRow, segment: SourceSegment, excerpt: str, link: str | None) -> PassageOf:
+    """`link`: to the thread in its mailbox."""
+    return PassageOf(
+        source_id=source.id,
+        segment_id=segment.id,
+        name=source.name,
+        label=segment.label,
+        excerpt=excerpt,
+        link=link or link_to(source.id, segment.position),
+        topic=segment.classification,
+    )
 
 
 def link_to(source_id: UUID, position: int | None = None) -> str:
@@ -218,7 +249,23 @@ async def read_source(session: AsyncSession, source_id: UUID, position: int = 0)
     query = select(SourceReview).where(SourceReview.source_id == source_id).execution_options(populate_existing=True)
     review = (await session.execute(query)).scalar_one_or_none()
     through = None if review is None else GoingThroughView.model_validate(review)
-    return SourceText(**view(row).model_dump(), going_through=through, passages=shown, next_position=following)
+    link = (await thread_links(session, [source_id])).get(source_id)
+    return SourceText(
+        **view(row).model_dump(), going_through=through, link=link, passages=shown, next_position=following
+    )
+
+
+async def said_of_item(session: AsyncSession, item_id: UUID) -> list[PassageOf]:
+    """The passages an item came from, or was changed by, the oldest first."""
+    query = (
+        select(SourceRow, SourceSegment, SourceLink.excerpt)
+        .join(SourceSegment, SourceSegment.source_id == SourceRow.id)
+        .join(SourceLink, SourceLink.segment_id == SourceSegment.id)
+        .where(SourceLink.item_id == item_id)
+    )
+    rows = (await session.execute(query.order_by(SourceLink.id))).all()
+    links = await thread_links(session, {source.id for source, _, _ in rows})
+    return [passage_of(source, segment, excerpt, links.get(source.id)) for source, segment, excerpt in rows]
 
 
 async def used_files(session: AsyncSession) -> set[str]:

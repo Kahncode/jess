@@ -19,26 +19,15 @@ from jess.commands.items.common import OriginKind, Preset
 from jess.commands.items.lists import ItemSummary, listed, summaries
 from jess.commands.layer import Actor, CommandError
 from jess.commands.secrets.client import SecretsClient
-from jess.commands.sources.views import SourcePassage, as_passage, thread_links
+from jess.commands.sources.views import PassageOf, passage_of, thread_links
 from jess.db.capture_models import Capture
 from jess.db.models import ChangeSet, Decision, Item, PlannedBlock
 from jess.db.source_models import SourceRow, SourceSegment
 
 # The tables whose new rows something later may follow from
 _OF = ("items", "decisions")
-
-
-class PassageOf(BaseModel):
-    """Where a thing was said, for one a source gone through led to."""
-
-    source_id: UUID
-    segment_id: UUID
-    name: str
-    # Where in it: "Page 3"
-    label: str
-    excerpt: str
-    # To the passage of a file, or the thread in its mailbox
-    link: str
+# A source, a passage of it, and its thread's page in the mailbox
+type _Said = tuple[SourceRow, SourceSegment, str | None]
 
 
 class ThingView(BaseModel):
@@ -103,22 +92,19 @@ async def read_review(session: AsyncSession, capture_id: UUID) -> ReviewView:
     )
 
 
-async def _passages(session: AsyncSession, readings: Collection[Reading]) -> dict[UUID, SourcePassage]:
+async def _passages(session: AsyncSession, readings: Collection[Reading]) -> dict[UUID, _Said]:
     ids = {each.source.segment_id for each in readings if each.source is not None}
-    query = select(SourceRow.name, SourceSegment).join(SourceRow, SourceRow.id == SourceSegment.source_id)
+    query = select(SourceRow, SourceSegment).join(SourceSegment, SourceSegment.source_id == SourceRow.id)
     rows = (await session.execute(query.where(SourceSegment.id.in_(ids)))).all() if ids else []
-    links = await thread_links(session, {row.SourceSegment.source_id for row in rows})
-    return {
-        row.SourceSegment.id: as_passage(row.name, row.SourceSegment, links.get(row.SourceSegment.source_id))
-        for row in rows
-    }
+    links = await thread_links(session, {source.id for source, _ in rows})
+    return {segment.id: (source, segment, links.get(source.id)) for source, segment in rows}
 
 
-def _passage(reading: Reading, passages: Mapping[UUID, SourcePassage]) -> PassageOf | None:
+def _passage(reading: Reading, passages: Mapping[UUID, _Said]) -> PassageOf | None:
     if reading.source is None or (there := passages.get(reading.source.segment_id)) is None:
         return None
-    where = {"name": there.name, "label": there.label, "link": there.link}
-    return PassageOf(source_id=there.source_id, segment_id=there.passage_id, excerpt=reading.said, **where)
+    source, segment, link = there
+    return passage_of(source, segment, reading.said, link)
 
 
 async def _projects(session: AsyncSession, readings: Collection[Reading]) -> dict[UUID | None, UUID | None]:

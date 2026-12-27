@@ -15,6 +15,7 @@ from jess.commands.decisions.day_email import MailDayBeside
 from jess.commands.decisions.message import AskedIn, MessageBeside, MessageShown
 from jess.commands.decisions.recipient import RecipientBeside
 from jess.commands.decisions.templates import Fact
+from jess.commands.decisions.thread import ThreadBeside
 from jess.commands.scheduling.kinds import Parameters
 from jess.commands.scheduling.scope import ScopeView
 from jess.providers.problems import Problem
@@ -163,6 +164,8 @@ class CaptureBeside(_Beside):
     outside: bool
     # What was said, of the thing asked about, or of each one proposed
     said: list[str]
+    # The name of the file or the thread gone through that said it, someone else's words; None: no source did
+    source: str | None = None
 
 
 class LabelFor(_Beside):
@@ -275,6 +278,7 @@ type Beside = Annotated[
     | NoFitBeside
     | MovesBeside
     | CaptureBeside
+    | ThreadBeside
     | LabelBeside
     | AllowBeside
     | RuleBeside

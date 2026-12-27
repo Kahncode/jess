@@ -11,6 +11,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from typing import Annotated, Literal, Self
+from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter, model_validator
 
@@ -180,6 +181,8 @@ class ApproveAnswer(_Data):
 class ConfirmAnswer(_Data):
     template: Literal[Template.CONFIRM] = Template.CONFIRM
     confirmed: bool
+    # With a yes, on a card that lists several things (`captures.proposals`): those it leaves out
+    left_out: Annotated[tuple[UUID, ...], Field(max_length=100)] = ()
 
 
 class FillInAnswer(_Data):

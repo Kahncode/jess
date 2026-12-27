@@ -127,6 +127,44 @@ async def test_undo_takes_back_all_that_keep_did(desk: SortingMail) -> None:
     assert not page.exists() or "Closed on Fridays" not in page.read_text("utf-8")
 
 
+async def test_what_you_skip_is_not_added_and_one_undo_takes_back_the_rest(desk: SortingMail) -> None:
+    await projects(desk)
+    before = await tasks(desk)
+    await label(desk, await desk.receive("Notes", "The lamps must be ordered soon.\nPlease paint the door too."))
+    await go(
+        desk, Found("lamps must be ordered", "Order the lamps", project="Kitchen"), Found("paint the door", "Paint")
+    )
+    (card,) = await desk.cards(CARD)
+    assert (card["payload"]["title"], card["beside"]["source"]) == ('Keep these 2 from "Notes"?', "Notes")
+    skipped = (await review(desk))["things"][1]["id"]
+    answer = {"template": "confirm", "confirmed": True, "left_out": [skipped]}
+    done = await desk.jess.write(f"/api/decisions/{card['id']}/answer", {"version": card["version"], "answer": answer})
+    assert done.status_code == 200, done.text
+    assert [each["outcome"] for each in (await review(desk))["things"]] == ["added", "skipped"]
+    assert await tasks(desk) == [*before, ("Order the lamps", None)]
+    assert await desk.cards(CARD) == []
+
+    undone = await desk.jess.write(f"/api/activity/{done.json()['change_set_id']}/undo")
+    assert undone.is_success, undone.text
+    assert await tasks(desk) == before
+    assert [each["outcome"] for each in (await review(desk))["things"]] == ["proposed", "proposed"]
+    assert len(await desk.cards(CARD)) == 1
+
+
+async def test_a_task_leads_back_to_the_email_it_came_from(desk: SortingMail) -> None:
+    email = await desk.receive("The move", "The van must be booked.", thread="move")
+    await label(desk, email)
+    await go(desk, Found("van must be booked", "Book the van"))
+    (card,) = await desk.cards(CARD)
+    await desk.answer(card, confirmed=True)
+    item_id = (await desk.run("SELECT id FROM items")).scalar_one()
+    (said,) = (await desk.jess.api.get(f"/api/items/{item_id}/sources")).json()
+    assert (said["name"], said["excerpt"], said["topic"]) == ("The move", "van must be booked", "your_task")
+    source = (await desk.jess.api.get(f"/api/sources/{said['source_id']}")).json()
+    assert source["link"] == said["link"]
+    assert source["link"].startswith("https://mail.google.com/")
+
+
 async def test_an_excerpt_that_isnt_in_the_text_never_reaches_the_card(desk: SortingMail) -> None:
     await label(desk, await desk.receive("The move", "The van is booked for Friday."))
     await go(
@@ -243,7 +281,8 @@ async def test_a_thread_about_several_things_is_offered_and_a_no_holds_until_it_
     await desk.wake(read(several))
     (card,) = await desk.cards("sources.offer")
     assert '"This week"' in card["payload"]["title"]
-    await desk.answer(card, confirmed=False)
+    assert (card["beside"]["people"], card["beside"]["emails"]) == (["Ada Example"], 1)
+    await desk.answer(card, option="leave")
     await desk.wake()
     assert await desk.cards("sources.offer") == []
     assert (await desk.run("SELECT count(*) FROM source_reviews")).scalar_one() == 0
@@ -251,7 +290,7 @@ async def test_a_thread_about_several_things_is_offered_and_a_no_holds_until_it_
     await desk.receive("Re: This week", "And the van must be booked.", thread="week")
     await desk.wake(read(several))
     (card,) = await desk.cards("sources.offer")
-    await desk.answer(card, confirmed=True)
+    await desk.answer(card, option="go")
     await desk.run("UPDATE procrastinate_jobs SET scheduled_at = now() WHERE status = 'todo'")
     await go(desk, Found("van must be booked", "Book the van"))
     assert len(await desk.cards(CARD)) == 1

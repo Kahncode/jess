@@ -32,11 +32,14 @@ from jess.commands.decisions.templates import (
 from jess.commands.decisions.views import DecisionState, DecisionView, database_now
 from jess.commands.layer import Command, CommandError, Done, NotFoundError
 from jess.commands.planning.arriving import look_again
+from jess.commands.wording import name_in_title
 from jess.db.capture_models import Capture, CaptureThing
 from jess.db.models import Decision, Item
+from jess.db.source_models import SourceRow, SourceSegment
 
 QUESTION, PROPOSALS = "captures.question", "captures.proposals"
 _WHERE: dict[str, str] = {Source.MAIL: "this email", Source.FILE: "this file"}
+_SHARED = "what you shared"
 _THING, _CAPTURE = "capture_thing:", "capture:"
 # A question is wanted within two days, and before the day its task is due
 _WITHIN = timedelta(days=2)
@@ -131,6 +134,18 @@ async def _decide_by(session: AsyncSession, reading: Reading) -> datetime:
     return max(now, min(due, now + _WITHIN))
 
 
+async def _source_name(session: AsyncSession, things: Collection[CaptureThing]) -> str | None:
+    """Of the source gone through they were said in: someone else's words. None for a capture of its own words."""
+    said = [each.source.segment_id for each in map(_reading_of, things) if each.source is not None]
+    query = select(SourceRow.name).join(SourceSegment, SourceSegment.source_id == SourceRow.id)
+    name = (await session.execute(query.where(SourceSegment.id.in_(said)).limit(1))).scalar_one_or_none()
+    return name_in_title(name) if name else None
+
+
+def _reading_of(thing: CaptureThing) -> Reading:
+    return Reading.model_validate(thing.reading)
+
+
 async def ask_to_add(session: AsyncSession, capture: Capture) -> None:
     """The one card for what is proposed and not answered yet; none once nothing is."""
     proposed = await things_of(session, capture.id, Outcome.PROPOSED)
@@ -138,9 +153,10 @@ async def ask_to_add(session: AsyncSession, capture: Capture) -> None:
     if not count:
         await _close(session, Decision.matter_key == f"{_CAPTURE}{capture.id}")
         return
-    where = "this picture" if capture.media_type else _WHERE.get(capture.source, "what you shared")
-    title = f"Add what I found in {where}?" if count == 1 else f"Add the {count} things I found in {where}?"
-    payload = ConfirmPayload(title=title, yes_label="Add it" if count == 1 else "Add them all", no_label="Leave out")
+    source = await _source_name(session, proposed)
+    where = f'"{source}"' if source else "this picture" if capture.media_type else _WHERE.get(capture.source, _SHARED)
+    title = f"Keep this one from {where}?" if count == 1 else f"Keep these {count} from {where}?"
+    payload = ConfirmPayload(title=title, yes_label="Keep it" if count == 1 else "Keep them all", no_label="Skip all")
     decide_by = await database_now(session) + _WITHIN
     card = RaiseDecision(
         kind=PROPOSALS,
@@ -208,8 +224,9 @@ class _AboutACapture(DecisionKind):
         if not things:
             return None
         capture = await get_capture(session, things[0].capture_id)
-        said = [Reading.model_validate(each.reading).said for each in things]
-        return CaptureBeside(capture_id=capture.id, outside=capture.outside, said=said)
+        said = [_reading_of(each).said for each in things]
+        source = await _source_name(session, things)
+        return CaptureBeside(capture_id=capture.id, outside=capture.outside, said=said, source=source)
 
 
 def _thing_of(matter_key: str) -> tuple[UUID, int]:
@@ -240,8 +257,9 @@ class CaptureProposals(_AboutACapture):
         from jess.commands.captures.proposing import AcceptThings, SkipThings  # noqa: PLC0415 - they ask questions
 
         capture_id = UUID(card.matter_key.removeprefix(_CAPTURE))
-        said_yes = isinstance(answer, ConfirmAnswer) and answer.confirmed
-        return AcceptThings(capture_id=capture_id) if said_yes else SkipThings(capture_id=capture_id)
+        if isinstance(answer, ConfirmAnswer) and answer.confirmed:
+            return AcceptThings(capture_id=capture_id, skipped_ids=answer.left_out)
+        return SkipThings(capture_id=capture_id)
 
 
 register_kind(CaptureQuestion())
