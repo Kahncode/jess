@@ -147,6 +147,11 @@ class ItemView(ItemFields):
     body_revision_id: UUID | None
 
 
+class ItemRef(BaseModel):
+    id: UUID
+    title: str
+
+
 class ItemNotFoundError(NotFoundError):
     def __init__(self) -> None:
         super().__init__("No such item")

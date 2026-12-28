@@ -31,6 +31,16 @@
 .btn:active, .opt:active { transform: scale(0.96); }
 .check:active { transform: scale(0.8); }
 
+/* Listen: its buttons, then why it could not */
+.listen { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.listen > [role="status"]:empty { display: none; }
+.listen-failed { flex: 1 0 100%; display: flex; gap: 8px; margin: 0; }
+/* At a line's end, its parts are the line's own, and why it could not is under them all, never widening it */
+.line > :has(> .listen) { flex-wrap: wrap; }
+.line .listen { display: contents; }
+.line .listen-failed { order: 1; flex: none; width: 0; min-width: 100%; }
+.listen-failed .icon { margin-top: 2px; color: var(--status-soon); }
+
 /* Fields */
 .field { position: relative; height: var(--control); border: 1px solid var(--line); background: var(--paper-sunken); border-radius: var(--radius); padding: 0 12px; display: flex; align-items: center; gap: 8px; color: var(--ink-muted); min-width: 0; }
 .field input { font: inherit; color: var(--ink); background: none; border: 0; outline: 0; flex: 1; min-width: 0; padding: 0; height: 100%; }

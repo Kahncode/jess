@@ -1,6 +1,6 @@
 // What the app reports of the device it runs on, at the start and each time it comes back into view: its language and
 // time zone (tech §1.16, §3.10), as after a flight, and what names it in Settings, Devices (tech §1.9). Each is sent
-// only when it differs from what the server knows.
+// only when it differs from what the server knows. Its notifications are kept working then too.
 
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
@@ -8,6 +8,7 @@ import { useEffect } from "react";
 import { api, type Schemas } from "@/api/client";
 import { withKey } from "@/lib/api";
 import { deviceTimeZone } from "@/lib/format";
+import { keepHere } from "@/lib/push-device";
 import { thisDevice } from "@/shell/this-device";
 
 /** Run `report` now, and each time the app comes back into view. */
@@ -64,5 +65,17 @@ export function useDeviceNameReport() {
         void reportName(queryClient).catch(() => undefined);
       }),
     [queryClient],
+  );
+}
+
+/** Notifications this device takes keep coming to it, when what its browser gave Jess changed. */
+export function useKeepHere() {
+  useEffect(
+    () =>
+      onEachOpening(() => {
+        // Out of reach: tried again next time
+        void keepHere().catch(() => undefined);
+      }),
+    [],
   );
 }

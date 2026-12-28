@@ -50,3 +50,8 @@ async def test_a_run_cannot_change_its_routines_model_schedule_or_tools(work: Wo
 
 async def test_a_run_cannot_write_how_to_work_with_you(work: Work) -> None:
     await refused(work, *[name for name in COMMANDS if name.startswith("agreement.")])
+
+
+async def test_a_run_cannot_send_a_notification_or_change_what_may_interrupt_you(work: Work) -> None:
+    """Nor can code but the gate's: an import contract (pyproject.toml). A sixth kind: test_notifications.py."""
+    await refused(work, "settings.change", *[name for name in COMMANDS if name.startswith(("notifications.", "push."))])

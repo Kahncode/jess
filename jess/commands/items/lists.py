@@ -1,8 +1,8 @@
 """
-Lists of items: filtered, sorted and paged, each with its labels, its progress and its current occurrence.
+Lists of items: filtered, sorted and paged, each with its labels, its progress, its next step and its current occurrence.
 
-A page takes a fixed number of queries, however many items it holds: labels, progress and the occurrence of each
-repeating item are read for the whole page.
+A page takes a fixed number of queries, however many items it holds: labels, progress, next steps and the occurrence of
+each repeating item are read for the whole page.
 """
 
 from collections import defaultdict
@@ -20,6 +20,7 @@ from sqlalchemy.orm import InstrumentedAttribute, aliased
 
 from jess.commands.items.common import OPEN_STATUSES, ItemFields, Owner, Priority, Status, subtree
 from jess.commands.items.labels import LabelView
+from jess.commands.items.next_step import NextStep, next_steps
 from jess.commands.series.views import OccurrenceView, current_occurrences
 from jess.db.models import Item, ItemLabel, ItemLink, Label, WaitingOn
 
@@ -57,6 +58,8 @@ class ItemSummary(ItemFields):
     labels: list[LabelView]
     # None when nothing is under it
     progress: Progress | None
+    # None when it is done, or nothing is under it
+    next_step: NextStep | None
     # The open wait, while the item waits
     wait: OpenWait | None
     # A repeating item's oldest open occurrence: the one ticking it finishes
@@ -142,16 +145,17 @@ async def list_items(
 
 
 async def summaries(session: AsyncSession, rows: Sequence[tuple[Item, WaitingOn | None]]) -> list[ItemSummary]:
-    """The items with their labels, progress and current occurrence; each comes with its open wait, if any."""
+    """The items with their labels, progress, next step and current occurrence; each comes with its open wait, if any."""
     ids = [item.id for item, _ in rows]
     labels, progress = await labels_of(session, ids), await progress_of(session, ids)
-    occurrences = await current_occurrences(session, ids)
+    steps, occurrences = await next_steps(session, list(progress)), await current_occurrences(session, ids)
     return [
         ItemSummary.model_validate(
             ItemFields.model_validate(item, from_attributes=True).model_dump()
             | {
                 "labels": labels.get(item.id, []),
                 "progress": progress.get(item.id),
+                "next_step": steps.get(item.id),
                 "wait": None if wait is None else OpenWait.model_validate(wait, from_attributes=True),
                 "occurrence": occurrences.get(item.id),
             }

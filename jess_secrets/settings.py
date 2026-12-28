@@ -5,7 +5,6 @@ From the YAML file `CONFIG_YAML_PATH` names, as for Jess (shared.core.config): j
 the image. None has a default that could open the vault to anyone.
 """
 
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Self
 
@@ -13,14 +12,6 @@ from pydantic import Field, HttpUrl, model_validator
 
 from shared.core.app_environment import AppEnvironment
 from shared.core.config import Section, Settings
-
-
-@dataclass(frozen=True)
-class RelyingParty:
-    """Jess's address, which passkeys are bound to: its host, and the whole of it."""
-
-    id: str
-    origin: str
 
 
 class VaultSettings(Section):
@@ -52,14 +43,12 @@ class EgressSettings(Section):
 
 
 class WebSettings(Section):
-    # Jess's address, JESS_ADDRESS in config/.env, as for `jess` (jess/settings.py). None: nothing can be confirmed with
-    # a passkey, which is bound to it
+    # Jess's address, JESS_ADDRESS in config/.env, as for `jess` (jess/settings.py). Google sends the browser
+    # back to it. None: no sign-in starts
     address: HttpUrl | None = None
 
-    def relying_party(self) -> RelyingParty | None:
-        if self.address is None or self.address.host is None:
-            return None
-        return RelyingParty(id=self.address.host, origin=str(self.address).rstrip("/"))
+    def origin(self) -> str | None:
+        return None if self.address is None else str(self.address).rstrip("/")
 
 
 class GoogleSettings(Section):
@@ -78,11 +67,19 @@ class OpenRouterSettings(Section):
     address: HttpUrl
 
 
+class PushSettings(Section):
+    """Another push service than the browsers' own: the end-to-end tests' fake one."""
+
+    # What answers for the push services' hosts, as `secrets` reaches it
+    address: HttpUrl
+
+
 class SecretsSettings(Settings):
     web: WebSettings = WebSettings()
-    # None, always outside the end-to-end tests' stack: Google itself, OpenRouter itself
+    # None, always outside the end-to-end tests' stack: Google itself, OpenRouter itself, the browsers' push services
     google: GoogleSettings | None = None
     openrouter: OpenRouterSettings | None = None
+    push: PushSettings | None = None
     vault: VaultSettings
     service: ServiceSettings
     # None: no run gets a way out of the sandbox
@@ -90,10 +87,10 @@ class SecretsSettings(Settings):
 
     @model_validator(mode="after")
     def _only_the_tests_have_fakes(self) -> Self:
-        """Whoever answers for them gets the sign-ins and the model key: `secrets` doesn't start with one elsewhere."""
+        """Whoever answers for them gets the sign-ins, the model key or where your devices are: `secrets` doesn't start with one elsewhere."""
         if self.app_environment is AppEnvironment.TEST:
             return self
-        for name in ("google", "openrouter"):
+        for name in ("google", "openrouter", "push"):
             if getattr(self, name) is not None:
                 msg = f"{name} is for the end-to-end tests' stack only: remove it"
                 raise ValueError(msg)

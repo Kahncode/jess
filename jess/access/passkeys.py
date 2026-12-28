@@ -41,6 +41,7 @@ from webauthn.helpers.structs import (
 from jess.db.access_tables import Passkey, PasskeyChallenge
 from jess.db.user import require_user, set_user
 from jess.settings import WebSettings
+from shared.approval_contract import Action, Change
 
 CEREMONY_TIMEOUT = timedelta(minutes=5)
 # One user per instance: the user handle names the instance's user, so a device keeps one passkey for this Jess, and
@@ -58,6 +59,9 @@ class Purpose(StrEnum):
     # A passkey created with a setup code, or added while signed in
     SETUP = "setup"
     ADD = "add"
+    # A passkey you have confirms adding another, or going back to a time
+    CONFIRM_ADD = "confirm_add"
+    GOING_BACK = "going_back"
 
 
 @dataclass(frozen=True)
@@ -80,21 +84,33 @@ class Ceremony:
     options: dict[str, Any]
 
 
-async def _new_challenge(session: AsyncSession, purpose: Purpose) -> tuple[UUID, bytes]:
+@dataclass(frozen=True)
+class Challenge:
+    value: bytes
+    # What it asks to confirm, for `GOING_BACK` alone
+    change: Change | None
+
+
+async def _new_challenge(session: AsyncSession, purpose: Purpose, change: Change | None = None) -> tuple[UUID, bytes]:
     challenge_id, challenge = uuid.uuid7(), secrets.token_bytes(32)
     now = datetime.now(UTC)
     await session.execute(delete(PasskeyChallenge).where(PasskeyChallenge.expires_at <= now))
     await session.execute(
         insert(PasskeyChallenge).values(
-            id=challenge_id, purpose=purpose.value, challenge=challenge, expires_at=now + CEREMONY_TIMEOUT
+            id=challenge_id,
+            purpose=purpose.value,
+            challenge=challenge,
+            expires_at=now + CEREMONY_TIMEOUT,
+            go_back_at=change.at if change else None,
+            undoes=change.undoes if change else None,
         )
     )
     return challenge_id, challenge
 
 
-async def take_challenge(session: AsyncSession, challenge_id: UUID, purpose: Purpose) -> bytes | None:
+async def take_challenge(session: AsyncSession, challenge_id: UUID, purpose: Purpose) -> Challenge | None:
     """The challenge, removed so it can't be used again; None if it is unknown, used, expired or for another purpose."""
-    return (
+    row = (
         await session.execute(
             delete(PasskeyChallenge)
             .where(
@@ -102,9 +118,16 @@ async def take_challenge(session: AsyncSession, challenge_id: UUID, purpose: Pur
                 PasskeyChallenge.purpose == purpose.value,
                 PasskeyChallenge.expires_at > datetime.now(UTC),
             )
-            .returning(PasskeyChallenge.challenge)
+            .returning(PasskeyChallenge.challenge, PasskeyChallenge.go_back_at, PasskeyChallenge.undoes)
         )
-    ).scalar_one_or_none()
+    ).one_or_none()
+    if row is None:
+        return None
+    change = None
+    if purpose is Purpose.GOING_BACK:
+        action = Action.GO_BACK if row.undoes is None else Action.UNDO
+        change = Change(action=action, at=row.go_back_at, undoes=row.undoes)
+    return Challenge(row.challenge, change)
 
 
 async def creation_options(session: AsyncSession, rp: RelyingParty, purpose: Purpose) -> Ceremony:
@@ -127,9 +150,20 @@ async def creation_options(session: AsyncSession, rp: RelyingParty, purpose: Pur
     return Ceremony(challenge_id, json.loads(options_to_json(options)))
 
 
-async def request_options(session: AsyncSession, rp: RelyingParty, *, other_device: bool = False) -> Ceremony:
-    """Options to sign in with any of Jess's passkeys. `other_device`: the browser offers a phone's, by a QR code."""
-    challenge_id, challenge = await _new_challenge(session, Purpose.SIGN_IN)
+async def request_options(
+    session: AsyncSession,
+    rp: RelyingParty,
+    purpose: Purpose = Purpose.SIGN_IN,
+    *,
+    change: Change | None = None,
+    other_device: bool = False,
+) -> Ceremony:
+    """
+    Options to sign in, or to confirm something, with any of Jess's passkeys.
+
+    `change`: what `GOING_BACK` asks to confirm. `other_device`: the browser offers a phone's, by a QR code.
+    """
+    challenge_id, challenge = await _new_challenge(session, purpose, change)
     options = generate_authentication_options(
         rp_id=rp.id,
         challenge=challenge,
@@ -203,11 +237,9 @@ async def sign_in(session: AsyncSession, rp: RelyingParty, challenge: bytes, cre
     """
     Check a passkey's answer, and return the passkey's id, or None if it is refused.
 
-    When it holds, the transaction acts for the passkey's user, and the passkey counts as used.
+    The transaction then acts for the passkey's user.
     """
-    try:
-        credential_id = base64url_to_bytes(str(credential["rawId"]))
-    except _REFUSED_ANSWER:
+    if (credential_id := _credential_id(credential)) is None:
         return None
     user_id = (
         await session.execute(text("SELECT jess_passkey_user(:credential_id)"), {"credential_id": credential_id})
@@ -215,7 +247,17 @@ async def sign_in(session: AsyncSession, rp: RelyingParty, challenge: bytes, cre
     if user_id is None:
         return None
     await set_user(session, user_id)
-    passkey = (await session.scalars(select(Passkey).where(Passkey.credential_id == credential_id))).one()
+    return await check_answer(session, rp, challenge, credential)
+
+
+async def check_answer(
+    session: AsyncSession, rp: RelyingParty, challenge: bytes, credential: dict[str, Any]
+) -> UUID | None:
+    """The id of the user's passkey that gave this answer, which then counts as used; None if it is refused."""
+    credential_id = _credential_id(credential)
+    passkey = (await session.scalars(select(Passkey).where(Passkey.credential_id == credential_id))).one_or_none()
+    if passkey is None:
+        return None
     try:
         verified = verify_authentication_response(
             credential=credential,
@@ -236,6 +278,13 @@ async def sign_in(session: AsyncSession, rp: RelyingParty, challenge: bytes, cre
         )
     )
     return passkey.id
+
+
+def _credential_id(credential: dict[str, Any]) -> bytes | None:
+    try:
+        return base64url_to_bytes(str(credential["rawId"]))
+    except _REFUSED_ANSWER:
+        return None
 
 
 def _descriptor(passkey: Passkey) -> PublicKeyCredentialDescriptor:

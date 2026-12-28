@@ -1,5 +1,7 @@
 """A fake host for the doctor: plain data, set up as a safe server until a test changes it."""
 
+import io
+import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -15,6 +17,7 @@ from jess_host.doctor.facts import (
     PublishedPort,
     SendProbe,
 )
+from jess_host.doctor.run import doctor
 
 ROOT = Path("/srv/jess é")
 UID, GID = 1001, 1002
@@ -49,6 +52,7 @@ class FakeHost:
     mail: dict[str, bool] = field(default_factory=lambda: {"an email without your yes": True})
     parser: Confined = field(default_factory=lambda: Confined((), ("LC_CTYPE",)))
     ways_out: dict[str, bool] = field(default_factory=lambda: {"a stopped run is refused": True})
+    pushes: dict[str, bool] = field(default_factory=lambda: {"a redirect isn't followed": True})
     probes: list[SendProbe] = field(
         default_factory=lambda: [SendProbe("Google, work account", chosen=False, can_send="no")]
     )
@@ -98,6 +102,10 @@ class FakeHost:
     def egress_rules(self, container: str) -> dict[str, bool]:
         assert container == "jess-secrets-1"
         return self.ways_out
+
+    def push_rules(self, container: str) -> dict[str, bool]:
+        assert container == "jess-secrets-1"
+        return self.pushes
 
     def send_probes(self, container: str) -> list[SendProbe]:
         assert container == "jess-api-1"
@@ -181,3 +189,9 @@ def safe_host() -> FakeHost:
         },
         routes=list(ROUTES),
     )
+
+
+def run(host: FakeHost) -> tuple[int, dict[str, dict[str, str]]]:
+    out = io.StringIO()
+    code = doctor(root=ROOT, project="jess", host=host, as_json=True, out=out)
+    return code, {result["id"]: result for result in json.loads(out.getvalue())["results"]}

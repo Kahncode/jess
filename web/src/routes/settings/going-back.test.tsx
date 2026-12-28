@@ -28,7 +28,7 @@ const CREDENTIAL = {
 };
 
 /** Jess with a week of backups. `state.goingBack`: what the server says it did. */
-function fakeJess(more: Partial<GoingBack> = {}, refuse?: { status: number; error: string }) {
+function fakeJess(more: Partial<GoingBack> = {}) {
   const state = {
     goingBack: { earliest: ago(7 * 24).toISOString(), last: null, undo: null, ...more },
     asked: [] as unknown[],
@@ -41,7 +41,6 @@ function fakeJess(more: Partial<GoingBack> = {}, refuse?: { status: number; erro
     "GET /api/backups": () => Response.json(backups({ going_back: state.goingBack })),
     "GET /api/recovery-kit": () => Response.json(null),
     "POST /api/backups/going-back": (_, sent) => {
-      if (refuse) return Response.json({ error: refuse.error }, { status: refuse.status });
       state.asked.push(sent.body);
       const options = { challenge: "AQID", rpId: "jess.test", allowCredentials: [] };
       return Response.json({ change_set_id: null, value: { id: ASKED, options } });
@@ -160,17 +159,11 @@ it.each([
   expect(when).toBeInTheDocument();
 });
 
-it("changes nothing without a passkey, and says how to get one that can confirm", async () => {
+it("changes nothing without a passkey, and says so", async () => {
   device(null);
   const jess = fakeJess();
-  const { unmount } = renderAt(`/settings/backups?open=go-back&at=${ago(3).toISOString()}`);
+  renderAt(`/settings/backups?open=go-back&at=${ago(3).toISOString()}`);
   await confirm();
   expect(await screen.findByText(/No passkey answered/)).toBeVisible();
   expect(jess.answered).toEqual([]);
-  unmount();
-
-  fakeJess({}, { status: 409, error: "no_confirming_passkey" });
-  renderAt(`/settings/backups?open=go-back&at=${ago(3).toISOString()}`);
-  await confirm();
-  expect(await screen.findByText(/sudo jess setup-code/)).toBeVisible();
 });

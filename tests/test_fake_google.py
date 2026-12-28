@@ -19,7 +19,7 @@ from pydantic import HttpUrl, SecretStr, ValidationError
 
 from jess_secrets.api import create_app as create_secrets
 from jess_secrets.crypto import new_key
-from jess_secrets.settings import GoogleSettings, RelyingParty, SecretsSettings
+from jess_secrets.settings import GoogleSettings, SecretsSettings
 from jess_secrets.vault import Vault
 from shared.sign_in_contract import MailChoice, Provider, connection_name
 from tests.fake_google import CALENDAR_LIST, CLIENT, FakeGoogle
@@ -237,9 +237,12 @@ def fake_address() -> Iterator[str]:
 
 async def test_secrets_signs_in_and_reads_at_the_fake_google(fake_address: str, tmp_path: Path) -> None:
     google = GoogleSettings(address=HttpUrl(fake_address), sign_in=HttpUrl(f"{fake_address}/o/oauth2/v2/auth"))
-    rp = RelyingParty(id="jess.test", origin="https://jess.test")
     app = create_secrets(
-        Vault.open(tmp_path / "vault é.db", new_key()), SecretStr(TOKEN), tmp_path, rp=rp, google=google
+        Vault.open(tmp_path / "vault é.db", new_key()),
+        SecretStr(TOKEN),
+        tmp_path,
+        origin="https://jess.test",
+        google=google,
     )
     user, connection = str(uuid.uuid7()), connection_name(Provider.GOOGLE, uuid.uuid7())
     account = {"user": user, "connection": connection, "label": "Google, personal account"}

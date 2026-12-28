@@ -1,6 +1,6 @@
 # Sandbox
 
-Where Jess runs programs, in a container that holds nothing of yours, each run cut off from the others and from the server (M11b). The target: [tech §1.6, §1.8](../spec/technical/01-backbone.md), [D26, D169 and D175](../spec/decisions.md); what was tried first: [sandbox-spikes.md](../research/sandbox-spikes.md). Nothing in the app runs a program yet: the self-check does. Not yet: a run's use of [the way out to a network](egress.md), workspaces and the agents' tools.
+Where Jess runs programs, in a container that holds nothing of yours, each run cut off from the others and from the server (M11b). The target: [tech §1.6, §1.8](../spec/technical/01-backbone.md), [D26, D169 and D185](../spec/decisions.md); what was tried first: [sandbox-spikes.md](../research/sandbox-spikes.md). Nothing in the app runs a program yet: the self-check does. Not yet: a run's use of [the way out to a network](egress.md), workspaces and the agents' tools.
 
 | Where | What |
 | --- | --- |
@@ -40,7 +40,7 @@ The container's own limits (2 GB, 2 processors, 1,024 processes) hold all runs t
 
 The service counts the memory that processes map, all that `/proc` tells of another's. The calls made to hold memory without mapping it are refused to every run: `memfd_create`, `memfd_secret`, and System V's shared memory, messages and semaphores. A program that needs a file in memory has `/dev/shm`. Two things are in no process's figures, and the container's 2 GB is their only limit: what waits in sockets and pipes, and shared memory with no file that a program has written and then let go of. Files in `/work`, `/tmp` and `/dev/shm` are in memory too, and count toward the 2 GB under their own limit in the table.
 
-So a run that sets out to can fill the container, and the kernel may then end another run in its place. That is accepted (D175): it reaches no data and not the server. A cgroup for each run is the way to close it.
+So a run that sets out to can fill the container, and the kernel may then end another run in its place. That is accepted (D185): it reaches no data and not the server. A cgroup for each run is the way to close it.
 
 ## Places
 

@@ -16,7 +16,7 @@ def parse_routes(text: str) -> list[ApiRoute]:
 
 
 def parse_rules(text: str, of: str) -> dict[str, bool]:
-    """What `secrets write-rules`, `mail-rules`, `egress-rules` and `sandbox-probe` print: whether each rule holds. No rule at all is no answer."""
+    """What `secrets write-rules`, `mail-rules`, `egress-rules`, `push-rules` and `sandbox-probe` print: whether each rule holds. No rule at all is no answer."""
     try:
         rules = {str(name): holds is True for name, holds in json.loads(text.strip().splitlines()[-1]).items()}
     except IndexError, ValueError, AttributeError:

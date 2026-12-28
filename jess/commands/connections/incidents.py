@@ -17,13 +17,14 @@ from jess.commands.decisions.effects import close
 from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ChoosePayload, Option, Template
-from jess.commands.decisions.views import DecisionState, DecisionView
+from jess.commands.decisions.views import DecisionState, DecisionView, database_now
 from jess.commands.layer import Actor, Command, Done, execute
 from jess.commands.runs.cards import when
 from jess.commands.secrets.accounts import account_beside
 from jess.commands.secrets.expiring import MATTER as EXPIRING
 from jess.db.connection_models import Connection
 from jess.db.models import Decision
+from jess.db.notification_models import NotificationKind
 from jess.db.secret_models import SecretRow
 from shared.sign_in_contract import Provider, connection_name
 
@@ -38,9 +39,13 @@ class ConnectionEnded(DecisionKind):
     template = Template.CHOOSE
     standing = True
     by_time = True
+    notifies = NotificationKind.FAILURE
 
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:  # noqa: ARG002
         return None
+
+    def depends_on(self, matter_key: str) -> str | None:
+        return f"connection:{matter_key.removeprefix(f'{ENDED}:')}"
 
     async def beside(self, session: AsyncSession, card: DecisionView) -> Beside | None:
         return await account_beside(session, UUID(card.matter_key.removeprefix(f"{ENDED}:")))
@@ -66,7 +71,9 @@ class CloseConnectionCards(Command[int]):
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
         matter = f"{ENDED}:{UUID(int=1)}"
-        await execute(session, _card(matter, "", "I can't read your work calendars", _LINE), actor=Actor.JESS)
+        card = _card(matter, "", "I can't read your work calendars", _LINE)
+        dated = card.model_copy(update={"decide_by": await database_now(session)})
+        await execute(session, dated, actor=Actor.JESS)
         return cls(matters=(matter,), why="It works again")
 
 

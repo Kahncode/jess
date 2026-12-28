@@ -56,6 +56,8 @@ Action = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_.-]{0,63}$")]
 Key = Annotated[str, StringConstraints(min_length=1, max_length=32)]
 BackupLimit = Annotated[int, Field(ge=1, le=1_000_000)]
 PlanningWeeks = Annotated[int, Field(ge=1, le=4)]
+SlowBurnNumber = Annotated[int, Field(ge=1, le=7)]
+NotifyLimit = Annotated[int, Field(ge=1, le=100)]
 DEFAULT_BACKUP_LIMIT_GB = 5
 
 LABELS = {
@@ -70,6 +72,14 @@ LABELS = {
     "keys_shown": "keys on buttons",
     "backup_limit_gb": "limit for your backups' size",
     "planning_weeks": "weeks planned at once",
+    "slow_burn_a_week": "things you never get to, a week",
+    "slow_burn_under_way": "things you never get to, under way at once",
+    "notify_decisions": "notifications of decisions that can't wait",
+    "notify_failures": "notifications of failures",
+    "notify_asked": "notifications you asked for",
+    "notify_check_ins": "notifications of your check-ins",
+    "notify_sessions": "notifications of our sessions",
+    "notify_limit": "most notifications a day",
 }
 
 
@@ -92,6 +102,16 @@ class SettingsView(BaseModel):
     backup_limit_gb: int = DEFAULT_BACKUP_LIMIT_GB
     # How many weeks a replan places blocks in, this one included (tech §3.5)
     planning_weeks: int = 1
+    # Of what you never get to (tech §3.13): how many are brought up a week, and under way at once at most
+    slow_burn_a_week: int = 1
+    slow_burn_under_way: int = 2
+    # Which of the five kinds may notify you, and at most how many a day; None: no limit (tech §3.12)
+    notify_decisions: bool = True
+    notify_failures: bool = True
+    notify_asked: bool = True
+    notify_check_ins: bool = True
+    notify_sessions: bool = True
+    notify_limit: int | None = None
 
 
 async def read_settings(session: AsyncSession) -> SettingsView:
@@ -118,6 +138,14 @@ class ChangeSettings(Command[SettingsView]):
     keys_shown: bool = True
     backup_limit_gb: BackupLimit = DEFAULT_BACKUP_LIMIT_GB
     planning_weeks: PlanningWeeks = 1
+    slow_burn_a_week: SlowBurnNumber = 1
+    slow_burn_under_way: SlowBurnNumber = 2
+    notify_decisions: bool = True
+    notify_failures: bool = True
+    notify_asked: bool = True
+    notify_check_ins: bool = True
+    notify_sessions: bool = True
+    notify_limit: NotifyLimit | None = None
 
     @field_validator("shortcuts")
     @classmethod
@@ -157,6 +185,10 @@ class ChangeSettings(Command[SettingsView]):
             keys_shown=False,
             backup_limit_gb=20,
             planning_weeks=2,
+            slow_burn_a_week=2,
+            slow_burn_under_way=3,
+            notify_failures=False,
+            notify_limit=5,
             # inbox.open goes, items.new takes its key, items.done is new
             shortcuts={"items.new": "i", "items.done": "d"},
         )

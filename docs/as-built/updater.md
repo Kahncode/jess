@@ -16,7 +16,7 @@ Every run, `--check` included, first finishes or returns from an interrupted [go
 
 1. **Repair the folders.** Each folder of the installer's layout gets back its owner, group and mode, and the [sandbox's AppArmor profile](#folders-and-secrets) is loaded if it isn't; each repair is recorded (tech §1.14). While a new release is in place but not yet confirmed (`switching`, `finishing`), it is that release's layout, applied as in step 8.
 2. **Recover.** If the state file names an update under way, the interrupted run is finished or rolled back (below), and this run ends there; only an update stopped before its snapshot was complete goes on to the next steps.
-3. **Self-check.** `jess doctor --security --json` of the current host tools. Its failures are recorded, and kept as the baseline: after the update, only a failure not among them counts. A self-check that can't run stops the update.
+3. **Self-check.** `jess doctor --security --json` of the current host tools. Its failures are recorded, and kept as the baseline: after the update, only a failure not among them counts. Jess is told at once what fails, with the messages, or that nothing does: `POST /admin/self-check/results`, at each run, while Jess isn't paused yet. If Jess can't take it, the journal says so and the update goes on: the next run tells it again. Jess keeps [one card](#the-self-checks-card) for it. A self-check that can't run stops the update, and nothing is told.
 4. **Find a newer release.** By the timer and `--check`, the update mode first, from the admin API; when it can't be read, nothing is installed and the failure is recorded. The tags of the image's repository (from `JESS_IMAGE`), read from the registry's API, anonymously. Only the highest stable version (`X.Y.Z`, never a pre-release) above the running one is a candidate; if it failed here before, or, by the timer, you skipped it, nothing is installed until a newer one appears.
 5. **Before anything changes:** free disk space (2 GB for Docker; the database's size plus 2 GB for the snapshot), the image pulled and its signature verified (D41), and its release notes read from it (`/app/release-notes.md`, as plain text). In ask mode, only now is it offered and its answer read ([Asking first](#asking-first)). Then its Compose file is copied out to `updates/releases/<version>/`, [the brain's and the sandbox's images](#the-brains-and-the-sandboxs-images) it names are verified and pulled, and its host tools installed in `/opt/jess/<version>/`. A failure here stops the update; Jess was never paused.
 6. **Pause.** `POST /admin/drain`, then `GET /admin/drain-status` every 5 seconds until no job runs. After 10 minutes, `POST /admin/interrupt`, and 2 more minutes for the jobs to end. Then `POST /admin/read-only`.
@@ -27,6 +27,15 @@ Every run, `--check` included, first finishes or returns from an interrupted [go
 11. **If the rollback fails too,** the stack is taken down and stays down, the snapshot is kept, and the state records the recovery steps. Every later run does nothing but say so, until a person runs `jess update --rollback`, which tries the rollback again.
 
 The data repository isn't in the snapshot; no snapshot holds the vault's master key. PostgreSQL's major upgrades are never automatic.
+
+## The self-check's card
+
+What fails in the self-check is one card in the Inbox, under Today, however many runs find it (`jess/commands/updates/self_check.py`, tech §1.18). It names the first five failures and the command that shows them all.
+
+- It is raised, or takes new words, only when the checks that fail aren't the same as before, with one failure in Activity each time.
+- "Leave it until it changes", or a dismissal, keeps it closed while the same checks fail. "I fixed it" closes it too, but the next run that still finds a failure asks again.
+- It is a [notification](notifications.md) of a failure, once for the same checks: others that fail are another.
+- A run whose self-check passes closes it. A failure after that is a new card, even of the same checks, and even if you had closed the last one.
 
 ## Folders and secrets
 
@@ -73,11 +82,11 @@ After a reboot the service runs while Docker restarts the containers, so before 
 
 ## Going back to a time
 
-`jess go-back` carries out what you [confirmed with your passkey](backend.md#going-back-to-a-time) (tech §2.8, D76). The code is in [host/jess_host/go_back/](../../host/jess_host/go_back/).
+`jess go-back` carries out what you [confirmed with your passkey](backend.md#going-back-to-a-time) (tech §2.8, D175). The code is in [host/jess_host/go_back/](../../host/jess_host/go_back/).
 
 - **When it runs:** `jess-go-back.path`, a systemd path unit, waits for `vault/go-back.json`, which only `secrets` can write, and starts `jess-go-back.service`. The file is read as root without following a link, must be under 15 minutes old, and is deleted whatever comes of it; an id is used once. It takes the updater's lock, and waits up to 15 minutes for an update under way.
 - **In order:**
-  1. *Preparing.* The database of that moment is restored into `updates/going-back/<id>/`, by the one-shot `postgres-restore` ([restore.sh](../../deploy/postgres/restore.sh)), from the last full backup before it, while Jess runs. For a moment before the oldest one here, `secrets-fetch` first brings the backups from the bucket, with the [files you added](sources.md) that `backups/sources/` no longer has. Then Jess is drained and made read-only as for an update, the passkeys, sessions and secret inventory are copied out ([kept.py](../../host/jess_host/go_back/kept.py)), and the data repository commits what it holds. A failure so far changes nothing.
+  1. *Preparing.* The database of that moment is restored into `updates/going-back/<id>/`, by the one-shot `postgres-restore` ([restore.sh](../../deploy/postgres/restore.sh)), from the last full backup before it, while Jess runs. For a moment before the oldest one here, `secrets-fetch` first brings the backups from the bucket, with the [files you added](sources.md) that `backups/sources/` no longer has. Then Jess is drained and made read-only as for an update, the passkeys, sessions, [devices that take notifications](notifications.md#a-device) and secret inventory are copied out ([kept.py](../../host/jess_host/go_back/kept.py)), and the data repository commits what it holds. A failure so far changes nothing.
   2. *Swapping.* The stack stops, the two databases change places, the data repository goes back, PostgreSQL starts alone, the migrations run, the copy is loaded in place of the old rows, then the stack starts and must be healthy. The worker puts back in `sources/`, from `backups/sources/`, each file the database names and that is missing: the host tools never write there.
   3. *Finishing.* The pause is lifted and the database left moves to `updates/left/<id>/`, for 7 days. A full backup follows.
 - **Undo** is the same without a restore: the database left takes its place again, with its data repository commit, and the other one is deleted. Only the newest can be undone.

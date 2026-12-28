@@ -2,7 +2,7 @@
 The memory a run holds, all its processes together, as the container's `/proc` tells.
 
 What no process maps isn't there. The seccomp profile refuses the calls made to hold such memory. What remains, in sockets,
-in pipes and in shared memory let go of, is held by the container's limit alone (D175, docs/as-built/sandbox.md).
+in pipes and in shared memory let go of, is held by the container's limit alone (D185, docs/as-built/sandbox.md).
 """
 
 from collections.abc import Iterator

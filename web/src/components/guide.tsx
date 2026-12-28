@@ -113,8 +113,11 @@ export interface SetupGuideProps<F extends string> {
   values?: Partial<Record<F, string>>;
   /** Shown in place of a field whose value is saved already. */
   saved?: Partial<Record<F, ReactNode>>;
-  /** Told of what is typed in a field, never in a secret one: a link may depend on it. */
-  onTyped?: (field: F, value: string) => void;
+  /**
+   * Told of what is typed in a field, never in a secret one: a link may depend on it, or another field, which `fillIn`
+   * (lib/fill-in.ts) fills.
+   */
+  onTyped?: (field: F, value: string, form: HTMLFormElement) => void;
   /** The step you went to, from 1: a field or a link of it. */
   onStep?: ((step: number) => void) | undefined;
   /** Shown after a step, by its number: what to choose before the next one. */
@@ -174,7 +177,7 @@ export function SetupGuide<F extends string>({
       onInput={(event) => {
         const input = event.target;
         if (!(input instanceof HTMLInputElement) || input.type === "password") return;
-        onTyped?.(input.name as F, input.value);
+        onTyped?.(input.name as F, input.value, event.currentTarget);
       }}
     >
       {guide.steps.map((step, i) => (

@@ -34,6 +34,7 @@ from jess.db.database import Database
 from jess.db.user import create_user, require_user
 from jess.settings import JessSettings
 from shared.core.event_loop import new_event_loop
+from tests.costs_once import plain_tracebacks, vaults_not_waiting_for_the_disk
 from tests.databases import MigratedDatabases, ScratchDatabase, create, drop, libpq, scratch
 
 ROOT = Path(__file__).parents[1]
@@ -99,6 +100,7 @@ def code_left_out_of_collections() -> None:
     """What importing the code and collecting the tests made stays for the whole run: never look through it again."""
     gc.collect()
     gc.freeze()
+    gc.set_threshold(20_000, 20)
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -117,6 +119,15 @@ def sql_compiled_once() -> Iterator[None]:
 
     with pytest.MonkeyPatch.context() as patched:
         patched.setattr("jess.db.database.create_async_engine", create)
+        yield
+
+
+@pytest.fixture(scope="session", autouse=True)
+def costs_once() -> Iterator[None]:
+    """What every test would pay for again, and none is about (`tests.costs_once`)."""
+    with pytest.MonkeyPatch.context() as patched:
+        vaults_not_waiting_for_the_disk(patched)
+        plain_tracebacks()
         yield
 
 

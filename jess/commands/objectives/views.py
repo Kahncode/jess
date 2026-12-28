@@ -18,9 +18,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from jess.commands.calendars.days import starts, zone_or_utc
-from jess.commands.items.common import OPEN_STATUSES, Status
+from jess.commands.items.common import OPEN_STATUSES, ItemRef, Status
 from jess.commands.items.lists import ItemSummary, listed, summaries
-from jess.commands.items.read import ItemRef
 from jess.commands.objectives.weeks import WEEK, earlier_week, in_formats, same_week
 from jess.commands.series.engine import OccurrenceStatus
 from jess.db.models import Item, PlannedBlock, WaitingOn, WeekObjective

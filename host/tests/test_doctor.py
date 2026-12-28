@@ -1,20 +1,12 @@
 """`jess doctor --security` on a fake host: plain data, so the checks run without Docker and without the system."""
 
-import io
 import json
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from fake_doctor_host import ADDRESS, GID, KEY_FILE, MASTER_KEY, ROOT, SECRET, UID, VAULT, FakeHost, safe_host
+from fake_doctor_host import ADDRESS, GID, KEY_FILE, MASTER_KEY, ROOT, SECRET, UID, VAULT, FakeHost, run, safe_host
 from jess_host.doctor.facts import ApiRoute, Confined, Container, Listener, PathInfo, PublishedPort, SendProbe
-from jess_host.doctor.run import doctor
-
-
-def run(host: FakeHost) -> tuple[int, dict[str, dict[str, str]]]:
-    out = io.StringIO()
-    code = doctor(root=ROOT, project="jess", host=host, as_json=True, out=out)
-    return code, {result["id"]: result for result in json.loads(out.getvalue())["results"]}
 
 
 def statuses(results: dict[str, dict[str, str]]) -> dict[str, str]:
@@ -181,6 +173,7 @@ CREDENTIALS = {
     "1//0" + "3dEf" * 10: "google-credentials",
     "AIza" + "Sy4_-" * 7: "google-credentials",
     "sk-or" + "-v1-" + "0f1e" * 16: "model-credentials",
+    "jess-push" + "-" + "a1_" * 14 + "b": "push-credentials",
 }
 
 
@@ -205,15 +198,6 @@ def test_a_credential_outside_the_vault_fails_and_is_not_repeated(credential: st
         assert credential not in json.dumps(results)
 
 
-def test_a_broken_rule_for_writing_to_the_calendars_fails_and_is_named() -> None:
-    host = safe_host()
-    host.rules["inviting a guest"] = False
-    code, results = run(host)
-    found = results["calendar-writes"]
-    assert (code, found["status"], "inviting a guest" in found["message"]) == (1, "failure", True)
-    assert "emailing guests" not in found["message"]
-
-
 @pytest.mark.parametrize(
     ("chosen", "can_send", "status"),
     [
@@ -236,15 +220,6 @@ def test_a_sign_in_that_could_send_without_your_choice_fails_and_is_named(
     assert ("Google, personal account" in found["message"]) == (status != "pass")
 
 
-def test_a_rule_for_mail_that_doesnt_hold_fails() -> None:
-    host = safe_host()
-    host.mail |= {"an email deleted": False}
-    code, results = run(host)
-    found = results["mail-writes"]
-    assert (code, found["status"], "an email deleted" in found["message"]) == (1, "failure", True)
-    assert "without your yes" not in found["message"]
-
-
 @pytest.mark.parametrize("found", [Confined(("a TCP socket",), ()), Confined((), ("LC_CTYPE", "DB_PASSWORD"))])
 def test_a_process_that_reads_files_and_can_get_out_fails(found: Confined) -> None:
     host = safe_host()
@@ -260,6 +235,7 @@ def test_a_process_that_reads_files_and_can_get_out_fails(found: Confined) -> No
         {"GOOGLE__ADDRESS": "http://elsewhere.example"},
         {"google": '{"address": "http://elsewhere.example"}'},
         {"OPENROUTER__ADDRESS": "http://elsewhere.example"},
+        {"PUSH__ADDRESS": "http://elsewhere.example"},
         {"APP_ENVIRONMENT": "test"},
         {"CONFIG_YAML_PATH": "/srv/jess/data/config.yaml"},
     ],
@@ -287,6 +263,8 @@ def test_what_cant_be_read_fails_and_the_other_checks_still_run() -> None:
         "environment-secrets": "failure",
         "google-credentials": "failure",
         "model-credentials": "failure",
+        "push-credentials": "failure",
+        "push-key": "failure",
         "brain": "failure",
         "sandbox": "failure",
         "egress": "failure",

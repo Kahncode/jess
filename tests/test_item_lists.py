@@ -100,7 +100,7 @@ async def test_a_waiting_item_comes_with_its_open_wait(api: AsyncClient, ids: Id
     assert {entry["title"]: entry["wait"] for entry in listed} == {"Outline": wait, "Handouts": None, "Print": None}
 
 
-async def test_a_list_of_2000_items_takes_four_queries(database: Database, user_id: UUID) -> None:
+async def test_a_list_of_2000_items_takes_seven_queries(database: Database, user_id: UUID) -> None:
     async with database.transaction(user_id=user_id) as session:
         project = await big_project(session, await space(session, "Work"), size=2000)
         await run(session, LabelItem(item_id=project, name="Big"))
@@ -116,4 +116,8 @@ async def test_a_list_of_2000_items_takes_four_queries(database: Database, user_
     assert (len(page.items), page.next_offset) == (2000, 2000)
     assert page.items[0].labels[0].name == "Big"
     assert page.items[0].progress is not None
-    assert len(statements) == 4
+    step = page.items[0].next_step
+    assert step is not None
+    assert step.step is not None
+    assert step.step.title == "Part 1 task 1"
+    assert len(statements) == 7

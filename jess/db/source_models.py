@@ -139,6 +139,7 @@ class SourceReview(Base):
         CheckConstraint("state IN ('waiting', 'failed', 'done')", name="state"),
         CheckConstraint("(state = 'failed') = (failure IS NOT NULL) AND (failure IS NULL) = (why IS NULL)", name="why"),
         CheckConstraint("tries >= 0", name="tries"),
+        CheckConstraint("num_nulls(thread_emails, thread_first_at, thread_last_at) IN (0, 3)", name="thread_read"),
     )
 
     source_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("sources.id", ondelete="CASCADE"), primary_key=True)
@@ -152,6 +153,11 @@ class SourceReview(Base):
     next_try_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # The emails of a thread gone through already, by the provider's ids: the next time is about the others
     emails: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+    # The thread as its last run read it: how many emails, and when the first and the last came. NULL: none ended, or it
+    # is a document
+    thread_emails: Mapped[int | None] = mapped_column(Integer)
+    thread_first_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    thread_last_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # You put the label "Jess" on the thread: it is gone through again when it grows, while the label is there
     labelled: Mapped[bool] = mapped_column(Boolean, server_default="false")
     # Asked for again while it was under way, as when an email came: it goes again once that ends. True: for the label

@@ -1,0 +1,215 @@
+"""A row in every table of user data, written by the code that writes it in Jess."""
+
+import uuid
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from typing import LiteralString
+from uuid import UUID
+
+from sqlalchemy import insert, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jess.api import idempotency
+from jess.chat.sending import NewChat, create_chat
+from jess.commands import COMMANDS, Actor, execute, undo
+from jess.commands.backups.going_back import ReportedGoBack, record_going_back
+from jess.commands.backups.restore_test import ReportedRestoreTest, record_restore_test
+from jess.commands.brain.in_runs import RunAtWork
+from jess.commands.brain.provenance import note_source
+from jess.commands.brain.recorded import brain_files, in_files
+from jess.commands.calendars import journal
+from jess.commands.calendars.reading import EventsRead, period_to_copy
+from jess.commands.calendars.saving import save_events
+from jess.commands.calendars.writes import Noted, WritableCalendar
+from jess.commands.connections.commands import SaveCalendars
+from jess.commands.connections.reading import mark_read
+from jess.commands.costs.ledger import Purpose, reserve
+from jess.commands.free_times.offers import note_offer
+from jess.commands.items.create import example_item
+from jess.commands.items.log import EntryKind, write_to_log
+from jess.commands.layer import ChangeSetRow, record_failure, recording
+from jess.commands.models.listing import keep_listed
+from jess.commands.models.roles import Role
+from jess.commands.people.looking_back import queue_looking_back
+from jess.commands.planning.starting import start_replan
+from jess.commands.runs.events import add_event
+from jess.commands.runs.leases import NewRun, RunKind, open_run
+from jess.commands.scheduling.spans import Span
+from jess.commands.secrets.recording import record_secret_events
+from jess.commands.spaces import CreateSpace
+from jess.commands.tidying.looking import digests, note_looked_at
+from jess.commands.updates.results import ReportedResult, record_result
+from jess.db.connection_models import CalendarRow
+from jess.db.model_models import EmbeddingModel, SpeechModel, VoiceModel
+from jess.db.run_models import RunReached, ToolCall
+from jess.db.user import require_user
+from jess.providers.events import CalendarEvent, EventStatus, ReadEvents
+from jess.providers.writing import EventContent
+from jess.tools.loaded import Loaded, record_sources
+from shared.approval_contract import Action
+from tests.conftest import signed_in_token
+from tests.mail_rows import fill_mail
+from tests.push_desk import fill_push
+from tests.secrets_service import FakeVault, added, used
+from tests.source_rows import fill_sources
+from tests.writing_desk import fill_writing
+
+# Commands whose examples together write in every table that a command writes: running all of them takes ten times longer,
+# and `tests/test_commands.py` runs each one. For a new table, add one that writes in it
+FILLING = [
+    "agreement.save_soul",
+    "backups.delete_old",
+    "blocks.follow_google",
+    "brain.ask_which",
+    "notifications.less",
+    "calendars.keep_jess_calendar",
+    "captures.skip",
+    "captures.sort",
+    "connections.look_back",
+    "costs.set_limit",
+    "effects.ask_again",
+    "effects.decline",
+    "injection.answer",
+    "items.note_area",
+    "items.set_hours",
+    "items.split",
+    "mail.close_meeting",
+    "mail.correct",
+    "mail.record_move",
+    "models.set_role",
+    "onboarding.raise_news",
+    "own_events.record_told",
+    "people.add_address",
+    "people.ask_in_touch",
+    "people.claim_address",
+    "plan.write",
+    "rituals.keep",
+    "routines.turn_on",
+    "series.advance",
+    "settings.change",
+    "slow_burn.leave_alone",
+    "travel.change_rules",
+    "travel.follow_google",
+    "trust.set_rule",
+    "updates.offer",
+    "writing.add_part",
+]
+
+PLANNING_ROWS: list[LiteralString] = [
+    "INSERT INTO measures (id, user_id, item_id, name, method) VALUES (uuidv7(), jess_user_id(), :item, 'km', 'asked')",
+    (
+        "INSERT INTO measure_readings (id, user_id, measure_id, value, read_at)"
+        " SELECT uuidv7(), jess_user_id(), id, 6.5, now() FROM measures"
+    ),
+    (
+        "INSERT INTO seen_conflicts (id, user_id, key, until)"
+        " SELECT uuidv7(), jess_user_id(), 'a', now() FROM items WHERE id = :item"
+    ),
+    (
+        "INSERT INTO passed_times (id, user_id, item_id, block_id, day, starts_at, ends_at, event_there)"
+        " VALUES (uuidv7(), jess_user_id(), :item, uuidv7(), '2027-01-04', now(), now() + interval '1 hour', false)"
+    ),
+    "INSERT INTO blocks (id, user_id, item_id, kind, on_date) VALUES (uuidv7(), jess_user_id(), :item, 'work', '2027-01-04')",
+]
+
+
+async def fill(session: AsyncSession) -> None:
+    """A row in every table of user data, written as Jess writes them."""
+    for name in FILLING:
+        await execute(session, await COMMANDS[name].example(session), actor=Actor.YOU)
+    undone = await execute(session, CreateSpace(name="Undone"), actor=Actor.YOU)
+    assert undone.change_set_id is not None
+    await undo(session, undone.change_set_id, actor=Actor.YOU)
+    await record_failure(session, actor=Actor.JESS, summary="Couldn't read a calendar", failure="Signed out")
+    await fill_calendar(session)
+    await fill_writes(session, undone.change_set_id)
+    item = await example_item(session, "Run 10 km")
+    await write_to_log(session, item.id, EntryKind.NOTE, "6.5 km, slow but fine.", actor=Actor.YOU)
+    await fill_sources(session, item.id)
+    await fill_planning_tables(session, item.id)
+    await fill_run_tables(session, item.id)
+    await fill_writing(session)
+    await fill_push(session)
+    await start_replan(session)
+    await reserve(session, Purpose(Role.CHAT), "example/large", Decimal("0.01"), typed=False)
+    await keep_listed(
+        session, SpeechModel, [{"model": "example/ear", "name": "Ear", "second_price": Decimal("0.00001")}]
+    )
+    finder = {"model": "example/finder", "name": "Finder", "read_price": Decimal("0.00001")}
+    await keep_listed(session, EmbeddingModel, [finder])
+    sayer = {"model": "cedar/sayer", "name": "Sayer", "character_price": 1, "second_price": 0, "voices": ["anna"]}
+    await keep_listed(session, VoiceModel, [sayer])
+    await signed_in_token(session)
+    stored = idempotency.StoredResponse(200, "application/json", b"{}")
+    await idempotency.store(session, "key", b"request", stored)
+    await record_secret_events(session, FakeVault([added(user := await require_user(session)), used(user)]))
+    happened_at = datetime(2026, 12, 20, 3, 2, tzinfo=UTC)
+    await record_result(
+        session,
+        ReportedResult(
+            id=uuid.uuid7(), outcome="updated", version="0.2.0", from_version="0.1.0", happened_at=happened_at
+        ),
+    )
+    undone = ReportedGoBack(id=uuid.uuid7(), action=Action.UNDO, outcome="done", happened_at=happened_at)
+    await record_going_back(session, undone)
+    tested = ReportedRestoreTest(id=uuid.uuid7(), outcome="passed", happened_at=happened_at)
+    await record_restore_test(session, tested)
+
+
+async def fill_calendar(session: AsyncSession) -> None:
+    """An account that was read, with an event in its calendar, and the Jess calendar."""
+    account = await SaveCalendars.example(session)
+    await execute(session, account, actor=Actor.JESS)
+    await mark_read(session, account.connection_id)
+    query = select(CalendarRow).where(CalendarRow.connection_id == account.connection_id)
+    calendar = (await session.execute(query)).scalar_one()
+    now = datetime(2026, 12, 24, tzinfo=UTC)
+    event = CalendarEvent(
+        external_id="dentist", starts_at=now, ends_at=now, busy=True, status=EventStatus.CONFIRMED, etag=""
+    )
+    read = EventsRead(ReadEvents(events=(event,), token="1"), whole=period_to_copy(now))  # noqa: S106
+    await save_events(session, calendar, read, frozenset(), now)
+    noted = "INSERT INTO meeting_notes (event_id, user_id, digest, run_id, tries)"
+    await session.execute(text(f"{noted} SELECT id, user_id, repeat('0', 64), id, 1 FROM calendar_events"))  # noqa: S608 - no input
+    await fill_mail(session, account.connection_id, now)
+    await queue_looking_back(session, now)
+    await note_offer(session, [uuid.uuid7()], [Span(now, now + timedelta(hours=1))], now)
+
+
+async def fill_writes(session: AsyncSession, change_set_id: UUID) -> None:
+    """A write in a calendar, recorded with a change set."""
+    at = datetime(2026, 12, 24, 9, tzinfo=UTC)
+    content = EventContent(item_id=uuid.uuid7(), title="Outline", starts_at=at, ends_at=at)
+    calendar = WritableCalendar("1001", "jess", main=False)
+    write = Noted(uuid.uuid7(), calendar, "block", None, content, None)
+    # In a transaction of its own, which waits for no row of this one
+    await journal.note(session, [write], at)
+    await journal.close_done(session, change_set_id, {write.id: "1"}, at)
+
+
+async def fill_planning_tables(session: AsyncSession, item_id: UUID) -> None:
+    """A row in each table no command writes yet (M2 and later), written as a command would."""
+    async with recording(session, ChangeSetRow(actor=Actor.YOU, summary="Planned")):
+        for statement in PLANNING_ROWS:
+            await session.execute(text(statement), {"item": item_id})
+
+
+async def fill_run_tables(session: AsyncSession, item_id: UUID) -> None:
+    """A run with what it did, written as its executor would, in transactions of its own."""
+    run_id = await open_run(session, NewRun(RunKind.AGENT, "chat"))
+    await create_chat(session, NewChat(text="Run 10 km", item_ids=[item_id]))
+    picture = "INSERT INTO message_pictures (id, user_id, message_id, media_type, content)"
+    await session.execute(text(f"{picture} SELECT uuidv7(), user_id, id, 'image/png', ''::bytea FROM messages LIMIT 1"))  # noqa: S608 - no input
+    await add_event(session, run_id, "status", {"status": "running"})
+    call = {"user_id": await require_user(session), "run_id": run_id, "tool": "items_read", "arguments": {}}
+    await session.execute(insert(ToolCall).values(id=uuid.uuid7(), status="running", **call))
+    asked = {"at": datetime.now(UTC), "host": "example.com", "method": "GET", "result": "reached", "status": 200}
+    owned = {"user_id": call["user_id"], "run_id": run_id}
+    await session.execute(insert(RunReached).values(id=uuid.uuid7(), **owned, **asked))
+    await record_sources(session, run_id, Loaded(items={item_id}))
+    async with recording(session, ChangeSetRow(actor=Actor.JESS, summary="Remembered a fact")):
+        await note_source(
+            session, "people/Marta.md", "Prefers email", (RunAtWork(run_id, tainted=False, chat_id=None), None)
+        )
+    pages = await in_files(brain_files(session).pages)
+    await note_looked_at(session, digests(pages))

@@ -14,7 +14,6 @@ from pydantic import HttpUrl, SecretStr
 from jess.commands.secrets.client import SecretsClient
 from jess.settings import SecretsSettings
 from jess_secrets.api import Proxy, create_app
-from jess_secrets.settings import RelyingParty
 from jess_secrets.vault import Vault
 from shared.secrets_contract import Added, Happened, Kind, SecretDetails, SecretEvent, Used
 
@@ -41,8 +40,8 @@ def service(
 ) -> FastAPI:
     """`outside` answers what the broker sends; with none, sending fails. `proxy`: the sandbox's, None without one."""
     transport = httpx2.MockTransport(outside or (lambda _: httpx2.Response(500)))
-    rp = RelyingParty(id="jess.test", origin="https://jess.test")  # tests/config.yaml's address
-    return create_app(vault, SecretStr(TOKEN), backups, httpx2.AsyncClient(transport=transport), rp, proxy=proxy)
+    origin = "https://jess.test"  # tests/config.yaml's address
+    return create_app(vault, SecretStr(TOKEN), backups, httpx2.AsyncClient(transport=transport), origin, proxy=proxy)
 
 
 def client_of(app: FastAPI, folder: Path) -> SecretsClient:

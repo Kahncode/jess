@@ -22,6 +22,7 @@ from jess.commands.layer import Actor, Command, execute, record_entry, record_fa
 from jess.commands.runs.cards import as_markdown, day
 from jess.db.backup_models import RestoreTest
 from jess.db.models import Decision
+from jess.db.notification_models import NotificationKind
 from jess.db.user import require_user
 
 MATTER = "backups.restore_test"
@@ -32,6 +33,7 @@ SEE_BACKUPS, LEAVE = "see_backups", "leave"
 class RestoreTestFailed(DecisionKind):
     name = "backups.restore_test"
     template = Template.CHOOSE
+    notifies = NotificationKind.FAILURE
 
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:  # noqa: ARG002
         return None

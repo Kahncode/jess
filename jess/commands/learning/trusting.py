@@ -125,6 +125,7 @@ class TrustOffer(DecisionKind):
 
     name = OFFER
     template = Template.CONFIRM
+    undated = "A suggestion: Jess goes on asking until you say yes"
 
     @override
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:

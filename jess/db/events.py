@@ -7,20 +7,24 @@ snapshot's `xmin`): an event read later never sorts before the cursor, and none 
 """
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Self
+from typing import Any, Self
 from uuid import UUID
 
 from sqlalchemy import select, text, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.db.models import Event
+from jess.db.notification_models import AppNotice
 
 # The transactions still running when the statement started are all at or after this one
 _SETTLED: str = "pg_snapshot_xmin(pg_current_snapshot())::text::bigint"
 _CURSOR = re.compile(r"^(\d{1,19}):([0-9a-f-]{36})$")
 # More events than this behind, and the app refetches everything rather than each of them
 MAX_REPLAY = 200
+# The events of notifications to show in the app, each for one device
+NOTICES = AppNotice.__tablename__
 
 
 @dataclass(frozen=True, order=True)
@@ -80,3 +84,19 @@ async def read_after(session: AsyncSession, cursor: Cursor) -> list[LogEvent] | 
     )
     rows = (await session.execute(query)).all()
     return None if len(rows) > MAX_REPLAY else [LogEvent(Cursor(tx, id_), list(tables)) for tx, id_, tables in rows]
+
+
+async def notices_for(
+    session: AsyncSession, device: UUID | None, events: Sequence[LogEvent]
+) -> dict[int, list[dict[str, Any]]]:
+    """The notifications these events tell of that are for this device, by the transaction that wrote them."""
+    if not events or device is None:
+        return {}
+    written = AppNotice.tx.in_({each.cursor.tx for each in events})
+    query = select(AppNotice).where(AppNotice.session_id == device, written).order_by(AppNotice.id)
+    found: dict[int, list[dict[str, Any]]] = {}
+    for row in (await session.execute(query)).scalars():
+        less = [str(each) for each in row.less]
+        shown = {"id": str(row.id), "title": row.title, "body": row.body, "opens": row.opens, "less": less}
+        found.setdefault(row.tx, []).append(shown)
+    return found

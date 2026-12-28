@@ -119,6 +119,9 @@ class SystemHost:
     def egress_rules(self, container: str) -> dict[str, bool]:
         return parse_rules(_docker("exec", container, "python", "-m", "jess", "secrets", "egress-rules"), _BROKER)
 
+    def push_rules(self, container: str) -> dict[str, bool]:
+        return parse_rules(_docker("exec", container, "python", "-m", "jess", "secrets", "push-rules"), _BROKER)
+
     def send_probes(self, container: str) -> list[SendProbe]:
         return parse_send_probes(_docker("exec", container, "python", "-m", "jess", "send-probe"))
 

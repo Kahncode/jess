@@ -1,11 +1,10 @@
 """
 Going back to an earlier time (tech §2.8, level 2): what can be asked for, and what each one did.
 
-Jess never does it: `secrets` checks the passkey, and the host updater carries it out and reports the result, which waits
+Jess never does it: once your passkey confirmed it, the host updater carries it out and reports the result, which waits
 on the server until Jess, in whichever database it then runs on, has it. Each is recorded once, by its id.
 """
 
-from base64 import urlsafe_b64encode
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
@@ -18,10 +17,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.decisions.views import database_now
 from jess.commands.layer import Actor, CommandError, record_entry, record_failure
 from jess.commands.settings import read_settings
-from jess.db.access_tables import Passkey
 from jess.db.go_back_models import GoBack
 from jess.db.user import require_user
-from shared.approval_contract import Action, AskApproval, Change
+from shared.approval_contract import Action, Change
 
 
 class NoSuchMomentError(CommandError):
@@ -92,18 +90,14 @@ async def _undoable(session: AsyncSession) -> UndoView | None:
     return UndoView(id=row.id, at=row.at, until=row.undo_until)
 
 
-async def approval_for(session: AsyncSession, change: Change, earliest: datetime | None) -> AskApproval:
-    """What `secrets` is asked to confirm, once this change can be made: raises when it can't."""
+async def check_change(session: AsyncSession, change: Change, earliest: datetime | None) -> None:
+    """Raise when this change can't be made, so your passkey is never asked for it."""
     if change.at is not None and (earliest is None or not earliest <= change.at <= await database_now(session)):
         raise NoSuchMomentError
     if change.undoes is not None:
         undo = await _undoable(session)
         if undo is None or undo.id != change.undoes:
             raise NothingToUndoError
-    passkeys = (await session.scalars(select(Passkey.credential_id))).all()
-    return AskApproval(
-        user=await require_user(session), change=change, passkeys=[urlsafe_b64encode(each) for each in passkeys]
-    )
 
 
 async def record_going_back(session: AsyncSession, result: ReportedGoBack) -> bool:

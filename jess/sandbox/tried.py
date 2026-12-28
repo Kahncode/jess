@@ -110,7 +110,7 @@ def uncounted() -> list[str]:
     """
     The calls to hold memory in no process's figures that the seccomp profile refuses: which of them got through.
 
-    Not every way: sockets, pipes and shared memory let go of are left to the container's limit (D175).
+    Not every way: sockets, pipes and shared memory let go of are left to the container's limit (D185).
     """
     create, private, name = 0o1600, 0, b"tried"
     tries = {

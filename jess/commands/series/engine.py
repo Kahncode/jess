@@ -12,12 +12,12 @@ occurrence's wake queues when it comes, which keeps a series going on its own.
 """
 
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from enum import StrEnum
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, insert, select, update
+from sqlalchemy import ColumnElement, and_, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import CommandError
@@ -106,11 +106,19 @@ async def _scheduled(session: AsyncSession, series_id: UUID) -> set[date]:
     return set((await session.execute(query)).scalars())
 
 
+def open_after(series_id: UUID, now: datetime) -> ColumnElement[bool]:
+    """The series' open occurrences still to come: what setting it again replaces."""
+    return and_(Occurrence.series_id == series_id, Occurrence.status == OccurrenceStatus.OPEN, Occurrence.due_at > now)
+
+
 async def _has_open_after(session: AsyncSession, series_id: UUID, now: datetime) -> bool:
-    query = select(Occurrence.id).where(
-        Occurrence.series_id == series_id, Occurrence.status == OccurrenceStatus.OPEN, Occurrence.due_at > now
-    )
+    query = select(Occurrence.id).where(open_after(series_id, now))
     return (await session.execute(query.limit(1))).first() is not None
+
+
+def passed(day: date, at: time | None, zone: ZoneInfo, now: datetime) -> bool:
+    """Whether an occurrence on a day would be before now: one with no time, only once its day is over."""
+    return day < now.astimezone(zone).date() or (at is not None and comes_at(day, at, zone) < now)
 
 
 async def top_up(session: AsyncSession, series: Series, now: datetime, *, fresh: bool = False) -> int:
@@ -125,19 +133,18 @@ async def top_up(session: AsyncSession, series: Series, now: datetime, *, fresh:
     today = now.astimezone(zone).date()
     scheduled = await _scheduled(session, series.id)
     last = None if fresh or not scheduled else max(scheduled)
-    open_after = await _has_open_after(session, series.id, now)
+    has_next = await _has_open_after(session, series.id, now)
     created = 0
     for day in dates(series.rule, series.starts_on, after=last):
-        if day > today + HORIZON and open_after:
+        if day > today + HORIZON and has_next:
             break
         if created == MAX_CREATED:
             break
-        past = day < today or (series.at is not None and comes_at(day, series.at, zone) < now)
-        if day in scheduled or (fresh and past):
+        if day in scheduled or (fresh and passed(day, series.at, zone, now)):
             continue
         await add_occurrence(session, series, day, zone)
         created += 1
-        open_after = open_after or comes_at(day, series.at, zone) > now
+        has_next = has_next or comes_at(day, series.at, zone) > now
     return created
 
 

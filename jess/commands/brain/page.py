@@ -29,40 +29,16 @@ from datetime import date
 from functools import cached_property
 from typing import Self
 
-from jess.commands.brain.known import UNMARKED, Confidence, Fact, Known, one_line, same_fact, split_fact
+from jess.commands.brain.entries import ENTRY, Entry, line_break, marked
+from jess.commands.brain.known import Confidence, Fact, Known, one_line, same_fact
 
 FACTS, LINKS, HISTORY = "Facts", "Links", "History"
 _KNOWN = frozenset(name.casefold() for name in (FACTS, LINKS, HISTORY))
 BOM = "\ufeff"
 _HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.*)$")
-_ENTRY = re.compile(r"^[-*+][ \t]+(?=\S)")
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 _LINK = re.compile(r"\[\[([^\[\]|#\n]+)(?:#[^\[\]|\n]*)?(?:\|[^\[\]\n]*)?\]\]")
 _TYPE = re.compile(r"^type:[ \t]*[\"']?([\w -]{1,40}?)[\"']?[ \t]*$")
-
-
-@dataclass(frozen=True)
-class _Entry:
-    """An entry of a list: its lines, `start` to `end` left out, and which of the page's own sections it is in."""
-
-    start: int
-    end: int
-    section: str | None
-    lines: tuple[str, ...]
-
-    @property
-    def text(self) -> str:
-        return _ENTRY.sub("", " ".join(line.strip() for line in self.lines))
-
-    @property
-    def fact(self) -> Fact:
-        text, known = split_fact(self.text)
-        return Fact(text, known or UNMARKED)
-
-    @property
-    def as_written(self) -> tuple[str, ...]:
-        """What makes it the same line as another: all but the spaces and the kind of line break at its end."""
-        return tuple(line.rstrip() for line in self.lines)
 
 
 @dataclass(frozen=True)
@@ -135,20 +111,20 @@ class Page:
         return next((s for s in self._sections if s.name == name.casefold()), None)
 
     @cached_property
-    def _entries(self) -> list[_Entry]:
-        found: list[_Entry] = []
+    def _entries(self) -> list[Entry]:
+        found: list[Entry] = []
         for start, line in self._prose.items():
-            if not _ENTRY.match(line):
+            if not ENTRY.match(line):
                 continue
             end = start + 1
             while end < len(self.lines) and self.lines[end].strip() and self.lines[end][0] in " \t":
                 end += 1
             within = (s.name for s in reversed(self._sections) if s.start < start < s.end)
             section = next((name for name in within if name in _KNOWN), None)
-            found.append(_Entry(start, end, section, self.lines[start:end]))
+            found.append(Entry(start, end, section, self.lines[start:end]))
         return found
 
-    def _in(self, name: str) -> list[_Entry]:
+    def entries(self, name: str) -> list[Entry]:
         return [entry for entry in self._entries if entry.section == name.casefold()]
 
     # What it says
@@ -168,11 +144,11 @@ class Page:
 
     @property
     def facts(self) -> list[Fact]:
-        return [entry.fact for entry in self._in(FACTS)]
+        return [entry.fact for entry in self.entries(FACTS)]
 
     @property
     def history(self) -> list[str]:
-        return [one_line(entry.text) for entry in self._in(HISTORY)]
+        return [one_line(entry.text) for entry in self.entries(HISTORY)]
 
     @property
     def links(self) -> list[str]:
@@ -193,22 +169,22 @@ class Page:
 
         A line that was there, wherever it stood, is untouched, and keeps its own.
         """
-        were = Counter(entry.as_written for entry in before._in(FACTS))
+        were = Counter(entry.as_written for entry in before.entries(FACTS))
         changed: dict[int, tuple[int, list[str]]] = {}
-        for entry in self._in(FACTS):
+        for entry in self.entries(FACTS):
             if were[entry.as_written] > 0:
                 were[entry.as_written] -= 1
                 continue
-            changed[entry.start] = entry.end, _marked(entry, known(entry.fact))
+            changed[entry.start] = entry.end, marked(entry, known(entry.fact))
         return self._replacing(changed)
 
     def with_fact(self, fact: Fact) -> Page:
         """The fact added, or how Jess knows it once it is there with a weaker claim to it."""
-        there = next((e for e in self._in(FACTS) if same_fact(e.fact.text, fact.text)), None)
+        there = next((e for e in self.entries(FACTS) if same_fact(e.fact.text, fact.text)), None)
         if there is not None:
             if there.fact.known.confidence.strength >= fact.known.confidence.strength:
                 return self
-            return self._replacing({there.start: (there.end, _marked(there, fact.known))})
+            return self._replacing({there.start: (there.end, marked(there, fact.known))})
         return self.adding(FACTS, f"- {fact.text} {fact.known}")
 
     def with_link(self, name: str) -> Page:
@@ -230,7 +206,7 @@ class Page:
             return None
         first = there[0]
         others = [e for e in there + self._saying(right.text, sections=(FACTS,)) if e != first]
-        bullet = _ENTRY.match(first.lines[0])
+        bullet = ENTRY.match(first.lines[0])
         line = f"{bullet[0] if bullet else '- '}{right.text} {right.known}{line_break(first.lines[-1])}"
         return self._replacing({e.start: (e.end, []) for e in others} | {first.start: (first.end, [line])})
 
@@ -245,10 +221,10 @@ class Page:
         there = self._saying(text, sections=(FACTS,))
         said = Known(Confidence.STATED, on=on)
         weaker = [entry for entry in there if entry.fact.known.confidence is not Confidence.STATED]
-        return self._replacing({e.start: (e.end, _marked(e, said)) for e in weaker}) if there else None
+        return self._replacing({e.start: (e.end, marked(e, said)) for e in weaker}) if there else None
 
-    def _saying(self, text: str, *, sections: Sequence[str]) -> list[_Entry]:
-        return [entry for name in sections for entry in self._in(name) if same_fact(entry.fact.text, text)]
+    def _saying(self, text: str, *, sections: Sequence[str]) -> list[Entry]:
+        return [entry for name in sections for entry in self.entries(name) if same_fact(entry.fact.text, text)]
 
     def _replacing(self, changed: Mapping[int, tuple[int, Sequence[str]]]) -> Page:
         """Those lines, by where they start and end, replaced."""
@@ -262,12 +238,26 @@ class Page:
 
         return Page(tuple(lines()))
 
+    def without(self, entries: Sequence[Entry]) -> Page:
+        return self._replacing({entry.start: (entry.end, []) for entry in entries})
+
+    def adding_text(self, text: str) -> Page:
+        """Text of no section of the page's own, after its summary."""
+        end_of_line = line_break(self.lines[0]) if self.lines else "\n"
+        at = next((s.start for s in self._sections if s.level > 1), len(self.lines))
+        new = [f"{line}{end_of_line}" for line in text.strip().splitlines()]
+        if at > self.body and self.lines[at - 1].strip():
+            new.insert(0, end_of_line)
+        if at < len(self.lines):
+            new.append(end_of_line)
+        return self._inserting(at, new, end_of_line)
+
     def adding(self, name: str, entry: str) -> Page:
         """An entry added after the section's last, or in a new section, before the history."""
         end_of_line = line_break(self.lines[0]) if self.lines else "\n"
         section = self._section(name)
         if section is not None:
-            entries = self._in(name)
+            entries = self.entries(name)
             at = entries[-1].end if entries else section.start + 1
             return self._inserting(at, [entry + end_of_line], end_of_line)
         after = (self._section(HISTORY), self._section(LINKS) if name == FACTS else None)
@@ -284,17 +274,3 @@ class Page:
         if before and not before[-1].endswith("\n"):
             before[-1] += end_of_line
         return Page((*before, *new, *self.lines[at:]))
-
-
-def line_break(line: str) -> str:
-    return "\r\n" if line.endswith("\r\n") else "\n"
-
-
-def _marked(entry: _Entry, known: Known) -> list[str]:
-    """Its lines, the last ending with how Jess knows it now, in the place of what it said before."""
-    *first, last = entry.lines
-    said = last.rstrip()
-    if split_fact(said)[1] is not None:
-        said = said[: said.rindex("(")].rstrip()
-    ending = last[len(last.rstrip("\r\n")) :]
-    return [*first, f"{said} {known}{ending}"]

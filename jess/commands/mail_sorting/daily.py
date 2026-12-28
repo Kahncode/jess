@@ -116,6 +116,7 @@ class MailDay(DecisionKind):
 
     name = KIND
     template = Template.CHOOSE
+    undated = "It only helps the sorting learn, and goes when the next one comes"
 
     @override
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:

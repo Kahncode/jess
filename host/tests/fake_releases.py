@@ -1,10 +1,17 @@
 """The releases a fake registry serves, each with what it does once installed."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 
+from jess_host.update.ports import Checked
+
 REPOSITORY = "ghcr.io/kahncode/jess"
-# The self-check of a server as it should be
-PASSING = {"shared-folders:data": "pass", "listeners": "pass"}
+
+
+def self_check(failing: Iterable[str]) -> dict[str, Checked]:
+    """The self-check of a server as it should be, but for what fails."""
+    passing = {each: Checked("pass", f"{each} is right.") for each in ("shared-folders:data", "listeners")}
+    return passing | {each: Checked("failure", f"{each} is wrong.") for each in failing}
 
 
 def key(version: str) -> tuple[int, ...]:

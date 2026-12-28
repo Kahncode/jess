@@ -23,6 +23,7 @@ from jess.commands.layer import Actor, Command, execute
 class ExamplePriority(DecisionKind):
     name = "examples.priority"
     template = Template.CHOOSE
+    undated = "An example"
 
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:
         if not isinstance(answer, ChooseAnswer) or card.item_id is None:
@@ -32,6 +33,7 @@ class ExamplePriority(DecisionKind):
 
 class ExampleDrop(ApprovalKind):
     name = "examples.drop"
+    undated = "An example"
 
     def describe(self, action: Command[Any]) -> ApprovePayload:
         if not isinstance(action, Drop):

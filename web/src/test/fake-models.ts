@@ -34,11 +34,17 @@ export const EMBEDDINGS: Schemas["EmbeddingModelView"][] = [
   { model: "cedar/find-large", name: "Cedar Find Large", read_per_million: 0.09 },
 ];
 
+export const VOICES: Schemas["VoiceModelView"][] = [
+  { model: "cedar/say", name: "Cedar Say", per_brief: 0.02, voices: ["anna", "tom"] },
+  { model: "cedar/hum", name: "Cedar Hum", per_brief: 0.08, voices: ["one"] },
+];
+
 const ROLES: Choices["roles"] = [
   { role: "chat", follows: "main", own: null },
   { role: "classifier", follows: "cheap", own: null },
   { role: "speech_to_text", follows: "cheapest_speech", own: null },
   { role: "embeddings", follows: null, own: null },
+  { role: "text_to_speech", follows: null, own: null, voice: null },
 ];
 
 export const NOTHING_PICKED: Choices = {
@@ -49,6 +55,13 @@ export const NOTHING_PICKED: Choices = {
   gone: [],
 };
 export const PICKED: Choices = { ...NOTHING_PICKED, main: "cedar/large", cheap: "cedar/small" };
+/** With one that reads aloud, so there is Listen. */
+export const READS: Choices = {
+  ...PICKED,
+  roles: ROLES.map((each) =>
+    each.role === "text_to_speech" ? { ...each, own: "cedar/say", voice: "anna" } : each,
+  ),
+};
 
 export interface FakeModels {
   secrets: Schemas["SecretView"][];
@@ -143,6 +156,7 @@ export function modelAnswers(fake: FakeModels): Record<string, Answer> {
     "GET /api/models": () => Response.json(fake.list),
     "GET /api/models/speech": () => Response.json(SPEECH),
     "GET /api/models/embeddings": () => Response.json(EMBEDDINGS),
+    "GET /api/models/voices": () => Response.json(VOICES),
     "GET /api/models/roles": () => Response.json(fake.choices),
     "PATCH /api/models/roles": (_, { body }) => {
       fake.writes.push(["PATCH /api/models/roles", body]);
@@ -152,9 +166,10 @@ export function modelAnswers(fake: FakeModels): Record<string, Answer> {
     "PUT /api/models/roles/*": (url, { body }) => {
       fake.writes.push([`PUT ${url.pathname}`, body]);
       const role = url.pathname.split("/").at(-1);
-      const own = (body as { model: string | null }).model;
+      const { model: own, voice } = body as { model: string | null; voice?: string };
+      const first = VOICES.find((each) => each.model === own)?.voices[0];
       const roles = fake.choices.roles.map((each) =>
-        each.role === role ? { ...each, own } : each,
+        each.role === role ? { ...each, own, voice: voice ?? first ?? null } : each,
       );
       fake.choices = { ...fake.choices, roles };
       return written(fake.choices);

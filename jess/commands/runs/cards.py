@@ -11,8 +11,9 @@ Try it now says "Trying the invoice check now"; Stop reminding me on a failure s
 Inbox: since when it fails, how often it was tried, its next try and the technical reason (`failing`).
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal, Self
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import or_, select
@@ -30,6 +31,7 @@ from jess.commands.runs.registry import RoutineName
 from jess.commands.runs.routines import EXAMPLE, RunRoutineNow, label
 from jess.commands.settings import read_settings
 from jess.db.models import Decision
+from jess.db.notification_models import NotificationKind
 
 FAILED = "runs.failed"
 BLOCKED = "runs.blocked"
@@ -50,6 +52,10 @@ def matter_key(kind: CardKind, routine: str, signature: str | None = None) -> st
 
 class RoutineCard(DecisionKind):
     template = Template.CHOOSE
+    notifies = NotificationKind.FAILURE
+
+    def depends_on(self, matter_key: str) -> str | None:
+        return f"routine:{matter_key.split(':')[1]}"
 
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:
         if isinstance(answer, ChooseAnswer) and answer.option == TRY_NOW:
@@ -64,6 +70,11 @@ class RoutineCard(DecisionKind):
 
 class RoutineFailed(RoutineCard):
     name = FAILED
+    undated = "Its routine has no next try to come before"
+
+    def incident(self, card_id: UUID, material: str) -> str:  # noqa: ARG002
+        """The first run that failed: `alerts` writes it before what changes from one day to the next."""
+        return material.partition(":")[0]
 
     async def said(self, session: AsyncSession, card: DecisionView, answer: AnyAnswer) -> str | None:
         if isinstance(answer, ChooseAnswer) and answer.option == STOP:
@@ -77,10 +88,13 @@ class RoutineFailed(RoutineCard):
 
 class RoutineBlocked(RoutineCard):
     name = BLOCKED
+    undated = "It runs again once what is missing is there"
 
 
 class RoutineNeedsYou(RoutineCard):
     name = NEEDS_YOU
+    undated = "Nothing failed, and nothing is lost while it waits"
+    notifies = NotificationKind.DECISION
 
 
 for _kind in (RoutineFailed(), RoutineBlocked(), RoutineNeedsYou()):
@@ -104,22 +118,27 @@ async def home_zone(session: AsyncSession) -> ZoneInfo:
     return ZoneInfo((await read_settings(session)).home_time_zone or "UTC")
 
 
-def _day(at: datetime) -> str:
+def day_words(at: date) -> str:
+    """Such as "Mon 14/12"."""
     return f"{_DAYS[at.weekday()]} {at:%d/%m}"
 
 
 async def day(session: AsyncSession, at: datetime) -> str:
     """The day, in the user's home time zone: "Mon 14/12"."""
-    return _day(at.astimezone(await home_zone(session)))
+    return day_words(at.astimezone(await home_zone(session)))
 
 
 async def when(session: AsyncSession, at: datetime) -> str:
-    """The time, in the user's home time zone: "14:00" today, "Tue 15/12 14:00" another day."""
-    zone = await home_zone(session)
+    """The time, in the user's home time zone, as `time_words` says it."""
+    return time_words(at, await database_now(session), await home_zone(session))
+
+
+def time_words(at: datetime, now: datetime, zone: ZoneInfo) -> str:
+    """Today, "14:00"; another day, "Tue 15/12 14:00"."""
     local = at.astimezone(zone)
-    if local.date() == (await database_now(session)).astimezone(zone).date():
+    if local.date() == now.astimezone(zone).date():
         return f"{local:%H:%M}"
-    return f"{_day(local)} {local:%H:%M}"
+    return f"{day_words(local)} {local:%H:%M}"
 
 
 class CloseRoutineCards(Command[int]):

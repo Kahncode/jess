@@ -27,7 +27,7 @@ USER_SETTING = "jess.user_id"
 # which follows the provider (`jess.db.calendar_models`), the journal of what Jess writes there (`jess.db.calendar_write_models`), the planner's runs and
 # what it hasn't looked at yet or has already, the provider's models with their prices and what each call cost
 # (`jess.db.model_models`), what you add until it is sorted, whose recording is gone once its text is there
-# (`jess.db.capture_models`), what Jess keeps of your mail, which follows the provider (`jess.db.mail_models`), when you were in touch with whom, which follows both (`jess.db.contact_models`), how the interview about your writing goes and what you corrected in drafts (`jess.db.writing_models`), and what sign-in and
+# (`jess.db.capture_models`), what Jess keeps of your mail, which follows the provider (`jess.db.mail_models`), when you were in touch with whom, which follows both (`jess.db.contact_models`), how the interview about your writing goes and what you corrected in drafts (`jess.db.writing_models`), the devices that take notifications and what waits to reach one (`jess.db.push_models`), what became of each notification (`jess.db.notification_models`), and what sign-in and
 # idempotency keep (passkeys are never undone: an undo would bring back one you removed). Every other table with a
 # `user_id` is recorded, as tests/test_user_data.py checks
 BOOKKEEPING_TABLES = frozenset(
@@ -39,6 +39,10 @@ BOOKKEEPING_TABLES = frozenset(
         "item_events",
         "sessions",
         "passkeys",
+        "push_subscriptions",
+        "push_messages",
+        "notifications",
+        "app_notices",
         "idempotency_keys",
         "update_results",
         "go_backs",
@@ -69,8 +73,11 @@ BOOKKEEPING_TABLES = frozenset(
         "model_prices",
         "speech_models",
         "embedding_models",
+        "voice_models",
+        "tidied_pages",
         "captures",
-        # A file you deleted can't come back, and its text comes from the file (`jess.db.source_models`)
+        # A file you deleted can't come back, and its text comes from the file (`jess.db.source_models`). Of a segment, only
+        # that its person became another is recorded (migration 0089)
         "sources",
         "source_segments",
         "source_reviews",

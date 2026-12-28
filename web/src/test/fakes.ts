@@ -35,6 +35,47 @@ function wildcard(answers: Record<string, Answer>, method: string, url: URL): An
   return found === undefined ? undefined : answers[found];
 }
 
+/** An upload, answered as `fetch` answers it: half of it has gone while the answer waits. */
+function uploading(fetch: (input: string, init: RequestInit) => Promise<Response>) {
+  return class extends EventTarget {
+    readonly upload = new EventTarget();
+    private readonly headers: Record<string, string> = {};
+    private address = "";
+    private answer = new Response(null);
+    status = 0;
+    responseText = "";
+    open(_method: string, address: string) {
+      this.address = address;
+    }
+    setRequestHeader(name: string, value: string) {
+      this.headers[name] = value;
+    }
+    getResponseHeader = (name: string) => this.answer.headers.get(name);
+    abort() {
+      this.end("abort");
+    }
+    send(body: ArrayBuffer | Uint8Array<ArrayBuffer>) {
+      const total = body.byteLength;
+      this.upload.dispatchEvent(new ProgressEvent("progress", { loaded: total / 2, total }));
+      const init = { method: "POST", headers: this.headers, body };
+      void fetch(this.address, init)
+        .then(async (answer) => {
+          this.answer = answer;
+          this.status = answer.status;
+          this.responseText = await answer.text();
+          this.end("load");
+        })
+        .catch(() => {
+          this.end("error");
+        });
+    }
+    private end(how: string) {
+      this.dispatchEvent(new Event(how));
+      this.dispatchEvent(new Event("loadend"));
+    }
+  };
+}
+
 /**
  * The API's answers by "METHOD /path", query left out, a `*` standing for any one segment; anything else is a 404.
  * Returns the fetch mock.
@@ -53,6 +94,7 @@ export function serve(answers: Record<string, Answer>) {
       : new Response(null, { status: 404 });
   });
   vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("XMLHttpRequest", uploading(fetch));
   return fetch;
 }
 

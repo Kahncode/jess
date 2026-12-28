@@ -21,7 +21,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 
 ### 3.2 Recurring series
 - **Two kinds of series (D55):**
-  - **On a schedule:** standard calendar recurrence rules (RFC 5545 RRULE, computed with `python-dateutil`, D58), stored with local time and a time-zone mode (§3.10) so summer time and travel are handled correctly.
+  - **On a schedule:** standard calendar recurrence rules (RFC 5545 RRULE, computed with `python-dateutil`, D58), stored with local time and a time-zone mode (§3.10) so summer time and travel are handled correctly. The dates said back before a rule is saved come from the same code as its occurrences, never from a second reading of the rule in the app.
   - **After it was last done:** an interval (days, weeks, months or years) counted from the date the last occurrence was done. At most one occurrence is open; the next is created when it's done.
 - **Month ends:** a monthly or yearly date that a month doesn't have falls on that month's last day (the 31st is 30/04, 29/02 is 28/02 in other years). RFC 5545 skips such months; Jess never does.
 - **Summer time:** a local time that doesn't exist that day moves forward by the gap (02:30 becomes 03:30); a local time that happens twice is the first one.
@@ -32,6 +32,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 
 ### 3.3 Conditions
 - Small checks registered in code: a reply arrived on a thread, an event ended, an item changed status, a page changed, a parcel status. Each has a polling interval and an optional deadline ("when Bob replies, or Friday, whichever comes first").
+- **On the web or in a connected app** ("when the ski pass goes on sale"), the check is a script of the library (§4.6) that Jess writes for it, within the rules for pages (§5.4) or the connection's reads (§5.2). One that can't be told by code reads what changed with a model, and only when it changed.
 - **Each condition keeps a small saved state** (a few KB: the last value it saw, a hash, a status), so "the page changed" or "the parcel status changed" is decided by comparing in code. A condition returns `{fire, state}` (OpenClaw's trigger scripts).
 - The AI is called only when a check comes back true [user-c §10.7].
 - A **follow-up** is an item whose wake is a condition with a deadline; a reminder on a condition is one too. It fires once, on whichever comes first.
@@ -141,7 +142,7 @@ What's acceptable during time off differs for every person and every trip (a ski
   5. **Grouping:** notifications due within a few minutes of each other become one.
   6. **Already raised:** a matter whose card is open or dismissed isn't raised again unless its material state changed (`decisions`, §2.4, D161); failures follow the one-alert-per-incident rule (§3.1).
 - **Delivery:**
-  - **Web Push (VAPID)** to every registered device, its text encrypted for that device (D155). The VAPID key is a credential: `secrets` holds it and sends. An address to push to is accepted only when its host is a known browser push service's, so none can point into the network; iOS only once the app is added to the home screen. A notification's title is the assistant's name, from `assistant_name` (§1.19).
+  - **Web Push (VAPID)** to every registered device, its text encrypted for that device (D155). The VAPID key is a credential: `secrets` holds it and sends. An address to push to is accepted only when its host is a known browser push service's, so none can point into the network; iOS only once the app is added to the home screen. A notification's title says what it is about. On a device whose details are hidden, it is the assistant's name, from `assistant_name` (§1.19), and what is sent holds nothing else of the user's.
   - If the app is open and focused on a device, that device shows the notice in the app instead, and other devices aren't pushed.
   - **Slack DM** as an optional extra channel per kind.
   - Jess being down is covered by the outside heartbeat (§1.15), not by Jess.

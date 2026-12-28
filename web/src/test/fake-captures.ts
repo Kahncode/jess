@@ -93,8 +93,11 @@ export function fakeCaptures(more: Record<string, Answer> = {}) {
       const source = url.searchParams.get("source") as Capture["source"];
       const read_first = url.searchParams.get("read_first") === "true";
       const media_type = sent.headers.get("Content-Type");
+      const id = idOf(url);
+      if (source === "file")
+        return take(sent, capture(id, { source, state: "sorted", source_id: `source-${id}` }));
       const waits = source === "voice" ? "waiting" : "to_sort";
-      return take(sent, capture(idOf(url), { source, read_first, media_type, state: waits }));
+      return take(sent, capture(id, { source, read_first, media_type, state: waits }));
     },
     "GET /api/captures/*/review": (url) => {
       const found = state.captures.find(({ id }) => id === idOf(url));

@@ -17,7 +17,7 @@ from jess_host.install.system import SystemMachine
 from jess_host.update import api, config_folder, database, folders, registry, vault_file
 from jess_host.update.context import updates_folder
 from jess_host.update.images import parse_images, unused_parts
-from jess_host.update.ports import Answer, Disk, Health, LocalImage, Mode, PauseStatus, Release, UpdateError
+from jess_host.update.ports import Answer, Checked, Disk, Health, LocalImage, Mode, PauseStatus, Release, UpdateError
 from jess_host.update.state import timestamp
 
 PROJECT = "jess"
@@ -127,12 +127,13 @@ class SystemInstance:
         command = host_tools.executable(version)
         return self._command(str(command), "layout", "--root", str(self._root)).splitlines()
 
-    def doctor(self, version: str) -> dict[str, str]:
+    def doctor(self, version: str) -> dict[str, Checked]:
         command = host_tools.executable(version)
         completed = self.machine.run([str(command), "doctor", "--security", "--json", "--root", str(self._root)])
         try:
             report = json.loads(completed.stdout)
-            return {str(result["id"]): str(result["status"]) for result in report["results"]}
+            found = report["results"]
+            return {str(each["id"]): Checked(str(each["status"]), str(each["message"])) for each in found}
         except (ValueError, KeyError, TypeError) as error:
             reason = (completed.stderr.strip().splitlines() or [f"exit code {completed.code}"])[-1]
             msg = f"`{command} doctor` gave no results: {reason}"
@@ -166,6 +167,9 @@ class SystemInstance:
 
     def report(self, result: dict[str, str | None]) -> None:
         self.updates_api.report(result)
+
+    def report_self_check(self, result: dict[str, object]) -> None:
+        self.admin.call("POST", "/self-check/results", result)
 
     # The snapshot
     def dump_database(self, path: Path) -> None:

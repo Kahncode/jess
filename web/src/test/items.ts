@@ -10,6 +10,7 @@ type Item = Schemas["ItemSummary"];
 interface Stored extends Item {
   body: string;
   body_revision_id: string | null;
+  left_alone: boolean;
   place?: Schemas["PlaceView"] | null;
 }
 
@@ -45,10 +46,12 @@ export function item(id: string, more: Partial<Stored> = {}): Stored {
     created_at: "2026-12-01T00:00:00Z",
     labels: [],
     progress: null,
+    next_step: null,
     wait: null,
     occurrence: null,
     body: "",
     body_revision_id: null,
+    left_alone: false,
     ...more,
   };
 }
@@ -146,6 +149,7 @@ export class FakeItems {
       const words = typed ?? address;
       stored.place = { id: "p-new", source, name, address: words, untrusted: source === "contact" };
     }
+    if (action === "bring-up-again") stored.left_alone = false;
     if (method === "PATCH" && action === "") Object.assign(stored, answer.body);
     if (method === "PATCH" && "place_id" in answer.body) stored.place = null;
     return this.written(stored);
@@ -197,6 +201,8 @@ export class FakeItems {
     }
     if (method === "GET" && action === "reminders")
       return Response.json(this.times.remindersOf(id));
+    // The next dates of a repeat: a test that reads them answers them itself
+    if (method === "GET" && action === "repeat") return Response.json([]);
     // When it can happen: a test that shows it answers it itself
     if (action === "can-happen") return new Response(null, { status: 404 });
     if (path === "/api/items") return this.create(sent.body as Partial<Stored>);

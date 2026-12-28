@@ -1,7 +1,8 @@
 """
 What going back leaves as it is now (tech §2.8): the host tools' own SQL, on a real database with Jess's own rows.
 
-The database of then differs in each of them: a passkey removed since, one added since, another secret inventory.
+The database of then differs in each of them: a passkey and a device removed since, others added since, another
+secret inventory.
 """
 
 import shutil
@@ -20,11 +21,13 @@ from jess.commands.spaces import CreateSpace
 from jess.db.database import Database
 from jess.db.pause import PauseState, set_pause
 from tests.conftest import ScratchDatabase, signed_in_token
+from tests.push_desk import fill_push
 from tests.secrets_service import FakeVault, added, used
 
 ROWS: LiteralString = """
     SELECT 'passkey', id::text FROM passkeys UNION ALL SELECT 'session', passkey_id::text FROM sessions
     UNION ALL SELECT 'secret', id::text FROM secrets UNION ALL SELECT 'use', secret_id::text FROM secret_uses
+    UNION ALL SELECT 'device', id::text FROM push_subscriptions
 """
 
 
@@ -53,6 +56,7 @@ async def test_the_database_of_then_gets_the_passkeys_and_the_secrets_of_now(
     async with database.transaction(user_id=user_id) as session:
         await execute(session, CreateSpace(name="Made since"), actor=Actor.YOU)
         await signed_in_token(session)
+        await fill_push(session)
         await record_secret_events(session, FakeVault([added(user_id), used(user_id)]))
     with psycopg.connect(
         migrated_database.admin_url.set(drivername="postgresql").render_as_string(hide_password=False), autocommit=True
@@ -61,12 +65,14 @@ async def test_the_database_of_then_gets_the_passkeys_and_the_secrets_of_now(
         now = _rows(admin)
         script = tmp_path / "kept é.sql"
         script.write_text(_dump(migrated_database), encoding="utf-8")
-        # Then: no such space, no secret yet, and a passkey you removed since
-        admin.execute("TRUNCATE sessions, passkeys, secret_uses, secrets")
+        # Then: no such space, no secret yet, and a passkey and a device you removed since, with a notification on its way
+        admin.execute(
+            "TRUNCATE app_notices, push_messages, push_subscriptions, sessions, passkeys, secret_uses, secrets"
+        )
         admin.execute("SET session_replication_role = replica")
         admin.execute("DELETE FROM spaces WHERE name = 'Made since'")
         async with database.transaction(user_id=user_id) as session:
-            await signed_in_token(session)
+            await fill_push(session)
         assert _rows(admin) != now
 
         loaded = _run(
@@ -74,9 +80,11 @@ async def test_the_database_of_then_gets_the_passkeys_and_the_secrets_of_now(
         )
 
         assert loaded.returncode == 0, loaded.stderr
-        assert {kind for kind, _ in now} == {"passkey", "session", "secret", "use"}
+        assert {kind for kind, _ in now} == {"passkey", "session", "device", "secret", "use"}
         assert _rows(admin) == now
         assert admin.execute("SELECT count(*) FROM secrets WHERE space_id IS NOT NULL").fetchone() == (0,)
+        assert admin.execute("SELECT count(*) FROM push_messages").fetchone() == (0,)
+        assert admin.execute("SELECT count(*) FROM app_notices").fetchone() == (0,)
         # Nothing runs on it before Jess is healthy
         assert admin.execute("SELECT state FROM update_pause").fetchone() == ("read_only",)
 

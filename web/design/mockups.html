@@ -164,6 +164,16 @@ h3 { font-size: 17px; line-height: 24px; }
 .btn:active, .opt:active { transform: scale(0.96); }
 .check:active { transform: scale(0.8); }
 
+/* Listen: its buttons, then why it could not */
+.listen { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.listen > [role="status"]:empty { display: none; }
+.listen-failed { flex: 1 0 100%; display: flex; gap: 8px; margin: 0; }
+/* At a line's end, its parts are the line's own, and why it could not is under them all, never widening it */
+.line > :has(> .listen) { flex-wrap: wrap; }
+.line .listen { display: contents; }
+.line .listen-failed { order: 1; flex: none; width: 0; min-width: 100%; }
+.listen-failed .icon { margin-top: 2px; color: var(--status-soon); }
+
 /* Fields */
 .field { position: relative; height: var(--control); border: 1px solid var(--line); background: var(--paper-sunken); border-radius: var(--radius); padding: 0 12px; display: flex; align-items: center; gap: 8px; color: var(--ink-muted); min-width: 0; }
 .field input { font: inherit; color: var(--ink); background: none; border: 0; outline: 0; flex: 1; min-width: 0; padding: 0; height: 100%; }
@@ -705,6 +715,9 @@ a.btn { text-decoration: none; }
 /* Fields side by side line up on their boxes, whether or not each has a label */
 .p-fields { align-items: end; }
 .p-unit { line-height: var(--control); }
+.p-dates { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; max-width: 360px; }
+.p-dates .btn { padding-inline: 0; }
+.p-dates .btn:last-child { grid-column: span 4; }
 .p-versions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .p-versions .card { align-content: start; }
 .p-versions ins { text-decoration: none; background: var(--accent-soft); padding: 1px 4px; border-radius: var(--radius-mark); }
@@ -1699,7 +1712,8 @@ DAILY.INBOX = (() => {
     title: 'Install this update', foot: 'No answer means it waits. The next version asks again.', options: ['Install it tonight', 'Skip this version'],
     rows: [['Version', '0.15.0. You have 0.14.0'], ['From', "Jess's own releases, signature checked"], ['When', 'Tonight, 03:00. About 2 min away'], ['If it fails', 'Back to 0.14.0, nothing lost']],
   });
-  const feature = question({ q: 'Bring your things from another assistant?', why: 'New in 0.15.0. Notes, tasks and routines come over, and you review all of it first.', options: ['Set it up', 'Skip for now'], by: 'No rush' });
+  const refused = question({ q: 'Let me browse from your home?', why: '3 of 5 sites refused me today, because I come from a server. A computer at home can pass my searches and pages on. I get no access to your home network.', options: ['Set it up', 'No, stay on the server'], by: 'About 5 minutes. No rush' });
+  const feature = question({ q: 'Bring your things from another assistant?', why: 'New in 0.15.0. Tasks, notes and routines come over one part at a time, and you say yes to each.', options: ['Set it up', 'Skip for now'], by: 'No rush' });
   const MOMENTS = {
     'Weekly review': { key: 'review', group: 'Today', ic: 'cal', title: 'Your weekly review is ready', gist: '9 of 12 done. About 25 min', right: '16:00', main: from('fixed', `<div class="card"><h3>Your weekly review is ready</h3><p class="muted">I scored the week and drafted the next one. You answer the questions, then I plan.</p><div class="row"><a class="btn primary" href="#review">${icon('run')}Start the review</a><button class="btn" data-answer="Skip this week">${icon('skip')}Skip this week</button></div><p class="small muted">It stays here until you do it or skip it.</p></div>`),
       context: part('What is in it', list([['Last week', '9 of 12 done'], ['Loose ends', '2 questions'], ['Emotional check-in', 'Yours'], ["Next week's objectives", '5 so far'], ['Plan my week', '']])) },
@@ -1707,8 +1721,10 @@ DAILY.INBOX = (() => {
       context: part('Side by side', table(['', 'Cedar Large, yours', 'Cedar Large 2'], [['Public test score', '52', '58'], ['A million words read', '$4', '$3'], ['Written', '$20', '$15'], ['Your last month', '$9.20', 'About $6.70']])) + '<p class="small muted" data-from="fixed">The scores are public ones, from OpenRouter. I didn\'t test it on your tasks. You can change back in one tap.</p>' },
     'An update': { key: 'update', group: 'Today', ic: 'install', title: 'Install this update', gist: 'Version 0.15.0', right: 'Tonight', main: update,
       context: part('What changed', '<ul class="d-news"><li>Bring things from another assistant</li><li>The week opens faster</li><li>Fixed: a moved routine could show twice</li></ul>') + '<p class="small muted" data-from="fixed">You asked me to ask first. <button class="d-link" data-go="settings:Updates">Change that</button></p>' },
+    'Sites refuse me': { key: 'refused', group: 'No rush', ic: 'plug', title: 'Let me browse from your home?', gist: '3 of 5 sites refused me today', right: '', main: refused,
+      context: part('What changes', facts([['Goes through home', 'My web searches and the pages I read'], ['Your computer is off', 'I go out from the server, as now'], ['Your home network', 'I see nothing of it'], ['If you say no', "I won't ask again. It stays in Tools and models"]])) },
     'Something new': { key: 'feature', group: 'No rush', ic: 'plus', title: 'Bring your things from another assistant?', gist: 'New in 0.15.0', right: '', main: feature,
-      context: part('What happens', facts([['Takes', 'About 10 min'], ['You need', 'The file your other assistant makes'], ['If you skip', 'It stays in Settings. I won\'t ask again']])) },
+      context: part('What happens', facts([['You need', 'A file with what you have there. I tell you how'], ['If you skip', 'Ask me in a chat, any day']])) },
     'A new label': { key: 'label', group: 'No rush', ic: 'plus', title: 'A label for the garden?', gist: '4 tasks would get it', right: '', main: question({ q: 'Do you want a Garden label?', why: "4 of your tasks are about the garden, and none of your labels fit.", options: ['Add the label', 'No label for this'], by: 'No rush' }),
       context: part('What would get it', list([['Order seeds for spring', 'Personal'], ['Fix the garden gate', 'Home repairs'], ['Ask about the hedge', 'Home repairs'], ['Prune the apple tree', 'Personal']])) },
   };
@@ -1774,8 +1790,8 @@ DAILY.INBOX = (() => {
 
   /* A long thread: read by topic, then one review. */
   MOMENTS['A long thread'] = {
-    key: 'thread', group: 'This week', ic: 'mail', title: 'Go through "Next quarter"?', gist: '14 emails about 3 of your projects', right: 'Fri',
-    main: DAILY.question({ q: 'Go through "Next quarter" for you?', why: 'It has 14 emails about 3 of your projects. I would pull out what was decided and promised, and show you before adding anything.', facts: [['Costs', 'About $0.05']], options: [['Go through it', 'Suggested'], 'Leave it'], by: 'No rush' }),
+    key: 'thread', group: 'No rush', ic: 'mail', title: 'Go through "Next quarter" for you?', gist: '14 emails about several things', right: '',
+    main: DAILY.question({ q: 'Go through "Next quarter" for you?', why: 'It is about several things. I would pull out what was decided and promised, and show you before adding anything.', options: [['Go through it', 'Suggested'], 'Leave it'], by: 'No rush' }),
     context: part('Who is in it', facts([['People', 'Marta, Paul Berg, you'], ['From', 'Wed 02/12 to today']])) + '<p class="small muted" data-from="fixed">Label any thread "Jess" in Gmail and I go through it without asking.</p>',
   };
   const FOUND = [
@@ -1818,6 +1834,50 @@ DAILY.INBOX = (() => {
     'All right': ['Good. Same tomorrow.'], 'Stop asking': ['I stop asking. The list stays in Automations.'], 'Go through it': ["Reading it. I'll show you what I find."],
     'Invite Lena': ['Inviting lena.holm@fabrikam.example', 'Invited. It is in your calendar.'], "Don't invite": ["Not invited. I won't ask again unless you bring it up."], 'Open in WhatsApp': ['Opened in WhatsApp. Did you send it? It stays in Activity.'], 'Not needed': ['Dropped'], 'Ignore both': ['Ignored. I took nothing from them.'],
   });
+})();
+</script>
+<script>
+// Every day: what you bring from elsewhere, one part at a time, each a card in the Inbox (D177, D178).
+(() => {
+  const { facts, question } = DAILY;
+  const { MOMENTS, LINES } = DAILY.INBOX;
+  const section = (title, html) => `<section class="d-sec"><h3>${title}</h3>${html}</section>`;
+  const thing = ([name, note, does = 'Skip']) => `<div class="d-row d-plain d-found"><span class="d-text"><span><span class="name">${name}</span></span><span class="small muted">${note}</span></span><button class="btn sm" ${does === 'Skip' ? 'data-skip' : ''} aria-label="${does}: ${name}">${does}</button></div>`;
+  const group = ([label, rows]) => `<div><div class="label">${label}</div>${rows.map(thing).join('')}</div>`;
+  const more = text => `<div><button class="d-link">${text}</button></div>`;
+  const left = (title, rows) => `<details><summary>${title}</summary><div class="d-list" style="margin-top:6px">${rows.map(([name, why]) => thing([name, why, 'Keep'])).join('')}</div></details>`;
+  const card = ({ title, why, body, keep }) => `<div class="card"><div data-from="fixed"><h3>${title}</h3><p class="muted">${why}</p></div><div class="col" style="gap:16px" data-from="jess">${body}</div><div class="row"><button class="btn primary" data-answer="Keep this part">${icon('check')}${keep}</button><button class="btn" data-answer="Skip this part">${icon('skip')}Skip this part</button></div><p class="small muted">Nothing is added until you say so.</p></div>`;
+  const about = rows => section('This part', facts(rows)) + '<p class="small muted" data-from="fixed">3 parts wait for you, 9 come after. <button class="d-link" data-go="chats:Bringing things over">Open the chat</button></p>';
+
+  /* Tasks: rows read by code, the odd ones asked about on the same card */
+  const paused = question({ q: 'What about the 6 tasks marked "Paused"?', why: 'None of them has a date.', options: [['Keep them for someday', 'Suggested'], 'Leave them out', 'Plan them like the others'], by: 'For this part only' });
+  MOMENTS['Tasks you bring over'] = {
+    key: 'parttasks', stays: true, group: 'No rush', ic: 'check', title: '41 tasks from Notion', gist: '1 question. Part 1 of 12', right: '',
+    main: paused + card({ title: 'Add these 41 tasks?', why: 'The open ones, with their dates and steps.', keep: 'Add 41',
+      body: [['Home repairs', [['Compare boiler quotes', '45 min · due Fri 08/01'], ['Fix the garden gate', '30 min']]], ['Northwind workshop', [['Print the handouts', '20 min · due Mon 11/01'], ['Send the monthly report', 'Repeats on the 1st']]]].map(group).join('') + more('Show the 37 others')
+        + left('9 left out', [['Buy the train tickets', 'You have it already, in Ski week'], ['Test task', 'It looks like a test']]) }),
+    context: about([['From', 'notion-export.zip, Tasks'], ['Was open', '50 of 312'], ['Its "Slot"', 'I read it as the planned day'], ['Its "Context"', 'Became labels: Call, Errand']]),
+  };
+
+  /* Notes: who wrote them decides how sure Jess is of them */
+  const whose = question({ q: 'Did you write the notes in Projects and People?', why: 'What you wrote, I take as your word. The rest I treat as something I was told.', options: [['Yes, I did', 'Suggested'], 'My old assistant did', 'Some of each'], by: 'For this part only' });
+  MOMENTS['Notes you bring over'] = {
+    key: 'partnotes', stays: true, group: 'No rush', ic: 'book', title: '64 notes, now 38 pages', gist: '1 question. Part 3 of 12', right: '',
+    main: whose + card({ title: 'Add these 38 pages to the Brain?', why: "Your words stay as you wrote them. I only moved, merged and linked.", keep: 'Add 38',
+      body: [['Merged', [['Marta', '4 notes, now on one page'], ['Boiler', '3 notes, the same quote twice']]], ['As they are', [['Workshop, what worked last time', 'In Notes, linked to Northwind workshop'], ['House, measurements', 'In Notes, linked to Home repairs']]]].map(group).join('') + more('Show the 34 others')
+        + left('11 left out', [['Untitled 3', 'Empty'], ['Moving to the new flat', 'Over since 2024'], ['Ten tips for better sleep', 'Copied from a website']]) }),
+    context: about([['From', 'vault.zip, Projects and People'], ['Notes', '64'], ['Pictures', '12, kept with their notes']]),
+  };
+
+  /* A routine with what it needs: nothing is copied, and it stays off */
+  MOMENTS['A routine you bring over'] = {
+    key: 'partroutine', stays: true, group: 'No rush', ic: 'repeat', title: 'Your price watch', gist: '1 job, 2 scripts, 1 skill. Part 6 of 12', right: '',
+    main: card({ title: 'Bring your price watch over?', why: 'A job, 2 scripts and a skill in your old assistant.', keep: 'Bring it over',
+      body: [['What it becomes', [['Watch 2 prices, every day at 09:00', 'A routine. Off until you saw it run once'], ['Read the price on a page', 'A script. I write my own from your 2, and test it']]]].map(group).join('')
+        + left('1 left out', [['How to compare products', 'A skill. I do this already']]) }),
+    context: about([['From', 'assistant-export.zip'], ['It would reach', '2 shops, and I ask first'], ['Until it is ready', 'Your old one can go on']]),
+  };
+  Object.assign(LINES, { 'Keep this part': ['Added. I start on the next part.'], 'Skip this part': ["Skipped. I won't bring it up again."] });
 })();
 </script>
 <script>
@@ -2226,7 +2286,9 @@ DAILY.INBOX = (() => {
     }
     function onClick({ target }) {
       const picked = target.closest(ANSWER), entry = target.closest('[data-open]'), by = target.closest('[data-step]'), left1 = target.closest('[data-skip]');
-      if (picked && picked.closest('[data-pane]')) answer(picked);
+      /* A question about one part of an import: the part stays open for its Keep */
+      const partOnly = open?.stays && picked?.matches('.opt');
+      if (picked && picked.closest('[data-pane]')) { if (!partOnly) answer(picked); }
       else if (entry) openItem(left.find(i => i.key === entry.dataset.open));
       else if (by) step(Number(by.dataset.step));
       else if (target.closest('[data-toggle]')) { showList = !showList; render(); }
@@ -2264,7 +2326,7 @@ DAILY.INBOX = (() => {
   screen({
     id: 'inbox', group: 'Every day', name: 'Inbox', tab: 'Inbox', desktop, phone: phoneView,
     note: 'One tap answers and the next one opens, with everything needed to decide beside it. Keys: 1, 2, 3 answer a question; y, e, n an approval, so going fast never approves one; j and k move, z undoes. Change them in Settings.',
-    states: ['Questions', 'Approval open', 'An approval you can allow', 'A service a script wants', "An address that isn't Anna's", 'An address that looks wrong', 'A first email', 'May I write replies?', 'A reply is ready', 'A reply, drafts only', "The day's mail", 'A long thread', 'What a thread holds', 'A meeting agreed by email', 'A message for WhatsApp', 'Orders from strangers', 'Prompt injection warning', 'Not sure it happened', 'After an answer', "A task that doesn't fit", 'An update', 'Something new', 'A new label', 'Weekly review', 'A better model', 'A reminder', 'A late reminder', 'Missed while offline', 'A routine failed', 'Kit not saved', 'A backup failed', 'Backups near the limit', 'Google sign-in ended', 'Offline', 'Updating', 'Empty'],
+    states: ['Questions', 'Approval open', 'An approval you can allow', 'A service a script wants', "An address that isn't Anna's", 'An address that looks wrong', 'A first email', 'May I write replies?', 'A reply is ready', 'A reply, drafts only', "The day's mail", 'A long thread', 'What a thread holds', 'Tasks you bring over', 'Notes you bring over', 'A routine you bring over', 'A meeting agreed by email', 'A message for WhatsApp', 'Orders from strangers', 'Prompt injection warning', 'Not sure it happened', 'After an answer', "A task that doesn't fit", 'An update', 'Something new', 'Sites refuse me', 'A new label', 'Weekly review', 'A better model', 'A reminder', 'A late reminder', 'Missed while offline', 'A routine failed', 'Kit not saved', 'A backup failed', 'Backups near the limit', 'Google sign-in ended', 'Offline', 'Updating', 'Empty'],
     ready(root, state) { frames(root).forEach(frame => run(frame, state)); DAILY.start = null; },
   });
 })();
@@ -2272,7 +2334,7 @@ DAILY.INBOX = (() => {
 <script>
 // Every day: chats. The list, the conversation, and what the chat is making.
 (() => {
-  const { row, work, quote, facts, mailCard, quoteWarning, question, count, answers, frames } = DAILY;
+  const { row, work, quote, facts, mailCard, approvalCard, quoteWarning, question, count, answers, frames } = DAILY;
   const me = text => `<div class="me">${text}</div>`;
   const says = html => `<div class="d-says" data-from="jess">${html}</div>`;
   const LIST = [
@@ -2283,10 +2345,13 @@ DAILY.INBOX = (() => {
     { state: 'Reported back', title: 'Trains for ski week', word: 'Reported back', gist: 'Take the 08:10 going out', dot: 'done', right: '09:52' },
     { state: 'Stopped', title: 'The ski hotel', word: 'Stopped', gist: 'You declined the email. The draft is saved', dot: '', right: '09:48' },
     { state: 'Over the cap', title: 'Friday', word: '', gist: 'Friday afternoon is free now', dot: '', right: '09:30' },
-    { state: 'Key caught', title: 'Web search', word: '', gist: 'I removed a key from your message', dot: '', right: '09:15' },
+    { state: 'Key caught', title: 'Ledgerly', word: '', gist: 'I removed a key from your message', dot: '', right: '09:15' },
   ];
   LIST.push({ state: 'Voice interview', title: 'How you write', word: 'Needs an answer', gist: 'Which of these would you send?', dot: 'soon', right: '09:05' });
   LIST.push({ state: 'Make this a script?', title: 'Invoices', word: 'Needs an answer', gist: 'Make this a script?', dot: 'soon', right: '08:58' });
+  LIST.push({ state: 'Bringing things over', title: 'Things from my old assistant', word: 'Working', gist: '3 parts wait in your Inbox', dot: 'active', right: '08:40' });
+  LIST.push({ state: 'Connect an app', title: 'Connect Linear', word: 'Needs an answer', gist: 'I found how it connects', dot: 'soon', right: '08:31' });
+  LIST.push({ state: 'Another agent', title: 'Claude Code', word: 'Needs your yes', gist: 'It asked me to write to Northwind', dot: 'soon', right: '08:20' });
   const OLDER = [['What did the banker say about rates?', '3.1% for ten years', 'Mon 14/12'], ['Ideas for the workshop', 'Three openings, one kept', 'Fri 11/12']];
   const table = (heads, rows) => `<table><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td class="num">${c}</td>`).join('')}</tr>`).join('')}</table>`;
   const task = (name, rows) => `<section class="d-sec" data-from="setup"><div class="d-head"><h3>Task</h3><a class="d-link small" href="#item">Open it</a></div><p>${name}</p>${facts(rows)}</section>`;
@@ -2309,7 +2374,7 @@ DAILY.INBOX = (() => {
       html: me('Find skis to rent for ski week, for two, near the hotel.') + says("<p>You can close this. I'll report back here.</p><div class=\"row\" style=\"gap:12px\"><svg class=\"pencil d-doodle\" width=\"140\" height=\"34\"></svg><span class=\"muted\">Reading the third shop</span></div>"), busy: true,
       panel: `<section class="d-sec" data-from="jess"><h3>So far</h3>${table(['Shop', 'A week, for two', 'From the hotel'], [['First', '€260', '5 min'], ['Second', '€214', '12 min'], ['Third', '<span class="muted">Reading</span>', '']])}</section>${task('Rent the skis', [['Project', 'Ski week'], ['When', 'Not planned yet']])}` },
     'Reported back': { makes: 'The trains',
-      html: me('Which trains work for ski week, there on the 3rd and back on the 10th?') + says(`<p class="small muted">Worked in the background for 4 minutes</p><p>Take the 08:10 going out. It is the only one with no change. For the way back, the 16:30 leaves time for a last morning.</p>${work('checked 2 train sites<br>compared 11 trains with your calendar<br>4 minutes · $0.06')}<p>Want me to prepare the booking?</p>`),
+      html: me('Which trains work for ski week, there on the 3rd and back on the 10th?') + says(`<p class="small muted">Worked in the background for 4 minutes</p><p>Take the 08:10 going out. It is the only one with no change. For the way back, the 16:30 leaves time for a last morning.</p>${work('searched the web<br>read 4 pages: 2 train sites, 1 refused me<br>compared 11 trains with your calendar<br>4 minutes · $0.06')}<p class="small muted">From <a class="d-link" href="#" onclick="return false">trains.example</a> and <a class="d-link" href="#" onclick="return false">rail.example</a>, today 09:50</p><p>Want me to prepare the booking?</p>`),
       panel: `<section class="d-sec" data-from="jess"><h3>Going out, Wed 03/02</h3>${table(['Train', 'Changes', 'Price'], [['<b>08:10 to 13:05</b>', '0', '€42'], ['09:40 to 15:50', '1', '€36'], ['12:10 to 18:20', '2', '€31']])}</section><section class="d-sec" data-from="jess"><h3>Coming back, Wed 10/02</h3>${table(['Train', 'Changes', 'Price'], [['<b>16:30 to 21:20</b>', '0', '€38'], ['10:05 to 15:10', '0', '€44']])}</section><div><button class="btn">Prepare the booking</button></div>${task('Book the trains', [['Project', 'Ski week'], ['When', 'Today 16:00, 10 min']])}` },
     'Voice interview': { makes: 'How you write',
       html: says('<p>I read 30 emails you sent. To clients you answer in the first line and ask one question at a time. Is that on purpose?</p>') + me('Yes. And never long, they read on their phone.') + says('<p>Noted. Now two ways to say no to a client:</p>') + question({ q: 'Which would you send?', why: 'A client asks for the work a week early.', options: ['"Hi Marta, next week is full. The 22nd works. Alex"', '"Hi Marta, thanks for asking. I would love to help, but next week is tricky. Could the 22nd work?"', 'Neither'], by: 'Question 4 of about 10. Stop whenever you like.' }),
@@ -2317,6 +2382,17 @@ DAILY.INBOX = (() => {
     'Make this a script?': { makes: 'About',
       html: me('Rename the invoices in my downloads by date and client, like last month.') + says(`<p>Done, 9 files.</p>${work('read 9 invoices<br>renamed 9 files<br>21 seconds · $0.04')}`) + question({ q: 'Make this a script?', why: 'You asked for the same on 16/11. Then I do it the same way each time, and it costs nothing.', options: ['Yes', 'Not this one'], by: 'You can go on without answering.' }),
       panel: task('Sort the invoices', [['Space', 'Work'], ['When', 'Done today 08:57']]) },
+    'Bringing things over': { makes: 'The parts',
+      html: me('I want to bring over everything from my old assistant.') + says('<p>Paste this there. It makes one file with everything it has. Then add the file here.</p>') + `<div class="command-box"><pre class="command wrap">Export everything you have for me into one zip: tasks, notes, memory, rules, scheduled jobs, scripts and skills. Leave out passwords and keys. Add a README that says what each folder is.</pre><button class="copy" aria-label="Copy" title="Copy">${icon('copy')}</button></div>`
+        + me(`<span class="row">${icon('file')}assistant-export.zip</span>`) + says(`<p>460 files. I see tasks, a folder of notes, 26 jobs and about 80 skills. I make it 12 parts, for about $3.</p><p>I left out 2 things that look like keys. You can save them again when something needs them.</p><p>Each part waits in your Inbox when it is ready, 3 at a time. Tasks come first.</p>${work('listed 460 files<br>read the README and 31 samples<br>2 minutes · $0.08')}`)
+        + question({ q: 'Is there anything I should leave alone?', why: '14 skills are about a job search, last used in October.', options: [['Leave the job search out', 'Suggested'], 'Bring everything'], by: 'Or just type what to leave out.' }),
+      panel: `<section class="d-sec" data-from="setup"><h3>12 parts</h3><div class="d-list">${[['Tasks', 'Waiting for you', 'soon'], ['How to work with you', 'Waiting for you', 'soon'], ['Projects and people', 'Waiting for you', 'soon'], ['Daily notes', 'Next', ''], ['Weekly review', 'Later', ''], ['Price watch', 'Later', '']].map(([name, state, dot]) => `<div class="d-row d-plain"><span>${name}</span><span class="row small"><span class="dot ${dot}"></span>${state}</span></div>`).join('')}</div><button class="d-link small" style="justify-self:start">Show the 6 others</button></section><div class="row"><button class="btn" data-go="inbox:Tasks you bring over">Open the first</button><button class="btn">${icon('pause')}Pause</button></div><p class="small muted" data-from="fixed">I delete the file 30 days after your last answer. <button class="d-link">Delete it now</button></p>` },
+    'Connect an app': { makes: 'What I found',
+      html: me('Connect my Linear.') + says(`<p>Found it, on Linear's own site. You sign in there, then I show you what I can use.</p>${work('searched the web<br>read 2 pages of linear.app<br>9 seconds · $0.01')}`) + `<div class="card" data-from="fixed"><h3>Connect Linear?</h3>${facts([['Address', 'mcp.linear.app/mcp'], ['Found on', '<a class="d-link" href="#" onclick="return false">linear.app/docs/mcp</a>'], ['Space', 'Work'], ['I can read', 'At once'], ['I can change things', 'Asking each time']])}<div class="row"><button class="btn primary" data-go="settings:Pick its tools">${icon('plug')}Sign in at Linear</button><button class="btn">Not now</button></div></div>`,
+      panel: `<section class="d-sec" data-from="fixed"><h3>Linear</h3>${facts([['Run by', 'linear.app, the same site'], ['Who writes in it', 'Other people too']])}<button class="d-link small" style="justify-self:start" data-go="settings:What I found">Change these</button></section>` },
+    'Another agent': { makes: 'For your yes',
+      html: `<p class="small muted" data-from="fixed">Claude Code writes here, with its own key. What it says never counts as yours. <button class="d-link" data-go="settings:Another agent">What it may do</button></p>` + me('<span class="small muted">Claude Code</span><br>What did Northwind decide about the logo?') + says('<p>The blue one, on 10/12. They want it without the line under it.</p>') + me('<span class="small muted">Claude Code</span><br>Done. Tell them the new files are online.') + says('<p>I wrote the email. It waits for a yes.</p>'),
+      panel: approvalCard({ title: 'Send this email', foot: 'Claude Code asked for this. No answer means no.', options: ['Send it', 'Change it', "Don't send"], rows: [['To', 'marta@northwind.example'], ['From', 'Work account'], ['Subject', 'The new logo is online'], ['Text', '<div class="d-mail">Hi Marta,\n\nThe logo is online, in blue and without the line.</div>']] }) },
     Stopped: { makes: 'About',
       html: me('Ask the ski hotel if we can check in at noon.') + says(`<p>I wrote a short email and asked for your yes.</p><p class="row small muted">${icon('close')}You said no to sending it, 09:48</p><p>Stopped because you declined the email. The draft is saved. I won't ask again unless you bring it up.</p>`),
       panel: quote('Draft to the ski hotel, not sent', 'Hello, could we check in at noon on 03/02? Our train arrives early.') + task('Arrive early at the hotel', [['Project', 'Ski week'], ['When', 'Not planned yet']]) },
@@ -2324,8 +2400,8 @@ DAILY.INBOX = (() => {
       html: me('Keep Friday afternoon free.') + says("<p>Done. Two tasks moved to Monday.</p><button class=\"d-quiet small\">" + icon('undo') + 'Undo</button>') + card("You're over this month's $20", 'I still answer what you type. What I do by myself has stopped until 01/01.', ['Raise to $30', 'Choose another amount']),
       panel: plan([['Slides, first pass', 'Fri 14:00 to Mon 09:00'], ['Order the handouts', 'Fri 16:00 to Mon 10:30']]) },
     'Key caught': { makes: 'About',
-      html: me('Here is the search key: <span class="muted">[key removed]</span>') + card('That looks like a key', 'I removed it before any model saw it.', ['Save the key to the vault', 'Discard the key']) + me('The order number is 8f3kQz71LmXv09aPtR') + card('Is this a key?', 'It looks random. I have not sent it yet.', ['Send anyway', 'Edit the message']),
-      panel: task('Set up web search', [['Project', 'Jess'], ['When', 'Today']]) },
+      html: me('Here is the key for Ledgerly: <span class="muted">[key removed]</span>') + card('That looks like a key', 'I removed it before any model saw it.', ['Save the key to the vault', 'Discard the key']) + me('The order number is 8f3kQz71LmXv09aPtR') + card('Is this a key?', 'It looks random. I have not sent it yet.', ['Send anyway', 'Edit the message']),
+      panel: task('Connect Ledgerly', [['Space', 'Work'], ['When', 'Today']]) },
   };
   const chatRow = (c, on) => `<button class="d-chat" data-open="${c.state || ''}" aria-current="${Boolean(c.state) && c.state === on}">${c.word ? `<span class="dot ${c.dot}"></span>` : '<span></span>'}<span class="d-text"><b>${c.title}</b>${c.word ? `<span class="small">${c.word}</span>` : ''}<span class="small muted d-clip">${c.gist}</span></span><span class="small muted num">${c.right}</span></button>`;
   const list = on => `<div class="row"><h1 class="grow">Chats</h1><button class="btn sm">${icon('plus')}New chat</button></div><div data-from="jess">${LIST.map(c => chatRow(c, on)).join('')}</div><div><div class="label">Earlier</div>${OLDER.map(([title, gist, right]) => chatRow({ title, gist, right }, on)).join('')}</div>`;
@@ -2352,7 +2428,7 @@ DAILY.INBOX = (() => {
   screen({
     id: 'chats', group: 'Every day', name: 'Chats', tab: null, desktop, phone: phoneView,
     note: 'The conversation in the middle, what it is making on the right. What comes out lives in its task, so a chat can be closed and forgotten.',
-    states: ['Approval', 'Question', 'Replying', 'Over the cap', 'Key caught', 'Working', 'Reported back', 'Stopped', 'Voice interview', 'Make this a script?', 'List'],
+    states: ['Approval', 'Question', 'Replying', 'Over the cap', 'Key caught', 'Working', 'Reported back', 'Stopped', 'Voice interview', 'Make this a script?', 'Bringing things over', 'Connect an app', 'Another agent', 'List'],
     ready(root, state) {
       count(root, DAILY.INBOX.ITEMS.length);
       if (state === 'Over the cap') root.querySelectorAll('.d-spend').forEach(m => { m.classList.add('over'); m.querySelector('span').textContent = '$20.40 / $20'; m.querySelector('i').style.width = '100%'; });
@@ -2657,7 +2733,7 @@ J.guide = (() => {
   const spent = `<div class="j-page">${J.back('Activity', 'activity:List')}<div><h1>Model and search costs</h1><p class="muted num">$13.00 of $20 in December</p></div>
     ${by('Cost by use', [['Conversations', '$6.40'], ['Sort new mail', '$2.20'], ['Northwind workshop', '$1.90'], ['Morning brief', '$1.50'], ['Everything else', '$1.00']])}
     ${by('Cost by space', [['Work', '$8.40'], ['Personal', '$4.60']])}
-    ${by('Cost by model or service', [['Cedar Large', '$9.20'], ['Cedar Small', '$2.10'], ['Web search', '$1.70']])}
+    ${by('Cost by model or service', [['Cedar Large', '$9.20'], ['Cedar Small', '$2.10'], ['Other models', '$1.70']])}
     <p class="small muted">The limits are in ${J.link('Tools and models', 'settings:Tools and models')}.</p></div>`;
   screen({
     id: 'activity', group: 'Jess', name: 'Activity', tab: null,
@@ -3148,11 +3224,29 @@ const Plan = (() => {
 
   /** Repeat: on a schedule, or some time after it was last done (D55). A schedule says what a missed one does (D56). */
   Plan.repeatForm = (it, skip) => `<div class="card" data-from="fixed"><h3>Repeat</h3>${kinds('On a schedule')}
-    <div class="row p-fields">${field('Every', '2', true)}${pick('', 'years')}${field('From', '14/12/24', true)}</div>
+    <div class="row p-fields">${field('Every', '2', true)}${pick('', 'years')}${field('From', '14/12/24', true)}</div>${links('Choose the months and days', 'Set a time', 'Set when it ends')}
     <div class="p-field"><span class="label">If one is missed</span>${seg([['Still needed', 'repeat'], ['Skip it', 'repeat-skip']], skip ? 'Skip it' : 'Still needed')}<span class="small muted">${skip ? 'When the next one comes, a missed one is skipped.' : 'It stays, marked late, until you do it. The next one keeps its date.'}</span></div>
     <p class="small muted">Next: Mon 14/12/26, then 14/12/28. Times are where you are. <button class="d-link">Use one time zone</button></p>${buttons('Repeat', 'repeating')}</div>`;
+
+  /** What is rarer, each asked for from a line of links: the days, the months, a time, when it ends. */
+  const links = (...names) => `<p class="small row">${names.map(name => `<button class="d-link">${name}</button>`).join('')}</p>`;
+  const toggles = (label, names, on, css = 'row') => `<div class="p-field">${label ? `<span class="label">${label}</span>` : ''}<div class="${css}">${names.map(n => `<button class="btn sm ${on.includes(n) ? 'p-on' : ''}" aria-pressed="${on.includes(n)}">${n}</button>`).join('')}</div></div>`;
+  const plain = (names, on) => `<span class="seg">${names.map(name => `<button aria-pressed="${name === on}">${name}</button>`).join('')}</span>`;
+  const month = on => `<div class="row">${plain(['Days of the month', 'A day of the week'], on)}</div>`;
+  const chosen = (every, unit, parts, next, act, at) => `<div class="card" data-from="fixed"><h3>Repeat</h3>${kinds('On a schedule')}
+    <div class="row p-fields">${field('Every', every, true)}${pick('', unit)}${field('From', '17/12/26', true)}${at ? field('At', at, true) : ''}</div>${parts}
+    <div class="p-field"><span class="label">If one is missed</span><div class="row">${plain(['Still needed', 'Skip it'], 'Still needed')}</div><span class="small muted">It stays, marked late, until you do it. The next one keeps its date.</span></div>
+    <p class="small muted">Next: ${next}. Times are where you are. <button class="d-link">Use one time zone</button></p>${buttons('Repeat', act)}</div>`;
+  const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const DATES = [...Array.from({ length: 31 }, (_, i) => String(i + 1)), 'The last day'];
+  const ends = `<div class="p-field"><span class="label">Ends</span><div class="row p-fields">${plain(['Never', 'On a date', 'After some times'], 'After some times')}${field('Times', '10', true)}</div></div>`;
+  Plan.repeatWeek = () => chosen('1', 'weeks', toggles('On', WEEK, WEEK.slice(0, 5)) + links('Only the day it starts on', 'No set time', 'Set when it ends'), 'Thu 17/12, then Fri 18/12', 'repeating-week', '18:00');
+  Plan.repeatEnds = () => chosen('2', 'weeks', toggles('On', WEEK, ['Tue', 'Thu']) + ends + links('Monday to Friday', 'Only the day it starts on', 'Set a time'), 'Thu 17/12, then Tue 29/12', 'repeating-ends');
+  Plan.repeatMonth = () => chosen('1', 'months', month('Days of the month') + toggles('', DATES, ['The last day'], 'p-dates') + links('Only the day it starts on', 'Set a time', 'Set when it ends'), 'Thu 31/12, then 31/01/27', 'repeating-month');
+  Plan.repeatYear = () => chosen('1', 'years', toggles('In', MONTHS, ['March', 'September']) + month('A day of the week') + `<div class="row p-fields">${pick('', 'The first')}${pick('', 'Monday')}</div>` + links('Only the day it starts on', 'Set a time', 'Set when it ends'), '01/03/27, then 06/09/27', 'repeating-year');
   Plan.repeatAfter = it => `<div class="card" data-from="fixed"><h3>Repeat</h3>${kinds('After I last did it')}
-    <div class="row p-fields">${field('Every', '12', true)}${pick('', 'months')}<span class="p-unit muted">after you last did it</span></div>
+    <div class="row p-fields">${field('Every', '12', true)}${pick('', 'months')}<span class="p-unit muted">after you last did it</span></div>${links('Set a time')}
     <p class="small muted">Last done 05/10/26, so the next is about 05/10/27. There is only ever one: the next counts from the day you tick it.</p>${buttons('Repeat', 'repeating-after')}</div>`;
 
   /** Remind me: at a time, or when something happens, with a latest date. */
@@ -3169,10 +3263,12 @@ const Plan = (() => {
 
   Plan.repeatLines = {
     repeating: "Every 2 years, from 14/12/24. Next: 14/12/28. If it's missed, it stays until done.", 'repeating-after': 'Every 12 months after you last did it. Next: about 05/10/27.',
+    'repeating-week': "Every weekday at 18:00. Next: Thu 17/12. If it's missed, it stays until done.", 'repeating-ends': "Every 2 weeks on Tuesday and Thursday, 10 times. Next: Thu 17/12. If it's missed, it stays until done.",
+    'repeating-month': "The last day of each month. Next: Thu 31/12. If it's missed, it stays until done.", 'repeating-year': "The first Monday of March and September. Next: 01/03/27. If it's missed, it stays until done.",
     reminding: "I'll remind you Thu 17/12 at 14:30", 'reminding-when': "I'll remind you when Book the room is done, or Fri 18/12 at the latest",
     'moved-one': 'This one moved to Sat 19/12 10:00. The others stay', 'skipped-one': 'Skipped Sun 20/12. Next: Sun 27/12',
   };
-  Plan.repeatForms = { repeat: Plan.repeatForm, 'repeat-skip': it => Plan.repeatForm(it, true), 'repeat-after': Plan.repeatAfter, remind: Plan.remindForm, 'remind-when': Plan.remindWhen, 'move-one': Plan.moveOne };
+  Plan.repeatForms = { repeat: Plan.repeatForm, 'repeat-skip': it => Plan.repeatForm(it, true), 'repeat-after': Plan.repeatAfter, 'repeat-week': Plan.repeatWeek, 'repeat-ends': Plan.repeatEnds, 'repeat-month': Plan.repeatMonth, 'repeat-year': Plan.repeatYear, remind: Plan.remindForm, 'remind-when': Plan.remindWhen, 'move-one': Plan.moveOne };
 
   /** The past and next times of a repeating item: [when, what, open]. Open ones can be moved or skipped alone. */
   Plan.times = it => {
@@ -3378,8 +3474,8 @@ const Plan = (() => {
     return draw;
   };
 
-  const PAGES = { Task: 'Compare boiler quotes', 'Simple task': 'Call the bank about the rate', "Jess's task": 'Find three examples', 'Jess paused': 'Compare boiler quotes', Project: 'Northwind workshop', Goal: 'Run 10 km by June', 'More menu': 'Compare boiler quotes', 'Wait for someone': 'Compare boiler quotes', Labels: 'Compare boiler quotes', 'Notes changed elsewhere': 'Compare boiler quotes', 'Finish a project': 'Northwind workshop', Repeat: 'Car inspection', 'Repeat, after': 'Oil change', 'On a schedule, late': 'Car inspection', 'After it\'s done': 'Oil change', 'Skip if missed': 'Water the plants', 'Move one time': 'Water the plants', 'Remind me': 'Call the bank about the rate', 'Remind me, when': 'Invite the last guests', 'Choose a place': 'Oil change', 'Choose a place, no map': 'Oil change', 'When it can happen': 'Call the bank about the rate', 'When a project can happen': 'Contoso quote', 'Who it is with': 'Check the numbers together', 'No time in common': 'Check the numbers together' };
-  const MORE = { 'More menu': 'menu', 'Wait for someone': 'wait', Labels: 'labels', 'Finish a project': 'finish', Repeat: 'repeat', 'Repeat, after': 'repeat-after', 'Move one time': 'move-one', 'Remind me': 'remind', 'Remind me, when': 'remind-when', 'Choose a place': 'place', 'Choose a place, no map': 'place-typed', 'When it can happen': 'can-happen', 'When a project can happen': 'can-happen', 'Who it is with': 'people', 'No time in common': 'people-never' };
+  const PAGES = { Task: 'Compare boiler quotes', 'Simple task': 'Call the bank about the rate', "Jess's task": 'Find three examples', 'Jess paused': 'Compare boiler quotes', Project: 'Northwind workshop', Goal: 'Run 10 km by June', 'More menu': 'Compare boiler quotes', 'Wait for someone': 'Compare boiler quotes', Labels: 'Compare boiler quotes', 'Notes changed elsewhere': 'Compare boiler quotes', 'Finish a project': 'Northwind workshop', Repeat: 'Car inspection', 'Repeat on weekdays': 'Water the plants', 'Repeat, then end': 'Water the plants', 'Repeat in a month': 'Water the plants', 'Repeat in chosen months': 'Water the plants', 'Repeat, after': 'Oil change', 'On a schedule, late': 'Car inspection', 'After it\'s done': 'Oil change', 'Skip if missed': 'Water the plants', 'Move one time': 'Water the plants', 'Remind me': 'Call the bank about the rate', 'Remind me, when': 'Invite the last guests', 'Choose a place': 'Oil change', 'Choose a place, no map': 'Oil change', 'When it can happen': 'Call the bank about the rate', 'When a project can happen': 'Contoso quote', 'Who it is with': 'Check the numbers together', 'No time in common': 'Check the numbers together' };
+  const MORE = { 'More menu': 'menu', 'Wait for someone': 'wait', Labels: 'labels', 'Finish a project': 'finish', Repeat: 'repeat', 'Repeat on weekdays': 'repeat-week', 'Repeat, then end': 'repeat-ends', 'Repeat in a month': 'repeat-month', 'Repeat in chosen months': 'repeat-year', 'Repeat, after': 'repeat-after', 'Move one time': 'move-one', 'Remind me': 'remind', 'Remind me, when': 'remind-when', 'Choose a place': 'place', 'Choose a place, no map': 'place-typed', 'When it can happen': 'can-happen', 'When a project can happen': 'can-happen', 'Who it is with': 'people', 'No time in common': 'people-never' };
   screen({
     id: 'item', group: 'Plan', name: 'Task, project or goal', tab: 'Projects',
     note: 'One page for everything. The frame never changes; a part shows only when there is something in it, and the notes are plain text you or I write.',
@@ -3987,6 +4083,26 @@ Plan.week = (() => {
 })();
 </script>
 <script>
+// Set up: keys for your other agents, a part of Connections (D130, D183).
+(() => {
+  const head = (name, sub, acts = '') => `<div class="j-head"><div><h2>${name}</h2><p class="muted">${sub}</p></div><div class="row">${acts}</div></div>`;
+  const may = (what, sub, on) => J.line(what, sub, J.onOff(on, what));
+  const rights = talk => J.section('What it may do', J.from('fixed', J.lines([
+    may('Read', 'Tasks, projects, goals and their notes', true), may('Add', 'What it adds waits for your yes', true), may('Update', 'Say what is done, or that it is working on it', true),
+    may('Talk to me', 'Ask me things and give me work. It can learn what I know in these spaces', talk)])), 'It can never approve, change a setting or a rule, or see a key.');
+  const spaces = J.section('Where', J.picks(['Work', 'Personal'], ['Work']));
+  const limits = J.section('Limits', `<div class="row">${J.field('Ends on', '', 'Never')}${J.field('Most a month, in dollars', '', 'No limit')}</div>`);
+
+  const agent = `${head('Claude Code', 'For Work. Last here 12 min ago.', '<button class="btn">New key</button><button class="btn delete">Remove</button>')}<div class="j-two"><div class="j-page">${rights(true)}${spaces}</div><div class="j-page">
+    ${J.section('Lately', J.from('setup', J.lines([J.line('Marked "Fix the invoice export" done', 'Today 10:12'), J.line('Asked me what Northwind decided about the logo', 'Today 09:58', J.link('Open the chat', 'chats:Another agent')), J.line('Added "Renew the certificate"', 'Yesterday 17:40. Waiting for your yes')])))}
+    <p>${J.link('All it did', 'activity')}</p>${limits}</div></div>`;
+  const make = `${head('Let another agent in', 'Any agent on your own devices. Each gets a key of its own.')}<div class="j-two"><div class="j-page">${J.field('Its name', '', 'Claude Code')}${rights(false)}</div><div class="j-page">${spaces}${limits}<div><button class="btn primary" data-go="settings:An agent's key">Make its key</button></div></div></div>`;
+  const CONFIG = '{\n  "mcpServers": {\n    "jess": {\n      "url": "https://jess.example.ts.net/mcp",\n      "headers": { "Authorization": "Bearer jess_example_key" }\n    }\n  }\n}';
+  const key = `${head('Claude Code can come in', 'Copy this now. The key is not shown again.')}<div class="j-page" style="max-width:640px">${J.code(CONFIG)}<p>Add it to the agent's MCP servers. For a script, the address is ${J.out('jess.example.ts.net/api')}, with the same key.</p><p class="small muted">It works only on devices in your tailnet.</p><div><button class="btn primary" data-go="settings:Another agent">Done</button></div></div>`;
+  J.agents = { agent, make, key };
+})();
+</script>
+<script>
 // Set up: What I can do alone. One list of actions per connection, read from the connection itself. Not listed means ask.
 (() => {
   const LEVELS = ['Ask me', 'Tell me after', 'Just do it'];
@@ -4039,11 +4155,11 @@ Plan.week = (() => {
   const guide = () => `<div class="j-page"><div>${J.seg(['Cloudflare R2', 'Backblaze B2', 'Another'], 'Cloudflare R2')}</div>
     ${step(1, 'Make a private bucket', '', `Make it in ${J.out('Cloudflare, R2')}. Add a lock rule of 30 days, so nobody can delete a recent backup. Leave out any rule that deletes old files.`)}
     ${step(2, 'Make a key for this bucket only', '', `Make it in ${J.out('Cloudflare, R2 API tokens')}. It may read and write there, and nowhere else.`)}
-    ${step(3, 'Bring them here', `${field('Address', 'storage.example.com', '')}${field('Bucket', 'jess-backups', '')}${field('Key ID', 'K004a1b2c3', '')}${typed('Key secret', 'xxxxxxxxxxxxxxxx')}${field('Warn me at', '5 GB')}<div><button class="btn">Test the bucket</button></div>`)}
+    ${step(3, 'Bring them here', `${field('Address', 'storage.example.com', '')}${field('Bucket', 'jess-backups', '')}${field('Key ID', 'K004a1b2c3', '')}${typed('Key secret', 'xxxxxxxxxxxxxxxx')}${field('Warn me at', '5 GB')}<div><button class="btn">Test and save the bucket</button></div>`)}
     ${help()}</div>`;
   const setUp = () => `<div class="j-two"><div class="j-page">
     ${J.section('Where should backups go?', guide(), 'A storage bucket you own, at another company than your server.')}</div>
-    <div class="j-page">${J.section('The test', J.from('fixed', J.lines([ok('I can write and read it')])))}
+    <div class="j-page">${J.section('The test', J.from('fixed', `${J.lines([ok('I can write and read it')])}<p>The bucket is saved, and backups now go there. Your new recovery kit is still to be saved.</p>`))}
     ${J.section('Then save your new kit', `${command('sudo jess recovery-kit', 'It now holds the bucket key too. Run this on your server and keep it in your password manager.')}${J.field('Check code, from the last line', '', '6 letters')}<div><button class="btn primary">Check the code</button></div>`)}</div></div>`;
 
   const goBack = () => `<div class="j-page" style="max-width:640px">${J.back('Backups', 'settings:Backups')}
@@ -4056,18 +4172,52 @@ Plan.week = (() => {
 })();
 </script>
 <script>
+// Set up: adding any app (D179, D182). One field, what I found about it, the sign-in, then its tools and a test call.
+// Nothing here is a list: each app is looked up when it is asked for.
+(() => {
+  const head = (name, sub) => `<div class="j-head"><div><h2>${name}</h2><p class="muted">${sub}</p></div></div>`;
+  const labeled = (label, body) => `<section class="j-sec"><span class="label">${label}</span>${body}</section>`;
+  const facts = rows => `<dl class="j-facts" data-from="fixed">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
+  const pickOne = (text, sub, on) => `<button class="opt" aria-pressed="${on}"><i></i><span>${text}${J.note(sub)}</span></button>`;
+  const may = (what, sub, on) => J.line(what, sub, J.onOff(on, what));
+  const space = on => labeled('Space', `<div>${J.seg(['Work', 'Personal'], on)}</div>`);
+  const who = labeled('Who writes in it?', `<div class="opts" data-from="fixed">${pickOne('Other people too', 'What I read there never acts without your yes', true)}${pickOne('Only me', 'I treat it as your own words', false)}</div>`);
+  const { secret } = J.guide;
+
+  const add = `${head('Add a connection', 'Any app or service. I look up how it connects today, and show you before I connect anything.')}
+    <div class="j-page" style="max-width:560px"><label class="j-sec" style="gap:4px"><span class="label">What do you want to connect?</span><textarea class="d-write" rows="3" aria-label="What do you want to connect?" placeholder="Its name, its address, or a configuration from another assistant"></textarea></label>
+    <div><button class="btn primary" data-go="settings:What I found">Look it up</button></div>
+    <p class="small muted">Not sure which one? ${J.link('Ask me in a chat', 'chats:Connect an app')}, and I compare what there is.</p></div>`;
+
+  const found = `${head('Linear', 'Not connected yet. This is what I found.')}<div class="j-two"><div class="j-page">
+    ${facts([['Address', 'mcp.linear.app/mcp'], ['Found on', J.out('linear.app/docs/mcp')], ['Run by', 'linear.app, the same site'], ['Sign-in', 'On their site']])}
+    ${space('Work')}</div><div class="j-page">${who}<div><button class="btn primary" data-go="settings:Pick its tools">${icon('plug')}Sign in at Linear</button></div></div></div>`;
+
+  const warned = `${head('Ledgerly', 'Not connected yet. Check one thing first.')}<div class="j-two"><div class="j-page">
+    <div class="card" data-from="fixed"><div class="row" style="flex-wrap:nowrap;align-items:start">${icon('warn')}<div><h3>This isn't from Ledgerly</h3><p class="muted">Someone else made it. They will see what I send, your key included.</p></div></div></div>
+    ${facts([['Package', 'ledgerly-tools 1.4.2'], ['Found on', J.out('ledgerly-tools.example')], ['Run by', 'ledgerly-tools.example, new since 09/12/26'], ['Runs', 'On your server, apart from everything else'], ['Reaches only', 'api.ledgerly.example']])}</div>
+    <div class="j-page">${space('Work')}${secret('Ledgerly key')}<div class="row"><button class="btn">Connect anyway</button><button class="btn" data-go="settings:Add a connection">Look for another</button></div></div></div>`;
+
+  const tools = `${head('Linear', 'For Work. Connected just now.')}<div class="j-two"><div class="j-page">
+    ${J.section('It works', J.from('fixed', J.lines([`<div class="j-line"><span class="row" style="flex-wrap:nowrap"><span class="dot done"></span><span>I read your projects${J.note('4 projects, 31 open issues')}</span></span></div>`])))}
+    ${J.section('What I may read', J.from('setup', J.lines([may('Issues and projects', '', true), may('Comments', '', true), may('Customers', '', true)])), 'On from the start.')}</div>
+    <div class="j-page">${J.section('What I may do', J.from('setup', J.lines([may('Create and change issues', 'Asks each time', true), may('Comment', 'Asks each time', true), may('Delete issues', 'Asks each time', false)])), "From Linear's own list. If it changes, I ask before I use what is new.")}
+    <div><button class="btn primary" data-go="settings:Connections">Done</button></div></div></div>`;
+  J.connect = { add, found, warned, tools };
+})();
+</script>
+<script>
 // Set up: Connections, a page of Settings. Accounts by space beside the open one, and the keys Jess holds but never shows.
 (() => {
   const reconnect = '<button class="btn primary">Reconnect</button>';
   const always = '<span class="small muted">Always on</span>';
   const may = (what, sub, on) => J.line(what, sub, on === undefined ? always : J.onOff(on, what));
-  const pickOne = (text, sub, on) => `<button class="opt" aria-pressed="${on}"><i></i><span>${text}${J.note(sub)}</span></button>`;
   const head = (name, sub, acts = '') => `<div class="j-head"><div><h2>${name}</h2><p class="muted">${sub}</p></div><div class="row">${acts}</div></div>`;
   const remove = `<button class="btn delete">${icon('trash')}Remove</button>`;
   const alone = `<p>${J.link('What I can do here without asking', 'settings:What I can do alone')}</p>`;
 
   const google = (name, sub, acts, showCalendars) => `${head(name, sub, acts)}<div class="j-two">
-    ${J.section('What I may use', J.from('fixed', J.lines([may('Calendars', 'Read every one, so your whole day counts'), may('Jess calendar', 'Write your planned tasks there'), may('Travel time', 'In your main calendar, marked busy', true), may('Guests', 'Invite people to events, asking each time', true), may('Drive', 'Only files I make, and folders you share with me', true), may('Contacts', 'Read only', true)])))}
+    ${J.section('What I may use', J.from('fixed', J.lines([may('Calendars', 'Read every one, so your whole day counts'), may('Jess calendar', 'Write your planned tasks there'), may('Travel time', 'In your main calendar, marked busy', true), may('Guests', 'Invite people to events, asking each time', true), J.line('Drive', 'Files I make, and 2 folders', J.link('Change', 'settings:What I see in Drive')), may('Contacts', 'Read only', true)])))}
     <div class="j-page">${J.google.mail({ send: !showCalendars })}
       ${showCalendars ? J.google.calendars : ''}${J.section('What I asked Google for', `<p>${showCalendars ? 'Read mail, write drafts' : 'Read mail, write drafts, send mail'}, read calendars, change events, use the files I make, read contacts. Nothing else.</p>`)}${alone}<div>${remove.replace('<button', '<button data-go="settings:Remove Google"')}</div></div></div>`;
   const slack = `${head('Slack, Contoso', 'For Work. Failed since 06:10 today.', reconnect + remove)}<p class="j-read">The sign-in has expired, so I can't read their messages. Contoso is missing from your brief since yesterday 18:00.</p>
@@ -4075,18 +4225,9 @@ Plan.week = (() => {
   const notion = `${head('Notion', 'For Work. Read 20 min ago.', remove)}${J.section('What I may use', J.from('setup', J.lines([may('Read pages you shared', '', true), may('Create and change pages', 'Asks each time', true), may('Delete pages', 'Asks each time', false)])))}${alone}`;
   const key = (name, use, last, site) => `${head(name, use, '<button class="btn">Replace</button><button class="btn delete">Delete</button>')}<dl class="j-facts" data-from="setup"><dt>Saved</dt><dd class="num">02/12/26</dd><dt>Last used</dt><dd>${last}</dd><dt>Goes only to</dt><dd>${site}</dd></dl><p class="small muted j-read">Kept in your vault. It gets used for you, but the model never sees it, and no screen shows it again.</p>`;
 
-  const CATALOG = [['Google', 'Mail, calendar, files'], ['Linear', 'Issues and projects'], ['Notion', 'Pages'], ['Slack', 'Messages'], ['Todoist', 'Tasks']];
-  const labeled = (label, body) => `<section class="j-sec"><span class="label">${label}</span>${body}</section>`;
-  const add = `${head('Add a connection', 'Anything with an official connection works, also what is not in this list.')}<div class="j-two">
-    <div class="j-sec" data-scope><div class="field">${icon('search')}<input data-find aria-label="Find a service" placeholder="Find a service, or paste its address"></div><div class="j-lines" data-from="setup">${CATALOG.map(([n, s]) => `<a class="j-line ${n === 'Linear' ? 'on' : ''}" ${n === 'Google' ? 'data-go="settings:Connect Google"' : ''} data-word="${n} ${s}"><span>${n}${J.note(s)}</span>${icon('right')}</a>`).join('')}</div></div>
-    <div class="j-page"><div><h3>Linear</h3><p class="muted">The official connection, run by Linear.</p></div>${labeled('Space', `<div>${J.seg(['Work', 'Personal'], 'Work')}</div>`)}
-      ${labeled('What I may use, from Linear\'s own list', J.from('setup', J.lines([may('Read issues and projects', '', true), may('Create and change issues', 'Asks each time', true), may('Delete issues', 'Asks each time', false)])))}
-      ${labeled('Who writes in it?', `<div class="opts" data-from="fixed">${pickOne('Other people too', 'What I read there never acts without your yes', true)}${pickOne('Only me', 'I treat it as your own words', false)}</div>`)}
-      <div class="j-sec"><div><button class="btn primary">Sign in at Linear</button></div><p class="small muted">You sign in on their site, not here. Then I make one test call and tell you whether it worked.</p></div></div></div>`;
-
   const items = {
-    gwork: google('Google, work account', 'For everything in Work. Read 2 min ago.', ''), ghome: google('Google, personal account', 'For everything in Personal. The sign-in ends on Fri 18/12.', reconnect, true), slack, notion, add,
-    k1: key('OpenRouter key', 'For my models', '1 min ago', 'openrouter.ai'), k2: key('Web search key', 'For searching the web', 'yesterday', 'the search service'), k6: key('Google Maps key', 'For places and travel time', '20 min ago', 'maps.googleapis.com'), k3: key('Water company login', 'To send your meter reading', '01/12/26', 'the water company\'s site'),
+    gwork: google('Google, work account', 'For everything in Work. Read 2 min ago.', ''), ghome: google('Google, personal account', 'For everything in Personal. The sign-in ends on Fri 18/12.', reconnect, true), slack, notion, ...J.connect, ...J.agents,
+    k1: key('OpenRouter key', 'For my models', '1 min ago', 'openrouter.ai'), k6: key('Google Maps key', 'For places and travel time', '20 min ago', 'maps.googleapis.com'), k3: key('Water company login', 'To send your meter reading', '01/12/26', 'the water company\'s site'),
     k4: key('Backup bucket key', 'For your backups, every hour', 'today 14:00', 'your bucket at storage.example.com'),
   };
   const health = (kind, text) => `<span class="row small" style="flex-wrap:nowrap"><span class="dot ${kind}"></span>${text}</span>`;
@@ -4094,11 +4235,13 @@ Plan.week = (() => {
   const list = on => `<div style="padding:0 10px"><button class="btn" data-show="add">${icon('plus')}Add a connection</button></div>
     ${group('Work', [{ id: 'gwork', name: 'Google, work account', right: health('done', 'Working') }, { id: 'slack', name: 'Slack, Contoso', right: health('failed', 'Failed') }, { id: 'notion', name: 'Notion', right: health('done', 'Working') }], on)}
     ${group('Personal', [{ id: 'ghome', name: 'Google, personal account', right: health('soon', 'Ends Fri') }], on)}
-    ${group('Keys and logins', [{ id: 'k1', name: 'OpenRouter key' }, { id: 'k2', name: 'Web search key' }, { id: 'k6', name: 'Google Maps key' }, { id: 'k3', name: 'Water company login' }, { id: 'k4', name: 'Backup bucket key' }], on)}`;
+    ${group('Your other agents', [{ id: 'agent', name: 'Claude Code', right: '12 min ago' }, { id: 'make', name: 'Let another agent in', ic: 'plus' }], on)}
+    ${group('Keys and logins', [{ id: 'k1', name: 'OpenRouter key' }, { id: 'k6', name: 'Google Maps key' }, { id: 'k3', name: 'Water company login' }, { id: 'k4', name: 'Backup bucket key' }], on)}`;
   const page = on => J.panes({ list: list(on), items, on, back: 'Connections' });
   J.pages.Connections = phone => page(phone ? '' : 'slack');
   J.pages['Google open'] = () => page('gwork');
-  J.pages['Add a connection'] = () => page('add');
+  const OPEN = { 'Add a connection': 'add', 'What I found': 'found', 'Found, with a warning': 'warned', 'Pick its tools': 'tools', 'Another agent': 'agent', 'Let another agent in': 'make', "An agent's key": 'key' };
+  Object.entries(OPEN).forEach(([state, id]) => { J.pages[state] = () => page(id); });
 })();
 </script>
 <script>
@@ -4107,12 +4250,33 @@ Plan.week = (() => {
   const device = (name, sub, right) => J.line(name, sub, right);
   const out = `<button class="btn sm">${icon('exit')}Sign out</button>`;
   const key = (name, sub, last) => J.line(name, sub, last ? '<span class="small muted">Your only one, so it stays</span>' : '<button class="btn sm">Remove</button>');
-  const page = one => `<div class="j-two"><div class="j-page">
+  const first = '<div class="grid gap-2"><div><button class="btn" data-go="settings:Add a passkey">Add a passkey</button></div><p class="small muted">I ask for one you have first.</p></div>';
+  const then = `<div class="grid gap-2"><p>Confirmed. Now create the new one, on this device or another.</p><div class="row"><button class="btn primary">${icon('key')}Create a passkey</button><button class="btn" data-go="settings:Devices">Don't add one</button></div></div>`;
+  const page = (one, add = first) => `<div class="j-two"><div class="j-page">
     ${J.section('Where you are signed in', J.from('setup', J.lines([device('Chrome on Windows', 'This device, now', out), device('Jess app on Pixel 8', 'Today 08:12', out), device('Safari on iPad', '09/11/26', out)])), 'A device is signed out by itself after 90 days without use.')}</div>
-    <div class="j-page">${J.section('Passkeys', `${J.from('setup', J.lines(one ? [key('Password manager', 'Added 02/12/26, used today 08:12', true)] : [key('Password manager', 'Added 02/12/26, used today 08:12'), key('Security key', 'Added 02/12/26, never used')]))}<div><button class="btn">Add a passkey</button></div>`, 'What opens Jess. Removing one also signs out the devices that used it.')}
+    <div class="j-page">${J.section('Passkeys', `${J.from('setup', J.lines(one ? [key('Password manager', 'Added 02/12/26, used today 08:12', true)] : [key('Password manager', 'Added 02/12/26, used today 08:12'), key('Security key', 'Added 02/12/26, never used')]))}${add}`, 'What opens Jess. Removing one also signs out the devices that used it.')}
     ${J.section('If you lose them all', `${J.code('jess setup-code')}<p class="muted">Run this on your server. It prints a code that creates a new passkey.</p>`)}</div></div>`;
   J.pages.Devices = () => page(false);
+  J.pages['Add a passkey'] = () => page(false, then);
   J.pages['One passkey left'] = () => page(true);
+})();
+</script>
+<script>
+// Set up: reading pages from home (D181), and what I see in Drive (D184). Both are pages reached from Settings.
+(() => {
+  const { step, secret, help } = J.guide;
+  const inSettings = (back, title, sub, body) => `<div class="j-page" style="max-width:640px">${J.back(back, `settings:${back}`)}<div class="j-head"><div><h2>${title}</h2><p class="muted">${sub}</p></div></div>${body}</div>`;
+  J.pages['Read from home'] = () => inSettings('Tools and models', 'Browse from home', 'Sites and search engines often refuse servers. Through a computer at home they let me in, and I get no access to your home network. About 5 minutes, once.', `
+    ${step(1, 'Let your computer pass my traffic on', '', `In Tailscale on that computer, turn on "Run exit node". Then allow it on ${J.out('its page in Tailscale')}, under Edit route settings.`)}
+    ${step(2, 'Give me a rule and a key', `${J.code('"tagOwners": { "tag:jess-exit": ["autogroup:admin"] },\n"grants": [{\n  "src": ["tag:jess-exit"],\n  "dst": ["autogroup:internet"],\n  "ip": ["*"]\n}]')}${secret('Tailscale key')}`, `Add these lines to ${J.out('your access rules')}. They let me out to the internet, and to none of your devices. Then make ${J.out('an auth key')}, used once, with the tag jess-exit.`)}
+    ${step(3, 'Choose the computer', J.from('setup', `<div>${J.seg(['Desk computer', 'Laptop'], 'Desk computer')}</div>`))}
+    ${help('')}<div><button class="btn primary" data-go="settings:Tools and models">Test it</button></div>`);
+  const pick = (text, sub, on) => `<button class="opt" aria-pressed="${on}"><i></i><span>${text}${J.note(sub)}</span></button>`;
+  J.pages['What I see in Drive'] = () => inSettings('Connections', 'What I see in Drive', 'Google, personal account. I search Drive where it is and never copy it.', `
+    <div class="opts" data-from="fixed">${pick('Only files I make', '', false)}${pick('Also notes from Google Meet', 'What Gemini writes in meetings you host, wherever it is saved', false)}${pick('Also folders you pick', 'And the notes from Google Meet', true)}${pick('All of it', '', false)}</div>
+    ${J.section('Folders', J.from('setup', J.lines([J.line('Ski week', 'With what is in it, 23 files', '<button class="btn sm">Remove</button>'), J.line('House', 'With what is in it, 140 files', '<button class="btn sm">Remove</button>')])) + `<div><button class="btn">${icon('plus')}Add a folder</button></div>`, "Google can't limit me to folders, so it will say that I can read everything. My vault refuses the rest.")}
+    ${J.from('fixed', J.lines([J.line('File things there too', 'Create, move and change files. Deleting and sharing ask each time', J.onOff(false, 'File things there too'))]))}
+    <div><button class="btn primary">${icon('plug')}Sign in at Google</button></div>`);
 })();
 </script>
 <script>
@@ -4202,7 +4366,7 @@ KEYS.now = { ...KEYS.defaults };
   const money = value => `<span class="num muted">${value}</span>`, allow = (name, spent, most) => J.line(name, '', `${money(spent)}<span class="field j-short"><input value="${most}" placeholder="No limit" aria-label="Most a month for ${name}"></span>`), change = '<button class="btn sm">Change</button>';
   J.pages['Tools and models'] = () => `<div class="j-two"><div class="j-page">
     ${J.section('Models', J.from('setup', J.lines([J.line('Main model', 'Cedar Large · about $4 per million words read, $20 written', money('$9.20 this month') + change), J.line('Cheap model', 'Cedar Small · about $0.30 per million words read, $1.40 written', money('$2.10 this month') + change), J.line('Brain search', 'Cedar Find · about $0.02 per million words read', money('$0.01 this month') + change), J.line('Speech', 'Cedar Voice · about $0.10 for an hour of talking', money('$0.05 this month') + change), J.line('Reading aloud', 'Cedar Say, Anna · about $0.02 for a brief', money('$0.30 this month') + `<button class="btn sm">${icon('speaker')}Listen</button>` + change)])) + J.summary('Models by use', J.from('fixed', J.lines([J.line('Conversation', 'Main', change), J.line('Planning', 'Main', change), J.line('Drafting', 'Main', change), J.line('Pictures', 'Main', change), J.line('Sorting', 'Cheap', change), J.line('Summaries', 'Cheap', change)]))), 'Everything I do uses the main or the cheap one, unless you give it its own. Brain search, speech and reading aloud need their own kind. I took the cheapest for speech.')}
-    ${J.section('Tools', J.from('fixed', J.lines([J.line('Web search', '$0.005 a search. If it fails, I say so and stop.', money('$1.10 this month') + change), J.line('Reading pages', 'Free, through the same service', money('$0 this month') + change), J.line('Browser', 'Goes out from the server', J.seg(['Server', 'Home'], 'Server'), true)])))}</div>
+    ${J.section('Tools', J.from('fixed', J.lines([J.line('Web search', 'I search by myself. Free, no key', change), J.line('Where I go out from', 'Your desk computer when it is on, or else the server', J.link('Change', 'settings:Read from home'), true)])))}</div>
     <div class="j-page">${J.section('Model and search costs', `<div class="j-sec" data-from="setup"><div class="row"><span class="grow">This month</span><span class="num">$13.00 of $20</span></div><div class="meter"><i style="width:65%"></i></div>${J.link('See model and search costs', 'activity:Model and search costs')}</div><div class="row" style="align-items:end">${J.field('Most per month, in dollars', '20', '')}<button class="btn">Save</button></div>`, 'I warn you at 80%. At the limit, what I do by myself stops; I still answer what you type.')}
     ${J.section('Cost limits by space and project', J.from('setup', J.lines([allow('Work', '$8.40', '$12'), allow('Personal', '$4.60', ''), allow('Northwind workshop', '$1.90', '$5'), allow('Sort new mail', '$2.20', '')])), 'Optional. A project or an automation sets its own on its page; anything without one counts against the month.')}
     <p class="small muted">What a tool may do without asking is in ${J.link('What I can do alone', 'settings:What I can do alone')}.</p></div></div>`;
@@ -4288,7 +4452,7 @@ KEYS.now = { ...KEYS.defaults };
   const { say, choice } = window.J_SETUP;
   const dump = {
     html: say("Tell me what's on your mind", 'Anything, in any order. I sort it and show you what I understood.')
-      + `<div class="card"><div class="row" style="gap:16px;flex-wrap:nowrap"><button class="btn j-mic" aria-label="Record">${icon('mic')}</button><span>Tap, and talk for as long as you like${J.note('Or type below, one thing after another')}</span></div><textarea class="j-area" aria-label="Type it" placeholder="Book the train, call the bank, something about the boiler"></textarea></div>`,
+      + `<div class="card"><div class="row" style="gap:16px;flex-wrap:nowrap"><button class="btn j-mic" aria-label="Record">${icon('mic')}</button><span>Tap, and talk for as long as you like${J.note('Or type below, one thing after another')}</span></div><textarea class="j-area" aria-label="Type it" placeholder="Book the train, call the bank, something about the boiler"></textarea></div><div class="card"><div class="row"><span class="grow">You have it somewhere else already?${J.note('Another assistant, a task app, a folder of notes. You go on here, and it comes to your Inbox in parts')}</span><button class="btn" data-go="chats:Bringing things over">${icon('file')}Bring it over</button></div></div>`,
     go: 'Sort it', to: 'What I understood',
   };
   /* Sorting needs a model: set up, it comes back here */
@@ -4317,7 +4481,12 @@ KEYS.now = { ...KEYS.defaults };
     go: 'Open Today', skip: '',
   };
 
-  const STEPS = [...window.J_STEPS, ['Brain dump', dump], ['First plan', plan], ['Routines', routines], ['Trust', trust], ['Backups', last]];
+  const home = {
+    html: say('Let me browse from your home', "Optional. I search the web from your server, and many sites refuse servers. You already use Tailscale, so a computer at home can pass that traffic on.")
+      + `<div class="card">${J.lines([J.line('Your home network', 'I get no access to it, nor to your other devices'), J.line('When that computer is off', 'I go out from the server, as before'), J.line('It takes', 'About 5 minutes')])}</div>`,
+    go: 'Set it up',
+  };
+  const STEPS = [...window.J_STEPS, ['Brain dump', dump], ['First plan', plan], ['Routines', routines], ['Trust', trust], ['Browse from home', home], ['Backups', last]];
   const names = STEPS.map(s => s[0]), PARTS = window.J_PARTS;
   const states = names.flatMap(n => [n, ...Object.keys(PARTS).filter(p => PARTS[p][0] === n)]);
   const skipFor = (step, i) => (i === 0 || step.skip === '' ? '' : `<button class="btn" data-go="onboarding:${step.skipTo || names[i + 1]}">${step.skip || 'Skip for now'}</button>`);
@@ -4351,7 +4520,7 @@ KEYS.now = { ...KEYS.defaults };
       back('OpenRouter key', 'For my models', 'OpenRouter, Keys, Create key', enter),
       back('Backup bucket key', 'For your backups', 'Your storage provider, a key for jess-backups only', enter),
     ])))}
-    ${J.section('Done', J.from('fixed', J.lines([done('Google, personal account', 'For everything in Personal'), done('Web search key', 'For searching the web')])))}
+    ${J.section('Done', J.from('fixed', J.lines([done('Google, personal account', 'For everything in Personal'), done('Google Maps key', 'For places and travel time')])))}
     <div class="j-sec" style="gap:8px"><p class="small muted">After the bucket key, save your new recovery kit. On your server, run</p>${J.code('sudo jess recovery-kit')}</div></div>`;
 })();
 </script>
@@ -4390,7 +4559,7 @@ KEYS.now = { ...KEYS.defaults };
 (() => {
   const NAV = ['You', 'How to work with me', 'How you write', 'Spaces', 'Schedule rules', 'What I can do alone', 'Connections', 'Notifications', 'Keys and formats', 'Theme', 'Tools and models', 'Skills and scripts', 'Devices', 'Updates', 'Backups'];
   /* States that show a page at another moment */
-  const OF = { 'How you write, empty': 'How you write', 'A rule you wrote': 'How to work with me', 'Remove a space': 'Spaces', 'Theme with files': 'Theme', 'Theme preview': 'Theme', 'One passkey left': 'Devices', 'Asks first': 'Updates', 'Set up backups': 'Backups', 'Go back': 'Backups', 'Reconnect after a restore': 'Connections', 'Connect Google': 'Connections', 'Connect Google, work': 'Connections', 'Connect Google, with help': 'Connections', 'Google connected': 'Connections', 'Google reconnected': 'Connections', 'Google, a part missing': 'Connections', 'Google blocked': 'Connections', 'Remove Google': 'Connections', 'Google Maps key': 'Connections' };
+  const OF = { 'How you write, empty': 'How you write', 'A rule you wrote': 'How to work with me', 'Remove a space': 'Spaces', 'Theme with files': 'Theme', 'Theme preview': 'Theme', 'Add a passkey': 'Devices', 'One passkey left': 'Devices', 'Asks first': 'Updates', 'Set up backups': 'Backups', 'Go back': 'Backups', 'Reconnect after a restore': 'Connections', 'Connect Google': 'Connections', 'Connect Google, work': 'Connections', 'Connect Google, with help': 'Connections', 'Google connected': 'Connections', 'Google reconnected': 'Connections', 'Google, a part missing': 'Connections', 'Google blocked': 'Connections', 'Remove Google': 'Connections', 'Google Maps key': 'Connections', 'Read from home': 'Tools and models' };
   const ABOUT = ['Your name, home and time zone', 'What I should know, and my character', 'For what I write in your name', 'Work, personal, and your labels', 'When I plan what', 'What asks, what doesn\'t', 'Accounts, keys and logins', 'When I may interrupt you', 'Shortcuts, dates, times and amounts', 'Light, dark, or your own look', 'What I run on, and what it costs', 'What I learned to do, and how it is kept in order', 'Where you are signed in', 'New versions, and when they come', 'Copies of everything, and going back'];
   const pageOf = state => (NAV.includes(state) ? state : OF[state] || 'Connections');
   const nav = on => `<nav class="j-nav" aria-label="Settings" data-from="fixed"><h1>Settings</h1>${NAV.map(p => `<button data-go="settings:${p}" ${p === on ? 'aria-current="page"' : ''}>${p}</button>`).join('')}</nav>`;
@@ -4398,7 +4567,7 @@ KEYS.now = { ...KEYS.defaults };
   screen({
     id: 'settings', group: 'Set up', name: 'Settings', tab: null,
     note: 'How Jess plans, what it may do alone, what it is connected to and when it may interrupt. The defaults work without a visit.',
-    states: ['Schedule rules', 'What I can do alone', 'Connections', 'Google open', 'Connect Google', 'Connect Google, work', 'Connect Google, with help', 'Google connected', 'Google reconnected', 'Google, a part missing', 'Google blocked', 'Remove Google', 'Google Maps key', 'Add a connection', 'Notifications', 'Keys and formats', 'Tools and models', 'Skills and scripts', 'How to work with me', 'A rule you wrote', 'How you write', 'How you write, empty', 'You', 'Spaces', 'Remove a space', 'Theme', 'Theme with files', 'Theme preview', 'Devices', 'One passkey left', 'Updates', 'Asks first', 'Backups', 'Set up backups', 'Go back', 'Reconnect after a restore', 'Phone list'],
+    states: ['Schedule rules', 'What I can do alone', 'Connections', 'Google open', 'Connect Google', 'Connect Google, work', 'Connect Google, with help', 'Google connected', 'Google reconnected', 'Google, a part missing', 'Google blocked', 'Remove Google', 'Google Maps key', 'What I see in Drive', 'Add a connection', 'What I found', 'Found, with a warning', 'Pick its tools', 'Another agent', 'Let another agent in', "An agent's key", 'Notifications', 'Keys and formats', 'Tools and models', 'Read from home', 'Skills and scripts', 'How to work with me', 'A rule you wrote', 'How you write', 'How you write, empty', 'You', 'Spaces', 'Remove a space', 'Theme', 'Theme with files', 'Theme preview', 'Devices', 'Add a passkey', 'One passkey left', 'Updates', 'Asks first', 'Backups', 'Set up backups', 'Go back', 'Reconnect after a restore', 'Phone list'],
     desktop: state => { const s = state === 'Phone list' ? NAV[0] : state; return `<div class="body full"><div class="j-set">${nav(pageOf(s))}<div class="j-body">${J.pages[s](false)}</div></div></div>`; },
     phone: state => (state === 'Phone list' ? list : `<div class="j-phone-head">${J.back('Settings', 'settings:Phone list')}<h1>${pageOf(state)}</h1></div>${J.pages[state](true)}`),
     ready(root, state) { J.fillChosen(root); J.themePreview(state); },

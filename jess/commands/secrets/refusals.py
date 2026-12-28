@@ -115,21 +115,6 @@ class MapsKeyRefusedError(CommandError):
         return {"test": self.test.model_dump(mode="json")}
 
 
-class NoConfirmingPasskeyError(CommandError):
-    code = "no_confirming_passkey"
-
-    def __init__(self) -> None:
-        super().__init__("None of your passkeys can confirm this: run `sudo jess setup-code` to create one that can")
-
-
-class PasskeyRefusedError(CommandError):
-    status = 403
-    code = "passkey_refused"
-
-    def __init__(self) -> None:
-        super().__init__("The passkey's answer was refused, so nothing changed: try again")
-
-
 class AddressNotAllowedError(CommandError):
     """The broker doesn't let this request out (tech §1.5): nothing was sent."""
 
@@ -209,8 +194,6 @@ _ERRORS: dict[str, type[CommandError]] = {
     "no_answer": NoAnswerError,
     "not_sent": NotSentError,
     "address_not_allowed": AddressNotAllowedError,
-    "no_confirming_passkey": NoConfirmingPasskeyError,
-    "passkey_refused": PasskeyRefusedError,
 }
 
 

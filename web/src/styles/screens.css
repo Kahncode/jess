@@ -6,16 +6,25 @@
  */
 
 /* The frame: the header, the screen filling the rest of the window, the tabs at the bottom on a phone */
-.frame { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; height: 100dvh; }
+.frame { display: grid; grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; height: 100dvh; }
 .frame > :is(.phone-bar, .phone-nav) { display: none; }
-.frame > .phone-nav { grid-row: 5; }
-.frame-body { grid-row: 4; min-height: 0; overflow: hidden; display: grid; }
+.frame > .phone-nav { grid-row: 6; }
+.frame-body { grid-row: 5; min-height: 0; overflow: hidden; display: grid; }
 .frame > .updating { margin: 12px 24px 0; }
+/* What is read aloud once its screen was left, with its Pause and Stop */
+.reading-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 8px 24px; background: var(--paper-sunken); border-bottom: 1px solid var(--line); }
+.frame > .reading-bar { grid-row: 4; }
 .menu { position: fixed; inset: 84px 16px auto auto; margin: 0; z-index: var(--layer-dropdown); background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-popover); padding: 6px; min-width: 200px; color: var(--ink); }
 .menu:popover-open { display: grid; }
 .menu a { display: flex; gap: 10px; align-items: center; min-height: 40px; padding: 0 10px; border-radius: var(--radius-mark); color: var(--ink); text-decoration: none; }
 .menu a:hover, .menu a[aria-current="page"] { background: var(--paper-sunken); }
 .menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; width: 100%; }
+/* A notification with the app in front: under the header, over the screen (daily.css, .d-push) */
+.notice-dock { position: fixed; z-index: var(--layer-dropdown); top: 104px; right: 16px; width: min(440px, calc(100% - 32px)); }
+.notification { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 8px 12px; padding: 12px; }
+.notification .logo { width: 40px; height: 40px; }
+.notification .told { min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.notification .row { grid-column: 2 / -1; }
 .undo-dock { position: fixed; z-index: var(--layer-dropdown); left: 50%; bottom: 24px; transform: translateX(-50%); width: min(520px, calc(100% - 32px)); }
 
 /* The month's model spend, always in sight (shell.css, .d-spend): amber once the limit is reached */
@@ -170,6 +179,7 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
 .inbox-row .text { display: grid; min-width: 0; }
 .inbox-row .text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inbox-pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.inbox-settled { margin: 24px 32px 0; }
 .inbox-scroll { flex: 1; min-height: 0; overflow-y: auto; }
 .inbox-item { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 40px; padding: 24px 32px; align-items: start; }
 .inbox-foot { display: flex; gap: 24px; align-items: center; min-height: 69px; padding: 10px 32px; border-top: 1px solid var(--line); }
@@ -179,6 +189,9 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
 /* Beside a card the time engine raised (daily.css, .d-context): its parts, their facts and lists */
 .inbox-aside { display: grid; gap: 24px; align-content: start; min-width: 0; }
 .inbox-aside .sec > h3 { font: 600 var(--text-body) var(--font-heading); }
+.inbox-models { table-layout: fixed; }
+.inbox-models th { overflow-wrap: anywhere; }
+.inbox-models tbody th { color: var(--ink); }
 .inbox-aside .facts { grid-template-columns: fit-content(50%) minmax(0, 1fr); gap: 6px 16px; }
 /* The subject of an email, in the words of who wrote it */
 .outside-subject { font-weight: 600; overflow-wrap: anywhere; }
@@ -189,6 +202,8 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
   .frame > .phone-bar { display: flex; gap: 8px; align-items: center; padding: 8px 16px; background: var(--paper-raised); border-bottom: 1px solid var(--line); }
   .frame > .phone-nav { display: grid; }
   .frame > .updating { margin: 12px 16px 0; }
+  .reading-bar { padding: 8px 16px; }
+  .listen .btn.sm, .reading-bar > .btn.sm { min-height: 44px; }
   .frame-body { overflow: auto; padding: 16px; display: block; }
   .spend { min-height: 44px; align-content: center; }
   .menu { inset: 68px 16px auto auto; }
@@ -234,6 +249,7 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
   .inbox-side { padding: 0; border: 0; overflow: visible; }
   .inbox[data-show="card"] .inbox-side, .inbox[data-show="list"] .inbox-scroll { display: none; }
   .inbox-scroll { overflow: visible; }
+  .inbox-settled { margin: 0 0 16px; }
   .inbox-item { grid-template-columns: minmax(0, 1fr); padding: 0; gap: 24px; }
   .inbox-foot { position: sticky; bottom: 0; z-index: 2; min-height: 0; margin-top: 16px; padding: 0; border: 0; }
   .inbox-foot .undo-line { box-shadow: var(--shadow-popover); }

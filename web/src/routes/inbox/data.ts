@@ -68,6 +68,11 @@ export function isCapture(card: Card): boolean {
   return card.beside?.kind === "capture" || card.kind.startsWith("captures.");
 }
 
+/** The card for what was found in outside material, to keep or skip (jess/commands/captures/asking.py). */
+export function isFound(card: Card): boolean {
+  return card.kind === "captures.proposals" && card.beside?.kind === "capture";
+}
+
 export const GROUPS: readonly { id: Group; label: string }[] = [
   { id: "today", label: "Today" },
   { id: "this_week", label: "This week" },

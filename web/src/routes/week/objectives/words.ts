@@ -71,13 +71,6 @@ export function tasksOf({ progress }: Item): string {
   return `${String(done)} of ${String(total)} ${total === 1 ? "task" : "tasks"}`;
 }
 
-/** "2nd", "3rd", "21st". */
-export function ordinal(n: number): string {
-  const teen = n % 100 > 10 && n % 100 < 14;
-  const end = teen ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th");
-  return `${String(n)}${end}`;
-}
-
 /** "Contoso quote, due Tue 22/12", under a suggestion. */
 export function suggestionNote(format: Formatter, { item, parent }: Suggestion): string {
   const due = dueOf(item);

@@ -21,7 +21,7 @@ export type View =
 /** Added since the app opened. */
 export interface Added {
   id: string;
-  /** Its text, or what it is: "Picture". */
+  /** Its text, its name, or what it is: "Picture". */
   name: string;
   kind: KeptCapture["kind"];
 }
@@ -55,7 +55,8 @@ export interface Adding {
   setDraft: (change: (draft: Draft) => Draft) => void;
   /** Written on the device, then sent. Rejects when the device can't keep it. */
   addText: (text: string, source: "typed" | "pasted", beside: Beside) => Promise<void>;
-  addPictures: (files: readonly File[]) => Promise<void>;
+  /** A picture to sort for what it shows, or a file of any other kind. Rejects as `addText` does. */
+  addFile: (file: File) => Promise<void>;
   /** Try what waits now. */
   send: () => void;
   /** Delete one that Jess hasn't. */

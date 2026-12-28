@@ -15,6 +15,7 @@ from jess.commands import Actor
 from jess.commands.activity import ActivityFilter, EffectEntry, Entry, UndoState, read_activity
 from jess.commands.activity_why import WhyCould
 from jess.commands.calendars.undoing import undo_change_set
+from jess.commands.notifications.read import NotificationView
 from jess.commands.secrets.client import SecretsClient
 from jess.db.models import ChangeSet
 
@@ -56,6 +57,8 @@ class EntryOut(BaseModel):
     effect: EffectEntry | None = None
     # Why Jess could do it; None for what you did, an undo, or a failure
     why: WhyCould | None = None
+    # "Why did you ping me?": what a notification told you of, each with why. Empty for any other entry
+    notified: list[NotificationView] = []
 
 
 class ActivityPage(BaseModel):
@@ -87,6 +90,7 @@ def _entry(entry: Entry) -> EntryOut:
         undo=entry.undo,
         effect=entry.effect,
         why=entry.why,
+        notified=entry.notified,
         changed_since=[
             ChangedSinceOut(table=c.table_name, row_id=c.row_id, state=c.state, columns=list(c.columns))
             for c in entry.changed_since

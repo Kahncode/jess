@@ -46,6 +46,8 @@
 .p-group summary > span { white-space: nowrap; }
 .p-group summary > .p-title { overflow: hidden; text-overflow: ellipsis; }
 .p-group .items { padding: 0 0 12px; }
+.p-nextstep { display: block; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.p-group > .p-nextstep { margin: -8px 0 8px 28px; }
 .p-group .btn.sm { height: 28px; }
 .p-title { font-weight: 600; color: var(--ink); }
 .p-progress { display: inline-flex; gap: 10px; align-items: center; width: 120px; }
@@ -62,6 +64,8 @@
 .p-columns { position: sticky; top: -24px; z-index: 2; background: var(--paper); padding: 6px 0 6px 28px; margin: 0; }
 .item.p-small { display: flex; gap: 12px; align-items: center; }
 .p-goal { font: inherit; text-align: left; width: 100%; background: none; border: 0; border-block: 1px solid var(--line); display: flex; gap: 12px; align-items: center; min-height: 48px; margin-bottom: 16px; padding-left: 28px; color: var(--ink); cursor: pointer; }
+.p-goal:has(.p-nextstep) { flex-wrap: wrap; gap: 0 12px; padding-block: 10px; }
+.p-goal > .p-nextstep { flex-basis: 100%; }
 .p-empty { display: grid; gap: 12px; justify-items: start; padding: 32px 0; }
 
 /* Adding by hand */
@@ -102,6 +106,10 @@
 /* Fields side by side line up on their boxes, whether or not each has a label */
 .p-fields { align-items: end; }
 .p-unit { line-height: var(--control); }
+/* The days of a month, in weeks of seven, the last day at their end */
+.p-dates { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; max-width: 360px; }
+.p-dates .btn { padding-inline: 0; }
+.p-dates .btn:last-child { grid-column: span 4; }
 
 /* The notes: Markdown in, a fixed set of elements out */
 .p-doc { display: grid; gap: 12px; max-width: 68ch; overflow-wrap: anywhere; }
@@ -224,7 +232,7 @@
 /* On a phone: the list, or the page, one at a time */
 @media (max-width: 760px) {
   .p-split, .p-full { display: block; height: auto; }
-  .btn.p-value { min-height: 44px; }
+  .btn.p-value, .p-dates .btn { min-height: 44px; }
   .p-split > *, .p-full > * { border: 0; }
   .p-scroller { padding: 0; overflow: visible; }
   .p-full > * + * { margin-top: 24px; }

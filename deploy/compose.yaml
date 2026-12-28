@@ -443,7 +443,7 @@ services:
     command: ["secrets"]
     environment:
       <<: *secrets-config
-      # The passkey that confirms going back to a time is bound to it, and is checked here (D76)
+      # Google sends the browser back to it after a sign-in
       WEB__ADDRESS: ${JESS_ADDRESS:?set JESS_ADDRESS in config/.env}
     secrets: [secrets_token, egress_token]
     volumes:
@@ -566,7 +566,7 @@ services:
     security_opt:
       - no-new-privileges:true
       # Docker's own profile, with the calls bubblewrap needs and without six that hold memory no process maps. Other
-      # ways to hold some remain: the memory limit below is all that holds them (D175)
+      # ways to hold some remain: the memory limit below is all that holds them (D185)
       - seccomp=./sandbox/seccomp.json
       # The host tools load it (host/jess_host/install/jess-sandbox.apparmor). A server without AppArmor ignores it
       - apparmor=jess-sandbox

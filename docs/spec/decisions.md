@@ -791,7 +791,77 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Rejected:* removing the key from requests to the run's other hosts, which code can get round by writing it another way.
 *Became:* [tech §1.4].
 
-**D175. A run's memory limit covers the memory its processes map, and the container's limit alone holds the rest.** (28/12/26) The kernel holds each process, and the service adds up all the run's processes every quarter of a second and ends the run when it is over. The rest is shared memory a program wrote then let go of, and what waits in sockets and pipes: only the container's 2 GB limits it. Files are in memory too: they count toward the 2 GB, under a size limit of their own for each folder. No kernel limit for each run is built now.
+---
+
+## Any passkey confirms going back to a time (28/12/26)
+
+**D175. A passkey is a passkey: any one that signs in to Jess also confirms going back to a time, and undoing it.** Supersedes D76. Those there before, those added in Settings and those made with a setup code alike; a removed one no longer does. `jess` checks the answer, as it does for signing in: fresh, for that change only, one answer within five minutes. `secrets` keeps no public keys and only writes the approval in `vault/`, which the host acts on. Adding a passkey while signed in now asks for one you already have, so an open session alone can neither add one nor go back.
+*Why:* the usual passkey signed in, then failed when something had to be recovered, and nothing on the screen told the two kinds apart.
+*Risk accepted:* a compromised `jess` can start a going back alone. It can already read and change nearly all the data, and going back can be undone for 7 days.
+*Rejected:* `secrets` checking the answer against the keys `jess` gives it, which protects no more and keeps a second check of the same thing; a way to promote a passkey, one more thing to know before the day it is needed.
+*Became:* [tech §1.9], [tech §2.8].
+
+## Reading aloud (28/12/26)
+
+**D176. The app says what is read aloud, in short parts, and plays raw sound.** The app turns what Jess wrote into the words one would say, since only it knows your formats, and asks for them at most 300 characters at a time, the next once 10 seconds are left to hear. The API passes on each part's 16-bit PCM as it comes. That request changes nothing but what it costs, so it carries no idempotency key: a key stores the answer, and the sound is never kept. Reading aloud stops at a spending limit, as what Jess does by itself. Details D132.
+*Why:* stopping then pays for little that was not heard, PCM joins with no gap, and every voice on offer gives it.
+*Rejected:* one long answer for the whole text, paid for in full however early you stop; MP3, which some voices don't give and whose parts don't join cleanly; making the words on the server, which would need a second formatter.
+*Risk accepted:* a voice that takes less than 300 characters at once isn't offered, and with the phone locked the sound may pause, so the screen is kept on.
+*Became:* [tech §1.16, §6.5].
+
+## Import (28/12/26)
+
+**D177. Import is a skill Jess uses in a chat, whenever you have something to bring, in parts that each wait in the Inbox.** It takes a dump, from anywhere; a connection is another way to get one, never needed. Nothing is written for one assistant or one app. The dump is deleted 30 days after its last part is answered.
+*Why:* people move over in steps and from several places. A large import fits in no context and in no sitting: a run and a card per part solves both, and what you answer on one spares questions on the next. A dump is a copy of a whole life, which a kept source isn't.
+*Rejected:* a step of the onboarding, or a page in Settings; one screen to review it all; a limit on the number of questions, which would leave most imports half understood; reading an assistant's own backup, which holds its keys and changes with its versions; keeping dumps for good.
+*Became:* [features §4b], [tech §4.8].
+
+**D178. Notes you wrote count as said by you when imported.** Jess asks who wrote them. What another assistant remembered stays its claim.
+*Why:* a page with a claim taints every run that reads it (§1.3), so a whole vault of claims would make nearly every chat ask more.
+*Risk accepted:* outside words you once pasted in a note, and that the classifier missed, count as yours.
+*Rejected:* every imported page as `claimed`.
+*Became:* [features §4b], [tech §4.8].
+
+## The web, connections and other agents (28/12/26)
+
+**D179. Jess has no catalogue of services in its code.** How a service connects, and which one to recommend, is looked up on the spot, from its own pages, by a skill, and shown before anything is connected. The code keeps only what holds for all: keys in the vault, reads on and actions asking, pinned descriptions, results untrusted. Google's calendar and mail stay built in, since the product depends on them (D67).
+*Why:* services, gateways and their addresses change every week, like models (§4.3). A list in the code would be wrong soon, and would favour whoever is on it.
+*Rejected:* a curated catalogue with logos and checked addresses; a suggested search service; adapters for well-known services.
+*Risk accepted:* a page can lie about where a service is. The card shows both domains and warns when they differ or are new.
+*Became:* [features §18b], [tech §5.2, §5.4].
+
+**D180. Searching the web never asks. What is limited is which addresses may be opened.** Queries are no longer checked for confidentiality. A run opens only addresses it was given word for word.
+*Why:* a question before each search would make research useless, and other assistants don't ask either. A search goes to the service you chose; an address made up by a tricked run goes to whoever tricked it.
+*Rejected:* a card for a query that uses private notes; a list of allowed sites.
+*Risk accepted:* your search service sees what Jess looks for, private matters included; a hostile page can still learn a little from which of its links is opened.
+*Became:* [features §18, §18b], [tech §1.5, §5.4].
+
+**D181. Jess searches and reads pages by itself, from where it runs, and from your home when it can.** No key, no account, no cost. A connection or the model provider's search can take over if you choose it. The home route (D36) comes with web research instead of the browser. Jess suggests it, and once set up it is used by default for searches and pages.
+*Why:* the simplest thing that works, with nothing to sign up for. Search engines and sites often refuse a data center; Jess is in a tailnet already, so a home connection is a few minutes away, without giving Jess the home network.
+*Rejected:* the model provider's paid search as the default; a paid search or page-reading service as the default; moving to a paid search when the free one is refused; pages waiting for your computer to be on.
+*Risk accepted:* public engines may refuse, change their pages, or not allow automatic searches in their terms. Then search fails, says so, and you can choose another way.
+*Supersedes:* in D36, direct as the default, for searches and pages only. The browser keeps its rules.
+*Became:* [features §18b], [tech §5.4, §5.5], M14 in the plan.
+
+**D182. MCP servers that run locally are supported like the others, in the sandbox.** With the same configuration other assistants take.
+*Why:* many services have only that, and what works in another assistant should work in Jess.
+*Rejected:* web servers only, with local ones as an exception; running them in `jess`, beside the data.
+*Became:* [features §18b], [tech §5.2].
+
+**D183. Another agent can talk to Jess, by a right of its key that is off at first.** Its words count as that agent's, never as yours.
+*Why:* an agent at work has things to ask and to hand over that no route foresees. If its words counted as yours, whoever tricks it could make Jess act at once.
+*Rejected:* items only; a talking key that can approve, or that acts as you.
+*Risk accepted:* a key that can talk can learn anything Jess knows in its spaces.
+*Became:* [features §18b], [tech §1.20].
+
+**D184. Google can't limit Jess to a folder, so the vault does.** The token can read all of Drive; `secrets` lets through only what is under the folders you picked, and the screen says so.
+*Why:* Google's narrow permission doesn't cover what is in a folder, and picking files one by one is no way to share a project.
+*Rejected:* a service account the folder is shared with, one more long-lived key; copying the folder into Jess.
+*Became:* [features §18b], [tech §5.1].
+
+## A run's memory (28/12/26)
+
+**D185. A run's memory limit covers the memory its processes map, and the container's limit alone holds the rest.** (28/12/26) The kernel holds each process, and the service adds up all the run's processes every quarter of a second and ends the run when it is over. The rest is shared memory a program wrote then let go of, and what waits in sockets and pipes: only the container's 2 GB limits it. Files are in memory too: they count toward the 2 GB, under a size limit of their own for each folder. No kernel limit for each run is built now.
 *Why:* a run that fills the container can make the kernel end another run, but it reaches no data and not the server.
 *Later:* a cgroup for each run is the way to close it.
 *Became:* [tech §1.6].
