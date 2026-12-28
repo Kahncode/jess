@@ -49,7 +49,8 @@ register_part(PartKind("mail.to_answer", "Mail to answer", Mails, to_answer))  #
 - **Register it at import,** from a module `jess.commands` imports. It gets the run's session and its moment, reads, and never writes nor calls a model.
 - **Give no row when there is nothing to say.** Let an error through: the run shows that part as failed, and the others go on.
 - **`untrusted` is true** for a row with any word someone else may have written, such as a subject or an event's title. It has no default.
-- **A tool for a part of the user's own** is given to `GivenTo.RITUAL`: `CHATS` for one a chat has too, `CHAT_ONLY` for one that changes what runs by itself.
+- **A tool for a part of the user's own** is given to `GivenTo.RITUAL`: `CHATS` for one a chat has too, `CHAT_ONLY` for one that changes what runs by itself, or that settles what only the user can, as the weekly review's.
+- **A ritual Jess ships** is declared with `register_shipped` ([as built](../as-built/rituals.md#those-jess-ships)). Its name is stored too.
 - **A write on a page** goes through `write_page`, which refuses a run anything outside the parts marked for Jess.
 
 ## Writing in the user's name
