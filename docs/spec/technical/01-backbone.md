@@ -17,7 +17,7 @@ Seven containers, all started by Docker Compose. Nothing is spawned at runtime. 
 |---|---|---|
 | `jess` | API and worker (two processes, one image). Chat turns, agent loops, time engine, solver, checker, readers | `postgres`, `secrets`, `sandbox`, `brain` |
 | `postgres` | The database engine | Only `jess` |
-| `backups` | wal-g: the database's nightly full backup (§2.8, D72) | Nothing: no network, `postgres` through its socket |
+| `backups` | wal-g: the database's nightly full backup (§2.8, D72). As PostgreSQL's superuser, it lets `jess` close the file of changes in use (D186) | Nothing: no network, `postgres` through its socket |
 | `secrets` | The vault (encrypted store) and the broker: every token and key (§6.1) | Google, MCP servers, OpenRouter, the APIs you connect (§5.8), `whatsapp-bridge`, the heartbeat service, public DNS and the domain registries (D151) |
 | `egress` | Proxy for all sandbox traffic, with per-run policy and placeholder swapping (§1.4) | `secrets` (what each run may reach, and the keys' values) and the web |
 | `sandbox` | All tool execution: bash, git, downloads, Jess-written scripts, Playwright | Only `egress` |

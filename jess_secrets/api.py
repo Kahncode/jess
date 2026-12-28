@@ -204,9 +204,13 @@ def _add_bucket(app: FastAPI, off_site: OffSite) -> None:
         return await off_site.view(user)
 
     @app.post("/bucket/copy")
-    async def copy(user: UUID) -> BucketView:
-        """Copy what changed to the bucket. The answer comes at the end of the copy, or sooner when it takes long."""
-        return await off_site.copy(user)
+    async def copy(user: UUID, saved_to: Annotated[str | None, Query(pattern=r"^[0-9A-F]{24}$")] = None) -> BucketView:
+        """
+        Copy what changed to the bucket. The answer comes at the end of the copy, or sooner when it takes long.
+
+        `saved_to`: the last file of the database's changes that PostgreSQL finished saving.
+        """
+        return await off_site.copy(user, saved_to)
 
 
 def _add_heartbeat(app: FastAPI, heartbeats: Heartbeats) -> None:

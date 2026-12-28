@@ -48,7 +48,7 @@ Two PostgreSQL accounts per instance (§1.11, §2.1):
 | Account | Used by | Can |
 | --- | --- | --- |
 | `jess_owner` | `python -m jess migrate` only (`database.owner_url`) | owns the database, its schema and every table |
-| `jess_app` | the API and the worker (`database.url`) | read and write rows; create, alter or drop nothing, not even a temporary table |
+| `jess_app` | the API and the worker (`database.url`) | read and write rows; create, alter or drop nothing, not even a temporary table. On a server, also call `pg_switch_wal()`, a right the `backups` container gives it, not a migration ([as built](../as-built/backend.md#local-backups)) |
 
 Both exist before the first migration: [dev/postgres/10-roles.sql](../../dev/postgres/10-roles.sql) creates them with development passwords, and [20-database.sql](../../dev/postgres/20-database.sql) the `jess` database owned by `jess_owner`. The first migration then revokes everything `PUBLIC` had, and grants `jess_app` the rows of every table the owner creates from then on (`ALTER DEFAULT PRIVILEGES`). Row-level security keeps `jess_app` to the rows of one user ([User data](#user-data-and-row-level-security)).
 

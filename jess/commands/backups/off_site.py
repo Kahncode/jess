@@ -1,6 +1,8 @@
 """
 Every hour: what changed in the local backups, copied to your bucket (tech §2.8, D63).
 
+The database's last changes are saved first, so each copy has everything up to its start (`saving`).
+
 `secrets` does the copy, as it alone holds the bucket's key: this asks for it and reads how it went, so a copy that
 fails shows in Automations, and in the Inbox as one card, whatever stops it. The worker turns it on once there is a
 bucket. After each copy that worked, the size there is watched (`size_watch`).
@@ -11,6 +13,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.backups.saving import ChangesNotSavedError, save_changes
 from jess.commands.backups.size_watch import watch_size
 from jess.commands.decisions.templates import ChoosePayload, Option
 from jess.commands.layer import CommandError
@@ -37,6 +40,8 @@ _WHY = {
     CopyProblem.NO_ANSWER: "The bucket doesn't answer",
     CopyProblem.LOCAL: "I can't read the backups on this server",
 }
+_NOT_SAVED = "I can't save my last changes on this server"
+_ON_THIS_SERVER = {_WHY[CopyProblem.LOCAL], _NOT_SAVED}
 
 
 def next_copy(after: datetime) -> datetime:
@@ -58,13 +63,21 @@ register_test(CONNECTION, bucket_works)
 
 
 async def copy_off_site(session: AsyncSession, secrets: SecretsClient) -> Outcome:
+    saved_to, not_saved = None, None
+    if get_settings().backups.database is not None:
+        try:
+            saved_to = await save_changes(session)
+        except ChangesNotSavedError as error:  # what is saved already goes all the same
+            not_saved = str(error)
     try:
-        bucket = await secrets.copy_to_bucket(await require_user(session))
+        bucket = await secrets.copy_to_bucket(await require_user(session), saved_to)
     except CommandError as error:
         return Outcome(result=RunResult.FAILED, output=f"My vault doesn't answer\n{error}")
     # Even while it tries again: until something reaches the bucket, what stopped the last copy still does
     if bucket.problem is not None:
         return Outcome(result=RunResult.FAILED, output=f"{_WHY[bucket.problem]}\n{bucket.problem_detail or ''}".strip())
+    if not_saved is not None:
+        return Outcome(result=RunResult.FAILED, output=f"{_NOT_SAVED}\n{not_saved}")
     if bucket.copying:
         return Outcome(result=RunResult.PROGRESS, output="Still copying the backups to your bucket")
     await _watch_size(session, secrets, bucket)
@@ -90,7 +103,7 @@ async def failure_card(session: AsyncSession, failing: Failing) -> ChoosePayload
     why = failing.output.partition("\n")[0]
     copied_at = await last_worked(session, NAME)
     lost = f"what changed since {await when(session, copied_at)}" if copied_at else "everything on it"
-    here = "" if why == _WHY[CopyProblem.LOCAL] else "Backups on this server go on. "
+    here = "" if why in _ON_THIS_SERVER else "Backups on this server go on. "
     since = await when(session, failing.since)
     line = f"{why} since {since}. {here}If the server were lost now, you'd lose {lost}."
     options = [Option(key=TRY_NOW, label="Try it now"), Option(key=REPLACE_KEY, label="Replace the key")]
