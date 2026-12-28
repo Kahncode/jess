@@ -224,6 +224,9 @@ class PlanRun(Base):
     # The plan shown that you said yes to
     keeps: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("plan_runs.id"))
     status: Mapped[str] = mapped_column(Text)
+    # The week it was asked for, by its first day, as the weekly review does: every week up to it is planned from then on.
+    # None: the weeks your settings say
+    week: Mapped[date | None] = mapped_column(Date)
     # The queue's job that runs it (`procrastinate_jobs`)
     job_id: Mapped[int | None] = mapped_column(BigInteger)
     # The agent run that asked for it and carries it out, in its lease; None for one of yours
@@ -280,6 +283,7 @@ class WeekObjective(Base):
 
     __tablename__ = "week_objectives"
     __table_args__ = (
+        CheckConstraint("said IN ('done', 'partly_done', 'not_touched')", name="said"),
         CheckConstraint("week > '2001-01-01' AND EXTRACT(isodow FROM week) IN (1, 5, 6, 7)", name="week"),
         Index("uq_week_objectives_item_id_week", "item_id", text("((week - '2001-01-01'::date + 3) / 7)"), unique=True),
     )
@@ -290,4 +294,6 @@ class WeekObjective(Base):
     week: Mapped[date] = mapped_column(Date)
     # Not suggested for a later week, until it is chosen again
     dismissed: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    # What you say came of it, in the weekly review. None: what Jess found
+    said: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = created_at_column()

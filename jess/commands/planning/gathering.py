@@ -11,6 +11,7 @@ from datetime import date, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.objectives.weeks import WEEK, in_formats
@@ -26,10 +27,14 @@ from jess.commands.scheduling.parts import Unmet
 from jess.commands.series.engine import home_zone
 from jess.commands.series.rules import comes_at
 from jess.commands.settings import read_settings
+from jess.db.models import ChangeSet
+from jess.db.planning_models import PlanRun
 from jess.solver.types import Busy, Exempt, Span, Task, TaskBlock, Week
 
 # How far ahead due dates are looked at: well within the copy of the calendars
 LOOK_AHEAD = timedelta(days=180)
+# The most weeks a plan covers, as the setting allows
+MOST_WEEKS = 4
 _DAY = timedelta(days=1)
 
 
@@ -47,7 +52,11 @@ class Horizon:
         zone = await home_zone(session)
         # `in_formats` finds the week whose middle is three days after the day it is given
         first = await in_formats(session, now.astimezone(zone).date() - timedelta(days=3))
-        return cls(first, (await read_settings(session)).planning_weeks, zone)
+        weeks = (await read_settings(session)).planning_weeks
+        if (last := await _last_week_asked(session)) is not None and last > first:
+            # The weekly review planned further: those weeks are planned from then on
+            weeks = max(weeks, min((last - first).days // WEEK.days + 1, MOST_WEEKS))
+        return cls(first, weeks, zone)
 
     @property
     def starts_at(self) -> datetime:
@@ -65,6 +74,14 @@ class Horizon:
     @property
     def days(self) -> tuple[date, ...]:
         return tuple(self.first + index * _DAY for index in range(self.weeks * WEEK.days))
+
+
+async def _last_week_asked(session: AsyncSession) -> date | None:
+    """The last week a plan was asked for, unless it was refused, or you took it back."""
+    undone = exists().where(ChangeSet.undoes == PlanRun.change_set_id)
+    asked = select(func.max(PlanRun.week)).where(PlanRun.status.in_(("running", "planned")), ~undone)
+    last = (await session.execute(asked)).scalar_one_or_none()
+    return None if last is None else await in_formats(session, last)
 
 
 @dataclass(frozen=True)
@@ -98,16 +115,27 @@ class Gathered:
 
 
 async def gather(
-    session: AsyncSession, now: datetime, held: Collection[str] = (), focus: Focus | None = None
+    session: AsyncSession,
+    now: datetime,
+    held: Collection[str] = (),
+    focus: Focus | None = None,
+    week_asked: date | None = None,
 ) -> Gathered:
-    """`held`: the events that can't be written, so their blocks stay."""
+    """
+    `held`: the events that can't be written, so their blocks stay.
+
+    `week_asked`: plan from that week on, by its first day. What is planned before it stays, and nothing is added there.
+    """
     horizon = await Horizon.read(session, now)
-    every = {each.id: each for each in await read_wanted(session, horizon.first, horizon.weeks, horizon.zone)}
+    first = horizon.first if week_asked is None else max(horizon.first, await in_formats(session, week_asked))
+    from_at = max(now, comes_at(first, None, horizon.zone))
+    weeks = max(1, (horizon.next - first) // WEEK)
+    every = {each.id: each for each in await read_wanted(session, first, weeks, horizon.zone)}
     blocks = await read_blocks(session, every, horizon.starts_at, now.astimezone(horizon.zone).date())
     minutes = lengths(list(every.values()), blocks, horizon.ends_at, now, skipped=lambda each: _later(each, horizon))
     # Never moved; or to do, with nothing to plan in these weeks: you put it on a day, or moved the rest to a later week
     staying = {each.id for each in every.values() if each.fixed or each.id not in minutes}
-    movable = _movable(blocks, staying, held, horizon, now) if focus is None else ()
+    movable = _movable(blocks, staying, held, horizon, from_at) if focus is None else ()
     staying_blocks = tuple(each for each in blocks if each not in movable and in_weeks(each, horizon))
     fixed = tuple(task_block(each) for each in staying_blocks)
     further: dict[UUID, int] = {}
@@ -124,6 +152,8 @@ async def gather(
 
     def task(each: UUID, length: int | None) -> Task:
         where = _allowed(every[each], hours.allowed[each], horizon, later, avoided.get(each, ()))
+        if from_at > now:
+            where = spans.meeting(where, (spans.Span(from_at, max(from_at, until)),))
         return _task(every[each], length, where)
 
     week = Week(
@@ -152,7 +182,7 @@ def _later(wanted: Wanted, horizon: Horizon) -> bool:
 
 
 def _movable(
-    blocks: Collection[BlockNow], staying: Collection[UUID], held: Collection[str], horizon: Horizon, now: datetime
+    blocks: Collection[BlockNow], staying: Collection[UUID], held: Collection[str], horizon: Horizon, after: datetime
 ) -> tuple[BlockNow, ...]:
     return tuple(
         each
@@ -160,7 +190,7 @@ def _movable(
         if each.kind == "work"
         and not each.pinned
         and each.starts_at is not None
-        and now < each.starts_at < horizon.ends_at
+        and after < each.starts_at < horizon.ends_at
         and each.item_id not in staying
         and each.event_id not in held
     )

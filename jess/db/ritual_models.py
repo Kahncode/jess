@@ -59,10 +59,12 @@ def _checks(checks: dict[str, str]) -> tuple[CheckConstraint, ...]:
 
 class Ritual(Base):
     __tablename__ = "rituals"
-    __table_args__ = _checks(RITUAL_CHECKS)
+    __table_args__ = (*_checks(RITUAL_CHECKS), UniqueConstraint("user_id", "shipped"))
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
     user_id: Mapped[UUID] = user_id_column()
+    # One Jess ships, by its name in code (`jess.commands.rituals.shipping`). None: you added it
+    shipped: Mapped[str | None] = mapped_column(Text)
     name: Mapped[str] = mapped_column(Text)
     # You answer it: a part of your own is a chat. Otherwise it ends in a few lines
     answered: Mapped[bool] = mapped_column(Boolean, server_default=false())
@@ -114,6 +116,8 @@ class RitualRun(Base):
     lines: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
     # The run that writes them, when there are rows
     wording_run_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("runs.id"))
+    # In one you answer, the part you stopped at (`ritual_run_parts.id`). None: you didn't start
+    at_part_id: Mapped[UUID | None] = mapped_column(Uuid)
     created_at: Mapped[datetime] = created_at_column()
 
 
@@ -134,6 +138,8 @@ class RitualRunPart(Base):
     run_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("ritual_runs.run_id"))
     part_id: Mapped[UUID] = mapped_column(Uuid)
     position: Mapped[int] = mapped_column(Integer)
+    # The built-in one it was; None: your own
+    kind: Mapped[str | None] = mapped_column(Text)
     name: Mapped[str] = mapped_column(Text)
     # `yours`: a part of your own, whose run or chat says the rest
     state: Mapped[str] = mapped_column(Text)
