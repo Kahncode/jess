@@ -35,7 +35,7 @@ Before either, code reads the shape of each module without running it (`describe
 
 ## Packages
 
-Any package of the public Python index, without asking (D163). `installing.py`, `published.py`, `store.py`.
+Any package of the public Python index, without asking (D163). `installing.py` and `published.py` in `jess/commands/library/`, `packages.py` in `jess/commands/workspaces/`.
 
 - **From what the modules declare,** code writes `dependencies`, and a run locks them with their hashes.
 - **A run of its own** looks them up, and another installs them. Each holds the project's two files alone, has no tool and no key, and reaches `pypi.org` and `files.pythonhosted.org` through [the proxy](egress.md), nothing else.
