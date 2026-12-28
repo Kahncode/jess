@@ -1,21 +1,25 @@
 """A reminder and the end of its item (features §3): finished or dropped, its card goes and nothing more comes."""
 
+import asyncio
 from datetime import date, time, timedelta
+from typing import Any
 from uuid import UUID
 
 import pytest
+from sqlalchemy import event, select
 
 from jess.commands import Actor, Command, execute, undo
 from jess.commands.decisions.answering import AnswerDecision, DismissDecision
 from jess.commands.decisions.templates import ChooseAnswer
 from jess.commands.items.change import ChangeItem
-from jess.commands.items.common import Status
+from jess.commands.items.common import Status, get_item
 from jess.commands.items.create import example_item
 from jess.commands.items.lifecycle import BringBack, Complete, Drop
 from jess.commands.reminders.commands import AddReminder
-from jess.commands.reminders.delivery import claim_reminders
+from jess.commands.reminders.delivery import DeliverReminder, claim_reminders
 from jess.commands.reminders.views import At, BeforeDue
 from jess.commands.series.commands import OnSchedule, SetRepeat
+from jess.db.reminder_models import Reminder
 from tests.items import run
 from tests.reminder_desk import AT_1430, Jess, jess, now, remind
 
@@ -108,3 +112,32 @@ async def test_finishing_an_occurrence_from_its_page_ends_its_reminder_and_not_t
     assert await states(jess) == [ended]
     await jess.runs_at(thursday + timedelta(days=7))
     assert await states(jess) == [ended, "open"]
+
+
+async def test_a_reminder_arriving_while_its_task_is_changed_never_deadlocks(jess: Jess) -> None:
+    bank = await remind(jess, "Call the bank", BeforeDue(days_before=1, at=time(14, 30)), due=date(2090, 1, 3))
+    async with jess.database.transaction(user_id=jess.user_id) as session:
+        reminder_id = (await session.execute(select(Reminder.id))).scalar_one()
+        assert await claim_reminders(session, AT_1430, 10) == 1
+    waits_for_the_item = asyncio.Event()
+
+    def asks(_conn: Any, _cursor: Any, statement: str, *_: Any) -> None:  # noqa: ANN401 - SQLAlchemy's
+        if "FROM items" in statement and "FOR UPDATE" in statement:
+            waits_for_the_item.set()
+
+    async def deliver() -> None:
+        async with jess.database.transaction(user_id=jess.user_id) as session:
+            command = DeliverReminder(reminder_id=reminder_id, due_at=AT_1430, claimed_at=AT_1430)
+            await execute(session, command, actor=Actor.JESS)
+
+    editing = jess.database.transaction(user_id=jess.user_id)
+    async with asyncio.timeout(20), asyncio.TaskGroup() as both, editing as session:
+        await get_item(session, bank, lock=True)
+        event.listen(jess.database.engine.sync_engine, "before_cursor_execute", asks)
+        both.create_task(deliver())
+        await waits_for_the_item.wait()
+        await execute(session, ChangeItem(item_id=bank, due=date(2090, 1, 4)), actor=Actor.YOU)
+
+    assert await jess.cards() == []
+    await jess.runs_at(AT_1430 + timedelta(days=1))
+    assert await states(jess) == ["open"]
