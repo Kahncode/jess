@@ -4,15 +4,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
 import { api, ApiError, type Schemas, send } from "@/api/client";
-import type { WriteHeaders } from "@/lib/api";
 import { type Review, reviewQuery } from "@/shell/adding/queries";
 import { beginRead } from "@/shell/answers-context";
-import { useSay } from "@/shell/undo-context";
+import { useDone, useSay } from "@/shell/undo-context";
 
 type Written = Schemas["Written_ReviewView_"];
-interface Init {
-  headers: WriteHeaders;
-}
 
 const REFUSED: Record<string, string> = {
   changed_since:
@@ -30,25 +26,30 @@ const wordsOf = (error: unknown) =>
 export function useReviewWrites(captureId: string) {
   const queryClient = useQueryClient();
   const say = useSay();
+  const done = useDone();
   const [refused, setRefused] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const path = { capture_id: captureId };
 
-  /** One at a time; what comes back is shown at once. */
-  const run = async (call: () => Promise<Written>) => {
+  const refetch = () =>
+    queryClient.invalidateQueries({ queryKey: reviewQuery(captureId).queryKey });
+  /** One at a time; what comes back is shown at once. `undoable`: with Undo for all it did. */
+  const run = async (call: () => Promise<Written>, undoable = false) => {
     if (running.current) return;
     running.current = true;
     setBusy(true);
     setRefused(null);
     try {
-      const { value, summary } = await call();
+      const { value, summary, change_set_id: changeSetId } = await call();
       const shown: Review = { ...value, read: beginRead() };
       queryClient.setQueryData(reviewQuery(captureId).queryKey, shown);
-      if (summary) say(summary);
+      if (summary && undoable && changeSetId)
+        done({ text: summary, changeSetId, onUndone: () => void refetch() });
+      else if (summary) say(summary);
     } catch (error) {
       setRefused(wordsOf(error));
-      await queryClient.invalidateQueries({ queryKey: reviewQuery(captureId).queryKey });
+      await refetch();
     } finally {
       running.current = false;
       setBusy(false);
@@ -56,29 +57,34 @@ export function useReviewWrites(captureId: string) {
       void queryClient.invalidateQueries({ queryKey: ["items"] });
     }
   };
-  const accept = (ids: string[]) => (init: Init) =>
-    api.POST("/api/captures/{capture_id}/accept", {
-      params: { path },
-      body: { thing_ids: ids },
-      ...init,
-    });
-  const skip = (ids: string[] | null) => (init: Init) =>
-    api.POST("/api/captures/{capture_id}/skip", {
-      params: { path },
-      body: { thing_ids: ids },
-      ...init,
-    });
   return {
     refused,
     busy,
+    /** One change, so that one Undo takes back all of it. */
     keep: (kept: string[], skipped: string[]) =>
-      run(async () => {
-        const added = await send(accept(kept));
-        if (!skipped.length) return added;
-        const { summary = null } = added;
-        return { ...(await send(skip(skipped))), summary };
-      }),
-    discard: () => run(() => send(skip(null))),
+      run(
+        () =>
+          send((init) =>
+            api.POST("/api/captures/{capture_id}/accept", {
+              params: { path },
+              body: { thing_ids: kept, skipped_ids: skipped },
+              ...init,
+            }),
+          ),
+        true,
+      ),
+    discard: () =>
+      run(
+        () =>
+          send((init) =>
+            api.POST("/api/captures/{capture_id}/skip", {
+              params: { path },
+              body: { thing_ids: null },
+              ...init,
+            }),
+          ),
+        true,
+      ),
     undoAll: () =>
       run(() =>
         send((init) => api.POST("/api/captures/{capture_id}/undo", { params: { path }, ...init })),

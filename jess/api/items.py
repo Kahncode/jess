@@ -9,6 +9,7 @@ from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 
 from jess.api.dependencies import Session
+from jess.api.guard import unlogged
 from jess.api.written import Written
 from jess.commands import Actor, Command, CommandError, execute
 from jess.commands.items.body import SaveBody
@@ -28,6 +29,7 @@ from jess.commands.places.lookup import place_now
 from jess.commands.places.views import PlaceSource
 from jess.commands.series import clock
 from jess.commands.settings import read_settings
+from jess.commands.sources.views import PassageOf, said_of_item
 
 router = APIRouter(prefix="/items", tags=["items"])
 REFUSED: dict[int | str, dict[str, Any]] = {
@@ -165,6 +167,13 @@ async def create_item(session: Session, body: NewItem) -> Written[ItemView]:
 @router.get("/{item_id}", responses=REFUSED)
 async def get_item(session: Session, item_id: UUID) -> ItemDetail:
     return await read_item(session, item_id)
+
+
+@router.get("/{item_id}/sources", responses=REFUSED)
+@unlogged
+async def get_sources(session: Session, item_id: UUID) -> list[PassageOf]:
+    """The passages of files and emails it came from, or was changed by, the oldest first: someone else's words."""
+    return await said_of_item(session, item_id)
 
 
 @router.patch("/{item_id}", responses=REFUSED)

@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { keep, type KeptCapture, keptCaptures, onKeptChange } from "@/lib/captures-kept";
+import { keep, type KeptCapture, keepFile, keptCaptures, onKeptChange } from "@/lib/captures-kept";
 import { askForSync, sendKept, type Why } from "@/lib/captures-send";
 import { beingRecorded } from "@/lib/recorder";
 import { useUpdating } from "@/lib/updating";
@@ -15,8 +15,8 @@ export interface OnDevice {
   kept: readonly KeptCapture[];
   /** Whether the device was read yet. */
   read: boolean;
-  /** Write one on the device. Rejects when it can't be. */
-  save: (capture: KeptCapture) => Promise<void>;
+  /** Write one on the device, a file with its content. Rejects when it can't be. */
+  save: (capture: KeptCapture, content?: ArrayBuffer) => Promise<void>;
   /** The list read again. */
   refresh: () => Promise<void>;
   why: Why | null;
@@ -45,10 +45,11 @@ function useList() {
 function useJustAdded(read: () => Promise<void>) {
   const [adding, setAdding] = useState<readonly KeptCapture[]>([]);
   const save = useCallback(
-    async (capture: KeptCapture) => {
+    async (capture: KeptCapture, content?: ArrayBuffer) => {
       setAdding((all) => [...all, capture]);
       try {
-        await keep(capture);
+        if (capture.kind === "file" && content) await keepFile(capture, content);
+        else await keep(capture);
         await read();
       } finally {
         setAdding((all) => all.filter(({ id }) => id !== capture.id));

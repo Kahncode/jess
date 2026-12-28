@@ -5,7 +5,7 @@ import { useId, useState } from "react";
 
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
-import { minutesAhead } from "@/lib/format";
+import { minutesAhead } from "@/lib/time-zones";
 import { DayPicks, TimeFields } from "@/routes/windows/fields";
 import { pressed } from "@/routes/windows/typed";
 import { MODES } from "@/routes/rules/words";

@@ -77,6 +77,7 @@ async def test_a_thread_about_three_projects_is_one_card_that_updates_what_you_h
     assert all(each["passage"]["link"].startswith("https://mail.google.com/") for each in things)
     # One project each
     assert len({each["project_id"] for each in things} - {None}) == 3
+    assert (card["beside"]["thread"], card["beside"]["projects"]) == (True, 3)
     # Every word of the emails is marked as someone else's
     assert "landlord" not in unmarked_in(desk.models.calls)
 
@@ -243,7 +244,8 @@ async def test_a_thread_about_several_things_is_offered_and_a_no_holds_until_it_
     await desk.wake(read(several))
     (card,) = await desk.cards("sources.offer")
     assert '"This week"' in card["payload"]["title"]
-    await desk.answer(card, confirmed=False)
+    assert (card["beside"]["people"], card["beside"]["emails"]) == (["Ada Example"], 1)
+    await desk.answer(card, option="leave")
     await desk.wake()
     assert await desk.cards("sources.offer") == []
     assert (await desk.run("SELECT count(*) FROM source_reviews")).scalar_one() == 0
@@ -251,7 +253,7 @@ async def test_a_thread_about_several_things_is_offered_and_a_no_holds_until_it_
     await desk.receive("Re: This week", "And the van must be booked.", thread="week")
     await desk.wake(read(several))
     (card,) = await desk.cards("sources.offer")
-    await desk.answer(card, confirmed=True)
+    await desk.answer(card, option="go")
     await desk.run("UPDATE procrastinate_jobs SET scheduled_at = now() WHERE status = 'todo'")
     await go(desk, Found("van must be booked", "Book the van"))
     assert len(await desk.cards(CARD)) == 1

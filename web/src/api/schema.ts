@@ -1982,6 +1982,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/{item_id}/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sources
+         * @description The passages of files and emails it came from, or was changed by, the oldest first: someone else's words.
+         */
+        get: operations["get_sources_api_items__item_id__sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items/{item_id}/space": {
         parameters: {
             query?: never;
@@ -4965,6 +4985,16 @@ export interface components {
             days: components["schemas"]["DaysPart"] | null;
             windows: components["schemas"]["WindowsPart"];
         };
+        /** Accepted */
+        Accepted: {
+            /**
+             * Skipped Ids
+             * @default []
+             */
+            skipped_ids: string[];
+            /** Thing Ids */
+            thing_ids?: string[] | null;
+        };
         /**
          * AccountKind
          * @description Whose account it is, which says what app it needs (D69). Stored: never rename one.
@@ -5290,7 +5320,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["ModelBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["ModelBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -5620,8 +5650,21 @@ export interface components {
             kind: "capture";
             /** Outside */
             outside: boolean;
+            /**
+             * Projects
+             * @default 0
+             */
+            projects: number;
+            read?: components["schemas"]["ThreadRead"] | null;
             /** Said */
             said: string[];
+            /** Source */
+            source?: string | null;
+            /**
+             * Thread
+             * @default false
+             */
+            thread: boolean;
         };
         /**
          * CaptureState
@@ -6217,6 +6260,8 @@ export interface components {
         ConfirmAnswer: {
             /** Confirmed */
             confirmed: boolean;
+            /** Left Out */
+            left_out?: string[] | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -9622,7 +9667,7 @@ export interface components {
         };
         /**
          * PassageOf
-         * @description Where a thing was said, for one a source gone through led to.
+         * @description Where something was said, for what a source gone through led to.
          */
         PassageOf: {
             /** Excerpt */
@@ -9643,6 +9688,8 @@ export interface components {
              * Format: uuid
              */
             source_id: string;
+            /** Topic */
+            topic: string | null;
         };
         /** PassageView */
         PassageView: {
@@ -11396,6 +11443,8 @@ export interface components {
              */
             id: string;
             kind: components["schemas"]["SourceKind"];
+            /** Link */
+            link: string | null;
             /** Media Type */
             media_type: string;
             /** Name */
@@ -11772,6 +11821,49 @@ export interface components {
             /** Questions */
             questions: components["schemas"]["DecisionView"][];
             reading: components["schemas"]["Reading"];
+        };
+        /**
+         * ThreadBeside
+         * @description The thread, as far as Jess knows it: who is in it, and since when.
+         */
+        ThreadBeside: {
+            /** Emails */
+            emails: number;
+            /**
+             * First At
+             * Format: date-time
+             */
+            first_at: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "thread";
+            /**
+             * Last At
+             * Format: date-time
+             */
+            last_at: string;
+            /** People */
+            people: string[];
+        };
+        /**
+         * ThreadRead
+         * @description A thread as the run that went through it read it, the emails Jess keeps no row of included.
+         */
+        ThreadRead: {
+            /** Emails */
+            emails: number;
+            /**
+             * First At
+             * Format: date-time
+             */
+            first_at: string;
+            /**
+             * Last At
+             * Format: date-time
+             */
+            last_at: string;
         };
         /**
          * TimePasses
@@ -14668,7 +14760,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SomeThings"];
+                "application/json": components["schemas"]["Accepted"];
             };
         };
         responses: {
@@ -17791,6 +17883,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Written_ItemView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sources_api_items__item_id__sources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassageOf"][];
                 };
             };
             /** @description No such item */

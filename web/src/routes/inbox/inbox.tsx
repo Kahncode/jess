@@ -18,6 +18,7 @@ import { LearningAside } from "@/routes/inbox/learning-cards";
 import { MailAside } from "@/routes/inbox/mail-aside";
 import { ModelAside } from "@/routes/inbox/model-aside";
 import { PlanAside } from "@/routes/inbox/plan-cards";
+import { ThreadAside } from "@/routes/inbox/thread-aside";
 import { TimeAside } from "@/routes/inbox/beside";
 import { ShownCard } from "@/routes/inbox/shown-card";
 import { UpdateAside } from "@/routes/inbox/update-card";
@@ -183,6 +184,7 @@ function Pane({ flow, shown }: { flow: ReturnType<typeof useFlow>; shown: Shown 
       {!closed && <AccountAside card={card} />}
       {!closed && <EffectAside card={card} />}
       {!closed && <MailAside card={card} />}
+      {!closed && <ThreadAside card={card} />}
     </div>
   );
 }

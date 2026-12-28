@@ -8,15 +8,18 @@ import { type ReactNode, useState } from "react";
 
 import { ApiError } from "@/api/client";
 import { Button, LinkButton } from "@/components/button";
-import { type Captured, CapturedList, FoundCard } from "@/components/capture";
+import { type Captured, CapturedList } from "@/components/capture";
+import { FoundCard } from "@/components/found";
 import { Working } from "@/components/progress";
 import { Outside, Warning } from "@/components/surfaces";
 import type { KeptCapture } from "@/lib/captures-kept";
+import { saidTitle } from "@/routes/added/found-words";
+import { NothingToDo, Quotes } from "@/routes/added/said";
+import { useFoundGroups } from "@/routes/added/use-found";
 import { useReviewWrites } from "@/routes/added/use-review";
 import {
   addedWhen,
   becameWords,
-  foundWords,
   isListed,
   isProposed,
   nameOf,
@@ -226,10 +229,11 @@ function useListed(things: readonly Thing[], { change }: Writes) {
 function Sorted({ review }: { review: Reviewed }) {
   const { capture, things } = review;
   const format = useFormat();
-  const around = useAround();
   const writes = useReviewWrites(capture.id);
   const questions = useQuestions(review);
   const proposed = things.filter(isProposed);
+  const groups = useFoundGroups(proposed);
+  const said = proposed.filter(({ passage }) => passage);
   const listed = things.filter(isListed);
   const { rows, onChange } = useListed(listed, writes);
   const { refused, busy } = writes;
@@ -247,18 +251,23 @@ function Sorted({ review }: { review: Reviewed }) {
       {proposed.length > 0 && (
         <>
           <FoundCard
-            things={proposed.map((thing) => ({
-              id: thing.id,
-              name: thing.reading.title,
-              became: foundWords(thing, around),
-            }))}
+            groups={groups}
+            discard={said.length ? "Skip all" : undefined}
             busy={busy}
             onKeep={(kept, skipped) => void writes.keep(kept, skipped)}
             onDiscard={() => void writes.discard()}
           />
-          <Source review={review} />
+          {said.length ? (
+            <section className="sec" aria-label={saidTitle(said)}>
+              <h2>{saidTitle(said)}</h2>
+              <Quotes things={said} />
+            </section>
+          ) : (
+            <Source review={review} />
+          )}
         </>
       )}
+      <NothingToDo things={things} writes={writes} />
       {rows.length > 0 && (
         <CapturedList
           title="Added"

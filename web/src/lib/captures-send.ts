@@ -5,21 +5,22 @@
 import { CSRF_HEADER, IDEMPOTENCY_HEADER } from "@/lib/api";
 import {
   changeKept,
+  contentOf,
   forgetKept,
   forgetSound,
   type KeptCapture,
   keptCaptures,
   type KeptText,
-  soundOf,
 } from "@/lib/captures-kept";
 import { noteAnswer } from "@/lib/updating";
+import { upload } from "@/lib/upload";
 
 /** Why what waits couldn't go. */
 export type Why = "offline" | "unreachable" | "updating" | "signed-out";
 type Lane = "texts" | "files";
 
 const TEXT_MS = 30_000;
-const FILE_MS = 600_000;
+const ANY_TYPE = "application/octet-stream";
 // Refused for what it is: sending it again would change nothing
 const FOR_GOOD: Record<number, string> = { 413: "too_large", 415: "wrong_type", 422: "unfit" };
 
@@ -49,16 +50,25 @@ async function post(capture: KeptCapture): Promise<Response> {
       body: bodyOf(capture),
       signal: AbortSignal.timeout(TEXT_MS),
     });
-  const recording = capture.kind === "recording";
-  const query = recording
-    ? `source=voice&read_first=${String(capture.readFirst || capture.chat !== null)}`
-    : `source=${capture.source}`;
-  return fetch(`/api/captures/${capture.id}/file?${query}`, {
-    ...options,
-    headers: { ...headers, "Content-Type": capture.mediaType },
-    body: recording ? await soundOf(capture.id) : capture.content,
-    signal: AbortSignal.timeout(FILE_MS),
-  });
+  return upload(
+    `/api/captures/${capture.id}/file?${asked(capture)}`,
+    {
+      ...headers,
+      "Content-Type": capture.kind === "file" ? ANY_TYPE : capture.mediaType,
+    },
+    capture.kind === "picture" ? capture.content : await contentOf(capture.id),
+    capture.id,
+  );
+}
+
+/** What is said of a file beside its content. */
+function asked(capture: Exclude<KeptCapture, KeptText>): string {
+  if (capture.kind === "recording")
+    return `source=voice&read_first=${String(capture.readFirst || capture.chat !== null)}`;
+  if (capture.kind === "picture") return `source=${capture.source}`;
+  const said = new URLSearchParams({ source: "file", name: capture.name });
+  if (capture.spaceId) said.set("space_id", capture.spaceId);
+  return said.toString();
 }
 
 /** Send one. Null once the device is done with it, else why it waits. */
