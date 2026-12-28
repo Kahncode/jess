@@ -8,6 +8,7 @@ from uuid import UUID
 
 from pydantic import AfterValidator, StringConstraints
 from sqlalchemy import insert, select
+from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.captures.files import MEGABYTE, TYPES, FileTooLargeError
@@ -15,7 +16,7 @@ from jess.commands.layer import Actor, record_entry
 from jess.commands.sources.files import SourceFiles, digest_of
 from jess.commands.sources.queueing import LOST, start_reading, try_now
 from jess.commands.sources.views import SourceKind, SourceState, get_source, lock_file
-from jess.db.source_models import SourceRow
+from jess.db.source_models import KeptFile, SourceRow
 from jess.db.user import require_user
 from jess.jobs import defer
 from jess.settings import get_settings
@@ -51,7 +52,7 @@ async def add_source(
     """
     The source of this content: the one there is when it was added before, whatever its name.
 
-    `item_id`: the task a run made it for, and keeps it with.
+    `item_id`: the task a run keeps it with, beside those it is kept with already.
     """
     check_size(content)
     files = SourceFiles.configured()
@@ -63,6 +64,8 @@ async def add_source(
         await asyncio.to_thread(files.save, sha256, content)
         if there.failure == LOST.code:
             await try_now(session, there.id)
+        if item_id is not None:
+            await _keep_with(session, there.id, there.name, item_id, space_id)
         return there
     source_id, (kind, media_type) = uuid.uuid7(), kind_of(content)
     values = {
@@ -74,13 +77,22 @@ async def add_source(
         "media_type": media_type,
         "size_bytes": len(content),
         "space_id": space_id,
-        "item_id": item_id,
         "state": SourceState.WAITING,
     }
     await session.execute(insert(SourceRow).values(**values))
     await defer(session, start_reading, source_id=str(source_id))
-    actor, did = (Actor.YOU, "Added") if item_id is None else (Actor.JESS, "Kept")
-    await record_entry(session, actor=actor, summary=f'{did} the file "{name}"', space_id=space_id)
+    if item_id is None:
+        await record_entry(session, actor=Actor.YOU, summary=f'Added the file "{name}"', space_id=space_id)
+    else:
+        await _keep_with(session, source_id, name, item_id, space_id)
     # Last: one whose source is then lost is deleted by the nightly backup
     await asyncio.to_thread(files.save, sha256, content)
     return await get_source(session, source_id)
+
+
+async def _keep_with(session: AsyncSession, source_id: UUID, name: str, item_id: UUID, space_id: UUID | None) -> None:
+    """Once: a file kept again with the same task changes nothing."""
+    values = {"id": uuid.uuid7(), "user_id": await require_user(session), "source_id": source_id, "item_id": item_id}
+    kept = upsert(KeptFile).values(**values).on_conflict_do_nothing().returning(KeptFile.id)
+    if (await session.execute(kept)).first() is not None:
+        await record_entry(session, actor=Actor.JESS, summary=f'Kept the file "{name}"', space_id=space_id)

@@ -62,6 +62,9 @@ YOURS = (
     "routines",
     "rituals",
     "ritual_parts",
+    # What code may reach, and the disk its files may take
+    "code_hosts",
+    "workspace_rooms",
 )
 ALL_TOOLS = frozenset().union(*(each.commands for each in TOOLS.values()))
 

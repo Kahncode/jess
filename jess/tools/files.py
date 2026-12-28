@@ -18,7 +18,7 @@ from jess.commands.sources.files import SourceFiles
 from jess.commands.sources.views import SourceFile, SourceState, as_file, get_source
 from jess.commands.workspaces.kept import Opened, is_tainted
 from jess.db.models import Item
-from jess.db.source_models import SourceRow
+from jess.db.source_models import KeptFile, SourceRow
 from jess.outside.sources import Whose, declare
 from jess.tools.asking import NoArguments
 from jess.tools.code import Path
@@ -145,12 +145,13 @@ def _content(before: Opened, path: str) -> bytes:
     answers=FilesHere,
 )
 async def list_files(call: Call, _: NoArguments) -> Result:
-    before = await opened(call)
+    before = await opened(call, to_read=True)
     files = [FileHere(path=name, size_bytes=len(each)) for name, each in before.held.files.items() if name[-1] != "/"]
     kept: list[SourceFile] = []
     if before.item_id is not None:
         async with call.transaction() as session:
-            query = select(SourceRow).where(SourceRow.item_id == before.item_id).order_by(SourceRow.id)
+            query = select(SourceRow).join(KeptFile, KeptFile.source_id == SourceRow.id)
+            query = query.where(KeptFile.item_id == before.item_id).order_by(KeptFile.id)
             kept = [as_file(each) for each in (await session.execute(query)).scalars()]
     content = FilesHere(
         files=files[:_MOST_LISTED],
@@ -166,7 +167,7 @@ async def list_files(call: Call, _: NoArguments) -> Result:
     "files_read", "Read a text file of this task, from a position or from the start.", ReadFileWanted, answers=FileText
 )
 async def read_file(call: Call, wanted: ReadFileWanted) -> Result:
-    before = await opened(call)
+    before = await opened(call, to_read=True)
     try:
         text = _content(before, wanted.path).decode("utf-8")
     except UnicodeDecodeError:
@@ -227,7 +228,7 @@ async def add_file(call: Call, wanted: AddFileWanted) -> Result:
     given_to=_KEEPS,
 )
 async def keep_file(call: Call, wanted: KeepFileWanted) -> Result:
-    content = _content(await opened(call), wanted.path)
+    content = _content(await opened(call, to_read=True), wanted.path)
     async with call.transaction() as session:
         if (item := await session.get(Item, wanted.item_id)) is None:
             raise ItemNotFoundError

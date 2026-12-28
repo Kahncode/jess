@@ -17,7 +17,6 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
-    text,
 )
 from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
@@ -55,7 +54,6 @@ class SourceRow(Base):
             " AND (state NOT IN ('waiting', 'ready') OR failure IS NULL)",
             name="why",
         ),
-        Index("ix_sources_item_id", "item_id", postgresql_where=text("item_id IS NOT NULL")),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
@@ -83,10 +81,21 @@ class SourceRow(Base):
     next_try_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # What a model wrote down of each picture or piece of sound so far: another try pays for the rest only
     heard: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
-    # The task a run made it for, and kept it with. None: you added it
-    item_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("items.id", ondelete="SET NULL"))
     # The run that reads it
     run_id: Mapped[UUID | None] = mapped_column(Uuid)
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class KeptFile(Base):
+    """A file a run kept with a task: one it made, or one of the same content that was there."""
+
+    __tablename__ = "kept_files"
+    __table_args__ = (UniqueConstraint("source_id", "item_id"),)
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    source_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("sources.id", ondelete="CASCADE"))
+    item_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("items.id", ondelete="CASCADE"), index=True)
     created_at: Mapped[datetime] = created_at_column()
 
 

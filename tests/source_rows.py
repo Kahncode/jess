@@ -25,6 +25,11 @@ _LINK = (
     " SELECT uuidv7(), user_id, id, :item, 'evidence', 'The rate is 3%' FROM source_segments"
 )
 
+_KEPT = (
+    "INSERT INTO kept_files (id, user_id, source_id, item_id) SELECT uuidv7(), user_id, id, :item FROM sources"
+    " WHERE name = 'offer.pdf'"
+)
+
 
 async def fill_workspace(session: AsyncSession, item_id: UUID) -> None:
     added = "INSERT INTO workspaces (id, user_id, item_id) VALUES (uuidv7(), jess_user_id(), :item)"
@@ -34,5 +39,6 @@ async def fill_workspace(session: AsyncSession, item_id: UUID) -> None:
 async def fill_sources(session: AsyncSession, item_id: UUID) -> None:
     for row in (_SOURCE, _SEGMENT, _REVIEW):
         await session.execute(text(row))
+    await session.execute(text(_KEPT), {"item": item_id})
     async with recording(session, ChangeSetRow(actor=Actor.YOU, summary="Linked")):
         await session.execute(text(_LINK), {"item": item_id})

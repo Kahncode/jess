@@ -88,6 +88,34 @@ async def test_a_task_s_files_are_there_for_its_next_run_with_what_they_were_mad
         assert (await call_tool(other, "files_list", {})).content["files"] == []
 
 
+@pytest.mark.parametrize("task_has_files", [False, True])
+async def test_a_chat_keeps_its_files_once_it_is_about_a_task(
+    desk: CodeDesk, chats: ChatDesk, *, task_has_files: bool
+) -> None:
+    closed, task = await _task(desk.work, "Closed"), await _task(desk.work)
+    async with desk.run(closed) as held:
+        assert (await call_tool(held, "items_complete", {"item_id": str(closed)})).status == "done"
+    if task_has_files:
+        async with desk.run(task) as held:
+            await call_tool(held, "files_write", {"path": "before.txt", "text": "before"})
+    chats.outside.answers = [
+        calls("files_write", path="a.txt", text="rates"),
+        calls("items_change", item_id=str(task), title="Compare the rates again"),
+        says("Noted"),
+        calls("files_read", path="a.txt"),
+        says("Rates"),
+    ]
+    chat = await chats.talk("Write this down, and note it on my task", item_ids=[str(closed)])
+    chat = await chats.talk("What did it say?", chat["id"])
+    assert str(task) in [each["id"] for each in chat["items"]]
+    (read,) = chat["messages"][-1]["work"]["tools"]
+    assert (read["tool"], read["status"]) == ("files_read", "done")
+    # The task's next run has them too, unless it had its own
+    async with desk.run(task) as held:
+        files = (await call_tool(held, "files_list", {})).content["files"]
+    assert ["before.txt" if task_has_files else "a.txt"] == [each["path"] for each in files]
+
+
 async def test_neither_a_name_nor_a_link_leads_out_of_the_folder_either_way(desk: CodeDesk, tmp_path: Path) -> None:
     outside = tmp_path / "yours"
     outside.mkdir()
@@ -142,15 +170,32 @@ async def test_past_its_room_a_task_keeps_what_it_had_and_asks_you(desk: CodeDes
         assert tuple(card) == ("proposals.workspace_room", "Give my working files more room?")
 
 
-async def test_a_new_task_asks_you_when_all_files_together_are_full(desk: CodeDesk) -> None:
+async def _fill_all(desk: CodeDesk) -> None:
     async with desk.run() as held:
         await call_tool(held, "files_write", {"path": "a.txt", "text": "a"})
     async with desk.work.transaction() as session:
         await session.execute(text("UPDATE workspaces SET size_bytes = 2 * 1024 * 1024"))
+
+
+async def test_a_new_task_asks_you_to_write_but_not_to_read_when_all_files_together_are_full(desk: CodeDesk) -> None:
+    await _fill_all(desk)
     async with desk.run() as another:
+        assert (await call_tool(another, "files_list", {})).content["files"] == []
+        assert (await call_tool(another, "files_read", {"path": "a.txt"})).content["error"] == "not_found"
         refused = await call_tool(another, "files_write", {"path": "a.txt", "text": "a"})
         assert refused.content["error"] == "no_room"
-        assert (await rows(desk.work, "tool_calls", another.id))[0]["decision_id"] is not None
+        *read, wrote = await rows(desk.work, "tool_calls", another.id)
+        assert [each["decision_id"] for each in read] == [None, None]
+        assert wrote["decision_id"] is not None
+
+
+async def test_a_sub_run_is_refused_more_room_and_asks_you_nothing(desk: CodeDesk) -> None:
+    await _fill_all(desk)
+    async with desk.run(trigger="run") as held:
+        refused = await call_tool(held, "files_write", {"path": "a.txt", "text": "a"})
+    assert (refused.status, refused.content["error"]) == ("refused", "no_room")
+    async with desk.work.transaction() as session:
+        assert (await session.execute(text("SELECT count(*) FROM decisions"))).scalar_one() == 0
 
 
 async def test_a_chat_s_code_starts_at_once_with_every_background_place_taken(desk: CodeDesk, chats: ChatDesk) -> None:
@@ -183,6 +228,18 @@ async def test_a_result_is_kept_with_its_task_and_is_no_word_of_yours(desk: Code
         assert (await call_tool(held, "files_keep", asked)).status == "done"
         (kept,) = (await call_tool(held, "files_list", {})).content["kept"]
         assert "Report.md" in kept["name"]
+
+
+async def test_a_file_that_is_there_already_is_kept_with_each_task_that_keeps_it(desk: CodeDesk) -> None:
+    source_id = await desk.source(b"All fine", "yours.md")
+    for task in (await _task(desk.work, "One"), await _task(desk.work, "Two")):
+        async with desk.run(task) as held:
+            await call_tool(held, "files_write", {"path": "report.md", "text": "All fine"})
+            asked = {"path": "report.md", "name": "Report.md", "item_id": str(task)}
+            for _ in range(2):
+                assert (await call_tool(held, "files_keep", asked)).status == "done"
+            kept = (await call_tool(held, "files_list", {})).content["kept"]
+        assert [each["source_id"] for each in kept] == [str(source_id)]
 
 
 @pytest.mark.parametrize(

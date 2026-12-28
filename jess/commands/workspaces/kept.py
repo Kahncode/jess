@@ -1,7 +1,8 @@
 """
 Which workspace a run has, and what goes in it (tech §1.7).
 
-It is the task's: of the item the run is about, or of the one its chat is about. A chat or a run about none has its own.
+It is the task's: of the item the run is about, or of the oldest open one linked to its chat. A chat or a run about none
+has its own, and a chat's goes to its task once it has one, files and all: it never loses them for having written there.
 Two runs of a task may work at once: each takes back only what its program changed.
 
 Its files are someone else's words once a run that wrote in it had read any, or reached a service. Whoever opens it is
@@ -14,10 +15,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from uuid import UUID
 
-from sqlalchemy import func, insert, select, text, update
+from sqlalchemy import Select, func, insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.layer import CommandError
+from jess.commands.layer import CommandError, NotFoundError
 from jess.commands.runs.leases import HeldRun
 from jess.commands.workspaces.folder import Folder, Held, digest
 from jess.commands.workspaces.room import MEGABYTE, all_are_full, room_mb
@@ -57,9 +58,15 @@ class FullError(CommandError):
         self.workspace_id = workspace_id
 
 
+class WorkspaceGoneError(NotFoundError):
+    def __init__(self) -> None:
+        super().__init__("The files of this task were removed meanwhile, as when the task is: nothing was kept")
+
+
 @dataclass(frozen=True)
 class Opened:
-    id: UUID
+    # None: there is none yet, and it was only to be read
+    id: UUID | None
     # The task it is of; None: a chat's or a run's own
     item_id: UUID | None
     held: Held
@@ -77,14 +84,43 @@ class PutBack:
 
 
 async def _about(session: AsyncSession, held: HeldRun) -> dict[str, UUID]:
-    item_id = held.item_id
-    if item_id is None and held.chat_id is not None:
-        open_ones = select(ChatItem.item_id).join(Item, Item.id == ChatItem.item_id).where(Item.status.not_in(CLOSED))
-        first = open_ones.where(ChatItem.chat_id == held.chat_id).order_by(ChatItem.id).limit(1)
-        item_id = (await session.execute(first)).scalar_one_or_none()
-    if item_id is not None:
+    if held.chat_id is not None:
+        return await _of_chat(session, held.chat_id)
+    if held.item_id is not None:
+        return {"item_id": held.item_id}
+    return {"run_id": await _first(session, held.id)}
+
+
+async def _of_chat(session: AsyncSession, chat_id: UUID) -> dict[str, UUID]:
+    """
+    Its oldest open task's, which takes over what the chat wrote before it had one.
+
+    When that task has files of its own already, the chat goes on with those it wrote.
+    """
+    await _take_turns(session, chat_id)
+    open_ones = select(ChatItem.item_id).join(Item, Item.id == ChatItem.item_id).where(Item.status.not_in(CLOSED))
+    first = open_ones.where(ChatItem.chat_id == chat_id).order_by(ChatItem.id).limit(1)
+    if (item_id := (await session.execute(first)).scalar_one_or_none()) is None:
+        return {"chat_id": chat_id}
+    await _take_turns(session, item_id)
+    own = (await session.execute(_query(chat_id=chat_id))).scalar_one_or_none()
+    if own is None or not own.writers:
         return {"item_id": item_id}
-    return {"chat_id": held.chat_id} if held.chat_id is not None else {"run_id": await _first(session, held.id)}
+    if (await session.execute(_query(item_id=item_id))).scalar_one_or_none() is not None:
+        return {"chat_id": chat_id}
+    given = update(Workspace).where(Workspace.id == own.id).values(chat_id=None, item_id=item_id)
+    await session.execute(given)
+    return {"item_id": item_id}
+
+
+def _query(**about: UUID) -> Select[Workspace]:
+    return select(Workspace).filter_by(**about).execution_options(populate_existing=True)
+
+
+async def _take_turns(session: AsyncSession, owner: UUID) -> None:
+    """Whoever looks for the workspace of a task, a chat or a run, until their transactions end."""
+    lock = text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))")
+    await session.execute(lock, {"key": f"workspace:{owner}"})
 
 
 async def _first(session: AsyncSession, run_id: UUID) -> UUID:
@@ -94,23 +130,19 @@ async def _first(session: AsyncSession, run_id: UUID) -> UUID:
     return run_id
 
 
-async def _locked(session: AsyncSession, held: HeldRun) -> Workspace:
-    """The run's, made when there is none, and nobody else's until the transaction ends."""
+async def open_workspace(session: AsyncSession, held: HeldRun, *, to_read: bool = False) -> Opened:
+    """The run's, made when there is none: `AllFullError` when there is no room for it. `to_read`: never made."""
     about = await _about(session, held)
-    (column, value), *_ = about.items()
-    lock = text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))")
-    await session.execute(lock, {"key": f"workspace:{value}"})
-    query = select(Workspace).where(getattr(Workspace, column) == value).execution_options(populate_existing=True)
-    if (there := (await session.execute(query)).scalar_one_or_none()) is not None:
-        return there
-    if await all_are_full(session):
-        raise AllFullError
-    values = {"id": uuid.uuid7(), "user_id": await require_user(session), **about}
-    return (await session.execute(insert(Workspace).values(**values).returning(Workspace))).scalar_one()
-
-
-async def open_workspace(session: AsyncSession, held: HeldRun) -> Opened:
-    there = await _locked(session, held)
+    for owner in about.values():
+        await _take_turns(session, owner)
+    there = (await session.execute(_query(**about).with_for_update())).scalar_one_or_none()
+    if there is None and to_read:
+        return Opened(None, about.get("item_id"), Held({}, ()), tainted=False, room_mb=0)
+    if there is None:
+        if await all_are_full(session):
+            raise AllFullError
+        values = {"id": uuid.uuid7(), "user_id": await require_user(session), **about}
+        there = (await session.execute(insert(Workspace).values(**values).returning(Workspace))).scalar_one()
     files = await asyncio.to_thread(Folder(there.id).read)
     if there.writers:
         await session.execute(text(_READ_TOO), {"run": held.id, "writers": there.writers})
@@ -126,17 +158,20 @@ async def is_tainted(session: AsyncSession, held: HeldRun) -> bool:
 async def put_back(
     session: AsyncSession,
     held: HeldRun,
-    before: Mapping[str, str],
+    opened: Opened,
     after: Mapping[str, bytes],
     *,
     outside: bool = False,
 ) -> PutBack:
     """
-    What changed between the two, and nothing else. `before`: the digest of each file as the run got it.
+    What changed since the run opened it, and nothing else, in that same workspace, whatever its chat is about by now.
 
     `outside`: someone else's words may be in it, whatever the run read. `FullError`: all of it stays as it was.
     """
-    there = await _locked(session, held)
+    query = select(Workspace).where(Workspace.id == opened.id).execution_options(populate_existing=True)
+    if (there := (await session.execute(query.with_for_update())).scalar_one_or_none()) is None:
+        raise WorkspaceGoneError
+    before = opened.held.digests()
     changed = {name: content for name, content in after.items() if before.get(name) != digest(content)}
     gone = before.keys() - after.keys()
     folder = Folder(there.id)

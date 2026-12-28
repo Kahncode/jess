@@ -53,7 +53,7 @@ class Ran(BaseModel):
     changed: list[str]
     # Left out: links, and names that lead outside the task's files
     refused: list[str]
-    # More than the task's files may take, so none was kept: the user is asked for more room
+    # More than the task's files may take, so none was kept: the user is asked for more room, but by a sub-run
     files_kept: bool = True
     untrusted: bool
 
@@ -69,11 +69,15 @@ class Job:
     seconds: float = 120
 
 
-async def opened(call: Call) -> Opened:
-    """The run's workspace. A card asks for more room when all the workspaces together are full."""
+async def opened(call: Call, *, to_read: bool = False) -> Opened:
+    """
+    The run's workspace. A card asks for more room when all the workspaces together are full.
+
+    `to_read`: an empty one when it has none yet, so there is nothing to ask.
+    """
     try:
         async with call.transaction() as session:
-            return await open_workspace(session, call.held)
+            return await open_workspace(session, call.held, to_read=to_read)
     except AllFullError as error:
         raise await _ask_for_room(call, None, error) from error
 
@@ -82,12 +86,14 @@ async def keep_files(call: Call, before: Opened, files: Mapping[str, bytes], *, 
     """`files`: all there are now. A card asks for more room when they are too many: nothing changes meanwhile."""
     try:
         async with call.transaction() as session:
-            return await put_back(session, call.held, before.held.digests(), files, outside=outside)
+            return await put_back(session, call.held, before, files, outside=outside)
     except FullError as error:
         raise await _ask_for_room(call, error.workspace_id, error) from error
 
 
 async def _ask_for_room(call: Call, workspace_id: UUID | None, error: CommandError) -> AskedYouError:
+    if call.held.is_sub_run:
+        return FullAskedError(f"{error}: only the run that started this one can ask the user for more", None)
     async with call.transaction() as session:
         card = await propose_room(session, workspace_id)
     said = "the user is asked for more" if card else "the user gave no more, or it is the most there can be"

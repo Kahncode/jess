@@ -40,6 +40,7 @@ Each invariant of tech §1.17 that applies today, and those of the brain (D136),
 | reach the open web with any of Jess's tools, or a host it wasn't given; or send a key outside the key's own hosts | `tests/test_secrets_egress.py`, `tests/test_egress_proxy.py`, `tests/test_code_tools.py`, `tests/test_code_egress.py` |
 | run a program that reaches a network, when it named no host you allowed, or is a sub-run | `tests/test_code_egress.py`, `tests/test_sandbox_way_out.py`, `tests/test_run_table.py` |
 | let code reach a new host, or take more disk, without your yes | `tests/test_run_grants.py`, `tests/test_code_tools.py` |
+| ask you for more disk from a sub-run | `tests/test_code_tools.py` |
 | read or write outside the files of its task, by a name or a link | `tests/test_code_tools.py`, `tests/test_sandbox.py` |
 | pass off as clean what a program gave back once it reached a host, or its files hold someone else's words | `tests/test_code_tools.py`, `tests/test_code_egress.py` |
 | do again what you declined, without a later message of yours | `tests/test_effects.py` |

@@ -114,6 +114,8 @@ class HeldRun:
     _client: SecretsClient
     routine: str | None = None
     chat_id: UUID | None = None
+    # Another run started it: it never asks you anything (tech §1.4)
+    is_sub_run: bool = False
     # Of a run that goes on from your answer
     state: dict[str, Any] | None = None
     # The id of the marks around someone else's words in what its models read (`jess.outside`)
@@ -159,6 +161,7 @@ async def _take(outside: Work, client: SecretsClient, run_id: UUID) -> HeldRun:
     fence = Fence(run.id, run.fence_token, run.change_set_id, frozenset())
     grants = frozenset(run.grants)
     more = {"routine": run.routine, "chat_id": run.chat_id, "state": run.state}
+    more["is_sub_run"] = run.parent_run_id is not None
     return HeldRun(run.id, RunKind(run.kind), grants, run.item_id, fence, run.lease_expires_at, outside, client, **more)
 
 
