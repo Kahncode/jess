@@ -1625,6 +1625,193 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Imports
+         * @description The newest first, 200 at most. `chat_id`: those of this chat.
+         */
+        get: operations["get_imports_api_imports_get"];
+        put?: never;
+        /**
+         * Start
+         * @description Say what you add to which chat: an archive, or loose files, in the order they are numbered, from 1.
+         *
+         *     Then send each with `PUT …/files/{number}`. Refused with 413 `too_large` over 1 GB in all.
+         */
+        post: operations["start_api_imports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/{import_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get One */
+        get: operations["get_one_api_imports__import_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/{import_id}/dump": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Dump
+         * @description The files at once, for good. What became of each piece stays.
+         */
+        delete: operations["delete_dump_api_imports__import_id__dump_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/{import_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Files
+         * @description The files you add, and how much of each is there: an upload that was cut goes on from it.
+         */
+        get: operations["get_files_api_imports__import_id__files_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/{import_id}/files/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Send Piece
+         * @description The next bytes of a file, from `offset`, as the body: 64 MB at most. With the last ones, Jess reads it all.
+         *
+         *     Refused with 409 `wrong_offset` when the file stops elsewhere: go on from `received`.
+         */
+        put: operations["send_piece_api_imports__import_id__files__number__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/{import_id}/pieces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Pieces
+         * @description Each thing in it, 200 at a time: those `after` this one.
+         */
+        get: operations["get_pieces_api_imports__import_id__pieces_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/{import_id}/pieces/{piece_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Piece
+         * @description What it says, without its keys and passwords.
+         *
+         *     Refused with 409 `only_secrets`, and once the dump is gone with 404 `dump_deleted` or `file_missing`.
+         */
+        get: operations["get_piece_api_imports__import_id__pieces__piece_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/{import_id}/pieces/{piece_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download
+         * @description The file as you added it, to save. Refused as its text is, and with 409 `text_only` when it holds a key.
+         */
+        get: operations["download_api_imports__import_id__pieces__piece_id__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/{import_id}/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Secrets
+         * @description Where a key or a password was taken out, never the value.
+         */
+        get: operations["get_secrets_api_imports__import_id__secrets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items": {
         parameters: {
             query?: never;
@@ -5378,6 +5565,15 @@ export interface components {
             /** Vault Answers */
             vault_answers: boolean;
         };
+        /** Became */
+        Became: {
+            /** Changed Since */
+            changed_since: boolean;
+            /** Kind */
+            kind: string;
+            /** Ref */
+            ref: string;
+        };
         /**
          * BeforeDue
          * @description Some days before it's due, at a local time: "a day before it's due". Follows the open occurrence's date.
@@ -6325,6 +6521,12 @@ export interface components {
             /** Value */
             value: components["schemas"]["Piece"][];
         };
+        /**
+         * Comparison
+         * @description Beside the same thing in the earlier dumps of the source.
+         * @enum {string}
+         */
+        Comparison: "same" | "changed" | "new" | "refused";
         ConditionSpec: components["schemas"]["ItemStatusIs"] | components["schemas"]["TimePasses"] | components["schemas"]["EventEnds"] | components["schemas"]["EventChanges"] | components["schemas"]["ReplyArrives"];
         /** ConditionView */
         ConditionView: {
@@ -6748,6 +6950,11 @@ export interface components {
             strength: components["schemas"]["Strength"];
         };
         /**
+         * Decision
+         * @enum {string}
+         */
+        Decision: "kept" | "refused";
+        /**
          * DecisionState
          * @enum {string}
          */
@@ -6954,6 +7161,8 @@ export interface components {
          * @enum {string}
          */
         DoneKind: "finite" | "ongoing";
+        /** @enum {string} */
+        DumpState: "there" | "deleted" | "missing";
         /**
          * EffectBeside
          * @description What an approval comes from; None: no message of yours, such as a routine's.
@@ -7338,6 +7547,17 @@ export interface components {
             tries: number;
             /** Work */
             work: string | null;
+        };
+        /** FileView */
+        FileView: {
+            /** Name */
+            name: string;
+            /** Number */
+            number: number;
+            /** Received */
+            received: number;
+            /** Size Bytes */
+            size_bytes: number;
         };
         /**
          * FillInAnswer
@@ -7800,6 +8020,46 @@ export interface components {
          * @enum {string}
          */
         IfMissed: "still_needed" | "skip";
+        /**
+         * ImportState
+         * @enum {string}
+         */
+        ImportState: "uploading" | "reading" | "ready" | "failed";
+        /** ImportView */
+        ImportView: {
+            /** Chat Id */
+            chat_id: string | null;
+            /** Compared */
+            compared: {
+                [key: string]: number;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Deleted At */
+            deleted_at: string | null;
+            dump: components["schemas"]["DumpState"];
+            /** Failure */
+            failure: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Left Out */
+            left_out: number;
+            /** Read At */
+            read_at: string | null;
+            /** Source */
+            source: string;
+            state: components["schemas"]["ImportState"];
+            /** Undecided */
+            undecided: number;
+            /** Why */
+            why: string | null;
+        };
         /** InFront */
         InFront: {
             /** In Front */
@@ -9114,6 +9374,25 @@ export interface components {
             /** Text */
             text?: string | null;
         };
+        /** NewDumpFile */
+        NewDumpFile: {
+            /** Name */
+            name: string;
+            /** Size Bytes */
+            size_bytes: number;
+        };
+        /** NewImport */
+        NewImport: {
+            /**
+             * Chat Id
+             * Format: uuid
+             */
+            chat_id: string;
+            /** Files */
+            files: components["schemas"]["NewDumpFile"][];
+            /** Source */
+            source: string;
+        };
         /**
          * NewItem
          * @description A new item in a space, or under a parent, in the parent's space.
@@ -9976,6 +10255,47 @@ export interface components {
             text: string;
         };
         /**
+         * PieceContent
+         * @description Without its secrets: all that a model may ever be given of a dump.
+         */
+        PieceContent: {
+            /** Media Type */
+            media_type: string;
+            /** Path */
+            path: string;
+            /** Text */
+            text: string | null;
+        };
+        /** PieceView */
+        PieceView: {
+            became: components["schemas"]["Became"] | null;
+            compared: components["schemas"]["Comparison"] | null;
+            decision: components["schemas"]["Decision"] | null;
+            /** External Id */
+            external_id: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Left Out */
+            left_out: boolean;
+            /** Media Type */
+            media_type: string;
+            /** Moved From */
+            moved_from: string | null;
+            /** Part */
+            part: string | null;
+            /** Path */
+            path: string;
+            /** Readable */
+            readable: boolean;
+            /** Row */
+            row: number | null;
+            /** Table */
+            table: string | null;
+        };
+        /**
          * PingProblem
          * @description What the setup's test ping found wrong with an address. The app's guide names the step that fixes each.
          * @enum {string}
@@ -10475,6 +10795,15 @@ export interface components {
          * @enum {string}
          */
         Reason: "changed" | "refused" | "not_as_written" | "account" | "not_recorded";
+        /**
+         * Received
+         * @description How much of the file is there now, and whether that was the last of the dump.
+         */
+        Received: {
+            /** Received */
+            received: number;
+            state: components["schemas"]["ImportState"];
+        };
         /**
          * RecipientBeside
          * @description What was checked of the address an approval is about. None: not known, or it couldn't be checked.
@@ -11137,6 +11466,22 @@ export interface components {
             space_id?: string | null;
             /** Standalone */
             standalone: boolean;
+        };
+        /**
+         * SecretPlace
+         * @description Where a secret was taken out, to enter it through a secure field instead. Never the secret.
+         */
+        SecretPlace: {
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
+            /** Place */
+            place: string;
+            /** Row */
+            row: number | null;
+            /** Table */
+            table: string | null;
         };
         /** SecretView */
         SecretView: {
@@ -12690,6 +13035,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["EventView"];
         };
+        /** Written[ImportView] */
+        Written_ImportView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["ImportView"];
+        };
         /** Written[ItemPeople] */
         Written_ItemPeople_: {
             /** Change Set Id */
@@ -12786,6 +13139,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["Question"];
+        };
+        /** Written[Received] */
+        Written_Received_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["Received"];
         };
         /** Written[RecoveryKit] */
         Written_RecoveryKit_: {
@@ -16951,6 +17312,455 @@ export interface operations {
                 content: {
                     "text/event-stream": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_imports_api_imports_get: {
+        parameters: {
+            query?: {
+                chat_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_api_imports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewImport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ImportView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_one_api_imports__import_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportView"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_dump_api_imports__import_id__dump_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ImportView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_files_api_imports__import_id__files_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileView"][];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_piece_api_imports__import_id__files__number__put: {
+        parameters: {
+            query: {
+                offset: number;
+            };
+            header?: never;
+            path: {
+                import_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_Received_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_pieces_api_imports__import_id__pieces_get: {
+        parameters: {
+            query?: {
+                after?: string | null;
+            };
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceView"][];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_piece_api_imports__import_id__pieces__piece_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+                piece_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceContent"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_api_imports__import_id__pieces__piece_id__file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+                piece_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_secrets_api_imports__import_id__secrets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretPlace"][];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

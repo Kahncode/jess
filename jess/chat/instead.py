@@ -16,13 +16,14 @@ from jess.commands.decisions.templates import ANSWER, PAYLOAD, ApproveAnswer
 from jess.commands.effects.approving import asked_of
 from jess.commands.effects.cards import KIND
 from jess.commands.effects.emails import EmailTold
-from jess.commands.keys import KeyInAnswerError, find_keys
+from jess.commands.keys import KeyInAnswerError
 from jess.commands.mail.drafts import DraftNotFoundError
 from jess.commands.mail_replies.hand_off import handed_over
 from jess.commands.mail_replies.kept import draft_row
 from jess.db.chat_models import Chat
 from jess.db.decision_models import Decision
 from jess.outside.markers import marked, new_mark
+from jess.parsing.keys import find_keys
 
 _TITLE_LENGTH = 200
 

@@ -766,6 +766,7 @@ jobs:
             "$JESS_ROOT/config/vault-key/master.key $jess 400"
             "$JESS_ROOT/data $jess 2770"
             "$JESS_ROOT/db 999:999 700"
+            "$JESS_ROOT/imports $jess 2770"
             "$JESS_ROOT/index $jess 700"
             "$JESS_ROOT/sources $jess 2770"
             "$JESS_ROOT/vault $jess 700"
@@ -775,7 +776,7 @@ jobs:
             <(sudo stat -c '%n %u:%g %a' "$JESS_ROOT" "$JESS_ROOT"/{backups,backups/db,backups/vault,backups/data,backups/sources,config,config/secrets} \
             "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token,secrets_token,brain_token,sandbox_token,egress_token} \
             "$JESS_ROOT"/config/{egress-keys,egress-keys/ca.key,run-tokens,run-tokens/signing.key,sandbox-ca} \
-            "$JESS_ROOT"/config/{vault-key,vault-key/master.key} "$JESS_ROOT"/{data,db,index,sources,vault,workspaces})
+            "$JESS_ROOT"/config/{vault-key,vault-key/master.key} "$JESS_ROOT"/{data,db,imports,index,sources,vault,workspaces})
           # The user who ran sudo joined the group
           grep -qw jess <<<"$(id -nG "$USER")"
           sudo /usr/local/bin/jess doctor --security --root "$JESS_ROOT"

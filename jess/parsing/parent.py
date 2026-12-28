@@ -21,6 +21,8 @@ _AT_ONCE = 2
 _CHUNK = 256 * 1024
 # Isolated: neither the folder it starts in nor a variable adds code to it
 CHILD = ("-I", "-B", "-m", "jess.parsing.child")
+# Its exit code when it can't give up all else, where it has no other way to say so
+CANT_CONFINE = 77
 
 _slots: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = WeakKeyDictionary()
 
@@ -36,11 +38,11 @@ async def parse(path: Path, limits: Limits = Limits()) -> Parsed:  # noqa: B008 
     try:
         reply = Reply.model_validate_json(answer)
     except ValidationError:
-        raise ParseError(_ended(code)) from None
+        raise ParseError(ended(code)) from None
     if reply.problem is not None:
         raise ParseError(reply.problem)
     if reply.parsed is None or code != 0:
-        raise ParseError(_ended(code))
+        raise ParseError(ended(code))
     # It counted already, unless what is in the file took it over
     if sum(len(each.text) for each in reply.parsed.parts) > limits.characters:
         raise ParseError(Problem.TOO_MUCH_INSIDE)
@@ -49,29 +51,18 @@ async def parse(path: Path, limits: Limits = Limits()) -> Parsed:  # noqa: B008 
     return reply.parsed
 
 
-def _ended(code: int) -> Problem:
+def ended(code: int) -> Problem:
     """The kernel stops one past its time on the processor, and, of the container, this one first without memory left."""
+    if code == CANT_CONFINE:
+        return Problem.CANT_CONFINE
     by_signal = {-signal.SIGXCPU: Problem.TOOK_TOO_LONG, -signal.SIGKILL: Problem.TOO_MUCH_MEMORY}
     return by_signal.get(code, Problem.STOPPED)
 
 
 async def run_child(asked: Sequence[str], file: IO[bytes] | int, limits: Limits) -> tuple[int, bytes]:
     """Its exit code and all it wrote. Nothing of it is left once this returns or raises."""
-    if sys.platform != "linux":
-        raise ParseError(Problem.CANT_CONFINE)
-    slots = _slots.setdefault(asyncio.get_running_loop(), asyncio.Semaphore(_AT_ONCE))
-    async with slots:
-        process = await asyncio.create_subprocess_exec(
-            sys.executable,
-            *CHILD,
-            json.dumps(asdict(limits)),
-            *asked,
-            stdin=file,
-            stdout=PIPE,
-            stderr=DEVNULL,
-            env={},
-            cwd="/",
-        )
+    async with slot():
+        process = await start_child(asked, file, limits)
         try:
             async with asyncio.timeout(limits.seconds):
                 answer = await _all_of(process, limits.output_bytes)
@@ -79,9 +70,27 @@ async def run_child(asked: Sequence[str], file: IO[bytes] | int, limits: Limits)
         except TimeoutError:
             raise ParseError(Problem.TOOK_TOO_LONG) from None
         finally:
-            if process.returncode is None:
-                process.kill()
-            await process.wait()
+            await end_child(process)
+
+
+def slot() -> asyncio.Semaphore:
+    """Held while a file is read: two at once in this process."""
+    return _slots.setdefault(asyncio.get_running_loop(), asyncio.Semaphore(_AT_ONCE))
+
+
+async def start_child(asked: Sequence[str], file: IO[bytes] | int, limits: Limits) -> Process:
+    if sys.platform != "linux":
+        raise ParseError(Problem.CANT_CONFINE)
+    arguments = (*CHILD, json.dumps(asdict(limits)), *asked)
+    return await asyncio.create_subprocess_exec(
+        sys.executable, *arguments, stdin=file, stdout=PIPE, stderr=DEVNULL, env={}, cwd="/"
+    )
+
+
+async def end_child(process: Process) -> None:
+    if process.returncode is None:
+        process.kill()
+    await process.wait()
 
 
 async def _all_of(process: Process, most: int) -> bytes:

@@ -20,12 +20,13 @@ from jess.chat.store import add_message, close_lost, link_items, lock_chat, open
 from jess.commands.brain.pages import PagePath, read_content
 from jess.commands.brain.paths import name_of
 from jess.commands.items.common import get_item
-from jess.commands.keys import FoundKey, MightBeKeyError, find_keys, looks_random, without_keys
+from jess.commands.keys import MightBeKeyError
 from jess.commands.layer import CommandError, NotFoundError
 from jess.commands.models.prices import price_of
 from jess.commands.runs.questions import drop_questions
 from jess.db.chat_models import Chat, Message
 from jess.db.user import require_user
+from jess.parsing.keys import FoundKey, find_keys, looks_random, without_keys
 
 _TITLE_LENGTH = 80
 # PostgreSQL stores no NUL

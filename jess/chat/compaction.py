@@ -26,7 +26,6 @@ from jess.commands.brain.keeping import NewFact
 from jess.commands.captures.matching import same_title
 from jess.commands.items.create import CreateItem
 from jess.commands.items.log import EntryKind, write_to_log
-from jess.commands.keys import find_keys, without_keys
 from jess.commands.layer import Actor, execute
 from jess.commands.runs.leases import HeldRun
 from jess.commands.spaces import list_spaces
@@ -36,6 +35,7 @@ from jess.db.run_models import RunSource
 from jess.db.time_models import Run
 from jess.outside.gate import Gate
 from jess.outside.markers import cut, marked
+from jess.parsing.keys import find_keys, without_keys
 from jess.tools.loaded import Loaded, record_sources
 
 # A chat is compacted once what was said takes half the model's context, at three bytes a token, or this many bytes

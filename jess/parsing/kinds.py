@@ -49,9 +49,15 @@ def _text_into(budget: Budget, content: bytes, name: str, depth: int) -> tuple[s
     if mail.is_email(content):
         mail.read(budget, content, name, depth, read_into)
         return "message/rfc822", True
-    if (text := _decoded(content)) is None:
+    if (text := decoded(content)) is None:
         return UNKNOWN, False
     return words.read(budget, text, name), True
+
+
+def has_magic(content: bytes) -> bool:
+    """It says itself that it is of a kind, which no text does."""
+    starts = (b"PK\x03\x04", b"PK\x05\x06", _OLE, *(magic for magic, _ in _OTHERS))
+    return b"%PDF-" in content[:_PDF_WITHIN] or content.startswith(starts)
 
 
 def _in_ole(content: bytes) -> str:
@@ -62,7 +68,7 @@ def _in_ole(content: bytes) -> str:
     return next(found, "application/x-ole-storage")
 
 
-def _decoded(content: bytes) -> str | None:
+def decoded(content: bytes) -> str | None:
     """None: it isn't text."""
     if content.startswith((b"\xff\xfe", b"\xfe\xff")):
         return content.decode("utf-16", "replace")
