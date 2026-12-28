@@ -21,7 +21,7 @@ Each shows nothing when it has nothing. "Coming up", "To decide", "Waiting on ot
 | `brief.answers` | up to three emails that need an answer, people you know first; it opens the reply's card when it is written |
 | `brief.decide` | cards to decide today |
 | `brief.since` | since yesterday: what slipped and where it went, what came in, and what Jess did |
-| `brief.waiting` | what you wait on, with the follow-up when it is written |
+| `brief.waiting` | who hasn't answered an email by [when they were due to](mail-follow-ups.md), with the follow-up when it is written, and the tasks that wait whose day to chase has come |
 | `brief.coming` | due dates of the next seven days that would be missed |
 
 | Wrap | What |
@@ -34,13 +34,13 @@ Each shows nothing when it has nothing. "Coming up", "To decide", "Waiting on ot
 
 - **Would miss its due date:** it is overdue, the last replan flagged it, or it is due within seven days with some of its work not planned before then.
 - **How long it took:** with three tasks done or more, up to three rows, never all, have `asks: "took"`: the longest that have an estimate. `POST /api/items/{id}/took` (`items.took`) keeps `quicker`, `about_right` or `longer` on the task (409 `not_done` before it is done). Nothing reads it yet.
-- **A day with nothing** planned, done or slipped is one line in the wrap, `silent`, with no notification. A calendar that can't be read isn't such a day. The parts of your own still run.
+- **A day with nothing** planned, done or slipped is one line in the wrap, `silent`, with no notification. A calendar that can't be read isn't such a day. The built-in parts aren't asked, so an open question or a message to send isn't shown that evening. The parts of your own still run.
 - **The wrap's day** ends at 04:00, for work that ends past midnight. All its parts take it from `briefing/evening.py`: at midnight, tomorrow is the day that just began.
 
 ## What they say
 
-- **The notification** counts what the parts show, in code (`rituals/result.py`): "Two done, three slipped. One question.". It never has a word of someone else's.
-- **The first lines** may hold no date, time, number or amount that no row says (`rituals/facts.py`): asked again once, then the ritual has no lines. A fact in words, such as an invented weekday, isn't caught by code. The [model benchmark](../guides/model-benchmark.md)'s `drafting` checks have invented days in three languages for that.
+- **The notification** counts what the parts show, in code (`rituals/result.py`): "Two done, three slipped. One question.". It never has a word of someone else's. When nothing it shows is counted, it says "It's ready."
+- **The first lines** may hold no date, time, number or amount that no row says (`rituals/facts.py`): asked again once, then the ritual has no lines. A fact in words, such as an invented weekday, isn't caught by code. The [model benchmark](../guides/model-benchmark.md)'s `briefings` job has invented days in three languages for that.
 - **Without a model,** both come on time with their rows.
 
 ## The send list
