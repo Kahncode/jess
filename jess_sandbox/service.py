@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import hmac
 from asyncio import StreamReader, StreamWriter
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -83,7 +84,13 @@ def next_restart(now: datetime) -> datetime:
     return tonight if tonight > now else tonight + timedelta(days=1)
 
 
-async def until_restart(places: Places, due: datetime) -> None:
+async def _until_next_look() -> None:
+    await asyncio.sleep(_RESTART_CHECK_SECONDS)
+
+
+async def until_restart(
+    places: Places, due: datetime, until_next_look: Callable[[], Awaitable[None]] = _until_next_look
+) -> None:
     """Returns once it is due and no run is going on."""
-    while datetime.now(UTC) < due or not places.idle:  # noqa: ASYNC110 - the time is not an event
-        await asyncio.sleep(_RESTART_CHECK_SECONDS)
+    while datetime.now(UTC) < due or not places.idle:
+        await until_next_look()
