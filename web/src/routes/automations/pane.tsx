@@ -9,17 +9,16 @@ import { Button } from "@/components/button";
 import { isEmpty, isShipped, type Ritual, ritualsQuery } from "@/routes/rituals/data";
 import { RitualParts } from "@/routes/rituals/ritual";
 import { useRitualWrites } from "@/routes/rituals/writes";
-import { limitOn, limitsQuery } from "@/routes/costs/data";
-import { LimitField } from "@/routes/costs/limit-field";
 import { Said } from "@/routes/settings/parts";
 import { useReconnect } from "@/routes/settings/use-reconnect";
 import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
 import { MoveCard, PauseCard } from "./cards";
+import { Facts } from "./facts";
 import { type Automation, idOf, isRitual, KINDS } from "./data";
 import { SortedMail } from "./sorted-mail";
 import type { AutomationsState } from "./use-automations";
-import { runWhen, runWords, whatItDoes, whenWords } from "./words";
+import { runWhen, runWords, whatItDoes } from "./words";
 import type { AutomationWrites } from "./writes";
 
 interface PaneProps {
@@ -214,42 +213,6 @@ function Runs({ automation }: { automation: Automation }) {
         </div>
       ))}
     </div>
-  );
-}
-
-/** The most it may cost a month: optional. */
-function RoutineLimit({ routine, name }: { routine: string; name: string }) {
-  const { data: limits } = useQuery(limitsQuery);
-  if (!limits) return null;
-  return (
-    <div className="contents">
-      <dt className="small">Most a month, in dollars</dt>
-      <dd>
-        <LimitField target={{ routine }} name={name} amount={limitOn(limits, { routine })} />
-      </dd>
-    </div>
-  );
-}
-
-function Facts({ automation, empty }: { automation: Automation; empty: boolean }) {
-  const format = useFormat();
-  const facts: [string, string][] = [
-    ["When", empty ? "Not while every part is off" : whenWords(format, automation)],
-    ["Uses", "Built in"],
-  ];
-  // A reminder you set always comes; what the others may do alone is in Settings once that page exists
-  if (automation.kind === "reminder") facts.push(["May do alone", "Always on"]);
-  facts.push(["Cost", `${format.dollars(automation.cost)} this month`]);
-  return (
-    <dl className="facts one">
-      {facts.map(([term, value]) => (
-        <div className="contents" key={term}>
-          <dt className="small">{term}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-      {automation.routine && <RoutineLimit routine={automation.routine} name={automation.name} />}
-    </dl>
   );
 }
 

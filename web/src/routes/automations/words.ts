@@ -52,7 +52,7 @@ export function whatItDoes(format: Formatter, automation: Automation, now = new 
   switch (automation.kind) {
     case "routine":
       if (isRitual(automation))
-        return "Goes through its parts, one after the other. It tells you when there is something to see.";
+        return "I go through its parts, one after the other, and tell you when there is something to see.";
       return "Runs by itself at its times. When a run has something for you, it is in your Inbox.";
     case "condition":
       return `Tells you ${inSentence(automation)}.${cannotRead(automation)}`;

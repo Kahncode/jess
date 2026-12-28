@@ -28,7 +28,7 @@ CI runs the generated client's check (`uv run scripts/api_client.py --check`), l
 | `web/src/sw.ts` | The service worker: the app's shell offline, what other apps share, and Background Sync ([below](#installing-and-offline)) |
 | `web/src/router.ts` | The route tree: the frame and its screens, Sign in, the gallery, the not-found screen |
 | `web/src/screens.ts` | The registry: every screen and settings page, which the router and the navigation read |
-| `web/src/routes/` | The screens: one file, or a folder (`activity/`), each; the settings pages in `settings/`; the onboarding's wizard and steps in `setup/`; what both show in a folder of its own: connecting an account in `connect/`, the windows editor in `windows/`, picking a model in `models/`, costs and the field of a limit in `costs/`, what Jess made of a note in `added/`, how you write in `writing/`. The scheduling rules are in `rules/`, whose words a project's page uses too |
+| `web/src/routes/` | The screens: one file, or a folder (`activity/`), each; the settings pages in `settings/`; the onboarding's wizard and steps in `setup/`; what both show in a folder of its own: connecting an account in `connect/`, the windows editor in `windows/`, picking a model in `models/`, costs and the field of a limit in `costs/`, what Jess made of a note in `added/`, what a ritual is made of and when it runs in `rituals/`, how you write in `writing/`. The scheduling rules are in `rules/`, whose words a project's page uses too |
 | `web/src/shell/` | The app's frame and what every screen shares: the routes it hangs from, the navigation and Jess's menu, the Settings frame, the live stream, the shortcuts, the undo line, the answers to decision cards and their queue, the space switcher, the formatter's context, what signing out does (`signed-out.ts`), adding things (`adding/`, [below](#adding-things-and-the-microphone)) |
 | `web/src/api/` | The API's types, generated (`schema.ts`), and the typed client (`client.ts`) |
 | `web/src/components/` | The component library: typed data and callbacks in, nothing fetched. The icons (`icons.svg`) and one icon per action (`actions.ts`) |
@@ -101,6 +101,7 @@ The onboarding (features §4b) is a list of steps, `SETUP_STEPS` in `web/src/rou
 | `skip` | `{}` for Skip for now, `{ label, note }` for other words and a note beside it, `false` when it can't be skipped |
 | `screen` | The step's component |
 | `news` | The question and line of its Inbox card, for someone who finished before the release that adds it; `false` for a step whose card Jess raises itself |
+| `when` | Who the step is for, when not everyone, as `done` is written: until its data says so, it isn't in the wizard, its count or Settings, and finishing doesn't mark it as met |
 | `wide` | As wide as a week, for a step drawn on one |
 
 A feature worth trying gets a `Feature` in `FEATURES`, beside it: its id, the card's words, the step that sets it up and, when it isn't for everyone, `when`: what in the data says that it is for you.

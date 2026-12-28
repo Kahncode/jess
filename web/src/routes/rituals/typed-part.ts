@@ -42,5 +42,5 @@ export const isChanged = (typed: TypedPart, from: TypedPart) =>
 export function inShort(words: string): string {
   const [first = "", ...more] = words.split("\n");
   const cut = first.length > 100 ? first.slice(0, 100).trimEnd() : first;
-  return more.length || cut !== first ? `${cut}…` : cut;
+  return more.length || cut !== first ? `${cut.replace(/[.,;:]+$/, "")}…` : cut;
 }

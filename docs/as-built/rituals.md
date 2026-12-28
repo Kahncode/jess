@@ -1,13 +1,13 @@
 # Rituals
 
-A ritual is a routine whose parts, order, days and time are yours ([features §10](../spec/features/05-rituals-and-daily-work.md); `jess/commands/rituals/`, `jess/chat/rituals.py`, `jess/tools/rituals.py`, `jess/api/rituals.py`), in the API only: no screen shows one yet, and no part is built in yet. Tests use parts of their own (`tests/ritual_desk.py`).
+A ritual is a routine whose parts, order, days and time are yours ([features §10](../spec/features/05-rituals-and-daily-work.md); `jess/commands/rituals/`, `jess/chat/rituals.py`, `jess/tools/rituals.py`, `jess/api/rituals.py`), changed on [its page in Automations](frontend.md). No part is built in yet. Tests use parts of their own (`tests/ritual_desk.py`).
 
 ## A ritual and its parts
 
 - **Rows:** `rituals` (its name, when it runs, whether you answer it) and `ritual_parts` (its parts, in order, each on or off). A part is a built-in kind with its settings, or your own: a name, what you want in your words, and optionally a page of the brain to keep it on.
 - **Commands:** `rituals.add`, `rituals.change` and `rituals.remove`, each undone as a whole. A change gives the ritual as it is from now on: a part with its `id` stays, one without is new, one left out goes. Undo brings a part back with its words and its place.
 - **Built-in kinds** are registered in code, `register_part(PartKind(name, label, settings, rows))` (`kinds.py`): a query, with typed settings, that gives rows (`PartRow`) or nothing. Each row says whether someone else may have written its words.
-- **As a routine**, a ritual is named `rituals.r<its id>`. The time engine reads those from the database (`register_kept`, [backend](backend.md#time-engine)), so run now, skip, move, pause, spending limits and failure cards work by that name, at `/api/automations/routines/{name}`. A new one is off until its first run there worked.
+- **As a routine**, a ritual is named `rituals.r<its id>`. The time engine reads those from the database (`register_kept`, [backend](backend.md#time-engine)), so run now, skip, move, pause, spending limits and failure cards work by that name, at `/api/automations/routines/{name}`. A new one is off until its first run there worked. With every part off, it has no next time, and run now is refused (409 `nothing_in_it`).
 
 ## When it runs
 
@@ -23,6 +23,10 @@ A ritual is a routine whose parts, order, days and time are yours ([features §1
 - **The first lines** (`word_run.py`, job `rituals.word_run`): one typed answer of a model, one to four lines, from the rows alone, in a run of kind `model` with no tool. Rows with someone else's words are checked and marked first ([other people's words](outside-words.md)). With no model, an error or a spending limit, `lines` stays empty and the rows are there.
 - **A part of your own** (`part_run.py`, job `rituals.part_run`) is an agent's run, trigger `ritual`: your words are what it is asked, and it ends in a few lines. A question ends it, and your answer starts it again from there, as any run nobody watches ([questions](chat.md#questions)).
 - **In a ritual you answer,** it is a chat instead, made when you open it (`POST /api/rituals/runs/{run_id}/parts/{part_id}/chat`), and the same one each time after, a restart of Jess included. It opens with the part's name. That isn't a message of yours: no fact is "you said" by it, and it allows no effect. Your words for the part are in the stable part of its prompt.
+
+## Trying a part
+
+`POST /api/rituals/parts/try` takes a part of your own that isn't saved, and `GET /api/rituals/parts/tries/{run_id}` says what it gives (`trying.py`, job `rituals.try_run`, trigger `ritual_try`, migration 0085). It is an agent's run with only the tools that read, named one by one in `jess/tools/grants.py`: it keeps, changes, asks and sends nothing. It is refused for its page as saving it would be. What it costs counts.
 
 ## What a part may do
 
@@ -42,10 +46,10 @@ A ritual is a check-in: its next time is what [a decision waits for](notificatio
 
 ## API
 
-`/api/rituals`: the list, `POST`, `PUT` and `DELETE` of one; `/parts`, the built-in kinds with their settings as JSON Schema; `/{id}/runs`, what its last runs showed; `/runs/{run_id}`, one of them. Each part of a run has a state: `shown`, `nothing`, `failed`, `working`, `waiting` (for your answer), `stopped` or `chat`.
+`/api/rituals`: the list, each with `usual_at`, the next time its own schedule gives, whatever was paused, skipped or moved; `POST`, `PUT` and `DELETE` of one; `/parts`, the built-in kinds, each with what it is `about` and its settings as JSON Schema; `/{id}/runs`, what its last runs showed; `/runs/{run_id}`, one of them. Each part of a run has a state: `shown`, `nothing`, `failed`, `working`, `waiting` (for your answer), `stopped` or `chat`.
 
 ## Tests
 
-`tests/test_rituals.py` (a run, without a model, undo, the next wake, the card), `tests/test_ritual_schedule.py` (when it is next), `tests/test_ritual_pages.py` (the marked parts, the copies, a chat after a restart), `tests/test_ritual_security.py` (someone else's words in a part), `tests/test_run_grants.py` and `tests/test_run_table.py` (no run changes a ritual).
+`tests/test_rituals.py` (a run, without a model, undo, every part off, a try, the next wake, the card), `tests/test_ritual_schedule.py` (when it is next), `tests/test_ritual_pages.py` (the marked parts, the copies, a chat after a restart), `tests/test_ritual_security.py` (someone else's words in a part), `tests/test_run_grants.py` and `tests/test_run_table.py` (no run changes a ritual).
 
-**Not yet:** the parts of the brief, the wrap and the review, and the screens (M11); skills and scripts as parts (M12).
+**Not yet:** the parts of the brief, the wrap and the review, and the screens of what a ritual showed (M11); skills and scripts as parts (M12).
