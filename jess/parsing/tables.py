@@ -2,6 +2,7 @@
 
 import csv
 import io
+import re
 from collections.abc import Iterator
 from itertools import groupby
 
@@ -10,6 +11,8 @@ from jess.parsing.model import ParseError, Problem
 
 # A name and its value
 _PAIR = 2
+# What is under the names of a table in Markdown
+_RULE = re.compile(r"\s*:?-+:?\s*")
 
 
 def csv_lines(text: str) -> tuple[str, Iterator[list[str]]]:
@@ -46,7 +49,7 @@ class _Columns:
         return cells
 
     def _clean(self, name: str, cell: str) -> str:
-        if not is_secret_under(name, cell):
+        if _RULE.fullmatch(cell) or not is_secret_under(name, cell):
             return cell
         self.found[" ".join(name.split())] = None
         return REMOVED
@@ -66,11 +69,20 @@ def csv_without_columns(text: str) -> tuple[str, list[str]]:
 
 
 def lines_without_columns(text: str, *, is_sheet: bool) -> tuple[str, list[str]]:
-    """The same with a tab between two cells: a sheet, or a document, whose tables are the lines with one."""
+    """The same of a sheet, with a tab between two cells, or of a text, whose tables are lines with tabs or in Markdown."""
+    if not is_sheet and "\t" not in text and "|" not in text:
+        return text, []
+
+    def between(line: str) -> str:
+        """What is between its cells: nothing for a line that is of no table."""
+        if is_sheet or "\t" in line:
+            return "\t"
+        return "|" if line.lstrip().startswith("|") else ""
+
     said: list[str] = []
     found: dict[str, None] = {}
-    for in_table, group in groupby(text.split("\n"), key=lambda line: is_sheet or "\t" in line):
+    for cut, group in groupby(text.split("\n"), key=between):
         columns, lines = _Columns(), list(group)
-        said += ["\t".join(columns.without(line.split("\t"))) for line in lines] if in_table else lines
+        said += [cut.join(columns.without(line.split(cut))) for line in lines] if cut else lines
         found |= columns.found
     return "\n".join(said), list(found)

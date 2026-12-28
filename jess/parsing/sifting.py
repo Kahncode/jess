@@ -68,8 +68,8 @@ def sift(content: bytes, asked: Asked, limits: Limits) -> Sifted:
         if rest is not None and rest_text is not None:
             things.append(Thing(sha256=_hash(rest_text), secrets=rest.secrets, only_secrets=_only_secrets(rest)))
         return Sifted(media_type=media_type, readable=True, things=things)
-    # A table too long to go through its rows
-    decoded, columns = csv_without_columns(decoded) if asked.is_csv else (decoded, [])
+    # A CSV here is one too long to go through its rows
+    decoded, columns = csv_without_columns(decoded) if asked.is_csv else lines_without_columns(decoded, is_sheet=False)
     found = find_secrets(decoded)
     clean = without_keys(decoded, found)
     if asked.text:
@@ -242,6 +242,9 @@ def _without(value: Any, place: str, tell: Callable[[Secret], None], *, under: s
         return REMOVED
     if isinstance(value, int):
         return value
+    value, columns = lines_without_columns(value, is_sheet=False)
+    for column in columns:
+        tell(Secret(name="Password", place=_label(within(place, column))))
     found = find_secrets(value)
     for key in found:
         tell(Secret(name=key.name, place=_label(place)))

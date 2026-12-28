@@ -41,7 +41,7 @@ _FORMATS = {
     "Sign-in token": r"eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}",
 }
 # Not in the middle of a word: `task-or-…` holds no key
-_KEYS = re.compile("|".join(f"(?P<f{n}>(?<![A-Za-z0-9])(?:{each}))" for n, each in enumerate(_FORMATS.values())))
+_KEYS = re.compile(rf"(?<![A-Za-z0-9])(?:{'|'.join(f'(?P<f{n}>{each})' for n, each in enumerate(_FORMATS.values()))})")
 _NAMES = tuple(_FORMATS)
 _WORD = re.compile(r"[A-Za-z0-9_+=-]{16,}")
 # Bits a character: words and names repeat their letters more
@@ -53,6 +53,8 @@ _NAMES_ONE = (
     r"(?:pass(?:word|wd|phrase|code)s?|(?<!by)(?<!com)(?<!tres)(?<!sur)pass|pwd|mot de passe|passwort|secrets?|tokens?"
     r"|credentials?|(?:api|access|private|secret|auth|encryption|signing)[ _-]?keys?)"
 )
+# One of these is in each of them: a text without any, as most are, needs no slower look
+_IN_NAMES = ("pass", "pwd", "secret", "token", "credential", "key")
 # A program that reads it from elsewhere, and nothing more: a second argument may be the secret itself
 _LOOKED_UP = (
     r"(?:[a-z_]\w*\.)*(?:environ|getenv|env|config|settings|secrets|getpass|get_secret)(?:\.get)?"
@@ -72,6 +74,16 @@ _SETTING = re.compile(
     rf"""^[^=\n({{\[,;?&]*?(?P<name>{_NAMES_ONE})["']?[ \t]*(?::=|=(?![=>]))(?>[ \t]*)"""
     rf"""(?!{_LOOKED_UP})(?P<value>\S[^\n]*)""",
     re.IGNORECASE | re.MULTILINE,
+)
+# In notes, on a command's line and in XML: "**Password:** `…`", "Password:" above it, "the password is …",
+# "--password …", "<password>…</password>". With nothing plainer to go by, only what has a letter and a digit
+_IN_WORDS = re.compile(
+    rf"""(?P<name>{_NAMES_ONE})(?:["'`*_]*+(?:"""
+    r"""[ \t]*+[:=][ \t"'`*_]*+(?:(?<!=)\r?\n[ \t>*`-]*+(?![\w. -]+[:=]))?"""
+    r"""|[ \t]++(?:(?:is|est|ist)[ \t]++)?["'`*_]*+(?!https?:))|>\s*+)"""
+    rf"""(?!{_LOOKED_UP})(?=[^\s"'`<|]{{0,200}}\d)(?=[^\s"'`<|]{{0,200}}[a-z])"""
+    r"""(?P<value>[^\s"'`<|]{6,})(?<![.,;:)\]}*_])""",
+    re.IGNORECASE,
 )
 _QUOTED = re.compile(r"""(["'])(?P<inside>(?:(?!\1)[^\\]|\\.)*)\1[ \t,;)\]}]*(?:(?:#|//)[^\n]*)?""")
 _IN_ADDRESS = re.compile(r"://[^\s/:@]{0,200}:(?P<value>[^\s/@]{1,500})@")
@@ -175,6 +187,16 @@ def find_secrets(text: str) -> list[FoundKey]:
 
 
 def _written_as_secrets(text: str) -> Iterator[FoundKey]:
+    for pattern in (_IN_ADDRESS, _BEARER):
+        for match in pattern.finditer(text):
+            if _is_secret_value("", match["value"]):
+                yield FoundKey(name="Password", start=match.start("value"), end=match.end("value"))
+    folded = text.casefold()
+    if any(each in folded for each in _IN_NAMES):
+        yield from _named_as_secrets(text)
+
+
+def _named_as_secrets(text: str) -> Iterator[FoundKey]:
     for match in _SETTING.finditer(text):
         value = match["value"].rstrip()
         start = match.start("value")
@@ -192,10 +214,9 @@ def _written_as_secrets(text: str) -> Iterator[FoundKey]:
         ):
             start = match.start(group)
             yield FoundKey(name=_said(match["name"]), start=start, end=start + len(value))
-    for pattern in (_IN_ADDRESS, _BEARER):
-        for match in pattern.finditer(text):
-            if _is_secret_value("", match["value"]):
-                yield FoundKey(name="Password", start=match.start("value"), end=match.end("value"))
+    for match in _IN_WORDS.finditer(text):
+        if _is_secret_value(match["name"], match["value"]):
+            yield FoundKey(name=_said(match["name"]), start=match.start("value"), end=match.end("value"))
 
 
 def _said(name: str) -> str:

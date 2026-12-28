@@ -34,6 +34,14 @@ from jess.parsing.sifting import sift
         ('run -e "DB_PASSWORD=Xk9(mQ2!zR" db', f'run -e "DB_PASSWORD={REMOVED}'),
         ('token = os.getenv("TOKEN", "hunter22")', f"token = {REMOVED}"),
         ('login(password=SecretStr("hunter22"))', f"login(password={REMOVED}"),
+        # In notes, on a command's line and in XML
+        ("**Password:** hunter22x", f"**Password:** {REMOVED}"),
+        ("Password: `hunter22x`.", f"Password: {REMOVED}"),
+        ("Password:\nhunter22x\nThen", f"Password:\n{REMOVED}\nThen"),
+        ("passwords:\n  - hunter22x", f"passwords:\n  - {REMOVED}"),
+        ("The password is hunter22x.", f"The password is {REMOVED}."),
+        ("db --password hunter22x -v", f"db --password {REMOVED} -v"),
+        ("<password>hunter22x</password>", f"<password>{REMOVED}</password>"),
         # One secret, though two rules find it
         ("token=ghp_" + "x7Kq" * 9, f"token={REMOVED}"),
     ],
@@ -52,6 +60,10 @@ def test_a_secret_is_taken_out_alone(text: str, clean: str) -> None:
         "token = os.environ['TOKEN']",
         "login(password=os.getenv('DB_PASSWORD'), user=me)",
         "max_tokens=4096",
+        "The password is on page 2 of the notebook",
+        "To reset your password https://example.com/help2",
+        "PASSWORD=\nPORT2=hello22",
+        "Password:\nUser: ana2027",
         "bypass=always",
         "See https://example.com:8080/a@b",
         "id: 3f2504e0-4f89-11d3-9a0c-0305e82c3301",
@@ -81,11 +93,13 @@ LONG = "id,password\n" + "".join(f"{n},hunter22x\n" for n in range(50_001))
         # Too long to go through its rows
         (LONG.encode(), Asked(is_csv=True), 1, f"\n50000,{REMOVED}\n"),
         (LONG.replace("\n", "\r").encode(), Asked(is_csv=True), 1, f"\n50000,{REMOVED}\n"),
+        (b"| site | password |\n|---|---|\n| bank | hunter22x |\n", Asked(), 1, f"|---|---|\n| bank |{REMOVED}|"),
+        (json.dumps({"note": "|a|token|\n|b|hunter22x|"}).encode(), Asked(), 1, f"|b|{REMOVED}|"),
         # Not a table
         (b'{"password": ["hunter22x"], "max_tokens": 4096}', Asked(), 1, '"max_tokens": 4096'),
         (json.dumps({"bank": {"key": HEX}, "b": "x"}).replace(HEX, HEX + "hunter22x").encode(), Asked(), 1, '"b": "x"'),
     ],
-    ids=["sheet", "long table", "long table of an old Mac", "JSON", "a key in JSON"],
+    ids=["sheet", "long table", "long table of an old Mac", "Markdown", "Markdown in JSON", "JSON", "a key in JSON"],
 )
 def test_what_is_named_a_secret_by_its_column_or_its_field_is_taken_out(
     content: bytes, asked: Asked, secrets: int, left: str
