@@ -145,7 +145,7 @@ class Run(Base):
             name="finished",
         ),
         CheckConstraint(
-            "(kind <> 'script' OR (status = 'missed') = (job_id IS NULL))"
+            "(kind <> 'script' OR script IS NOT NULL OR (status = 'missed') = (job_id IS NULL))"
             " AND (status = 'missed') = (decision_id IS NOT NULL)"
             " AND (status <> 'missed' OR late_for IS NOT NULL)",
             name="missed",
@@ -156,14 +156,22 @@ class Run(Base):
         CheckConstraint("sources_digest ~ '^[0-9a-f]{64}$'", name="sources_digest"),
         CheckConstraint("(trigger = 'wake') = (wake_id IS NOT NULL)", name="wake"),
         CheckConstraint(
-            "trigger = 'answer' OR (kind = 'script' OR trigger IN ('wake', 'test_fire')) = (routine IS NOT NULL)",
+            "trigger = 'answer' OR (kind = 'script' AND script IS NULL OR trigger IN ('wake', 'test_fire'))"
+            " = (routine IS NOT NULL)",
             name="of_routine",
         ),
         CheckConstraint("(trigger = 'answer') = (resumes_run_id IS NOT NULL)", name="answer"),
         CheckConstraint("(trigger = 'run') = (parent_run_id IS NOT NULL)", name="parent"),
         CheckConstraint(
-            "kind <> 'script' OR (trigger IN ('wake', 'test_fire') AND grants = '{}' AND lease_expires_at IS NULL)",
+            "kind <> 'script' OR (trigger IN ('wake', 'test_fire') = (script IS NULL)"
+            " AND grants = '{}' AND lease_expires_at IS NULL)",
             name="script",
+        ),
+        CheckConstraint(
+            "(script IS NULL) = (script_version IS NULL)"
+            " AND (script IS NULL OR (kind = 'script' AND trigger = 'run' AND status IN ('finished', 'stopped')))"
+            " AND script_version ~ '^[0-9a-f]{40}$'",
+            name="of_library",
         ),
         CheckConstraint("cost >= 0", name="cost"),
         CheckConstraint("fence_token >= 1", name="fence_token"),
@@ -179,6 +187,7 @@ class Run(Base):
         ),
         Index("ix_runs_user_id_routine_started_at", "user_id", "routine", "started_at"),
         Index("ix_runs_status", "status", postgresql_where=text("status = 'running'")),
+        Index("ix_runs_script", "user_id", "script", postgresql_where=text("script IS NOT NULL")),
         Index("ix_runs_decision_id", "decision_id", postgresql_where=text("decision_id IS NOT NULL")),
     )
 
@@ -188,6 +197,9 @@ class Run(Base):
     trigger: Mapped[str] = mapped_column(Text)
     # None for a run of no routine: a chat's, background work, or a run another started
     routine: Mapped[str | None] = mapped_column(Text)
+    # The script of the library it ran, by its name, and the version of it: recorded once it ended (`jess.tools.scripts`)
+    script: Mapped[str | None] = mapped_column(Text)
+    script_version: Mapped[str | None] = mapped_column(Text)
     # The wake it was claimed from; none for a test-fire. Not a key: the wake moves on, or goes
     wake_id: Mapped[UUID | None] = mapped_column(Uuid)
     # The queue's job that runs it (`procrastinate_jobs`); none for a missed run

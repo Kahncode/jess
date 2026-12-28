@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.backups.read import database_backups
 from jess.commands.brain.recorded import settle
 from jess.commands.layer import CommandError
+from jess.commands.library import recorded as library
 from jess.commands.runs.registry import Need, Outcome, Routine, RunResult, register_routine
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.writing import kept as writing
@@ -52,6 +53,8 @@ async def _commit_outside_edits(session: AsyncSession) -> str | None:
     try:
         await settle(session)
         await writing.settle(session)
+        if await library.is_started(session):
+            await library.settle(session)
     except CommandError as error:
         return f"What you changed by hand in your files could not be committed: {error}"
     return None

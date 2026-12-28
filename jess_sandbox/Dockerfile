@@ -21,6 +21,11 @@ RUN rm -f /etc/apt/sources.list.d/* \
     && apt-get -o Acquire::Retries=5 install -y --no-install-recommends bubblewrap ca-certificates git \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=uv /uv /uvx /usr/local/bin/
+# What the script library's checks run, and Pydantic, by the hashes of the library's own lock (jess/library/seed)
+COPY jess/library/seed/pyproject.toml jess/library/seed/uv.lock /tmp/library/
+RUN uv export --project /tmp/library --frozen --quiet --no-emit-project --output-file /tmp/library/requirements.txt \
+    && uv pip install --system --no-cache --no-build --require-hashes --compile-bytecode --requirement /tmp/library/requirements.txt \
+    && rm -rf /tmp/library
 # Python's image leaves its library uncompiled, and nothing can write here at run time: each run would compile it again
 RUN python -m compileall -q -j 0 -x "/(test|idlelib|site-packages)/" /usr/local/lib/python3.14
 

@@ -5,6 +5,7 @@ Workspaces (tech §1.7): the files a task's runs work on, sent to the sandbox an
 - `kept`: which one a run has, what is taken back from a program, and whose words that makes them.
 - `room`: how much they may take, and `hosts`: which services code may reach. You say both, on a card
   (`jess.commands.proposals.workspaces`).
+- `packages`: those installed for the script library. `way_out`: a run's opening to the network, while a program needs it.
 - `tidying`: the nightly script that removes those of closed tasks, and the idle ones.
 """
 

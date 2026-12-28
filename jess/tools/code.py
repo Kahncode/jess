@@ -4,6 +4,7 @@ The tools that run code (tech §4.1), in the sandbox, on the task's files: Pytho
 None reaches a network but the services named in the call, each one you allowed (D167).
 """
 
+import json
 import shlex
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
@@ -179,5 +180,11 @@ def code_of(name: str, arguments: dict[str, object]) -> str | None:
     """What a call ran, for Show work. None: it ran nothing you would read."""
     if name == "code_run":
         return str(arguments.get("code", ""))
+    if name == "scripts_run":
+        return f"{arguments.get('name')}({json.dumps(arguments.get('given', {}), ensure_ascii=False)})"
+    if name == "scripts_write" and isinstance(files := arguments.get("files"), list):
+        return "\n\n".join(
+            f"# {each.get('path')}\n{each.get('text') or ''}" for each in files if isinstance(each, dict)
+        )
     given = arguments.get("arguments")
     return shlex.join(["git", *map(str, given)]) if name == "code_git" and isinstance(given, list) else None

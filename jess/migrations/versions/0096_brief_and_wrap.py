@@ -1,8 +1,8 @@
 """
 The rituals Jess ships, how long a task took, and the messages that left the send list
 
-Revision ID: 0095
-Revises: 0094
+Revision ID: 0096
+Revises: 0095
 Create Date: 2026-12-28
 """
 
@@ -21,8 +21,8 @@ from jess.migrations.user_data import (
     user_id_column,
 )
 
-revision: str = "0095"
-down_revision: str | None = "0094"
+revision: str = "0096"
+down_revision: str | None = "0095"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

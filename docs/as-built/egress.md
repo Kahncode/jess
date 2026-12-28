@@ -5,7 +5,7 @@ What code Jess runs may reach, and with which keys (M11b). The target: [tech §1
 ## Who does what
 
 - **`egress`** is [iron-proxy](https://github.com/ironsh/iron-proxy), the only container on the sandbox's network besides the sandbox. It asks `secrets` what each request's run may reach, and uses the answer for a second at most.
-- **`jess`** says what a run may reach when it starts: `SecretsClient.start_egress`, with the run's lease. It gets the run's token for the proxy, and a placeholder for each key. `renew_egress` follows the lease, `revoke_run` ends it. `jess/tools/ways_out.py` calls the first two, for one program of a run at a time.
+- **`jess`** says what a run may reach when it starts: `SecretsClient.start_egress`, with the run's lease. It gets the run's token for the proxy, and a placeholder for each key. `renew_egress` follows the lease, `revoke_run` ends it. `jess/commands/workspaces/way_out.py` calls the first two, for one program of a run at a time: a tool's, on the hosts you allowed (`jess/tools/ways_out.py`), or [an installation of packages](scripts.md#packages), on the package index alone.
 - **`secrets`** ([jess_secrets/egress/](../../jess_secrets/egress/__init__.py)) keeps that with the lease in the vault's file, signs the token and answers the proxy. The contract is [shared/egress_contract.py](../../shared/egress_contract.py).
 
 The proxy calls `/egress-proxy/…` with a credential of its own, `egress_token`. `jess`'s credential is refused there, as that answer holds the keys' values, and the proxy's is refused everywhere else.
