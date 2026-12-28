@@ -1,6 +1,6 @@
 # Rituals
 
-A ritual is a routine whose parts, order, days and time are yours ([features §10](../spec/features/05-rituals-and-daily-work.md); `jess/commands/rituals/`, `jess/chat/rituals.py`, `jess/tools/rituals.py`, `jess/api/rituals.py`), changed on [its page in Automations](frontend.md). No part is built in yet. Tests use parts of their own (`tests/ritual_desk.py`).
+A ritual is a routine whose parts, order, days and time are yours ([features §10](../spec/features/05-rituals-and-daily-work.md); `jess/commands/rituals/`, `jess/chat/rituals.py`, `jess/tools/rituals.py`, `jess/api/rituals.py`), changed on [its page in Automations](frontend.md). The parts built in are those of [the morning brief and the evening wrap](brief-and-wrap.md). Tests use parts of their own (`tests/ritual_desk.py`).
 
 ## A ritual and its parts
 
@@ -20,7 +20,7 @@ A ritual is a routine whose parts, order, days and time are yours ([features §1
 ## A run
 
 - **The script** (`routine.py`) asks each part in turn, each in a savepoint of its own: one that fails is shown as failed, with the error's name, and the others go on. What each showed is kept in `ritual_runs` and `ritual_run_parts`, with the names and words of then, so an earlier run reads the same once the ritual changed or is gone. The run fails only when every part did.
-- **The first lines** (`word_run.py`, job `rituals.word_run`): one typed answer of a model, one to four lines, from the rows alone, in a run of kind `model` with no tool. Rows with someone else's words are checked and marked first ([other people's words](outside-words.md)). With no model, an error or a spending limit, `lines` stays empty and the rows are there.
+- **The first lines** (`word_run.py`, job `rituals.word_run`): one typed answer of a model, one to four lines, from the rows alone, in a run of kind `model` with no tool. A date, a time, a number or an amount that no row says is refused (`facts.py`). Rows with someone else's words are checked and marked first ([other people's words](outside-words.md)). With no model, an error or a spending limit, `lines` stays empty and the rows are there.
 - **A part of your own** (`part_run.py`, job `rituals.part_run`) is an agent's run, trigger `ritual`: your words are what it is asked, and it ends in a few lines. A question ends it, and your answer starts it again from there, as any run nobody watches ([questions](chat.md#questions)).
 - **In a ritual you answer,** it is a chat instead, made when you open it (`POST /api/rituals/runs/{run_id}/parts/{part_id}/chat`), and the same one each time after, a restart of Jess included. It opens with the part's name. That isn't a message of yours: no fact is "you said" by it, and it allows no effect. Your words for the part are in the stable part of its prompt.
 
@@ -42,14 +42,14 @@ A ritual is a routine whose parts, order, days and time are yours ([features §1
 - **From a template,** each time or each week (Monday to Sunday) gets a copy beside it, `Journal 2026-12-25.md` or `Journal 2026-W52.md`, made when the first thing is kept. A run keeps the page it began: a chat you go on with the week after still writes on its own week's. A template needs a marked part (`no_place_marked`). The core facts page can't be one, nor be kept on.
 - **After reading someone else's words,** what is kept ends with "(claimed by what I read for this, …)", so that whoever reads the page is tainted.
 
-A ritual is a check-in: its next time is what [a decision waits for](notifications.md#the-gate), and when it has something to show, you are told.
+A ritual is a check-in: its next time is what [a decision waits for](notifications.md#the-gate), and when it has something to show, you are told: that it is ready, or for those Jess ships, [what it found](brief-and-wrap.md#what-they-say).
 
 ## API
 
-`/api/rituals`: the list, each with `usual_at`, the next time its own schedule gives, whatever was paused, skipped or moved; `POST`, `PUT` and `DELETE` of one; `/parts`, the built-in kinds, each with what it is `about` and its settings as JSON Schema; `/{id}/runs`, what its last runs showed; `/runs/{run_id}`, one of them. Each part of a run has a state: `shown`, `nothing`, `failed`, `working`, `waiting` (for your answer), `stopped` or `chat`.
+`/api/rituals`: the list, each with `usual_at`, the next time its own schedule gives, whatever was paused, skipped or moved; `POST`, `PUT` and `DELETE` of one; `/parts`, the built-in kinds, each with what it is `about` and its settings as JSON Schema; `/keep-shipped`, [the onboarding's card](brief-and-wrap.md#how-they-come); `/{id}/runs`, what its last runs showed; `/runs/{run_id}`, one of them. Each part of a run has a state: `shown`, `nothing`, `failed`, `working`, `waiting` (for your answer), `stopped` or `chat`.
 
 ## Tests
 
 `tests/test_rituals.py` (a run, without a model, undo, every part off, a try, the next wake, the card), `tests/test_ritual_schedule.py` (when it is next), `tests/test_ritual_pages.py` (the marked parts, the copies, a chat after a restart), `tests/test_ritual_security.py` (someone else's words in a part), `tests/test_run_grants.py` and `tests/test_run_table.py` (no run changes a ritual).
 
-**Not yet:** the parts of the brief, the wrap and the review, and the screens of what a ritual showed (M11); skills and scripts as parts (M12).
+**Not yet:** the parts of the review, and the screens of what a ritual showed (M11); skills and scripts as parts (M12).
