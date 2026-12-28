@@ -1,16 +1,16 @@
 """
-The time math of repeating series (tech §3.2, D55, D58): which dates a series falls on, and the moment each comes.
+The time math of repeating series (tech §3.2, D55, D58): which dates and times a series falls on, and the moment each comes.
 
-Pure functions, with no database. A rule on a schedule is an RFC 5545 RRULE without its start or time of day, which
+Pure functions, with no database. A rule on a schedule is an RFC 5545 RRULE without its start or times of day, which
 are separate: `python-dateutil` computes the dates, and Jess adds its own rules on top.
 
 - **Month ends:** a day of the month that a month doesn't have falls on its last day (the 31st is 30/04, 29/02 is
   28/02 in other years); RFC 5545 skips such months.
 - **Summer time:** a local time that doesn't exist that day moves forward by the gap (02:30 becomes 03:30); a local
-  time that happens twice is the first.
+  time that happens twice is the first. Two times of one day may so come at one moment: they stay two.
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from datetime import UTC, date, datetime, time
 from enum import StrEnum
 from itertools import islice
@@ -20,11 +20,15 @@ from dateutil.relativedelta import relativedelta
 from dateutil.rrule import rrule, rruleset, rrulestr
 
 RULE_LENGTH = 500
-# The parts a rule may have: the time of day is the series' own, so no BYHOUR, BYMINUTE or BYSECOND
+# The parts a rule may have: the times of day are the series' own, so no BYHOUR, BYMINUTE or BYSECOND
 _PARTS = frozenset({"FREQ", "INTERVAL", "BYDAY", "BYMONTHDAY", "BYMONTH", "BYSETPOS", "COUNT", "UNTIL", "WKST"})
 _FREQUENCIES = frozenset({"DAILY", "WEEKLY", "MONTHLY", "YEARLY"})
 # Every month has these days; a later one falls on the month's last day when the month doesn't have it
 _SHORTEST_MONTH = 28
+
+
+# A day and a local time of it, or no time: sometime that day. What tells a series' occurrences apart
+type Slot = tuple[date, time | None]
 
 
 class RuleError(ValueError):
@@ -47,7 +51,7 @@ def _parts(rule: str) -> dict[str, str]:
             raise RuleError(msg)
         parts[name] = value
     if parts.get("FREQ") not in _FREQUENCIES:
-        msg = "The rule repeats daily, weekly, monthly or yearly: its time of day is set apart"
+        msg = "The rule repeats daily, weekly, monthly or yearly: its times of day are set apart"
         raise RuleError(msg)
     if "BYMONTHDAY" in parts and parts["FREQ"] in {"DAILY", "WEEKLY"}:
         # RFC 5545 would skip the months without the day: a monthly rule falls on their last day instead
@@ -137,22 +141,22 @@ def _compiled(parts: dict[str, str], starts_on: date) -> rrule:
     return compiled
 
 
-def dates(rule: str, starts_on: date, after: date | None = None) -> Iterator[date]:
+def slots(rule: str, starts_on: date, times: Sequence[time] = (), after: date | None = None) -> Iterator[Slot]:
     """
-    The dates the rule falls on from `starts_on`, in order, each once; only those later than `after` when given.
+    The days the rule falls on from `starts_on`, each at every one of `times`, in order; only days later than `after`.
 
-    The rule's `COUNT` counts from `starts_on`, whatever `after` is.
+    The rule's `COUNT` is how many times it comes, not on how many days, and counts from `starts_on` whatever `after`.
     """
     parts = _parts(rule)
     union = rruleset()
     for computed in _clamped(_with_start_date(parts, starts_on)):
         union.rrule(_compiled(computed, starts_on))
-    found: Iterator[date] = (moment.date() for moment in union)
+    found: Iterator[Slot] = ((moment.date(), at) for moment in union for at in times or (None,))
     if "COUNT" in parts:
         found = islice(found, int(parts["COUNT"]))
-    for day in found:
+    for day, at in found:
         if after is None or day > after:
-            yield day
+            yield day, at
 
 
 def comes_at(day: date, at: time | None, zone: ZoneInfo) -> datetime:

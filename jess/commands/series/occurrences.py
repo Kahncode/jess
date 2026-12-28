@@ -17,7 +17,17 @@ from jess.commands.items.common import Status, get_item, quoted
 from jess.commands.layer import Actor, ChangeSetRow, Command, CommandError, Done, NotFoundError, execute, recording
 from jess.commands.series import clock
 from jess.commands.series.commands import example_repeating
-from jess.commands.series.engine import Exception_, Kind, OccurrenceStatus, advance, oldest_open, top_up, zone_of
+from jess.commands.series.engine import (
+    Exception_,
+    Kind,
+    OccurrenceStatus,
+    advance,
+    oldest_open,
+    said,
+    said_at,
+    top_up,
+    zone_of,
+)
 from jess.commands.series.rules import comes_at
 from jess.commands.series.views import OccurrenceView, occurrence_view
 from jess.db.models import Item
@@ -33,8 +43,8 @@ class OccurrenceNotFoundError(NotFoundError):
 class OccurrenceClosedError(CommandError):
     code = "occurrence_closed"
 
-    def __init__(self, title: str, day: date) -> None:
-        super().__init__(f"{quoted(title)} of {day.isoformat()} is no longer open")
+    def __init__(self, title: str, occurrence: Occurrence) -> None:
+        super().__init__(f"{quoted(title)} of {said(occurrence)} is no longer open")
 
 
 async def _open_one(session: AsyncSession, occurrence_id: UUID) -> tuple[Occurrence, Series, Item]:
@@ -46,7 +56,7 @@ async def _open_one(session: AsyncSession, occurrence_id: UUID) -> tuple[Occurre
     assert series is not None  # noqa: S101 - a key
     item = await get_item(session, series.item_id)
     if occurrence.status != OccurrenceStatus.OPEN:
-        raise OccurrenceClosedError(item.title, occurrence.scheduled_on)
+        raise OccurrenceClosedError(item.title, occurrence)
     return occurrence, series, item
 
 
@@ -79,6 +89,7 @@ class MoveOccurrence(Command[OccurrenceView]):
     async def apply(self, session: AsyncSession) -> Done[OccurrenceView]:
         occurrence, series, item = await _open_one(session, self.occurrence_id)
         due_at = comes_at(self.due_on, self.due_time, await zone_of(session, series))
+        was = said(occurrence)
         moved = await _write(
             session,
             occurrence,
@@ -88,7 +99,7 @@ class MoveOccurrence(Command[OccurrenceView]):
             due_at=due_at,
             exception=Exception_.MOVED,
         )
-        summary = f"Moved {quoted(item.title)} of {occurrence.scheduled_on.isoformat()} to {self.due_on.isoformat()}"
+        summary = f"Moved {quoted(item.title)} of {was} to {said_at(self.due_on, self.due_time)}"
         return Done(summary, moved, space_id=item.space_id)
 
     @classmethod
@@ -107,7 +118,7 @@ class SkipOccurrence(Command[OccurrenceView]):
     async def apply(self, session: AsyncSession) -> Done[OccurrenceView]:
         occurrence, series, item = await _open_one(session, self.occurrence_id)
         skipped = await _write(session, occurrence, series, status=OccurrenceStatus.SKIPPED)
-        summary = f"Skipped {quoted(item.title)} of {occurrence.scheduled_on.isoformat()}"
+        summary = f"Skipped {quoted(item.title)} of {said(occurrence)}"
         return Done(summary, skipped, space_id=item.space_id)
 
     @classmethod
@@ -148,7 +159,7 @@ class ChangeOccurrence(Command[OccurrenceView]):
             **self.window.model_dump(),
             exception=occurrence.exception or Exception_.CHANGED,
         )
-        summary = f"Changed {quoted(item.title)} of {occurrence.scheduled_on.isoformat()}"
+        summary = f"Changed {quoted(item.title)} of {said(occurrence)}"
         return Done(summary, changed, space_id=item.space_id)
 
     @classmethod

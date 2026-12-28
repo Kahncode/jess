@@ -14,6 +14,8 @@ occurrence's wake queues when it comes, which keeps a series going on its own.
 import uuid
 from datetime import date, datetime, time, timedelta
 from enum import StrEnum
+from itertools import groupby
+from operator import itemgetter
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -22,14 +24,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import CommandError
 from jess.commands.series import clock
-from jess.commands.series.rules import Unit, after_done, comes_at, dates
+from jess.commands.series.rules import Slot, Unit, after_done, comes_at, slots
 from jess.commands.settings import read_settings
 from jess.db.series_models import Occurrence, Series
 from jess.db.user import require_user
 
 # How far ahead a series on a schedule has its occurrences
 HORIZON = timedelta(weeks=4)
-# The most occurrences one pass creates: a daily series after a long outage catches up over several passes
+# A pass creates no more days once it made this many occurrences: a daily series after a long outage catches up over several passes
 MAX_CREATED = 400
 
 
@@ -87,23 +89,25 @@ async def active_series(session: AsyncSession, item_id: UUID, *, lock: bool = Fa
     return (await session.execute(query.with_for_update() if lock else query)).scalar_one_or_none()
 
 
-async def add_occurrence(session: AsyncSession, series: Series, day: date, zone: ZoneInfo) -> None:
+async def add_occurrence(session: AsyncSession, series: Series, slot: Slot, zone: ZoneInfo) -> None:
+    day, at = slot
     await session.execute(
         insert(Occurrence).values(
             id=uuid.uuid7(),
             user_id=await require_user(session),
             series_id=series.id,
             scheduled_on=day,
+            scheduled_time=at,
             due_on=day,
-            due_time=series.at,
-            due_at=comes_at(day, series.at, zone),
+            due_time=at,
+            due_at=comes_at(day, at, zone),
         )
     )
 
 
-async def _scheduled(session: AsyncSession, series_id: UUID) -> set[date]:
-    query = select(Occurrence.scheduled_on).where(Occurrence.series_id == series_id)
-    return set((await session.execute(query)).scalars())
+async def _scheduled(session: AsyncSession, series_id: UUID) -> set[Slot]:
+    query = select(Occurrence.scheduled_on, Occurrence.scheduled_time).where(Occurrence.series_id == series_id)
+    return {(day, at) for day, at in await session.execute(query)}
 
 
 def open_after(series_id: UUID, now: datetime) -> ColumnElement[bool]:
@@ -116,8 +120,9 @@ async def _has_open_after(session: AsyncSession, series_id: UUID, now: datetime)
     return (await session.execute(query.limit(1))).first() is not None
 
 
-def passed(day: date, at: time | None, zone: ZoneInfo, now: datetime) -> bool:
-    """Whether an occurrence on a day would be before now: one with no time, only once its day is over."""
+def passed(slot: Slot, zone: ZoneInfo, now: datetime) -> bool:
+    """Whether an occurrence would be before now: one with no time, only once its day is over."""
+    day, at = slot
     return day < now.astimezone(zone).date() or (at is not None and comes_at(day, at, zone) < now)
 
 
@@ -125,26 +130,25 @@ async def top_up(session: AsyncSession, series: Series, now: datetime, *, fresh:
     """
     Create the series' occurrences on a schedule up to the horizon, and its next open one. Return how many.
 
-    `fresh`: the series was just set or changed, so nothing before now is created; otherwise the dates since the last
-    one are, however late, so a missed one is known.
+    `fresh`: the series was just set or changed, so nothing before now is created; otherwise the days since the last
+    one are, however late, so a missed one is known. A day is created whole, with all of its times.
     """
     assert series.rule is not None  # noqa: S101 - a schedule has its rule
     zone = await zone_of(session, series)
     today = now.astimezone(zone).date()
     scheduled = await _scheduled(session, series.id)
-    last = None if fresh or not scheduled else max(scheduled)
+    last = None if fresh or not scheduled else max(day for day, _ in scheduled)
     has_next = await _has_open_after(session, series.id, now)
     created = 0
-    for day in dates(series.rule, series.starts_on, after=last):
-        if day > today + HORIZON and has_next:
+    for day, of_day in groupby(slots(series.rule, series.starts_on, series.times, after=last), key=itemgetter(0)):
+        if (day > today + HORIZON and has_next) or created >= MAX_CREATED:
             break
-        if created == MAX_CREATED:
-            break
-        if day in scheduled or (fresh and passed(day, series.at, zone, now)):
-            continue
-        await add_occurrence(session, series, day, zone)
-        created += 1
-        has_next = has_next or comes_at(day, series.at, zone) > now
+        for slot in of_day:
+            if slot in scheduled or (fresh and passed(slot, zone, now)):
+                continue
+            await add_occurrence(session, series, slot, zone)
+            created += 1
+            has_next = has_next or comes_at(*slot, zone) > now
     return created
 
 
@@ -163,13 +167,20 @@ async def mark_missed(session: AsyncSession, series: Series, now: datetime) -> i
     return (await session.execute(statement)).rowcount  # pyright: ignore[reportAttributeAccessIssue]
 
 
+def interval_slot(series: Series, day: date) -> Slot:
+    """An occurrence of a series repeating after it was last done, on a day: at its one time, if it has one."""
+    return day, series.times[0] if series.times else None
+
+
 async def next_after_done(session: AsyncSession, series: Series, done_at: datetime) -> None:
     """After it was last done: the next one, counted from the day it was done, in the series' zone."""
     assert series.every is not None  # noqa: S101 - an interval has both
     assert series.unit is not None  # noqa: S101
     zone = await zone_of(session, series)
     done_on = done_at.astimezone(zone).date()
-    await add_occurrence(session, series, after_done(done_on, series.every, Unit(series.unit)), zone)
+    await add_occurrence(
+        session, series, interval_slot(series, after_done(done_on, series.every, Unit(series.unit))), zone
+    )
 
 
 async def advance(session: AsyncSession, series: Series) -> int:
@@ -194,6 +205,17 @@ async def oldest_open(session: AsyncSession, item_id: UUID, *, lock: bool = Fals
         .execution_options(populate_existing=True)
     )
     return (await session.execute(query.with_for_update(of=Occurrence) if lock else query)).scalar_one_or_none()
+
+
+def said_at(day: date, at: time | None) -> str:
+    return day.isoformat() if at is None else f"{day.isoformat()} {at:%H:%M}"
+
+
+def said(occurrence: Occurrence) -> str:
+    """Which occurrence it is, in a change's summary: when the series gave it, for a moved one."""
+    if occurrence.exception == Exception_.MOVED:
+        return said_at(occurrence.scheduled_on, occurrence.scheduled_time)
+    return said_at(occurrence.due_on, occurrence.due_time)
 
 
 async def finish(session: AsyncSession, occurrence: Occurrence) -> None:

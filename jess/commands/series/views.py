@@ -14,15 +14,16 @@ from jess.commands.series.engine import IfMissed, Kind, OccurrenceStatus, ZoneMo
 from jess.commands.series.rules import Unit
 from jess.db.series_models import Occurrence, Series
 
-# The most occurrences an item's page shows, the newest first
+# The most occurrences an item's page shows, of the open ones, the soonest first, and of the others, the newest first
 PAGE_OCCURRENCES = 50
 
 
 class OccurrenceView(BaseModel):
     id: UUID
     series_id: UUID
-    # The date the series gave it, which moving it keeps
+    # The day and time the series gave it, which moving it keeps
     scheduled_on: date
+    scheduled_time: time | None
     due_on: date
     # None: sometime that day
     due_time: time | None
@@ -43,10 +44,19 @@ class SeriesView(BaseModel):
     every: int | None
     unit: Unit | None
     starts_on: date
-    at: time | None
+    # The local times of its days, in order, one at most after it was last done; none: sometime that day
+    times: list[time]
     zone_mode: ZoneMode
     time_zone: str | None
     if_missed: IfMissed | None
+
+
+class Coming(BaseModel):
+    """A time a schedule would come."""
+
+    on: date
+    # None: sometime that day
+    at: time | None
 
 
 def occurrence_view(occurrence: Occurrence) -> OccurrenceView:
@@ -70,7 +80,7 @@ async def current_occurrences(session: AsyncSession, item_ids: Sequence[UUID]) -
 
 
 class Repeating(BaseModel):
-    """An item's repeat: its active series, and its occurrences of every series, the newest first."""
+    """An item's repeat: its active series, and its occurrences of every series: the open ones, then the others."""
 
     series: SeriesView | None
     occurrences: list[OccurrenceView]
@@ -78,14 +88,12 @@ class Repeating(BaseModel):
 
 async def repeating(session: AsyncSession, item_id: UUID) -> Repeating:
     series = await active_series(session, item_id)
-    query = (
-        select(Occurrence)
-        .join(Series, Series.id == Occurrence.series_id)
-        .where(Series.item_id == item_id)
-        .order_by(Occurrence.due_at.desc(), Occurrence.id.desc())
-        .limit(PAGE_OCCURRENCES)
-    )
+    # The two apart: several times a day, those to come would leave no room for the past
+    of_item = select(Occurrence).join(Series, Series.id == Occurrence.series_id).where(Series.item_id == item_id)
+    is_open = Occurrence.status == OccurrenceStatus.OPEN
+    to_do = of_item.where(is_open).order_by(Occurrence.due_at, Occurrence.id).limit(PAGE_OCCURRENCES)
+    past = of_item.where(~is_open).order_by(Occurrence.due_at.desc(), Occurrence.id.desc()).limit(PAGE_OCCURRENCES)
+    found = [*await session.scalars(to_do), *await session.scalars(past)]
     return Repeating(
-        series=None if series is None else series_view(series),
-        occurrences=[occurrence_view(o) for o in await session.scalars(query)],
+        series=None if series is None else series_view(series), occurrences=[occurrence_view(o) for o in found]
     )

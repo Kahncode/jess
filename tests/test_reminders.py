@@ -186,7 +186,7 @@ async def test_done_on_a_repeating_tasks_card_finishes_that_occurrence_only_and_
 ) -> None:
     async with jess.database.transaction(user_id=jess.user_id) as session:
         plants = (await example_item(session, "Water the plants")).id
-        weekly = OnSchedule(rule="FREQ=WEEKLY;BYDAY=FR", starts_on=date(2090, 1, 6), at=time(18))
+        weekly = OnSchedule(rule="FREQ=WEEKLY;BYDAY=FR", starts_on=date(2090, 1, 6), times=[time(18)])
         await run(session, SetRepeat(item_id=plants, repeat=weekly))
         await run(session, AddReminder(item_id=plants, when=BeforeDue(days_before=1, at=time(9))))
 
