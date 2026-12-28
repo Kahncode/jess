@@ -1,5 +1,5 @@
 """
-The provider's models and their prices (tech §4.3, §4.7), read through the broker: at the key's test, then every day.
+The provider's models and their prices (tech §4.3, §4.7), read through the broker: at the key's test, then every day (`daily`).
 
 Only a model whose price is known can be picked or called, as each call is paid for before it is sent. One whose
 price depends on what answers, as OpenRouter's own router's does, is left out. So is what doesn't write text: the models that
@@ -8,35 +8,42 @@ transcribe, those that find by meaning and those that read aloud are read with t
 """
 
 from collections.abc import Sequence
-from datetime import datetime, time, timedelta
 from decimal import Decimal
 from typing import Annotated, Any
 
-from pydantic import BaseModel, Field, StringConstraints, TypeAdapter, ValidationError
+from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, TypeAdapter, ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.layer import CommandError, NotFoundError
+from jess.commands.layer import NotFoundError
 from jess.commands.models.embeddings import read_embedding_models
-from jess.commands.models.key import NEEDS_KEY, models_key
-from jess.commands.models.listing import PricesUnreadError, keep_listed, read_list
+from jess.commands.models.key import models_key
+from jess.commands.models.listing import EndDate, PricesUnreadError, keep_listed, read_list
 from jess.commands.models.private import private_offers
 from jess.commands.models.speech import read_speech_models
 from jess.commands.models.voices import read_voice_models
-from jess.commands.runs.registry import Outcome, Routine, RunResult, register_routine
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.refusals import SecretNotFoundError
 from jess.db.model_models import MODEL_LENGTH, ModelPrice
 from jess.db.user import require_user
-from jess.settings import get_settings
 
 MILLION = 1_000_000
 # PostgreSQL's integers
 _MOST_TOKENS = 2_000_000_000
-_READ_AGAIN_AT = time(4)
+# What the public scores are out of
+_MOST_SCORED = 100
 
 type _Price = Annotated[Decimal, Field(ge=0, lt=1000, allow_inf_nan=False)]
 type _Tokens = Annotated[int, Field(gt=0, le=_MOST_TOKENS)]
+
+
+def _score_of(benchmarks: object) -> Decimal | None:
+    """The general score of the public benchmarks, out of 100. Anything else than one is none."""
+    of = benchmarks.get("artificial_analysis") if isinstance(benchmarks, dict) else None
+    score = of.get("intelligence_index") if isinstance(of, dict) else None
+    if isinstance(score, bool) or not isinstance(score, int | float) or not 0 < score <= _MOST_SCORED:
+        return None
+    return round(Decimal(str(score)), 2)
 
 
 class ModelNotListedError(NotFoundError):
@@ -70,6 +77,8 @@ class Listed(BaseModel):
     architecture: _Shape = _Shape()
     top_provider: _Top = _Top()
     supported_parameters: list[str] = []
+    score: Annotated[Decimal | None, BeforeValidator(_score_of), Field(alias="benchmarks")] = None
+    expiration_date: EndDate = None
 
 
 class ModelView(BaseModel):
@@ -136,6 +145,8 @@ def row_of(entry: Listed) -> dict[str, Any]:
         ),
         "tools": "tools" in entry.supported_parameters,
         "sees": "image" in entry.architecture.input_modalities,
+        "score": entry.score,
+        "ends_on": entry.expiration_date,
     }
 
 
@@ -177,30 +188,3 @@ async def examples(session: AsyncSession) -> tuple[str, str]:
     ]
     await save_prices(session, listed)
     return listed[0].id, listed[1].id
-
-
-async def _script(session: AsyncSession) -> Outcome:
-    client = SecretsClient(get_settings().secrets)
-    try:
-        count = await read_prices(session, client)
-    except CommandError as error:
-        return Outcome(result=RunResult.FAILED, output=str(error))
-    finally:
-        await client.close()
-    return Outcome(result=RunResult.SILENT, output=f"Read the prices of {count} models")
-
-
-def _next_read(after: datetime) -> datetime:
-    today = datetime.combine(after.date(), _READ_AGAIN_AT, after.tzinfo)
-    return today if today > after else today + timedelta(days=1)
-
-
-ROUTINE = register_routine(
-    Routine(
-        name="models.prices",
-        label="the reading of the models' prices",
-        script=_script,
-        next_time=_next_read,
-        needs=(NEEDS_KEY,),
-    )
-)

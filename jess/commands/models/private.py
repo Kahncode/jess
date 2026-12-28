@@ -6,13 +6,15 @@ those offers may answer, so a model's price is its dearest.
 """
 
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 from typing import Annotated, Any
 from uuid import UUID
 
 from pydantic import BaseModel, Field, StringConstraints, TypeAdapter, ValidationError
 
-from jess.commands.models.listing import read_list
+from jess.commands.models.listing import EndDate, read_list
 from jess.commands.secrets.client import SecretsClient
 from jess.db.model_models import MODEL_LENGTH
 
@@ -33,6 +35,18 @@ type Offers = Mapping[str, list[Pricing]]
 class Named(BaseModel):
     id: Annotated[str, StringConstraints(min_length=1, max_length=MODEL_LENGTH, pattern=r"^[\x21-\x7e]+$")]
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class _Ending(Named):
+    expiration_date: EndDate = None
+
+
+@dataclass(frozen=True)
+class PrivateModel:
+    model: str
+    name: str
+    price: Decimal
+    ends_on: date | None
 
 
 class _Offer(BaseModel):
@@ -67,8 +81,11 @@ async def private_models(  # noqa: PLR0913 - where to read, and what
     *,
     kind: str,
     price: Callable[[Pricing], Decimal],
-) -> list[tuple[str, str, Decimal]]:
-    """The model, the name and the dearest price of each model whose output is of this kind and is offered so."""
-    listed = readable(Named, await read_list(client, user, secret_id, f"/models?output_modalities={kind}"))
-    names = {each.id: each.name[:200] for each in listed if each.id in offers}
-    return [(model, name, max(price(each) for each in offers[model])) for model, name in names.items()]
+) -> list[PrivateModel]:
+    """Each model, at its dearest price, whose output is of this kind and is offered so."""
+    listed = readable(_Ending, await read_list(client, user, secret_id, f"/models?output_modalities={kind}"))
+    found = {each.id: each for each in listed if each.id in offers}
+    return [
+        PrivateModel(model, each.name[:200], max(price(offer) for offer in offers[model]), each.expiration_date)
+        for model, each in found.items()
+    ]

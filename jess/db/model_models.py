@@ -10,7 +10,7 @@ Models and what they cost (tech §2.5, §4.3).
 - `allowances`: your limits a month, for everything, or for a space, a project or a routine. Written by commands.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -18,6 +18,7 @@ from sqlalchemy import (
     ARRAY,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -59,6 +60,7 @@ class ModelPrice(Base):
         CheckConstraint(f"length(model) BETWEEN 1 AND {MODEL_LENGTH} AND length(name) BETWEEN 1 AND 200", name="names"),
         CheckConstraint("read_price >= 0 AND written_price >= 0 AND call_price >= 0", name="prices"),
         CheckConstraint("context_tokens > 0 AND max_written_tokens > 0", name="tokens"),
+        CheckConstraint("score > 0 AND score <= 100", name="score"),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
@@ -75,6 +77,10 @@ class ModelPrice(Base):
     # It takes tools, and pictures
     tools: Mapped[bool] = mapped_column(Boolean)
     sees: Mapped[bool] = mapped_column(Boolean)
+    # In public benchmarks, out of 100. None: the list gives none
+    score: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    # When the provider stops it. None: it hasn't said so
+    ends_on: Mapped[date | None] = mapped_column(Date)
     # When the list last said so
     read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
@@ -95,6 +101,7 @@ class SpeechModel(Base):
     name: Mapped[str] = mapped_column(Text)
     # Dollars for a second of sound, at the dearest of those that may answer
     second_price: Mapped[Decimal] = mapped_column(_PRICE)
+    ends_on: Mapped[date | None] = mapped_column(Date)
     read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
@@ -114,6 +121,7 @@ class EmbeddingModel(Base):
     name: Mapped[str] = mapped_column(Text)
     # Dollars for a token read, at the dearest of those that may answer
     read_price: Mapped[Decimal] = mapped_column(_PRICE)
+    ends_on: Mapped[date | None] = mapped_column(Date)
     read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 

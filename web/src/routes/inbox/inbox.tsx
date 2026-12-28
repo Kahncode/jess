@@ -15,6 +15,7 @@ import { CleanupAside } from "@/routes/inbox/backup-cards";
 import { EffectAside } from "@/routes/inbox/effect-cards";
 import { LearningAside } from "@/routes/inbox/learning-cards";
 import { MailAside } from "@/routes/inbox/mail-aside";
+import { ModelAside } from "@/routes/inbox/model-aside";
 import { PlanAside } from "@/routes/inbox/plan-cards";
 import { TimeAside } from "@/routes/inbox/beside";
 import { ShownCard } from "@/routes/inbox/shown-card";
@@ -170,6 +171,7 @@ function Pane({ flow, shown }: { flow: ReturnType<typeof useFlow>; shown: Shown 
       {!closed && <KitAside card={card} />}
       {!closed && <TimeAside card={card} />}
       {!closed && <PlanAside card={card} />}
+      {!closed && <ModelAside card={card} />}
       {!closed && <LearningAside card={card} />}
       {!closed && <AddedAside card={card} />}
       {!closed && <CleanupAside card={card} />}

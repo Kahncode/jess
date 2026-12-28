@@ -37,9 +37,10 @@ async def read_embedding_models(session: AsyncSession, client: SecretsClient, se
     """Read the list and keep it in place of the last one. How many models there are."""
     user = await require_user(session)
     found = await private_models(client, user, secret_id, offers, kind="embeddings", price=lambda each: each.prompt)
-    await keep_listed(
-        session, EmbeddingModel, [{"model": model, "name": name, "read_price": price} for model, name, price in found]
-    )
+    rows = [
+        {"model": each.model, "name": each.name, "read_price": each.price, "ends_on": each.ends_on} for each in found
+    ]
+    await keep_listed(session, EmbeddingModel, rows)
     return len(found)
 
 
