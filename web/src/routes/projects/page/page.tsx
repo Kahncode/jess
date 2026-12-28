@@ -19,6 +19,7 @@ import type { Finish } from "../use-finish";
 import { stateOf } from "../words";
 import { CostPart } from "./cost";
 import { Facts } from "./facts";
+import { LeftAlone } from "./left-alone";
 import { LogPart } from "./log";
 import { FinishQuestion } from "./finish-question";
 import { JessPart } from "./jess-part";
@@ -199,6 +200,7 @@ function Loaded({ item, mode, finish, onOpen, onBack }: { item: Detail } & Omit<
     <>
       <Head item={item} mode={mode} onOpen={onOpen} onBack={onBack} />
       <Actions item={item} more={more} finish={finish} split={split} />
+      <LeftAlone item={item} more={more} />
       <Opened item={item} more={more} finish={finish} split={split} />
     </>
   );

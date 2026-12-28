@@ -1,8 +1,8 @@
 """
 The models that read aloud, their role, and the voice picked
 
-Revision ID: 0084
-Revises: 0083
+Revision ID: 0085
+Revises: 0084
 Create Date: 2026-12-28
 """
 
@@ -13,8 +13,8 @@ from alembic import op
 
 from jess.migrations.user_data import protect_user_rows, run_sql_script, user_fk, user_id_column
 
-revision: str = "0084"
-down_revision: str | None = "0083"
+revision: str = "0085"
+down_revision: str | None = "0084"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
