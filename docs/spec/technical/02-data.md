@@ -107,10 +107,10 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 | | Local (on the VPS disk) | Off-site (R2 bucket) |
 |---|---|---|
 | Purpose | Fast "roll back to an earlier time" | Survive losing the VPS |
-| Database | wal-g writes changes locally as they happen (cheap, no network) plus a nightly full backup | The local backup folder is copied up **hourly** (setting: 15 min to daily) |
+| Database | wal-g saves each file of changes as Postgres closes it (cheap, no network): when it is full, just before each off-site copy, and 65 minutes after the last one at most. Plus a nightly full backup | The local backup folder is copied up **hourly** (setting: 15 min to daily) |
 | Vault, data repo, source store | Nightly snapshot / git bundle; source files never change, so new ones are simply copied | Included in the copy |
 | Kept | Every full backup of the last 7 days, the last 7 nightly ones at least, and the changes between them, pruned automatically (wal-g's built-in retention) | Everything; **never deleted automatically** |
-| Worst-case data loss | None while Postgres still runs (its last changes are saved first); up to a minute if `db/` is lost | Up to the copy interval (default 1 hour) |
+| Worst-case data loss | None while Postgres still runs (its last changes are saved first); up to about an hour if `db/` alone is lost, by a damaged disk or a mistake | Up to the copy interval (default 1 hour) |
 
 **Off-site deletion rules (no code can wipe the backups):**
 - **Bucket lock:** you add it, following the guide: an R2 lock rule on the backup prefix (e.g. 30 days) makes R2 itself refuse to delete recent backups, whatever any code or a stolen key asks. Jess doesn't check it (D74).
@@ -121,7 +121,9 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 Other rules:
 - **Who does what:** wal-g runs beside Postgres and writes only the local tier, with no network: Postgres archives its changes with it, and the `backups` container makes the full backups (D72). `jess` bundles the data repo, and `secrets` writes the vault's snapshots, the one folder of `backups/` it may write. The off-site copy runs in `secrets`, which holds the bucket key and is the only container that reaches the internet; it mounts `backups/` read-only. `jess` never holds the bucket key (D63).
 - **Backups use the S3 API only, never a provider's own API or SDK** (D65). Any S3-compatible bucket works; R2 and B2 differ only in the setup instructions written for you. A test fails on a provider-specific client or address in the backup code. Setup tests one thing, that the key can write an object to the bucket and read it back; a bucket that fails is refused. The copy never deletes anything there.
-- Nothing is uploaded when nothing changed.
+- **How many files (D186):** a file already sent is never sent again. With nobody using Jess, its own bookkeeping (the worker's tick, the queue's heartbeat, the copy's own run) still makes one small file of changes for each copy: 24 a day by default, or one about every hour with no bucket, beside those of the nightly full backup. Never one a minute.
+- **Every copy has every change made before it began:** `jess` closes the file in use and waits until it is saved, then asks for the copy. If it can't be saved, the rest is copied and the run fails.
+- **Going back doesn't depend on the files:** each change in them has its time, so any moment inside a file can be restored.
 - **Off-site target:** Cloudflare R2 by default (free tier covers a personal instance), Backblaze B2 as the alternative; at a different provider from the VPS. The data repo goes there as a git bundle, not to a code host.
 - The updater's pre-update `pg_dump` (§1.10) is part of the local tier.
 

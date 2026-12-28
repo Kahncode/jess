@@ -210,9 +210,13 @@ class SecretsClient(EgressCalls, PushCalls):
         """Your backup bucket, never its key. SecretNotFoundError: none is set up."""
         return BucketView.model_validate_json(await self._call("GET", f"/bucket?user={user}"))
 
-    async def copy_to_bucket(self, user: UUID) -> BucketView:
-        """Have `secrets` copy the local backups that changed. A long copy goes on after the answer."""
-        path = f"/bucket/copy?user={user}"
+    async def copy_to_bucket(self, user: UUID, saved_to: str | None = None) -> BucketView:
+        """
+        Have `secrets` copy the local backups that changed. A long copy goes on after the answer.
+
+        `saved_to`: the last file of the database's changes known to be whole, however new.
+        """
+        path = f"/bucket/copy?user={user}" + (f"&saved_to={saved_to}" if saved_to else "")
         return BucketView.model_validate_json(await self._call("POST", path, wait=_BUCKET_TIMEOUT_SECONDS))
 
     async def old_backups(self, asked: Cleanup) -> OldBackups:
