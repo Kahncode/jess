@@ -11,7 +11,6 @@ One transaction at a time changes the brain: each holds its lock until it ends.
 """
 
 from collections.abc import Callable, Mapping, Sequence
-from contextlib import suppress
 from datetime import date, datetime
 from pathlib import Path
 from uuid import UUID, uuid7
@@ -20,7 +19,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import delete, insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.brain.files import FILES_FAILED, BrainFiles, BrainUnavailableError, Changes, version_of
+from jess.commands.brain.files import FILES_FAILED, BrainFiles, BrainUnavailableError, Changes, changing, version_of
 from jess.commands.brain.identity import id_of
 from jess.commands.brain.in_runs import run_at_work
 from jess.commands.brain.known import UNMARKED, Confidence, Fact, Known
@@ -31,11 +30,11 @@ from jess.commands.brain.page import Page
 from jess.commands.brain.paths import CORE_FACTS, name_of
 from jess.commands.brain.provenance import move_sources
 from jess.commands.changes import RecordedChange
-from jess.commands.layer import ACTOR_SETTING, Actor, ChangeSetRow, CommandError, ReadAgainError, recording
+from jess.commands.layer import ACTOR_SETTING, Actor, ChangeSetRow, CommandError, recording
 from jess.commands.settings import read_settings
 from jess.data_repo import Area, DataRepo
 from jess.db.brain_models import BrainPage, FactConflict
-from jess.db.database import data_root, in_thread_to_its_end, on_failure
+from jess.db.database import data_root, in_thread_to_its_end
 from jess.db.pause import refuse_while_read_only
 from jess.db.user import require_user
 
@@ -246,21 +245,7 @@ async def rename_page(session: AsyncSession, path: str, to: str, linking: Mappin
 
 
 async def _change_files(session: AsyncSession, changes: Changes, summary: str) -> None:
-    files = brain_files(session)
-
-    def take_back() -> None:
-        for path, (was, content) in changes.items():
-            # Changed since: it is someone else's now
-            with suppress(ReadAgainError):
-                files.write(path, was, was=content)
-        files.repo.commit(Area.BRAIN, "take back what was not kept", within=tuple(changes))
-
-    def change() -> None:
-        files.change(changes, summary)
-        # Here, not after the wait: a cancellation meanwhile is raised by it, and the file has changed
-        on_failure(session, take_back)
-
-    await in_files(change)
+    await in_files(changing(session, brain_files(session), changes, summary))
 
 
 def wrote_pages(changes: Sequence[RecordedChange]) -> bool:

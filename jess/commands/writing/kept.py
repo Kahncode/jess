@@ -7,18 +7,17 @@ undo puts back the version its row names. No run writes it, whatever command it 
 """
 
 from collections.abc import Callable, Sequence
-from contextlib import suppress
 from uuid import uuid7
 
 from sqlalchemy import delete, insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.brain.files import FILES_FAILED, BrainFiles, BrainUnavailableError, version_of
+from jess.commands.brain.files import FILES_FAILED, BrainFiles, BrainUnavailableError, changing, version_of
 from jess.commands.changes import RecordedChange
-from jess.commands.layer import Actor, ChangeSetRow, CommandError, NotForRunsError, ReadAgainError, recording
+from jess.commands.layer import Actor, ChangeSetRow, CommandError, NotForRunsError, recording
 from jess.commands.writing.page import WritingPage, read_content
 from jess.data_repo import Area, Commit, DataRepo
-from jess.db.database import data_root, in_thread_to_its_end, on_failure
+from jess.db.database import data_root, in_thread_to_its_end
 from jess.db.fencing import fence_of
 from jess.db.pause import refuse_while_read_only
 from jess.db.user import require_user
@@ -102,20 +101,7 @@ async def write_page(session: AsyncSession, was: bytes | None, now: WritingPage,
 
 
 async def _change_file(session: AsyncSession, was: bytes | None, content: bytes | None, summary: str) -> None:
-    files = _files(session)
-
-    def take_back() -> None:
-        # Changed since: it is someone else's now
-        with suppress(ReadAgainError):
-            files.write(FILE, was, was=content)
-        files.repo.commit(Area.WRITING, "take back what was not kept")
-
-    def change() -> None:
-        files.change({FILE: (was, content)}, summary)
-        # Here, not after the wait: a cancellation meanwhile is raised by it, and the file has changed
-        on_failure(session, take_back)
-
-    await _in_files(change)
+    await _in_files(changing(session, _files(session), {FILE: (was, content)}, summary))
 
 
 def wrote(changes: Sequence[RecordedChange]) -> bool:
