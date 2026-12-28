@@ -18,7 +18,7 @@ Once a week, Jess has everything ready, you answer what only you can, and the ne
 
 - **Where you stopped:** `at_part_id`, one of its `parts`, set by `PUT /{id}/at`, for any device. A part of your own is a chat ([rituals](rituals.md#a-run)).
 - **Last week** (`last_week.py`): each objective is `done` when it was finished; `partly_done` when a task under it was done that week, one of its times was, or you started it or wrote on it; else `not_touched`. With it, what shows it: the tasks done and left, when you worked on it, and the times it had (`planned`), which only show a plan. `PUT /{id}/last-week/{item_id}` keeps your word instead (`week_objectives.said`). A task you say is done is finished, and one you say isn't is open again; one with open tasks under it, or that repeats, only has your word.
-- **Loose ends** (`loose_ends.py`), found once as it opens (`review_questions`); one that settled itself since isn't asked:
+- **Loose ends** (`loose_ends.py`, `asking.py`), found once as it opens (`review_questions`); one that settled itself since isn't asked:
   - **a project with nothing left to do** that isn't done, three at most, those you said could wait last time after the others: `wait`, `step` (which adds one) or `done`;
   - **something [you never get to](slow-burn.md):** as many as you take on in a week, while fewer than you want under way are. `next_week` suggests it with the objectives, `not_next_week` counts it as passed over, `leave_alone` ends it. Not answered, it is passed over when you end the review as done, not when you skip it;
   - **passed over three times,** it is asked what is in the way instead: `first_step` (which adds it), `avoiding`, `something_else` or `leave_alone`. Its count then starts again.
@@ -40,6 +40,6 @@ An event in the Jess calendar at the review's next time (`keeping_time.py`, job 
 
 ## Tests
 
-`tests/test_weekly_review.py` and `tests/test_review_time.py`, at the times a test says (`tests/review_desk.py`).
+`tests/test_weekly_review.py`, `tests/test_shipped_review.py` and `tests/test_review_time.py`, at the times a test says (`tests/review_desk.py`).
 
 **Not yet:** its page (M11); your measures in it, and the quarterly review (M16).
