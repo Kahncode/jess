@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -11,9 +11,11 @@ from jess.commands.brain.loaded import Pages
 from jess.commands.decisions.beside import FoundIn
 from jess.commands.injection.checked import Verdict
 from jess.commands.tidying.looking import DeadLink, Look
-from jess.outside.gate import Gate
 from jess.outside.markers import cut
-from jess.outside.pages import tell_page
+
+if TYPE_CHECKING:
+    # `jess.ai` and the agents use the commands
+    from jess.outside.gate import Gate
 
 _PAGE_LENGTH = 12_000
 
@@ -72,6 +74,8 @@ class Given:
 
 async def give(gate: Gate, look: Look, pages: Pages, paths: Sequence[str]) -> Given:
     """Each page with its facts numbered, and the links to nothing that may mean one of them."""
+    from jess.outside.pages import tell_page  # noqa: PLC0415 - it uses the gate, which uses the commands
+
     facts: list[tuple[str, Fact]] = []
     said: list[str] = []
     for number, path in enumerate(paths, start=1):
