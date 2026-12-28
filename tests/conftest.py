@@ -23,6 +23,7 @@ from typing import Any
 
 import psycopg
 import pytest
+import structlog
 from alembic import command
 from httpx2 import ASGITransport, AsyncClient
 from psycopg import sql
@@ -42,6 +43,7 @@ from jess.migrate import migration_config
 from jess.settings import JessSettings
 from shared.core.config import DatabaseSettings
 from shared.core.event_loop import new_event_loop
+from shared.core.logging import configure_logging
 from tests.emptying import Fresh, emptied, look
 from tests.shared_routes import shared_routes
 
@@ -96,6 +98,15 @@ def vaults_not_waiting_for_the_disk() -> Iterator[None]:
 def pytest_asyncio_loop_factories(config: pytest.Config, item: pytest.Item) -> Mapping[str, object]:  # noqa: ARG001
     """Async tests run on the loop Jess runs on, which psycopg needs on Windows."""
     return {"selector": new_event_loop}
+
+
+@pytest.fixture(scope="session", autouse=True)
+def tracebacks_not_drawn() -> None:
+    """The log's tracebacks are plain text: drawn as in a developer's console, each took up to a second of CPU."""
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr(structlog.dev, "RichTracebackFormatter", lambda **_: structlog.dev.plain_traceback)
+        # Once per process: the apps the tests make keep it
+        configure_logging(JessSettings.load())
 
 
 @pytest.fixture(scope="session", autouse=True)

@@ -27,12 +27,11 @@ WRITTEN_TABLES: LiteralString = """
 async def snapshot(session: AsyncSession) -> dict[str, Any]:
     """Every row commands write, and how many change sets there are."""
     tables = (await session.execute(text(WRITTEN_TABLES))).scalars().all()
-    rows: dict[str, Any] = {
-        table: sorted(
-            (await session.execute(text(f"SELECT to_jsonb(t)::text FROM {table} t"))).scalars()  # noqa: S608
-        )
-        for table in tables
-    }
+    # In one query: this runs for each command, three times over
+    held = " UNION ALL ".join(f"SELECT '{table}', to_jsonb(t)::text FROM {table} t" for table in tables)  # noqa: S608
+    rows: dict[str, Any] = {table: [] for table in tables}
+    for table, row in sorted((await session.execute(text(held))).all()):
+        rows[table].append(row)
     rows["change_sets"] = (await session.execute(select(func.count()).select_from(ChangeSet))).scalar_one()
     return rows
 
