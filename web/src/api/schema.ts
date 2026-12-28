@@ -19389,6 +19389,13 @@ export interface operations {
                     "application/json": components["schemas"]["McpLook"];
                 };
             };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description No such server, tool or space */
             404: {
                 headers: {
@@ -19470,6 +19477,13 @@ export interface operations {
                     "application/json": components["schemas"]["Written_ServerView_"];
                 };
             };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description No such server, tool or space */
             404: {
                 headers: {
@@ -19528,6 +19542,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Written_NoneType_"];
                 };
+            };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description No such server, tool or space */
             404: {
@@ -19592,6 +19613,13 @@ export interface operations {
                     "application/json": components["schemas"]["Written_ServerView_"];
                 };
             };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description No such server, tool or space */
             404: {
                 headers: {
@@ -19652,6 +19680,13 @@ export interface operations {
                     "application/json": components["schemas"]["SecureField"];
                 };
             };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description No such server, tool or space */
             404: {
                 headers: {
@@ -19710,6 +19745,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StartedMcpSignIn"];
                 };
+            };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description No such server, tool or space */
             404: {
@@ -19775,6 +19817,13 @@ export interface operations {
                     "application/json": components["schemas"]["Written_ServerView_"];
                 };
             };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description No such server, tool or space */
             404: {
                 headers: {
@@ -19839,6 +19888,13 @@ export interface operations {
                     "application/json": components["schemas"]["Written_ServerView_"];
                 };
             };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description No such server, tool or space */
             404: {
                 headers: {
@@ -19897,6 +19953,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Written_ServerView_"];
                 };
+            };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description No such server, tool or space */
             404: {
@@ -19960,6 +20023,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Written_ServerView_"];
                 };
+            };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description No such server, tool or space */
             404: {

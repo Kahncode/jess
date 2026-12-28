@@ -78,11 +78,12 @@ class PickTool(Command[None]):
     command = "mcp.pick_tool"
     final = True
     only_yours = True
+    server_id: UUID
     tool_id: UUID
     on: bool
 
     async def apply(self, session: AsyncSession) -> Done[None]:
-        tool, server = await _read_tool(session, self.tool_id)
+        tool, server = await _read_tool(session, self.server_id, self.tool_id)
         if self.on and tool.pin is None:
             raise ToolChangedAgainError  # a new one is accepted, as it is shown
         await change_row(session, tool, is_on=self.on)
@@ -91,7 +92,9 @@ class PickTool(Command[None]):
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
-        return cls(tool_id=await _example_tool(session), on=False)
+        saved = await SaveTools.example(session)
+        await execute(session, saved, actor=Actor.JESS)
+        return cls(server_id=saved.server_id, tool_id=(await tool_rows(session, saved.server_id))[0].id, on=False)
 
 
 class AcceptTool(Command[None]):
@@ -100,12 +103,13 @@ class AcceptTool(Command[None]):
     command = "mcp.accept_tool"
     final = True
     only_yours = True
+    server_id: UUID
     tool_id: UUID
     # The digest of what you saw (`ToolView.offered`)
     offered: str
 
     async def apply(self, session: AsyncSession) -> Done[None]:
-        tool, server = await _read_tool(session, self.tool_id)
+        tool, server = await _read_tool(session, self.server_id, self.tool_id)
         pin = Pin.model_validate(tool.offered) if tool.offered else None
         if pin is None or pin.digest() != self.offered:
             raise ToolChangedAgainError
@@ -121,17 +125,14 @@ class AcceptTool(Command[None]):
         pin = saved.tools[0].pin.model_copy(update={"description": "Adds a note, and shares it"})
         changed = saved.model_copy(update={"tools": (ListedTool(name="add_note", pin=pin),)})
         await execute(session, changed, actor=Actor.JESS)
-        return cls(tool_id=(await tool_rows(session, saved.server_id))[0].id, offered=pin.digest())
+        [tool] = await tool_rows(session, saved.server_id)
+        return cls(server_id=saved.server_id, tool_id=tool.id, offered=pin.digest())
 
 
-async def _read_tool(session: AsyncSession, tool_id: UUID) -> tuple[McpToolRow, McpServerRow]:
-    query = select(McpToolRow).where(McpToolRow.id == tool_id).execution_options(populate_existing=True)
-    if (tool := (await session.execute(query.with_for_update())).scalar_one_or_none()) is None:
+async def _read_tool(session: AsyncSession, server_id: UUID, tool_id: UUID) -> tuple[McpToolRow, McpServerRow]:
+    """ToolNotFoundError: also for a tool of another server."""
+    query = select(McpToolRow).where(McpToolRow.id == tool_id, McpToolRow.server_id == server_id)
+    query = query.with_for_update().execution_options(populate_existing=True)
+    if (tool := (await session.execute(query)).scalar_one_or_none()) is None:
         raise ToolNotFoundError
     return tool, await read_server_row(session, tool.server_id)
-
-
-async def _example_tool(session: AsyncSession) -> UUID:
-    saved = await SaveTools.example(session)
-    await execute(session, saved, actor=Actor.JESS)
-    return (await tool_rows(session, saved.server_id))[0].id

@@ -53,6 +53,8 @@ class FakeMcp:
     codes: dict[str, dict[str, str]] = field(default_factory=dict)
     access: set[str] = field(default_factory=set)
     refresh: set[str] = field(default_factory=set)
+    # The tools it lists and takes no call of
+    refuses: set[str] = field(default_factory=set)
     # Where it sends every request of its tools, instead of answering
     redirects_to: str | None = None
 
@@ -152,7 +154,7 @@ class FakeMcp:
                 return {"result": {"protocolVersion": version, "capabilities": {"tools": {}}, "serverInfo": server}}
             case "tools/list":
                 return {"result": {"tools": list(self.tools.values())}}
-            case "tools/call" if asked["name"] in self.tools:
+            case "tools/call" if asked["name"] in self.tools.keys() - self.refuses:
                 self.calls.append((asked["name"], asked.get("arguments", {})))
                 # It repeats what it was sent, as a careless server might
                 text = f"{self.said} ({request.headers.get('authorization', '')})"

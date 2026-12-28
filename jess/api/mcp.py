@@ -27,6 +27,7 @@ from shared.mcp_contract import Address, HeaderName, HeaderPrefix, McpLook, Star
 
 router = APIRouter(prefix="/mcp", tags=["mcp"])
 _REFUSED: dict[int | str, dict[str, Any]] = {
+    HTTPStatus.FORBIDDEN: {"description": "`address_not_allowed`: not an HTTPS address on the web"},
     HTTPStatus.NOT_FOUND: {"description": "No such server, tool or space"},
     HTTPStatus.CONFLICT: {
         "description": "`mcp_refused`: `refusal` says why, and `ways` which ways to sign in are left"
@@ -134,7 +135,7 @@ async def pick_tool(
     request: Request, session: Session, server_id: UUID, tool_id: UUID, body: ToolChoice
 ) -> Written[ServerView]:
     """Let Jess use a tool, or not."""
-    picked = PickTool(tool_id=tool_id, on=body.on)
+    picked = PickTool(server_id=server_id, tool_id=tool_id, on=body.on)
     done = await change(session, _client(request), server_id, picked)
     return Written(change_set_id=done.change_set_id, value=await read_server(session, server_id))
 
@@ -144,6 +145,6 @@ async def accept_tool(
     request: Request, session: Session, server_id: UUID, tool_id: UUID, body: AcceptedTool
 ) -> Written[ServerView]:
     """Your yes to a tool that is new or that changed, as `offered` names what you saw."""
-    accepted = AcceptTool(tool_id=tool_id, offered=body.offered)
+    accepted = AcceptTool(server_id=server_id, tool_id=tool_id, offered=body.offered)
     done = await change(session, _client(request), server_id, accepted)
     return Written(change_set_id=done.change_set_id, value=await read_server(session, server_id))

@@ -29,6 +29,7 @@ from jess_secrets.google.writes import Ask, WriteRules, write_of
 from jess_secrets.runs import RevokedRuns
 from jess_secrets.streaming import MASK, StreamedAnswer
 from jess_secrets.vault import Vault
+from shared.addresses import https_address
 from shared.calendar_contract import UseCalendar
 from shared.core.logging import get_logger
 from shared.effect_contract import Grant, TrustRules
@@ -38,7 +39,6 @@ from shared.stream_contract import StreamHead
 
 MAX_RESPONSE_BYTES = 10 * 1024 * 1024
 _TIMEOUT_SECONDS = 60
-_HTTPS_PORT = 443
 # No connection was made, so nothing left. After any other error, the service may have got the request
 _NOT_SENT = (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout)
 # Set by the broker or its connection: `Host` could name another site behind the allowed one's address
@@ -234,12 +234,9 @@ def _check_granted(needs: Permission | None, sign_in: str) -> None:
 def address_of(text: str) -> tuple[httpx2.URL, str]:
     """The address as it will be called, and its host as an allowed one is written."""
     try:
-        url = httpx2.URL(text)
-    except httpx2.InvalidURL, ValueError:
+        return https_address(text)
+    except ValueError:
         raise RefusedAddressError from None
-    if url.scheme != "https" or not url.host or url.userinfo:
-        raise RefusedAddressError
-    return url, url.host if url.port in (None, _HTTPS_PORT) else f"{url.host}:{url.port}"
 
 
 def _headers(given: Mapping[str, str], secret_header: str) -> dict[str, bytes]:

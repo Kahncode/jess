@@ -37,8 +37,8 @@ class McpDesk:
     async def ask(self, method: str, path: str, body: Any = None) -> Response:  # noqa: ANN401
         return await self.jess.api.request(method, f"/api/mcp{path}", headers=write_headers(), json=body)
 
-    async def add(self, way: str, name: str = "Notes", space: UUID | None = None) -> str:
-        body = {"name": name, "address": ADDRESS, "space_id": str(space or self.jess.space), "way": way}
+    async def add(self, way: str, name: str = "Notes", space: UUID | None = None, address: str = ADDRESS) -> str:
+        body = {"name": name, "address": address, "space_id": str(space or self.jess.space), "way": way}
         added = await self.ask("POST", "/servers", body)
         assert added.status_code == 200, added.text
         return added.json()["value"]["id"]

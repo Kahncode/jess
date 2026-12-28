@@ -22,6 +22,7 @@ from jess.commands.effects.actions import (
     register_effect,
 )
 from jess.commands.effects.tool_actions import does
+from jess.commands.mcp.client import ToolRefusedError
 from jess.commands.mcp.using import Usable, opened, read_usable
 from shared.mcp_contract import mcp_connection
 from shared.sign_in_contract import Provider
@@ -137,8 +138,12 @@ class UseTool(Effect):
     @override
     async def perform(self, doing: Doing) -> None:
         tool = await self._usable(doing)
-        async with opened(doing.work, doing.client, tool) as server:
-            answer = await server.use(self.tool, self.arguments)
+        try:
+            async with opened(doing.work, doing.client, tool) as server:
+                answer = await server.use(self.tool, self.arguments)
+        except ToolRefusedError as error:
+            # It was sent, and the server says it did nothing
+            raise EffectFailedError(str(error)) from None
         if answer.is_error:
             msg = f"{self.service} said that it couldn't do it"
             raise EffectFailedError(msg)

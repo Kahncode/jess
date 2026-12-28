@@ -14,7 +14,7 @@ Any MCP server on the web, connected by its address, with no code for any one of
 
 The client is the one Pydantic AI uses, over streamable HTTP, then the older SSE when the first list finds no answer to the newer. Under it, each request goes to `secrets` (`/mcp/stream`), which adds the key or the token and answers as the server does.
 
-`secrets` keeps the server's address, never changed once added, and the tools that were picked. It refuses:
+An address is kept as it will be called: HTTPS, its host in lowercase, a port only when it isn't 443. Any other is refused (`address_not_allowed`). `secrets` keeps it, never changed once added, and the tools that were picked. It refuses:
 
 - another host than the connection's, and any redirect, so a token goes nowhere else;
 - any method but those of a session, `tools/list` and `tools/call`;
@@ -38,11 +38,11 @@ After a sign-in, or `POST …/try`, the tools are listed. When a new vault lost 
 
 ## In a run
 
-- **Whose:** a server belongs to a space. A run gets those of its task's space, of what its chat was opened on, or of its routine; a sub-run, those of its run. One about nothing in particular gets them all. The executor looks again at each call.
+- **Whose:** a server belongs to a space. A run gets those of its task's space, of what its chat was opened on, or of its routine; a sub-run, those of its run. One about nothing in particular gets them all, and one whose item was removed meanwhile gets none. The executor looks again at each call.
 - **Grants:** `services.read` for every run but a tried part of a ritual and the interview; `services.act` not for a sub-run either.
 - **How many:** up to 24,000 characters of descriptions, in one order. The others are found with `services_find`, and offered from the next step on.
 - **A read** answers `ServiceAnswer`, cut at 20,000 characters, an image only mentioned. It is someone else's words, marked, checked for orders and tainting the run, unless you said that only you write there (`only_you_write`). The run's sources name the server, so a text that goes elsewhere warns that it uses what the service answered.
-- **An action** is an effect, `mcp.call` or `mcp.call_deletes`. Code can't tell whom it reaches, so it counts as reaching someone and as not undoable: a run that read outside words always asks, whatever you allowed. Its card shows every argument: the short ones as facts, the others quoted whole. The safety checker is told their lengths, never their words. The run learns that it was done, not what the server answered.
+- **An action** is an effect, `mcp.call` or `mcp.call_deletes`. Code can't tell whom it reaches, so it counts as reaching someone and as not undoable: a run that read outside words always asks, whatever you allowed. Its card shows every argument: the short ones as facts, the others quoted whole. The safety checker is told their lengths, never their words. The run learns that it was done, not what the server answered. A call the server doesn't take, by MCP's own error, failed and did nothing.
 - **What I can do alone** lists each action by itself, "use "Add a note" in Notes". A rule is for one tool in one space, never for a recipient. It is forgotten when the tool changes or its server moves to another space.
 
 ## Health

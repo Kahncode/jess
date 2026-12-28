@@ -9,7 +9,6 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from uuid import UUID
 
-import httpx2
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,6 +27,7 @@ from jess.db.pause import refuse_while_read_only
 from jess.db.secret_models import SecretRow
 from jess.db.user import require_user
 from jess.jobs import Work
+from shared.addresses import https_address
 from shared.mcp_contract import (
     McpRefusal,
     McpServer,
@@ -107,7 +107,7 @@ async def open_key_field(session: AsyncSession, client: SecretsClient, server_id
         connection=connection,
         standalone=False,
         space_id=row.space_id,
-        allowed_hosts=[httpx2.URL(row.address).host],
+        allowed_hosts=[https_address(row.address)[1]],
         get_again=f"In the settings of {row.name}, where it lists its keys",
     )
     return await client.open_field(user_id, key, lost)

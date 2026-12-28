@@ -17,12 +17,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.decisions.views import database_now
 from jess.commands.layer import Actor, Command, CommandError, Done, execute
 from jess.commands.mcp.views import read_server_row
+from jess.commands.secrets.refusals import AddressNotAllowedError
 from jess.commands.spaces import CreateSpace, SpaceNotFoundError
 from jess.db.effect_models import TrustRuleRow
 from jess.db.mcp_models import McpServerRow, McpToolRow, ServerProblem
 from jess.db.models import Space
 from jess.db.user import require_user
-from shared.mcp_contract import Address, HeaderName, HeaderPrefix, Way, mcp_connection
+from shared.addresses import https_address
+from shared.mcp_contract import LONGEST_ADDRESS, Address, HeaderName, HeaderPrefix, Way, mcp_connection
 
 ServerName = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60, pattern=r"^[^\x00-\x1f\x7f]+$")
@@ -51,6 +53,17 @@ async def change_row(session: AsyncSession, row: McpServerRow | McpToolRow, **va
     return bool(changed)
 
 
+def _as_called(address: str) -> str:
+    """As it will be called, in one spelling. AddressNotAllowedError: `secrets` would never call it."""
+    try:
+        called = str(https_address(address)[0])
+    except ValueError:
+        raise AddressNotAllowedError from None
+    if len(called) > LONGEST_ADDRESS:
+        raise AddressNotAllowedError
+    return called
+
+
 class AddServer(Command[UUID]):
     """A server to connect, in a space. No run gets a tool of it before it was listed."""
 
@@ -67,10 +80,9 @@ class AddServer(Command[UUID]):
     async def apply(self, session: AsyncSession) -> Done[UUID]:
         server_id, user_id = uuid.uuid7(), await require_user(session)
         problem = None if self.way is Way.OPEN else ServerProblem.NOT_SIGNED_IN
+        given = self.model_dump() | {"address": _as_called(self.address)}
         try:
-            await session.execute(
-                insert(McpServerRow).values(id=server_id, user_id=user_id, problem=problem, **self.model_dump())
-            )
+            await session.execute(insert(McpServerRow).values(id=server_id, user_id=user_id, problem=problem, **given))
         except IntegrityError as error:
             if isinstance(error.orig, ForeignKeyViolation):
                 raise SpaceNotFoundError from error
@@ -98,6 +110,8 @@ class ChangeServer(Command[None]):
 
     async def apply(self, session: AsyncSession) -> Done[None]:
         row = await read_server_row(session, self.server_id, lock=True)
+        # Before the write, which changes the row too
+        space_before = row.space_id
         given = self.model_dump(exclude={"server_id"}, exclude_none=True)
         try:
             await change_row(session, row, **given)
@@ -105,7 +119,7 @@ class ChangeServer(Command[None]):
             if isinstance(error.orig, ForeignKeyViolation):
                 raise SpaceNotFoundError from error
             raise
-        if self.space_id not in (None, row.space_id):
+        if self.space_id not in (None, space_before):
             # What you allowed was for its tools in that space
             await forget_rules(session, row.id)
         return Done(f"Changed {self.name or row.name}", None, space_id=self.space_id or row.space_id)

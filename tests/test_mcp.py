@@ -9,7 +9,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 
-from jess.commands import Actor, execute
+from jess.commands import Actor, execute, undo
 from jess.commands.items.create import CreateItem
 from jess.commands.spaces import CreateSpace
 from jess.db.database import Database
@@ -62,6 +62,23 @@ async def test_a_look_says_the_ways_and_a_refused_registration_which_are_left(de
     assert changed.json()["value"]["way"] == "key"
     await desk.type_in(server_id, "key", KEY)
     assert (await desk.test(server_id))["health"] == "working"
+
+
+async def test_a_key_works_at_an_address_with_a_port_however_it_is_written(desk: McpDesk) -> None:
+    desk.server.lets = "key"
+    server_id = await desk.add("key", address="HTTPS://Tools.Example.com:8443/mcp")
+    await desk.type_in(server_id, "key", KEY)
+    server = await desk.test(server_id)
+    assert (server["address"], server["health"]) == ("https://tools.example.com:8443/mcp", "working")
+
+
+@pytest.mark.parametrize(
+    "address", ["http://tools.example.com/mcp", "tools.example.com", "https://tools.example.com/" + "é" * 1000]
+)
+async def test_an_address_that_cannot_be_called_is_refused(desk: McpDesk, address: str) -> None:
+    body = {"name": "Notes", "address": address, "space_id": str(desk.jess.space), "way": "open"}
+    refused = await desk.ask("POST", "/servers", body)
+    assert (refused.status_code, refused.json()["error"]) == (403, "address_not_allowed")
 
 
 def _changed(tool: dict[str, Any], **values: Any) -> dict[str, Any]:  # noqa: ANN401
@@ -137,6 +154,28 @@ async def test_a_run_gets_the_tools_of_its_space_that_are_on(desk: McpDesk) -> N
         await desk.ask("PUT", f"/servers/{mine['id']}/tools/{tool['id']}", {"on": False})
     async with desk.effects.run() as held:
         assert all(each.startswith("archive_") for each in await offered(held))
+
+
+async def test_a_run_whose_item_was_removed_gets_no_service(desk: McpDesk) -> None:
+    await desk.connect()
+    async with desk.effects.run() as held:
+        async with desk.work.transaction() as session:
+            made = await execute(session, CreateItem(title="Call", space_id=desk.jess.space), actor=Actor.YOU)
+            about = text("UPDATE runs SET item_id = :item WHERE id = :run")
+            await session.execute(about, {"item": made.value.id, "run": held.id})
+        assert len(await offered(held)) == 2
+        async with desk.work.transaction() as session:
+            assert made.change_set_id is not None
+            await undo(session, made.change_set_id, actor=Actor.YOU)
+        assert await offered(held) == {}
+
+
+async def test_a_tool_is_changed_only_under_its_own_server(desk: McpDesk) -> None:
+    mine, other = await desk.connect(), await desk.connect(name="Archive")
+    path = f"/servers/{mine['id']}/tools/{other['tools'][0]['id']}"
+    assert (await desk.ask("PUT", path, {"on": False})).status_code == 404
+    assert (await desk.ask("POST", f"{path}/accept", {"offered": "0" * 64})).status_code == 404
+    assert await desk.read(other["id"]) == other
 
 
 async def test_past_the_limit_the_other_tools_are_found_by_a_search(desk: McpDesk) -> None:

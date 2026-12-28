@@ -9,10 +9,12 @@ from uuid import UUID
 import pytest
 from sqlalchemy import select
 
+from jess.commands import Actor, execute
 from jess.commands.decisions.views import read_decision
 from jess.commands.effects.actions import EFFECTS
 from jess.commands.layer import CommandError
 from jess.commands.secrets.client import SecretsClient
+from jess.commands.spaces import CreateSpace
 from jess.db.database import Database
 from jess.db.mcp_models import McpToolRow
 from jess.settings import JessSettings
@@ -102,6 +104,27 @@ async def test_what_you_allow_is_one_tool_and_is_forgotten_when_it_changes(desk:
     await desk.ask("POST", f"/servers/{server['id']}/tools/{tool['id']}/accept", {"offered": tool["offered"]})
     async with desk.effects.run() as held:
         assert (await use(held, "add_note", text="b")).content["state"] == "asked"
+
+
+async def test_what_you_allow_is_forgotten_when_the_server_moves_to_another_space(desk: McpDesk) -> None:
+    server = await desk.connect()
+    await desk.effects.allow(action=ADD, connection=mcp_connection(UUID(server["id"])))
+    async with desk.work.transaction() as session:
+        other = (await execute(session, CreateSpace(name="Office"), actor=Actor.YOU)).value.id
+    for space in (other, desk.jess.space):
+        moved = await desk.ask("PATCH", f"/servers/{server['id']}", {"space_id": str(space)})
+        assert moved.status_code == 200, moved.text
+    async with desk.effects.run() as held:
+        assert (await use(held, "add_note", text="a")).content["state"] == "asked"
+
+
+async def test_an_action_the_server_does_not_take_failed_and_asks_nothing(desk: McpDesk) -> None:
+    server = await desk.connect()
+    await desk.effects.allow(action=ADD, connection=mcp_connection(UUID(server["id"])))
+    desk.server.refuses = {"add_note"}
+    async with desk.effects.run() as held:
+        assert (await use(held, "add_note", text="a")).content["state"] == "failed"
+    assert await desk.jess.cards() == []
 
 
 async def test_a_yes_to_a_tool_that_changed_meanwhile_does_nothing(desk: McpDesk) -> None:

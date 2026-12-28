@@ -24,8 +24,9 @@ MCP_STREAM_PATH = "/mcp/stream"
 MCP_REFUSED = "mcp_refused"
 _PREFIX = "mcp:"
 MAX_TOOLS = 500
+LONGEST_ADDRESS = 2048
 
-Address = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2048)]
+Address = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=LONGEST_ADDRESS)]
 HeaderName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9-]{1,64}$")]
 HeaderPrefix = Annotated[str, StringConstraints(pattern=r"^[A-Za-z ]{0,32}$")]
 _Tools = Annotated[tuple[ToolName, ...], Field(max_length=MAX_TOOLS)]

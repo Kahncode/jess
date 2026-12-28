@@ -13,6 +13,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, RootModel
 from sqlalchemy import select
+from sqlalchemy.exc import NoResultFound
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.mcp.acting import UseTool
@@ -60,7 +61,11 @@ async def service_tools(held: HeldRun) -> list[ServiceTool]:
     if not held.grants & {SERVICE_READS, SERVICE_ACTIONS}:
         return []
     async with held.record.transaction() as session:
-        usable = await usable_tools(session, space_id=await _space_of(session, held.id))
+        try:
+            space_id = await _space_of(session, held.id)
+        except NoResultFound:
+            return []  # its item was removed meanwhile: no space is known to be its own
+        usable = await usable_tools(session, space_id=space_id)
     return [_as_tool(each) for each in usable if (SERVICE_ACTIONS if each.pin.acts else SERVICE_READS) in held.grants]
 
 
@@ -81,12 +86,16 @@ async def with_services(held: HeldRun, own: list[Tool]) -> list[Tool]:
 
 
 async def _space_of(session: AsyncSession, run_id: UUID) -> UUID | None:
-    """That of its task, else of what its chat was opened on, else of its routine. A sub-run's is that of its run."""
+    """
+    That of its task, else of what its chat was opened on, else of its routine. A sub-run's is that of its run.
+
+    None: it is about nothing in particular. NoResultFound: the item it is about is gone.
+    """
     run = await session.get_one(Run, run_id)
     if run.parent_run_id is not None:
         return await _space_of(session, run.parent_run_id)
     if run.item_id is not None:
-        return (await session.execute(select(Item.space_id).where(Item.id == run.item_id))).scalar_one_or_none()
+        return (await session.execute(select(Item.space_id).where(Item.id == run.item_id))).scalar_one()
     if run.chat_id is not None:
         first = select(Item.space_id).join(ChatItem, ChatItem.item_id == Item.id).where(ChatItem.chat_id == run.chat_id)
         return (await session.execute(first.order_by(ChatItem.id).limit(1))).scalar_one_or_none()
