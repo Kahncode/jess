@@ -1,8 +1,8 @@
 """
 The script library: its files, their checks, what runs read, the changes that wait, and the runs of its scripts
 
-Revision ID: 0093
-Revises: 0092
+Revision ID: 0095
+Revises: 0094
 Create Date: 2026-12-28
 """
 
@@ -21,8 +21,8 @@ from jess.migrations.user_data import (
     user_id_column,
 )
 
-revision: str = "0093"
-down_revision: str | None = "0092"
+revision: str = "0095"
+down_revision: str | None = "0094"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

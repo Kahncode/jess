@@ -1,6 +1,6 @@
 # The script library
 
-The code Jess writes for you, kept in one Python project where nothing is used before it passed its checks (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D22, D163, D170, D171, D187](../spec/decisions.md). How a script is written: [the guide](../guides/scripts.md). `jess/library/`, `jess/commands/library/`, `jess/tools/scripts.py`, `scripts_writing.py` and `scripts_running.py`; migration 0093; tables `library_files`, `library_checks`, `library_reads`, `library_drafts` and `library_draft_files`.
+The code Jess writes for you, kept in one Python project where nothing is used before it passed its checks (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D22, D163, D170, D171, D187](../spec/decisions.md). How a script is written: [the guide](../guides/scripts.md). `jess/library/`, `jess/commands/library/`, `jess/tools/scripts.py`, `scripts_writing.py` and `scripts_running.py`; migration 0095; tables `library_files`, `library_checks`, `library_reads`, `library_drafts` and `library_draft_files`.
 
 | Where | What |
 | --- | --- |

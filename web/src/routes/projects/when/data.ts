@@ -17,6 +17,8 @@ const TABLES = [
   "rules",
   "rule_windows",
   "items",
+  "item_people",
+  "people",
   "spaces",
   "settings",
 ];

@@ -16,6 +16,12 @@ export interface OpenTimes {
   times: Times;
 }
 
+/** Hours to begin from, while there are none. */
+export const USUAL: OpenTimes = {
+  days: [0, 1, 2, 3, 4],
+  times: { from: "09:00", to: "17:00" },
+};
+
 /** The hours of a week, the days with the same times together. */
 export function openTimesOf({ weekly }: Hours): OpenTimes[] {
   const found = new Map<string, { days: number[]; times: Times }>();

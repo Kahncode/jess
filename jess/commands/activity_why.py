@@ -14,6 +14,7 @@ from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.effects.actions import OWN, allowable
+from jess.commands.effects.tool_actions import tool_action_of
 from jess.commands.runs.routines import label
 from jess.db.capture_models import Capture, CaptureThing
 from jess.db.chat_models import Chat
@@ -75,7 +76,7 @@ async def _of_effect(session: AsyncSession, effect: EffectRow) -> WhyCould:
 
 
 async def _by_rule(session: AsyncSession, rule: TrustRuleRow | None, action: str, space_id: UUID) -> WhyCould:
-    known = allowable().get(action)
+    known = allowable().get(action) or (await tool_action_of(session, rule.connection, rule.action) if rule else None)
     space = (await session.execute(select(Space.name).where(Space.id == space_id))).scalar_one_or_none()
     return WhyCould(
         by="rule",

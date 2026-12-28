@@ -120,6 +120,8 @@ class HeldRun:
     state: dict[str, Any] | None = None
     # The id of the marks around someone else's words in what its models read (`jess.outside`)
     mark: str = field(default_factory=new_mark)
+    # The tools of your services it found by a search, by name
+    found: set[str] = field(default_factory=set)
     # Its checks of such words take turns, and whether some couldn't be checked, so weren't read
     checking: asyncio.Lock = field(default_factory=asyncio.Lock)
     unchecked: bool = False

@@ -113,9 +113,13 @@ INTERVIEW = {"writing_ask": {"decisions.raise"}, "writing_propose": {"decisions.
 # Finds times to offer, and remembers them until they are answered. Never for a sub-run, which writes to nobody
 OFFERS = {"calendar_free_times": frozenset[str]()}
 
+# The tools of the servers you connected, in the run's space: a sub-run only reads, and a tried part gets none
+SERVICE_READS = {"services.read": frozenset[str](), "services_find": frozenset[str]()}
+SERVICE_ACTIONS = {"services.act": frozenset({"effects.request"})}
+
 type Tools = Mapping[str, set[str] | frozenset[str]]
-SUB_RUN: Tools = READS | ITEMS | CODE | SCRIPTS
-UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT | OFFERS | REACHES | WRITES_SCRIPTS
+SUB_RUN: Tools = READS | ITEMS | CODE | SCRIPTS | SERVICE_READS
+UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT | OFFERS | REACHES | WRITES_SCRIPTS | SERVICE_ACTIONS
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
     "chat": UNWATCHED | PLAN | OF_PEOPLE | CHANGE_RITUALS | MAIL | GO_THROUGH,

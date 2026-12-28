@@ -19,12 +19,15 @@ from jess.commands.connections.reading import read_account, save_account
 from jess.commands.connections.views import read_connection
 from jess.commands.mail.opening import wait_for_mail
 from jess.commands.mail.setup import try_mail
+from jess.commands.mcp.managing import try_server
 from jess.commands.secrets.client import SecretsClient
-from jess.commands.secrets.refusals import SignInFailedError
+from jess.commands.secrets.recording import record_secret_events
+from jess.commands.secrets.refusals import ServerRefusedError, SignInFailedError
 from jess.db.database import Database
 from jess.db.pause import refuse_while_read_only
 from jess.db.user import set_user
 from shared.core.logging import get_logger
+from shared.mcp_contract import MCP_REDIRECT_PATH, FinishMcpSignIn, McpRefusal
 from shared.sign_in_contract import REDIRECT_PATH, FinishSignIn, SignedInAccount, SignInRefusal
 
 router = APIRouter(tags=["connections"])
@@ -79,11 +82,46 @@ async def _finish(
     return connection_id, account, again
 
 
-def _brought(request: Request) -> FinishSignIn:
-    given = {name: request.query_params.get(name) for name in ("state", "code", "error")}
+@router.get(MCP_REDIRECT_PATH, include_in_schema=False)
+async def server_signed_in(request: Request) -> RedirectResponse:
+    """The same for a server you connected by its address: `server` is the one that signed in, whose tools are listed."""
+    database: Database = request.app.state.database
+    client: SecretsClient = request.app.state.secrets
+    given = _given(request, "state", "code", "error", "iss")
+    if given is None:
+        return _back(sign_in=McpRefusal.STATE_REFUSED.value)
+    try:
+        async with database.transaction() as session:
+            await refuse_while_read_only(session)
+            signed_in = await client.finish_server_sign_in(FinishMcpSignIn.model_validate(given))
+            await set_user(session, signed_in.user)
+            await record_secret_events(session, client)
+    except ServerRefusedError as error:
+        whose = {"server": str(_id_of(error.connection))} if error.connection else {}
+        return _back(sign_in=error.refusal.value, **whose)
+    except CommandError as error:
+        return _back(sign_in=error.code)
+    server_id = _id_of(signed_in.connection)
+    try:
+        async with database.transaction(user_id=signed_in.user) as session:
+            await try_server(session, client, server_id)
+    except CommandError as error:
+        get_logger().warning("A server just signed in to didn't list its tools", error=error.code)
+    return _back(server=str(server_id))
+
+
+def _given(request: Request, *names: str) -> dict[str, str | None] | None:
+    """What the redirect brought. None: no state, or longer than anything a service sends."""
+    given = {name: request.query_params.get(name) for name in names}
     if not given["state"] or any(len(value) > _MAX_LENGTH for value in given.values() if value):
+        return None
+    return given
+
+
+def _brought(request: Request) -> FinishSignIn:
+    if (given := _given(request, "state", "code", "error")) is None:
         raise SignInFailedError(SignInRefusal.STATE_REFUSED)
-    return FinishSignIn(state=given["state"], code=given["code"], error=given["error"])
+    return FinishSignIn.model_validate(given)
 
 
 def _id_of(connection: str) -> UUID:

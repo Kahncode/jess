@@ -1,0 +1,56 @@
+# Services by their address
+
+Any MCP server on the web, connected by its address, with no code for any one of them (M14). The target: [tech §5.2](../spec/technical/05-connectors.md), [features §18b](../spec/features/07-security-and-connectors.md), [D179 and D182](../spec/decisions.md). In the API only. Migration 0094. Not yet: finding how a service connects, a pasted configuration, the screens, and servers that run locally.
+
+| Where | What |
+| --- | --- |
+| [jess_secrets/mcp/](../../jess_secrets/mcp/__init__.py) | in `secrets`: how a server signs in, its keys and tokens, and the check of each request |
+| [shared/mcp_contract.py](../../shared/mcp_contract.py), [shared/tool_use.py](../../shared/tool_use.py) | what `jess` and `secrets` say to each other, and one exact use of a tool |
+| [jess/commands/mcp/](../../jess/commands/mcp/__init__.py) | the servers, their tools as accepted, the client, the cards, a read and an action |
+| [jess/tools/services.py](../../jess/tools/services.py) | the tools as a run gets them |
+| [jess/api/mcp.py](../../jess/api/mcp.py), [jess/api/oauth.py](../../jess/api/oauth.py) | `/api/mcp`, and `/oauth/callback`, where a service sends the browser back |
+
+## Requests
+
+The client is the one Pydantic AI uses, over streamable HTTP, then the older SSE when the first list finds no answer to the newer. Under it, each request goes to `secrets` (`/mcp/stream`), which adds the key or the token and answers as the server does.
+
+An address is kept as it will be called: HTTPS, its host in lowercase, a port only when it isn't 443. Any other is refused (`address_not_allowed`). `secrets` keeps it, never changed once added, and the tools that were picked. It refuses:
+
+- another host than the connection's, and any redirect, so a token goes nowhere else;
+- any method but those of a session, `tools/list` and `tools/call`;
+- a tool that wasn't picked;
+- an action without the effect it is, with exactly these arguments: its digest is in the claim and in your yes ([effects.md](effects.md)).
+
+A key or token the server repeats in an answer is masked before `jess` gets it.
+
+## Signing in
+
+`POST /api/mcp/look` says the ways a server takes, the best first: `open` (it asks for nothing), `registration` (Jess registers itself), `key` (the secure field) and `app` (the client ID and secret of an app you make there). A refusal is `mcp_refused`, with `refusal`, why, and `ways`, those left. `PUT …/way` takes another until the first one worked. The redirect is Jess's own address, `/oauth/callback`, which goes on to `/settings/connections` with `server`, the one that signed in, or `sign_in`, the refusal. Tokens are renewed by `secrets`, one renewal at a time.
+
+After a sign-in, or `POST …/try`, the tools are listed. When a new vault lost a server, its next sign-in or try tells it again.
+
+## Tools
+
+- **Reads and actions:** a tool the server doesn't mark as read-only is an action. One that acts and isn't marked as only adding may delete, so you are always told of it at least.
+- **Pinned** (`pins.py`): title, description, input and those marks are kept as in the first list. Later, a tool that is new or that differs is withheld: `offered` holds what the server says now, `differences` each part that changed. `POST …/accept` names the digest you saw, and is refused when it changed again. Accepting forgets what you allowed the tool alone.
+- **Checked at each use:** the server lists its tools again in the same session, before a read and before an action is made. One that changed isn't used, and one card says so (`mcp.changed`).
+- **Limits:** 500 tools for a server, 20,000 characters for one tool's description and input. A longer one isn't listed.
+
+## In a run
+
+- **Whose:** a server belongs to a space. A run gets those of its task's space, of what its chat was opened on, or of its routine; a sub-run, those of its run. One about nothing in particular gets them all, and one whose item was removed meanwhile gets none. The executor looks again at each call.
+- **Grants:** `services.read` for every run but a tried part of a ritual and the interview; `services.act` not for a sub-run either.
+- **How many:** up to 24,000 characters of descriptions, in one order. The others are found with `services_find`, and offered from the next step on.
+- **A read** answers `ServiceAnswer`, cut at 20,000 characters, an image only mentioned. It is someone else's words, marked, checked for orders and tainting the run, unless you said that only you write there (`only_you_write`). The run's sources name the server, so a text that goes elsewhere warns that it uses what the service answered.
+- **An action** is an effect, `mcp.call` or `mcp.call_deletes`. Code can't tell whom it reaches, so it counts as reaching someone and as not undoable: a run that read outside words always asks, whatever you allowed. Its card shows every argument: the short ones as facts, the others quoted whole. The safety checker is told their lengths, never their words. The run learns that it was done, not what the server answered. A call the server doesn't take, by MCP's own error, failed and did nothing.
+- **What I can do alone** lists each action by itself, "use "Add a note" in Notes". A rule is for one tool in one space, never for a recipient. It is forgotten when you accept a change to the tool, or its server moves to another space.
+
+## Health
+
+`working`, `expiring` or `broken`, as for an account. A refused sign-in or key is recorded by whatever met it, a run or a try: its tools leave every run at once, and one card says it (`mcp.ended`), with Reconnect. The run goes on. No answer changes nothing. The card closes once it works.
+
+Removing a server deletes its secrets first, then its tools, your rules about them and its cards. None of this can be undone.
+
+## Tests
+
+`tests/fake_mcp.py` is a server with its own sign-in, as a function of a request. `tests/test_secrets_mcp.py` holds what `secrets` refuses, `tests/test_mcp_sse.py` the older transport over real connections, `tests/test_mcp.py` the ways to connect, the pins, the spaces and the health, and `tests/test_mcp_actions.py` what no run gets around.

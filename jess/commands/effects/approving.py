@@ -183,6 +183,6 @@ def tick_of(asked: ApproveEffect) -> str | None:
     if effect.does_for is not None and recipients:
         said = f"Don't ask again to {effect.does_for} {' and '.join(str(each) for each in recipients)}"
     else:
-        said = f"Don't ask again to {effect.does} in {asked.space_name}"
+        said = f"Don't ask again to {effect.allows()} in {asked.space_name}"
     # Never a limit you can't read whole
     return said if len(said) <= _TEXT else None

@@ -75,6 +75,12 @@ RUN_COMMANDS = frozenset(
 )
 
 
+# The grants for the tools of the servers you connected (`services`), which are no tools of code's: to read, and to act
+SERVICE_READS, SERVICE_ACTIONS = "services.read", "services.act"
+# What each may run, as a tool's `commands`
+SERVICE_COMMANDS = {SERVICE_READS: frozenset[str](), SERVICE_ACTIONS: frozenset({"effects.request"})}
+
+
 class GivenTo(StrEnum):
     """What a run is for, which says the tools it gets."""
 

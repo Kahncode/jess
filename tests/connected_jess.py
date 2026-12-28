@@ -28,6 +28,7 @@ from shared.secrets_contract import VALUE_MEDIA_TYPE
 from shared.sign_in_contract import REDIRECT_PATH
 from tests.conftest import ADDRESS, signed_in_token, write_headers
 from tests.fake_google import CLIENT, FakeGoogle
+from tests.fake_mcp import HOST, SIGN_IN_HOST, FakeMcp
 from tests.fake_openrouter import KEY, LARGE, SMALL
 from tests.secrets_service import client_of, details, service
 
@@ -35,17 +36,19 @@ VALUE_HEADERS = {"Origin": ADDRESS, "X-Jess-CSRF": "1", "Content-Type": VALUE_ME
 
 
 @asynccontextmanager
-async def connected_jess(
+async def connected_jess(  # noqa: PLR0913 - what is beyond it
     settings: JessSettings,
     database: Database,
     user_id: UUID,
     folder: Path,
     models: Callable[[Request], Response] | None = None,
+    *,
+    server: FakeMcp | None = None,
 ) -> AsyncIterator[ConnectedJess]:
     """
     Jess's API, signed in, with the real `secrets` service and a fake Google beyond it. The vault is in `folder`.
 
-    `models`: a fake OpenRouter beside Google, whose key and models are then set up.
+    `models`: a fake OpenRouter beside Google, whose key and models are then set up. `server`: a fake MCP server.
     """
     async with database.transaction(user_id=user_id) as session:
         token = await signed_in_token(session)
@@ -56,6 +59,8 @@ async def connected_jess(
     vault = Vault.open(folder / "vault.db", new_key())
 
     def outside(request: Request) -> Response:
+        if server is not None and request.url.host in {HOST, SIGN_IN_HOST}:
+            return server(request)
         return models(request) if models is not None and request.url.host == MODELS_HOST else google(request)
 
     secrets = client_of(service(vault, outside), folder)
