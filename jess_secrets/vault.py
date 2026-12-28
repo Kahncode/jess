@@ -109,7 +109,7 @@ class Vault:
             _kit_follows(db, details.kind, now)
         return secret_id
 
-    def replace(
+    def replace(  # noqa: PLR0913 - what may change of one
         self,
         secret_id: UUID,
         value: str,
@@ -117,11 +117,13 @@ class Vault:
         user: UUID,
         expires_at: AwareDatetime | None = None,
         access: Access | None = None,
+        told: bool = True,
     ) -> None:
         """
         A new value for the secret, bound as it was, for the same hosts, under a new nonce.
 
-        `access`: what it may do now, and at which hosts, when that changed.
+        `access`: what it may do now, and at which hosts, when that changed. `told`: off for a token its service renewed
+        by itself: nobody changed anything, and it would fill Activity.
         """
         key, now = self._open_key(), now_text()
         with transaction(self.path) as db:
@@ -134,8 +136,9 @@ class Vault:
                 "UPDATE secrets SET nonce = ?, ciphertext = ?, updated_at = ? WHERE id = ?",
                 (nonce, ciphertext, now, str(secret_id)),
             )
-            happened = Replaced(expires_at=expires_at, access=access)
-            events.write_event(db, user=user, secret_id=secret_id, at=now, happened=happened)
+            if told:
+                happened = Replaced(expires_at=expires_at, access=access)
+                events.write_event(db, user=user, secret_id=secret_id, at=now, happened=happened)
             _kit_follows(db, row.kind, now)
 
     def delete(self, secret_id: UUID, *, user: UUID) -> None:

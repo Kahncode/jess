@@ -124,12 +124,17 @@ async def try_secret(session: AsyncSession, client: SecretsClient, secret_id: UU
         raise NoTestError
     if not await test(client, await require_user(session), secret):
         raise KeyRefusedError
+    await bring_back(session, secret)
+    return await read_secret(session, secret_id)
+
+
+async def bring_back(session: AsyncSession, secret: SecretView) -> None:
+    """Its service took it."""
     await session.execute(
-        update(SecretRow).where(SecretRow.id == secret_id, _WAITING).values(back_at=await database_now(session))
+        update(SecretRow).where(SecretRow.id == secret.id, _WAITING).values(back_at=await database_now(session))
     )
     summary = f'Tried "{secret.name}": it works again'
     await record_entry(session, actor=Actor.JESS, summary=summary, space_id=secret.space_id)
-    return await read_secret(session, secret_id)
 
 
 async def forget_lost(session: AsyncSession, secret_id: UUID) -> None:

@@ -22,12 +22,15 @@ class CutError(Exception):
 
 
 class Masker:
-    def __init__(self, value: str) -> None:
-        self._value = value.encode()
+    def __init__(self, value: str | None) -> None:
+        """`value`: None when no secret was sent, so there is none to mask."""
+        self._value = (value or "").encode()
         self._held = b""
 
     def feed(self, chunk: bytes) -> bytes:
         """What can go out now."""
+        if not self._value:
+            return chunk
         text = (self._held + chunk).replace(self._value, MASK.encode())
         longest = min(len(self._value) - 1, len(text))
         held = next((size for size in range(longest, 0, -1) if text.endswith(self._value[:size])), 0)
@@ -43,7 +46,9 @@ class Masker:
 class StreamedAnswer(StreamingResponse):
     """The service's answer, whatever its status: its head, then its body, masked. It always closes the request."""
 
-    def __init__(self, answer: httpx2.Response, head: StreamHead, value: str, *, connection: str, limit: int) -> None:
+    def __init__(
+        self, answer: httpx2.Response, head: StreamHead, value: str | None, *, connection: str, limit: int
+    ) -> None:
         self._answer, self._masker = answer, Masker(value)
         self._connection, self._limit = connection, limit
         super().__init__(self._parts(head), media_type=STREAM_MEDIA_TYPE)

@@ -15,6 +15,7 @@ from jess.outside.gate import Gate
 from jess.tools.executor import call_tool
 from jess.tools.grants import offered
 from jess.tools.registry import Tool
+from jess.tools.services import with_services
 
 # Any object: the executor validates it, so that a wrong one is recorded, and answered with what is wrong
 _ARGUMENTS = SchemaValidator(core_schema.dict_schema(core_schema.str_schema()))
@@ -31,7 +32,7 @@ class RunTools(AbstractToolset[None]):
 
     @override
     async def get_tools(self, ctx: RunContext[None]) -> dict[str, ToolsetTool[None]]:
-        return {each.name: self._tool(each) for each in offered(self._held)}
+        return {each.name: self._tool(each) for each in await with_services(self._held, offered(self._held))}
 
     def _tool(self, tool: Tool) -> ToolsetTool[None]:
         definition = ToolDefinition(

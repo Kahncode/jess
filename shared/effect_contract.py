@@ -16,6 +16,7 @@ from pydantic import AwareDatetime, BeforeValidator, StringConstraints
 from shared.calendar_contract import EventChange
 from shared.mail_contract import MailChange, MailSend
 from shared.secrets_contract import Connection, Data
+from shared.tool_use import ToolUse
 
 # The `error` code of an effect nothing allows
 EFFECT_NOT_ALLOWED = "effect_not_allowed"
@@ -82,6 +83,8 @@ class Grant(Data):
     mail: MailChange | None = None
     # The one email it lets out
     send: MailSend | None = None
+    # The one use of a connected server's tool it lets out
+    tool: ToolUse | None = None
     expires_at: AwareDatetime
 
 
@@ -100,6 +103,8 @@ class Claim(Data):
     mail: MailChange | None = None
     # The email it sends, compared in the same way
     send: MailSend | None = None
+    # The tool of a connected server it uses, compared in the same way
+    tool: ToolUse | None = None
     recipients: tuple[Address, ...] = ()
     reaches_others: bool
     undoable: bool

@@ -23,6 +23,7 @@ from jess.commands.runs.events import add_event
 from jess.commands.runs.leases import HeldRun
 from jess.db.fencing import RunStoppedError
 from jess.db.pause import JessIsUpdatingError
+from jess.db.plain import plain
 from jess.db.run_models import ToolCall
 from jess.db.user import require_user
 from jess.outside.gate import Gate
@@ -30,6 +31,7 @@ from jess.outside.markers import unmarked
 from jess.outside.sources import Quoted
 from jess.tools.loaded import Loaded, loaded_in, loaded_in_refusal, record_sources
 from jess.tools.registry import TOOLS, Call, Result, Tool
+from jess.tools.services import service_tool
 
 _NAME_LENGTH, _SAID_LENGTH = 100, 500
 type Status = Literal["done", "refused", "failed"]
@@ -82,20 +84,11 @@ async def call_tool(
     return Answered(ended.status, ended.content)
 
 
-def plain[T](value: T) -> T:
-    """As PostgreSQL can keep it: a model may write what isn't text, a NUL, or half of a surrogate pair."""
-    if isinstance(value, str):
-        return value.replace("\0", "").encode("utf-8", "replace").decode()  # pyright: ignore[reportReturnType]
-    if isinstance(value, dict):
-        return {plain(key): plain(each) for key, each in value.items()}  # pyright: ignore[reportReturnType]
-    return [plain(each) for each in value] if isinstance(value, list) else value  # pyright: ignore[reportReturnType]
-
-
 async def _run(
     held: HeldRun, name: str, arguments: dict[str, Any], clock: Callable[[], datetime], gate: Gate
 ) -> _Ended:
-    tool = TOOLS.get(name)
-    if tool is None or name not in held.grants:
+    tool = TOOLS.get(name) if name in held.grants else await service_tool(held, name)
+    if tool is None:
         return _stopped("refused", "not_granted", "This run has no such tool")
     try:
         given = tool.arguments.model_validate(arguments)

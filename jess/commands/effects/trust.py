@@ -6,6 +6,8 @@ the database refuses a rule beyond it (`trust_rules.ceiling`). An action with no
 """
 
 import uuid
+from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Self
 from uuid import UUID
 
@@ -15,6 +17,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.effects.actions import OWN, Declared, Effect, OwnAction, allowable
+from jess.commands.effects.tool_actions import servers_with_actions, tool_action_of
 from jess.commands.layer import Actor, Command, CommandError, Done, NotFoundError, execute
 from jess.commands.spaces import SpaceNotFoundError
 from jess.db.effect_models import TrustRuleRow
@@ -70,32 +73,45 @@ class AboveCeilingError(CommandError):
         super().__init__(f"Jess {says} for this")
 
 
-async def _connections(session: AsyncSession) -> list[tuple[str, str, Provider | None]]:
+@dataclass(frozen=True)
+class _Connected:
+    name: str
+    # What it can do, by action
+    actions: Mapping[str, type[Effect] | OwnAction]
+
+
+async def _connections(session: AsyncSession) -> dict[str, _Connected]:
+    def of(provider: Provider | None) -> dict[str, type[Effect] | OwnAction]:
+        return {action: each for action, each in sorted(allowable().items()) if each.provider == provider}
+
     query = select(ConnectionRow.provider, ConnectionRow.id, ConnectionRow.name).order_by(ConnectionRow.id)
-    rows = [(Provider(row[0]), row[1], row[2]) for row in (await session.execute(query)).all()]
-    return [(OWN, "Jess", None), *((connection_name(which, id_), name, which) for which, id_, name in rows)]
+    accounts = [(Provider(row[0]), row[1], row[2]) for row in (await session.execute(query)).all()]
+    return (
+        {OWN: _Connected("Jess", of(None))}
+        | {connection_name(which, id_): _Connected(name, of(which)) for which, id_, name in accounts}
+        | {name: _Connected(*each) for name, each in (await servers_with_actions(session)).items()}
+    )
 
 
 async def list_actions(session: AsyncSession) -> list[ConnectionActions]:
-    """Every connection that can do something, with its actions as code registered them, and your rules."""
+    """Every connection that can do something, with its actions as code or its server gives them, and your rules."""
     rules: dict[tuple[str, str], list[TrustRuleView]] = {}
     for row in (await session.execute(select(TrustRuleRow).order_by(TrustRuleRow.id))).scalars():
         view = TrustRuleView(id=row.id, space_id=row.space_id, recipient=row.recipient, level=Level(row.level))
         rules.setdefault((row.connection, row.action), []).append(view)
     found = []
-    for connection, name, provider in await _connections(session):
+    for connection, its in (await _connections(session)).items():
         actions = [
             ActionView(
                 action=action,
-                does=effect.does,
-                ceiling=effect.limit.ceiling,
+                does=each.does,
+                ceiling=each.limit.ceiling,
                 rules=rules.get((connection, action), []),
             )
-            for action, effect in sorted(allowable().items())
-            if effect.provider == provider
+            for action, each in its.actions.items()
         ]
         if actions:
-            found.append(ConnectionActions(connection=connection, name=name, actions=actions))
+            found.append(ConnectionActions(connection=connection, name=its.name, actions=actions))
     return found
 
 
@@ -125,7 +141,7 @@ async def allow(session: AsyncSession, effect: Effect, declared: Declared) -> No
     for recipient in people or [None]:
         rule = TrustRule(
             connection=declared.connection,
-            action=effect.action,
+            action=effect.rule_action(),
             space=declared.space_id,
             recipient=recipient,
             level=Level.TELL,
@@ -133,7 +149,7 @@ async def allow(session: AsyncSession, effect: Effect, declared: Declared) -> No
         # One that is silent already stays so
         silent = select(func.count()).where(
             TrustRuleRow.connection == declared.connection,
-            TrustRuleRow.action == effect.action,
+            TrustRuleRow.action == effect.rule_action(),
             TrustRuleRow.space_id == declared.space_id,
             TrustRuleRow.recipient.is_not_distinct_from(recipient),
             TrustRuleRow.level == Level.SILENT.value,
@@ -153,9 +169,9 @@ class SetTrustRule(Command[TrustRuleView]):
     level: Level
 
     async def apply(self, session: AsyncSession) -> Done[TrustRuleView]:
-        effect = allowable().get(self.action)
-        known = {connection: provider for connection, _, provider in await _connections(session)}
-        if effect is None or self.connection not in known or known[self.connection] != effect.provider:
+        connected = (await _connections(session)).get(self.connection)
+        effect = connected.actions.get(self.action) if connected else None
+        if effect is None:
             raise NoSuchActionError
         if isinstance(effect, OwnAction) and self.recipient is not None:
             raise NoSuchActionError
@@ -195,7 +211,7 @@ class RemoveTrustRule(Command[None]):
         removed = delete(TrustRuleRow).where(TrustRuleRow.id == self.rule_id).returning(TrustRuleRow)
         if (row := (await session.execute(removed)).scalar_one_or_none()) is None:
             raise TrustRuleNotFoundError
-        known = allowable().get(row.action)
+        known = allowable().get(row.action) or await tool_action_of(session, row.connection, row.action)
         does = known.does if known is not None else row.action
         whom = f" for {row.recipient}" if row.recipient else ""
         return Done(f"No longer allowed by a rule: {does}{whom}", None, space_id=row.space_id)

@@ -23,7 +23,7 @@ from jess.db.time_models import RUN_KINDS, TRIGGERS
 from jess.jobs import AGENTS, Work, job_app
 from jess.settings import DataSettings, JessSettings
 from jess.tools.grants import grants_for
-from jess.tools.registry import TOOLS
+from jess.tools.registry import SERVICE_ACTIONS, SERVICE_COMMANDS, TOOLS
 from tests.brain_desk import data_folder
 from tests.capture_desk import Capturing
 from tests.conftest import ScratchDatabase, write_headers
@@ -67,10 +67,11 @@ def test_each_kind_of_run_has_a_row() -> None:
 def test_an_agents_run_gets_the_tools_and_the_way_out_of_its_row(trigger: str) -> None:
     row = (AGENT_RUNS | CHATS_OF_THEIR_OWN)[trigger]
     assert row is not None
-    given = {name: TOOLS[name].commands for name in grants_for(RunKind.AGENT, trigger)}
+    commands = {name: each.commands for name, each in TOOLS.items()} | SERVICE_COMMANDS
+    given = {name: commands[name] for name in grants_for(RunKind.AGENT, trigger)}
     assert given == row
     assert {name for name, commands in given.items() if "effects.request" in commands} == row.keys() & (
-        WAY_OUT.keys() | {"mail_write"}
+        WAY_OUT.keys() | {"mail_write", SERVICE_ACTIONS}
     )
 
 

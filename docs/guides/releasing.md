@@ -4,8 +4,9 @@ How the owner publishes a release: one button, one approval. The target design i
 
 ## Release
 
-1. Check that the last commit of `main` passed CI: its `ci-ok` is green on the [commit list](https://github.com/Kahncode/jess/commits/main). The workflow refuses a commit whose CI didn't pass, or is still running.
+1. Check that the commit to release, usually the last of `main`, passed CI: its `ci-ok` is green on the [commit list](https://github.com/Kahncode/jess/commits/main). The workflow refuses a commit whose CI didn't pass, or is still running.
 2. Open [Actions, Release](https://github.com/Kahncode/jess/actions/workflows/release.yaml), choose **Run workflow**, keep the branch `main`, and run it:
+   - **Commit** empty: the last commit of `main`. Fill in the SHA of an earlier one to release only up to it. It must be on `main` and come after every version already tagged, pre-releases included: a release never goes back. A release candidate's own commit can become the stable release.
    - **Version** empty: the next version is computed from the commits since the last release (below). Fill it in only to choose another, such as `1.0.0`.
    - **Pre-release** ticked: a release candidate, `-rc.N` of the next version. It doesn't move the image's `latest` tag.
 3. When the run waits, open it. Its **plan** job's summary shows the version, the commit and the release notes. If they are right, choose **Review deployments**, tick `release` and approve. Reject, or cancel the run, otherwise: nothing has been published yet.
@@ -15,11 +16,11 @@ The first release with a new image creates its package on GitHub, private at fir
 
 A run that fails before the tag is made left no tag and no release: fix the cause and run it again. An image it pushed under the same version tag is replaced, but a server may already have installed it: then give the next run a higher **Version**.
 
-If **Hold the commit** fails, a workflow file changed on `main` after you started the run. Nothing was published: run the workflow again.
+If **Hold the commit** fails, the workflow files of the commit differ from `main`'s: they changed after you started the run, or since the earlier commit you gave. Nothing was published. Release the last commit of `main` instead, or push a branch at the commit yourself (`git push origin <sha>:refs/heads/hold-release`), run the workflow again with that **Commit**, and delete the branch afterwards.
 
 ## The version
 
-Computed by [scripts/release.py](../../scripts/release.py), from the [Conventional Commits](https://www.conventionalcommits.org) since the last release, the highest stable `v*` tag on `main`:
+Computed by [scripts/release.py](../../scripts/release.py), from the [Conventional Commits](https://www.conventionalcommits.org) since the last release, the highest stable `v*` tag:
 
 | Since the last release | Before 1.0 | From 1.0 |
 | --- | --- | --- |
@@ -34,6 +35,7 @@ The notes list the commits in sections: breaking changes, features, fixes, other
 ```sh
 uv run --no-project scripts/release.py          # the next version and its notes
 uv run --no-project scripts/release.py --prerelease --version 1.0.0-rc.1
+uv run --no-project scripts/release.py --commit <sha>
 ```
 
 ## What a release publishes

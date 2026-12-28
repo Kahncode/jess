@@ -288,6 +288,7 @@ def _as_grant(row: ApprovalGrant, claim: Claim) -> Grant:
         event=claim.event,
         mail=claim.mail,
         send=claim.send,
+        tool=claim.tool,
         expires_at=row.expires_at,
     )
 

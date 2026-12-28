@@ -23,10 +23,11 @@ from jess.commands.layer import CommandError
 from jess.commands.secrets.client import SecretsClient
 from jess.jobs import Work
 from shared.calendar_contract import EventChange
-from shared.effect_contract import ActionName, Address, Claim, Level, Target
+from shared.effect_contract import ActionName, Address, Level, Target
 from shared.mail_contract import MailChange, MailSend
 from shared.secrets_contract import Connection
 from shared.sign_in_contract import Provider
+from shared.tool_use import ToolUse
 
 # The connection of the actions that go through no account
 OWN = "jess"
@@ -115,6 +116,8 @@ class Declared(FrozenData):
     mail: MailChange | None = None
     # The email it sends, compared in the same way
     send: MailSend | None = None
+    # The tool of a connected server it uses, compared in the same way
+    tool: ToolUse | None = None
 
     @model_validator(mode="after")
     def _recipients_are_others(self) -> Self:
@@ -147,7 +150,9 @@ class Effect(BaseModel, ABC):
     # Whose connections have it; None: it goes through no account
     provider: ClassVar[Provider | None]
     limit: ClassVar[Limit] = Limit.NONE
-    # After "Don't ask again to": "move events". Settings lists it so
+    # Settings lists it with `does`. Off: it is one of many it stands for, each with a name of its own (`rule_action`)
+    listed: ClassVar[bool] = True
+    # After "Don't ask again to": "move events"
     does: ClassVar[str]
     # The same before a recipient's name, "email", when the tick is for that person; None: it is for the space
     does_for: ClassVar[str | None] = None
@@ -206,6 +211,19 @@ class Effect(BaseModel, ABC):
     async def declined(self, session: AsyncSession, decision_id: UUID) -> None:
         """What a plain no to this card, or no answer, leaves to do, in the no's own transaction."""
 
+    def rule_action(self) -> str:
+        """What the trust rules, the grants and your noes call it."""
+        return self.action
+
+    def allows(self) -> str:
+        """What the tick allows, after "Don't ask again to"."""
+        return self.does
+
+    def quoted(self, target: TargetState | None) -> str | None:
+        """The text a yes sends, whole and exact, which its card quotes. None: its facts say it all."""
+        told = self.told(target)
+        return told.text if told else None
+
     def told(self, target: TargetState | None) -> EmailTold | None:  # noqa: ARG002
         """The whole message its card shows. None: its facts say it all."""
         return None
@@ -257,7 +275,7 @@ OWN_ACTIONS: dict[str, OwnAction] = {}
 
 def allowable() -> dict[str, type[Effect] | OwnAction]:
     """Everything a trust rule can be about, by its action."""
-    return {**EFFECTS, **OWN_ACTIONS}
+    return {**{name: each for name, each in EFFECTS.items() if each.listed}, **OWN_ACTIONS}
 
 
 class EffectRef(FrozenData):
@@ -278,23 +296,3 @@ class EffectRef(FrozenData):
     def digest(self, target: str, version: str | None) -> str:
         whole = [self.action, self.arguments, target, version]
         return hashlib.sha256(json.dumps(whole, sort_keys=True).encode()).hexdigest()
-
-
-def claim_of(effect: Effect, target: TargetState | None, *, tainted: bool, answers_you: bool) -> Claim:
-    """The effect as `secrets` is told of it, and as the decision reads it."""
-    declared, version = effect.declare(target), target.version if target else None
-    return Claim(
-        action=effect.action,
-        space=declared.space_id,
-        target=declared.target,
-        version=version,
-        digest=EffectRef.of(effect).digest(declared.target, version),
-        event=declared.event,
-        mail=declared.mail,
-        send=declared.send,
-        recipients=tuple(sorted({each.address for each in declared.recipients})),
-        reaches_others=declared.reaches_others,
-        undoable=declared.undoable,
-        tainted=tainted,
-        answers_you=answers_you,
-    )
