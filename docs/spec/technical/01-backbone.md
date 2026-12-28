@@ -18,7 +18,7 @@ Seven containers, all started by Docker Compose. Nothing is spawned at runtime. 
 | `jess` | API and worker (two processes, one image). Chat turns, agent loops, time engine, solver, checker, readers | `postgres`, `secrets`, `sandbox`, `brain` |
 | `postgres` | The database engine | Only `jess` |
 | `backups` | wal-g: the database's nightly full backup (§2.8, D72) | Nothing: no network, `postgres` through its socket |
-| `secrets` | The vault (encrypted store) and the broker: every token and key (§6.1) | Google, MCP servers, OpenRouter, search API, Composio, the APIs you connect (§5.8), `whatsapp-bridge`, the heartbeat service, public DNS and the domain registries (D151) |
+| `secrets` | The vault (encrypted store) and the broker: every token and key (§6.1) | Google, MCP servers, OpenRouter, the APIs you connect (§5.8), `whatsapp-bridge`, the heartbeat service, public DNS and the domain registries (D151) |
 | `egress` | Proxy for all sandbox traffic, with per-run policy and placeholder swapping (§1.4) | `secrets` (what each run may reach, and the keys' values) and the web |
 | `sandbox` | All tool execution: bash, git, downloads, Jess-written scripts, Playwright | Only `egress` |
 | `brain` | GBrain: the search index of the brain, over `data/`, read-only (§6.2) | Only `jess`, for embeddings; reached only by `jess` |
@@ -26,7 +26,7 @@ Seven containers, all started by Docker Compose. Nothing is spawned at runtime. 
 **On the host, outside Docker:**
 - the **host updater** (Python script on a systemd timer, §1.10), which also runs restores (§2.8), permission checks (§1.14) and the security self-check (§1.18);
 
-Optional: `home-exit`, a Tailscale container that sends home-route browser traffic out through your home computer, reached only by `egress` (§5.5). Optional later: `claude-bridge` / `codex-bridge` containers (§4.3). `whatsapp-bridge`, the WhatsApp connection on your own server, reached only by `secrets` (§5.7).
+Optional: `home-exit`, a Tailscale container that sends home-route traffic out through your home computer, reached only by the home route's own proxy (§5.5). Optional later: `claude-bridge` / `codex-bridge` containers (§4.3). `whatsapp-bridge`, the WhatsApp connection on your own server, reached only by `secrets` (§5.7).
 
 - Postgres is separate for operations (independent upgrades, health check, clean dumps), not as a security boundary.
 - Containers talk over plain HTTP on separate Docker networks. `jess` authenticates to `secrets` with a service credential. Sandbox runs get a short-lived per-run credential.
@@ -43,7 +43,7 @@ Optional: `home-exit`, a Tailscale container that sends home-route browser traff
 |---|---|---|---|---|
 | Reader (email, document) | yes | yes | no: no tools, no network; code fetched the content through `secrets` | model call from the `jess` worker |
 | Import analysis and rewrites (§4.8) | yes (the export) | yes | no: read-only file tools over the export, network policy `none`, no effects | `sandbox` |
-| Web researcher | no: gets only a question written by core | yes | yes, through `egress` (external) | `sandbox` |
+| Web researcher | no: gets only a question written by core | yes | yes: Jess's own search and pages through `egress`, any other search through `secrets`, and only addresses it was given (§5.4) | loop in `jess`, searches and pages in `sandbox` |
 | Code doer | yes | no: approved arguments only | one action | `jess`, one call through `secrets` |
 | LLM doer (e.g. browser checkout) | yes | no: approved arguments only | one tool | `sandbox` |
 | Script (§4.6) | through Jess's tools, under its grants | when what it reads has some: no text can change what it does | only services you allowed; any public address when it has none of Jess's tools (D167) | `sandbox`, its calls in `jess` |
@@ -73,15 +73,15 @@ Optional: `home-exit`, a Tailscale container that sends home-route browser traff
 Granted per run, checked three times:
 1. **Offered:** code builds the run's tool list from its job type; that list is all the model sees.
 2. **Executed:** every tool call goes through `jess`'s executor, which rejects anything outside the grant.
-3. **Network:** `egress` applies the run's policy: `none` (no network at all), `named` (only the hosts listed for this run, with placeholders for their keys), or `external` (open web, no tokens, and none of Jess's tools). Google and what else Jess holds are never reached this way: code in the sandbox calls Jess's tools, over the connection `jess` opened to run it, and the executor checks each call (D166). An `external` run also has a **route**: `direct` (from the VPS) or `home` (forwarded to `home-exit` after the policy and SSRF checks, §5.5).
+3. **Network:** `egress` applies the run's policy: `none` (no network at all), `named` (only the hosts listed for this run, with placeholders for their keys), or `external` (open web, no tokens, and none of Jess's tools). Google and what else Jess holds are never reached this way: code in the sandbox calls Jess's tools, over the connection `jess` opened to run it, and the executor checks each call (D166). An `external` run also has a **route**: `direct` (from the VPS) or `home` (through a second proxy with the same checks, whose only way out is `home-exit`, §5.5).
 
 - **Sub-runs have a fixed denylist on top of their grant:** a sub-run can never start further sub-runs, message you or post anywhere, sign in, pay, or create or change routines and schedules (nod, Hermes). Only the parent run can.
 - **Credentials for sandbox code: placeholders, not keys.** A script that calls an authenticated API gets a sealed placeholder in its environment, never the real value. `egress` swaps the placeholder for the real secret (resolved through `secrets`) in headers and URLs **only when the destination is one of that secret's allowed hosts** (recorded in the secret inventory, §6.1); otherwise the request is refused. A run given a key reaches only hosts of that key's list: `secrets` refuses any other (D174). A request to one of them without its right placeholder is refused; placeholders stop working when the run ends. Every swap is logged as a secret use. The proxy is iron-proxy (D169): each run has a signed token, and `secrets` answers what that token may reach, for a second at most, so ending a run closes its way out.
 - **SSRF guard in `egress`**, on the address a name resolves to: private, loopback, link-local and cloud-metadata addresses are always refused; the sandbox can't change its proxy or CA settings.
 
 ### 1.5 Effects, credentials, confidentiality and the checker
-- **`secrets` holds every credential, not the logic.** The MCP client lives in `jess`. Its HTTP requests go through `secrets`, which injects the token, refreshes it, and checks the tool name (for a REST API such as Google's, the method and address) against the connection's allowlist. Google, OpenRouter, search and Composio go the same way. Remote (HTTP) MCP servers are preferred; stdio servers run in the sandbox only as an exception.
-- **Composio is an ordinary connector option** for services without a good official MCP. Its connect card says plainly that traffic and tokens go through Composio's servers; you decide.
+- **`secrets` holds every credential, not the logic.** The MCP client lives in `jess`. Its HTTP requests go through `secrets`, which injects the token, refreshes it, and checks the tool name (for a REST API such as Google's, the method and address) against the connection's allowlist. Google and OpenRouter go the same way, web search included. MCP servers that run locally (stdio) run in the sandbox, with placeholders for their keys (§5.2).
+- **A gateway to many services is an ordinary connection.** Its connect card says that sign-ins and traffic go through a third party; you decide.
 - **Token scopes follow your choice, not a product rule.** When connecting mail, you choose in plain words: drafts only (the default), or drafts and sending. Jess requests the narrowest scopes available for that choice (§5.1).
 - **Send probe:** at connect time, Jess tests whether the token can send, by the scopes granted and two calls that can't send anything: `drafts.send` with a draft that doesn't exist, and `messages.send` with no content. A refusal for lack of scope means it can't; a 400 or 404 means it can; anything else is "not verified". If you chose drafts only and it can, Jess says so; the broker blocks sending either way.
 - **The broker enforces the trust ladder on effects.** A send (or any effect) needs either a single-use **approval grant** (minted when you tap Approve, bound to the exact action, e.g. the message hash) or a standing policy you set (e.g. "tell me after" for emails to one person). So with sending enabled, a tricked run still can't send without a grant or a matching policy.
@@ -95,7 +95,7 @@ Granted per run, checked three times:
   - **Anything else** (another client's project, personal notes in a work email, a different person's thread) is **flagged on the approval card** ("Uses notes from Project A, a different client") and the effect **requires your yes, whatever its trust level**.
   - **Core facts** (§4.5) are no cause for a warning by having been read, as every run reads them (D139). The text itself is compared with them by the `classifier` role: one that gives away something from them you didn't ask to share is a warning that names it. No answer is a warning too.
   - **It checks free text a run wrote that reaches someone else.** An action with only dates, times or choices carries no text and isn't checked.
-  - Applies to every outbound channel: email, Slack, shared documents, forms filled by the browser, and web search queries (a researcher's question is written by core and checked the same way).
+  - Applies to every outbound channel: email, Slack, shared documents and forms filled by the browser. Web searches aren't checked and never ask (D180): what limits the web is which addresses may be opened (§5.4).
   - The sending account follows the item's space (personal items from personal Gmail).
 - **Order of the checks on an effect, all in code but the last:** declines, then trust rules with the rule on tainted runs, then confidentiality, then the recipient check. Each can turn it into a card or refuse it. An effect still allowed to run without a card, and that reaches someone else, goes to the checker: a cheap decision model that can turn it into a card, never approve (D121). Details in §4.4.
 - **Recipient check on everything going out** (D133) [features §18]: mail, calendar guests, shares, messages and payees. Code runs it on the final action, whether or not a card is shown, and stores typed findings with it; each is a large warning or a plain line.
@@ -265,7 +265,7 @@ Runs in fact. Strawman, to be adapted to what fact already provides.
   - permissions of the vault, the master key file and the shared folders (§1.14, §6.1);
   - the send probe: a drafts-only Gmail token can't send (§1.5);
   - that the tailnet is the only listener (§1.9): Jess listening publicly is a failure, another program or SSH doing so is a warning;
-  - when the home route is on: `home-exit` reachable only from `egress`, no other tailnet address reachable through it, and its public IP different from the VPS's (§5.5).
+  - when the home route is on: `home-exit` reachable only from the home route's proxy, no other tailnet address reachable through it, and its public IP different from the VPS's (§5.5).
 - Failures go to Activity and notify as "a failure of something you depend on" [features §22].
 - **No insecure defaults** [features §2]: every security setting ships in its safe position; a setting that weakens protection must be turned on explicitly, and the self-check reports it while it's on.
 
@@ -284,9 +284,14 @@ How a user's theme works [features §23]. What a theme can rely on is in [DESIGN
 
 ### 1.20 Keys for your other agents
 Other agents reach Jess's items through the API or an MCP server that `jess` serves over streamable HTTP, on the same commands (D130) [features §18b].
-- **One key per agent**, made in Settings, shown once and stored as a hash. It has rights (`read`, `add`, `update`), spaces, and an optional expiry.
+- **One key per agent**, made in Settings, shown once and stored as a hash. It has rights (`read`, `add`, `update`, `talk`), spaces, and an optional expiry.
 - **An allowlist, not a filter:** a key opens only the routes and tools marked for agents; a new route is closed to keys until it is marked. Decisions, approvals, trust rules, schedule rules, settings, secrets, effects and the working agreement are never marked. A test lists every route a key can reach.
 - **Untrusted by default** (§1.3): what a key adds is a candidate, and what it writes is tainted. You can declare a key trusted when making it, which lets it add and update directly.
 - **"Working on it":** an agent can note on an item that it is at work, with a link and an end time, after which the note lapses. Jess shows it and doesn't take the same work.
+- **`talk`** (D183), off by default: one tool and one route that send a message and return the answer, or the state of the run when it isn't over. Each key has its own chats, which you can read and write in.
+  - The run's actor is the key, so nothing in it counts as asked for by you (§1.5): an effect asks unless a rule allows it, and a decline can't be reopened. A key not declared trusted taints the chat, as someone else's words do.
+  - Its context and its tools are limited to the key's spaces. Core facts are in it, as in every run, and the key's page says what that means before you turn it on.
+  - Cards it causes go to you. The agent only learns that Jess waits for you, then what came of it.
+  - Its costs count for the key, which can have a limit a month (§4.7).
 - Every write carries an idempotency key, goes through the command layer with the key as its actor, and can be undone.
 - **On the tailnet only**, as everything else (§1.9): an agent running in someone's cloud can't reach it.
