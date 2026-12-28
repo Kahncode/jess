@@ -5,7 +5,7 @@ import type { Schemas } from "@/api/client";
 import { Formatter } from "@/lib/format";
 import { quietLines } from "@/routes/settings/notifications-data";
 import { renderAt } from "@/test/app";
-import { browserSays } from "@/test/fake-browser";
+import { browserSays, pushBrowser } from "@/test/fake-browser";
 import { fakeConnections } from "@/test/fake-connections";
 import { device, fakeSettings, type Held } from "@/test/fake-settings";
 import { type Answer, fakeEventSource } from "@/test/fakes";
@@ -22,36 +22,6 @@ const SETTINGS: Held["settings"] = {
   notify_sessions: true,
   notify_limit: null,
 };
-
-/** A browser with a push service, as the page sees it. `answers`: what you say when it asks. */
-function browser(permission: NotificationPermission, answers: NotificationPermission = "granted") {
-  const state = { subscription: null as object | null };
-  const asked = vi.fn(() => {
-    vi.stubGlobal("Notification", { permission: answers, requestPermission: asked });
-    return Promise.resolve(answers);
-  });
-  const subscription = {
-    endpoint: "https://fcm.googleapis.com/fcm/send/1",
-    options: { applicationServerKey: new ArrayBuffer(1) },
-    getKey: () => new Uint8Array([1, 2]).buffer,
-    unsubscribe: () => {
-      state.subscription = null;
-      return Promise.resolve(true);
-    },
-  };
-  const pushManager = {
-    getSubscription: () => Promise.resolve(state.subscription),
-    subscribe: () => {
-      state.subscription = subscription;
-      return Promise.resolve(subscription);
-    },
-  };
-  const worker = Object.assign(new EventTarget(), { ready: Promise.resolve({ pushManager }) });
-  browserSays({ serviceWorker: worker });
-  vi.stubGlobal("PushManager", vi.fn());
-  vi.stubGlobal("Notification", { permission, requestPermission: asked });
-  return { asked, state };
-}
 
 function open(more: Record<string, Answer> = {}) {
   const pushed: Schemas["DevicePush"][] = [
@@ -99,7 +69,7 @@ afterEach(() => {
 });
 
 it("asks the browser only from a tap, then has them sent here, and turns them off", async () => {
-  const { asked, state } = browser("default");
+  const { asked, state } = pushBrowser("default");
   const { writes } = open();
   const here = await onHere();
   expect(asked).not.toHaveBeenCalled();
@@ -121,7 +91,7 @@ it("asks the browser only from a tap, then has them sent here, and turns them of
 });
 
 it("says how to change it once the browser refused", async () => {
-  browser("default", "denied");
+  pushBrowser("default", "denied");
   const { writes } = open();
   fireEvent.click(await onHere());
   await screen.findByText(/This browser blocks them/);
@@ -137,7 +107,7 @@ it("gives the steps on an iPhone, where the app has to be on the home screen fir
 });
 
 it("changes another device from here, but can't turn it on", async () => {
-  browser("granted");
+  pushBrowser("granted");
   const { writes } = open();
   const phone = "Safari on iPhone";
   const hide = await screen.findByRole("switch", { name: `Hide the details on ${phone}` });
@@ -152,7 +122,7 @@ it("changes another device from here, but can't turn it on", async () => {
 });
 
 it("turns a kind off, and takes a limit or none", async () => {
-  browser("granted");
+  pushBrowser("granted");
   const { held } = open();
   fireEvent.click(await screen.findByRole("switch", { name: "Your check-ins" }));
   const limit = screen.getByRole("textbox", { name: "Notifications a day" });
@@ -174,7 +144,7 @@ it("turns a kind off, and takes a limit or none", async () => {
 });
 
 it("lists what it watches for and what you want less of, and adds one through a chat", async () => {
-  browser("granted");
+  pushBrowser("granted");
   const said: unknown[] = [];
   const again: string[] = [];
   open({
@@ -247,7 +217,7 @@ it("says the quiet hours by the days that have the same ones", () => {
 });
 
 it("says there are no quiet hours without a window, and that windows may leave none", async () => {
-  browser("granted");
+  pushBrowser("granted");
   const windows: object[] = [];
   open({ "GET /api/windows": () => Response.json(windows) });
   await screen.findByText(/^None until you have a window/);

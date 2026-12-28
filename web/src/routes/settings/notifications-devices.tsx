@@ -1,63 +1,20 @@
 // Where notifications come (features §22, setup-notices.js): this device, which its browser must allow first, and your
-// others, each with its details hidden or not. The browser is only ever asked from a tap here.
+// others, each with its details hidden or not.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { api, send } from "@/api/client";
 import { Line, Lines } from "@/components/surfaces";
 import { Switch } from "@/components/switch";
-import { allowHere, forgetHere, type Here, pushHere } from "@/lib/push-device";
+import { forgetHere } from "@/lib/push-device";
 import { useAssistant } from "@/lib/theme";
 import { deviceName } from "@/routes/settings/device-names";
 import { type Device, devicesQuery, refusalText } from "@/routes/settings/data";
-import { type DevicePush, pushDevicesQuery } from "@/routes/settings/notifications-data";
+import { type DevicePush, PUSH_KEY, pushDevicesQuery } from "@/routes/settings/notifications-data";
 import { Said, Section } from "@/routes/settings/parts";
-
-const FAILED = "I couldn't turn them on here. Try again.";
-
-/** What to do when this browser can't show any now. */
-function Blocked({ here }: { here: Here }) {
-  const { name } = useAssistant();
-  if (here === "blocked")
-    return (
-      <p className="small" role="status">
-        This browser blocks them. Open its settings for this site, from the icon beside the address
-        or, for the installed app, in your device&apos;s settings. Allow notifications there, then
-        come back.
-      </p>
-    );
-  if (here === "on-home-screen")
-    return (
-      <div className="small grid gap-1">
-        <p>On an iPhone or iPad, they come once {name} is on your home screen:</p>
-        <ol className="news">
-          <li>Press Share in Safari, then Add to Home Screen.</li>
-          <li>Open {name} from its new icon, and sign in.</li>
-          <li>Come back to this page there, and turn them on.</li>
-        </ol>
-      </div>
-    );
-  if (here === "none") return <p className="small">This browser can&apos;t show notifications.</p>;
-  return null;
-}
-
-/** What the browser allows here, looked at again when you come back from changing it. */
-function useHere() {
-  const [here, setHere] = useState(pushHere);
-  useEffect(() => {
-    const look = () => {
-      setHere(pushHere());
-    };
-    window.addEventListener("focus", look);
-    document.addEventListener("visibilitychange", look);
-    return () => {
-      window.removeEventListener("focus", look);
-      document.removeEventListener("visibilitychange", look);
-    };
-  }, []);
-  return [here, setHere] as const;
-}
+import { Blocked } from "@/routes/settings/this-device";
+import { NOT_TURNED_ON, useHere } from "@/routes/settings/use-here";
 
 function useDeviceWrites(say: (text: string) => void) {
   const queryClient = useQueryClient();
@@ -68,7 +25,7 @@ function useDeviceWrites(say: (text: string) => void) {
     } catch (error) {
       say(failed(error));
     }
-    await queryClient.invalidateQueries({ queryKey: pushDevicesQuery.queryKey });
+    await queryClient.invalidateQueries({ queryKey: PUSH_KEY });
   };
   const plain = (error: unknown) => refusalText(error, {});
   const path = (device_id: string) => ({ params: { path: { device_id } } });
@@ -138,20 +95,10 @@ function ThisDevice({
   push: DevicePush;
   writes: Writes;
 }) {
-  const [here, setHere] = useHere();
-  const asking = useRef(false);
+  const { here, ask } = useHere();
   const name = thisOne(device);
   const on = push.on && here === "allowed";
   const able = here === "ask" || here === "allowed";
-  const turnOn = () => {
-    if (asking.current) return;
-    asking.current = true;
-    void writes
-      .done(allowHere().then(setHere), () => FAILED)
-      .finally(() => {
-        asking.current = false;
-      });
-  };
   return (
     <>
       <Line
@@ -163,7 +110,7 @@ function ThisDevice({
               label={`Notifications on ${name.toLowerCase()}`}
               on={on}
               onChange={(next) => {
-                if (next) turnOn();
+                if (next) void writes.done(ask(), () => NOT_TURNED_ON);
                 else void writes.turnOff(device);
               }}
             />

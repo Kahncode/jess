@@ -3,11 +3,13 @@
 
 import { ApiError } from "@/api/client";
 import type { Formatter } from "@/lib/format";
-import type { Automation, Run } from "./data";
+import { type Automation, isRitual, type Run } from "./data";
 
 /** Its name inside a sentence: "Pause the invoice check", "Pause when the parcel ships". */
 export function inSentence(automation: Automation): string {
   const { name } = automation;
+  // A ritual's name is as you wrote it
+  if (isRitual(automation)) return name;
   const lower = Boolean(automation.routine) || name.startsWith("When ");
   return lower ? `${name.slice(0, 1).toLowerCase()}${name.slice(1)}` : name;
 }
@@ -49,6 +51,8 @@ export function whatItDoes(format: Formatter, automation: Automation, now = new 
   const next = automation.next_at ?? null;
   switch (automation.kind) {
     case "routine":
+      if (isRitual(automation))
+        return "I go through its parts, one after the other, and tell you when there is something to see.";
       return "Runs by itself at its times. When a run has something for you, it is in your Inbox.";
     case "condition":
       return `Tells you ${inSentence(automation)}.${cannotRead(automation)}`;
@@ -133,6 +137,7 @@ const REFUSED: Record<string, string> = {
   in_the_past: "A pause lasts until a day after today.",
   not_paused: "It isn't paused any more.",
   routine_off: "It isn't on yet: try it first.",
+  nothing_in_it: "Every part of it is off, so there is nothing to run. Turn one on first.",
   condition_fired: "It has happened already, so there's nothing left to pause.",
 };
 

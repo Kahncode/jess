@@ -6,7 +6,7 @@ Rituals (features §10, tech §3.13, D156): routines made of parts, all of it yo
   `following`: its next wake, moved as they change.
 - `routine`: a ritual as the time engine runs it, and the script of its run. `word_run`: the first lines, by a model.
   `part_run`: a part of your own, by an agent; in a ritual you answer it is a chat (`jess.chat.rituals`). `told`: what
-  either is told of it.
+  either is told of it. `trying`: one tried before it is saved, which only reads.
 - `keeping`: what comes out of a part, on a page of the brain. `read`: what a run showed.
 """
 
@@ -23,6 +23,7 @@ from jess.commands.rituals import (
     schedule,
     spec,
     told,
+    trying,
     word_run,
 )
 
@@ -39,5 +40,6 @@ __all__ = [
     "schedule",
     "spec",
     "told",
+    "trying",
     "word_run",
 ]

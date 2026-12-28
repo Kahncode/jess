@@ -109,6 +109,8 @@ class Routine:
     # One of your check-ins, by its title: what can wait does until then, and it may notify you when it has something to
     # tell (tech §3.12)
     check_in: str | None = None
+    # It has nothing to do as it is, as a ritual with every part off: it has no next time, and isn't run now
+    empty: bool = False
 
 
 ROUTINES: dict[str, Routine] = {}

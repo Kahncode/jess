@@ -88,7 +88,7 @@ async def _views(session: AsyncSession, runs: list[RitualRun]) -> list[RitualRun
 
 
 def _shown(part: RitualRunPart, run: Run | None, page: str | None) -> ShownPart:
-    state = PART_STATES[part.state] if part.state != "yours" else "chat" if run is None else _of_run(run)
+    state = PART_STATES[part.state] if part.state != "yours" else "chat" if run is None else of_run(run)
     said = run.output if run is not None and state in {"shown", "failed"} else None
     return ShownPart(
         id=part.id,
@@ -106,7 +106,7 @@ PART_STATES: dict[str, PartState] = {"shown": "shown", "nothing": "nothing", "fa
 _RESULTS: dict[str, PartState] = {"silent": "nothing", "needs_you": "waiting", "failed": "failed"}
 
 
-def _of_run(run: Run) -> PartState:
+def of_run(run: Run) -> PartState:
     if run.status == "running":
         return "working"
     if run.status == "stopped":

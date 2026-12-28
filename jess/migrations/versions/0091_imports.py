@@ -1,8 +1,8 @@
 """
 Imports: what you brought from elsewhere, each thing in it, and what became of it
 
-Revision ID: 0090
-Revises: 0089
+Revision ID: 0091
+Revises: 0090
 Create Date: 2026-12-28
 """
 
@@ -14,8 +14,8 @@ from sqlalchemy.dialects import postgresql
 
 from jess.migrations.user_data import created_at_column, protect_user_rows, run_sql_script, user_fk, user_id_column
 
-revision: str = "0090"
-down_revision: str | None = "0089"
+revision: str = "0091"
+down_revision: str | None = "0090"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

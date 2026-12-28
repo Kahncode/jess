@@ -2,7 +2,7 @@
 After a healthy update, delete what is no longer needed.
 
 The current and previous images and host tools and the last 3 snapshots stay; the rest goes, failed releases included.
-Only images of Jess's two repositories, its own and the brain's, are ever listed, so no other image is touched.
+Only images of Jess's three repositories, its own, the brain's and the sandbox's, are ever listed, so no other image is touched.
 """
 
 from collections.abc import Callable, Sequence
@@ -55,9 +55,9 @@ def _removals(context: Context, failed: list[str]) -> list[tuple[str, Callable[[
         images = []
         failed.append(f"the list of images ({error})")
     try:
-        images += instance.unused_brain_images(releases)
+        images += instance.unused_part_images(releases)
     except UpdateError as error:
-        failed.append(f"the list of the brain's images ({error})")
+        failed.append(f"the list of the brain's and the sandbox's images ({error})")
     return [
         *((f"image {ref}", partial(instance.remove_image, ref)) for ref in images),
         *(

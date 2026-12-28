@@ -140,6 +140,14 @@ class Host(Protocol):
         """Whether each mailbox's sign-in could send mail, from the app in this container. Nothing is sent."""
         ...
 
+    def sandbox_settings(self, container: str) -> dict[str, str | None]:
+        """Each setting the sandbox needs, tried in its container, with what is wrong with it."""
+        ...
+
+    def sandbox_rules(self, container: str) -> dict[str, bool]:
+        """Whether each rule that keeps a run apart holds, tried by runs the app in this container starts."""
+        ...
+
     def confined(self, container: str) -> Confined:
         """What the process that reads files could do, tried from the app in this container."""
         ...

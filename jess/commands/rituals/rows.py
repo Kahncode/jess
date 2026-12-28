@@ -169,7 +169,7 @@ async def _part_values(session: AsyncSession, spec: RitualPartSpec, was: RitualP
     if was is not None and was.page_gone and isinstance(was.part, OwnPart) and was.part.kept_on == spec.part.kept_on:
         return values  # as it was: the page may come back
     kept = spec.part.kept_on
-    page_id = None if kept is None else await _page_id(session, kept)
+    page_id = None if kept is None else await page_id_of(session, kept)
     return values | {"page_id": page_id, "new_page": kept.new if kept else None}
 
 
@@ -181,7 +181,8 @@ def _settings(part: BuiltInPart) -> dict[str, Any]:
         raise PartSettingsError(kind.label) from error
 
 
-async def _page_id(session: AsyncSession, kept: KeptOn) -> UUID:
+async def page_id_of(session: AsyncSession, kept: KeptOn) -> UUID:
+    """Refused when it isn't there, or can't be kept on."""
     if kept.page == CORE_FACTS:
         # Read in every conversation, whoever's words it holds
         raise BadPathError(kept.page)

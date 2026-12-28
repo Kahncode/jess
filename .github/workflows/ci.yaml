@@ -211,7 +211,8 @@ jobs:
     # PostgreSQL to `jess` and the passwords out of every environment, restores its database to a moment seconds before a
     # change, and passes the security self-check. The brain container finds a page as it is added, changed and deleted,
     # reaches Jess alone, and makes its index again. On the sandbox's network, only the proxy answers, and it lets a run
-    # reach its own hosts alone
+    # reach its own hosts alone. The sandbox runs under its AppArmor profile, keeps runs apart and to their limits (for
+    # memory, on what their processes map), ends one on Stop, and refuses to start with any setting weakened
     runs-on: ubuntu-latest
     env:
       JESS_ROOT: ${{ github.workspace }}/.tmp/jess
@@ -243,6 +244,14 @@ jobs:
           load: true
           cache-from: type=gha,scope=brain
           cache-to: type=gha,scope=brain,mode=max,ignore-error=true
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: jess_sandbox/Dockerfile
+          tags: jess-sandbox:local
+          load: true
+          cache-from: type=gha,scope=sandbox
+          cache-to: type=gha,scope=sandbox,mode=max,ignore-error=true
       - name: The image holds no fake Google, nor any other file of the tests
         run: |
           found=$(docker run --rm --network none --entrypoint find jess:ci /app -not -path '/app/.venv/*' \
@@ -527,6 +536,24 @@ jobs:
           open_ones = [target for target in sys.argv[1:] if reached(target)]
           assert not open_ones, f"reachable from the brain container: {open_ones}"
           EOF
+      - name: The sandbox runs under its own AppArmor profile, and a run gets out of nothing
+        run: |
+          sandbox=$($COMPOSE ps --quiet sandbox)
+          # The runner has AppArmor: without it, the rest would prove less
+          [ "$(cat /sys/module/apparmor/parameters/enabled)" = Y ]
+          for process in 1 self; do
+            label=$(docker exec "$sandbox" cat "/proc/$process/attr/apparmor/current" | tr -d '\0')
+            [ "$label" = "jess-sandbox (enforce)" ] || { echo "process $process: $label" >&2; exit 1; }
+          done
+          $COMPOSE exec -T api python -m jess sandbox-probe
+      - name: Stop ends a run and all it started within seconds
+        run: |
+          read -ra compose <<<"$COMPOSE"
+          uv run python -m tests.sandbox.stopped "${compose[@]}"
+      - name: The sandbox with a weaker setting refuses to start, and names it
+        run: |
+          read -ra compose <<<"$COMPOSE"
+          uv run python -m tests.sandbox.weakened "${compose[@]}"
       - name: The security self-check passes
         run: uv run jess doctor --security --root "$JESS_ROOT"
       - name: The security self-check fails with the brain container on another network
@@ -538,6 +565,20 @@ jobs:
           fi
           jq -e '.results[] | select(.id == "brain" and .status == "failure")' "$RUNNER_TEMP/doctor.json"
           docker network disconnect jess_app "$brain"
+      - name: The security self-check fails without the sandbox's AppArmor profile
+        run: |
+          set -o pipefail
+          # As root, which alone reads which profiles are loaded
+          doctor() { sudo "$PWD/.venv/bin/jess" doctor --security --root "$JESS_ROOT" --json | tee "$RUNNER_TEMP/doctor.json" > /dev/null; }
+          doctor
+          sudo apparmor_parser --remove /etc/apparmor.d/jess-sandbox
+          if doctor; then echo "The self-check passed without the profile" >&2; exit 1; fi
+          jq -e '.results[] | select(.id == "sandbox" and .status == "failure" and (.message | contains("AppArmor")))' "$RUNNER_TEMP/doctor.json"
+          # Loaded again, it doesn't confine what already runs: the container's own process says so
+          sudo apparmor_parser --replace /etc/apparmor.d/jess-sandbox
+          if doctor; then echo "The self-check passed with an unconfined sandbox" >&2; exit 1; fi
+          $COMPOSE up --detach --wait --force-recreate --no-deps sandbox
+          doctor
       - name: The security self-check fails on a Google token or a model's key where the app can read it
         run: |
           # Invented, and written in two parts, so that no secret scan takes them for real ones
@@ -619,6 +660,14 @@ jobs:
           load: true
           cache-from: type=gha,scope=brain
           cache-to: type=gha,scope=brain,mode=max,ignore-error=true
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: jess_sandbox/Dockerfile
+          tags: jess-sandbox:local
+          load: true
+          cache-from: type=gha,scope=sandbox
+          cache-to: type=gha,scope=sandbox,mode=max,ignore-error=true
       - name: Publish the image to an unrelated container, a registry, as a release would be
         run: |
           # Compose waits on the registry's healthcheck, so the push runs once it answers
@@ -694,6 +743,7 @@ jobs:
             "$JESS_ROOT/config/secrets/updater_token $jess 400"
             "$JESS_ROOT/config/secrets/secrets_token $jess 400"
             "$JESS_ROOT/config/secrets/brain_token $jess 400"
+            "$JESS_ROOT/config/secrets/sandbox_token 0:0 444"
             "$JESS_ROOT/config/secrets/egress_token $jess 400"
             "$JESS_ROOT/config/egress-keys $jess 700"
             "$JESS_ROOT/config/egress-keys/ca.key $jess 400"
@@ -712,7 +762,7 @@ jobs:
           )
           diff <(printf '%s\n' "${expected[@]}") \
             <(sudo stat -c '%n %u:%g %a' "$JESS_ROOT" "$JESS_ROOT"/{backups,backups/db,backups/vault,backups/data,backups/sources,config,config/secrets} \
-            "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token,secrets_token,brain_token,egress_token} \
+            "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token,secrets_token,brain_token,sandbox_token,egress_token} \
             "$JESS_ROOT"/config/{egress-keys,egress-keys/ca.key,run-tokens,run-tokens/signing.key,sandbox-ca} \
             "$JESS_ROOT"/config/{vault-key,vault-key/master.key} "$JESS_ROOT"/{data,db,imports,index,sources,vault,workspaces})
           # The user who ran sudo joined the group
@@ -799,7 +849,7 @@ jobs:
         run: |
           snapshot() {
             # Root's folders: the runner can't list them, so the files are named
-            sudo sha256sum "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token,secrets_token,brain_token,egress_token} \
+            sudo sha256sum "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token,secrets_token,brain_token,sandbox_token,egress_token} \
               "$JESS_ROOT"/config/{.env,compose.yaml,vault-key/master.key}
             docker ps --all --no-trunc --format '{{.ID}} {{.Names}} {{.CreatedAt}} {{.State}}' | sort
           }
@@ -923,6 +973,14 @@ jobs:
           load: true
           cache-from: type=gha,scope=brain
           cache-to: type=gha,scope=brain,mode=max,ignore-error=true
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: jess_sandbox/Dockerfile
+          tags: jess-sandbox:local
+          load: true
+          cache-from: type=gha,scope=sandbox
+          cache-to: type=gha,scope=sandbox,mode=max,ignore-error=true
       - name: A local registry, an unrelated container, and the fakes of Tailscale and cosign
         run: |
           docker compose --project-name unrelated -f - up --detach --wait --wait-timeout 60 <<'EOF'
@@ -964,7 +1022,7 @@ jobs:
         run: |
           secrets() {
             # Root's folder: the runner can't list it, so the files are named
-            sudo sha256sum "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token,secrets_token,brain_token,egress_token} \
+            sudo sha256sum "$JESS_ROOT"/config/secrets/{db_app_password,db_owner_password,updater_token,secrets_token,brain_token,sandbox_token,egress_token} \
               "$JESS_ROOT/config/vault-key/master.key"
           }
           secrets > "$RUNNER_TEMP/secrets"
@@ -1026,7 +1084,7 @@ jobs:
           sudo journalctl -t jess-update --no-pager | tee "$RUNNER_TEMP/journal.log" > /dev/null
           grep -qF "Rolled back to 0.2.0" "$RUNNER_TEMP/journal.log"
           grep -qF "Updated from 0.2.0 to 0.5.0" "$RUNNER_TEMP/journal.log"
-          for name in db_owner_password db_app_password updater_token secrets_token brain_token egress_token ci_first; do
+          for name in db_owner_password db_app_password updater_token secrets_token brain_token sandbox_token egress_token ci_first; do
             secret=$(sudo cat "$JESS_ROOT/config/secrets/$name")
             for file in "$RUNNER_TEMP/status.log" "$RUNNER_TEMP/journal.log" "$JESS_ROOT/status.json" "$JESS_ROOT/updates/state.json"; do
               if sudo grep -qF -- "$secret" "$file"; then echo "$name is in $file" >&2; exit 1; fi

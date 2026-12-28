@@ -1,5 +1,6 @@
 """Rituals (features §10, tech §3.13): routines made of your parts, what a run of one shows, and when it is next."""
 
+import json
 from collections.abc import AsyncIterator
 from datetime import timedelta
 from pathlib import Path
@@ -125,6 +126,52 @@ async def test_undo_brings_back_a_part_with_its_words_and_its_place(desk: Ritual
 async def test_a_part_that_couldnt_run_is_refused(desk: RitualDesk, parts: list[dict[str, Any]], error: str) -> None:
     answer = await desk.chats.api.post("/api/rituals", json=ritual(*parts), headers=write_headers())
     assert answer.json()["error"] == error
+    assert await desk.chats.read("/rituals") == []
+
+
+@pytest.mark.parametrize("moved", [False, True])
+async def test_a_ritual_with_every_part_off_doesnt_run(desk: RitualDesk, moved: bool) -> None:  # noqa: FBT001
+    made = await desk.add(built_in(EMPTY))
+    run_now = f"/automations/routines/{made['routine']}/run-now"
+    await desk.run(made)
+    due = await desk.wake(made)
+    assert due is not None
+    if moved:
+        due += timedelta(hours=1)
+        await desk.chats.write("POST", f"/automations/routines/{made['routine']}/move-next", {"to": due.isoformat()})
+        assert await desk.wake(made) == due
+
+    off = [{**each, "is_on": False} for each in [{key: made["parts"][0][key] for key in ("id", "part")}]]
+    changed = await desk.change(made, parts=off)
+    assert await desk.wake(made) is None
+    assert (await desk.chats.write("POST", run_now, status=409))["error"] == "nothing_in_it"
+
+    # Undo turns the part on again, and the ritual is next when it was
+    await desk.undo(changed)
+    assert await desk.wake(made) == due
+
+
+async def test_a_try_of_a_part_shows_what_it_gives_and_changes_nothing(desk: RitualDesk) -> None:
+    async def changes() -> list[dict[str, Any]]:
+        return await desk.rows("SELECT id FROM change_sets")
+
+    before = await changes()
+    words = "Ask me how the week felt.\nOne question at a time."
+    # What it tries to change is refused: it has no such tool
+    desk.chats.outside.answers = [
+        calls("items_create", title="Rest more"),
+        calls("final_result", text="How did the week feel?"),
+    ]
+    part = {"type": "own", "name": "Check-in", "words": words, "kept_on": None}
+    tried = await desk.chats.write("POST", "/rituals/parts/try", part)
+    assert tried["state"] == "working"
+    await desk.work()
+
+    now = await desk.chats.read(f"/rituals/parts/tries/{tried['run_id']}")
+    assert (now["state"], now["text"]) == ("shown", "How did the week feel?")
+    assert json.dumps(words)[1:-1] in desk.chats.outside.calls[0].content.decode()
+    assert await changes() == before
+    assert await desk.rows("SELECT id FROM items") == []
     assert await desk.chats.read("/rituals") == []
 
 
