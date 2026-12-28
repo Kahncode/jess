@@ -57,8 +57,9 @@ async def test_a_change_just_made_is_in_the_files_saved(archiving: AsyncSession)
     saved_to = await saving.save_changes(archiving)
 
     assert saved_to >= holding
-    # With nothing new, the file in use stays open: waiting for it would never end
-    assert await saving.save_changes(archiving) == saved_to
+    # With nothing new, the file in use stays open: waiting for it would never end.
+    # Later, not equal, if PostgreSQL wrote something of its own in between, as it does when idle
+    assert await saving.save_changes(archiving) >= saved_to
 
 
 async def test_the_changes_said_to_be_saved_go_with_the_copy_however_new(server: Server) -> None:  # noqa: F811
