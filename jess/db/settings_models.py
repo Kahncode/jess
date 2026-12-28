@@ -1,4 +1,4 @@
-"""Your settings (tech §2.6), and your keyboard shortcuts."""
+"""Your settings and shortcuts (tech §2.6), written by `jess.commands.settings`."""
 
 from uuid import UUID
 
@@ -22,6 +22,8 @@ class UserSettings(Base):
         CheckConstraint("update_mode IN ('auto', 'ask')", name="update_mode"),
         CheckConstraint("backup_limit_gb > 0", name="backup_limit_gb"),
         CheckConstraint("planning_weeks BETWEEN 1 AND 4", name="planning_weeks"),
+        CheckConstraint("slow_burn_a_week BETWEEN 1 AND 7", name="slow_burn_a_week"),
+        CheckConstraint("slow_burn_under_way BETWEEN 1 AND 7", name="slow_burn_under_way"),
         CheckConstraint("notify_limit BETWEEN 1 AND 100", name="notify_limit"),
     )
 
@@ -40,6 +42,9 @@ class UserSettings(Base):
     backup_limit_gb: Mapped[int] = mapped_column(Integer, server_default=text("5"))
     # How many weeks a replan places blocks in, this one included
     planning_weeks: Mapped[int] = mapped_column(Integer, server_default=text("1"))
+    # Of what you never get to: how many are brought up a week, and under way at once at most
+    slow_burn_a_week: Mapped[int] = mapped_column(Integer, server_default=text("1"))
+    slow_burn_under_way: Mapped[int] = mapped_column(Integer, server_default=text("2"))
     # Which of the five kinds may notify you (tech §3.12), and how many a day; None: no limit
     notify_decisions: Mapped[bool] = mapped_column(Boolean, server_default=true())
     notify_failures: Mapped[bool] = mapped_column(Boolean, server_default=true())

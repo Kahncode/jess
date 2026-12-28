@@ -8,6 +8,7 @@ import { Warning } from "@/components/surfaces";
 import { useFormat } from "@/shell/format";
 import type { Detail, Item } from "../data";
 import { OPEN } from "../search";
+import { NextStepLine } from "../next-step";
 import type { Finish } from "../use-finish";
 import { dueDay, progressLine, statusWord } from "../words";
 import { useItemWrites } from "../writes";
@@ -27,6 +28,7 @@ export function ProgressPart({ item }: { item: Detail }) {
         )}
         <span className="num">{line.text}</span>
       </div>
+      <NextStepLine item={item} />
       {line.note && <p className="small muted">{line.note}</p>}
     </section>
   );

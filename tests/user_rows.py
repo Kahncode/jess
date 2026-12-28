@@ -84,6 +84,7 @@ FILLING = [
     "routines.turn_on",
     "series.advance",
     "settings.change",
+    "slow_burn.leave_alone",
     "travel.change_rules",
     "travel.follow_google",
     "trust.set_rule",

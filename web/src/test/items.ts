@@ -10,6 +10,7 @@ type Item = Schemas["ItemSummary"];
 interface Stored extends Item {
   body: string;
   body_revision_id: string | null;
+  left_alone: boolean;
   place?: Schemas["PlaceView"] | null;
 }
 
@@ -45,10 +46,12 @@ export function item(id: string, more: Partial<Stored> = {}): Stored {
     created_at: "2026-12-01T00:00:00Z",
     labels: [],
     progress: null,
+    next_step: null,
     wait: null,
     occurrence: null,
     body: "",
     body_revision_id: null,
+    left_alone: false,
     ...more,
   };
 }
@@ -146,6 +149,7 @@ export class FakeItems {
       const words = typed ?? address;
       stored.place = { id: "p-new", source, name, address: words, untrusted: source === "contact" };
     }
+    if (action === "bring-up-again") stored.left_alone = false;
     if (method === "PATCH" && action === "") Object.assign(stored, answer.body);
     if (method === "PATCH" && "place_id" in answer.body) stored.place = null;
     return this.written(stored);

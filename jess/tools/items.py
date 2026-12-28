@@ -12,12 +12,12 @@ from jess.commands.calendars.days import zone_or_utc
 from jess.commands.captures.matching import maybe_same, open_items
 from jess.commands.items.body import SaveBody
 from jess.commands.items.change import ChangeItem
-from jess.commands.items.common import ItemView, Owner, Preset, Status
+from jess.commands.items.common import ItemRef, ItemView, Owner, Preset, Status
 from jess.commands.items.create import CreateItem, NewItem
 from jess.commands.items.labels import LabelName
 from jess.commands.items.lifecycle import BringBack, Complete, Drop
 from jess.commands.items.lists import ItemFilter, ItemSummary, Sort, list_items
-from jess.commands.items.read import ItemDetail, ItemRef, read_item
+from jess.commands.items.read import ItemDetail, read_item
 from jess.commands.items.waiting import SetAside, SetWaiting
 from jess.commands.learning.areas import NoteArea
 from jess.commands.learning.lengths import nearest_project, usual_lengths

@@ -23,6 +23,9 @@ from jess.db.user import require_user
 
 SpaceName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
 _UNIQUE_NAME = "uq_spaces_user_id_lower_name"
+# The one the onboarding offers for your own life. Nothing else says whether a space is work, so any other name counts as
+# work: what you never get to is looked for there only once you turn it on (features §11)
+_PERSONAL = "personal"
 
 
 class SpaceView(BaseModel):
@@ -115,7 +118,8 @@ class CreateSpace(Command[SpaceView]):
     name: SpaceName
 
     async def apply(self, session: AsyncSession) -> Done[SpaceView]:
-        statement = insert(Space).values(id=uuid.uuid7(), user_id=await require_user(session), name=self.name)
+        values = {"name": self.name, "slow_burn": self.name.casefold() == _PERSONAL}
+        statement = insert(Space).values(id=uuid.uuid7(), user_id=await require_user(session), **values)
         try:
             space = (await session.execute(statement.returning(Space))).scalar_one()
         except IntegrityError as error:
