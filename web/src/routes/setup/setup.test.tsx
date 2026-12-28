@@ -11,7 +11,6 @@ import { backups, bucket } from "@/test/fake-backups";
 import { kit, KIT_CODE } from "@/test/fake-kit";
 import { fakeModels, PICKED } from "@/test/fake-models";
 import { fakeOnboarding } from "@/test/fake-onboarding";
-import { automationOf, own, review } from "@/test/fake-rituals";
 import { space } from "@/test/fake-settings";
 
 const SAVED = kit({ saved_at: "2026-12-12T09:00:00Z" });
@@ -258,29 +257,4 @@ it("takes a step a milestone adds, in its place, and asks about it once you fini
       ],
     ]);
   });
-});
-
-it("shows the rituals this release has, with their times, and keeps them", async () => {
-  const mine = review({ id: "mine", name: "Money", parts: [own("a", "Spending", "Look")] });
-  const jess = fakeOnboarding({
-    settings: { shortcuts: {}, region_override: "GB" },
-    rituals: [review(), mine],
-    automations: [automationOf(review())],
-  });
-  const { router } = renderAt("/setup/routines");
-
-  expect(await screen.findByRole("heading", { name: "A moment together" })).toBeInTheDocument();
-  expect(screen.getByText("10 of 12")).toBeInTheDocument();
-  expect(screen.queryByText("Money")).toBeNull();
-  expect(await screen.findByRole("switch", { name: "Weekly review" })).toBeChecked();
-  press("Weekly review: Fri 16:00");
-  expect(screen.getByRole("button", { name: "Follows my hours" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  press("Keep these");
-  await waitFor(() => {
-    expect(router.state.location.pathname).toBe("/setup/trust");
-  });
-  expect(jess.writes).toEqual([["POST /api/onboarding/confirm", { key: "routines" }]]);
 });

@@ -1,5 +1,6 @@
 // Onboarding, the moments you have together (setup-onboarding-2.js): each ritual Jess ships, with its time and a switch.
-// The API says which there are. The time opens what sets it; the button says that these fit, changed or not.
+// The API says which there are. The time opens what sets it; the button says that these fit, changed or not. Under them,
+// the notifications of this device.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -17,6 +18,7 @@ import { useRitualWrites } from "@/routes/rituals/writes";
 import { refusalText } from "@/routes/settings/data";
 import { Say, StepEnd } from "@/routes/setup/frame";
 import { onboardingQuery } from "@/routes/setup/progress";
+import { ReachYou } from "@/routes/setup/reach-you";
 import { useStep, useStepSubmit } from "@/routes/setup/step";
 import { useFormat } from "@/shell/format";
 import { useWrite } from "@/shell/undo-context";
@@ -125,6 +127,7 @@ export function RoutinesStep() {
       <p className="small muted">
         The times follow your hours. Later you can change what is in each, and add your own.
       </p>
+      <ReachYou moments={rituals.length} />
       <form className="contents" onSubmit={submit}>
         {refused && <Warning>{refused}</Warning>}
         <StepEnd go="Keep these" action="confirm" busy={busy} />

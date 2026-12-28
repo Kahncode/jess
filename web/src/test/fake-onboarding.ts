@@ -33,6 +33,8 @@ export interface Jess {
   /** The rituals this release has, and how each is seen in Automations. */
   rituals: Schemas["RitualListed"][];
   automations: Schemas["AutomationView"][];
+  /** Whether this device gets notifications. */
+  notified: boolean;
   writes: [string, unknown][];
 }
 
@@ -186,6 +188,7 @@ export function fakeOnboarding(
     models: fakeModels(),
     rituals: [],
     automations: [],
+    notified: false,
     writes: [],
     ...held,
   };
@@ -221,6 +224,12 @@ export function fakeOnboarding(
     "GET /api/decisions": () => Response.json({ today: [], this_week: [], no_rush: [] }),
     "GET /api/rituals": () => Response.json(jess.rituals),
     "GET /api/automations": () => Response.json(jess.automations),
+    "GET /api/push": () => Response.json({ key: "BA".padEnd(87, "A"), on: jess.notified }),
+    "PUT /api/push/device": () => {
+      jess.writes.push(["PUT /api/push/device", null]);
+      jess.notified = true;
+      return written();
+    },
     ...writesOf(jess),
     ...kitAnswers(jess, (code) => jess.writes.push(["POST /api/recovery-kit/check", code])),
   });
