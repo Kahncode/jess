@@ -89,5 +89,6 @@ A script can't use Jess's tools, a host or a key. Offering to keep how something
 - `tests/test_library_by_hand.py`: changes by hand, with the stand-in: used, kept out of use, checked again, and never written over unseen.
 - `tests/test_library_checks.py`: the real checks, on the seed and on a library that fails each of them.
 - `tests/test_library_packages.py`: an invented index. What is refused, and what the installing run holds and reaches, [with the real proxy](egress.md#tests) too.
+- `tests/test_library_needs.py`: what a module may declare as a package, and the locks that are refused.
 - `tests/test_library_drafts.py`: drafts used, merged, refused and undone.
 - CI's `stack` job runs the checks on the seed in the real container.
