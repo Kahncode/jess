@@ -74,6 +74,7 @@ BOOKKEEPING_TABLES = frozenset(
         "speech_models",
         "embedding_models",
         "voice_models",
+        "tidied_pages",
         "captures",
         # A file you deleted can't come back, and its text comes from the file (`jess.db.source_models`)
         "sources",

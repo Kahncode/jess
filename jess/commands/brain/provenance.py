@@ -2,6 +2,7 @@
 
 import hashlib
 import uuid
+from collections.abc import Collection, Mapping
 from uuid import UUID
 
 from sqlalchemy import delete, update
@@ -39,3 +40,19 @@ async def move_sources(session: AsyncSession, path: str, to: str) -> None:
     """The facts of a page that is renamed, in the place of those of a page that had the name before it."""
     await session.execute(delete(FactSource).where(FactSource.path == to))
     await session.execute(update(FactSource).where(FactSource.path == path).values(path=to))
+
+
+async def join_sources(session: AsyncSession, path: str, into: str, facts: Collection[str]) -> None:
+    """These facts of a page that becomes part of another, by the hash of each: their source is now the one it had there."""
+    row = FactSource
+    await session.execute(delete(row).where(row.path == into, row.digest.in_(facts)))
+    await session.execute(update(row).where(row.path == path, row.digest.in_(facts)).values(path=into))
+    await session.execute(delete(row).where(row.path == path))
+
+
+async def reword_sources(session: AsyncSession, path: str, now: Mapping[str, str]) -> None:
+    """The facts whose words changed with a link alone: by the hash of each, the one it has now."""
+    for was, digest in now.items():
+        await session.execute(delete(FactSource).where(FactSource.path == path, FactSource.digest == digest))
+        changed = update(FactSource).where(FactSource.path == path, FactSource.digest == was)
+        await session.execute(changed.values(digest=digest))

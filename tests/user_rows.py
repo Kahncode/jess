@@ -16,6 +16,7 @@ from jess.commands.backups.going_back import ReportedGoBack, record_going_back
 from jess.commands.backups.restore_test import ReportedRestoreTest, record_restore_test
 from jess.commands.brain.in_runs import RunAtWork
 from jess.commands.brain.provenance import note_source
+from jess.commands.brain.recorded import brain_files, in_files
 from jess.commands.calendars import journal
 from jess.commands.calendars.reading import EventsRead, period_to_copy
 from jess.commands.calendars.saving import save_events
@@ -36,6 +37,7 @@ from jess.commands.runs.leases import NewRun, RunKind, open_run
 from jess.commands.scheduling.spans import Span
 from jess.commands.secrets.recording import record_secret_events
 from jess.commands.spaces import CreateSpace
+from jess.commands.tidying.looking import note_looked_at
 from jess.commands.updates.results import ReportedResult, record_result
 from jess.db.connection_models import CalendarRow
 from jess.db.model_models import EmbeddingModel, SpeechModel, VoiceModel
@@ -58,6 +60,7 @@ FILLING = [
     "agreement.save_soul",
     "backups.delete_old",
     "blocks.follow_google",
+    "brain.ask_which",
     "notifications.less",
     "calendars.keep_jess_calendar",
     "captures.skip",
@@ -208,3 +211,5 @@ async def fill_run_tables(session: AsyncSession, item_id: UUID) -> None:
         await note_source(
             session, "people/Marta.md", "Prefers email", (RunAtWork(run_id, tainted=False, chat_id=None), None)
         )
+    pages = await in_files(brain_files(session).pages)
+    await note_looked_at(session, pages, pages)

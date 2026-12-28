@@ -16,6 +16,7 @@ from jess.api.guard import USER_STATE, unlogged
 from jess.api.written import Written
 from jess.commands import Actor, execute
 from jess.commands.brain.answer import MOST_PAGES, AnswerView, answer_from
+from jess.commands.brain.choosing import ChooseFact
 from jess.commands.brain.facts import ConfirmFact, CorrectFact, FactText, ForgetFact, RememberFact
 from jess.commands.brain.known import Confidence
 from jess.commands.brain.pages import CreatePage, DeletePage, LinkPages, PagePath, RenamePage, SavePage, page_view
@@ -27,7 +28,7 @@ from jess.jobs import Work
 
 router = APIRouter(prefix="/brain", tags=["brain"])
 _NOT_FOUND: dict[int | str, dict[str, Any]] = {
-    HTTPStatus.NOT_FOUND: {"description": "`page_not_found` or `fact_not_found`"},
+    HTTPStatus.NOT_FOUND: {"description": "`page_not_found`, `fact_not_found` or `conflict_not_found`"},
     HTTPStatus.UNPROCESSABLE_CONTENT: {
         "description": "`page_path`: not a page's path; `too_long`: over the core facts' cap, with `length` and `cap`"
     },
@@ -159,4 +160,11 @@ async def forget_fact(session: Session, body: ForgetFact) -> Written[PageView]:
 @router.post("/page/facts/confirm", responses=_NOT_FOUND)
 @unlogged
 async def confirm_fact(session: Session, body: ConfirmFact) -> Written[PageView]:
+    return Written.of(await execute(session, body, actor=Actor.YOU))
+
+
+@router.post("/page/facts/choose", responses=_NOT_FOUND)
+@unlogged
+async def choose_fact(session: Session, body: ChooseFact) -> Written[PageView]:
+    """Which of two facts that contradict each other is right, or both. None: the question goes, and nothing changes."""
     return Written.of(await execute(session, body, actor=Actor.YOU))
