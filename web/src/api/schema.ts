@@ -561,6 +561,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brain/page/facts/choose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose Fact
+         * @description Which of two facts that contradict each other is right, or both. None: the question goes, and nothing changes.
+         */
+        post: operations["choose_fact_api_brain_page_facts_choose_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brain/page/facts/confirm": {
         parameters: {
             query?: never;
@@ -1965,6 +1985,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/{item_id}/repeat/dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Repeat Dates
+         * @description The next two dates the item would come on, on this schedule: fewer when it ends before. Nothing is written.
+         */
+        get: operations["read_repeat_dates_api_items__item_id__repeat_dates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items/{item_id}/set-aside": {
         parameters: {
             query?: never;
@@ -1976,6 +2016,26 @@ export interface paths {
         put?: never;
         /** Set Aside */
         post: operations["set_aside_api_items__item_id__set_aside_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{item_id}/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sources
+         * @description The passages of files and emails it came from, or was changed by, the oldest first: someone else's words.
+         */
+        get: operations["get_sources_api_items__item_id__sources_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4965,6 +5025,16 @@ export interface components {
             days: components["schemas"]["DaysPart"] | null;
             windows: components["schemas"]["WindowsPart"];
         };
+        /** Accepted */
+        Accepted: {
+            /**
+             * Skipped Ids
+             * @default []
+             */
+            skipped_ids: string[];
+            /** Thing Ids */
+            thing_ids?: string[] | null;
+        };
         /**
          * AccountKind
          * @description Whose account it is, which says what app it needs (D69). Stored: never rename one.
@@ -5290,7 +5360,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["ModelBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -5620,8 +5690,21 @@ export interface components {
             kind: "capture";
             /** Outside */
             outside: boolean;
+            /**
+             * Projects
+             * @default 0
+             */
+            projects: number;
+            read?: components["schemas"]["ThreadRead"] | null;
             /** Said */
             said: string[];
+            /** Source */
+            source?: string | null;
+            /**
+             * Thread
+             * @default false
+             */
+            thread: boolean;
         };
         /**
          * CaptureState
@@ -6063,6 +6146,21 @@ export interface components {
             template: "choose";
         };
         /**
+         * ChooseFact
+         * @description Your answer: the facts that are right, one or both, which you said from now on; the one left out goes.
+         *
+         *     None is right: the question is dismissed, and the page stays as it is.
+         */
+        ChooseFact: {
+            /**
+             * Conflict Id
+             * Format: uuid
+             */
+            conflict_id: string;
+            /** Right */
+            right: string[];
+        };
+        /**
          * ChooseHelp
          * @description Your spaces and labels as chosen: at least one space.
          */
@@ -6217,6 +6315,8 @@ export interface components {
         ConfirmAnswer: {
             /** Confirmed */
             confirmed: boolean;
+            /** Left Out */
+            left_out?: string[] | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -6251,6 +6351,19 @@ export interface components {
             title: string;
             /** Yes Label */
             yes_label: string;
+        };
+        /**
+         * ConflictView
+         * @description Two facts that contradict each other, until you say which is right.
+         */
+        ConflictView: {
+            /** Facts */
+            facts: components["schemas"]["FactView"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
         };
         /**
          * ConnectionActions
@@ -8762,6 +8875,44 @@ export interface components {
          * @enum {string}
          */
         ModeReason: "in_your_city" | "too_far" | "outside_your_city" | "usual_too_slow" | "usual_has_no_route";
+        /** ModelBeside */
+        ModelBeside: {
+            /** Better */
+            better: boolean;
+            /** Costs Less */
+            costs_less: boolean;
+            /** Ends On */
+            ends_on?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "model";
+            other: components["schemas"]["ModelSide"];
+            /** Slot */
+            slot: string;
+            yours: components["schemas"]["ModelSide"];
+        };
+        /**
+         * ModelSide
+         * @description A model, its price in dollars, and what it makes of last month's use. None: it isn't known, or not of its kind.
+         */
+        ModelSide: {
+            /** Last Month */
+            last_month?: number | null;
+            /** Model */
+            model: string;
+            /** Name */
+            name: string;
+            /** Per Hour */
+            per_hour?: number | null;
+            /** Read Per Million */
+            read_per_million?: number | null;
+            /** Score */
+            score?: number | null;
+            /** Written Per Million */
+            written_per_million?: number | null;
+        };
         /**
          * ModelView
          * @description A model to pick, with its price in dollars for a million tokens, read and written.
@@ -9476,6 +9627,8 @@ export interface components {
         PageView: {
             /** Cap */
             cap: number | null;
+            /** Conflicts */
+            conflicts: components["schemas"]["ConflictView"][];
             /** Facts */
             facts: components["schemas"]["FactView"][];
             /** History */
@@ -9584,7 +9737,7 @@ export interface components {
         };
         /**
          * PassageOf
-         * @description Where a thing was said, for one a source gone through led to.
+         * @description Where something was said, for what a source gone through led to.
          */
         PassageOf: {
             /** Excerpt */
@@ -9605,6 +9758,8 @@ export interface components {
              * Format: uuid
              */
             source_id: string;
+            /** Topic */
+            topic: string | null;
         };
         /** PassageView */
         PassageView: {
@@ -11358,6 +11513,8 @@ export interface components {
              */
             id: string;
             kind: components["schemas"]["SourceKind"];
+            /** Link */
+            link: string | null;
             /** Media Type */
             media_type: string;
             /** Name */
@@ -11734,6 +11891,49 @@ export interface components {
             /** Questions */
             questions: components["schemas"]["DecisionView"][];
             reading: components["schemas"]["Reading"];
+        };
+        /**
+         * ThreadBeside
+         * @description The thread, as far as Jess knows it: who is in it, and since when.
+         */
+        ThreadBeside: {
+            /** Emails */
+            emails: number;
+            /**
+             * First At
+             * Format: date-time
+             */
+            first_at: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "thread";
+            /**
+             * Last At
+             * Format: date-time
+             */
+            last_at: string;
+            /** People */
+            people: string[];
+        };
+        /**
+         * ThreadRead
+         * @description A thread as the run that went through it read it, the emails Jess keeps no row of included.
+         */
+        ThreadRead: {
+            /** Emails */
+            emails: number;
+            /**
+             * First At
+             * Format: date-time
+             */
+            first_at: string;
+            /**
+             * Last At
+             * Format: date-time
+             */
+            last_at: string;
         };
         /**
          * TimePasses
@@ -13979,7 +14179,7 @@ export interface operations {
                     "application/json": components["schemas"]["PageView"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14017,7 +14217,7 @@ export interface operations {
                     "application/json": components["schemas"]["Written_PageView_"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14061,7 +14261,7 @@ export interface operations {
                     "application/json": components["schemas"]["Written_NoneType_"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14099,7 +14299,45 @@ export interface operations {
                     "application/json": components["schemas"]["Written_PageView_"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `page_path`: not a page's path; `too_long`: over the core facts' cap, with `length` and `cap` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    choose_fact_api_brain_page_facts_choose_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChooseFact"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_PageView_"];
+                };
+            };
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14137,7 +14375,7 @@ export interface operations {
                     "application/json": components["schemas"]["Written_PageView_"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14175,7 +14413,7 @@ export interface operations {
                     "application/json": components["schemas"]["Written_PageView_"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14213,7 +14451,7 @@ export interface operations {
                     "application/json": components["schemas"]["Written_PageView_"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14250,7 +14488,7 @@ export interface operations {
                     "application/json": components["schemas"]["PageCommit"][];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14288,7 +14526,7 @@ export interface operations {
                     "application/json": components["schemas"]["Written_PageView_"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14326,7 +14564,7 @@ export interface operations {
                     "application/json": components["schemas"]["Written_PageView_"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14630,7 +14868,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SomeThings"];
+                "application/json": components["schemas"]["Accepted"];
             };
         };
         responses: {
@@ -17735,6 +17973,59 @@ export interface operations {
             };
         };
     };
+    read_repeat_dates_api_items__item_id__repeat_dates_get: {
+        parameters: {
+            query: {
+                at?: string | null;
+                zone_mode?: components["schemas"]["ZoneMode"];
+                time_zone?: string | null;
+                kind?: "schedule";
+                rule: string;
+                starts_on: string;
+                if_missed?: components["schemas"]["IfMissed"];
+            };
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_aside_api_items__item_id__set_aside_post: {
         parameters: {
             query?: never;
@@ -17753,6 +18044,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Written_ItemView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sources_api_items__item_id__sources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassageOf"][];
                 };
             };
             /** @description No such item */

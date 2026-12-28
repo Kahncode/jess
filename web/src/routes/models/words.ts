@@ -6,7 +6,9 @@ import type { EmbeddingModel, JobModel, Model, Slot, SpeechModel, VoiceModel } f
 // Providers bill by pieces of words, about four for three words
 const WORDS_FOR_ONE = 0.75;
 
-const perWords = (format: Formatter, million: number) => format.price(million / WORDS_FOR_ONE);
+/** Dollars for a million words, from those for a million tokens. */
+export const perWords = (format: Formatter, million: number) =>
+  format.price(million / WORDS_FOR_ONE);
 
 /** "About $5.30 per million words read, $27 written". */
 export function priceWords(format: Formatter, model: Model): string {

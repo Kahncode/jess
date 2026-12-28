@@ -5,6 +5,7 @@ import type { Formatter } from "@/lib/format";
 import { plainText } from "@/lib/markdown";
 import { type Card, isCleanup, isKit, isUpdate, type Shown } from "@/routes/inbox/data";
 import { mailGist, mailIcon } from "@/routes/inbox/mail-words";
+import { modelGist } from "@/routes/inbox/model-words";
 import { planGist } from "@/routes/inbox/plan-words";
 import { gistOf, iconOf } from "@/routes/inbox/time-words";
 
@@ -16,7 +17,12 @@ function wrongOf({ payload }: Card): string | undefined {
 /** The line under a card's title in a list; empty when it has none. */
 export function rowNote(card: Card, format: Formatter): string {
   return (
-    wrongOf(card) ?? mailGist(card) ?? gistOf(card, format) ?? planGist(card, format) ?? note(card)
+    wrongOf(card) ??
+    mailGist(card) ??
+    modelGist(card, format) ??
+    gistOf(card, format) ??
+    planGist(card, format) ??
+    note(card)
   );
 }
 

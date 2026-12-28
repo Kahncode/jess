@@ -133,7 +133,7 @@ Other rules:
 
 **Backup setup (during onboarding or later, Settings → Backups):**
 1. Follow the guide for R2, B2 or another provider (§5.6): create the bucket and an access key limited to it, add the lock rule on the backup prefix, and add no rule that deletes files.
-2. Enter the bucket's S3 address, name and key in a secure vault field and set the size threshold. Jess writes a test object and reads it back; a failed test names the step that fixes it.
+2. Enter the bucket's S3 address, name and key in a secure vault field and set the size threshold. Jess writes a test object and reads it back; a failed test names the step that fixes it and says that nothing was saved. The address is taken as the provider gives it: `https://` and a final `/` are left out, and a single name after it fills in the bucket's, or Jess asks which one when another was typed. Anything else after it is refused, and so is `http://`. A passed test saves the bucket, and the page says so.
 3. Optionally add the outside heartbeat checks (§1.15).
 4. Save the regenerated recovery kit, which now includes the bucket access.
 
@@ -152,10 +152,10 @@ One messy piece of outside material (a meeting transcript, an email thread, a do
 |---|---|
 | `sources` | One row per ingested source: kind (email thread, meeting transcript, document, photo, pasted text), provider and connection, external id, storage mode (`reference` / `snapshot`), content hash and path in `sources/` (snapshots only), occurred at, participants (linked to brain people where matched), space, ingestion status, `tainted` (always true) |
 | `source_segments` | One row per topic: source, span (character offsets, or start and end time for transcripts), its text (of a `reference` source the excerpt alone, with the hash of the words there), short summary (tainted free text), classification, the project or person it belongs to |
-| `source_reviews` | The going through of a source: its state, the capture whose card shows what was found, and of a thread the emails gone through already, and whether it was asked for again meanwhile |
+| `source_reviews` | The going through of a source: its state, the capture whose card shows what was found, and of a thread the emails gone through already, how many it had and when the first and the last came, as its last run read it, and whether it was asked for again meanwhile |
 | `source_links` | Many-to-many between segments and items or brain pages, with a relation (`created`, `updated`, `evidence`) and the short excerpt the link relies on |
 
-- **Storage mode per connection**, chosen at connect time with a suggested default: `reference` for Gmail and Drive (attachments included); `snapshot` for meeting-note tools such as Granola, uploads, photos of paper documents, pasted text, and providers whose history expires (e.g. Slack on a free plan). Reference sources keep the external id, hash and the excerpts in `source_links`, so a linked item stays understandable if the original is deleted.
+- **Storage mode per connection**, chosen at connect time with a suggested default: `reference` for Gmail and Drive (attachments included); `snapshot` for note-taking apps, uploads, photos of paper documents, pasted text, and providers whose history expires (e.g. Slack on a free plan). Reference sources keep the external id, hash and the excerpts in `source_links`, so a linked item stays understandable if the original is deleted.
 - **Source store:** the `sources/` folder (§1.13). Files named by SHA-256: the original (PDF, image, transcript), as it was added. Its extracted text is in `source_segments`, in the database, where it is searched (D152). Written only by `jess`; no other container mounts it; never indexed by GBrain. **Kept forever for now:** Jess has no retention rule yet. The only data deleted by design is voice audio after transcription (§6.3) and temporary workspaces (§1.7).
 - **Pipeline**, each step on the lowest rung that works [features §2]:
   1. Fetch, snapshot if the storage mode says so, extract text (script; vision role for photos and scans, speech for recordings). A file is parsed in a process of its own, with no network, no secret, no database, and limits on time, memory and size (D149, D152); other kinds are read in the sandbox. The injection classifier runs over it (§4.4).

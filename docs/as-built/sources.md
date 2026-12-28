@@ -1,6 +1,6 @@
 # Sources
 
-The files you add and the threads of emails you ask about: kept or linked, gone through by topic, and found again by what they say ([features §5b](../spec/features/02-onboarding-and-capture.md), [tech §2.9](../spec/technical/02-data.md); D149, D152; migrations 0074 and 0076). `jess/commands/sources/`, `jess/commands/going_through/`, `jess/parsing/`, `/api/sources`, tables `sources`, `source_segments`, `source_reviews` and `source_links`. Part of the [backend](backend.md). They have no screen yet.
+The files you add and the threads of emails you ask about: kept or linked, gone through by topic, and found again by what they say ([features §5b](../spec/features/02-onboarding-and-capture.md), [tech §2.9](../spec/technical/02-data.md); D149, D152; migrations 0074, 0076 and 0088). `jess/commands/sources/`, `jess/commands/going_through/`, `jess/parsing/`, `/api/sources`, tables `sources`, `source_segments`, `source_reviews` and `source_links`. Part of the [backend](backend.md). Their screens: [frontend](frontend.md).
 
 ## Adding a file
 
@@ -41,13 +41,15 @@ The job `sources.read` (`queueing.py`) copies the file to the backups, then star
 
 One messy thread or document about several things becomes updates to what you have, on one card. `jess/commands/going_through/`.
 
-- **What starts it** (`starting.py`): the label "Jess" on a thread; a chat, with the tool `sources_go_through`, for a file, a thread or an email; a file just read, once; your yes to the card "Go through the emails?" (`sources.offer`, `offering.py`), which the [sorting of mail](mail-sorting.md) raises for a thread it says is about several matters; and `POST /api/sources/{id}/go-through`. A no to that card holds until the thread has a new email. The label is followed: each new email is gone through while the thread has it, and no more once you take it off. A thread asked for again while it is under way, as when an email comes meanwhile, goes again once that ends.
+- **What starts it** (`starting.py`): the label "Jess" on a thread; a chat, with the tool `sources_go_through`, for a file, a thread or an email; a file just read, once; your yes to the card `Go through "…" for you?` (`sources.offer`, `offering.py`), which the [sorting of mail](mail-sorting.md) raises for a thread it says is about several matters; and `POST /api/sources/{id}/go-through`. A no to that card holds until the thread has a new email. The label is followed: each new email is gone through while the thread has it, and no more once you take it off. A thread asked for again while it is under way, as when an email comes meanwhile, goes again once that ends.
 - **A thread is a source** of kind `thread`, only linked: its ids and its subject. Its text is read live from the mailbox and goes to no table and no log. A segment of it keeps the email it is in, the characters it spans there, the hash of the words, and as its text the excerpt alone. Attachments are read by [the process that reads documents](#the-process-that-reads-a-document) and not kept: 5 documents an email, no picture, sound or invitation. Its source stays when you remove the account.
 - **The run** `sources.go_run` (`through_run.py`) is the reader: of the kind `model`, tainted from the start, with no tools. Every passage is checked for orders first, and one that gives some is left out. When all of them do, nothing is taken (`held_back`). Over 400,000 characters, it isn't gone through (`too_long`).
 - **Three typed steps** (`steps.py`, `topics.py`), 40,000 characters at a time, by the model for `classifier`: split it into topics, each with its first and last sentence and an excerpt; say what each is (`nothing`, `fact`, `your_task`, `you_promised`, `they_promised`, `offer`, `reference`); match each to a task, a project and a person of the lists code gives, by short names.
 - **Code checks the places** (`places.py`): an excerpt that isn't in the text, word for word, is dropped with its topic. An answer with a name that wasn't given is asked for once more, then refused.
 - **A document's passages are cut again** so that none holds words of two topics (`cutting.py`). Only a sentence about both stays whole, and it then belongs to neither project.
 - **One card for each source:** what is found goes on the card of the source's [capture](captures.md#from-outside), by the command `sources.propose` (`proposing.py`). A thread's is the one its emails' tasks were proposed on, so there is never a second card. `GET /api/captures/{id}/review` gives each thing with its project, its excerpt and the link to its passage; those with nothing to do are `nothing`.
+- **The thread on its card:** how many emails it has, and when the first and the last came. The run notes them in `source_reviews` from the thread as it read it, since the table `emails` may not hold its older ones, and the card gives them (`CaptureBeside.read`). A file has none.
+- **Part of it:** the yes of `captures.proposals` takes `left_out`, the things you skipped, and `POST /api/captures/{id}/accept` takes `skipped_ids`. Both are one change set with what is kept.
 - **Nothing is added before your yes,** but the kinds you allowed from that source ([adding without asking](captures.md#adding-without-asking)): news of a task and facts are kinds of their own (`update`, `fact`), files a source of their own. Work Jess offers always asks.
 - **What Keep does,** in one change set that one undo takes back:
 
@@ -78,6 +80,7 @@ One messy thread or document about several things becomes updates to what you ha
 
 - **A download can't run in Jess's address:** whatever it is, it is sent as `application/octet-stream`, to be saved, with `nosniff` and a policy that lets nothing in it run.
 - **Deleting** (`sources.delete`) is yours alone and never undone. The row, its passages and its links go at once, then the job `sources.tidy` deletes the file. Activity shows it. The backups keep their copy, as below.
+- **From an item:** `GET /api/items/{id}/sources` gives the passages it came from or was changed by, each with its excerpt and its link. A thread's `link`, on the source too, is its page in Gmail; none once its account is removed.
 
 ## Backups
 
@@ -87,4 +90,4 @@ One messy thread or document about several things becomes updates to what you ha
 
 ## Tests
 
-`tests/test_sources.py` (adding, reading, deleting, downloads, backups), `tests/test_source_tools.py` (finding, taint, orders held back), `tests/test_going_through.py` (one card, undo, a made-up excerpt, a thread that grew, text never stored, nothing before a yes), `tests/test_source_topics.py` (whom each topic may go to, a thread found and read live), `tests/test_source_places.py`, `tests/test_confidentiality.py`, `tests/test_parsing.py` (each kind, a name that lies, zip bombs, a parser that hangs or takes too much memory), `tests/test_parsing_confined.py` (what the process can't reach). `tests/file_samples.py` makes the files.
+`tests/test_sources.py` (adding, reading, deleting, downloads, backups), `tests/test_source_tools.py` (finding, taint, orders held back), `tests/test_going_through.py` (one card, undo, a made-up excerpt, a thread that grew, text never stored, nothing before a yes), `tests/test_going_through_kept.py` (skipping some, one undo, the way back from a task), `tests/test_source_topics.py` (whom each topic may go to, a thread found and read live), `tests/test_source_places.py`, `tests/test_confidentiality.py`, `tests/test_parsing.py` (each kind, a name that lies, zip bombs, a parser that hangs or takes too much memory), `tests/test_parsing_confined.py` (what the process can't reach). `tests/file_samples.py` makes the files.

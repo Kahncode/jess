@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 
-import { Formatter, minutesAhead } from "@/lib/format";
+import { Formatter } from "@/lib/format";
+import { minutesAhead } from "@/lib/time-zones";
 import { OVERLAP, openTimesOf, UNFINISHED, weeklyOf, yourTimes } from "./opening";
 
 const format = new Formatter("en-GB");

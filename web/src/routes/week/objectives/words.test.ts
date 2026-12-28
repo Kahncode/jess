@@ -3,8 +3,9 @@ import { expect, it } from "vitest";
 import type { Schemas } from "@/api/client";
 import { Formatter } from "@/lib/format";
 import { item } from "@/test/items";
+import { ordinal } from "@/routes/projects/words";
 import type { Objective } from "./data";
-import { isPressing, ordinal, takesOf, whenOf } from "./words";
+import { isPressing, takesOf, whenOf } from "./words";
 
 const NOW = new Date("2026-12-15T12:00:00Z");
 const format = new Formatter("en-GB", "UTC");

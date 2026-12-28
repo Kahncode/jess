@@ -7,9 +7,10 @@ import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
 import { Warning } from "@/components/surfaces";
 import { useFormat } from "@/shell/format";
+import { ordinal } from "@/routes/projects/words";
 import type { Suggestion } from "./data";
 import type { Objectives } from "./use-objectives";
-import { ordinal, suggestionNote } from "./words";
+import { suggestionNote } from "./words";
 
 function Suggested({
   suggestion,

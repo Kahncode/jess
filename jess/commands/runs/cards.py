@@ -11,7 +11,7 @@ Try it now says "Trying the invoice check now"; Stop reminding me on a failure s
 Inbox: since when it fails, how often it was tried, its next try and the technical reason (`failing`).
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal, Self
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -118,13 +118,14 @@ async def home_zone(session: AsyncSession) -> ZoneInfo:
     return ZoneInfo((await read_settings(session)).home_time_zone or "UTC")
 
 
-def _day(at: datetime) -> str:
+def day_words(at: date) -> str:
+    """Such as "Mon 14/12"."""
     return f"{_DAYS[at.weekday()]} {at:%d/%m}"
 
 
 async def day(session: AsyncSession, at: datetime) -> str:
     """The day, in the user's home time zone: "Mon 14/12"."""
-    return _day(at.astimezone(await home_zone(session)))
+    return day_words(at.astimezone(await home_zone(session)))
 
 
 async def when(session: AsyncSession, at: datetime) -> str:
@@ -137,7 +138,7 @@ def time_words(at: datetime, now: datetime, zone: ZoneInfo) -> str:
     local = at.astimezone(zone)
     if local.date() == now.astimezone(zone).date():
         return f"{local:%H:%M}"
-    return f"{_day(local)} {local:%H:%M}"
+    return f"{day_words(local)} {local:%H:%M}"
 
 
 class CloseRoutineCards(Command[int]):

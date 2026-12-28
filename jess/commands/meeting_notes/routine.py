@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.backups.first import try_first
 from jess.commands.meeting_notes.choosing import claim, to_make
 from jess.commands.meeting_notes.making import NAME, make_notes
-from jess.commands.models.prices import NEEDS_KEY
+from jess.commands.models.key import NEEDS_KEY
 from jess.commands.runs.leases import NewRun, RunKind
 from jess.commands.runs.registry import Outcome, Routine, RunResult, Source, register_routine
 from jess.commands.series import clock

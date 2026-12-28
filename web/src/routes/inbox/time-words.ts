@@ -30,9 +30,10 @@ export function besideOf<K extends Beside["kind"]>(card: Card, kind: K): BesideO
 
 const RELATIVE = new Set(["Today", "Tomorrow", "Yesterday"]);
 
-function spokenDay(format: Formatter, at: string): string {
+/** Within a sentence: "today", "Tue 22/12"; or another day as `other` writes it. */
+export function spokenDay(format: Formatter, at: string, other?: (at: string) => string): string {
   const day = format.day(at);
-  return RELATIVE.has(day) ? day.toLowerCase() : day;
+  return RELATIVE.has(day) ? day.toLowerCase() : (other?.(at) ?? day);
 }
 
 /** "14:30" today, "Tue 22/12 14:30" another day. */
@@ -69,6 +70,7 @@ export function footOf(
       text: `No answer means I skip ${several ? "them" : "it"}, ${spokenAt(format, card.expires_at)}`,
     };
   }
+  if (besideOf(card, "model") && !card.decide_by) return { text: "No rush. I look once a month" };
   if (besideOf(card, "rule")) return { text: "This is about one line of How to work with me." };
   const cleanup = besideOf(card, "cleanup");
   if (cleanup)
@@ -121,6 +123,7 @@ export function iconOf(card: Card): IconName | undefined {
   if (card.kind === REMINDER) return "bell";
   if (card.kind === MISSED) return "history";
   if (PLAN.includes(card.kind) || besideOf(card, "rule")) return "cal";
+  if (besideOf(card, "model")) return "sliders";
   if (besideOf(card, "label") ?? besideOf(card, "allow")) return "plus";
   if (card.kind === FAILED || isRestoreTest(card) || isEnded(card)) return "warn";
   if (isInjection(card) || isUncertain(card)) return "warn";

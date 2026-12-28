@@ -1,5 +1,6 @@
 """What you do with the things found in a capture: accept or leave out what is proposed, change how one was read."""
 
+from collections.abc import Sequence
 from typing import Any, Self
 from uuid import UUID
 
@@ -21,7 +22,7 @@ from jess.commands.items.waiting import SetAside
 from jess.commands.layer import Command, CommandError, Done
 from jess.commands.learning.answers import Answer
 from jess.commands.learning.trusting import queue_offer
-from jess.db.capture_models import CaptureThing
+from jess.db.capture_models import Capture, CaptureThing
 
 
 class NotProposedError(CommandError):
@@ -63,11 +64,16 @@ async def _proposed(session: AsyncSession, capture_id: UUID, ids: tuple[UUID, ..
 
 
 class AcceptThings(Command[None]):
-    """Add what is proposed, all of it or these: matched and placed as your own words are."""
+    """
+    Add what is proposed, all of it or these: matched and placed as your own words are.
+
+    `skipped_ids`: those left out in the same change, so that one undo takes back your whole answer.
+    """
 
     command = "captures.accept"
     capture_id: UUID
     thing_ids: tuple[UUID, ...] | None = None
+    skipped_ids: tuple[UUID, ...] = ()
 
     async def prepare(self, session: AsyncSession) -> None:
         things = await things_of(session, self.capture_id, Outcome.PROPOSED)
@@ -76,6 +82,8 @@ class AcceptThings(Command[None]):
     async def apply(self, session: AsyncSession) -> Done[None]:
         await lock_sorting(session)
         capture = await get_capture(session, self.capture_id, lock=True)
+        skipped = await _proposed(session, capture.id, self.skipped_ids)
+        await _leave_out(session, capture, skipped)
         things = await _proposed(session, capture.id, self.thing_ids)
         placing, kinds = Placing(session, capture), set()
         for thing in things:
@@ -95,6 +103,12 @@ class AcceptThings(Command[None]):
         return cls(capture_id=await example_proposed(session))
 
 
+async def _leave_out(session: AsyncSession, capture: Capture, things: Sequence[CaptureThing]) -> None:
+    for thing in things:
+        await answered(session, capture, thing, Answer.REFUSED)
+        await save_thing(session, thing.id, Reading.model_validate(thing.reading), Placed(Outcome.SKIPPED, None))
+
+
 class SkipThings(Command[None]):
     """Leave out what is proposed, all of it or these."""
 
@@ -105,9 +119,7 @@ class SkipThings(Command[None]):
     async def apply(self, session: AsyncSession) -> Done[None]:
         capture = await get_capture(session, self.capture_id, lock=True)
         things = await _proposed(session, capture.id, self.thing_ids)
-        for thing in things:
-            await answered(session, capture, thing, Answer.REFUSED)
-            await save_thing(session, thing.id, Reading.model_validate(thing.reading), Placed(Outcome.SKIPPED, None))
+        await _leave_out(session, capture, things)
         await ask_to_add(session, capture)
         return Done(f"Left out {_things(len(things))}", None, space_id=capture.space_id)
 

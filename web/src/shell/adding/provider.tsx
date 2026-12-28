@@ -5,11 +5,12 @@ import { useRouter } from "@tanstack/react-router";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { changeKept, forgetKept, type KeptCapture, newId } from "@/lib/captures-kept";
-import { pictureType } from "@/lib/pictures";
+import { isPicture, pictureType } from "@/lib/pictures";
 import { type Added, type Adding, AddingContext, EMPTY, type View } from "@/shell/adding/context";
 import { ChatNotes } from "@/shell/adding/chat-notes";
 import { type OnDevice, useKept } from "@/shell/adding/use-kept";
 import { useRecording } from "@/shell/adding/use-recording";
+import { useSpace } from "@/shell/space";
 
 /** The panel's view, and the focus given back to what had it. */
 function usePanel() {
@@ -28,6 +29,7 @@ function usePanel() {
 /** Adding: on the list at once, on the device, then sent. */
 function useAdd({ save, send }: Pick<OnDevice, "save" | "send">) {
   const [added, setAdded] = useState<readonly Added[]>([]);
+  const spaceId = useSpace();
   const note = useCallback((one: Added) => {
     setAdded((all) => [one, ...all.filter(({ id }) => id !== one.id)]);
   }, []);
@@ -35,10 +37,10 @@ function useAdd({ save, send }: Pick<OnDevice, "save" | "send">) {
     setAdded((all) => all.filter((each) => each.id !== id));
   }, []);
   const add = useCallback(
-    async (capture: KeptCapture, name: string) => {
+    async (capture: KeptCapture, name: string, content?: ArrayBuffer) => {
       note({ id: capture.id, name, kind: capture.kind });
       try {
-        await save(capture);
+        await save(capture, content);
       } catch (error) {
         unlist(capture.id);
         throw error;
@@ -51,19 +53,21 @@ function useAdd({ save, send }: Pick<OnDevice, "save" | "send">) {
     (text, source, beside) => add({ kind: "text", source, text, beside, ...newId() }, text),
     [add],
   );
-  const addPictures = useCallback<Adding["addPictures"]>(
-    async (files) => {
-      for (const file of files) {
-        const mediaType = pictureType(file);
-        if (!mediaType) continue;
-        const content = await file.arrayBuffer();
+  const addFile = useCallback<Adding["addFile"]>(
+    async (file) => {
+      const content = await file.arrayBuffer();
+      const mediaType = pictureType(file);
+      if (mediaType && isPicture(file)) {
         const picture = { kind: "picture", source: "picture", mediaType, content } as const;
         await add({ ...picture, ...newId() }, file.name || "Picture");
+        return;
       }
+      const { name, size } = file;
+      await add({ kind: "file", name, size, spaceId, ...newId() }, name, content);
     },
-    [add],
+    [add, spaceId],
   );
-  return { added, note, unlist, addText, addPictures };
+  return { added, note, unlist, addText, addFile };
 }
 
 /** What the app was opened for, by Jess's icon or a share; then the address forgets it, so a reload opens nothing. */
@@ -102,7 +106,7 @@ export function AddingProvider({
   const { view, show } = usePanel();
   const [draft, setDraft] = useState(EMPTY);
   const { kept, read, save, refresh, why, send } = useKept(onSignedOut);
-  const { added, note, unlist, addText, addPictures } = useAdd({ save, send });
+  const { added, note, unlist, addText, addFile } = useAdd({ save, send });
   const recording = useRecording(
     useMemo(() => ({ show, note, refresh, send }), [show, note, refresh, send]),
   );
@@ -112,7 +116,7 @@ export function AddingProvider({
   const value = useMemo<Adding>(
     () => ({
       ...recording,
-      ...{ view, show, kept, why, send, added, note, addText, addPictures, draft, setDraft },
+      ...{ view, show, kept, why, send, added, note, addText, addFile, draft, setDraft },
       forget: (id) => {
         unlist(id);
         void forgetKept(id).catch(() => undefined);
@@ -128,7 +132,7 @@ export function AddingProvider({
         }
       },
     }),
-    [recording, view, show, kept, why, send, added, note, unlist, addText, addPictures, draft],
+    [recording, view, show, kept, why, send, added, note, unlist, addText, addFile, draft],
   );
   return (
     <AddingContext value={value}>

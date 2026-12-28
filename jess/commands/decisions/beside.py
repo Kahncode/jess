@@ -11,11 +11,13 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from jess.commands.decisions.better_model import ModelBeside
 from jess.commands.decisions.day_email import MailDayBeside
 from jess.commands.decisions.message import AskedIn, MeetingChecked, MessageBeside, MessageShown
 from jess.commands.decisions.planned import MovesBeside, NoFitBeside, PutOffBeside
 from jess.commands.decisions.recipient import RecipientBeside
 from jess.commands.decisions.templates import Fact
+from jess.commands.decisions.thread import ThreadBeside, ThreadRead
 from jess.commands.scheduling.kinds import Parameters
 from jess.commands.scheduling.scope import ScopeView
 from jess.providers.problems import Problem
@@ -113,6 +115,14 @@ class CaptureBeside(_Beside):
     outside: bool
     # What was said, of the thing asked about, or of each one proposed
     said: list[str]
+    # The name of the file or the thread gone through that said it, someone else's words; None: no source did
+    source: str | None = None
+    # That source is a thread of emails, not a file
+    thread: bool = False
+    # That thread, as it was last gone through; None: it is a file, or no run has ended
+    read: ThreadRead | None = None
+    # How many of your projects it is about
+    projects: int = 0
 
 
 class LabelFor(_Beside):
@@ -228,6 +238,7 @@ type Beside = Annotated[
     | MovesBeside
     | PutOffBeside
     | CaptureBeside
+    | ThreadBeside
     | LabelBeside
     | AllowBeside
     | RuleBeside
@@ -236,6 +247,7 @@ type Beside = Annotated[
     | MailDayBeside
     | EffectBeside
     | MessageBeside
-    | UncertainBeside,
+    | UncertainBeside
+    | ModelBeside,
     Field(discriminator="kind"),
 ]

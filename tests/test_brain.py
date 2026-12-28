@@ -110,7 +110,11 @@ async def test_a_save_keeps_the_bytes_that_are_not_utf_8_of_the_lines_you_left(a
     assert files(data)[CONTOSO] == written.replace(b"A client.", b"A good client.")
 
 
-@pytest.mark.parametrize("name", sorted(name for name, each in COMMANDS.items() if issubclass(each, BrainCommand)))
+# A question about a page writes nothing on it
+WRITING = {name for name, each in COMMANDS.items() if issubclass(each, BrainCommand)} - {"brain.ask_which"}
+
+
+@pytest.mark.parametrize("name", sorted(WRITING))
 async def test_each_command_and_its_undo_are_one_commit_each(
     database: Database, user_id: UUID, data: Path, name: str
 ) -> None:

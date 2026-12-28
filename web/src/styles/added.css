@@ -29,6 +29,15 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+.found [role="list"] + .label {
+  padding-top: 12px;
+}
+.found :is(h3, .label, .name) {
+  overflow-wrap: anywhere;
+}
+.nothing > summary {
+  cursor: pointer;
+}
 .added-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -43,5 +52,8 @@
 @media (max-width: 760px) {
   .captured .btn.sm {
     min-height: 44px;
+  }
+  .nothing > summary {
+    padding-block: 10px;
   }
 }

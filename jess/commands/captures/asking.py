@@ -12,10 +12,12 @@ from uuid import UUID, uuid7
 
 from sqlalchemy import insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from jess.commands.calendars.days import zone_or_utc
 from jess.commands.captures.placing import Placed, Placing
 from jess.commands.captures.reading import Reading
+from jess.commands.captures.said_in import reading_of, source_of
 from jess.commands.captures.views import CaptureState, Outcome, Source, get_capture, undone
 from jess.commands.decisions.beside import CaptureBeside
 from jess.commands.decisions.effects import close
@@ -30,6 +32,7 @@ from jess.commands.decisions.templates import (
     Template,
 )
 from jess.commands.decisions.views import DecisionState, DecisionView, database_now
+from jess.commands.items.common import Preset
 from jess.commands.layer import Command, CommandError, Done, NotFoundError
 from jess.commands.planning.arriving import look_again
 from jess.db.capture_models import Capture, CaptureThing
@@ -37,6 +40,7 @@ from jess.db.models import Decision, Item
 
 QUESTION, PROPOSALS = "captures.question", "captures.proposals"
 _WHERE: dict[str, str] = {Source.MAIL: "this email", Source.FILE: "this file"}
+_SHARED = "what you shared"
 _THING, _CAPTURE = "capture_thing:", "capture:"
 # A question is wanted within two days, and before the day its task is due
 _WITHIN = timedelta(days=2)
@@ -131,6 +135,15 @@ async def _decide_by(session: AsyncSession, reading: Reading) -> datetime:
     return max(now, min(due, now + _WITHIN))
 
 
+async def projects_of_news(session: AsyncSession, readings: Collection[Reading]) -> dict[UUID | None, UUID | None]:
+    """Of each task news is about, the project it is in."""
+    ids = {each.same_as for each in readings if each.same_as is not None}
+    project = aliased(Item)
+    query = select(Item.id, project.id).join(project, project.id == Item.parent_id)
+    query = query.where(Item.id.in_(ids), project.preset == Preset.PROJECT)
+    return {row[0]: row[1] for row in await session.execute(query)} if ids else {}
+
+
 async def ask_to_add(session: AsyncSession, capture: Capture) -> None:
     """The one card for what is proposed and not answered yet; none once nothing is."""
     proposed = await things_of(session, capture.id, Outcome.PROPOSED)
@@ -138,9 +151,16 @@ async def ask_to_add(session: AsyncSession, capture: Capture) -> None:
     if not count:
         await _close(session, Decision.matter_key == f"{_CAPTURE}{capture.id}")
         return
-    where = "this picture" if capture.media_type else _WHERE.get(capture.source, "what you shared")
-    title = f"Add what I found in {where}?" if count == 1 else f"Add the {count} things I found in {where}?"
-    payload = ConfirmPayload(title=title, yes_label="Add it" if count == 1 else "Add them all", no_label="Leave out")
+    said_in = await source_of(session, proposed)
+    where = (
+        f'"{said_in.name}"'
+        if said_in
+        else "this picture"
+        if capture.media_type
+        else _WHERE.get(capture.source, _SHARED)
+    )
+    title = f"Keep this one from {where}?" if count == 1 else f"Keep these {count} from {where}?"
+    payload = ConfirmPayload(title=title, yes_label="Keep it" if count == 1 else "Keep them all", no_label="Skip all")
     decide_by = await database_now(session) + _WITHIN
     card = RaiseDecision(
         kind=PROPOSALS,
@@ -208,8 +228,18 @@ class _AboutACapture(DecisionKind):
         if not things:
             return None
         capture = await get_capture(session, things[0].capture_id)
-        said = [Reading.model_validate(each.reading).said for each in things]
-        return CaptureBeside(capture_id=capture.id, outside=capture.outside, said=said)
+        readings = [reading_of(each) for each in things]
+        said_in = await source_of(session, things)
+        there = await projects_of_news(session, readings)
+        return CaptureBeside(
+            capture_id=capture.id,
+            outside=capture.outside,
+            said=[each.said for each in readings],
+            source=said_in.name if said_in else None,
+            thread=said_in is not None and said_in.thread,
+            read=said_in.read if said_in else None,
+            projects=len({each.project_id or there.get(each.same_as) for each in readings} - {None}),
+        )
 
 
 def _thing_of(matter_key: str) -> tuple[UUID, int]:
@@ -240,8 +270,9 @@ class CaptureProposals(_AboutACapture):
         from jess.commands.captures.proposing import AcceptThings, SkipThings  # noqa: PLC0415 - they ask questions
 
         capture_id = UUID(card.matter_key.removeprefix(_CAPTURE))
-        said_yes = isinstance(answer, ConfirmAnswer) and answer.confirmed
-        return AcceptThings(capture_id=capture_id) if said_yes else SkipThings(capture_id=capture_id)
+        if isinstance(answer, ConfirmAnswer) and answer.confirmed:
+            return AcceptThings(capture_id=capture_id, skipped_ids=answer.left_out or ())
+        return SkipThings(capture_id=capture_id)
 
 
 register_kind(CaptureQuestion())

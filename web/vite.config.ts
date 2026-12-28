@@ -8,8 +8,6 @@ import type { Plugin, ProxyOptions } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
 
-import { PICTURE_TYPES } from "./src/lib/pictures.ts";
-
 const design = fileURLToPath(new URL("./design", import.meta.url));
 const icons = join(design, "icons");
 
@@ -59,7 +57,7 @@ const MANIFEST = {
       title: "title",
       text: "text",
       url: "url",
-      files: [{ name: "pictures", accept: PICTURE_TYPES }],
+      files: [{ name: "files", accept: ["*/*"] }],
     },
   },
   shortcuts: [

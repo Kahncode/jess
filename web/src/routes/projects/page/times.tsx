@@ -9,7 +9,6 @@ import type { Formatter } from "@/lib/format";
 import { useFormat } from "@/shell/format";
 import type { Detail } from "../data";
 import {
-  everyOf,
   isLate,
   lastDone,
   lateBy,
@@ -19,6 +18,7 @@ import {
   shortRepeat,
   whenOf,
 } from "../repeats";
+import { readRule } from "../repeat-rule";
 import { useTimeWrites } from "../time-writes";
 import type { More } from "./more";
 import { Field } from "./panels";
@@ -182,9 +182,15 @@ export function TimesPart({ item, more }: { item: Detail; more: More }) {
 
 /** "The others stay on Sundays", for a weekly one; "The others keep their dates" otherwise. */
 function others(format: Formatter, series: Series | null): string {
-  const often = series?.rule ? everyOf(series.rule) : null;
-  if (series && often?.unit === "weeks" && often.every === 1)
-    return `The others stay on ${format.weekday(`${series.starts_on}T12:00:00`)}s.`;
+  const rule = series?.rule ? readRule(series.rule) : null;
+  if (series && rule?.unit === "weeks" && rule.every === 1 && rule.days.length < 2) {
+    const [day] = rule.days;
+    const name =
+      day === undefined
+        ? format.weekday(`${series.starts_on}T12:00:00`)
+        : format.weekdayName(day, "long");
+    return `The others stay on ${name}s.`;
+  }
   return "The others keep their dates.";
 }
 
