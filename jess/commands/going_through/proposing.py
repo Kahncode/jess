@@ -22,6 +22,7 @@ from jess.commands.captures.reading import Reading, Said, What
 from jess.commands.captures.sorting import lock_sorting, propose
 from jess.commands.captures.sourced import ready_for_facts
 from jess.commands.captures.views import CaptureState, Outcome, Source, get_capture
+from jess.commands.decisions.thread import ThreadRead
 from jess.commands.effects.emails import ThreadRef
 from jess.commands.going_through.offering import close_offer
 from jess.commands.going_through.starting import find_review, gone_through
@@ -72,6 +73,8 @@ class ProposeTopics(Command[None]):
     readings: tuple[Reading, ...]
     # The emails of the thread gone through by now
     emails: tuple[str, ...] = ()
+    # The thread as it was read; None leaves what the last run read
+    read: ThreadRead | None = None
 
     async def prepare(self, session: AsyncSession) -> None:
         await ready_for_facts(session, self.readings)
@@ -92,7 +95,7 @@ class ProposeTopics(Command[None]):
         await session.execute(
             update(SourceReview).where(SourceReview.source_id == source.id).values(capture_id=capture.id)
         )
-        await gone_through(session, review, list(self.emails))
+        await gone_through(session, review, list(self.emails), self.read)
         if source.connection_id is not None and source.external_id is not None:
             await close_offer(session, ThreadRef(connection_id=source.connection_id, thread_id=source.external_id))
         found = sum(each is not Outcome.NOTHING for each in outcomes)

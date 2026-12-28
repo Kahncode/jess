@@ -114,7 +114,8 @@ export function Option({
   );
 }
 
-function DecideBy({ text, soon, onLater }: DecideByProps) {
+/** When it is needed, and Later. */
+export function DecideBy({ text, soon, onLater }: DecideByProps) {
   return (
     <p className={soon ? "small flex items-center gap-2" : "small muted"}>
       {soon && <Dot status="soon" />}

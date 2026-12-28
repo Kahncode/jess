@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.db.models import Base, Change
 
 # Whose rows go for good, whatever is undone. What a change set wrote there is put back in those that are still there,
-# and never keeps the rest from being undone: migration 0088 records who a passage is about, when two people become one
+# and never keeps the rest from being undone: migration 0089 records who a passage is about, when two people become one
 _GOES_FOR_GOOD = frozenset({"source_segments"})
 
 type ChangeKind = Literal["added", "changed", "removed"]

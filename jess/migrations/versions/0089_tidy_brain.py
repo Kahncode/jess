@@ -1,8 +1,8 @@
 """
 The weekly tidying of the brain: the facts that contradict each other, and each page as it was last looked at
 
-Revision ID: 0088
-Revises: 0087
+Revision ID: 0089
+Revises: 0088
 Create Date: 2026-12-28
 """
 
@@ -13,8 +13,8 @@ from alembic import op
 
 from jess.migrations.user_data import protect_user_rows, record_changes, run_sql_script, user_fk, user_id_column
 
-revision: str = "0088"
-down_revision: str | None = "0087"
+revision: str = "0089"
+down_revision: str | None = "0088"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

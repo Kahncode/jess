@@ -4,8 +4,16 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
+from uuid import UUID, uuid7
 
+from sqlalchemy import insert
+
+from jess.commands import Actor
+from jess.commands.going_through.starting import go_through
+from jess.commands.layer import ChangeSetRow, recording
 from jess.commands.mail.polling import poll_mailbox
+from jess.db.capture_models import Capture
+from jess.db.source_models import SourceRow, SourceSegment
 from tests.fake_openrouter import Reply, calls
 from tests.mail_sorting_desk import SortingMail
 
@@ -77,6 +85,23 @@ async def go(desk: SortingMail, *found: Found) -> None:
     desk.models.answers = steps(*found)
     await desk.work()
     assert desk.models.answers == []
+
+
+async def add_file(desk: SortingMail, name: str, words: str, *found: Found, added_to: UUID | None = None) -> UUID:
+    """A file of one passage, gone through. `added_to`: the project you gave with it."""
+    source_id = uuid7()
+    async with desk.session() as session:
+        row = {"id": source_id, "user_id": desk.user, "sha256": "a" * 64, "name": name, "state": "ready"}
+        await session.execute(insert(SourceRow).values(**row, media_type="text/plain", size_bytes=len(words)))
+        passage = {"id": uuid7(), "user_id": desk.user, "source_id": source_id, "position": 0, "label": ""}
+        await session.execute(insert(SourceSegment).values(**passage, start=0, end=len(words), text=words))
+        if added_to is not None:
+            capture = {"id": uuid7(), "user_id": desk.user, "source": "file", "outside": True, "state": "sorted"}
+            async with recording(session, ChangeSetRow(actor=Actor.YOU, summary="Added")):
+                await session.execute(insert(Capture).values(**capture, source_id=source_id, project_id=added_to))
+        await go_through(session, source_id)
+    await go(desk, *found)
+    return source_id
 
 
 async def label(desk: SortingMail, email_id: str) -> None:

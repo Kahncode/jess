@@ -1,6 +1,6 @@
 # Brain
 
-Linked Markdown pages that you and Jess both write (features §16, §16b; tech §6.2; D136 to D138, D172; migrations 0059, 0063 and 0088). Part of the [backend](backend.md); in the API and in [runs](#in-runs); its screen is [the Brain](frontend.md), and [a person's page](frontend.md) shows the summary and the facts of theirs, to confirm or delete. `jess/commands/brain/`. A page in `people/` or `companies/` is also [a person or a company](people.md).
+Linked Markdown pages that you and Jess both write (features §16, §16b; tech §6.2; D136 to D138, D172; migrations 0059, 0063 and 0089). Part of the [backend](backend.md); in the API and in [runs](#in-runs); its screen is [the Brain](frontend.md), and [a person's page](frontend.md) shows the summary and the facts of theirs, to confirm or delete. `jess/commands/brain/`. A page in `people/` or `companies/` is also [a person or a company](people.md).
 
 ## A page
 

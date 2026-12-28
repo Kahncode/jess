@@ -33,6 +33,11 @@ class SomeThings(BaseModel):
     thing_ids: Annotated[tuple[UUID, ...], Field(min_length=1, max_length=100)] | None = None
 
 
+class Accepted(SomeThings):
+    # Left out in the same change: one undo takes both back
+    skipped_ids: Annotated[tuple[UUID, ...], Field(max_length=100)] = ()
+
+
 async def _reviewed(session: Session, capture_id: UUID, done: Executed[None]) -> Written[ReviewView]:
     review = await read_review(session, capture_id)
     return Written(change_set_id=done.change_set_id, summary=done.summary, value=review)
@@ -47,9 +52,9 @@ async def get_review(session: Session, capture_id: UUID) -> ReviewView:
 
 @router.post("/{capture_id}/accept", responses=REFUSED)
 @unlogged
-async def accept(session: Session, capture_id: UUID, body: SomeThings) -> Written[ReviewView]:
+async def accept(session: Session, capture_id: UUID, body: Accepted) -> Written[ReviewView]:
     """Add what is proposed. Refused with 409 `not_proposed` when one of them isn't any more."""
-    command = AcceptThings(capture_id=capture_id, thing_ids=body.thing_ids)
+    command = AcceptThings(capture_id=capture_id, thing_ids=body.thing_ids, skipped_ids=body.skipped_ids)
     return await _reviewed(session, capture_id, await execute(session, command, actor=Actor.YOU))
 
 

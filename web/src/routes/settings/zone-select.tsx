@@ -2,7 +2,7 @@
 
 import { useId, useMemo } from "react";
 
-import { timeZones } from "@/lib/format";
+import { timeZones } from "@/lib/time-zones";
 import { useFormat } from "@/shell/format";
 
 /** Every time zone, by name, the one chosen first among them. */

@@ -1,7 +1,8 @@
 // The Repeat form (plan-item-1-repeat.js, D55, D56): on a schedule, every so many units from a date, with what a
-// missed one does and where its times are; or some time after it was last done. The next dates are said back before
-// it is saved.
+// missed one does and where its times are; or some time after it was last done. The rarer parts are in
+// repeat-fields.tsx. The next dates of a schedule are said back before it is saved, as the server works them out.
 
+import { useQuery } from "@tanstack/react-query";
 import { type SubmitEvent, useState } from "react";
 
 import { ApiError } from "@/api/client";
@@ -12,32 +13,20 @@ import { deviceTimeZone } from "@/lib/format";
 import { useFormat } from "@/shell/format";
 import { ZoneSelect } from "@/routes/settings/zone-select";
 import type { Detail } from "../data";
-import {
-  addUnits,
-  datesFrom,
-  everyOf,
-  lastDone,
-  onDay,
-  ruleFor,
-  type Unit,
-  UNITS,
-} from "../repeats";
-import { type Repeat, useTimeWrites } from "../time-writes";
+import { readRule } from "../repeat-rule";
+import { addUnits, lastDone, onDay, type Unit, UNITS } from "../repeats";
+import { repeatDatesQuery, useTimeWrites } from "../time-writes";
 import type { More } from "./more";
 import { Field } from "./panels";
-
-type Kind = Repeat["kind"];
-type IfMissed = "still_needed" | "skip";
-
-interface Values {
-  kind: Kind;
-  every: string;
-  unit: Unit;
-  from: string;
-  ifMissed: IfMissed;
-  /** Null: its times follow where you are. */
-  zone: string | null;
-}
+import {
+  type IfMissed,
+  initial,
+  type SetValues,
+  toRepeat,
+  type Values,
+  wholeSchedule,
+} from "./repeat-draft";
+import { AtField, Days, EndFields, MoreLinks } from "./repeat-fields";
 
 const MISSED_NOTES: Record<IfMissed, string> = {
   still_needed: "It stays, marked late, until you do it. The next one keeps its date.",
@@ -49,46 +38,13 @@ const REFUSED: Record<string, string> = {
   closed: "It's finished, so it can't repeat. Open it again first.",
 };
 
-/** The form as the item repeats now, or every week from today. */
-function initial(item: Detail, today: string): Values {
-  const series = item.repeat.series;
-  const often = series?.rule ? everyOf(series.rule) : null;
-  return {
-    kind: series?.kind ?? "schedule",
-    every: String(series?.every ?? often?.every ?? 1),
-    unit: series?.unit ?? often?.unit ?? "weeks",
-    from: series?.kind === "schedule" ? series.starts_on : today,
-    ifMissed: series?.if_missed ?? "still_needed",
-    zone: series?.zone_mode === "fixed" ? series.time_zone : null,
-  };
-}
-
-function toRepeat(item: Detail, values: Values): Repeat {
-  const every = Number(values.every);
-  const zone = values.zone
-    ? { zone_mode: "fixed" as const, time_zone: values.zone }
-    : { zone_mode: "follows_me" as const };
-  const at = item.repeat.series?.at ?? null;
-  if (values.kind === "after_done")
-    return { kind: "after_done", every, unit: values.unit, at, ...zone };
-  const rule = ruleFor(every, values.unit);
-  return {
-    kind: "schedule",
-    rule,
-    starts_on: values.from,
-    if_missed: values.ifMissed,
-    at,
-    ...zone,
-  };
-}
-
 function EveryFields({
   values,
   set,
   children,
 }: {
   values: Values;
-  set: (changes: Partial<Values>) => void;
+  set: SetValues;
   children: React.ReactNode;
 }) {
   return (
@@ -125,14 +81,19 @@ function EveryFields({
   );
 }
 
-/** "Next: Mon 14/12/26, then 14/12/28. Times are where you are." */
-function Where({ values, set }: { values: Values; set: (changes: Partial<Values>) => void }) {
+/** "Next: Mon 14/12/26, then 14/12/28. " once they are known. */
+function useNext(item: Detail, values: Values): string {
   const format = useFormat();
-  const today = format.dayKey(new Date());
-  const every = Number(values.every);
-  const next =
-    every >= 1 && values.from ? datesFrom(values.from, every, values.unit, today, 2) : [];
-  const said = next.length ? `Next: ${next.map((d) => onDay(format, d)).join(", then ")}. ` : "";
+  const { data } = useQuery(repeatDatesQuery(item.id, wholeSchedule(values)));
+  if (!data) return "";
+  if (!data.length) return "It ends before it comes again. ";
+  return `Next: ${data.map((day) => onDay(format, day)).join(", then ")}. `;
+}
+
+/** The next dates, and where its times are. */
+function Where({ item, values, set }: { item: Detail; values: Values; set: SetValues }) {
+  const format = useFormat();
+  const said = useNext(item, values);
   if (!values.zone)
     return (
       <p className="small muted">
@@ -169,7 +130,7 @@ function Where({ values, set }: { values: Values; set: (changes: Partial<Values>
   );
 }
 
-function Schedule({ values, set }: { values: Values; set: (changes: Partial<Values>) => void }) {
+function Schedule({ item, values, set }: { item: Detail; values: Values; set: SetValues }) {
   return (
     <>
       <EveryFields values={values} set={set}>
@@ -182,7 +143,11 @@ function Schedule({ values, set }: { values: Values; set: (changes: Partial<Valu
             set({ from });
           }}
         />
+        <AtField values={values} set={set} />
       </EveryFields>
+      <Days values={values} set={set} />
+      {values.ends && <EndFields ends={values.ends} from={values.from} set={set} />}
+      <MoreLinks values={values} set={set} />
       <div className="p-field">
         <span className="label">If one is missed</span>
         <div>
@@ -200,21 +165,13 @@ function Schedule({ values, set }: { values: Values; set: (changes: Partial<Valu
         </div>
         <span className="small muted">{MISSED_NOTES[values.ifMissed]}</span>
       </div>
-      <Where values={values} set={set} />
+      <Where item={item} values={values} set={set} />
     </>
   );
 }
 
 /** "Last done 05/10/26, so the next is about 05/10/27." */
-function AfterDone({
-  item,
-  values,
-  set,
-}: {
-  item: Detail;
-  values: Values;
-  set: (changes: Partial<Values>) => void;
-}) {
+function AfterDone({ item, values, set }: { item: Detail; values: Values; set: SetValues }) {
   const format = useFormat();
   const last = lastDone(format, item.repeat.occurrences);
   const every = Number(values.every);
@@ -226,7 +183,9 @@ function AfterDone({
     <>
       <EveryFields values={values} set={set}>
         <span className="p-unit muted">after you last did it</span>
+        <AtField values={values} set={set} />
       </EveryFields>
+      <MoreLinks values={values} set={set} />
       <p className="small muted">
         {when} There is only ever one: the next counts from the day you tick it.
       </p>
@@ -234,7 +193,7 @@ function AfterDone({
   );
 }
 
-function KindSwitch({ values, set }: { values: Values; set: (changes: Partial<Values>) => void }) {
+function KindSwitch({ values, set }: { values: Values; set: SetValues }) {
   return (
     <div>
       <Segmented
@@ -245,7 +204,7 @@ function KindSwitch({ values, set }: { values: Values; set: (changes: Partial<Va
         ]}
         value={values.kind}
         onChange={(kind) => {
-          set({ kind: kind as Kind });
+          set({ kind: kind as Values["kind"] });
         }}
       />
     </div>
@@ -266,17 +225,21 @@ export function RepeatPanel({ item, more }: { item: Detail; more: More }) {
   const repeat = (event: SubmitEvent) => {
     event.preventDefault();
     setFailed(null);
-    writes.repeat(item.id, toRepeat(item, values)).then(close, (error: unknown) => {
+    writes.repeat(item.id, toRepeat(values)).then(close, (error: unknown) => {
       const code = error instanceof ApiError ? (error.code ?? "") : "";
       setFailed(REFUSED[code] ?? "That didn't go through. Try again.");
     });
   };
+  const rule = item.repeat.series?.rule;
   return (
     <form className="card" aria-label="Repeat" onSubmit={repeat}>
       <h3>Repeat</h3>
+      {rule && !readRule(rule) && (
+        <Warning>It repeats in a way this form can&apos;t show. Repeat replaces it.</Warning>
+      )}
       <KindSwitch values={values} set={set} />
       {values.kind === "schedule" ? (
-        <Schedule values={values} set={set} />
+        <Schedule item={item} values={values} set={set} />
       ) : (
         <AfterDone item={item} values={values} set={set} />
       )}

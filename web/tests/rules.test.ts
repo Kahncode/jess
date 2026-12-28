@@ -66,7 +66,7 @@ describe("the approval frame", () => {
 
 // The components' own code: not the gallery, whose invented data has a calendar's own colors
 const COMPONENTS = files(src).filter((path) =>
-  /^(components|pencil)\/|^styles\/(components|screens|plan|today|chats|capture|brain)\.css$/.test(
+  /^(components|pencil)\/|^styles\/(components|screens|plan|today|chats|capture|brain|sources|added)\.css$/.test(
     name(path),
   ),
 );
@@ -107,7 +107,7 @@ describe("the components' CSS and code", () => {
 // screens shown before sign-in, which never load a theme, spell "Jess"
 describe("the assistant's name", () => {
   const BEFORE_SIGN_IN = [
-    // The calendar's name at Google, whatever the theme
+    // The names of the calendar and the label at Google, whatever the theme
     "lib/jess-calendar.ts",
     "lib/theme.ts",
     "routes/setup/sign-in-step.tsx",

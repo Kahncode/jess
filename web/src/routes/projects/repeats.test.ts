@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { Formatter } from "@/lib/format";
 import { occurrence, series } from "@/test/fake-times";
-import { addUnits, datesFrom, everyOf, lateBy, repeatLine, ruleFor, type Unit } from "./repeats";
+import { readRule, writeRule } from "./repeat-rule";
+import { addUnits, lateBy, repeatLine, repeatsFact, type Unit } from "./repeats";
 
 // Thursday 17/12/26, noon
 const NOW = new Date("2026-12-17T12:00:00");
@@ -18,16 +19,6 @@ describe("the date math of a repeat", () => {
     expect(addUnits(day, count, unit)).toBe(moved);
   });
 
-  it.each<[string, number, Unit, string, string[]]>([
-    ["2024-12-14", 2, "years", "2026-12-17", ["2028-12-14", "2030-12-14"]],
-    ["2026-01-31", 1, "months", "2026-02-01", ["2026-02-28", "2026-03-31", "2026-04-30"]],
-    ["2026-12-06", 1, "weeks", "2026-12-17", ["2026-12-20", "2026-12-27"]],
-    ["2026-12-17", 3, "days", "2026-12-17", ["2026-12-17", "2026-12-20"]],
-    ["2027-03-01", 1, "months", "2026-12-17", ["2027-03-01"]],
-  ])("from %s every %i %s, the next after %s are %j", (start, every, unit, from, next) => {
-    expect(datesFrom(start, every, unit, from, next.length)).toEqual(next);
-  });
-
   it.each<[string, string, string | null]>([
     ["2026-07-05", "2026-10-05", "3 months"],
     ["2026-01-31", "2026-02-28", "a month"],
@@ -40,11 +31,59 @@ describe("the date math of a repeat", () => {
   ])("due %s and done %s is %j late", (due, day, late) => {
     expect(lateBy(due, day)).toBe(late);
   });
+});
 
-  it("reads back only the rules it writes", () => {
-    expect(everyOf(ruleFor(2, "years"))).toEqual({ every: 2, unit: "years" });
-    expect(everyOf(ruleFor(1, "weeks"))).toEqual({ every: 1, unit: "weeks" });
-    expect(everyOf("FREQ=WEEKLY;BYDAY=SU,WE")).toBeNull();
+describe("the rule of a schedule", () => {
+  it.each([
+    ["FREQ=DAILY", null, "Every day"],
+    ["FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", "18:00:00", "Every weekday at 18:00"],
+    ["FREQ=WEEKLY;BYDAY=TU,SA,SU", null, "Every Tuesday, Saturday and Sunday"],
+    [
+      "FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,TH;COUNT=10",
+      null,
+      "Every 2 weeks on Tuesday and Thursday, 10 times",
+    ],
+    ["FREQ=MONTHLY;BYMONTHDAY=-1", null, "The last day of each month"],
+    ["FREQ=MONTHLY;BYMONTHDAY=1,31,-1", null, "The 1st, 31st and last day of each month"],
+    ["FREQ=MONTHLY;INTERVAL=3;BYDAY=-1FR", null, "Every 3 months on the last Friday"],
+    ["FREQ=YEARLY;BYMONTH=3,9;BYDAY=1MO", null, "The first Monday of March and September"],
+    [
+      "FREQ=YEARLY;INTERVAL=2;BYMONTH=6;BYMONTHDAY=15",
+      "09:00:00",
+      "Every 2 years on the 15th of June at 09:00",
+    ],
+    [
+      "FREQ=MONTHLY;INTERVAL=2;UNTIL=20271231",
+      null,
+      "Every 2 months, from 14/12/24, until 31/12/27",
+    ],
+  ])("%s is read, said and written back as it was", (text, at, said) => {
+    const rule = readRule(text);
+    expect(rule && writeRule(rule, "2024-12-14")).toBe(text);
+    const repeats = series("one", { rule: text, at, starts_on: "2024-12-14" });
+    expect(repeatsFact(format, repeats, NOW)).toBe(said);
+  });
+
+  it("falls on the day it starts on where nothing is pressed", () => {
+    const day = { by: "dates" as const, dates: [] };
+    const written = (unit: Unit) =>
+      writeRule({ every: 1, unit, days: [], months: [], day, end: { by: "never" } }, "2024-12-14");
+    expect(written("weeks")).toBe("FREQ=WEEKLY");
+    expect(written("months")).toBe("FREQ=MONTHLY;BYMONTHDAY=14");
+    expect(written("years")).toBe("FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=14");
+  });
+
+  it.each([
+    "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1",
+    "FREQ=MONTHLY;BYDAY=MO",
+    "FREQ=MONTHLY;BYDAY=1MO,3MO",
+    "FREQ=MONTHLY;BYMONTHDAY=-2",
+    "FREQ=YEARLY;BYDAY=1MO",
+    "FREQ=YEARLY;BYMONTH=3,9",
+    "FREQ=DAILY;BYDAY=MO",
+    "FREQ=WEEKLY;INTERVAL=2;WKST=SU",
+  ])("%s says more than the form can", (text) => {
+    expect(readRule(text)).toBeNull();
   });
 });
 
