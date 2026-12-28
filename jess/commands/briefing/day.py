@@ -2,12 +2,13 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
-from itertools import pairwise
+from datetime import date, datetime, timedelta
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.briefing.evening import wrapped_day
 from jess.commands.calendars.days import zone_or_utc
 from jess.commands.calendars.views import CalendarEventView
 from jess.commands.day.views import DayTask, DayView, read_day
@@ -91,6 +92,7 @@ def _leaving(trips: Sequence[TripView], day: DayView, after: datetime) -> list[P
 
 
 def _conflicts(things: Sequence[_Thing]) -> list[PartRow]:
+    """Each two that overlap, as the later one starts: a long one may overlap several."""
     return [
         PartRow(
             text=f"“{one.title}” and “{other.title}” are at the same time",
@@ -98,7 +100,8 @@ def _conflicts(things: Sequence[_Thing]) -> list[PartRow]:
             at=other.starts_at,
             link=other.link,
         )
-        for one, other in pairwise(things)
+        for index, other in enumerate(things)
+        for one in things[:index]
         if other.starts_at < one.ends_at
     ]
 
@@ -112,16 +115,18 @@ def _unread(day: DayView) -> list[PartRow]:
     ]
 
 
-async def _day(session: AsyncSession, now: datetime, days_on: int) -> tuple[DayView, list[_Thing], set[UUID]]:
+async def _day(
+    session: AsyncSession, day_on: date, zone: ZoneInfo, now: datetime
+) -> tuple[DayView, list[_Thing], set[UUID]]:
     """What is still to come of it."""
-    zone = await zone_or_utc(session)
-    day = await read_day(session, now.astimezone(zone).date() + timedelta(days=days_on), zone)
+    day = await read_day(session, day_on, zone)
     outside = await outside_items(session, {each.item_id for each in day.tasks})
     return day, [each for each in _things(day, outside) if each.ends_at > now], outside
 
 
 async def your_day(session: AsyncSession, _: NoSettings, now: datetime) -> list[PartRow]:
-    day, things, outside = await _day(session, now, 0)
+    zone = await zone_or_utc(session)
+    day, things, outside = await _day(session, now.astimezone(zone).date(), zone, now)
     tasks = _open(day.tasks)
     rows = _first(things, tasks, outside) + _leaving(day.trips, day, now) + _conflicts(things) + _unread(day)
     if tasks:
@@ -136,7 +141,8 @@ async def your_day(session: AsyncSession, _: NoSettings, now: datetime) -> list[
 
 
 async def tomorrow(session: AsyncSession, _: NoSettings, now: datetime) -> list[PartRow]:
-    day, things, outside = await _day(session, now, 1)
+    wrapped, zone = await wrapped_day(session, now)
+    day, things, outside = await _day(session, wrapped + timedelta(days=1), zone, now)
     return _first(things, _open(day.tasks), outside) + _leaving(day.trips, day, now)[:1] + _unread(day)
 
 

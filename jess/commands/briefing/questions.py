@@ -1,10 +1,12 @@
 """The questions that can't wait for the next check-in (features §9b): today's in the brief, tomorrow's in the wrap."""
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.briefing.evening import wrapped_day
 from jess.commands.briefing.mail import mail_is_connected
 from jess.commands.calendars.days import starts, zone_or_utc
 from jess.commands.decisions.kinds import KINDS
@@ -39,22 +41,21 @@ async def _questions(session: AsyncSession, now: datetime, wanted: ColumnElement
     ]
 
 
-async def _before(session: AsyncSession, now: datetime, days: int) -> ColumnElement[bool]:
-    """Needed by the end of today, or of a day after."""
-    zone = await zone_or_utc(session)
-    return Decision.decide_by < starts(now.astimezone(zone).date() + timedelta(days=days), zone)
+def _by_the_end_of(day: date, zone: ZoneInfo) -> ColumnElement[bool]:
+    return Decision.decide_by < starts(day + timedelta(days=1), zone)
 
 
 async def to_decide(session: AsyncSession, _: NoSettings, now: datetime) -> list[PartRow]:
-    return await _questions(session, now, await _before(session, now, 1))
+    zone = await zone_or_utc(session)
+    return await _questions(session, now, _by_the_end_of(now.astimezone(zone).date(), zone))
 
 
 async def evening_questions(session: AsyncSession, _: NoSettings, now: datetime) -> list[PartRow]:
     """Those needed by tomorrow, and what came of the tasks that slipped today."""
-    day = starts(now.astimezone(zone := await zone_or_utc(session)).date(), zone)
+    day, zone = await wrapped_day(session, now)
     matters = [Decision.matter_key.startswith(each, autoescape=True) for each in (IN_THE_WAY, TASK)]
-    slipped = or_(*matters) & (Decision.created_at >= day)
-    return await _questions(session, now, or_(await _before(session, now, 2), slipped))
+    slipped = or_(*matters) & (Decision.created_at >= starts(day, zone))
+    return await _questions(session, now, or_(_by_the_end_of(day + timedelta(days=1), zone), slipped))
 
 
 DECIDE = register_part(

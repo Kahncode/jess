@@ -19,6 +19,7 @@ _MARKER = re.compile(r"\{\{\s*(\w+)\s*:(.*?)\}\}", re.DOTALL)
 _SYMBOLS = {"EUR": "€", "GBP": "£", "USD": "$"}
 _THOUSANDS = 3
 _NUMBER = re.compile(r"\d+(?:[.,:]\d+)*")
+_TIME = re.compile(r"(\d{1,2}):(\d{2})")
 
 
 class PartToWord(BaseModel):
@@ -90,9 +91,10 @@ class _Facts:
 
 def _values(number: str) -> set[Decimal | str]:
     """What the number may be, as people write it: "1,470" is a thousand or more, or one and a half."""
+    if time := _TIME.fullmatch(number):
+        return {f"{int(time[1])}:{time[2]}"}
     if ":" in number:
-        hours, _, rest = number.partition(":")
-        return {f"{int(hours)}:{rest}"}
+        return {number}  # an address and its port, a verse: as written, since anyone may have written it
     whole, separator, last = re.sub(r"[.,](?=.*[.,])", "", number).replace(",", ".").partition(".")
     values: set[Decimal | str] = {Decimal(f"{whole}{separator}{last}")}
     return values | {Decimal(whole + last)} if len(last) == _THOUSANDS else values

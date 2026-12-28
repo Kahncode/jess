@@ -61,6 +61,16 @@ async def test_a_project_is_one_line_with_its_next_step(desk: BriefingDesk) -> N
     assert (row.text, row.note) == ("The move", "Next: Call the bank")
 
 
+async def test_a_long_appointment_conflicts_with_each_it_overlaps(desk: BriefingDesk) -> None:
+    desk.plan.now = at(24, 8)
+    for title, starts, ends in (("Offsite", 9, 17), ("Call", 10, 11), ("Dentist", 14, 15), ("Dinner", 17, 19)):
+        desk.plan.busy(title, at(24, starts), at(24, ends))
+    await desk.plan.desk.copy.sync()
+
+    conflicts = [each for each in await desk.texts("brief.day") if "same time" in each]
+    assert conflicts == ["“Offsite” and “Call” are at the same time", "“Offsite” and “Dentist” are at the same time"]
+
+
 async def test_the_card_kept_turns_them_on_but_for_those_turned_off(desk: BriefingDesk) -> None:
     ships = await desk.ship()
     assert {key: each["is_on"] for key, each in ships.items()} == {"brief": False, "wrap": False}

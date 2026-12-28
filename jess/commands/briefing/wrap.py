@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.briefing.day import appointments
+from jess.commands.briefing.evening import wrapped_day
 from jess.commands.briefing.slipped import slipped_rows
 from jess.commands.calendars.days import starts, zone_or_utc
 from jess.commands.day.finished import read_finished
@@ -21,14 +22,11 @@ from jess.db.item_models import Item
 
 # How many you are asked how long they took, never all of them
 MOST_ASKED = 3
-# Work that ends past midnight wraps up the day it started
-_DAY_ENDS = timedelta(hours=4)
 _NOTHING = "Nothing planned, nothing done. The day was yours."
 
 
 async def _day_of(session: AsyncSession, now: datetime) -> tuple[date, Span]:
-    zone = await zone_or_utc(session)
-    day = (now.astimezone(zone) - _DAY_ENDS).date()
+    day, zone = await wrapped_day(session, now)
     return day, Span(starts(day, zone), max(now, starts(day + timedelta(days=1), zone)))
 
 
