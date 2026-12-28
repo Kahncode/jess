@@ -14,7 +14,7 @@ from jess.commands.items.create import example_item
 from jess.commands.items.lifecycle import Complete
 from jess.commands.runs.starting import Restart, claim_due_wakes
 from jess.commands.series import clock
-from jess.commands.series.commands import AfterDone, OnSchedule, SetRepeat
+from jess.commands.series.commands import AfterDone, OnSchedule, SetRepeat, dates_ahead
 from jess.commands.series.engine import IfMissed, NoTimeZoneError, ZoneMode
 from jess.commands.series.occurrences import MoveOccurrence, SkipOccurrence
 from jess.commands.series.rules import Unit
@@ -171,3 +171,59 @@ async def test_the_lists_show_a_repeating_items_oldest_open_occurrence(api: Asyn
 
     listed = (await api.get("/api/items")).json()["items"]
     assert [entry["occurrence"]["due_on"] for entry in listed if entry["id"] == item_id] == ["2027-01-31"]
+
+
+@pytest.mark.parametrize(
+    ("rule", "starts_on", "at", "said"),
+    [
+        # Sunday 28/03/2027, 03:10 in Paris: the clocks went from 02:00 to 03:00, so 02:30 is 03:30, still to come
+        ("FREQ=DAILY", date(2027, 3, 1), time(2, 30), ["2027-03-28", "2027-03-29"]),
+        ("FREQ=DAILY", date(2027, 3, 1), time(3), ["2027-03-29", "2027-03-30"]),
+        ("FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", date(2027, 3, 26), time(18), ["2027-03-29", "2027-03-30"]),
+        ("FREQ=MONTHLY;BYMONTHDAY=-1", date(2027, 1, 1), None, ["2027-03-31", "2027-04-30"]),
+        ("FREQ=MONTHLY;BYMONTHDAY=30,31", date(2028, 2, 1), None, ["2028-02-29", "2028-03-30"]),
+        ("FREQ=YEARLY;BYMONTH=3,9;BYDAY=1MO", date(2027, 3, 2), None, ["2027-09-06", "2028-03-06"]),
+        ("FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,TH;COUNT=3", date(2027, 3, 16), None, ["2027-03-30"]),
+        ("FREQ=WEEKLY;UNTIL=20270320", date(2027, 3, 1), None, []),
+    ],
+)
+async def test_the_dates_said_back_are_those_then_created(  # noqa: PLR0913, PLR0917
+    api: AsyncClient, now: Clock, rule: str, starts_on: date, at: time | None, said: list[str]
+) -> None:
+    now.at = datetime(2027, 3, 28, 1, 10, tzinfo=UTC)
+    space = await api.post("/api/spaces", json={"name": "Home"}, headers=write_headers())
+    body = {"title": "Pay the rent", "space_id": space.json()["value"]["id"]}
+    item_id = (await api.post("/api/items", json=body, headers=write_headers())).json()["value"]["id"]
+    zone = {"zone_mode": "fixed", "time_zone": "Europe/Paris"}
+    schedule = {"rule": rule, "starts_on": starts_on.isoformat(), **zone} | ({"at": at.isoformat()} if at else {})
+
+    async def ahead() -> list[str]:
+        answer = await api.get(f"/api/items/{item_id}/repeat/dates", params=schedule)
+        assert answer.status_code == 200, answer.text
+        return answer.json()
+
+    assert await ahead() == said
+    repeat = {"kind": "schedule", **schedule}
+    done = await api.put(f"/api/items/{item_id}/repeat", json={"repeat": repeat}, headers=write_headers())
+    created = sorted(o["due_on"] for o in done.json()["value"]["occurrences"])
+    # A date far ahead is created once the one before it came
+    assert created[:2] == said[: len(created)]
+    assert len(created) >= min(len(said), 1)
+    # The same once it repeats so, and the form is opened again
+    assert await ahead() == said
+
+
+async def test_a_date_whose_time_came_is_not_said_back_at_a_later_time(
+    database: Database, user_id: UUID, now: Clock
+) -> None:
+    daily = OnSchedule(rule="FREQ=DAILY", starts_on=date(2027, 1, 4), at=time(9))
+    now.at = datetime(2027, 1, 4, 7, tzinfo=UTC)
+    async with database.transaction(user_id=user_id) as session:
+        item_id = await repeating(session, "Water the plants", daily)
+        # 11:00 in Paris: today's, still open, stays at 09:00
+        now.at = datetime(2027, 1, 4, 10, tzinfo=UTC)
+        later = daily.model_copy(update={"at": time(18)})
+        said = await dates_ahead(session, item_id, later)
+        changed = await run(session, SetRepeat(item_id=item_id, repeat=later))
+        created = sorted(o.due_on for o in changed.occurrences if o.due_time == time(18))
+    assert said == created[:2] == [date(2027, 1, 5), date(2027, 1, 6)]

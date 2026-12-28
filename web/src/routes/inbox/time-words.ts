@@ -30,9 +30,10 @@ export function besideOf<K extends Beside["kind"]>(card: Card, kind: K): BesideO
 
 const RELATIVE = new Set(["Today", "Tomorrow", "Yesterday"]);
 
-function spokenDay(format: Formatter, at: string): string {
+/** Within a sentence: "today", "Tue 22/12"; or another day as `other` writes it. */
+export function spokenDay(format: Formatter, at: string, other?: (at: string) => string): string {
   const day = format.day(at);
-  return RELATIVE.has(day) ? day.toLowerCase() : day;
+  return RELATIVE.has(day) ? day.toLowerCase() : (other?.(at) ?? day);
 }
 
 /** "14:30" today, "Tue 22/12 14:30" another day. */

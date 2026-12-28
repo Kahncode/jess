@@ -17,6 +17,7 @@ from jess.commands.agreement.texts import how_to_work
 from jess.commands.brain.core import core_facts
 from jess.commands.costs.ledger import Purpose
 from jess.commands.decisions.beside import FoundIn
+from jess.commands.decisions.thread import ThreadRead
 from jess.commands.going_through.cutting import Cut, Passage, chunks, cut, numbered
 from jess.commands.going_through.parts import with_files
 from jess.commands.going_through.proposing import ProposeTopics
@@ -61,6 +62,8 @@ class _Taken:
     passages: list[Passage]
     # Of a thread: all of its emails, gone through once this ends
     emails: tuple[str, ...] = ()
+    # That thread as it is now; None: it is a document, or wasn't gone through
+    read: ThreadRead | None = None
 
 
 @agent_job(name="sources.go_run")
@@ -113,12 +116,16 @@ async def _go(held: HeldRun) -> Outcome:
         all_of_it.segments.sort(key=lambda each: each.start)
     # As the tools will quote them, so that finding one costs no call
     await _check(held, source, all_of_it.texts)
-    return await _propose(held, source, all_of_it, taken.emails)
+    return await _propose(held, source, all_of_it, taken)
 
 
-async def _propose(held: HeldRun, source: SourceRow, found: Cut, emails: tuple[str, ...]) -> Outcome:
+async def _propose(held: HeldRun, source: SourceRow, found: Cut, taken: _Taken) -> Outcome:
     command = ProposeTopics(
-        source_id=source.id, segments=tuple(found.segments), readings=tuple(found.readings), emails=emails
+        source_id=source.id,
+        segments=tuple(found.segments),
+        readings=tuple(found.readings),
+        emails=taken.emails,
+        read=taken.read,
     )
     async with held.work(frozenset({command.command})).transaction() as session:
         if await _mine(session, held) is None:
@@ -158,7 +165,9 @@ async def _thread(held: HeldRun, source: SourceRow) -> _Taken:
     passages = [
         Passage(each.label, each.start, each.end, each.text, part=part.id) for part in parts for each in part.passages
     ]
-    return _Taken(passages, tuple(dict.fromkeys([*before, *ids])))
+    dates = [each.headers.at for each in thread.emails]
+    read = ThreadRead(emails=len(dates), first_at=min(dates), last_at=max(dates))
+    return _Taken(passages, tuple(dict.fromkeys([*before, *ids])), read)
 
 
 def _found_in(source: SourceRow) -> FoundIn:

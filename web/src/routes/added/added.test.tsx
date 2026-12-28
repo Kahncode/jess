@@ -146,8 +146,7 @@ it("adds nothing found in what was shared before Keep, and leaves out what you s
     expect(listed()).toEqual(["Pay for the school trip"]);
   });
   expect(jess.writes).toEqual([
-    ["POST /api/captures/note/accept", { thing_ids: ["pay"] }],
-    ["POST /api/captures/note/skip", { thing_ids: ["sign"] }],
+    ["POST /api/captures/note/accept", { thing_ids: ["pay"], skipped_ids: ["sign"] }],
   ]);
 });
 

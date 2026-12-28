@@ -1,5 +1,5 @@
 // Typing what you add (daily-5-capture.js, Adding): Enter saves it and empties the field at once, for the next. `#`,
-// `@` and `p1` to `p4` are picked from a list; a long text pasted is one note, and a picture is attached, pasted or
+// `@` and `p1` to `p4` are picked from a list; a long text pasted is one note, and files are attached, pasted or
 // dropped.
 
 import {
@@ -15,12 +15,11 @@ import { flushSync } from "react-dom";
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
 import { Warning } from "@/components/surfaces";
-import { PICTURE_TYPES } from "@/lib/pictures";
 import { type Pick, picked, readLine, suggest, type Suggestions } from "@/lib/shortcuts";
 import { AddedList } from "@/shell/adding/added";
 import { EMPTY, useAdding } from "@/shell/adding/context";
+import type { useFiles } from "@/shell/adding/files";
 import { MicButton } from "@/shell/adding/mic";
-import type { usePictures } from "@/shell/adding/pictures";
 import { useNames } from "@/shell/adding/queries";
 import { WaitingLine } from "@/shell/adding/waiting";
 import { WAITS } from "@/shell/adding/words";
@@ -221,8 +220,7 @@ function Attach({ onFiles }: { onFiles: (files: readonly File[]) => void }) {
         type="file"
         hidden
         multiple
-        accept={PICTURE_TYPES.join(",")}
-        aria-label="Pictures to attach"
+        aria-label="Files to attach"
         onChange={({ target }) => {
           onFiles([...(target.files ?? [])]);
           target.value = "";
@@ -235,7 +233,7 @@ function Attach({ onFiles }: { onFiles: (files: readonly File[]) => void }) {
   );
 }
 
-export function Typing({ pictures }: { pictures: ReturnType<typeof usePictures> }) {
+export function Typing({ files }: { files: ReturnType<typeof useFiles> }) {
   const { draft, setDraft, why, kept } = useAdding();
   const line = useLine();
   const { add, lost } = useAddLine(line);
@@ -245,11 +243,11 @@ export function Typing({ pictures }: { pictures: ReturnType<typeof usePictures> 
     add();
   };
   const onPaste = (event: ClipboardEvent) => {
-    const files = [...event.clipboardData.files];
+    const pasted = [...event.clipboardData.files];
     const text = event.clipboardData.getData("text/plain");
-    if (!text && files.length) {
+    if (!text && pasted.length) {
       event.preventDefault();
-      pictures.take(files);
+      files.take(pasted);
       return;
     }
     setDraft((was) => ({ ...was, pasted: true }));
@@ -264,13 +262,13 @@ export function Typing({ pictures }: { pictures: ReturnType<typeof usePictures> 
         {note ? <NoteField onAdd={add} /> : <LineField line={line} onPaste={onPaste} />}
         <div className="add-under">
           <span className="small muted grow"># project, @ label, p1 to p4 priority</span>
-          <Attach onFiles={pictures.take} />
+          <Attach onFiles={files.take} />
         </div>
       </form>
       {lost && (
         <Warning>I couldn&apos;t save &quot;{lost}&quot; on this device. Try again.</Warning>
       )}
-      {pictures.refused && <Warning>{pictures.refused}</Warning>}
+      {files.refused && <Warning>{files.refused}</Warning>}
       {why && kept.length > 0 && (
         <p className="add-why small" role="status">
           <Icon name="warn" />

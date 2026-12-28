@@ -1,15 +1,16 @@
 """How items repeat, and their occurrences one by one (features §3, tech §3.2), each write with undo."""
 
 from datetime import date, time
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
 from jess.api.dependencies import Session
 from jess.api.items import REFUSED, run
 from jess.api.written import Written
-from jess.commands.series.commands import Repeat, SetRepeat, StopRepeating
+from jess.commands.series.commands import OnSchedule, Repeat, SetRepeat, StopRepeating, dates_ahead
 from jess.commands.series.occurrences import ChangeOccurrence, MoveOccurrence, SkipOccurrence, Window
 from jess.commands.series.views import OccurrenceView, Repeating
 
@@ -30,6 +31,12 @@ class Move(BaseModel):
 async def set_repeat(session: Session, item_id: UUID, body: RepeatBody) -> Written[Repeating]:
     """Make the item repeat, or change how: its open occurrences still to come are replaced."""
     return await run(session, SetRepeat(item_id=item_id, repeat=body.repeat))
+
+
+@router.get("/items/{item_id}/repeat/dates", responses=REFUSED)
+async def read_repeat_dates(session: Session, item_id: UUID, schedule: Annotated[OnSchedule, Query()]) -> list[date]:
+    """The next two dates the item would come on, on this schedule: fewer when it ends before. Nothing is written."""
+    return await dates_ahead(session, item_id, schedule)
 
 
 @router.delete("/items/{item_id}/repeat", responses=REFUSED)

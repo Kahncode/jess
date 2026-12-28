@@ -47,14 +47,15 @@ export const isAsked = ({ questions }: Thing) => questions.length > 0;
 export const isProposed = ({ outcome }: Thing) => outcome === "proposed";
 /** Added, or there already, with nothing left to ask. */
 export const isSettled = (thing: Thing) => thing.item !== null && !isAsked(thing);
-const isNothing = ({ outcome }: Thing) => outcome === "nothing";
-/** Listed under Added: also what Jess made nothing of, so that it can be put right. */
-export const isListed = (thing: Thing) => isSettled(thing) || isNothing(thing);
+export const isNothing = ({ outcome }: Thing) => outcome === "nothing";
+/** Listed under Added: also what Jess made nothing of, so that it can be put right. A source's is folded (said.tsx). */
+export const isListed = (thing: Thing) => isSettled(thing) || (isNothing(thing) && !thing.passage);
 
 /** "5 things from your note", "3 things in what you shared". */
 export function reviewTitle({ capture, things }: Review): string {
   const found = things.filter((thing) => thing.outcome !== "skipped" && !isNothing(thing)).length;
-  const source = sourceOf(capture);
+  const name = things.find(({ passage }) => passage)?.passage?.name;
+  const source = name ? `"${name}"` : sourceOf(capture);
   if (!found) return `Nothing to add from ${source}`;
   return `${count(found, "thing")} ${capture.outside ? "in" : "from"} ${source}`;
 }

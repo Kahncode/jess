@@ -60,6 +60,9 @@ describe("the formatter", () => {
       ].map((at) => format.day(at, now)),
     ).toEqual(["Today", "Today", "Tomorrow", "Monday", "Wed 02/12", "14/01/27"]);
     expect(format.day("2026-12-16T22:00:00Z", now)).toBe("Yesterday");
+    expect(
+      ["2026-12-02T09:00:00Z", "2026-12-31T23:30:00Z"].map((at) => format.monthDay(at, now)),
+    ).toEqual(["02/12", "01/01/27"]);
     expect(format.ago("2026-12-17T22:28:00Z", now)).toBe("2 min ago");
     expect(format.ago("2026-12-17T19:00:00Z", now)).toBe("3 h ago");
   });

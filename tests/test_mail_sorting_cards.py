@@ -37,7 +37,7 @@ async def test_the_tasks_of_a_thread_wait_on_one_card_for_your_yes(desk: Sorting
     await desk.wake(read(to_do("Book\0 the van"), to_do("book the van", "Measure the sofa")))
 
     (card,) = await desk.cards("captures.proposals")
-    assert "2 things" in card["payload"]["title"]
+    assert "these 2" in card["payload"]["title"]
     assert list((await desk.run(TITLES)).scalars()) == []
 
     await desk.answer(card, confirmed=True)

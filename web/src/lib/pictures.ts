@@ -30,6 +30,9 @@ export function base64Of(file: File): Promise<string> {
   });
 }
 
+/** Whether it is one to sort for what it shows; anything else is kept as a file. */
+export const isPicture = (file: File) => pictureType(file) !== null && file.size <= MOST_BYTES;
+
 /** Its type, or null when Jess can't read it. Some systems give an iPhone's photo no type: its name then says. */
 export function pictureType({ type, name }: Pick<File, "type" | "name">): string | null {
   if (PICTURE_TYPES.includes(type)) return type;
