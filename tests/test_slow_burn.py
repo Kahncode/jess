@@ -8,7 +8,7 @@ from uuid import UUID, uuid7
 import psycopg
 import pytest
 from httpx2 import AsyncClient
-from sqlalchemy import insert
+from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands import Actor, execute, undo
@@ -19,10 +19,12 @@ from jess.commands.items.links import Link, LinkKind
 from jess.commands.items.log import EntryKind, write_to_log
 from jess.commands.items.waiting import SetAside, SetWaiting
 from jess.commands.layer import ChangeSetRow, recording
+from jess.commands.mail_follow_ups.answers import EndWait
 from jess.commands.objectives.commands import ChooseForWeek
 from jess.commands.slow_burn.commands import BringUpAgain, LeaveAlone, PassOver, TurnSlowBurn
 from jess.commands.slow_burn.finding import NeverGotTo, never_got_to
 from jess.db.database import Database
+from jess.db.item_models import WaitingOn
 from jess.db.planning_models import PlannedBlock
 from jess.db.user import require_user
 from tests.conftest import write_headers
@@ -119,6 +121,14 @@ async def _wait(session: AsyncSession, ids: Ids) -> None:
     await execute(session, wait, actor=Actor.JESS)
 
 
+async def _wait_changed_then_over(session: AsyncSession, ids: Ids) -> None:
+    """Only the change of the wait is yours."""
+    await _wait(session, ids)
+    await run(session, SetWaiting(item_id=ids["Gate"], who="The smith", what="A hinge", chase_on=date(2027, 1, 15)))
+    wait_id = (await session.execute(select(WaitingOn.id).where(WaitingOn.item_id == ids["Gate"]))).scalar_one()
+    await execute(session, EndWait(wait_id=wait_id), actor=Actor.JESS)
+
+
 async def _block(session: AsyncSession, ids: Ids) -> None:
     await run(session, Link(kind=LinkKind.BLOCKS, from_item_id=ids["Archive"], to_item_id=ids["Gate"]))
 
@@ -149,6 +159,7 @@ CASES: dict[str, tuple[Arrange, set[str]]] = {
     "planned 3 weeks ago": (plan("Gate", -21), {"Attic"}),
     "planned 5 weeks ago": (plan("Gate", -35), BOTH),
     "waiting": (_wait, {"Attic"}),
+    "its wait changed, then over": (_wait_changed_then_over, {"Attic"}),
     "blocked": (_block, {"Attic"}),
     "set aside": (_aside, {"Attic"}),
     # What happened in it happened to it: what is left of it is found by itself

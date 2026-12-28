@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.items.common import Status
 from jess.commands.layer import Actor
 from jess.commands.objectives.weeks import WEEK
-from jess.db.item_models import Item, ItemEvent
+from jess.db.item_models import Item, ItemEvent, WaitingOn
 from jess.db.models import Change, ChangeSet
 from jess.db.passed_models import PassedTime
 from jess.db.planning_models import PlannedBlock, WeekObjective
@@ -72,11 +72,15 @@ def _worked_on() -> list[Select]:
 
 
 def _edited() -> Select:
+    # A change of a row keeps only the columns that changed: a wait changed in place names its item in its own row.
+    # A label merged into another is no edit of the items that have it.
     beside = func.coalesce(Change.after, Change.before)["item_id"].astext
-    item_id = func.coalesce(cast(beside, Uuid), Change.row_id)
+    item_id = func.coalesce(cast(beside, Uuid), WaitingOn.item_id, Change.row_id)
     return (
         select(item_id, literal(Touch.EDITED.value), ChangeSet.created_at)
+        .select_from(Change)
         .join(ChangeSet, ChangeSet.id == Change.change_set_id)
+        .outerjoin(WaitingOn, and_(Change.table_name == "waiting_on", WaitingOn.id == Change.row_id))
         .where(
             ChangeSet.actor == Actor.YOU,
             # Adding an item isn't editing it

@@ -135,8 +135,10 @@ class Tree:
         lines = {above: self.rows[above] for each in left for above in self.line(each)}
         waits = sorted((row for row in lines.values() if row.who is not None), key=lambda row: (row.chase_on, row.id))
         if waits:
-            first = {row.who: StepWait(item_id=row.id, who=row.who) for row in reversed(waits)}
-            return NextStep(state=NextState.WAITING, waiting_on=list(reversed(first.values())))
+            first: dict[str, StepWait] = {}
+            for row in waits:
+                first.setdefault(row.who, StepWait(item_id=row.id, who=row.who))
+            return NextStep(state=NextState.WAITING, waiting_on=list(first.values()))
         if blockers := {ref.id: ref for each in lines for ref in self._blockers.get(each, ())}:
             return NextStep(state=NextState.BLOCKED, blocked_by=[blockers[each] for each in sorted(blockers)])
         paused = any(row.status == Status.PAUSED for row in lines.values())

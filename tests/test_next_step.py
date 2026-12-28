@@ -79,9 +79,9 @@ async def _part_held(session: AsyncSession, ids: Ids) -> None:
 
 
 async def _all_wait(session: AsyncSession, ids: Ids) -> None:
-    await wait(session, ids["First"], "Marta")
-    await wait(session, ids["Second"], "Paul", date(2027, 1, 4))
-    await wait(session, ids["Part"], "Marta")
+    await wait(session, ids["First"], "Marta", date(2027, 1, 8))
+    await wait(session, ids["Second"], "Paul", date(2027, 1, 5))
+    await wait(session, ids["Part"], "Marta", date(2027, 1, 4))
 
 
 async def _all_after(session: AsyncSession, ids: Ids) -> None:
@@ -117,7 +117,7 @@ CASES: list[tuple[Arrange, tuple[str, list[str]] | None]] = [
     (_first_blocked, ("step", ["Second"])),
     (_blocker_done, ("step", ["First"])),
     (_part_held, ("blocked", ["Second"])),
-    (_all_wait, ("waiting", ["Paul", "Marta"])),
+    (_all_wait, ("waiting", ["Marta", "Paul"])),
     (_all_after, ("blocked", ["Get the permit"])),
     (_all_aside, ("set_aside", [])),
     (_all_done, ("none", [])),
