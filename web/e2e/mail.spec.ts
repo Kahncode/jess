@@ -1,7 +1,7 @@
 // An email someone expects an answer to (features §14, §18): Jess asks whether to write the reply, you change it from its
 // card, and it leaves after your yes alone. Gmail is the fake one.
 
-import { expect, test } from "./journey";
+import { answerCard, expect, test } from "./journey";
 import { draftId, emailArrives, openCard, SENDING, writes } from "./letters";
 import { PLANNED } from "./planning";
 
@@ -27,7 +27,8 @@ test("Jess writes the reply someone expects, you change it, and it leaves after 
   ).toBeVisible();
   expect(await google.drafts()).toEqual([]);
   await models.next(...writes("Monday works. See you there."));
-  await jess.getByRole("button", { name: /^Yes, write it/ }).click();
+  const asked = jess.getByRole("region", { name: "Write a reply to Ada Example?" });
+  await answerCard(asked.getByRole("button", { name: /^Yes, write it/ }));
 
   await openCard(jess, project.name, "Reply to ada@example.com");
   const card = jess.getByRole("region", { name: `Approval: ${SENDING}` });
@@ -60,7 +61,7 @@ test("Jess writes the reply someone expects, you change it, and it leaves after 
   expect(await google.sent()).toEqual([]);
 
   // Your yes, then ten seconds to take it back
-  await card.getByRole("button", { name: /^Send it/ }).click();
+  await answerCard(card.getByRole("button", { name: /^Send it/ }));
   await expect(card).toBeHidden();
   await expect.poll(() => google.sent(), PLANNED).toEqual([reply]);
   await expect.poll(() => google.drafts(), PLANNED).toEqual([]);

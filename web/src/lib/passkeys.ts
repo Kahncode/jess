@@ -8,7 +8,7 @@ type Json = Record<string, unknown>;
 export type SignInResult = "signed-in" | "no-passkey" | "refused" | "unreachable";
 export type SetupResult = SignInResult | "code-refused" | "code-locked";
 
-interface Ceremony {
+export interface Ceremony {
   challenge_id: string;
   options: Json;
 }
@@ -174,11 +174,22 @@ export async function createPasskeyWithCode(code: string): Promise<SetupResult> 
 
 export type AddResult = "added" | "no-passkey" | "refused" | "unreachable";
 
-/** Add a passkey while signed in, such as a phone's or a security key. */
-export async function addPasskey(): Promise<AddResult> {
-  const started = await ceremony<{ value: Ceremony }>("/api/passkeys/options");
-  if (typeof started === "string") return started;
-  const { challenge_id, options } = started.value;
+/** Before adding a passkey, one you have answers: what the new one is then created with, or why there is nothing. */
+export async function confirmAdding(): Promise<Ceremony | Exclude<AddResult, "added">> {
+  const asked = await ceremony<{ value: Ceremony }>("/api/passkeys/confirm/options");
+  if (typeof asked === "string") return asked;
+  const { challenge_id, options } = asked.value;
+  const credential = await passkeyAnswer(options);
+  if (!credential) return "no-passkey";
+  const allowed = await ceremony<{ value: Ceremony }>("/api/passkeys/options", {
+    challenge_id,
+    credential,
+  });
+  return typeof allowed === "string" ? allowed : allowed.value;
+}
+
+/** Create the new passkey, such as a phone's or a security key, once one you have confirmed it. */
+export async function addPasskey({ challenge_id, options }: Ceremony): Promise<AddResult> {
   const publicKey = creationOptions(options);
   const credential = await askDevice(() => navigator.credentials.create({ publicKey }));
   if (!credential) return "no-passkey";

@@ -34,7 +34,7 @@ jess/
 ├── jess_secrets/          the `secrets` container: the encrypted vault, the broker, the sign-ins to Google accounts, the backups' copy to an S3 bucket, the outside heartbeat's pings, the lookups of domains, what each run may reach from the sandbox and their service, in the image; never imports `jess`
 ├── shared/                settings and logging, under the app; never imports `jess`
 ├── host/                  the host tools (`jess` command), an independent package; never imports `jess`; tests in host/tests
-├── tests/                 the app's tests, with the fake Google (`fake_google/`), the fake OpenRouter and the end-to-end stack's Compose override (`e2e/`)
+├── tests/                 the app's tests, with the fake Google (`fake_google/`), the fake OpenRouter, the fake push service (`fake_push.py`) and the end-to-end stack's Compose override (`e2e/`)
 ├── dev/postgres/          the database accounts and database, for development and tests
 ├── scripts/               Python development scripts and their tests; `benchmark/` is the model benchmark's parts and cases
 ├── brand/pencil/          the generated pencil images, sources of their masks (scripts/pencil_masks.py); never shipped
@@ -104,7 +104,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 - `uv run python -m jess api --reload`: the API on <http://localhost:8080> (docs at `/docs`), restarting when the code changes.
 - `uv run python -m jess worker`: the job worker.
 - `uv run python -m jess secrets [create-key | recovery-kit | rotate-key | new-vault]`: the `secrets` container's service, its one-shot step that makes the vault's master key on the first start, the recovery kit, or a new master key or a new vault in the place of one that can't be opened (both with the service stopped). Its settings are its own: `CONFIG_YAML_PATH=jess_secrets/config/config.local.yaml`, in the folder `scripts/stack.py prepare` sets up.
-- `uv run python -m jess secrets [create-egress-keys | egress-rules | expect-passkey | fetch | write-rules | mail-rules]` and `uv run python -m jess data [save | go-back TIME | return-to COMMIT | restore BUNDLE]`: what the stack's start and the host tools run in Jess's containers, for the keys of the sandbox's way out, a setup code, going back to a time, a restore and the self-check; you never need them by hand.
+- `uv run python -m jess secrets [create-egress-keys | egress-rules | push-rules | fetch | write-rules | mail-rules]` and `uv run python -m jess data [save | go-back TIME | return-to COMMIT | restore BUNDLE]`: what the stack's start and the host tools run in Jess's containers, for the keys of the sandbox's way out, going back to a time, a restore and the self-check; you never need them by hand.
 - `uv run python -m jess backups [now]`: the `backups` container's nightly full backup of the database, or one now: `sudo docker compose … exec backups python -m jess backups now` on a server. It needs wal-g and PostgreSQL's files, so it runs in the production stack only.
 - `uv run python -m jess brain-search "words"`: search the brain's pages as Jess does, as JSON: how it searched (`meaning`, `words` or `files`), and the pages.
 - `uv run python -m jess confined [PATH…]`: whether the process that reads files can reach the network, a program or each file given, tried from inside it. Exits 1 if anything got through. Linux only.
@@ -132,7 +132,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 **Check** (CI runs all of them, behind the single required check `ci-ok`)
 
 - `uv run ruff check .` (fixes what it can) and `uv run ruff format .`: lint and format.
-- `uv run lint-imports`: `shared`, `jess_backups`, `jess_brain`, `jess_secrets` and `host` never import `jess`; only `jess/providers/registry.py` imports a provider's adapter; only `jess/ai/client.py`, `jess/ai/speech.py`, the captures' transcription (`jess/commands/captures/transcribing.py`) and the chat's turn (`jess/chat/turn.py`) import `jess/ai/typed.py`; `jess/solver` and `jess/parsing` import nothing else of Jess.
+- `uv run lint-imports`: `shared`, `jess_backups`, `jess_brain`, `jess_secrets` and `host` never import `jess`; only `jess/providers/registry.py` imports a provider's adapter; only `jess/ai/client.py`, `jess/ai/speech.py`, the captures' transcription (`jess/commands/captures/transcribing.py`) and the chat's turn (`jess/chat/turn.py`) import `jess/ai/typed.py`; only the notifications' own code and a routine's end (`jess/commands/runs/alerts.py`) import what notifies; `jess/solver` and `jess/parsing` import nothing else of Jess.
 - `uv run pyright`: type check.
 - `uv run pytest`: the app's and the host tools' tests. They start a throwaway PostgreSQL from the installed binaries (`pg_ctl`); with Docker instead, set `JESS_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres` to use the Compose one, and add `-n 0`. Those of the sandbox's proxy need its program, or are skipped ([docs/as-built/egress.md](docs/as-built/egress.md#tests)). They run in six processes, each with its own server; `-n 0` runs them in one, for a debugger or a server of your own.
 - `uv run actionlint`: the workflows.
@@ -145,7 +145,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 
 **End to end** (Linux or macOS, Docker; CI runs it each night, not in `ci-ok`)
 
-- `uv run scripts/e2e.py [--no-build] [--keep] [-- <Playwright arguments>]`: build the two images, start a new production stack of its own against a fake Google and a fake OpenRouter, run every journey of `web/e2e/` in a browser on a computer and a phone, and remove it. `-- --project phone task` runs only those of `task.spec.ts`, on the phone. A failure leaves its trace and screenshot in `web/test-results/`. How to add a journey: [docs/guides/frontend.md](docs/guides/frontend.md#end-to-end-journeys).
+- `uv run scripts/e2e.py [--no-build] [--keep] [-- <Playwright arguments>]`: build the two images, start a new production stack of its own against a fake Google, OpenRouter and push service, run every journey of `web/e2e/` in a browser on a computer and a phone, and remove it. `-- --project phone task` runs only those of `task.spec.ts`, on the phone. A failure leaves its trace and screenshot in `web/test-results/`. How to add a journey: [docs/guides/frontend.md](docs/guides/frontend.md#end-to-end-journeys).
 
 **Model benchmark** (by hand only; it spends money)
 
@@ -169,7 +169,7 @@ These shape almost every change. The cited sections of `docs/spec/technical/` ho
 - **Typed facets:** anything code acts on is a typed column with constraints. JSONB is only for data code never decides on (§2.1).
 - **Ids and times:** UUIDv7; `timestamptz` in UTC; date-only values are dates in the user's time zone. Every row has `user_id` (§2.1).
 - **Typed model output:** validated, one retry, then a typed failure. Code never parses free text from a model (§4.2).
-- **API:** every write carries an idempotency key, except the one that relays a secret's value (D66); the TypeScript client is generated from the OpenAPI schema (§1.16).
+- **API:** every write carries an idempotency key, except the one that relays a secret's value (D66) and the one that reads aloud (D176); the TypeScript client is generated from the OpenAPI schema (§1.16).
 - **Migrations:** tested up and down. From 1.0, also expand/contract, so the previous image still runs on the migrated database (§1.10, D42).
 - **Fail closed:** when a calendar, policy or credential can't be read, stop and say why.
 

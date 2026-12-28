@@ -17,11 +17,12 @@ from pydantic import BaseModel
 from jess.commands.calendars.syncing import UnreadCalendar
 from jess.commands.calendars.views import BlockView, CalendarEventView, CalendarHealth
 from jess.commands.calendars.writes import LeftEvent
-from jess.commands.items.common import ItemView
+from jess.commands.items.common import ItemRef, ItemView
 from jess.commands.items.labels import LabelListed, LabelView
 from jess.commands.items.lists import ItemSummary, OpenWait
 from jess.commands.items.log import EventView
-from jess.commands.items.read import ItemDetail, ItemRef, WaitView
+from jess.commands.items.next_step import Step, StepWait
+from jess.commands.items.read import ItemDetail, WaitView
 from jess.commands.places.views import PlaceView
 from jess.commands.planning.days import DayWindow
 from jess.commands.planning.result import (
@@ -78,6 +79,8 @@ DECLARED: dict[type[BaseModel], Declared] = {
     ItemDetail: _FACETS,
     ItemSummary: _FACETS,
     ItemRef: _ITEM,
+    Step: _ITEM,
+    StepWait: _ITEM,
     Quoted: _ITEM,
     WaitView: Declared(Whose.PART),
     OpenWait: Declared(Whose.PART),

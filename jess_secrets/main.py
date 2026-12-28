@@ -1,5 +1,5 @@
 """
-`python -m jess secrets [serve | create-key | recovery-kit | rotate-key | new-vault | expect-passkey | fetch | write-rules | mail-rules | create-egress-keys | egress-rules]`: the commands of the `secrets` container.
+`python -m jess secrets [serve | create-key | recovery-kit | rotate-key | new-vault | fetch | write-rules | mail-rules | create-egress-keys | egress-rules | push-rules]`: the commands of the `secrets` container.
 
 - `serve` (the default): check the key file, open the vault and serve `jess_secrets.api`. A key file that fails its
   checks, or no service credential, stops it with exit code 1. A missing or wrong key, or a damaged vault, doesn't:
@@ -14,8 +14,6 @@
   (`jess_secrets.rotation`).
 - `new-vault`: a new, empty vault in the place of one that can't be opened, which is kept beside it, for
   `jess new-vault` on the host, in the same one-shot container (`jess_secrets.fresh`).
-- `expect-passkey`: the next passkey created may confirm going back to a time, for `jess setup-code` on the host
-  (`jess_secrets.passkeys`).
 - `fetch`: backups brought back from the bucket, in a one-shot container of its own, for `jess go-back`,
   `jess restore` and its monthly test on the host (`jess_secrets.fetch`).
 - `write-rules`: whether this release's broker refuses each write to a calendar it must, as JSON, for
@@ -25,14 +23,14 @@
   on the first start (`jess_secrets.egress.keys`).
 - `egress-rules`: whether `secrets` refuses a run each way out of the sandbox it must, as JSON, for the same check
   (`jess_secrets.egress.probe`).
+- `push-rules`: whether `secrets` keeps the notifications' key to itself and sends them to push services alone, as JSON,
+  for the same check (`jess_secrets.push.probe`).
 """
 
 import asyncio
 import json
-import sqlite3
 import sys
 from collections.abc import Callable
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, TextIO
 
@@ -64,11 +62,11 @@ def main(command: str) -> int:
         "recovery-kit": lambda: recovery_kit(settings, sys.stdin, sys.stdout, sys.stderr),
         "rotate-key": lambda: rotate_key(settings, sys.stderr),
         "new-vault": lambda: new_vault(settings, sys.stderr),
-        "expect-passkey": lambda: expect_passkey(settings, sys.stderr),
         "fetch": lambda: fetch(settings, FETCHED, sys.stdin, sys.stdout, sys.stderr),
         "write-rules": lambda: write_rules(sys.stdout),
         "mail-rules": lambda: mail_rules(sys.stdout),
         "egress-rules": lambda: egress_rules(sys.stdout),
+        "push-rules": lambda: push_rules(sys.stdout),
     }
     if command in unlogged:
         return unlogged[command]()
@@ -134,18 +132,6 @@ def new_vault(settings: SecretsSettings, err: TextIO) -> int:
     return _alone(lambda: start_again(settings.vault.file, settings.vault.key_file), err)
 
 
-def expect_passkey(settings: SecretsSettings, err: TextIO) -> int:
-    from jess_secrets.passkeys import expect  # noqa: PLC0415 - WebAuthn, for the commands that need it
-
-    try:
-        with vault_lock(settings.vault.file):
-            expect(settings.vault.file, datetime.now(UTC))
-    except (VaultError, OSError, sqlite3.Error) as error:
-        err.write(f"{_reason(error)}\n")
-        return 1
-    return 0
-
-
 def fetch(settings: SecretsSettings, to: Path, asked: TextIO, out: TextIO, err: TextIO) -> int:
     from jess_secrets import fetch as fetching  # noqa: PLC0415 - the bucket, for the commands that need it
     from jess_secrets.broker import new_client  # noqa: PLC0415
@@ -191,6 +177,13 @@ def egress_rules(out: TextIO) -> int:
     from jess_secrets.egress.probe import probe  # noqa: PLC0415 - for this command alone
 
     out.write(json.dumps(probe()) + "\n")
+    return 0
+
+
+def push_rules(out: TextIO) -> int:
+    from jess_secrets.push.probe import probe  # noqa: PLC0415 - for this command alone
+
+    out.write(json.dumps(asyncio.run(probe())) + "\n")
     return 0
 
 
@@ -248,10 +241,12 @@ def serve(settings: SecretsSettings) -> int:
                 "OpenRouter is a fake one: this is the end-to-end tests' stack",
                 address=str(settings.openrouter.address),
             )
-        rp = settings.web.relying_party()
-        fakes = {"google": settings.google, "openrouter": settings.openrouter}
+        if settings.push is not None:
+            log.warning("The push service is a fake one: this is the end-to-end tests' stack")
+        origin = settings.web.origin()
+        fakes = {"google": settings.google, "openrouter": settings.openrouter, "push": settings.push}
         uvicorn.run(
-            create_app(vault, token, settings.vault.backups, rp=rp, proxy=_proxy(settings), **fakes),
+            create_app(vault, token, settings.vault.backups, origin=origin, proxy=_proxy(settings), **fakes),
             host=service.host,
             port=service.port,
             loop=UVICORN_LOOP,

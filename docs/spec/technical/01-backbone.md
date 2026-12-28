@@ -34,7 +34,7 @@ Optional: `home-exit`, a Tailscale container that sends home-route browser traff
 **Why these boundaries (compared with Hermes, which runs agent, tools and tokens in one container [user-c §9]):**
 1. Tokens never sit where tool code runs.
 2. Each run gets only its own files and its own network policy.
-3. **`secrets` stays separate from `jess`** (nod keeps its vault inside its main server; the code review considered merging): `jess` parses outside content (MIME, PDFs, HTML), so a parser bug there is a realistic way in; the passkey check on spending (§1.5) and on going back to a time (§1.9) only means something in a separate process; and placeholder swapping (§1.4) needs a credential holder outside the sandbox anyway.
+3. **`secrets` stays separate from `jess`** (nod keeps its vault inside its main server; the code review considered merging): `jess` parses outside content (MIME, PDFs, HTML), so a parser bug there is a realistic way in; the passkey check on spending (§1.5) only means something in a separate process; and placeholder swapping (§1.4) needs a credential holder outside the sandbox anyway.
 
 ### 1.3 The run model
 **Rule: every run gets at most two of private data, untrusted content, and a way to send data out** (the "lethal trifecta").
@@ -133,7 +133,8 @@ Granted per run, checked three times:
 - **Tailnet only** for now (Tailscale on each device); HTTPS from Tailscale.
 - **The installer reviews the server first.** It reuses the Docker and Tailscale it finds, then lists what may have been forgotten: public SSH, firewall, automatic security updates, clock sync, swap, low memory or disk. It offers to fix each one and changes nothing without your yes. SSH is closed to the internet only after you confirm that access over Tailscale works. Other software can share the server.
 - **Passkeys** (WebAuthn) for the app, required even on the tailnet. `jess setup-code`, run on the server, prints a one-time code to register a passkey (valid 15 minutes, single use, locked after five wrong tries); the installer runs it at the end. The same command is the way back in after losing every passkey, or after Jess's address changes, which stops existing passkeys from working. There are no recovery codes (D54). Jess stores only the public half of a passkey. You sign in once per device; a session ends after 90 days without use, and Settings lists devices, each named by its browser and, where the browser gives it, its model, with Sign out, and passkeys, each with Remove. Removing a passkey also signs out the devices that used it; the last one can't be removed. Sessions are httpOnly cookies (SameSite=Strict, plus a CSRF header on writes).
-- **What only you may start** (going back to a time, §2.8) needs a fresh passkey answer that `secrets` checks, against its own copy of the public keys. It trusts a passkey created with a setup code, never one `jess` alone vouches for (D76).
+- **What only you may start** (going back to a time, §2.8) needs a fresh answer from any passkey that signs in, for that change only: one question, one answer, within five minutes. `jess` checks it, and the host acts only on the approval `secrets` then writes in `vault/`. The risk accepted: a compromised `jess` can start a going back, which can be undone for 7 days (D175).
+- **Adding a passkey while signed in** needs a fresh answer from one you already have: an open session isn't enough. A setup code is the way in when none is left (D175).
 - **Slack** is linked once by your Slack user ID; Socket Mode (outbound connection).
 - **No inbound webhooks needed:** Gmail and Calendar by polling with history and sync tokens; Web Push is outbound. OAuth redirects go to the tailnet HTTPS address (`ts.net`), tested on 23/12/26. Real webhooks later (e.g. a payment provider): Tailscale Funnel for that one path.
 
@@ -222,7 +223,7 @@ Jess can't tell you it's down if it's down.
 
 ### 1.16 API and front end
 - **REST plus Server-Sent Events, no WebSockets.**
-  - All writes are plain POSTs/PATCHes, each with an idempotency key.
+  - All writes are plain POSTs/PATCHes, each with an idempotency key, except the one that relays a secret's value (D66) and the one that reads aloud, which changes nothing (D176).
   - **Chat turns stream over SSE.** Each turn is a run on the server; the stream replays its event log (`run_events`), so reconnecting (with `Last-Event-ID`) loses nothing. Closing the tab doesn't stop a turn; reopening the chat shows where it got to.
   - **One events stream per open app** carries live updates: new decision cards, item and plan changes, run status, notifications shown in the app.
 - **Typed client:** the FastAPI OpenAPI schema generates the TypeScript client; TanStack Query handles caching and refetching.

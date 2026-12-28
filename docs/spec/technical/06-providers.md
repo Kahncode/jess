@@ -19,6 +19,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
   - created, last used, expiry if known;
   - **how to get it again**: re-run the sign-in for that connection, or a short instruction and link ("OpenRouter → Keys → Create key"; "Slack app 'Jess Work' → OAuth & Permissions").
   - **How it is written:** `secrets` can't reach Postgres, so it notes every change and use in its own store, in the same transaction; `jess` records each once in the inventory and, but for uses outside a run, in Activity, then `secrets` forgets it.
+  - **Not in it:** the key that signs notifications (§3.12). `secrets` makes it itself and makes another if it is lost, so there is nothing for you to give again.
 - **Secure field (D66):** `secrets` gives a one-time path, valid 10 minutes; the browser posts the value to it, and `jess` passes the bytes on without reading, logging or storing them. The answer says only that the key is saved.
 - **What the inventory is for:**
   - the Connections screen: each connection's own secrets, and those of no connection under Keys and logins (names, where used, last used, rotate, delete; values never shown) [features §18b, §22];
@@ -58,6 +59,6 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 - Card numbers live only in the vault and are typed into checkout forms by the doer, never seen by the model. Checkouts prefer the local browser, since with a cloud browser the card passes through the provider.
 
 ### 6.5 Speech from text, and live conversation
-- **Reading aloud** (D132) [features §22]: a model role, `text_to_speech`, with the same rules as `speech_to_text` (§6.3): zero data retention, costs in the ledger. Several voices on OpenRouter keep nothing (checked on 26/12/26). It is an optional pick; without it there is no Listen button. Audio is made when you press play, streamed, and not kept. A briefing's audio can be made in advance, as a setting.
+- **Reading aloud** (D132) [features §22]: a model role, `text_to_speech`, with the same rules as `speech_to_text` (§6.3): zero data retention, costs in the ledger. Several voices on OpenRouter keep nothing (checked on 26/12/26). It is an optional pick; without it there is no Listen button. Audio is made when you press play, streamed, and not kept: a long text goes in short parts, each asked for shortly before it is heard, so stopping costs little (D176). At a spending limit it stops, and says why. A briefing's audio can be made in advance, as a setting.
 - **Live conversation:** speech to text, the chat's own turn and speech from text, one after the other, so that tools, grants and limits are those of the chat (§1.3). You can interrupt it. A card that needs approval is read out and waits for a tap; a voice never approves.
 - **Spike before it is built:** the delay before Jess answers, on a computer and a phone, and a web app's microphone with the screen locked. A single speech-to-speech model is considered only if the chain is too slow and its tools can go through Jess's harness.

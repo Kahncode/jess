@@ -63,7 +63,7 @@ The code works once, for 15 minutes, and stops working after five wrong tries. F
 sudo jess setup-code
 ```
 
-It replaces the last code. A passkey made with a code from the server is also the only kind that can confirm [going back to an earlier time](#going-back-to-an-earlier-time): one added in Settings signs in, and no more (D76). The command is also the way back in after losing every passkey, or after the server's name on the tailnet changed, which stops the existing passkeys from working (tech §1.9, D54). The code is printed only there: never logged, and stored only as a hash.
+It replaces the last code. Any passkey, made with a code or added in Settings, Devices, signs in and confirms [going back to an earlier time](#going-back-to-an-earlier-time) (D175). Adding one in Settings asks for one you already have. The command is also the way back in after losing every passkey, or after the server's name on the tailnet changed, which stops the existing passkeys from working (tech §1.9, D54). The code is printed only there: never logged, and stored only as a hash.
 
 ## The recovery kit
 
@@ -98,13 +98,13 @@ It makes an empty vault with a new key, and refuses while the vault opens. Nothi
 
 ## Going back to an earlier time
 
-In Jess, under Settings, Backups: pick a time, then confirm with your passkey. Within a minute Jess stops, for about 5 minutes, and opens as it was then: tasks, settings and files. Your connections, keys and passkeys stay as they are now. The last 7 days come from the server; an older time comes from your bucket, and takes longer.
+In Jess, under Settings, Backups: pick a time, then confirm with any of your passkeys. Within a minute Jess stops, for about 5 minutes, and opens as it was then: tasks, settings and files. Your connections, keys and passkeys stay as they are now. The last 7 days come from the server; an older time comes from your bucket, and takes longer.
 
 What you left stays on the server for 7 days, in `/srv/jess/updates/left/`, and Undo brings it back, from the same page. It needs free disk space for a second database.
 
 - `sudo journalctl -t jess-go-back` shows what it did. If it fails, Jess returns to what you left.
 - If it was interrupted, `sudo jess go-back` finishes it, or returns from it; so does the next `jess update`, which also runs at every boot.
-- If no passkey can confirm it, run `sudo jess setup-code` and create one with that code.
+- If you have no passkey left, run `sudo jess setup-code` and create one with that code.
 
 ## The monthly restore test
 

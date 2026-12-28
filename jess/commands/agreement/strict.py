@@ -137,6 +137,7 @@ class MakeOfferedRule(Command[RuleView]):
 class RuleOffer(DecisionKind):
     name = KIND
     template = Template.CHOOSE
+    undated = "A suggestion: what you wrote is read as it is until you say yes"
 
     @override
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:

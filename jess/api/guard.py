@@ -13,6 +13,8 @@ The guard of every route under `/api` (tech §1.9, §1.16).
 - **Size:** a signed-in write's body over the largest recording's or file's size answers 413.
 - **Relayed:** a write declared `@relayed` passes its body on unread, a secret's value to the vault. The guard doesn't
   read it, and it takes no idempotency key, which would store a hash of it: the route applies once by itself.
+- **Streamed:** an answer that `@streamed` declares passes as it comes, and nothing of it or of the request is stored. It
+  takes no idempotency key: such a route changes nothing of Jess's but what it costs.
 - **Unlogged:** the request log keeps neither the query nor the bodies of a route declared `@unlogged`, even when the
   guard refuses the request.
 
@@ -50,6 +52,7 @@ WRITE_SESSION_STATE = "write_session"
 _HEARD_OUT = 210 * MEGABYTE
 _PUBLIC = "__jess_public__"
 _RELAYED = "__jess_relayed__"
+_STREAMED = "__jess_streamed__"
 _UNLOGGED = "__jess_unlogged__"
 
 
@@ -66,6 +69,12 @@ def is_public(endpoint: Callable[..., Any] | None) -> bool:
 def relayed[F: Callable[..., Any]](endpoint: F) -> F:
     """Declare a write whose body the guard must not read, a secret's value. Put it below the route's decorator."""
     setattr(endpoint, _RELAYED, True)
+    return endpoint
+
+
+def streamed[F: Callable[..., Any]](endpoint: F) -> F:
+    """Declare a POST that changes nothing and whose answer must not be stored. Put it below the route's decorator."""
+    setattr(endpoint, _STREAMED, True)
     return endpoint
 
 
@@ -150,7 +159,7 @@ class ApiGuard:
         elif is_public(route.endpoint):
             await self.app(scope, receive, send)
             return
-        elif write and not getattr(route.endpoint, _RELAYED, False):
+        elif write and not (getattr(route.endpoint, _RELAYED, False) or getattr(route.endpoint, _STREAMED, False)):
             response = await self._write(request, scope, receive)
         else:
             response = await self._pass(request, scope, receive, send)

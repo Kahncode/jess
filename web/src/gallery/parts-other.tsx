@@ -2,8 +2,6 @@ import { useState } from "react";
 import { Command } from "@/components/command";
 
 import { Button, LinkButton } from "@/components/button";
-import { CapturedList } from "@/components/capture";
-import { FoundCard } from "@/components/found";
 import { Message, ShowWork } from "@/components/chat";
 import { ConfirmDialog } from "@/components/confirm";
 import { ConnectionRow } from "@/components/connections";
@@ -16,8 +14,10 @@ import { Chip, Line, Lines, Meter, Warning } from "@/components/surfaces";
 import { Switch } from "@/components/switch";
 import { TimelineGraph } from "@/components/timeline";
 import { Week } from "@/components/week";
-import { CAPTURED, CONNECTIONS, DAY, STEPS, TABS, WEEK } from "@/gallery/data";
+import { CONNECTIONS, DAY, STEPS, TABS, WEEK } from "@/gallery/data";
 import { Part } from "@/gallery/frame";
+import { NoteParts } from "@/gallery/parts-found";
+import { Listens } from "@/gallery/parts-listen";
 import { toggle } from "@/gallery/state";
 
 const ignore = () => undefined;
@@ -92,22 +92,7 @@ export function Lists() {
           </div>
         </div>
       </Part>
-      <Part name="What a note became: added at once, or found in outside material">
-        <CapturedList title="Added" things={CAPTURED} onChange={ignore} onUndoAll={ignore} />
-        <FoundCard groups={[{ id: "all", things: CAPTURED }]} onKeep={ignore} onDiscard={ignore} />
-        <FoundCard
-          title='Keep these from "Next quarter"?'
-          note="Nothing is added until you say so."
-          groups={CAPTURED.map((thing, i) => ({
-            id: thing.id,
-            label: `Project ${String(i + 1)}`,
-            things: [thing],
-          }))}
-          discard="Skip all"
-          onKeep={ignore}
-          onDiscard={ignore}
-        />
-      </Part>
+      <NoteParts />
       <Part name="Connections: a failure says what it stops">
         <div className="card">
           {CONNECTIONS.map((connection) => (
@@ -143,7 +128,20 @@ export function States() {
         </div>
       </Part>
       <Part name="Notification">
-        <Notification title="Dentist: Tuesday or Thursday?" line="They hold both until 18:00." />
+        <Notification
+          title="Dentist: Tuesday or Thursday?"
+          line="They hold both until 18:00."
+          onOpen={ignore}
+          onLess={ignore}
+          onClose={ignore}
+        />
+        <Notification
+          title="2 things for you"
+          line={"Dentist: Tuesday or Thursday?\nI can't read your work calendar"}
+          onOpen={ignore}
+          onLess={ignore}
+          onClose={ignore}
+        />
       </Part>
       <Part name="Space switcher, status and labels">
         <div className="card">
@@ -279,6 +277,7 @@ export function Reading() {
           </Message>
         </div>
       </Part>
+      <Listens />
       <Part name="Week: Google's colors as a tint, Jess's blocks outlined; travel hatched; your windows as bands; the tack, what you moved; dashed, what may have changed; amber, at the same time">
         <div className="overflow-x-auto">
           <div className="min-w-[760px]">

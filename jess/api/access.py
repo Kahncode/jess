@@ -2,14 +2,13 @@
 Signing in (tech §1.9): a setup code or a passkey signs in; a signed-in device manages devices and passkeys.
 
 A setup code creates a passkey, a passkey signs in, and a signed-in device lists its devices and passkeys, signs out
-any of them, adds a passkey, removes one, and signs out.
+any of them, adds a passkey once one you have confirms it, removes one, and signs out.
 
 Only the five routes that come before a session are `@public`: the options and the answer of signing in and of a
 setup code, and whether the instance is fresh, so the app opens the onboarding's first step. They answer a refusal without raising, so what they wrote still commits: the challenge they used, and a
 wrong setup code's try. Registering the first passkey creates the instance's user.
 """
 
-from base64 import urlsafe_b64encode
 from http import HTTPStatus
 from typing import Annotated, Any
 from uuid import UUID
@@ -20,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.responses import JSONResponse, Response
 
 from jess.access import devices, passkeys
+from jess.access.confirming import PasskeyRefusedError, confirmed
 from jess.access.devices import DeviceReport, DeviceView, PasskeyView
 from jess.access.passkeys import Ceremony, Purpose, RelyingParty
 from jess.access.setup_codes import Redeemed, instance_is_fresh, redeem
@@ -34,17 +34,17 @@ from jess.api.sessions import (
     set_session_cookie,
 )
 from jess.api.written import Written
-from jess.commands import Actor, CommandError, execute
+from jess.commands import Actor, execute
 from jess.commands.scheduling.starting import StartScheduling
-from jess.commands.secrets.client import SecretsClient
-from jess.db.user import create_user, require_user, set_user
-from shared.approval_contract import NewPasskey as TrustedPasskey
-from shared.core.logging import get_logger
+from jess.db.user import create_user, set_user
 
 router = APIRouter(tags=["access"])
 _REFUSALS: dict[int | str, dict[str, Any]] = {
     HTTPStatus.BAD_REQUEST: {"description": "Refused: `passkey_refused`, `setup_code_refused` or `setup_code_locked`"},
     HTTPStatus.UNAUTHORIZED: {"description": "Refused: `passkey_refused`"},
+}
+_NOT_ADDED: dict[int | str, dict[str, Any]] = {
+    HTTPStatus.FORBIDDEN: {"description": "`passkey_refused`: no passkey was added"}
 }
 # A typed code is short; anything longer is refused before it reaches the database
 SetupCodeText = Annotated[str, Field(min_length=1, max_length=32)]
@@ -77,14 +77,6 @@ class SetupState(BaseModel):
     fresh: bool
 
 
-class PasskeyRefusedError(CommandError):
-    status = HTTPStatus.BAD_REQUEST
-    code = "passkey_refused"
-
-    def __init__(self) -> None:
-        super().__init__("The passkey's answer was refused: try again")
-
-
 def _relying_party(request: Request) -> RelyingParty:
     return RelyingParty.of(request.app.state.settings.web)
 
@@ -102,28 +94,10 @@ async def _new_passkey(
 ) -> passkeys.NewPasskey | None:
     challenge = await passkeys.take_challenge(session, body.challenge_id, purpose)
     return (
-        None if challenge is None else passkeys.check_new_passkey(_relying_party(request), challenge, body.credential)
+        None
+        if challenge is None
+        else passkeys.check_new_passkey(_relying_party(request), challenge.value, body.credential)
     )
-
-
-async def _report(session: AsyncSession, request: Request, new: passkeys.NewPasskey) -> None:
-    """
-    Tell `secrets` of a new passkey: it may confirm going back to a time if the server asked for it (D76).
-
-    Without its vault, the passkey still signs in: another setup code makes one that confirms.
-    """
-    client: SecretsClient = request.app.state.secrets
-    user = await require_user(session)
-    try:
-        await client.trust_passkey(
-            TrustedPasskey(
-                user=user,
-                credential_id=urlsafe_b64encode(new.credential_id),
-                public_key=urlsafe_b64encode(new.public_key),
-            )
-        )
-    except CommandError as error:
-        get_logger().warning("The new passkey can't confirm going back to a time", error=error.code)
 
 
 async def _signed_in(session: AsyncSession, request: Request, passkey_id: UUID) -> Response:
@@ -145,7 +119,7 @@ async def sign_in(session: Session, request: Request, body: PasskeyAnswer) -> Re
     """Sign in with a passkey: the session cookie, or 401 `passkey_refused`."""
     rp = _relying_party(request)
     challenge = await passkeys.take_challenge(session, body.challenge_id, Purpose.SIGN_IN)
-    passkey_id = None if challenge is None else await passkeys.sign_in(session, rp, challenge, body.credential)
+    passkey_id = None if challenge is None else await passkeys.sign_in(session, rp, challenge.value, body.credential)
     if passkey_id is None:
         return _refused(HTTPStatus.UNAUTHORIZED, "passkey_refused", "I couldn't sign you in with that passkey")
     return await _signed_in(session, request, passkey_id)
@@ -188,7 +162,6 @@ async def set_up(session: Session, request: Request, body: SetupAnswer) -> Respo
     else:
         await set_user(session, user_id)
     passkey_id = await passkeys.store_passkey(session, new, used=True)
-    await _report(session, request, new)
     return await _signed_in(session, request, passkey_id)
 
 
@@ -234,20 +207,32 @@ async def get_passkeys(session: Session) -> list[PasskeyView]:
     return await devices.list_passkeys(session)
 
 
-@router.post("/passkeys/options")
-async def add_passkey_options(session: Session, request: Request) -> Written[CeremonyView]:
-    ceremony = await passkeys.creation_options(session, _relying_party(request), Purpose.ADD)
+@router.post("/passkeys/confirm/options")
+async def confirm_adding_options(session: Session, request: Request) -> Written[CeremonyView]:
+    """Adding a passkey asks for one you have first: an open session could be anyone's who finds Jess open."""
+    ceremony = await passkeys.request_options(session, _relying_party(request), Purpose.CONFIRM_ADD)
     return Written(change_set_id=None, value=_view(ceremony))
 
 
-@router.post("/passkeys", responses=_REFUSALS)
+@router.post("/passkeys/options", responses=_NOT_ADDED)
+async def add_passkey_options(session: Session, request: Request, body: PasskeyAnswer) -> Written[CeremonyView]:
+    """The options to create a passkey, for the answer of one you have. Nothing else gives them."""
+    rp = _relying_party(request)
+    database = request.app.state.database
+    await confirmed(
+        database, session, rp, Purpose.CONFIRM_ADD, challenge_id=body.challenge_id, credential=body.credential
+    )
+    ceremony = await passkeys.creation_options(session, rp, Purpose.ADD)
+    return Written(change_set_id=None, value=_view(ceremony))
+
+
+@router.post("/passkeys", responses=_NOT_ADDED)
 async def add_passkey(session: Session, request: Request, body: PasskeyAnswer) -> Written[UUID]:
-    """Add a passkey while signed in, such as a phone's or a security key. Its id, or 400 `passkey_refused`."""
+    """Add a passkey while signed in, such as a phone's or a security key. Its id, or 403 `passkey_refused`."""
     new = await _new_passkey(session, request, body, Purpose.ADD)
     if new is None:
         raise PasskeyRefusedError
     passkey_id = await passkeys.store_passkey(session, new, used=False)
-    await _report(session, request, new)
     return Written(change_set_id=None, value=passkey_id)
 
 

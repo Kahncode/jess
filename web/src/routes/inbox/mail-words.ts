@@ -5,6 +5,7 @@ import type { Schemas } from "@/api/client";
 import type { Formatter } from "@/lib/format";
 import { type Card, isFound } from "@/routes/inbox/data";
 import { draftOf, isHandOff, isMailDraft, isWriteReply } from "@/routes/inbox/mail-data";
+import { modelTitle } from "@/routes/inbox/model-words";
 import { besideOf, spokenDay } from "@/routes/inbox/time-words";
 import { count } from "@/shell/adding/words";
 
@@ -14,14 +15,14 @@ export function factOf({ payload }: Card, label: string): string | undefined {
   return payload.facts.find((fact) => fact.label === label)?.value;
 }
 
-/** A card's title, in a list and as its question. */
+/** A card's title in a list, or once it is closed. */
 export function titleOf(card: Card): string {
   const whom = isWriteReply(card) && factOf(card, "To");
   if (whom) return `Write a reply to ${whom}?`;
   const found = isFound(card) ? besideOf(card, "capture") : undefined;
   // In a list it is what was found: the question is on the card
   if (found?.source) return `${count(found.said.length, "thing")} from "${found.source}"`;
-  return card.payload.title;
+  return modelTitle(card) ?? card.payload.title;
 }
 
 /** The line under a mail card's title in a list. */

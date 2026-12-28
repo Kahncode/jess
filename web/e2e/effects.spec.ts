@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 
 import { connectAndTest } from "./connect";
 import { type Google, lasting } from "./google";
-import { expect, read, test } from "./journey";
+import { answerCard, expect, read, test } from "./journey";
 import type { Models } from "./models";
 import { clock, MAIN, nextWeek, PLANNED, weekOf } from "./planning";
 
@@ -106,7 +106,7 @@ test("Jess moves your events: alone at once, with guests after your yes, and ask
   await expect(card.getByText("sam@example.org")).toBeVisible();
   expect(await startsAt(google, "review")).toBe("14:00");
   await card.getByRole("checkbox", { name: TICK }).check();
-  await card.getByRole("button", { name: "Move it" }).click();
+  await answerCard(card.getByRole("button", { name: "Move it" }));
   await expect(card).toBeHidden();
   // Ten seconds to take it back come first
   await expect.poll(() => startsAt(google, "review"), PLANNED).toBe("16:00");
@@ -121,7 +121,7 @@ test("Jess moves your events: alone at once, with guests after your yes, and ask
   const cancel = { calls: "event_cancel", arguments: { event_id: ids["Team lunch"] } };
   await ask(jess, models, "Cancel the team lunch.", cancel, "That needs a yes too.");
   const canceling = await approval('Cancel "Team lunch"');
-  await canceling.getByRole("button", { name: "Cancel the event" }).click();
+  await answerCard(canceling.getByRole("button", { name: "Cancel the event" }));
   await expect(canceling).toBeHidden();
   await google.moveEvent(MAIN.id, "lunch", nextWeek(3, "12:00"), nextWeek(3, "13:00"), ACCOUNT);
   await jess

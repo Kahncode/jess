@@ -8,21 +8,18 @@ from pydantic import BaseModel
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.items.common import ItemView, get_item, view
+from jess.commands.items.common import ItemRef, ItemView, get_item, view
 from jess.commands.items.labels import LabelView
 from jess.commands.items.links import LinkKind
 from jess.commands.items.lists import ItemSummary, Progress, labels_of, listed, progress_of, summaries
 from jess.commands.items.log import EventView
+from jess.commands.items.next_step import NextStep, next_steps
 from jess.commands.people.views import with_people
 from jess.commands.places.views import PlaceView, read_place
 from jess.commands.scheduling.parts import NamedPerson
 from jess.commands.series.views import OccurrenceView, Repeating, current_occurrences, repeating
 from jess.db.models import Item, ItemEvent, ItemLink, WaitingOn
-
-
-class ItemRef(BaseModel):
-    id: UUID
-    title: str
+from jess.db.slow_burn_models import SlowBurn
 
 
 class LinkOut(BaseModel):
@@ -58,6 +55,9 @@ class ItemDetail(ItemView):
     # Who it is with
     people: list[NamedPerson]
     progress: Progress | None
+    next_step: NextStep | None
+    # You want it left alone: it isn't brought up as something you never get to
+    left_alone: bool
     # A repeating item's oldest open occurrence: the one ticking it finishes
     occurrence: OccurrenceView | None
     # How it repeats, and its past and next occurrences
@@ -80,6 +80,10 @@ async def _links(session: AsyncSession, item_id: UUID) -> list[LinkOut]:
         )
         for link, other_id, title in rows
     ]
+
+
+async def _left_alone(session: AsyncSession, item_id: UUID) -> bool:
+    return bool(await session.scalar(select(SlowBurn.left_alone).where(SlowBurn.item_id == item_id)))
 
 
 async def read_item(session: AsyncSession, item_id: UUID) -> ItemDetail:
@@ -110,6 +114,8 @@ async def read_item(session: AsyncSession, item_id: UUID) -> ItemDetail:
             NamedPerson(id=person_id, name=name) for _, person_id, name in await session.execute(with_people([item.id]))
         ],
         progress=(await progress_of(session, [item.id])).get(item.id),
+        next_step=(await next_steps(session, [item.id])).get(item.id),
+        left_alone=await _left_alone(session, item.id),
         occurrence=(await current_occurrences(session, [item.id])).get(item.id),
         repeat=await repeating(session, item.id),
     )

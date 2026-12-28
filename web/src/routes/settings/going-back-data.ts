@@ -1,4 +1,4 @@
-// Going back to an earlier time, and undoing it (tech §2.8, D76): the question for your passkey, its answer, then the wait
+// Going back to an earlier time, and undoing it (tech §2.8, D175): the question for your passkey, its answer, then the wait
 // while the server does it. Jess stops meanwhile, so what it did is asked for until it is back.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -24,9 +24,7 @@ const NO_PASSKEY = "No passkey answered, so nothing changed.";
 const REFUSED = {
   no_such_moment: "I have no backup that goes back to then. Pick another time.",
   nothing_to_undo: "What you left is no longer on this server, so this can't be undone.",
-  no_confirming_passkey:
-    "None of your passkeys can confirm this yet. Run sudo jess setup-code on your server, then sign in with a code to create one that can.",
-  passkey_refused: "That passkey can't confirm this, so nothing changed. Try again.",
+  passkey_refused: "That passkey was refused, so nothing changed. Try again.",
   secrets_unavailable: "My vault doesn't answer, so nothing changed. Try again.",
   vault_cannot_open: "I can't open my vault, so nothing changed.",
   updating: "I'm updating, back shortly. Nothing changed.",

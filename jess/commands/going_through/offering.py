@@ -72,6 +72,7 @@ async def close_offer(session: AsyncSession, thread: ThreadRef) -> None:
 class Offer(DecisionKind):
     name = KIND
     template = Template.CHOOSE
+    undated = "The thread stays where it is, to go through at any time"
 
     @override
     async def beside(self, session: AsyncSession, card: DecisionView) -> ThreadBeside | None:

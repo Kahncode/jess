@@ -2,7 +2,7 @@
 Signing in (tech §1.9), through the API, with a virtual authenticator.
 
 A setup code creates a passkey that then signs in elsewhere; answers replayed or made for another origin are refused;
-removing a passkey signs out its devices, never the last one; signing out, this device or another, ends the session on
+adding one asks for one you have; removing one signs out its devices, never the last one; signing out, this device or another, ends the session on
 the server.
 """
 
@@ -58,9 +58,16 @@ async def sign_in(device: AsyncClient, authenticator: Authenticator, origin: str
     return body
 
 
-async def add_passkey(device: AsyncClient, authenticator: Authenticator) -> str:
-    ceremony = (await device.post("/api/passkeys/options", headers=write_headers())).json()["value"]
-    body = {"challenge_id": ceremony["challenge_id"], "credential": authenticator.create(ceremony["options"], ADDRESS)}
+async def ask_to_add(device: AsyncClient, answering: Authenticator, origin: str = ADDRESS) -> Response:
+    """Ask to add a passkey, `answering` giving the one that confirms it. The options to create it, or a refusal."""
+    asked = (await device.post("/api/passkeys/confirm/options", headers=write_headers())).json()["value"]
+    body = {"challenge_id": asked["challenge_id"], "credential": answering.get(asked["options"], origin)}
+    return await device.post("/api/passkeys/options", json=body, headers=write_headers())
+
+
+async def add_passkey(device: AsyncClient, answering: Authenticator, new: Authenticator) -> str:
+    ceremony = (await ask_to_add(device, answering)).json()["value"]
+    body = {"challenge_id": ceremony["challenge_id"], "credential": new.create(ceremony["options"], ADDRESS)}
     added = await device.post("/api/passkeys", json=body, headers=write_headers())
     assert added.status_code == 200, added.text
     return added.json()["value"]
@@ -156,7 +163,7 @@ async def test_removing_a_passkey_signs_out_its_devices_and_the_last_one_stays(
     async with browser(app) as first, browser(app) as second:
         await set_up(first, laptop, await new_code(database))
         laptop_passkey = (await first.get("/api/session")).json()["passkey_id"]
-        key_passkey = await add_passkey(first, key)
+        key_passkey = await add_passkey(first, laptop, key)
         await sign_in(second, key)
 
         removed = await second.delete(f"/api/passkeys/{laptop_passkey}", headers=write_headers())
@@ -209,3 +216,30 @@ async def test_signing_out_another_device_ends_its_session_at_once(app: FastAPI,
         assert await signed_in(laptop)
         again = await laptop.delete(f"/api/devices/{other['id']}", headers=write_headers())
         assert (again.status_code, again.json()["error"]) == (404, "device_not_found")
+
+
+async def test_an_open_session_cannot_add_a_passkey_without_one_you_have(app: FastAPI, database: Database) -> None:
+    yours, theirs = Authenticator(), Authenticator()
+    async with browser(app) as device:
+        await set_up(device, yours, await new_code(database))
+        ceremony = (await device.post("/api/setup/options", headers=write_headers())).json()
+        made = theirs.create(ceremony["options"], ADDRESS)
+
+        # No answer, one of a passkey Jess doesn't have, one for another site
+        assert (await device.post("/api/passkeys/options", headers=write_headers())).status_code == 422
+        for answering, origin in ((theirs, ADDRESS), (yours, ELSEWHERE)):
+            refused = await ask_to_add(device, answering, origin)
+            assert (refused.status_code, refused.json()["error"]) == (403, "passkey_refused")
+        # A challenge got without one, from the setup code's public route
+        body = {"challenge_id": ceremony["challenge_id"], "credential": made}
+        assert (await device.post("/api/passkeys", json=body, headers=write_headers())).status_code == 403
+        assert len((await device.get("/api/passkeys")).json()) == 1
+
+
+async def test_a_setup_code_makes_a_passkey_when_yours_are_lost(app: FastAPI, database: Database) -> None:
+    async with browser(app) as lost, browser(app) as device:
+        await set_up(lost, Authenticator(), await new_code(database))
+        new = Authenticator()
+        assert (await set_up(device, new, await new_code(database))).status_code == 200
+        # It is one like any other: it confirms adding another
+        await add_passkey(device, new, Authenticator())

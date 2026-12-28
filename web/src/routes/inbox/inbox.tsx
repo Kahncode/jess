@@ -7,6 +7,7 @@ import { type RefObject, useContext, useRef, useState } from "react";
 import { Empty } from "@/components/nav";
 import { useUpdatingBackInS } from "@/lib/updating";
 import { AddedAside } from "@/routes/inbox/added-card";
+import { LessOfThis, NothingLeft } from "@/routes/inbox/interrupted";
 import { AccountAside } from "@/routes/inbox/account-card";
 import { KitAside } from "@/routes/inbox/kit-card";
 import { type Shown, useInbox, useOnline } from "@/routes/inbox/data";
@@ -15,6 +16,7 @@ import { CleanupAside } from "@/routes/inbox/backup-cards";
 import { EffectAside } from "@/routes/inbox/effect-cards";
 import { LearningAside } from "@/routes/inbox/learning-cards";
 import { MailAside } from "@/routes/inbox/mail-aside";
+import { ModelAside } from "@/routes/inbox/model-aside";
 import { PlanAside } from "@/routes/inbox/plan-cards";
 import { ThreadAside } from "@/routes/inbox/thread-aside";
 import { TimeAside } from "@/routes/inbox/beside";
@@ -127,6 +129,7 @@ export function InboxScreen({ open }: { open?: string | undefined }) {
         </div>
         <div className="inbox-pane">
           <div className="inbox-scroll" ref={pane}>
+            {open && <NothingLeft id={open} />}
             {flow.open ? (
               <Pane flow={flow} shown={flow.open} />
             ) : (
@@ -156,21 +159,25 @@ function Pane({ flow, shown }: { flow: ReturnType<typeof useFlow>; shown: Shown 
   const { card, closed } = shown;
   return (
     <div className="inbox-item" key={`${card.id}:${String(card.version)}`}>
-      <ShownCard
-        shown={shown}
-        armed={flow.armed}
-        onAnswer={(value, label) => {
-          flow.answer(shown, value, label);
-        }}
-        onDone={flow.done}
-        onLeft={() => {
-          flow.step(1);
-        }}
-      />
+      <div className="grid content-start gap-4">
+        <ShownCard
+          shown={shown}
+          armed={flow.armed}
+          onAnswer={(value, label) => {
+            flow.answer(shown, value, label);
+          }}
+          onDone={flow.done}
+          onLeft={() => {
+            flow.step(1);
+          }}
+        />
+        {!closed && <LessOfThis id={card.id} />}
+      </div>
       {!closed && <UpdateAside card={card} />}
       {!closed && <KitAside card={card} />}
       {!closed && <TimeAside card={card} />}
       {!closed && <PlanAside card={card} />}
+      {!closed && <ModelAside card={card} />}
       {!closed && <LearningAside card={card} />}
       {!closed && <AddedAside card={card} />}
       {!closed && <CleanupAside card={card} />}

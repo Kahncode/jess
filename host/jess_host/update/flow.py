@@ -3,7 +3,8 @@
 
 Finish or roll back an interrupted update, repair the folders, run the self-check, then install the newest release if
 there is one: at once by hand; as the timer runs it, only once the update mode allows it, or the card's yes for that
-exact image (`asking`). `--check` only offers it. Each result is told to Jess at the end of the run (`results`).
+exact image (`asking`). `--check` only offers it. Each result is told to Jess at the end of the run, and what
+the self-check found as soon as it ran (`results`).
 
 Nothing changes before the image is pulled, verified and staged, and the disk checked: a failure there leaves Jess
 as it was, never paused. From the pause on, the state file names the phase before each step.
@@ -124,17 +125,18 @@ def self_check(context: Context, current: Release) -> list[str] | None:
     """The self-check's failures now: after an update, only a failure not among them counts (tech §1.10)."""
     context.instance.journal("Running the security self-check")
     try:
-        results = context.instance.doctor(current.version)
+        found = context.instance.doctor(current.version)
     except UpdateError as error:
         context.record(
             Kind.FAILURE, f"The security self-check couldn't run, so nothing is updated: {error}", error=True
         )
         return None
-    failures = health.failures(results)
+    failures = health.failures(found)
     if failures:
         context.record(Kind.FAILURE, f"The security self-check fails: {', '.join(failures)}", error=True)
     else:
         context.instance.journal("The security self-check passes")
+    results.send_self_check(context, found, failures)
     return failures
 
 

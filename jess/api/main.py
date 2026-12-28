@@ -2,8 +2,9 @@ import asyncio
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from functools import cache
 
-from fastapi import FastAPI, Request
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from starlette.middleware.httpsredirect import HTTPSRedirectMiddleware
 from starlette.responses import JSONResponse
@@ -35,12 +36,15 @@ from jess.api.labels import router as labels_router
 from jess.api.mail import router as mail_router
 from jess.api.manifest import router as manifest_router
 from jess.api.models import router as models_router
+from jess.api.notifications import router as notifications_router
 from jess.api.oauth import router as oauth_router
 from jess.api.objectives import router as objectives_router
 from jess.api.onboarding import router as onboarding_router
 from jess.api.people import router as people_router
 from jess.api.places import router as places_router
 from jess.api.plan import router as plan_router
+from jess.api.push import router as push_router
+from jess.api.reading import router as reading_router
 from jess.api.recovery_kit import router as recovery_kit_router
 from jess.api.reminders import router as reminders_router
 from jess.api.rituals import router as rituals_router
@@ -49,6 +53,7 @@ from jess.api.runs import router as runs_router
 from jess.api.scheduling import router as scheduling_router
 from jess.api.secrets import router as secrets_router
 from jess.api.series import router as series_router
+from jess.api.slow_burn import router as slow_burn_router
 from jess.api.sources import router as sources_router
 from jess.api.spaces import router as spaces_router
 from jess.api.theme import router as theme_router
@@ -89,13 +94,19 @@ async def _updating(_request: Request, _error: Exception) -> JSONResponse:
     return _updating_response()
 
 
-def add_routes(app: FastAPI) -> None:
-    """Every route of the API. `python -m jess routes` lists those under /api from here (`jess.api.listing`)."""
-    app.include_router(health_router)
+@cache
+def _all_routes() -> APIRouter:
+    """
+    Every route, made once per process: nothing in them belongs to one app.
+
+    FastAPI builds an included router's routes at its first request, which takes about half a second for all of Jess's:
+    each of the tests' apps would do it again.
+    """
+    every = APIRouter()
+    every.include_router(health_router)
     # A provider sends the browser there, without its session: its one-time state is what is checked
-    app.include_router(oauth_router)
-    # Under /api, behind the guard (jess.api.guard). A refused command answers its own status
-    app.add_exception_handler(CommandError, command_refused)
+    every.include_router(oauth_router)
+    # Under /api, behind the guard (jess.api.guard)
     routers = (
         access_router,
         spaces_router,
@@ -114,7 +125,9 @@ def add_routes(app: FastAPI) -> None:
         updates_router,
         series_router,
         reminders_router,
+        notifications_router,
         objectives_router,
+        slow_burn_router,
         automations_router,
         rituals_router,
         runs_router,
@@ -122,6 +135,7 @@ def add_routes(app: FastAPI) -> None:
         chats_router,
         secrets_router,
         models_router,
+        reading_router,
         costs_router,
         agreement_router,
         writing_router,
@@ -131,6 +145,7 @@ def add_routes(app: FastAPI) -> None:
         people_router,
         places_router,
         plan_router,
+        push_router,
         scheduling_router,
         travel_router,
         trust_router,
@@ -141,7 +156,15 @@ def add_routes(app: FastAPI) -> None:
         recovery_kit_router,
     )
     for router in routers:
-        app.include_router(router, prefix=API_PREFIX)
+        every.include_router(router, prefix=API_PREFIX)
+    return every
+
+
+def add_routes(app: FastAPI) -> None:
+    """Every route of the API. `python -m jess routes` lists those under /api from here (`jess.api.listing`)."""
+    # A refused command answers its own status
+    app.add_exception_handler(CommandError, command_refused)
+    app.router.routes.extend(_all_routes().routes)
 
 
 def create_app(settings: JessSettings | None = None) -> FastAPI:

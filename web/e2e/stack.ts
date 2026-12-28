@@ -11,6 +11,7 @@ function told(name: string): string {
 export const ADDRESS = told("JESS_E2E_ADDRESS");
 export const GOOGLE = told("JESS_E2E_GOOGLE");
 export const MODELS = told("JESS_E2E_MODELS");
+export const PUSH = told("JESS_E2E_PUSH");
 const [DOCKER = "docker", ...COMPOSE] = JSON.parse(told("JESS_E2E_COMPOSE")) as string[];
 
 /** Run a command in a service's container. Returns what it printed. */
@@ -55,6 +56,9 @@ function inDatabase(statements: string, ...variables: string[]): void {
 /** Jess as just installed: no user, no passkey, nothing of theirs. */
 export function emptyJess(): void {
   inDatabase(FORGET_THE_USER);
+  // How you write is a file: the next journey would find what this one saved
+  const written = ["-ignore_readdir_race", "-path", "/srv/jess/data/writing/*", "-delete"];
+  inContainer("api", ["find", "/srv/jess/data", ...written]);
 }
 
 // What Jess keeps of the emails and of what came of them. `mailboxes` stays: Jess read them all along, until just now

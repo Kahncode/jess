@@ -1,8 +1,8 @@
 """
 How many emails a thread gone through had, and when the first and the last came
 
-Revision ID: 0081
-Revises: 0080
+Revision ID: 0088
+Revises: 0087
 Create Date: 2026-12-28
 """
 
@@ -11,8 +11,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0081"
-down_revision: str | None = "0080"
+revision: str = "0088"
+down_revision: str | None = "0087"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -43,6 +43,13 @@ _MODELS = _Credential(
     "Remove it there, delete the key at https://openrouter.ai/settings/keys, then give Jess a new one in Settings, "
     "Tools and models.",
 )
+# As `secrets` writes it in the vault (jess_secrets/push/key.py)
+_PUSH = _Credential(
+    "push-credentials",
+    "key that signs your notifications",
+    re.compile(r"\bjess-push-[\w-]{43}"),
+    "Remove it there, and report it: Jess never writes it outside the vault.",
+)
 
 
 @check(_GOOGLE.id, group="security")
@@ -53,6 +60,11 @@ def google_credentials(context: Context) -> list[Result]:
 @check(_MODELS.id, group="security")
 def model_credentials(context: Context) -> list[Result]:
     return _outside_the_vault(context, _MODELS)
+
+
+@check(_PUSH.id, group="security")
+def push_credentials(context: Context) -> list[Result]:
+    return _outside_the_vault(context, _PUSH)
 
 
 def _outside_the_vault(context: Context, credential: _Credential) -> list[Result]:

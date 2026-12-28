@@ -4,18 +4,21 @@ Models and what they cost (tech §2.5, §4.3).
 - `model_prices`: the provider's models with their prices, as its list last said (`jess.commands.models.prices`).
 - `speech_models`: those that turn a recording into text and keep nothing of it (`jess.commands.models.speech`).
 - `embedding_models`: those that find by meaning and keep nothing of it (`jess.commands.models.embeddings`).
+- `voice_models`: those that read aloud and keep nothing of it (`jess.commands.models.voices`).
 - `model_choices`: the main and the cheap model you picked, and the ones set for a role of their own. Written by commands.
 - `cost_entries`: the ledger. One row per call: its worst case, reserved before it, then what it cost. History.
 - `allowances`: your limits a month, for everything, or for a space, a project or a routine. Written by commands.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import (
+    ARRAY,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -43,6 +46,7 @@ ROLES = (
     "summaries",
     "speech_to_text",
     "embeddings",
+    "text_to_speech",
 )
 _ROLES = ", ".join(f"'{role}'" for role in ROLES)
 # Dollars a token, and dollars
@@ -56,6 +60,7 @@ class ModelPrice(Base):
         CheckConstraint(f"length(model) BETWEEN 1 AND {MODEL_LENGTH} AND length(name) BETWEEN 1 AND 200", name="names"),
         CheckConstraint("read_price >= 0 AND written_price >= 0 AND call_price >= 0", name="prices"),
         CheckConstraint("context_tokens > 0 AND max_written_tokens > 0", name="tokens"),
+        CheckConstraint("score > 0 AND score <= 100", name="score"),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
@@ -72,6 +77,10 @@ class ModelPrice(Base):
     # It takes tools, and pictures
     tools: Mapped[bool] = mapped_column(Boolean)
     sees: Mapped[bool] = mapped_column(Boolean)
+    # In public benchmarks, out of 100. None: the list gives none
+    score: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    # When the provider stops it. None: it hasn't said so
+    ends_on: Mapped[date | None] = mapped_column(Date)
     # When the list last said so
     read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
@@ -92,6 +101,7 @@ class SpeechModel(Base):
     name: Mapped[str] = mapped_column(Text)
     # Dollars for a second of sound, at the dearest of those that may answer
     second_price: Mapped[Decimal] = mapped_column(_PRICE)
+    ends_on: Mapped[date | None] = mapped_column(Date)
     read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
@@ -111,6 +121,30 @@ class EmbeddingModel(Base):
     name: Mapped[str] = mapped_column(Text)
     # Dollars for a token read, at the dearest of those that may answer
     read_price: Mapped[Decimal] = mapped_column(_PRICE)
+    ends_on: Mapped[date | None] = mapped_column(Date)
+    read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class VoiceModel(Base):
+    """A model that reads aloud with zero data retention: another kind, billed by what it reads or by its sound."""
+
+    __tablename__ = "voice_models"
+    __table_args__ = (
+        UniqueConstraint("user_id", "model"),
+        CheckConstraint(f"length(model) BETWEEN 1 AND {MODEL_LENGTH} AND length(name) BETWEEN 1 AND 200", name="names"),
+        CheckConstraint("character_price >= 0 AND second_price >= 0", name="prices"),
+        CheckConstraint("cardinality(voices) > 0", name="voices"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    model: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    # Dollars for a character read, and for a second of sound, at the dearest of those that may answer
+    character_price: Mapped[Decimal] = mapped_column(_PRICE)
+    second_price: Mapped[Decimal] = mapped_column(_PRICE)
+    # As the provider names them, in its order
+    voices: Mapped[list[str]] = mapped_column(ARRAY(Text))
     read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
@@ -120,6 +154,7 @@ class ModelChoice(Base):
         UniqueConstraint("user_id", "slot"),
         CheckConstraint(f"slot IN ('main', 'cheap', {_ROLES})", name="slot"),
         CheckConstraint(f"length(model) BETWEEN 1 AND {MODEL_LENGTH}", name="model"),
+        CheckConstraint("(voice IS NOT NULL) = (slot = 'text_to_speech')", name="voice"),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
@@ -127,6 +162,8 @@ class ModelChoice(Base):
     # `main`, `cheap`, or a role that has its own
     slot: Mapped[str] = mapped_column(Text)
     model: Mapped[str] = mapped_column(Text)
+    # Of reading aloud alone: the voice of that model
+    voice: Mapped[str | None] = mapped_column(Text)
 
 
 class CostEntry(Base):

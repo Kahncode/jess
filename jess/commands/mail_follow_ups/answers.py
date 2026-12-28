@@ -22,6 +22,7 @@ _TITLE = 120
 class AnswerKind(DecisionKind):
     name = "mail.answer_came"
     template = Template.CONFIRM
+    undated = "They answered: what you waited for came"
 
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:
         done = isinstance(answer, ConfirmAnswer) and answer.confirmed

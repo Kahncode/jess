@@ -8,6 +8,7 @@ import { narrowed, OPEN, type ProjectsSearch, type Status, type ViewId } from ".
 
 export type Item = Schemas["ItemSummary"];
 export type Detail = Schemas["ItemDetail"];
+export type NextStep = Schemas["NextStep"];
 export type Label = Schemas["LabelView"];
 
 // The API's largest page
@@ -31,7 +32,16 @@ export const itemsQuery = (withDropped: boolean) =>
   liveQuery({
     queryKey: ["items", { withDropped }],
     queryFn: () => allItems(withDropped),
-    tables: ["items", "item_labels", "labels", "waiting_on", "series", "occurrences"],
+    tables: [
+      "items",
+      "item_labels",
+      "item_links",
+      "labels",
+      "waiting_on",
+      "series",
+      "occurrences",
+      "blocks",
+    ],
   });
 
 /** One item with its parts. Its log takes comments, which write no row but their change set. */

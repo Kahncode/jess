@@ -8,6 +8,7 @@ import re
 from datetime import date, datetime, time, timedelta
 from typing import Any, override
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,6 +21,7 @@ from jess.commands.layer import Command, Executed
 from jess.commands.mail_meetings.reading import Detail
 from jess.commands.own_events.saying import day_name, named, plain
 from jess.commands.secrets.client import SecretsClient
+from jess.commands.series.rules import comes_at
 from jess.db.mail_meeting_models import MailMeeting
 from jess.db.models import Decision
 from jess.jobs import defer, job
@@ -64,7 +66,8 @@ def _asks(meeting: MailMeeting, detail: Detail) -> tuple[str, FillInField]:
             return f"Where is {title}?", FillInField(label="Place", kind="text")
 
 
-def question(meeting: MailMeeting, detail: Detail, now: datetime) -> RaiseDecision:
+def question(meeting: MailMeeting, detail: Detail, now: datetime, zone: ZoneInfo) -> RaiseDecision:
+    """To be decided by the start of its day, once that is known. `zone`: of the clocks its day is on."""
     title, field = _asks(meeting, detail)
     return RaiseDecision(
         kind=KIND,
@@ -72,6 +75,7 @@ def question(meeting: MailMeeting, detail: Detail, now: datetime) -> RaiseDecisi
         # Asked again once an email leaves it unclear anew
         material=f"{detail}:{meeting.seen_at.isoformat()}",
         payload=FillInPayload(title=title, line=_LINE, field=field),
+        decide_by=max(now, comes_at(meeting.day, None, zone)) if meeting.day else None,
         expires_at=now + _OPEN_FOR,
         about={"meeting_id": str(meeting.id), "detail": detail},
     )
@@ -111,6 +115,7 @@ class MeetingDetail(DecisionKind):
 
     name = KIND
     template = Template.FILL_IN
+    undated = "Nobody said yet when the meeting is"
 
     @override
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:

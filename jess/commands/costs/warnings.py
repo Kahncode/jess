@@ -82,6 +82,7 @@ class CostLimitNear(DecisionKind):
     name = CARD
     template = Template.CHOOSE
     this_week = True
+    undated = "The limit holds by itself, and what you type is still answered"
 
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:
         raises = isinstance(answer, ChooseAnswer) and answer.option == RAISE

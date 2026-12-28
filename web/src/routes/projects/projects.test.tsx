@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderAt } from "@/test/app";
-import { FakeEventSource, fakeEventSource, serve } from "@/test/fakes";
+import { FakeEventSource, fakeEventSource, held, serve } from "@/test/fakes";
 import { FakeItems, item } from "@/test/items";
 
 // Thursday 17/12/26, noon
@@ -61,6 +61,69 @@ describe("Projects", () => {
       space_id: "work",
     });
     expect(await screen.findByText("Task 10")).toBeInTheDocument();
+  });
+
+  it("adds what was entered while the spaces load, once, when they arrive", async () => {
+    const fake = new FakeItems();
+    const spaces = held();
+    const loaded = fake.routes()["GET /api/spaces"];
+    serve(
+      fake.routes({
+        "GET /api/spaces": async (url, sent) => {
+          await spaces.until;
+          return loaded?.(url, sent) ?? new Response(null, { status: 404 });
+        },
+      }),
+    );
+    renderAt("/projects");
+    fireEvent.click(await screen.findByRole("button", { name: "Add" }));
+    const name = screen.getByRole("textbox", { name: "Name" });
+    fireEvent.change(name, { target: { value: "Call the plumber" } });
+    fireEvent.submit(name);
+    fireEvent.submit(name);
+    expect(fake.sent).toEqual([]);
+    spaces.release();
+    expect(await screen.findByText("Call the plumber")).toBeInTheDocument();
+    expect(name).toHaveValue("");
+    expect(fake.sent.map((s) => s.body)).toEqual([
+      expect.objectContaining({ title: "Call the plumber", space_id: "work" }),
+    ]);
+  });
+
+  it("says what it couldn't add when the spaces can't be loaded, and keeps it to try again", async () => {
+    const fake = new FakeItems();
+    const spaces = held();
+    serve(
+      fake.routes({
+        "GET /api/spaces": async () => {
+          await spaces.until;
+          return new Response(null, { status: 500 });
+        },
+      }),
+    );
+    renderAt("/projects");
+    fireEvent.click(await screen.findByRole("button", { name: "Add" }));
+    const name = screen.getByRole("textbox", { name: "Name" });
+    const due = screen.getByLabelText("Due");
+    fireEvent.change(name, { target: { value: "Call the plumber" } });
+    fireEvent.change(due, { target: { value: "2026-12-20" } });
+    fireEvent.submit(name);
+    fireEvent.change(name, { target: { value: "Paint the hallway" } });
+    fireEvent.submit(name);
+    spaces.release();
+    const warning = await screen.findByText(/I couldn't add/);
+    await waitFor(() => {
+      expect(warning).toHaveTextContent('"Call the plumber", "Paint the hallway"');
+    });
+    expect(name).toHaveValue("Call the plumber");
+    expect(due).toHaveValue("2026-12-20");
+
+    serve(fake.routes());
+    fireEvent.submit(name);
+    await waitFor(() => {
+      expect(warning).not.toHaveTextContent("Call the plumber");
+    });
+    expect(await screen.findByText("Call the plumber")).toBeInTheDocument();
   });
 
   it("keeps its filters in the address, and the space in the switcher, also after a reload", async () => {
