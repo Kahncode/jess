@@ -36,6 +36,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 | `plan_runs` | each replan, each exception placed and the first plan as it was shown: its state, its result or why it was refused, and its change set (§3.6) |
 | `new_tasks` | the tasks planning hasn't looked at since they were added (§3.6) |
 | `seen_conflicts` | the blocks something else is on that were dealt with or asked about, so each is once (§3.6) |
+| `passed_times` | the times a task had that passed without it being done, and whether an event was there, so each is dealt with once and put off can be counted (§3.6, §3.13) |
 | `plan_exceptions`, `avoided_times` | your yes to one rule not holding for one task, until a time; where a task had a block you deleted in Google (§3.6) |
 | `captures` | what you add until it is sorted: its text or file, where it came from, whether it is outside material, its state, and what you said beside it (§1.16) |
 | `item_events` | update log, append-only: status changes, progress notes, comments; actor (you / Jess / system) and `run_id` |

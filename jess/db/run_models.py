@@ -118,3 +118,24 @@ class RunSource(Base):
     # Someone else may have written its words: it tainted the run
     untrusted: Mapped[bool] = mapped_column(Boolean)
     created_at: Mapped[datetime] = created_at_column()
+
+
+class RunReached(Base):
+    """A request a run made from the sandbox, as the proxy reported it (tech §1.4): where to, never what it held."""
+
+    __tablename__ = "run_reached"
+    __table_args__ = (
+        CheckConstraint("result IN ('reached', 'refused', 'failed')", name="result"),
+        Index("ix_run_reached_run_id_at", "run_id", "at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    # A plain id: a report that arrives after going back to a time may be of a run that is no longer there
+    run_id: Mapped[UUID] = mapped_column(Uuid)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    host: Mapped[str] = mapped_column(Text)
+    method: Mapped[str] = mapped_column(Text)
+    result: Mapped[str] = mapped_column(Text)
+    # What the service answered, or the proxy in its place
+    status: Mapped[int] = mapped_column(Integer)

@@ -8,14 +8,14 @@ confirms going back to a time (`approvals`). It signs in to Google accounts and 
 what is publicly known of a domain (`domains`).
 
 Every request but `GET /health` needs the service credential, `Authorization: Bearer <token>`, from the Compose secret
-`secrets_token` that only `jess` and `secrets` mount: any other caller is refused with 401, whatever the address. While
+`secrets_token` that only `jess` and `secrets` mount: any other caller is refused with 401, whatever the address. The
+sandbox's proxy has a credential and routes of its own (`callers`, `egress`). While
 the vault can't be opened, `/health` says why and every other route answers 503.
 
 Requests are logged without their bodies, and a refused body is answered without what it held, so a value never
 reaches a log or comes back out.
 """
 
-import hmac
 import shutil
 import sqlite3
 from collections.abc import AsyncIterator
@@ -28,17 +28,20 @@ from uuid import UUID
 
 import httpx2
 from fastapi import FastAPI, Query, Request, status
-from fastapi.responses import JSONResponse
 from pydantic import BaseModel, SecretStr
 from starlette.concurrency import run_in_threadpool
-from starlette.types import ASGIApp, Receive, Scope, Send
 
 from jess_secrets.approvals import Approvals, add_approvals
 from jess_secrets.broker import Broker, new_client
 from jess_secrets.broker_routes import add_broker
 from jess_secrets.bucket import save_bucket
+from jess_secrets.callers import HEALTH_PATH, Callers
 from jess_secrets.cleanup import Cleaner, add_cleanup
 from jess_secrets.domains import Domains, add_domains
+from jess_secrets.egress.leases import EgressRuns
+from jess_secrets.egress.reports import EgressReports
+from jess_secrets.egress.routes import add_egress
+from jess_secrets.egress.tokens import RunTokens
 from jess_secrets.elsewhere import mounts
 from jess_secrets.errors import InvalidValueError, NotBackedUpError, State
 from jess_secrets.fields import Fields, NewClient, NewSecret, NewSetup, NewValue
@@ -71,14 +74,20 @@ from shared.secrets_contract import (
     SecretEvent,
 )
 
-HEALTH_PATH = "/health"
-
 
 class Health(BaseModel):
     status: str = "ok"
     vault: str
     # Why the vault can't be opened: key_missing, wrong_key or damaged
     reason: State | None = None
+
+
+@dataclass(frozen=True)
+class Proxy:
+    """The sandbox's proxy: the credential it calls with, and the key that signs the runs' tokens for it."""
+
+    credential: SecretStr
+    signing_key: Path
 
 
 def create_app(  # noqa: PLR0913 - what the service runs with
@@ -90,13 +99,14 @@ def create_app(  # noqa: PLR0913 - what the service runs with
     *,
     google: GoogleSettings | None = None,
     openrouter: OpenRouterSettings | None = None,
+    proxy: Proxy | None = None,
 ) -> FastAPI:
     """
     The service.
 
     `backups`: the local ones. `client` is what sends outside: tests give their own. `rp`: Jess's address, which passkeys
     are bound to and Google sends the browser back to. `google`, `openrouter`: others than their own, in the end-to-end
-    tests' stack alone.
+    tests' stack alone. `proxy`: None, and no run gets a way out of the sandbox.
     """
     client = client or new_client(mounts(google, openrouter))
     heartbeats = Heartbeats(vault, client)
@@ -127,37 +137,14 @@ def create_app(  # noqa: PLR0913 - what the service runs with
     add_approvals(app, Approvals(vault, rp))
     add_broker(app, Broker(vault, client, tokens))
     add_domains(app, Domains(client))
+    runs = EgressRuns(vault, RunTokens(proxy.signing_key if proxy else None))
+    add_egress(app, runs, EgressReports(vault, runs))
     add_refusals(app)
 
-    app.add_middleware(_ServiceCredential, token=token)
+    app.add_middleware(Callers, jess=token, proxy=proxy.credential if proxy else None)
     # Outermost, so refused requests are logged too; without bodies, which hold values
     app.add_middleware(RequestIDLoggerMiddleware, log_full=False)
     return app
-
-
-class _ServiceCredential:
-    """
-    Refuse whoever isn't `jess`.
-
-    Plain ASGI: Starlette's own base class ends an answer that was cut as if it were whole.
-    """
-
-    def __init__(self, app: ASGIApp, token: SecretStr) -> None:
-        self._app = app
-        self._expected = token.get_secret_value().encode()
-
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or self._may_pass(Request(scope)):
-            await self._app(scope, receive, send)
-            return
-        refused = JSONResponse({"error": "unauthorized"}, status_code=status.HTTP_401_UNAUTHORIZED)
-        await refused(scope, receive, send)
-
-    def _may_pass(self, request: Request) -> bool:
-        if (request.method, request.url.path) == ("GET", HEALTH_PATH):
-            return True
-        scheme, _, given = request.headers.get("authorization", "").partition(" ")
-        return scheme.lower() == "bearer" and hmac.compare_digest(given.strip().encode(), self._expected)
 
 
 def _add_routes(app: FastAPI, vault: Vault) -> None:

@@ -25,13 +25,13 @@ jess/
 ├── pyproject.toml         the app's package, its tools' settings, and the uv workspace
 ├── compose.dev.yaml       PostgreSQL 18 for development
 ├── tare.yaml              how the tare dashboard groups the code into modules
-├── deploy/                the production Compose file and PostgreSQL's first-start files, what goes in /srv/jess/config
+├── deploy/                the production Compose file, PostgreSQL's first-start files and the settings of the sandbox's proxy, what goes in /srv/jess/config
 ├── .claude/settings.json  shared Claude Code permissions
 ├── .github/               CI (`ci-ok` is the one required check), the Nightly workflow (the end-to-end journeys), the Model benchmark workflow (by hand), the tare workflow (the code's daily measures, on GitHub Pages), the Release workflow, secret scan rules, Dependabot
 ├── jess/                  the app: API, worker, jobs, the agents' tools, database, migrations, config, Dockerfile
 ├── jess_brain/            the `brain` container: what runs GBrain, the brain's search, with its own image; the standard library alone, never imports `jess`
 ├── jess_backups/          the `backups` container: the database's nightly full backup with wal-g, in the image; never imports `jess`
-├── jess_secrets/          the `secrets` container: the encrypted vault, the broker, the sign-ins to Google accounts, the backups' copy to an S3 bucket, the outside heartbeat's pings, the lookups of domains and their service, in the image; never imports `jess`
+├── jess_secrets/          the `secrets` container: the encrypted vault, the broker, the sign-ins to Google accounts, the backups' copy to an S3 bucket, the outside heartbeat's pings, the lookups of domains, what each run may reach from the sandbox and their service, in the image; never imports `jess`
 ├── shared/                settings and logging, under the app; never imports `jess`
 ├── host/                  the host tools (`jess` command), an independent package; never imports `jess`; tests in host/tests
 ├── tests/                 the app's tests, with the fake Google (`fake_google/`), the fake OpenRouter and the end-to-end stack's Compose override (`e2e/`)
@@ -104,7 +104,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 - `uv run python -m jess api --reload`: the API on <http://localhost:8080> (docs at `/docs`), restarting when the code changes.
 - `uv run python -m jess worker`: the job worker.
 - `uv run python -m jess secrets [create-key | recovery-kit | rotate-key | new-vault]`: the `secrets` container's service, its one-shot step that makes the vault's master key on the first start, the recovery kit, or a new master key or a new vault in the place of one that can't be opened (both with the service stopped). Its settings are its own: `CONFIG_YAML_PATH=jess_secrets/config/config.local.yaml`, in the folder `scripts/stack.py prepare` sets up.
-- `uv run python -m jess secrets [expect-passkey | fetch | write-rules]` and `uv run python -m jess data [save | go-back TIME | return-to COMMIT | restore BUNDLE]`: what the host tools run in Jess's containers for a setup code, going back to a time, a restore and the self-check; you never need them by hand.
+- `uv run python -m jess secrets [create-egress-keys | egress-rules | expect-passkey | fetch | write-rules | mail-rules]` and `uv run python -m jess data [save | go-back TIME | return-to COMMIT | restore BUNDLE]`: what the stack's start and the host tools run in Jess's containers, for the keys of the sandbox's way out, a setup code, going back to a time, a restore and the self-check; you never need them by hand.
 - `uv run python -m jess backups [now]`: the `backups` container's nightly full backup of the database, or one now: `sudo docker compose … exec backups python -m jess backups now` on a server. It needs wal-g and PostgreSQL's files, so it runs in the production stack only.
 - `uv run python -m jess brain-search "words"`: search the brain's pages as Jess does, as JSON: how it searched (`meaning`, `words` or `files`), and the pages.
 - `uv run python -m jess confined [PATH…]`: whether the process that reads files can reach the network, a program or each file given, tried from inside it. Exits 1 if anything got through. Linux only.
@@ -134,7 +134,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 - `uv run ruff check .` (fixes what it can) and `uv run ruff format .`: lint and format.
 - `uv run lint-imports`: `shared`, `jess_backups`, `jess_brain`, `jess_secrets` and `host` never import `jess`; only `jess/providers/registry.py` imports a provider's adapter; only `jess/ai/client.py`, `jess/ai/speech.py`, the captures' transcription (`jess/commands/captures/transcribing.py`) and the chat's turn (`jess/chat/turn.py`) import `jess/ai/typed.py`; `jess/solver` and `jess/parsing` import nothing else of Jess.
 - `uv run pyright`: type check.
-- `uv run pytest`: the app's and the host tools' tests. They start a throwaway PostgreSQL from the installed binaries (`pg_ctl`); with Docker instead, set `JESS_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres` to use the Compose one, and add `-n 0`. They run in four processes, each with its own server; `-n 0` runs them in one, for a debugger or a server of your own.
+- `uv run pytest`: the app's and the host tools' tests. They start a throwaway PostgreSQL from the installed binaries (`pg_ctl`); with Docker instead, set `JESS_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres` to use the Compose one, and add `-n 0`. Those of the sandbox's proxy need its program, or are skipped ([docs/as-built/egress.md](docs/as-built/egress.md#tests)). They run in six processes, each with its own server; `-n 0` runs them in one, for a debugger or a server of your own.
 - `uv run actionlint`: the workflows.
 - `uv run scripts/file_lengths.py`: no code file over 300 lines; a generated file is left out by adding it to the script's `GENERATED`.
 - `pnpm --dir web lint` (`pnpm --dir web format` fixes the formatting), `pnpm --dir web typecheck` and `pnpm --dir web test`: the web app's ESLint and Prettier, TypeScript and Vitest.

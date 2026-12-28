@@ -13,7 +13,7 @@ from pydantic import HttpUrl, SecretStr
 
 from jess.commands.secrets.client import SecretsClient
 from jess.settings import SecretsSettings
-from jess_secrets.api import create_app
+from jess_secrets.api import Proxy, create_app
 from jess_secrets.settings import RelyingParty
 from jess_secrets.vault import Vault
 from shared.secrets_contract import Added, Happened, Kind, SecretDetails, SecretEvent, Used
@@ -37,11 +37,12 @@ def service(
     vault: Vault,
     outside: Callable[[httpx2.Request], httpx2.Response] | None = None,
     backups: Path = Path("no backups folder"),
+    proxy: Proxy | None = None,
 ) -> FastAPI:
-    """`outside` answers what the broker sends; with none, sending fails."""
+    """`outside` answers what the broker sends; with none, sending fails. `proxy`: the sandbox's, None without one."""
     transport = httpx2.MockTransport(outside or (lambda _: httpx2.Response(500)))
     rp = RelyingParty(id="jess.test", origin="https://jess.test")  # tests/config.yaml's address
-    return create_app(vault, SecretStr(TOKEN), backups, httpx2.AsyncClient(transport=transport), rp)
+    return create_app(vault, SecretStr(TOKEN), backups, httpx2.AsyncClient(transport=transport), rp, proxy=proxy)
 
 
 def client_of(app: FastAPI, folder: Path) -> SecretsClient:

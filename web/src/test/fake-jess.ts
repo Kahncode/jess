@@ -38,6 +38,8 @@ interface State {
   /** While set, a read of the cards is answered once it resolves, with the cards as they were when it was asked. */
   slowRead: Promise<void> | null;
   refuse: Record<string, { reason: string; current: Card }>;
+  /** The chat each card's answer opens. */
+  chats: Record<string, string>;
   /** Cards whose answers come too late: they stay open, as they are given here, and Jess says this. */
   late: Record<string, { current: Card; summary: string }>;
   /** Cards whose yes waits, by how many seconds: what they allow leaves Jess. */
@@ -81,7 +83,12 @@ function answering(state: State, reach: () => void) {
     return Response.json({
       change_set_id: `cs-${id}`,
       summary,
-      value: { card: answered, summary, held_s: state.held[id] ?? 0 },
+      value: {
+        card: answered,
+        summary,
+        held_s: state.held[id] ?? 0,
+        chat_id: state.chats[id] ?? null,
+      },
     });
   };
 }
@@ -103,6 +110,7 @@ export function fakeJess(cards: Card[], more: Record<string, Answer> = {}) {
     refuse: {},
     late: {},
     held: {},
+    chats: {},
   };
   const reach = () => {
     if (state.offline) throw new TypeError("Failed to fetch");

@@ -8,6 +8,7 @@ import httpx2
 from jess.commands.layer import CommandError, NotFoundError
 from jess.db.fencing import RunStoppedError
 from shared.effect_contract import EFFECT_NOT_ALLOWED
+from shared.egress_contract import EGRESS_NOT_ALLOWED, EGRESS_UNAVAILABLE
 from shared.forward_contract import RUN_REVOKED
 from shared.heartbeat_contract import HeartbeatTest
 from shared.maps_contract import MapsKeyTest
@@ -149,6 +150,26 @@ class EffectNotAllowedError(CommandError):
         super().__init__("The vault has no yes of yours for this, so nothing was sent")
 
 
+class EgressNotAllowedError(CommandError):
+    """The vault doesn't give this run that way out of the sandbox, or one of its keys (tech §1.4): it gets none."""
+
+    status = 403
+    code = EGRESS_NOT_ALLOWED
+
+    def __init__(self) -> None:
+        super().__init__("The vault doesn't let this run reach what it asked for")
+
+
+class EgressUnavailableError(CommandError):
+    """The keys of the sandbox's proxy aren't on this server."""
+
+    status = 503
+    code = EGRESS_UNAVAILABLE
+
+    def __init__(self) -> None:
+        super().__init__("The sandbox has no way out on this server, so the run reaches nothing")
+
+
 class NoAnswerError(CommandError):
     status = 502
     code = "no_answer"
@@ -183,6 +204,8 @@ _ERRORS: dict[str, type[CommandError]] = {
     "invalid_value": InvalidValueError,
     "wrong_code": WrongCodeError,
     EFFECT_NOT_ALLOWED: EffectNotAllowedError,
+    EGRESS_NOT_ALLOWED: EgressNotAllowedError,
+    EGRESS_UNAVAILABLE: EgressUnavailableError,
     "no_answer": NoAnswerError,
     "not_sent": NotSentError,
     "address_not_allowed": AddressNotAllowedError,

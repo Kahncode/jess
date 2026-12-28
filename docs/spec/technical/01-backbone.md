@@ -76,7 +76,7 @@ Granted per run, checked three times:
 3. **Network:** `egress` applies the run's policy: `none` (no network at all), `named` (only the hosts listed for this run, with placeholders for their keys), or `external` (open web, no tokens, and none of Jess's tools). Google and what else Jess holds are never reached this way: code in the sandbox calls Jess's tools, over the connection `jess` opened to run it, and the executor checks each call (D166). An `external` run also has a **route**: `direct` (from the VPS) or `home` (forwarded to `home-exit` after the policy and SSRF checks, §5.5).
 
 - **Sub-runs have a fixed denylist on top of their grant:** a sub-run can never start further sub-runs, message you or post anywhere, sign in, pay, or create or change routines and schedules (nod, Hermes). Only the parent run can.
-- **Credentials for sandbox code: placeholders, not keys.** A script that calls an authenticated API gets a sealed placeholder in its environment, never the real value. `egress` swaps the placeholder for the real secret (resolved through `secrets`) in headers and URLs **only when the destination is one of that secret's allowed hosts** (recorded in the secret inventory, §6.1); otherwise the request is refused. A request to such a host without its right placeholder is refused; placeholders stop working when the run ends. Every swap is logged as a secret use. The proxy is iron-proxy (D169): each run has a signed token, and `secrets` answers what that token may reach, for a second at most, so ending a run closes its way out.
+- **Credentials for sandbox code: placeholders, not keys.** A script that calls an authenticated API gets a sealed placeholder in its environment, never the real value. `egress` swaps the placeholder for the real secret (resolved through `secrets`) in headers and URLs **only when the destination is one of that secret's allowed hosts** (recorded in the secret inventory, §6.1); otherwise the request is refused. A run given a key reaches only hosts of that key's list: `secrets` refuses any other (D174). A request to one of them without its right placeholder is refused; placeholders stop working when the run ends. Every swap is logged as a secret use. The proxy is iron-proxy (D169): each run has a signed token, and `secrets` answers what that token may reach, for a second at most, so ending a run closes its way out.
 - **SSRF guard in `egress`**, on the address a name resolves to: private, loopback, link-local and cloud-metadata addresses are always refused; the sandbox can't change its proxy or CA settings.
 
 ### 1.5 Effects, credentials, confidentiality and the checker
@@ -256,7 +256,8 @@ Runs in fact. Strawman, to be adapted to what fact already provides.
 - **`jess doctor --security`**, run by the host updater at every start and after every update, and in CI against the Compose file. It checks, among others:
   - each run kind's egress policy, and that no token or key sits in the environment of `jess`, `sandbox` or `brain`;
   - no Google token, client secret or key, nor a model's key, outside `secrets`: in an environment, in `config/`, in a file mounted in a container or in a recent log;
-  - the broker's write rules for calendars, tried in the `secrets` container (§5.1);
+  - the broker's rules for calendars, guests and mail, tried in the `secrets` container (§5.1);
+  - that the process that reads files can reach nothing (§2.9);
   - no setting that can send Google sign-ins elsewhere than to Google, or the OpenRouter key elsewhere than to OpenRouter, which only the end-to-end tests have (§1.17);
   - the sandbox hardening and per-run isolation settings (§1.6);
   - permissions of the vault, the master key file and the shared folders (§1.14, §6.1);

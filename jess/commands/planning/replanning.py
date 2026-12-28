@@ -35,9 +35,12 @@ from jess.commands.planning.draft import TIME_TO_READ, Draft, digest_of, has_beg
 from jess.commands.planning.feasibility import changed_flags, due_at_risk
 from jess.commands.planning.fresh import get_around, refresh
 from jess.commands.planning.gathering import LOOK_AHEAD, Focus, Gathered, gather
+from jess.commands.planning.in_the_way import ask_what_is_in_the_way
 from jess.commands.planning.keeping import keep_up
 from jess.commands.planning.offers import due_soon, from_result
+from jess.commands.planning.passed import find_slipped, keep_passed
 from jess.commands.planning.placing import place_there
+from jess.commands.planning.refusing import why_words
 from jess.commands.planning.reporting import changed_in_google, result_of
 from jess.commands.planning.result import PlanResult, Refusal, RefusedError, WhyRefused
 from jess.commands.planning.runs import PlanRunKind, PlanRunView, end_run, is_running, read_draft, read_run
@@ -63,16 +66,6 @@ from shared.core.logging import get_logger
 
 # How often it starts over when something changes meanwhile, before it says so
 ATTEMPTS = 4
-
-_WORDS = {
-    WhyRefused.CALENDAR_UNREAD: "A calendar couldn't be read, so nothing was planned",
-    WhyRefused.NO_TIME_ZONE: "Your home time zone isn't set",
-    WhyRefused.NO_JESS_CALENDAR: "The Jess calendar isn't set up",
-    WhyRefused.WRITE_FAILED: "The Jess calendar couldn't be written",
-    WhyRefused.KEPT_CHANGING: "Something changed each time while I was planning",
-    WhyRefused.NO_LONGER_FREE: "That time is no longer free",
-    WhyRefused.FAILED: "Something unexpected stopped it",
-}
 
 
 def _utc_now() -> datetime:
@@ -120,13 +113,12 @@ async def _refuse(work: Work, run: PlanRunView, refusal: Refusal) -> None:
         if not await is_running(session, run.id):
             return
         await end_run(session, run.id, refusal=refusal)
-        why = _WORDS[refusal.why] + "".join(f"; {each.calendar or each.account}" for each in refusal.unread)
         summary = (
             "Couldn't plan a task with your exception"
             if run.kind is PlanRunKind.EXCEPTION
             else "Couldn't plan your week"
         )
-        await record_failure(session, actor=Actor.JESS, summary=summary, failure=why)
+        await record_failure(session, actor=Actor.JESS, summary=summary, failure=why_words(refusal))
 
 
 @dataclass
@@ -153,6 +145,8 @@ class _Planning:
         for _ in range(ATTEMPTS):
             now = self.clock()
             await refresh(self.work, self.client, now)
+            async with self.work.transaction() as session:
+                await ask_what_is_in_the_way(session, now)
             gathered = await self._gather(now)
             week = await self._with_travel(gathered)
             plan = await asyncio.to_thread(self._solve, week)
@@ -230,7 +224,13 @@ class _Planning:
         changes = changes_of(gathered, plan)
         late, flags = await self._due_dates(session, gathered, plan)
         in_google = await changed_in_google(session) if self._focus is None else ()
+        # What gets a time now had one that passed: read before the new one is there
+        slipped = await find_slipped(session, gathered.week.now)
         change_set_id = await self._write_blocks(session, calendar, gathered, changes, flags)
+        placed = {to.item_id for to, _ in changes.added}
+        await keep_passed(session, [each for each in slipped if each.item_id in placed], change_set_id)
+        if self._focus is None:
+            await keep_passed(session, [each for each in slipped if each.item_id not in placed])
         result: PlanResult = result_of(gathered, plan, changes, in_google, late)
         await end_run(session, self.of.id, result=result, change_set_id=change_set_id)
         if self._focus is None:

@@ -42,6 +42,7 @@ from jess.commands.planning.offers import NoPlace, Offer, WhyOffered, for_confli
 from jess.commands.planning.placing import place_there
 from jess.commands.planning.result import RefusedError, WayOutKind, WhyRefused
 from jess.commands.planning.settled import close_open
+from jess.commands.planning.slipping import for_slipped
 from jess.commands.planning.taking import changes_from, write_changes
 from jess.commands.planning.ways_out import MoveToNextWeek, next_week
 from jess.commands.planning.writing import AllowedException, WritePlan, changes_of
@@ -114,7 +115,9 @@ class TakeWayOut(Command[None]):
 def _items_of(about: Offer | NoPlace) -> dict[UUID, str]:
     if isinstance(about, NoPlace):
         return {about.item_id: about.title}
-    return {each.item_id: each.title for each in (*about.moves, *about.stuck)}
+    # What would make room for one that slipped isn't asked about
+    every = [each for each in (*about.moves, *about.stuck) if not about.slipped or each.item_id == about.item_id]
+    return {each.item_id: each.title for each in every}
 
 
 class _PlanCard(DecisionKind):
@@ -205,6 +208,8 @@ def _now_free(gathered: Gathered, about: Offer | NoPlace) -> Offer | NoPlace | N
         return for_conflicts(gathered, [each for each in conflicts_of(gathered) if each.block.id in blocks])
     if about.item_id is None or about.item_id not in gathered.wanted:
         return None
+    if isinstance(about, Offer) and about.slipped:
+        return for_slipped(gathered, about.item_id)
     return for_late(gathered, about.item_id) or for_task(gathered, about.item_id)
 
 

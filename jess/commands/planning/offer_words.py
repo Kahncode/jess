@@ -1,7 +1,7 @@
 """The words of the cards about the plan (daily-1-planning.js; voice: Questions), written by code from what they offer."""
 
 from collections.abc import Sequence
-from datetime import datetime, time, timedelta
+from datetime import datetime, time
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.decisions.templates import ChoosePayload, Option
 from jess.commands.planning.offers import NoPlace, Offer, OfferedMove, WhyOffered
 from jess.commands.planning.result import WayOutKind
+from jess.commands.planning.saying import DAYS, LEAVE, MOVE, day_words, markdown, moment_words, moves_line, named
+from jess.commands.planning.slipped_words import slipped_card
 from jess.commands.scheduling.kinds import (
     BreakPerHourRule,
     GapRule,
@@ -24,29 +26,6 @@ from jess.commands.scheduling.kinds import (
 from jess.commands.scheduling.rules import RuleView, list_rules
 from jess.commands.scheduling.windows import list_windows
 
-MOVE, LEAVE = "move", "leave"
-_DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
-_TITLE = 60
-
-
-def day_words(at: datetime, zone: ZoneInfo, now: datetime) -> str:
-    """As "today", "Thursday", or "Thu 31/12" once that isn't in the next six days."""
-    day, today = at.astimezone(zone).date(), now.astimezone(zone).date()
-    if day == today:
-        return "today"
-    name = _DAYS[day.weekday()]
-    return name if today < day < today + timedelta(days=7) else f"{name[:3]} {day:%d/%m}"
-
-
-def moment_words(at: datetime, zone: ZoneInfo, now: datetime) -> str:
-    return f"{day_words(at, zone, now)} {at.astimezone(zone):%H:%M}"
-
-
-def named(title: str) -> str:
-    """An item's title in quotes, cut to what a card's question holds."""
-    title = " ".join(title.split())
-    return f'"{title if len(title) <= _TITLE else title[: _TITLE - 1].rstrip() + "…"}"'
-
 
 def _capital(text: str) -> str:
     return text[:1].upper() + text[1:]
@@ -60,7 +39,7 @@ def length_words(minutes: int) -> str:
 async def rule_words(session: AsyncSession, rule: RuleView) -> str:
     """As the list of your rules says it: "Work, only in Work hours"."""
     said = rule.parameters
-    days = "".join(f", {_DAYS[each][:3]}" for each in getattr(said, "days", None) or ())
+    days = "".join(f", {DAYS[each][:3]}" for each in getattr(said, "days", None) or ())
     match said:
         case HoursRule(windows=windows):
             names = [each.name for each in await list_windows(session) if each.id in windows]
@@ -105,6 +84,8 @@ async def no_place_words(session: AsyncSession, about: NoPlace, zone: ZoneInfo, 
 
 
 async def offer_words(session: AsyncSession, about: Offer, zone: ZoneInfo, now: datetime) -> ChoosePayload:
+    if about.slipped:
+        return slipped_card(about, zone, now)
     if about.why is WhyOffered.CONFLICT:
         return _conflict_words(about, zone, now)
     if about.why is WhyOffered.LATE:
@@ -175,17 +156,6 @@ def _conflict_words(about: Offer, zone: ZoneInfo, now: datetime) -> ChoosePayloa
 
 def _options(yes: str, no: str) -> list[Option]:
     return [Option(key=MOVE, label=yes), Option(key=LEAVE, label=no)]
-
-
-def markdown(text: str) -> str:
-    """A title of yours in a card's line is text: nothing in it is a tag."""
-    return text.replace("<", "&lt;")
-
-
-def moves_line(moves: Sequence[OfferedMove], zone: ZoneInfo, now: datetime) -> str:
-    """As "Quote" to Friday 10:00, "Outline" to Friday 11:00."""
-    said = [f"{named(each.title)} to {moment_words(each.now.starts_at, zone, now)}" for each in moves if each.now]
-    return ", ".join(said)
 
 
 def moved_words(moves: Sequence[OfferedMove], zone: ZoneInfo, now: datetime) -> str:

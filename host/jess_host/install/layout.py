@@ -20,6 +20,9 @@ ROOT = "root"
 POSTGRES_ID = 999
 # Never copied into a snapshot (tech §1.10)
 VAULT_KEY_FOLDER = "config/vault-key"
+# The sandbox's way out (tech §1.4): the proxy's certificate authority, the key `secrets` signs the runs' tokens with, and
+# the authority's certificate for the sandbox. Each is mounted by one container, and by the one-shot that makes them
+EGRESS_KEYS, RUN_TOKENS, SANDBOX_CA = "config/egress-keys", "config/run-tokens", "config/sandbox-ca"
 # The local backups, by who writes them (tech §2.8): PostgreSQL's user, `secrets`, and Jess's worker for the last two
 DATABASE_BACKUPS, VAULT_BACKUPS, DATA_BACKUPS = "backups/db", "backups/vault", "backups/data"
 # A copy of each file of sources/, which the worker puts back there when one is missing (tech §2.9)
@@ -63,19 +66,23 @@ FOLDERS = (
     Spec("db", POSTGRES_ID, POSTGRES_ID, 0o700, create_only=True),
     Spec("config", ROOT, GROUP, 0o750),
     Spec(VAULT_KEY_FOLDER, USER, GROUP, 0o700),
+    Spec(EGRESS_KEYS, USER, GROUP, 0o700),
+    Spec(RUN_TOKENS, USER, GROUP, 0o700),
+    Spec(SANDBOX_CA, USER, GROUP, 0o700),
     Spec("config/secrets", ROOT, ROOT, 0o700),
     Spec("updates", ROOT, ROOT, 0o700),
 )
 # Compose mounts each secret file into the containers that need it, with the file's own owner and mode. PostgreSQL
 # reads both passwords as its own user, the migrations and the API as jess: the folder above closes them to everyone
 # else on the server. The updater token is read by the API alone; the service credential by the API, the worker and
-# `secrets`; the brain token by the API, the worker and `brain`
+# `secrets`; the brain token by the API, the worker and `brain`; the proxy's credential by `secrets` and `egress`
 SECRETS = (
     Spec("config/secrets/db_owner_password", ROOT, ROOT, 0o444),
     Spec("config/secrets/db_app_password", ROOT, ROOT, 0o444),
     Spec("config/secrets/updater_token", USER, GROUP, 0o400),
     Spec("config/secrets/secrets_token", USER, GROUP, 0o400),
     Spec("config/secrets/brain_token", USER, GROUP, 0o400),
+    Spec("config/secrets/egress_token", USER, GROUP, 0o400),
 )
 ENV_FILE = "config/.env"
 ENV_MODE = 0o640

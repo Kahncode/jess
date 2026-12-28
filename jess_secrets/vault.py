@@ -182,6 +182,11 @@ class Vault:
             raise WrongConnectionError
         return row.unsealed(key)
 
+    def kind_of(self, secret_id: UUID, *, user: UUID) -> str:
+        self._open_key()
+        with transaction(self.path) as db:
+            return owned_row(db, secret_id, user).kind
+
     def record_use(self, secret_id: UUID, *, connection: str, run: UUID | None, host: str) -> None:
         """Write a use down, before it happens: nothing is sent when it can't be."""
         happened: Happened = Used(connection=connection, run=run, host=host)

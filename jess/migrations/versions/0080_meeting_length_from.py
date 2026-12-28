@@ -1,8 +1,8 @@
 """
 Where the length of a meeting agreed by email comes from
 
-Revision ID: 0078
-Revises: 0077
+Revision ID: 0080
+Revises: 0079
 Create Date: 2026-12-27
 """
 
@@ -11,8 +11,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0078"
-down_revision: str | None = "0077"
+revision: str = "0080"
+down_revision: str | None = "0079"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

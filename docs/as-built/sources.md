@@ -35,7 +35,7 @@ The job `sources.read` (`queueing.py`) copies the file to the backups, then star
 
 - **It can reach nothing** (`confine.py`): its environment is empty, and before it looks at what the file holds, a seccomp filter leaves it only the system calls that parsing needs. It can open no file, no socket and no process. Where the filter can't be set, nothing is read (`cant_confine`): there is no way round.
 - **Limits:** 60 seconds, 640 MB of memory, 64 MB of output, 200 MB unpacked with what is inside counted together (`budget.py`), 10,000 entries in an archive, 500 pages or slides, 50 pictures, 2 million characters, and two files at once. Over one, the process is stopped, the source says which, and the worker goes on.
-- **`python -m jess confined [PATH…]`** tries, from inside such a process, to connect, to list a folder, to start a program, to read its parent's environment and to open each path given. It prints what it tried as JSON, and exits 1 if anything got through. CI runs it in the production image, in the worker's container, on the database's password, a file of `sources/` and the network.
+- **`python -m jess confined [PATH…]`** tries, from inside such a process, to connect, to list a folder, to start a program, to read its parent's environment and to open each path given. It prints what it tried as JSON, and exits 1 if anything got through. CI runs it in the production image, in the worker's container, on the database's password, a file of `sources/` and the network. The [self-check](stack.md#jess-doctor---security) runs it there too, on two of the worker's own secrets.
 
 ## Going through it
 

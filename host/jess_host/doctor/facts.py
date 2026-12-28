@@ -69,6 +69,14 @@ class SendProbe:
 
 
 @dataclass(frozen=True)
+class Confined:
+    """What `python -m jess confined` found of the process that reads the files you add."""
+
+    through: tuple[str, ...]  # what it could do or open: nothing, when it is closed in
+    environment: tuple[str, ...]  # the names in its environment
+
+
+@dataclass(frozen=True)
 class ApiRoute:
     """A route of Jess's API under /api, as the app lists it (`python -m jess routes`)."""
 
@@ -116,8 +124,20 @@ class Host(Protocol):
         """Whether each of the broker's rules for writing to your calendars holds, from the app in this container."""
         ...
 
+    def mail_rules(self, container: str) -> dict[str, bool]:
+        """Whether each of the broker's rules for your mailboxes holds, from the app in this container."""
+        ...
+
+    def egress_rules(self, container: str) -> dict[str, bool]:
+        """Whether `secrets` refuses each way out of the sandbox it must, from the app in this container."""
+        ...
+
     def send_probes(self, container: str) -> list[SendProbe]:
         """Whether each mailbox's sign-in could send mail, from the app in this container. Nothing is sent."""
+        ...
+
+    def confined(self, container: str) -> Confined:
+        """What the process that reads files could do, tried from the app in this container."""
         ...
 
     def http_status(self, method: str, url: str, headers: dict[str, str], body: bytes | None) -> int:
@@ -159,6 +179,14 @@ class Context:
             msg = f"no container of the Compose project {self.project!r} exists: start Jess first"
             raise FactUnavailableError(msg)
         return containers
+
+    def container_of(self, service: str) -> str:
+        """The name of the container of a service that runs for good."""
+        found = (each.name for each in self.jess_containers() if re.search(rf"[-_]{service}[-_]\d+$", each.name))
+        if (name := next(found, None)) is None:
+            msg = f"Jess's {service} container isn't there: start Jess first"
+            raise FactUnavailableError(msg)
+        return name
 
 
 def parse_env_file(text: str) -> dict[str, str]:

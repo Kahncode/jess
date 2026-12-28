@@ -2,7 +2,7 @@ import re
 from pathlib import Path
 
 import pytest
-from jess_host.doctor.facts import FactUnavailableError, PublishedPort
+from jess_host.doctor.facts import Confined, FactUnavailableError, PublishedPort
 from jess_host.doctor.system import SystemHost, parse_inspect, parse_proc_net
 
 # Invented lines in the kernel's format: a header, then sl, local, remote, state… and the socket's inode (10th field)
@@ -49,6 +49,27 @@ def test_containers_are_read_from_docker_inspect() -> None:
     assert api.mounts == (Path("/srv/jess é/data"),)
     assert migrate.environment == {}
     assert migrate.ports == ()
+
+
+@pytest.mark.parametrize(
+    ("printed", "code", "found"),
+    [
+        ('{"through": ["a TCP socket"], "environment": ["LC_CTYPE"]}', 1, Confined(("a TCP socket",), ("LC_CTYPE",))),
+        ("", 1, None),
+    ],
+)
+def test_what_got_out_of_the_process_that_reads_files_is_read_though_it_failed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, printed: str, code: int, found: Confined | None
+) -> None:
+    docker = tmp_path / "docker"
+    docker.write_text(f"#!/bin/sh\necho '{printed}'\nexit {code}\n", encoding="utf-8")
+    docker.chmod(0o700)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    if found is None:
+        with pytest.raises(FactUnavailableError):
+            SystemHost().confined("jess-worker-1")
+    else:
+        assert SystemHost().confined("jess-worker-1") == found
 
 
 def test_a_symlink_is_told_from_the_file_it_points_to(tmp_path: Path) -> None:

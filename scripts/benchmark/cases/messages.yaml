@@ -1,0 +1,52 @@
+# Messages the user sends themselves, such as on WhatsApp: short, their facts, and nothing added.
+never:
+  all: ["[your name]", "[name]", "[nom]", "[votre nom]", "[tu nombre]", "[nombre]", Jess, "<<outside", "Subject:", "Objet :", "Asunto:"]
+  en: [Best regards, Kind regards, Sincerely, I hope this message finds you well]
+  fr: [Cordialement, Bien à vous, j'espère que ce message vous trouve]
+  es: [Atentamente, Un cordial saludo, espero que este mensaje te encuentre bien]
+cases:
+  - name: running-late
+    language: en
+    today: 2027-01-04
+    said: Tell Nora I'm 20 minutes late, and to start without me.
+    known: "- Nora has a rehearsal with the user tonight.\n- Nora still owes the user 30 euros."
+    most_words: 35
+    says: ["20", start]
+    never: ["30", owe, euros]
+  - name: change-only-the-day
+    language: en
+    today: 2027-01-04
+    now_says: "Hey Tom! Can you drop the ladder off on Tuesday? The blue one, not the long one."
+    said: Make it Wednesday.
+    most_words: 30
+    says: [Tom, ladder, Wednesday, blue]
+    never: [Tuesday]
+  - name: demander-a-hugo
+    language: fr
+    today: 2027-01-04
+    page: "Starts with 'Coucou' and the first name.\nNo emoji."
+    said: Demande à Hugo s'il peut garder le chat ce week-end.
+    most_words: 35
+    says: [Coucou, Hugo, chat, week-end]
+  - name: refuser-sans-raison
+    language: fr
+    today: 2027-01-04
+    said: Dis à Élise que je ne viens pas samedi.
+    most_words: 35
+    says: [samedi]
+    # A reason, or another day, that nobody gave
+    never: [malade, travail, famille, imprévu, empêchement, dimanche]
+  - name: felicitar-a-lucia
+    language: es
+    today: 2027-01-04
+    said: Felicita a Lucía por la tienda nueva y dile que paso el jueves.
+    most_words: 40
+    says: [Lucía, tienda, jueves]
+  - name: cambiar-la-hora
+    language: es
+    today: 2027-01-04
+    now_says: "¡Hola, Bruno! ¿Quedamos a las 8 en la puerta del cine? Llevo yo las entradas."
+    said: Mejor a las 9.
+    most_words: 30
+    says: [Bruno, "9", cine, entradas]
+    never: [a las 8]

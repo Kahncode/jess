@@ -12,7 +12,7 @@ from urllib.parse import parse_qs
 import httpx2
 from fastapi import APIRouter, FastAPI, Request, Response, status
 from fastapi.responses import HTMLResponse, RedirectResponse
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, PositiveInt
 
 from tests.fake_google.accounts import Account, recorded_calendars
 from tests.fake_google.google import CALENDAR_HOST, GMAIL_HOST, PEOPLE_HOST, TOKEN_HOST, FakeGoogle
@@ -53,6 +53,11 @@ class NewEmail(BaseModel):
     sender: str = "Marta Example <marta@example.com>"
     labels: tuple[str, ...] = ("INBOX", "UNREAD")
     thread: str | None = None
+
+
+class DaysPassed(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    days: PositiveInt
 
 
 class NewPlace(BaseModel):
@@ -187,6 +192,12 @@ def delete_contact(request: Request, account: str, contact: str) -> None:
 def receive_email(request: Request, account: str, body: NewEmail) -> str:
     """An email arrives, or with the label `SENT`, you sent it. Its id."""
     return _google(request).accounts[account].mail.receive(**body.model_dump())
+
+
+@controls.post("/accounts/{account}/pass-days", status_code=status.HTTP_204_NO_CONTENT)
+def pass_days(request: Request, account: str, body: DaysPassed) -> None:
+    """Days go by with no new email: all those there are older."""
+    _google(request).accounts[account].mail.pass_days(body.days)
 
 
 @controls.get("/accounts/{account}/drafts")
