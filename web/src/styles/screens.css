@@ -6,11 +6,14 @@
  */
 
 /* The frame: the header, the screen filling the rest of the window, the tabs at the bottom on a phone */
-.frame { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; height: 100dvh; }
+.frame { display: grid; grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; height: 100dvh; }
 .frame > :is(.phone-bar, .phone-nav) { display: none; }
-.frame > .phone-nav { grid-row: 5; }
-.frame-body { grid-row: 4; min-height: 0; overflow: hidden; display: grid; }
+.frame > .phone-nav { grid-row: 6; }
+.frame-body { grid-row: 5; min-height: 0; overflow: hidden; display: grid; }
 .frame > .updating { margin: 12px 24px 0; }
+/* What is read aloud once its screen was left, with its Pause and Stop */
+.reading-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 8px 24px; background: var(--paper-sunken); border-bottom: 1px solid var(--line); }
+.frame > .reading-bar { grid-row: 4; }
 .menu { position: fixed; inset: 84px 16px auto auto; margin: 0; z-index: var(--layer-dropdown); background: var(--paper-raised); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-popover); padding: 6px; min-width: 200px; color: var(--ink); }
 .menu:popover-open { display: grid; }
 .menu a { display: flex; gap: 10px; align-items: center; min-height: 40px; padding: 0 10px; border-radius: var(--radius-mark); color: var(--ink); text-decoration: none; }
@@ -189,6 +192,8 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
   .frame > .phone-bar { display: flex; gap: 8px; align-items: center; padding: 8px 16px; background: var(--paper-raised); border-bottom: 1px solid var(--line); }
   .frame > .phone-nav { display: grid; }
   .frame > .updating { margin: 12px 16px 0; }
+  .reading-bar { padding: 8px 16px; }
+  .listen .btn.sm, .reading-bar > .btn.sm { min-height: 44px; }
   .frame-body { overflow: auto; padding: 16px; display: block; }
   .spend { min-height: 44px; align-content: center; }
   .menu { inset: 68px 16px auto auto; }

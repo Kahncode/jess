@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import math
 import re
 from collections.abc import AsyncIterator, Callable, Sequence
 from typing import Any
@@ -17,6 +18,15 @@ LARGE, SMALL = "cedar/large", "cedar/small"
 WHISPERER, LISTENER = "cedar/whisperer", "cedar/listener"
 # They find by meaning: $0.02 a million tokens read, and $0.10
 FINDER, SEEKER = "cedar/finder", "cedar/seeker"
+# They read aloud: $0.00002 a character, and $0.000001 with $0.00001 for a sound token
+SAYER, SINGER = "cedar/sayer", "cedar/singer"
+VOICES = ["anna", "tom"]
+# A second of the sound they make: 16-bit PCM at 24 kHz, a low note that can be heard in an end-to-end run
+RATE = 24_000
+SECOND = b"".join(
+    round(4000 * math.sin(2 * math.pi * 220 * sample / RATE)).to_bytes(2, "little", signed=True)
+    for sample in range(RATE)
+)
 
 
 def listed(model: str, prompt: str, completion: str, **given: Any) -> dict[str, Any]:  # noqa: ANN401
@@ -39,6 +49,20 @@ def speech(model: str, prompt: str) -> dict[str, Any]:
 def embedder(model: str, prompt: str) -> dict[str, Any]:
     shape = {"input_modalities": ["text"], "output_modalities": ["embeddings"]}
     return listed(model, prompt, "0", architecture=shape)
+
+
+def voice(
+    model: str, *, voices: list[str] = VOICES, formats: tuple[str, ...] = ("mp3", "pcm"), most: int = 5000
+) -> dict[str, Any]:
+    """What `/audio/speech/models` lists: a model that reads aloud, with its voices and the most it reads at once."""
+    takes = {"voice": {"type": "enum", "values": voices}, "response_format": {"type": "enum", "values": list(formats)}}
+    return {
+        "id": model,
+        "name": model.title(),
+        "input_modalities": [{"type": "text", "max_characters": most}],
+        "output_modalities": [{"type": "speech", "supported_parameters": takes}],
+        "endpoints": [],
+    }
 
 
 def offer(model: str, prompt: str, completion: str = "0") -> dict[str, Any]:
@@ -139,6 +163,11 @@ class FakeOpenRouter:
         self.embedded: list[dict[str, Any]] = []
         self.private = [offer(LISTENER, "0.00003"), offer(WHISPERER, "0.00001"), offer(LARGE, "0.000004", "0.00002")]
         self.private += [offer(SEEKER, "0.0000001"), offer(FINDER, "0.00000002")]
+        self.voices = [voice(SINGER), voice(SAYER)]
+        self.private += [offer(SAYER, "0.00002"), offer(SINGER, "0.000001", "0.00001")]
+        # What is read aloud next: the sound, or an error's status
+        self.sound: Reply | int | None = None
+        self.read: list[dict[str, Any]] = []
         # What is said in the next pieces of recordings, or an error's status; the last one stays
         self.said: list[str | int] = ["Call the plumber."]
         self.heard: list[dict[str, Any]] = []
@@ -165,15 +194,19 @@ class FakeOpenRouter:
             "/api/v1/key": {"label": "sk-or-v1-7c0...e21", "limit_remaining": self.limit_left},
             "/api/v1/models": kinds.get(kind, self.models),
             "/api/v1/endpoints/zdr": self.private,
+            "/api/v1/audio/speech/models": self.voices,
         }
         if request.url.path in reads:
             return httpx2.Response(200, json={"data": reads[request.url.path]})
         if request.url.path == "/api/v1/credits":
             return self._credits()
-        if request.url.path == "/api/v1/audio/transcriptions":
-            return self._transcribe(json.loads(request.content))
-        if request.url.path == "/api/v1/embeddings":
-            return self._embed(json.loads(request.content))
+        apart = {
+            "/api/v1/audio/transcriptions": self._transcribe,
+            "/api/v1/audio/speech": self._say,
+            "/api/v1/embeddings": self._embed,
+        }
+        if (answer := apart.get(request.url.path)) is not None:
+            return answer(json.loads(request.content))
         assert request.url.path == "/api/v1/chat/completions"
         return self._complete(request)
 
@@ -220,6 +253,14 @@ class FakeOpenRouter:
             return httpx2.Response(said, json={"error": {"code": said, "message": "no"}})
         self.heard.append(asked)
         return httpx2.Response(200, json={"text": said, "usage": {"seconds": 2, "cost": 0.00002}})
+
+    def _say(self, asked: dict[str, Any]) -> httpx2.Response:
+        """A second of sound for each 15 characters, or what the test gave."""
+        self.read.append(asked)
+        if isinstance(self.sound, int):
+            return httpx2.Response(self.sound, json={"error": {"code": self.sound, "message": "no"}})
+        sound = self.sound or Reply([SECOND] * (1 + len(asked["input"]) // 15))
+        return httpx2.Response(200, headers={"content-type": f"audio/pcm;rate={RATE};channels=1"}, stream=sound)
 
     def _embed(self, asked: dict[str, Any]) -> httpx2.Response:
         self.embedded.append(asked)

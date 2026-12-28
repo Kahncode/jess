@@ -58,9 +58,9 @@ body:has(.composer) .undo-dock { bottom: 112px; }
 
 /* On a phone: the list or one chat, its two sides one at a time, and the bar over the tabs */
 @media (max-width: 760px) {
-  .frame { grid-template-rows: auto auto auto minmax(0, 1fr) auto auto; }
-  .frame > .phone-ask { grid-row: 5; padding: 8px 16px; background: var(--paper-raised); border-top: 1px solid var(--line); }
-  .frame > .phone-nav { grid-row: 6; }
+  .frame { grid-template-rows: auto auto auto auto minmax(0, 1fr) auto auto; }
+  .frame > .phone-ask { grid-row: 6; padding: 8px 16px; background: var(--paper-raised); border-top: 1px solid var(--line); }
+  .frame > .phone-nav { grid-row: 7; }
   .frame:has(> .phone-ask) .undo-dock, .frame:has(> .phone-ask) .theme-preview { bottom: 136px; }
   .send { width: 36px; height: 36px; }
   .quiet { min-height: 44px; }

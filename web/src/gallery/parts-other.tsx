@@ -17,6 +17,7 @@ import { TimelineGraph } from "@/components/timeline";
 import { Week } from "@/components/week";
 import { CAPTURED, CONNECTIONS, DAY, STEPS, TABS, WEEK } from "@/gallery/data";
 import { Part } from "@/gallery/frame";
+import { Listens } from "@/gallery/parts-listen";
 import { toggle } from "@/gallery/state";
 
 const ignore = () => undefined;
@@ -266,6 +267,7 @@ export function Reading() {
           </Message>
         </div>
       </Part>
+      <Listens />
       <Part name="Week: Google's colors as a tint, Jess's blocks outlined; travel hatched; your windows as bands; the tack, what you moved; dashed, what may have changed; amber, at the same time">
         <div className="overflow-x-auto">
           <div className="min-w-[760px]">

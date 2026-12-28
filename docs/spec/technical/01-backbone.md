@@ -223,7 +223,7 @@ Jess can't tell you it's down if it's down.
 
 ### 1.16 API and front end
 - **REST plus Server-Sent Events, no WebSockets.**
-  - All writes are plain POSTs/PATCHes, each with an idempotency key.
+  - All writes are plain POSTs/PATCHes, each with an idempotency key, except the one that relays a secret's value (D66) and the one that reads aloud, which changes nothing (D176).
   - **Chat turns stream over SSE.** Each turn is a run on the server; the stream replays its event log (`run_events`), so reconnecting (with `Last-Event-ID`) loses nothing. Closing the tab doesn't stop a turn; reopening the chat shows where it got to.
   - **One events stream per open app** carries live updates: new decision cards, item and plan changes, run status, notifications shown in the app.
 - **Typed client:** the FastAPI OpenAPI schema generates the TypeScript client; TanStack Query handles caching and refetching.

@@ -44,6 +44,7 @@ from jess.api.people import router as people_router
 from jess.api.places import router as places_router
 from jess.api.plan import router as plan_router
 from jess.api.push import router as push_router
+from jess.api.reading import router as reading_router
 from jess.api.recovery_kit import router as recovery_kit_router
 from jess.api.reminders import router as reminders_router
 from jess.api.rituals import router as rituals_router
@@ -134,6 +135,7 @@ def _all_routes() -> APIRouter:
         chats_router,
         secrets_router,
         models_router,
+        reading_router,
         costs_router,
         agreement_router,
         writing_router,
