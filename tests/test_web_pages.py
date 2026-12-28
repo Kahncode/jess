@@ -22,6 +22,14 @@ PAGE = """<!doctype html><html><head><title>Winter &amp; snow</title><style>p{}<
 <a href="javascript:alert(1)">Click</a><img src="x"><p>Last</p></body></html>"""
 
 
+# Its whole page in a form, and hidden elements that end without an end tag
+LOOSE = """<body><form action="x"><h1>Times</h1><select><option>Lyon</select><button>Go</button>
+<p hidden>secret <b>a</b><p>One<div><p hidden>secret</div>Two
+<ul><li style="display:none">secret<ul><li>secret</ul>secret<li>Three<li hidden>secret</ul><p>Four</p>
+<div hidden><p>secret</span>secret</div>Five</form></body>"""
+LINKS = ["/wiki/Washington,_D.C.", "/wiki/Moore's_law", "/wiki/Yahoo!", "/x?a=1|2", "/say_*so*"]
+
+
 def test_a_page_is_its_words_and_links_without_what_nobody_sees(outside: str) -> None:
     read = _read(f"{outside}/times/winter")
     assert read["title"] == "Winter & snow"
@@ -29,6 +37,15 @@ def test_a_page_is_its_words_and_links_without_what_nobody_sees(outside: str) ->
         "# Times", "", f"The 08:10 goes first. [Fares]({outside}/fares?class=1&day=2)", "", "- One", "- Two", "",
         "| 08:10 | 42", "", "Click", "Last",
     ]  # fmt: skip
+
+
+def test_a_form_and_a_hidden_element_left_open_hide_nothing_more(outside: str) -> None:
+    assert _read(f"{outside}/loose")["text"].split() == ["#", "Times", "One", "Two", "-", "Three", "Four", "Five"]
+
+
+def test_a_page_s_links_may_be_opened_as_they_are_shown_and_never_cut(outside: str) -> None:
+    text = _read(f"{outside}/links")["text"]
+    assert addresses_in(text) == {f"{outside}{each}" for each in LINKS} | {f"{outside}/a%20%28b%29"}
 
 
 def test_a_redirect_is_told_and_never_followed_and_a_page_has_a_most(outside: str) -> None:
@@ -54,7 +71,9 @@ def outside() -> Iterator[str]:
 
     class Site(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
-            pages = {"/times/winter": PAGE.encode(), "/big": b"a" * 200_000, "/bomb": bomb}
+            links = "".join(f'<a href="{each}">Link</a>' for each in [*LINKS, "/a (b)"])
+            pages = {"/times/winter": PAGE.encode(), "/loose": LOOSE.encode(), "/links": links.encode()}
+            pages |= {"/big": b"a" * 200_000, "/bomb": bomb}
             body = pages.get(self.path, b"")
             self.send_response(302 if self.path == "/moved" else 200)
             if self.path == "/moved":

@@ -15,14 +15,39 @@ import urllib.request
 import zlib
 from html.parser import HTMLParser
 from typing import override
-from urllib.parse import urljoin
+from urllib.parse import quote, urljoin
 
 _SECONDS = 20
 _REDIRECTS = frozenset({301, 302, 303, 307, 308})
 _NEVER = frozenset(
-    {"script", "style", "noscript", "template", "svg", "iframe", "object", "nav", "footer", "form", "dialog"}
+    {"script", "style", "noscript", "template", "svg", "iframe", "object", "nav", "footer", "dialog"}
+    # A form's controls, never the form: some sites put their whole page in one
+    | {"button", "select", "textarea"}
 )
-_BLOCKS = frozenset({"p", "div", "section", "article", "main", "header", "ul", "ol", "table", "tr", "br", "hr", "pre", "blockquote", "dl", "dt", "dd", "figure", "figcaption"})  # fmt: skip
+_BLOCKS = frozenset({"p", "div", "section", "article", "main", "header", "ul", "ol", "table", "tr", "br", "hr", "pre", "blockquote", "dl", "dt", "dd", "figure", "figcaption", "form", "fieldset"})  # fmt: skip
+_HEADINGS = frozenset({"h1", "h2", "h3", "h4", "h5", "h6"})
+# What is written where each begins
+_BEFORE = (
+    dict.fromkeys(_BLOCKS, "\n")
+    | {each: f"\n\n{'#' * int(each[1])} " for each in _HEADINGS}
+    | {"li": "\n- ", "td": " | ", "th": " | "}
+)
+# HTML lets these go without an end tag: what begins after them ends them, or the end of what they are in
+_ROWS = frozenset({"tr", "tbody", "tfoot"})
+_CELLS = _ROWS | {"td", "th"}
+_TERMS = frozenset({"dt", "dd"})
+_ENDED_BY = {
+    "p": (_BLOCKS - {"br", "tr", "dt", "dd"}) | _HEADINGS | {"address", "aside", "details", "footer", "menu", "nav"},
+    "li": frozenset({"li"}),
+    "dt": _TERMS,
+    "dd": _TERMS,
+    "tr": _ROWS,
+    "td": _CELLS,
+    "th": _CELLS,
+}
+_AROUND = (_BLOCKS - {"p", "br", "hr"}) | _HEADINGS | _CELLS | {"li", "aside", "details", "menu", "body", "html"}
+# Whose own items or rows are apart from those around them
+_NESTS = frozenset({"ul", "ol", "menu", "dl", "table"})
 _VOID = frozenset(
     {"br", "hr", "img", "input", "meta", "link", "source", "wbr", "area", "base", "col", "embed", "track"}
 )
@@ -43,46 +68,50 @@ class _Page(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.base, self.title, self.parts = address, "", list[str]()
         self._in_title = False
-        # What isn't shown: the element it began with, and how many of that name are open in it
-        self._skipped, self._deep = "", 0
+        # What isn't shown: the element it began with, and those open in it
+        self._skipped: list[str] = []
         self._link: str | None = None
         self._label: list[str] = []
 
     @override
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if self._skipped:
-            self._deep += tag == self._skipped
+        if self._skipped and not self._is_ended_by(tag):
+            if tag not in _VOID:
+                self._skipped.append(tag)
             return
+        self._skipped = []
         given = {name: value or "" for name, value in attrs}
         hidden = "hidden" in given or given.get("aria-hidden") == "true" or _HIDDEN.search(given.get("style", ""))
         if tag in _NEVER or (hidden and tag not in _VOID):
-            self._skipped, self._deep = tag, 1
+            self._skipped = [tag]
         elif tag == "title":
             self._in_title = True
         elif tag == "base" and given.get("href"):
             self.base = urljoin(self.base, given["href"])
         elif tag == "a" and self._link is None:
             self._link, self._label = given.get("href", ""), []
-        elif tag == "li":
-            self._say("\n- ")
-        elif len(tag) == 2 and tag[0] == "h" and tag[1].isdigit():  # noqa: PLR2004 - h1 to h6
-            self._say(f"\n\n{'#' * int(tag[1])} ")
-        elif tag in {"td", "th"}:
-            self._say(" | ")
-        elif tag in _BLOCKS:
-            self._say("\n")
+        elif tag in _BEFORE:
+            self._say(_BEFORE[tag])
+
+    def _is_ended_by(self, tag: str) -> bool:
+        """Whether what isn't shown ends where this begins, its own end tag left out."""
+        return tag in _ENDED_BY.get(self._skipped[0], ()) and _NESTS.isdisjoint(self._skipped)
 
     @override
     def handle_endtag(self, tag: str) -> None:
+        if tag in self._skipped:
+            while self._skipped.pop() != tag:
+                pass
+            return
+        if self._skipped and self._skipped[0] in _ENDED_BY and tag in _AROUND:
+            self._skipped = []
         if self._skipped:
-            self._deep -= tag == self._skipped
-            if self._deep == 0:
-                self._skipped = ""
-        elif tag == "title":
+            return
+        if tag == "title":
             self._in_title = False
         elif tag == "a" and self._link is not None:
             self._end_link()
-        elif tag in _BLOCKS or tag in {"h1", "h2", "h3", "h4", "h5", "h6"}:
+        elif tag in _BLOCKS or tag in _HEADINGS:
             self._say("\n")
 
     @override
@@ -105,7 +134,8 @@ class _Page(HTMLParser):
         except ValueError:
             to = ""
         if to.startswith(("http://", "https://")) and label.strip():
-            to = to.replace(" ", "%20").replace("(", "%28").replace(")", "%29")
+            # None of what would end it, or be changed, where it is read: `jess.web.addresses` finds it whole
+            to = re.sub(r"[\s()<>]", lambda each: quote(each.group()), to)
             self._say(f"[{' '.join(label.split())}]({to})")
         else:
             self._say(label)

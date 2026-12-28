@@ -60,7 +60,7 @@ async def test_an_answer_links_each_claim_to_a_page_read_and_taints_the_chat(des
         calls("web_search", query="train Annecy no change"),
         calls("web_open", address=TRAINS),
         reports(
-            "The 08:10 has no change.",
+            "The 08:10 has no change. It costs 42 euros.",
             ("The 08:10 has no change", TRAINS, "The 08:10 has no change."),
             # Only seen in a result, and made up
             ("It costs 42 euros", FARES, "From 42 euros"),

@@ -15,6 +15,8 @@ from jess.commands.layer import CommandError
 
 MOST_LENGTH = 2_000
 _WHOLE = re.compile(r"https?://[^\s<>\"'`\\^{|}\x00-\x1f\x7f]+", re.IGNORECASE)
+# A page's link, as `read_page.py` writes it: whole, whatever it ends with
+_LINKED = re.compile(r"\]\((https?://[^\s()<>]+)\)", re.IGNORECASE)
 # As people write one: example.com/rates
 _BARE = re.compile(
     r"(?<![\w@./:-])(?:[a-z0-9-]{1,63}\.)+[a-z]{2,63}(?::\d{1,5})?(?:/[^\s<>\"'`\\^{|}]*)?", re.IGNORECASE
@@ -87,7 +89,9 @@ def same(address: str) -> str:
 
 def addresses_in(text: str, *, bare: bool = False) -> set[str]:
     """Those written in it. `bare`: also those without https://, as people write them."""
-    found = {same(_trimmed(each.group())) for each in _WHOLE.finditer(text)}
+    found = {same(each) for each in _LINKED.findall(text)}
+    text = _LINKED.sub("] ", text)
+    found |= {same(_trimmed(each.group())) for each in _WHOLE.finditer(text)}
     if bare:
         without = _WHOLE.sub(" ", text)
         found |= {f"https://{same(_trimmed(each.group()))}" for each in _BARE.finditer(without)}

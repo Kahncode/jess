@@ -39,7 +39,7 @@ class PageUnread(BaseModel):
 
 
 class Report(BaseModel):
-    # Empty when no claim holds: without a page behind it, an answer is a guess
+    # Only what the claims say once one was dropped, and empty when none holds: the rest has no page behind it
     answer: str
     claims: list[Claim]
     # Those the claims are from
@@ -70,8 +70,9 @@ def report_of(held: HeldRun, findings: Findings) -> Report:
     ]
     titles = {page.address: page.title for page in web.read.values()}
     unread = web.unread | dict.fromkeys(sorted(titles.keys() & held.kept_out), _ORDERS)
+    whole = len(claims) == len(findings.claims) > 0
     return Report(
-        answer=findings.answer if claims else "",
+        answer=findings.answer if whole else "\n".join(each.says for each in claims),
         claims=claims,
         pages=[PageUsed(address=each, title=titles[each]) for each in dict.fromkeys(each.address for each in claims)],
         unread=[PageUnread(address=address, why=why) for address, why in unread.items()],
