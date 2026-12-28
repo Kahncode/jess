@@ -1,0 +1,38 @@
+"""
+The morning brief and the evening wrap (features §10): their parts, each a query that shows nothing when it has nothing.
+
+- The brief's: `day`, `matters` (the three that matter most, and what is coming), `mail` (what to answer), `questions`
+  (what to decide), `since` (since yesterday) and `waiting`. The wrap's: `wrap` (done, slipped, and a day with nothing),
+  `questions`, `send_list` and `day` (tomorrow). `slipped`: what slipped on a day, for both.
+- `asking`: how long a task took, as the wrap asks.
+
+The rituals themselves are in `jess.commands.rituals.shipped`.
+"""
+
+from jess.commands.briefing import (
+    asking,
+    day,
+    examples,
+    mail,
+    matters,
+    questions,
+    send_list,
+    since,
+    slipped,
+    waiting,
+    wrap,
+)
+
+__all__ = [
+    "asking",
+    "day",
+    "examples",
+    "mail",
+    "matters",
+    "questions",
+    "send_list",
+    "since",
+    "slipped",
+    "waiting",
+    "wrap",
+]

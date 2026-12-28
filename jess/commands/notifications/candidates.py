@@ -122,9 +122,10 @@ async def _add(session: AsyncSession, matter: str, material: str, values: dict[s
     await session.execute(new.on_conflict_do_nothing(index_elements=["user_id", "matter", "material"]))
 
 
-async def note_check_in(session: AsyncSession, routine: str, title: str, run_id: UUID) -> None:
-    """One of your check-ins has something to tell you."""
-    values = {"kind": NotificationKind.CHECK_IN.value, "title": title, "line": "It's ready.", "opens": "/"}
+async def note_check_in(session: AsyncSession, routine: str, title: str, run_id: UUID, line: str | None = None) -> None:
+    """One of your check-ins has something to tell you: `line`, or only that it is there."""
+    values = {"kind": NotificationKind.CHECK_IN.value, "title": title, "opens": "/"}
+    values["line"] = line or "It's ready."
     now = clock.now()
     await _add(session, f"check_in:{routine}", str(run_id), values, now)
     await look_at(session, now)

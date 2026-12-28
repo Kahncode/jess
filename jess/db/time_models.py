@@ -59,8 +59,8 @@ class Routine(Base):
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
     user_id: Mapped[UUID] = user_id_column()
     name: Mapped[str] = mapped_column(Text)
-    # The test-fire that turned it on
-    tested_run_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("runs.id"))
+    # The test-fire that turned it on; None: a ritual Jess ships, which you kept
+    tested_run_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("runs.id"))
     # When you last asked it to run now (`routines.run_now`)
     run_now_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Your late limit for it (tech §3.4): not set, the one its code declares; set, still useful this long after its

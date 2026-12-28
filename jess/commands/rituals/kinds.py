@@ -8,8 +8,9 @@ Register each once, at import, from a module `jess.commands` imports. Its name i
 
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,7 +26,7 @@ class RowLink(BaseModel):
     """What a row opens."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
-    to: Literal["item", "event", "decision", "chat", "page"]
+    to: Literal["item", "event", "decision", "email", "chat", "page"]
     # Its id, or the path of a page
     id: str
 
@@ -37,8 +38,18 @@ class PartRow(BaseModel):
     text: str
     # Someone else may have written some of its words, such as an email's subject. No default: each part says so
     untrusted: bool
+    # What `at` or `on` is, or what else there is to say of it: "Next: Call the bank"
+    note: str | None = None
     at: datetime | None = None
+    ends_at: datetime | None = None
+    # A day with no time
+    on: date | None = None
+    due: date | None = None
     link: RowLink | None = None
+    # The change set that Undo takes back
+    undo: UUID | None = None
+    # How long the task took: quicker, about right or longer (`POST /api/items/{id}/took`)
+    asks: Literal["took"] | None = None
 
 
 @dataclass(frozen=True)
@@ -51,6 +62,12 @@ class PartKind[S: BaseModel]:
     rows: Callable[[AsyncSession, S, datetime], Awaitable[Sequence[PartRow]]]
     # What it shows, in a few words, on the ritual's page: "Your objectives, and what came of each"
     about: str = ""
+    # What its rows that open something are, for one and for more, in the line that says the ritual is there: "slipped"
+    counted: tuple[str, str] | None = None
+    # Said in a sentence of its own: "One question."
+    apart: bool = False
+    # It leaves out what an earlier part showed
+    only_new: bool = False
 
 
 PART_KINDS: dict[str, PartKind[Any]] = {}

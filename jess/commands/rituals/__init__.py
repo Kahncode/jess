@@ -7,6 +7,8 @@ Rituals (features §10, tech §3.13, D156): routines made of parts, all of it yo
 - `routine`: a ritual as the time engine runs it, and the script of its run. `word_run`: the first lines, by a model.
   `part_run`: a part of your own, by an agent; in a ritual you answer it is a chat (`jess.chat.rituals`). `told`: what
   either is told of it. `trying`: one tried before it is saved, which only reads.
+- `shipped`: the morning brief and the evening wrap, which come with Jess; their parts are in `jess.commands.briefing`.
+  `result`: the line that says what a run of theirs found. `facts`: the rows as a model words them.
 - `keeping`: what comes out of a part, on a page of the brain. `read`: what a run showed.
 """
 
@@ -21,6 +23,7 @@ from jess.commands.rituals import (
     routine,
     rows,
     schedule,
+    shipped,
     spec,
     told,
     trying,
@@ -38,6 +41,7 @@ __all__ = [
     "routine",
     "rows",
     "schedule",
+    "shipped",
     "spec",
     "told",
     "trying",
