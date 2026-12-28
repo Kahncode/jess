@@ -16,7 +16,8 @@ from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from jess.commands.effects.actions import Declared, Effect, TargetState, claim_of
+from jess.commands.effects.actions import Declared, Effect, TargetState
+from jess.commands.effects.claims import claim_of
 from jess.db.chat_models import Message
 from jess.db.effect_models import Decline, TrustRuleRow
 from jess.db.fencing import fence_of

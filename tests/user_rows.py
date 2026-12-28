@@ -76,6 +76,7 @@ FILLING = [
     "mail.close_meeting",
     "mail.correct",
     "mail.record_move",
+    "mcp.save_tools",
     "models.set_role",
     "onboarding.raise_news",
     "own_events.record_told",

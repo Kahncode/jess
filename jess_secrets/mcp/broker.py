@@ -1,5 +1,5 @@
 """
-Sends the MCP client's requests to their server, and to nowhere else, with its key or its token (tech §1.5, §5.3).
+Sends the MCP client's requests to their server, and to nowhere else, with its key or its token (tech §1.5, §5.2).
 
 The answer is passed on as it arrives, without the secret, even when the server repeats it. Redirects aren't followed.
 A server that refuses the secret is asked once more with a new token, then its sign-in has ended.

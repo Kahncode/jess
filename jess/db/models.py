@@ -7,7 +7,7 @@ your windows and scheduling rules in `jess.db.scheduling_models`, models and wha
 soul file in `jess.db.agreement_models`, repeating series in `jess.db.series_models`, conditions and reminders in
 `jess.db.reminder_models`, rituals in `jess.db.ritual_models`, runs in `jess.db.time_models`, what each did in `jess.db.run_models`, updates in
 `jess.db.update_models`, going back in `jess.db.go_back_models`, the secret inventory in `jess.db.secret_models`, connected accounts in
-`jess.db.connection_models`, what Jess keeps of your mail in `jess.db.mail_models`, what Jess writes in their calendars in `jess.db.calendar_write_models`,
+`jess.db.connection_models`, MCP servers in `jess.db.mcp_models`, what Jess keeps of your mail in `jess.db.mail_models`, what Jess writes in their calendars in `jess.db.calendar_write_models`,
 what Jess does outside and what you allow in `jess.db.effect_models`, what it learns from in `jess.db.learning_models`,
 the texts checked for orders in `jess.db.injection_models`, the people and companies around you in `jess.db.people_models`,
 how you write in `jess.db.writing_models`, your settings in `jess.db.settings_models`, what you never get to in
@@ -44,6 +44,7 @@ from jess.db import (  # noqa: F401 - so `Base.metadata` holds every table
     mail_models,
     mail_move_models,
     mail_sorting_models,
+    mcp_models,
     meeting_note_models,
     model_models,
     offered_time_models,

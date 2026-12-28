@@ -1,0 +1,192 @@
+"""
+The commands that write an MCP server (tech §5.2). Those of its tools are in `tools`.
+
+None can be undone: `secrets` keeps where each goes and what was picked, and a removed one's secrets are gone.
+"""
+
+import uuid
+from typing import Annotated, Any, Self
+from uuid import UUID
+
+from psycopg.errors import ForeignKeyViolation
+from pydantic import StringConstraints
+from sqlalchemy import delete, insert, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jess.commands.decisions.views import database_now
+from jess.commands.layer import Actor, Command, CommandError, Done, execute
+from jess.commands.mcp.views import read_server_row
+from jess.commands.spaces import CreateSpace, SpaceNotFoundError
+from jess.db.effect_models import TrustRuleRow
+from jess.db.mcp_models import McpServerRow, McpToolRow, ServerProblem
+from jess.db.models import Space
+from jess.db.user import require_user
+from shared.mcp_contract import Address, HeaderName, HeaderPrefix, Way, mcp_connection
+
+ServerName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60, pattern=r"^[^\x00-\x1f\x7f]+$")
+]
+_WHY = {
+    ServerProblem.NOT_SIGNED_IN: "isn't signed in",
+    ServerProblem.SIGN_IN_ENDED: "needs a new sign-in: the last one ended",
+    ServerProblem.CLIENT_REFUSED: "stopped working: its client ID or secret is refused",
+    ServerProblem.KEY_REFUSED: "stopped working: its key is refused",
+}
+
+
+class SignedInError(CommandError):
+    code = "signed_in"
+
+    def __init__(self) -> None:
+        super().__init__("It works already: remove it to sign in another way")
+
+
+async def change_row(session: AsyncSession, row: McpServerRow | McpToolRow, **values: Any) -> bool:  # noqa: ANN401
+    """Write what differs. Whether anything did."""
+    kind = type(row)
+    changed = {name: value for name, value in values.items() if getattr(row, name) != value}
+    if changed:
+        await session.execute(update(kind).where(kind.id == row.id).values(**changed))
+    return bool(changed)
+
+
+class AddServer(Command[UUID]):
+    """A server to connect, in a space. No run gets a tool of it before it was listed."""
+
+    command = "mcp.add"
+    final = True
+    only_yours = True
+    name: ServerName
+    address: Address
+    space_id: UUID
+    way: Way
+    key_header: HeaderName = "Authorization"
+    key_prefix: HeaderPrefix = "Bearer "
+
+    async def apply(self, session: AsyncSession) -> Done[UUID]:
+        server_id, user_id = uuid.uuid7(), await require_user(session)
+        problem = None if self.way is Way.OPEN else ServerProblem.NOT_SIGNED_IN
+        try:
+            await session.execute(
+                insert(McpServerRow).values(id=server_id, user_id=user_id, problem=problem, **self.model_dump())
+            )
+        except IntegrityError as error:
+            if isinstance(error.orig, ForeignKeyViolation):
+                raise SpaceNotFoundError from error
+            raise
+        return Done(f"Added {self.name}, to connect", server_id, space_id=self.space_id)
+
+    @classmethod
+    async def example(cls, session: AsyncSession) -> Self:
+        space_id = (await session.execute(select(Space.id).limit(1))).scalar_one_or_none()
+        if space_id is None:
+            space_id = (await execute(session, CreateSpace(name="Services"), actor=Actor.YOU)).value.id
+        return cls(name="Notes", address="https://tools.example.com/mcp", space_id=space_id, way=Way.OPEN)
+
+
+class ChangeServer(Command[None]):
+    """Its name, its space, and whether only you write in it. None: as it is."""
+
+    command = "mcp.change"
+    final = True
+    only_yours = True
+    server_id: UUID
+    name: ServerName | None = None
+    space_id: UUID | None = None
+    only_you_write: bool | None = None
+
+    async def apply(self, session: AsyncSession) -> Done[None]:
+        row = await read_server_row(session, self.server_id, lock=True)
+        given = self.model_dump(exclude={"server_id"}, exclude_none=True)
+        try:
+            await change_row(session, row, **given)
+        except IntegrityError as error:
+            if isinstance(error.orig, ForeignKeyViolation):
+                raise SpaceNotFoundError from error
+            raise
+        if self.space_id not in (None, row.space_id):
+            # What you allowed was for its tools in that space
+            await forget_rules(session, row.id)
+        return Done(f"Changed {self.name or row.name}", None, space_id=self.space_id or row.space_id)
+
+    @classmethod
+    async def example(cls, session: AsyncSession) -> Self:
+        return cls(server_id=await example_server(session), name="My notes", only_you_write=True)
+
+
+class UseWay(Command[None]):
+    """Sign in another way, as when the service refuses the one before. Only until it worked once."""
+
+    command = "mcp.use_way"
+    final = True
+    only_yours = True
+    server_id: UUID
+    way: Way
+    key_header: HeaderName = "Authorization"
+    key_prefix: HeaderPrefix = "Bearer "
+
+    async def apply(self, session: AsyncSession) -> Done[None]:
+        row = await read_server_row(session, self.server_id, lock=True)
+        if row.listed_at is not None:
+            raise SignedInError
+        problem = None if self.way is Way.OPEN else ServerProblem.NOT_SIGNED_IN
+        await change_row(session, row, problem=problem, **self.model_dump(exclude={"server_id"}))
+        return Done(f"Chose how to sign in to {row.name}", None, space_id=row.space_id)
+
+    @classmethod
+    async def example(cls, session: AsyncSession) -> Self:
+        return cls(server_id=await example_server(session), way=Way.KEY)
+
+
+class RecordServerProblem(Command[None]):
+    """It can't be used until something is done about it. Its tools leave every run."""
+
+    command = "mcp.record_problem"
+    final = True
+    server_id: UUID
+    problem: ServerProblem
+
+    async def apply(self, session: AsyncSession) -> Done[None]:
+        row = await read_server_row(session, self.server_id, lock=True)
+        # One that never worked is a setup that isn't done yet, no incident
+        since = row.broken_since or (await database_now(session) if row.listed_at is not None else None)
+        await change_row(session, row, problem=self.problem.value, broken_since=since)
+        return Done(f"{row.name} {_WHY[self.problem]}", None, space_id=row.space_id)
+
+    @classmethod
+    async def example(cls, session: AsyncSession) -> Self:
+        from jess.commands.mcp.tools import SaveTools  # noqa: PLC0415 - which uses this module
+
+        saved = await SaveTools.example(session)
+        await execute(session, saved, actor=Actor.JESS)
+        return cls(server_id=saved.server_id, problem=ServerProblem.SIGN_IN_ENDED)
+
+
+class RemoveServer(Command[None]):
+    """It leaves Jess, with its tools and what you allowed of them. Its secrets went first (`managing`)."""
+
+    command = "mcp.remove"
+    final = True
+    only_yours = True
+    server_id: UUID
+
+    async def apply(self, session: AsyncSession) -> Done[None]:
+        row = await read_server_row(session, self.server_id, lock=True)
+        await forget_rules(session, row.id)
+        await session.execute(delete(McpToolRow).where(McpToolRow.server_id == row.id))
+        await session.execute(delete(McpServerRow).where(McpServerRow.id == row.id))
+        return Done(f"Removed {row.name}", None, space_id=row.space_id)
+
+    @classmethod
+    async def example(cls, session: AsyncSession) -> Self:
+        return cls(server_id=(await RecordServerProblem.example(session)).server_id)
+
+
+async def forget_rules(session: AsyncSession, server_id: UUID, action: str | None = None) -> None:
+    rules = delete(TrustRuleRow).where(TrustRuleRow.connection == mcp_connection(server_id))
+    await session.execute(rules if action is None else rules.where(TrustRuleRow.action == action))
+
+
+async def example_server(session: AsyncSession) -> UUID:
+    return (await execute(session, await AddServer.example(session), actor=Actor.YOU)).value

@@ -1,5 +1,5 @@
 """
-Connecting an MCP server on the web (tech §5.3), as `jess` and the `secrets` container say it to each other.
+Connecting an MCP server on the web (tech §5.2), as `jess` and the `secrets` container say it to each other.
 
 `jess` speaks MCP and knows the tools; `secrets` is the only way to the server. It keeps where the connection goes and
 which of its tools were picked (`McpServer`), signs in, and adds the key or the token to each request (`McpRequest`),

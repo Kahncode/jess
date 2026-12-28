@@ -50,9 +50,8 @@ class EffectKind(ApprovalKind):
             msg = f"{self.name} approves an effect"
             raise TypeError(msg)
         effect = action.effect.build()
-        told = effect.told(action.target)
         return ApprovePayload(
-            quoted=told.text if told else None,
+            quoted=effect.quoted(action.target),
             title=effect.title(),
             facts=[
                 *action.changed[:_MOST_CHANGES],

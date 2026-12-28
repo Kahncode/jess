@@ -53,10 +53,10 @@ from jess.commands.runs.registry import Outcome, RunResult
 from jess.db.chat_models import Chat
 from jess.db.fencing import check_fence
 from jess.db.model_models import ModelPrice
+from jess.db.plain import plain
 from jess.db.time_models import Run
 from jess.outside.gate import Gate
 from jess.outside.markers import unmarked
-from jess.tools.executor import plain
 from shared.core.logging import get_logger
 
 # Words are written together when they come faster than this

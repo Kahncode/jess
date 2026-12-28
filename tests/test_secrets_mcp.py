@@ -1,4 +1,4 @@
-"""`secrets` signs in to MCP servers, and lets out only what was picked or allowed, to the server alone (tech §5.3)."""
+"""`secrets` signs in to MCP servers, and lets out only what was picked or allowed, to the server alone (tech §5.2)."""
 
 import logging
 from pathlib import Path

@@ -1,5 +1,5 @@
 """
-Signing in to a server (tech §5.3), from Jess registered there, or the app you made, to its tokens in the vault.
+Signing in to a server (tech §5.2), from Jess registered there, or the app you made, to its tokens in the vault.
 
 Starting one gives the service's address, with a state and a PKCE challenge, good once for ten minutes: they live in
 memory, so a restart forgets them and the page starts again. What the redirect brings is exchanged where the client was

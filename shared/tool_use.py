@@ -1,5 +1,5 @@
 """
-One use of a tool of a connected server (tech §5.3): its name and all its arguments, as your yes and the request have it.
+One use of a tool of a connected server (tech §5.2): its name and all its arguments, as your yes and the request have it.
 
 `jess` puts it in the claim of an effect, and `secrets` compares it with the call it is about to send.
 """

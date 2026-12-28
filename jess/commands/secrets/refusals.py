@@ -1,9 +1,11 @@
 """What `secrets` refuses or can't do, as errors with a code the app knows (`jess.commands.secrets.client`)."""
 
+from collections.abc import Callable
 from http import HTTPStatus
 from typing import Any
 
 import httpx2
+from pydantic import BaseModel
 
 from jess.commands.layer import CommandError, NotFoundError
 from jess.db.fencing import RunStoppedError
@@ -12,6 +14,7 @@ from shared.egress_contract import EGRESS_NOT_ALLOWED, EGRESS_UNAVAILABLE
 from shared.forward_contract import RUN_REVOKED
 from shared.heartbeat_contract import HeartbeatTest
 from shared.maps_contract import MapsKeyTest
+from shared.mcp_contract import MCP_REFUSED, McpRefusal, Way
 from shared.secrets_contract import BucketTest
 from shared.sign_in_contract import SignInRefusal
 
@@ -181,6 +184,41 @@ class SignInFailedError(CommandError):
         return {"refusal": self.refusal.value}
 
 
+class ServerRefusedError(CommandError):
+    """An MCP server, or its sign-in, refused (tech §5.2). `ways`: how to sign in that are left. `connection`: whose, once known."""
+
+    code = MCP_REFUSED
+
+    def __init__(self, refusal: McpRefusal, connection: str | None = None, ways: tuple[Way, ...] = ()) -> None:
+        super().__init__(_SERVER_SAYS[refusal])
+        self.refusal, self.connection, self.ways = refusal, connection, ways
+
+    def details(self) -> dict[str, Any]:
+        return {"refusal": self.refusal.value, "ways": [each.value for each in self.ways]}
+
+
+class WrongConnectionError(CommandError):
+    """The vault knows no such connection, so nothing was sent."""
+
+    code = "wrong_connection"
+
+    def __init__(self) -> None:
+        super().__init__("The vault doesn't know this connection, so nothing was sent")
+
+
+_SERVER_SAYS = {
+    McpRefusal.NOT_A_SERVER: "Nothing at this address speaks MCP",
+    McpRefusal.NO_SIGN_IN: "This service doesn't say how to sign in: a key is the way left",
+    McpRefusal.REGISTRATION_REFUSED: "This service doesn't let Jess register itself: use a key, or an app you make there",
+    McpRefusal.CLIENT_REFUSED: "The service refuses the app's client ID or secret, or there is none yet",
+    McpRefusal.STATE_REFUSED: "This sign-in was used already, or waited too long: start again",
+    McpRefusal.CANCELLED: "The sign-in was cancelled",
+    McpRefusal.SIGN_IN_REFUSED: "The service refused the sign-in",
+    McpRefusal.ENDED: "The sign-in to this service ended: sign in again",
+    McpRefusal.KEY_REFUSED: "The service refuses this key",
+    McpRefusal.NO_ADDRESS: "I don't know my own address, so a service can't send you back",
+    McpRefusal.NOT_SIGNED_IN: "This service isn't signed in to yet",
+}
 _ERRORS: dict[str, type[CommandError]] = {
     "vault_cannot_open": VaultCannotOpenError,
     "not_backed_up": VaultNotBackedUpError,
@@ -194,20 +232,29 @@ _ERRORS: dict[str, type[CommandError]] = {
     "no_answer": NoAnswerError,
     "not_sent": NotSentError,
     "address_not_allowed": AddressNotAllowedError,
+    "wrong_connection": WrongConnectionError,
+}
+
+
+# What failed a test, with what each check found
+_TESTS: dict[str, tuple[Callable[[Any], CommandError], type[BaseModel]]] = {
+    BucketRefusedError.code: (BucketRefusedError, BucketTest),
+    HeartbeatRefusedError.code: (HeartbeatRefusedError, HeartbeatTest),
+    MapsKeyRefusedError.code: (MapsKeyRefusedError, MapsKeyTest),
 }
 
 
 def refusal(response: httpx2.Response) -> CommandError | RunStoppedError:
     """What `secrets` refused with, from its answer, already read. One it doesn't explain: the vault doesn't answer."""
-    if (code := _code(response)) == BucketRefusedError.code:
-        return BucketRefusedError(BucketTest.model_validate(response.json()["test"]))
-    if code == HeartbeatRefusedError.code:
-        return HeartbeatRefusedError(HeartbeatTest.model_validate(response.json()["test"]))
-    if code == MapsKeyRefusedError.code:
-        return MapsKeyRefusedError(MapsKeyTest.model_validate(response.json()["test"]))
+    if (code := _code(response)) in _TESTS:
+        failed, test = _TESTS[code]
+        return failed(test.model_validate(response.json()["test"]))
     if code == SignInFailedError.code:
         failed = response.json()
         return SignInFailedError(SignInRefusal(failed["refusal"]), failed["connection"])
+    if code == MCP_REFUSED:
+        said = response.json()
+        return ServerRefusedError(McpRefusal(said["refusal"]), said["connection"], tuple(map(Way, said["ways"])))
     if code == RUN_REVOKED:
         return RunStoppedError()
     return _ERRORS.get(code, SecretsUnavailableError)()
