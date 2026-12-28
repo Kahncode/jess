@@ -3,7 +3,8 @@ Which model each role uses (tech §4.3, D100): the main or the cheap one you pic
 
 Speech to text needs a model of another kind: the cheapest that transcribes, unless you set one (D107). Only the roles
 this release uses are offered. The others already follow the main model, and are offered by the milestone that uses
-them. Embeddings, the brain's search by meaning, follow none: without a model of their own they aren't used (D135).
+them. Embeddings, the brain's search by meaning, and reading aloud follow none: without a model of their own they aren't
+used (D135, D132). Reading aloud has a voice of its model too.
 """
 
 import uuid
@@ -18,7 +19,8 @@ from jess.commands.layer import Actor, Command, CommandError, Done, execute
 from jess.commands.models.embeddings import embedding_model
 from jess.commands.models.prices import examples, price_of
 from jess.commands.models.speech import cheapest_speech, speech_model
-from jess.db.model_models import EmbeddingModel, ModelChoice, ModelPrice, SpeechModel
+from jess.commands.models.voices import voice_model, voice_of
+from jess.db.model_models import EmbeddingModel, ModelChoice, ModelPrice, SpeechModel, VoiceModel
 from jess.db.user import require_user
 
 
@@ -32,6 +34,7 @@ class Role(StrEnum):
     SUMMARIES = "summaries"
     SPEECH_TO_TEXT = "speech_to_text"
     EMBEDDINGS = "embeddings"
+    TEXT_TO_SPEECH = "text_to_speech"
 
 
 type Slot = Literal["main", "cheap", "cheapest_speech"]
@@ -45,6 +48,7 @@ OFFERED = (
     Role.SUMMARIES,
     Role.SPEECH_TO_TEXT,
     Role.EMBEDDINGS,
+    Role.TEXT_TO_SPEECH,
 )
 _WORDS = {
     Role.CHAT: "conversations",
@@ -55,10 +59,13 @@ _WORDS = {
     Role.SUMMARIES: "summaries",
     Role.SPEECH_TO_TEXT: "speech to text",
     Role.EMBEDDINGS: "the brain's search",
+    Role.TEXT_TO_SPEECH: "reading aloud",
 }
 
 
-_WITHOUT_ITS_OWN = {Role.SPEECH_TO_TEXT: "the cheapest model", Role.EMBEDDINGS: "no model"}
+# Not used without a model of their own
+_OPTIONAL = frozenset({Role.EMBEDDINGS, Role.TEXT_TO_SPEECH})
+_WITHOUT_ITS_OWN = {Role.SPEECH_TO_TEXT: "the cheapest model"} | dict.fromkeys(_OPTIONAL, "no model")
 
 
 class RoleNotOfferedError(CommandError):
@@ -69,12 +76,22 @@ class RoleNotOfferedError(CommandError):
         super().__init__(f"Nothing uses a model for {role.value} yet")
 
 
+class NoVoiceError(CommandError):
+    status = 422
+    code = "no_voice"
+
+    def __init__(self) -> None:
+        super().__init__("Only the model that reads aloud has a voice")
+
+
 class RoleView(BaseModel):
     role: Role
     # The one it uses without its own. None: it is not used without
     follows: Slot | None
     # Its own; None: it uses the one it follows
     own: str | None
+    # Of reading aloud, with its own: the voice picked
+    voice: str | None = None
 
 
 class ChoicesView(BaseModel):
@@ -88,7 +105,7 @@ class ChoicesView(BaseModel):
 
 
 def follows(role: Role) -> Slot | None:
-    if role is Role.EMBEDDINGS:
+    if role in _OPTIONAL:
         return None
     if role is Role.SPEECH_TO_TEXT:
         return "cheapest_speech"
@@ -109,29 +126,53 @@ async def model_for(session: AsyncSession, role: Role) -> str | None:
     return chosen.get(slot) if (slot := follows(role)) is not None else None
 
 
+async def voice_picked(session: AsyncSession) -> str | None:
+    """The voice that reads aloud, None while no model does."""
+    picked = select(ModelChoice.voice).where(ModelChoice.slot == Role.TEXT_TO_SPEECH.value)
+    return (await session.execute(picked)).scalar_one_or_none()
+
+
+def _role_view(role: Role, chosen: dict[str, str], voice: str | None) -> RoleView:
+    said = voice if role is Role.TEXT_TO_SPEECH else None
+    return RoleView(role=role, follows=follows(role), own=chosen.get(role.value), voice=said)
+
+
 async def read_choices(session: AsyncSession) -> ChoicesView:
     chosen = await _chosen(session)
-    known = union(*(select(table.model) for table in (ModelPrice, SpeechModel, EmbeddingModel))).subquery()
+    known = union(*(select(table.model) for table in (ModelPrice, SpeechModel, EmbeddingModel, VoiceModel))).subquery()
     listed = set((await session.execute(select(known.c.model).where(known.c.model.in_(chosen.values())))).scalars())
+    voice = await voice_picked(session)
     return ChoicesView(
         main=chosen.get("main"),
         cheap=chosen.get("cheap"),
         cheapest_speech=await cheapest_speech(session),
-        roles=[RoleView(role=role, follows=follows(role), own=chosen.get(role.value)) for role in OFFERED],
+        roles=[_role_view(role, chosen, voice) for role in OFFERED],
         gone=sorted(set(chosen.values()) - listed),
     )
 
 
 # Where a role that needs a model of another kind finds it
-_LISTED = {Role.SPEECH_TO_TEXT.value: speech_model, Role.EMBEDDINGS.value: embedding_model}
+_LISTED = {
+    Role.SPEECH_TO_TEXT.value: speech_model,
+    Role.EMBEDDINGS.value: embedding_model,
+    Role.TEXT_TO_SPEECH.value: voice_model,
+}
 
 
-async def _choose(session: AsyncSession, slot: str, model: str) -> str:
+async def _choose(session: AsyncSession, slot: str, model: str, voice: str | None = None) -> str:
     """Set it, and give the model's name."""
     name = (await _LISTED.get(slot, price_of)(session, model)).name
-    changed = update(ModelChoice).where(ModelChoice.slot == slot).values(model=model).returning(ModelChoice.id)
+    changed = (
+        update(ModelChoice).where(ModelChoice.slot == slot).values(model=model, voice=voice).returning(ModelChoice.id)
+    )
     if (await session.execute(changed)).first() is None:
-        values = {"id": uuid.uuid7(), "user_id": await require_user(session), "slot": slot, "model": model}
+        values = {
+            "id": uuid.uuid7(),
+            "user_id": await require_user(session),
+            "slot": slot,
+            "model": model,
+            "voice": voice,
+        }
         await session.execute(insert(ModelChoice).values(**values))
     return name
 
@@ -159,20 +200,27 @@ class PickModels(Command[ChoicesView]):
 
 
 class SetRoleModel(Command[ChoicesView]):
-    """Give a role a model of its own, or with None, the one it follows again."""
+    """Give a role a model of its own, with a voice to read aloud, or with None, the one it follows again."""
 
     command = "models.set_role"
     role: Role
     model: str | None
+    # To read aloud: one of the model's, its first when none is said
+    voice: str | None = None
 
     async def apply(self, session: AsyncSession) -> Done[ChoicesView]:
         if self.role not in OFFERED:
             raise RoleNotOfferedError(self.role)
+        if self.voice is not None and (self.role is not Role.TEXT_TO_SPEECH or self.model is None):
+            raise NoVoiceError
         if self.model is None:
             await session.execute(delete(ModelChoice).where(ModelChoice.slot == self.role.value))
             said = _WITHOUT_ITS_OWN.get(self.role, f"the {follows(self.role)} model")
         else:
-            said = await _choose(session, self.role.value, self.model)
+            reads = self.role is Role.TEXT_TO_SPEECH
+            voice = await voice_of(session, self.model, self.voice) if reads else None
+            said = await _choose(session, self.role.value, self.model, voice)
+            said = said if voice is None else f"{said}, {voice}"
         return Done(f"Use {said} for {_WORDS[self.role]}", await read_choices(session))
 
     @classmethod

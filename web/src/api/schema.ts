@@ -2435,6 +2435,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/models/voices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Voice Models
+         * @description The models that read aloud and keep nothing of it, with their voices, the cheapest first.
+         */
+        get: operations["get_voice_models_api_models_voices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/modes/{mode}/opening-hours": {
         parameters: {
             query?: never;
@@ -3456,6 +3476,26 @@ export interface paths {
          */
         put: operations["in_front_api_push_in_front_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Aloud
+         * @description Say it, by the model and the voice picked. Leaving before the end stops the call, and only what was used is paid.
+         */
+        post: operations["read_aloud_api_reading_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9434,6 +9474,14 @@ export interface components {
             /** Parent Id */
             parent_id: string | null;
         };
+        /**
+         * Part
+         * @description What to say, in at most this many characters: a longer text is asked for in parts.
+         */
+        Part: {
+            /** Text */
+            text: string;
+        };
         /** PartChat */
         PartChat: {
             /**
@@ -10606,11 +10654,13 @@ export interface components {
          * Role
          * @enum {string}
          */
-        "Role-Input": "chat" | "planning" | "drafting" | "research" | "vision" | "classifier" | "summaries" | "speech_to_text" | "embeddings";
+        "Role-Input": "chat" | "planning" | "drafting" | "research" | "vision" | "classifier" | "summaries" | "speech_to_text" | "embeddings" | "text_to_speech";
         /** RoleModel */
         RoleModel: {
             /** Model */
             model: string | null;
+            /** Voice */
+            voice?: string | null;
         };
         /** RoleView */
         RoleView: {
@@ -10618,6 +10668,8 @@ export interface components {
             /** Own */
             own: string | null;
             role: components["schemas"]["jess__commands__models__roles__Role"];
+            /** Voice */
+            voice?: string | null;
         };
         /**
          * RowLink
@@ -11993,6 +12045,20 @@ export interface components {
              */
             state: "open" | "cannot_open" | "unavailable";
         };
+        /**
+         * VoiceModelView
+         * @description A model that reads aloud, with about what a morning brief costs, in dollars, and its voices.
+         */
+        VoiceModelView: {
+            /** Model */
+            model: string;
+            /** Name */
+            name: string;
+            /** Per Brief */
+            per_brief: number;
+            /** Voices */
+            voices: string[];
+        };
         /** Wait */
         Wait: {
             /**
@@ -12728,7 +12794,7 @@ export interface components {
          * Role
          * @enum {string}
          */
-        jess__commands__models__roles__Role: "chat" | "planning" | "drafting" | "research" | "vision" | "classifier" | "summaries" | "speech_to_text" | "embeddings";
+        jess__commands__models__roles__Role: "chat" | "planning" | "drafting" | "research" | "vision" | "classifier" | "summaries" | "speech_to_text" | "embeddings" | "text_to_speech";
         /**
          * Kind
          * @enum {string}
@@ -18639,7 +18705,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `role_not_offered`: nothing uses this role yet */
+            /** @description `role_not_offered`: nothing uses this role yet; `no_voice`: only reading aloud has one */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -18679,7 +18745,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `role_not_offered`: nothing uses this role yet */
+            /** @description `role_not_offered`: nothing uses this role yet; `no_voice`: only reading aloud has one */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -18704,6 +18770,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SpeechModelView"][];
+                };
+            };
+        };
+    };
+    get_voice_models_api_models_voices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceModelView"][];
                 };
             };
         };
@@ -20914,6 +21000,60 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    read_aloud_api_reading_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Part"];
+            };
+        };
+        responses: {
+            /** @description 16-bit little-endian PCM of one channel, at the rate `X-Jess-Rate` says */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/pcm": unknown;
+                };
+            };
+            /** @description `over_limit`: a spending limit leaves no room; `no_voice_model`: none was picked; `model_gone`: OpenRouter no longer offers it; `no_model_key` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The model gave no sound: `model_down`, `model_busy`, `no_credit`… */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `vault_unreachable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

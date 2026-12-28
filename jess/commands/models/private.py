@@ -1,5 +1,5 @@
 """
-For speech and the brain's search, the models that something offers with zero data retention (tech §4.3, D115).
+For speech, reading aloud and the brain's search, the models that something offers with zero data retention (tech §4.3, D115).
 
 Two lists say it: which models are of the kind, and what is offered with zero data retention, at which price. Any of
 those offers may answer, so a model's price is its dearest.
@@ -30,7 +30,7 @@ class Pricing(BaseModel):
 type Offers = Mapping[str, list[Pricing]]
 
 
-class _Named(BaseModel):
+class Named(BaseModel):
     id: Annotated[str, StringConstraints(min_length=1, max_length=MODEL_LENGTH, pattern=r"^[\x21-\x7e]+$")]
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
@@ -40,7 +40,7 @@ class _Offer(BaseModel):
     pricing: Pricing
 
 
-def _read[T: BaseModel](kind: type[T], listed: list[Any]) -> list[T]:
+def readable[T: BaseModel](kind: type[T], listed: list[Any]) -> list[T]:
     """The entries that can be read."""
     adapter, found = TypeAdapter(kind), []
     for each in listed:
@@ -54,7 +54,7 @@ def _read[T: BaseModel](kind: type[T], listed: list[Any]) -> list[T]:
 async def private_offers(client: SecretsClient, user: UUID, secret_id: UUID) -> Offers:
     """The prices of each model offered with zero data retention."""
     offers: dict[str, list[Pricing]] = {}
-    for offer in _read(_Offer, await read_list(client, user, secret_id, "/endpoints/zdr")):
+    for offer in readable(_Offer, await read_list(client, user, secret_id, "/endpoints/zdr")):
         offers.setdefault(offer.model_id, []).append(offer.pricing)
     return offers
 
@@ -69,6 +69,6 @@ async def private_models(  # noqa: PLR0913 - where to read, and what
     price: Callable[[Pricing], Decimal],
 ) -> list[tuple[str, str, Decimal]]:
     """The model, the name and the dearest price of each model whose output is of this kind and is offered so."""
-    listed = _read(_Named, await read_list(client, user, secret_id, f"/models?output_modalities={kind}"))
+    listed = readable(Named, await read_list(client, user, secret_id, f"/models?output_modalities={kind}"))
     names = {each.id: each.name[:200] for each in listed if each.id in offers}
     return [(model, name, max(price(each) for each in offers[model])) for model, name in names.items()]
