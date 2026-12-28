@@ -20,6 +20,7 @@ from jess.commands.decisions.templates import Fact
 from jess.commands.decisions.thread import ThreadBeside, ThreadRead
 from jess.commands.scheduling.kinds import Parameters
 from jess.commands.scheduling.scope import ScopeView
+from jess.db.mcp_models import ServerProblem
 from jess.providers.problems import Problem
 
 
@@ -104,6 +105,20 @@ class ConnectionBeside(_Beside):
     last_read_at: datetime | None
     # The other accounts, which are still read: "Google, work account"
     working: list[str]
+
+
+class ServerBeside(_Beside):
+    """The service a card is about: one that can't be used any more, or whose tools changed."""
+
+    kind: Literal["server"] = "server"
+    server_id: UUID
+    # As you call it
+    name: str
+    # Why it can't be used, and since when; None while it can
+    problem: ServerProblem | None
+    since: datetime | None
+    # The tools that wait for your yes, as the service names them: someone else's words
+    waiting: list[str]
 
 
 class CaptureBeside(_Beside):
@@ -234,6 +249,7 @@ type Beside = Annotated[
     | FailureBeside
     | CleanupBeside
     | ConnectionBeside
+    | ServerBeside
     | NoFitBeside
     | MovesBeside
     | PutOffBeside

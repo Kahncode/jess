@@ -27,8 +27,10 @@ from jess.commands.items.common import Preset, Status
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.connection_models import CalendarRow
 from jess.db.item_models import Item
+from jess.db.mcp_models import McpServerRow
 from jess.db.models import Space
 from jess.db.run_models import RunSource
+from shared.mcp_contract import mcp_connection
 
 _GONE = "something that isn't there any more"
 
@@ -76,6 +78,8 @@ async def confidentiality(session: AsyncSession, wanted: Wanted) -> str | None:
     found += await other_threads(session, threads, declared, linked)
     events = [(each.calendar_id, each.event_id) for each in sources if each.calendar_id and each.event_id]
     found += await _other_events(session, events, meant)
+    servers = [each.connection_id for each in sources if each.kind == "server"]
+    found += await _other_servers(session, servers, meant)
     if not found:
         return None
     return f"The text uses {listed(dict.fromkeys(found))}, and this goes to {_whom(declared, same)}."
@@ -164,6 +168,15 @@ async def _known_events(
         .execution_options(populate_existing=True)
     )
     return {(calendar_id, row.external_id): row for calendar_id, row in (await session.execute(query)).all()}
+
+
+async def _other_servers(session: AsyncSession, server_ids: Sequence[UUID | None], meant: _Meant) -> list[str]:
+    """What another service you connected answered, unless you named it."""
+    query = select(McpServerRow.id, McpServerRow.name).where(McpServerRow.id.in_(server_ids))
+    known = {mcp_connection(each.id): each.name for each in await session.execute(query)}
+    found = [_GONE for each in server_ids if each and mcp_connection(each) not in known]
+    others = [name for each, name in known.items() if each != meant.declared.connection]
+    return found + [f"what {bold(name)} answered" for name in others if not names(meant.yours, name)]
 
 
 def _whom(declared: Declared, same: dict[UUID, str]) -> str:

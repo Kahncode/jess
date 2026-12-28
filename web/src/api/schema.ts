@@ -2545,6 +2545,194 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mcp/look": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look At
+         * @description What a server asks for, before it is added: the ways to sign in, the best first.
+         */
+        post: operations["look_at_api_mcp_look_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/servers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Servers
+         * @description Every server, the oldest first, with its health and its tools.
+         */
+        get: operations["get_servers_api_mcp_servers_get"];
+        put?: never;
+        /**
+         * Add Server
+         * @description Add one to connect. Then its key or its sign-in, and a try, which lists its tools.
+         */
+        post: operations["add_server_api_mcp_servers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/servers/{server_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Server
+         * @description Remove it, with its secrets and what you allowed of it. It can't be undone.
+         */
+        delete: operations["delete_server_api_mcp_servers__server_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change Server
+         * @description Its name, its space, or whether only you write in it.
+         */
+        patch: operations["change_server_api_mcp_servers__server_id__patch"];
+        trace?: never;
+    };
+    "/api/mcp/servers/{server_id}/fields/{what}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Field
+         * @description A secure field: for its key, or for the client ID and secret of an app you made at the service.
+         */
+        post: operations["open_field_api_mcp_servers__server_id__fields__what__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/servers/{server_id}/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign In
+         * @description The service's address to open in this window. Also to sign in again.
+         */
+        post: operations["sign_in_api_mcp_servers__server_id__sign_in_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/servers/{server_id}/tools/{tool_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Pick Tool
+         * @description Let Jess use a tool, or not.
+         */
+        put: operations["pick_tool_api_mcp_servers__server_id__tools__tool_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/servers/{server_id}/tools/{tool_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Tool
+         * @description Your yes to a tool that is new or that changed, as `offered` names what you saw.
+         */
+        post: operations["accept_tool_api_mcp_servers__server_id__tools__tool_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/servers/{server_id}/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try One
+         * @description Have it list its tools now. Its `problem` says what is wrong, if anything lasting is.
+         */
+        post: operations["try_one_api_mcp_servers__server_id__try_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/servers/{server_id}/way": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Use Way
+         * @description Sign in another way, until it worked once.
+         */
+        put: operations["use_way_api_mcp_servers__server_id__way_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/models": {
         parameters: {
             query?: never;
@@ -5262,6 +5450,11 @@ export interface components {
             /** Thing Ids */
             thing_ids?: string[] | null;
         };
+        /** AcceptedTool */
+        AcceptedTool: {
+            /** Offered */
+            offered: string;
+        };
         /**
          * AccountKind
          * @description Whose account it is, which says what app it needs (D69). Stored: never rename one.
@@ -5307,6 +5500,32 @@ export interface components {
              * Format: uuid
              */
             space_id: string;
+        };
+        /**
+         * AddServer
+         * @description A server to connect, in a space. No run gets a tool of it before it was listed.
+         */
+        AddServer: {
+            /** Address */
+            address: string;
+            /**
+             * Key Header
+             * @default Authorization
+             */
+            key_header: string;
+            /**
+             * Key Prefix
+             * @default Bearer
+             */
+            key_prefix: string;
+            /** Name */
+            name: string;
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
+            way: components["schemas"]["Way-Input"];
         };
         /** AddressView */
         AddressView: {
@@ -5603,7 +5822,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["ModelBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["ModelBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -6442,6 +6661,20 @@ export interface components {
             /** Weeks Chosen */
             weeks_chosen: number;
         };
+        /** ChosenWay */
+        ChosenWay: {
+            /**
+             * Key Header
+             * @default Authorization
+             */
+            key_header: string;
+            /**
+             * Key Prefix
+             * @default Bearer
+             */
+            key_prefix: string;
+            way: components["schemas"]["Way-Input"];
+        };
         /**
          * Claim
          * @description The claim that was shown: a newer one isn't confirmed in its place.
@@ -7115,6 +7348,17 @@ export interface components {
             /** Ways Out */
             ways_out: components["schemas"]["WayOutKind"][];
             why: components["schemas"]["WhyNot"];
+        };
+        /**
+         * Difference
+         * @description One part of a tool that isn't as you accepted it. `before`: None for a new tool.
+         */
+        Difference: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string | null;
+            part: components["schemas"]["Part-Output"];
         };
         /**
          * Direction
@@ -8894,6 +9138,11 @@ export interface components {
          * @enum {string}
          */
         LookState: "looking" | "done";
+        /** LookedAt */
+        LookedAt: {
+            /** Address */
+            address: string;
+        };
         /** LookingBack */
         LookingBack: {
             back: components["schemas"]["Back"];
@@ -9010,6 +9259,14 @@ export interface components {
          * @enum {string}
          */
         MarkState: "met" | "skipped" | "confirmed";
+        /**
+         * McpLook
+         * @description What a server asks for: nothing (`open`), or a sign-in, in the ways it leaves.
+         */
+        McpLook: {
+            /** Ways */
+            ways: components["schemas"]["shared__mcp_contract__Way"][];
+        };
         /**
          * MeetingChecked
          * @description What code looked at for a meeting agreed by email, whose event an approval creates.
@@ -9986,10 +10243,12 @@ export interface components {
          * Part
          * @description What to say, in at most this many characters: a longer text is asked for in parts.
          */
-        Part: {
+        "Part-Input": {
             /** Text */
             text: string;
         };
+        /** @enum {string} */
+        "Part-Output": "title" | "description" | "input" | "acts" | "deletes";
         /** PartChat */
         PartChat: {
             /**
@@ -11598,6 +11857,83 @@ export interface components {
             zone_mode: components["schemas"]["ZoneMode"];
         };
         /**
+         * ServerBeside
+         * @description The service a card is about: one that can't be used any more, or whose tools changed.
+         */
+        ServerBeside: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "server";
+            /** Name */
+            name: string;
+            problem: components["schemas"]["ServerProblem"] | null;
+            /**
+             * Server Id
+             * Format: uuid
+             */
+            server_id: string;
+            /** Since */
+            since: string | null;
+            /** Waiting */
+            waiting: string[];
+        };
+        /**
+         * ServerChange
+         * @description What to change. None: as it is.
+         */
+        ServerChange: {
+            /** Name */
+            name?: string | null;
+            /** Only You Write */
+            only_you_write?: boolean | null;
+            /** Space Id */
+            space_id?: string | null;
+        };
+        /**
+         * ServerProblem
+         * @description Why a server can't be used. Stored: never rename one.
+         * @enum {string}
+         */
+        ServerProblem: "not_signed_in" | "sign_in_ended" | "client_refused" | "key_refused";
+        /** ServerView */
+        ServerView: {
+            /** Address */
+            address: string;
+            /** Broken Since */
+            broken_since: string | null;
+            /** Ends At */
+            ends_at: string | null;
+            health: components["schemas"]["Health"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Key Header */
+            key_header: string;
+            /** Key Prefix */
+            key_prefix: string;
+            /** Name */
+            name: string;
+            /** Only You Write */
+            only_you_write: boolean;
+            problem: components["schemas"]["ServerProblem"] | null;
+            /** Secrets */
+            secrets: components["schemas"]["SecretView"][];
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
+            /** Tools */
+            tools: components["schemas"]["ToolView"][];
+            /** Transport */
+            transport: ("http" | "sse") | null;
+            way: components["schemas"]["shared__mcp_contract__Way"];
+        };
+        /**
          * SetLimit
          * @description Set the most a month for everything, a space, a project or a routine; None: no limit of its own, or the default.
          */
@@ -12082,6 +12418,16 @@ export interface components {
             run_id: string;
         };
         /**
+         * StartedMcpSignIn
+         * @description The service's address to open: good once, within `seconds`.
+         */
+        StartedMcpSignIn: {
+            /** Address */
+            address: string;
+            /** Seconds */
+            seconds: number;
+        };
+        /**
          * Status
          * @enum {string}
          */
@@ -12368,6 +12714,16 @@ export interface components {
              */
             kind: "time.passed";
         };
+        /** ToolChoice */
+        ToolChoice: {
+            /** On */
+            on: boolean;
+        };
+        /**
+         * ToolState
+         * @enum {string}
+         */
+        ToolState: "accepted" | "changed" | "new" | "gone";
         /** ToolUsed */
         ToolUsed: {
             /** Code */
@@ -12383,6 +12739,31 @@ export interface components {
             status: "running" | "done" | "refused" | "failed";
             /** Tool */
             tool: string;
+        };
+        /** ToolView */
+        ToolView: {
+            /** Acts */
+            acts: boolean;
+            /** Deletes */
+            deletes: boolean;
+            /** Description */
+            description: string;
+            /** Differences */
+            differences: components["schemas"]["Difference"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Offered */
+            offered: string | null;
+            /** On */
+            on: boolean;
+            state: components["schemas"]["ToolState"];
+            /** Title */
+            title: string;
         };
         /**
          * Touch
@@ -12481,7 +12862,7 @@ export interface components {
             reason: components["schemas"]["ModeReason"] | null;
             /** Starts At */
             starts_at: string | null;
-            way: components["schemas"]["Way"];
+            way: components["schemas"]["jess__commands__travel__between__Way"];
             why: components["schemas"]["WhyUnknown"] | null;
             /** Yours */
             yours: boolean;
@@ -12758,10 +13139,10 @@ export interface components {
         };
         /**
          * Way
-         * @description Stored with each trip: never rename one.
+         * @description How Jess signs in to a server, in the order they are offered. Stored: never rename one.
          * @enum {string}
          */
-        Way: "there" | "back";
+        "Way-Input": "open" | "registration" | "key" | "app";
         /**
          * WayOutKind
          * @enum {string}
@@ -13225,6 +13606,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["SecretView"];
         };
+        /** Written[ServerView] */
+        Written_ServerView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["ServerView"];
+        };
         /** Written[SettingsView] */
         Written_SettingsView_: {
             /** Change Set Id */
@@ -13468,6 +13857,12 @@ export interface components {
          * @enum {string}
          */
         jess__commands__series__engine__Kind: "schedule" | "after_done";
+        /**
+         * Way
+         * @description Stored with each trip: never rename one.
+         * @enum {string}
+         */
+        jess__commands__travel__between__Way: "there" | "back";
         /** @enum {string} */
         jess__commands__updates__results__Outcome: "updated" | "rolled_back" | "rollback_failed" | "stopped" | "failed";
         /**
@@ -13482,6 +13877,12 @@ export interface components {
          * @enum {string}
          */
         shared__effect_contract__Level: "ask" | "tell" | "silent";
+        /**
+         * Way
+         * @description How Jess signs in to a server, in the order they are offered. Stored: never rename one.
+         * @enum {string}
+         */
+        shared__mcp_contract__Way: "open" | "registration" | "key" | "app";
         /**
          * Kind
          * @description What a secret is (tech §6.1). Part of its associated data: never rename one.
@@ -19789,6 +20190,709 @@ export interface operations {
             };
         };
     };
+    look_at_api_mcp_look_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookedAt"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpLook"];
+                };
+            };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such server, tool or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mcp_refused`: `refusal` says why, and `ways` which ways to sign in are left */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description It doesn't answer, or not as such a server does */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_servers_api_mcp_servers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerView"][];
+                };
+            };
+        };
+    };
+    add_server_api_mcp_servers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddServer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ServerView_"];
+                };
+            };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such server, tool or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mcp_refused`: `refusal` says why, and `ways` which ways to sign in are left */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description It doesn't answer, or not as such a server does */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_server_api_mcp_servers__server_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such server, tool or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mcp_refused`: `refusal` says why, and `ways` which ways to sign in are left */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description It doesn't answer, or not as such a server does */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    change_server_api_mcp_servers__server_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServerChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ServerView_"];
+                };
+            };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such server, tool or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mcp_refused`: `refusal` says why, and `ways` which ways to sign in are left */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description It doesn't answer, or not as such a server does */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    open_field_api_mcp_servers__server_id__fields__what__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+                what: "key" | "app";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecureField"];
+                };
+            };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such server, tool or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mcp_refused`: `refusal` says why, and `ways` which ways to sign in are left */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description It doesn't answer, or not as such a server does */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sign_in_api_mcp_servers__server_id__sign_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartedMcpSignIn"];
+                };
+            };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such server, tool or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mcp_refused`: `refusal` says why, and `ways` which ways to sign in are left */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description It doesn't answer, or not as such a server does */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    pick_tool_api_mcp_servers__server_id__tools__tool_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+                tool_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ToolChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ServerView_"];
+                };
+            };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such server, tool or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mcp_refused`: `refusal` says why, and `ways` which ways to sign in are left */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description It doesn't answer, or not as such a server does */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    accept_tool_api_mcp_servers__server_id__tools__tool_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+                tool_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptedTool"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ServerView_"];
+                };
+            };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such server, tool or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mcp_refused`: `refusal` says why, and `ways` which ways to sign in are left */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description It doesn't answer, or not as such a server does */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    try_one_api_mcp_servers__server_id__try_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ServerView_"];
+                };
+            };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such server, tool or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mcp_refused`: `refusal` says why, and `ways` which ways to sign in are left */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description It doesn't answer, or not as such a server does */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    use_way_api_mcp_servers__server_id__way_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChosenWay"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ServerView_"];
+                };
+            };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such server, tool or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mcp_refused`: `refusal` says why, and `ways` which ways to sign in are left */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description It doesn't answer, or not as such a server does */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_models_api_models_get: {
         parameters: {
             query?: never;
@@ -22316,7 +23420,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Part"];
+                "application/json": components["schemas"]["Part-Input"];
             };
         };
         responses: {

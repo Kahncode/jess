@@ -13,6 +13,7 @@ from jess.commands.brain.paths import SUFFIX
 from jess.commands.calendars.views import CalendarEventView, CalendarHealth
 from jess.commands.decisions.beside import FoundIn
 from jess.commands.items.labels import LabelView
+from jess.commands.mcp.using import ServiceAnswer
 from jess.commands.rituals.kinds import PartRow
 from jess.commands.sources.views import SourceFile, SourcePassage
 from jess.outside.sources import DECLARED, Whose, words_of
@@ -104,6 +105,8 @@ def _row(value: BaseModel) -> FoundIn:  # noqa: PLR0911 - one for each type
         # Each by itself: one that seems to give orders doesn't hold back the others
         place = value.link.to if value.link and value.link.to in {"item", "event"} else "tool"
         return FoundIn.model_validate({"place": place, "name": value.text})
+    if isinstance(value, ServiceAnswer):
+        return FoundIn(place="tool", name=value.service)
     if isinstance(value, LabelView):
         return FoundIn(place="label", id=value.id, name=value.name)
     return FoundIn(place="contact", id=getattr(value, "id", None), name=getattr(value, "name", None))
