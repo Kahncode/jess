@@ -51,8 +51,8 @@ _EVENTS = f"""
 """
 
 
-def _at(name: str) -> sa.Column:
-    return sa.Column(name, sa.DateTime(timezone=True), nullable=True)
+def _at(name: str, *, nullable: bool = True) -> sa.Column:
+    return sa.Column(name, sa.DateTime(timezone=True), nullable=nullable)
 
 
 def _text(*names: str, nullable: bool = False) -> list[sa.Column]:
@@ -72,6 +72,7 @@ def _create_notifications() -> None:
         *_text("sort", nullable=True),
         sa.Column("decision_id", sa.Uuid(), nullable=True),
         *(_at(name) for name in ("decide_by", "look_at", "sent_at")),
+        _at("since", nullable=False),
         _sessions("devices"),
         _sessions("shown_on"),
         sa.Column("change_set_id", sa.Uuid(), nullable=True),

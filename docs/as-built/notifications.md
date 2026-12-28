@@ -17,7 +17,7 @@ No code asks for a notification. Each comes from what is already there (`jess/co
 - The kinds are an enum, and the database refuses another. An import contract keeps the sending to this code, and no run can call its commands.
 - **A time to decide by, or why not:** each kind of card has one, or says why it has none (`undated`); a card with neither is refused. One without a time never notifies.
 - **Once:** a card is a candidate again only when its matter's state (`material`) changed. A failure is one per incident: neither a retry nor the daily reminder is another.
-- **Settled meanwhile:** a card answered, dismissed or expired while it was held sends nothing. Reopened by Undo, it is a candidate again.
+- **Settled meanwhile:** a card answered, dismissed or expired while it was held sends nothing. Reopened by Undo, it is a candidate again, from then on: a check-in while it was closed didn't have it. A pass locks the cards before their notifications, as an answer does, so an answer on its way is waited for.
 
 ## The gate
 
@@ -27,7 +27,7 @@ No code asks for a notification. Each comes from what is already there (`jess/co
 2. **Time off:** a hook that lets everything through (M17).
 3. **Quiet hours** (`quiet.py`): outside all your windows, in the zone you are in. Held until they end. A reminder and a check-in come through. Without any window, no time is quiet.
 4. **Your daily limit**, if you set one: over it, refused. It counts what was pushed since midnight, a group as one, but not reminders and check-ins. The last one says how many wait in the Inbox and the first time to decide by.
-5. **The next check-in,** for a decision only: held while the check-in comes before its time to decide by, and refused as told once a check-in ran after it was raised. If none comes before, it goes out now.
+5. **The next check-in,** for a decision only: held while the check-in comes before its time to decide by, and refused as told once a check-in ran after it was raised or reopened. If none comes before, it goes out now.
 
 All that passes together is one notification. One of a single card opens it.
 

@@ -1,5 +1,6 @@
 """What may interrupt you (tech §3.12), from a card to the phone: when, once, and why. The gate alone: test_notification_gate.py."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from datetime import timedelta
 from pathlib import Path
@@ -7,8 +8,11 @@ from typing import Any
 from uuid import UUID, uuid7
 
 import pytest
+from sqlalchemy import event
 from sqlalchemy.exc import IntegrityError
 
+from jess.commands.decisions import answering
+from jess.commands.notifications import passing
 from jess.commands.notifications.candidates import note_check_in
 from jess.commands.reminders.commands import KIND as REMINDER
 from jess.commands.runs.cards import FAILED, matter_key
@@ -83,6 +87,39 @@ async def test_at_night_only_a_reminder_and_a_check_in_come_and_the_rest_in_the_
     # Open again as the answer is undone: it waits for you as before
     await desk.write("POST", f"activity/{answered['change_set_id']}/undo")
     assert await desk.later() == ["Answered"]
+
+
+async def test_a_card_dismissed_as_its_notification_goes_out_is_dismissed_and_sends_nothing(
+    desk: NotificationDesk, database: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The dismissal holds the card, and goes on once the pass waits for it, or is about to send."""
+    card = await desk.ask("Dentist?")
+    card_held, pass_there = asyncio.Event(), asyncio.Event()
+    open_card, send_out = answering.open_card, passing.send_out
+
+    async def hold(*given: Any) -> Any:  # noqa: ANN401 - as it is
+        opened = await open_card(*given)
+        card_held.set()
+        await asyncio.wait_for(pass_there.wait(), 10)
+        return opened
+
+    async def send(*given: Any, **more: Any) -> UUID | None:  # noqa: ANN401 - as it is
+        pass_there.set()
+        return await send_out(*given, **more)
+
+    def waits(_conn: Any, _cursor: Any, statement: str, *_: Any) -> None:  # noqa: ANN401 - SQLAlchemy's
+        if "FROM decisions" in statement and "FOR KEY SHARE" in statement:
+            pass_there.set()
+
+    monkeypatch.setattr(answering, "open_card", hold)
+    monkeypatch.setattr(passing, "send_out", send)
+    event.listen(database.engine.sync_engine, "before_cursor_execute", waits)
+    async with asyncio.timeout(20), asyncio.TaskGroup() as both:
+        both.create_task(desk.close(card))
+        await card_held.wait()
+        reached = both.create_task(desk.later())
+    assert reached.result() == []
+    assert (await desk.listed())["Dentist?"]["state"] == "settled"
 
 
 async def test_a_dismissed_matter_comes_back_only_when_its_state_changed(desk: NotificationDesk) -> None:
@@ -167,6 +204,16 @@ async def test_what_can_wait_is_left_for_the_check_in_before_its_time(desk: Noti
     await desk.checked_in(check_in, MONDAY + timedelta(days=1))
     assert await desk.later(timedelta(minutes=10)) == []
     assert (await desk.listed())["After it"]["reason"] == "told_at_check_in"
+
+
+async def test_a_check_in_while_a_card_was_closed_did_not_have_it(desk: NotificationDesk) -> None:
+    check_in = await desk.check_in(MONDAY + timedelta(hours=3))
+    answered = await desk.close(await desk.ask("Dentist?", by=timedelta(hours=5)), "answer")
+    desk.now = MONDAY + timedelta(hours=3)
+    await desk.checked_in(check_in, MONDAY + timedelta(days=1))
+    desk.now += timedelta(minutes=10)
+    await desk.write("POST", f"activity/{answered['change_set_id']}/undo")
+    assert await desk.later() == ["Dentist?"]
 
 
 async def test_a_device_with_the_app_in_front_shows_it_there_and_no_other_is_pushed(

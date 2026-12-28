@@ -109,6 +109,8 @@ class NotificationRow(Base):
     reason: Mapped[str] = mapped_column(Text)
     # The reason in words, with its times, for Activity
     why: Mapped[str] = mapped_column(Text)
+    # When it last became a candidate: as it was raised, or reopened by Undo
+    since: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # While held: when it is looked at again
     look_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

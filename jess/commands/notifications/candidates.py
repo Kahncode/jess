@@ -76,37 +76,39 @@ async def follow_cards(session: AsyncSession) -> None:
     matters = {matter for matter, _ in cards}
     row = NotificationRow
     of_cards = row.kind != NotificationKind.CHECK_IN.value
-    query = select(row.id, row.matter, row.material, row.state, row.sent_at).where(
-        of_cards, (row.state == NotificationState.HELD) | row.matter.in_(matters)
-    )
-    known = {(matter, material): (id_, state) for id_, matter, material, state, _ in await session.execute(query)}
-    over = [id_ for key, (id_, state) in known.items() if state == NotificationState.HELD and key not in cards]
+    query = select(row).where(of_cards, (row.state == NotificationState.HELD) | row.matter.in_(matters))
+    # Locked in the order of a pass, so that one of them waits for the other, and what went out meanwhile is seen as sent
+    locked = query.order_by(row.created_at, row.id).with_for_update().execution_options(populate_existing=True)
+    known = {(each.matter, each.material): each for each in (await session.execute(locked)).scalars()}
+    over = [each.id for key, each in known.items() if each.state == NotificationState.HELD and key not in cards]
     if over:
         await _settle(session, over)
     came: list[datetime] = []
     for key, card in cards.items():
-        id_, state = known.get(key, (None, None))
+        was = known.get(key)
         at = now if card.values["kind"] == NotificationKind.ASKED else now + GATHER
-        if id_ is None:
+        if was is None:
             await _add(session, card.matter, card.material, card.values, at)
             came.append(at)
-        elif state == NotificationState.SETTLED:  # open again, as once its answer was undone
-            await _change(session, id_, card.values | _waiting(at))
+        elif was.state == NotificationState.SETTLED:  # open again, as once its answer was undone
+            await _change(session, was.id, card.values | _waiting(at))
             came.append(at)
-        elif state == NotificationState.HELD:
-            await _change(session, id_, card.values)
+        elif was.state == NotificationState.HELD and any(getattr(was, name) != it for name, it in card.values.items()):
+            await _change(session, was.id, card.values)
     if came:
         await look_at(session, min(came))
 
 
 def _waiting(at: datetime) -> dict[str, Any]:
+    """A candidate from now on: only a check-in after this had it."""
     words = "I wait a moment for what comes with it."
-    return {"state": _HELD.state.value, "reason": _HELD.reason.value, "why": words, "look_at": at}
+    held = {"state": _HELD.state.value, "reason": _HELD.reason.value}
+    return held | {"why": words, "look_at": at, "since": clock.now()}
 
 
 async def _settle(session: AsyncSession, ids: list[UUID]) -> None:
     said = {"reason": NotificationReason.SETTLED.value, "why": "It was settled before I could tell you."}
-    over = update(NotificationRow).where(NotificationRow.id.in_(ids))
+    over = update(NotificationRow).where(NotificationRow.id.in_(ids), NotificationRow.state == NotificationState.HELD)
     await session.execute(over.values(state=NotificationState.SETTLED.value, look_at=None, **said))
 
 

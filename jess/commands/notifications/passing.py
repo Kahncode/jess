@@ -3,6 +3,9 @@ One pass over what is held (tech §3.12): each candidate through the gate, and w
 
 It runs as the job `notifications.look` whenever a candidate comes or what decides changed, and at the time the next one
 is looked at again. Passes take turns, so nothing goes out twice.
+
+A pass locks the cards before their notifications, as your answer to a card does: neither waits for the other in a
+circle, and an answer on its way is waited for.
 """
 
 from collections.abc import Sequence
@@ -17,6 +20,7 @@ from jess.commands.notifications.moments import read_moment
 from jess.commands.notifications.out import send_out
 from jess.commands.notifications.words import why
 from jess.commands.series import clock
+from jess.db.models import Decision
 from jess.db.notification_models import NotificationKind, NotificationReason, NotificationRow, NotificationState
 from jess.db.user import require_user
 from jess.jobs import defer_at, job
@@ -54,13 +58,7 @@ async def look_again(session: AsyncSession) -> None:
 async def pass_over(session: AsyncSession, now: datetime) -> None:
     turn = text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))")
     await session.execute(turn, {"key": f"notifications:{await require_user(session)}"})
-    held = (
-        select(NotificationRow)
-        .where(NotificationRow.state == NotificationState.HELD, NotificationRow.look_at <= now + TOGETHER)
-        .order_by(NotificationRow.created_at, NotificationRow.id)
-        .with_for_update()
-    )
-    rows = (await session.execute(held.execution_options(populate_existing=True))).scalars().all()
+    rows = await _lock_due(session, now + TOGETHER)
     if any(row.look_at is not None and row.look_at <= now for row in rows):
         await _go_through(session, rows, now)
     await session.flush()
@@ -69,12 +67,24 @@ async def pass_over(session: AsyncSession, now: datetime) -> None:
         await look_at(session, max(following, now))
 
 
+async def _lock_due(session: AsyncSession, by: datetime) -> Sequence[NotificationRow]:
+    due = (NotificationRow.state == NotificationState.HELD, NotificationRow.look_at <= by)
+    of_due = select(NotificationRow.decision_id).where(*due)
+    cards = select(Decision.id).where(Decision.id.in_(of_due)).order_by(Decision.id)
+    locked = (await session.execute(cards.with_for_update(read=True, key_share=True))).scalars().all()
+    # One that came since, whose card isn't locked, is for the next pass
+    ours = NotificationRow.decision_id.is_(None) | NotificationRow.decision_id.in_(locked)
+    query = select(NotificationRow).where(*due, ours).order_by(NotificationRow.created_at, NotificationRow.id)
+    held = query.with_for_update().execution_options(populate_existing=True)
+    return (await session.execute(held)).scalars().all()
+
+
 async def _go_through(session: AsyncSession, rows: Sequence[NotificationRow], now: datetime) -> None:
     moment, zone = await read_moment(session, now), await zone_or_utc(session)
     out: list[NotificationRow] = []
     for row in rows:
         kind = NotificationKind(row.kind)
-        verdict = judge(Candidate(kind, row.sort, row.decide_by, row.created_at), moment)
+        verdict = judge(Candidate(kind, row.sort, row.decide_by, row.since), moment)
         await _keep(session, row, verdict, why(verdict, row.decide_by, moment, zone))
         if verdict.state is NotificationState.SENT:
             out.append(row)
