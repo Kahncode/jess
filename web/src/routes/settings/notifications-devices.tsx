@@ -171,7 +171,11 @@ function ThisDevice({
         }
       />
       {on && <HideLine device={device} name={name.toLowerCase()} push={push} writes={writes} />}
-      {!able && <Blocked here={here} />}
+      {!able && (
+        <div className="pb-3">
+          <Blocked here={here} />
+        </div>
+      )}
     </>
   );
 }

@@ -48,6 +48,8 @@ const KINDS: { setting: KindSetting; what: string; when: string }[] = [
   { setting: "notify_sessions", what: "A session with me starts", when: "When it starts" },
 ];
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /** "Morning brief 07:00, Evening wrap 18:00": your check-ins that are on, with when each comes next. */
 function useCheckIns(): string | null {
   const format = useFormat();
@@ -59,8 +61,8 @@ function useCheckIns(): string | null {
     .map(({ name, routine }) => {
       const next = automations.find((each) => each.routine === routine)?.next_at;
       if (!next) return name;
-      const today = format.day(next, now) === "Today";
-      return `${name} ${today ? format.time(next) : format.when(next, now)}`;
+      const soon = new Date(next).getTime() - now.getTime() <= DAY_MS;
+      return `${name} ${soon ? format.time(next) : format.when(next, now)}`;
     });
   return named.length ? named.join(", ") : null;
 }

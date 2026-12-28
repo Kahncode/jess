@@ -1,10 +1,15 @@
 // A reminder reaches a device with the app closed, and opens its card (features §22).
 
 import { answerCard, expect, read, test, write } from "./journey";
+import { addTask } from "./planning";
 import { Push } from "./push";
 
 const TITLE = "Call the bank about the rate";
-const SOON_MS = 3000;
+// Long enough to have closed the app by then
+const SOON_MS = 6000;
+
+// The headless shell refuses notifications, allowed or not; the whole browser shows them
+test.use({ channel: "chromium" });
 
 test("a reminder comes to your device, and pressing it opens its card", async ({ jess }) => {
   const { key } = await read<{ key: string }>(jess, "/api/push");
@@ -14,11 +19,9 @@ test("a reminder comes to your device, and pressing it opens its card", async ({
   await here.click();
   await expect(here).toBeChecked();
 
-  const { value: item } = await write<{ value: { id: string } }>(jess, "POST", "/api/items", {
-    title: TITLE,
-  });
+  const item = await addTask(jess, TITLE, 15);
   const at = new Date(Date.now() + SOON_MS).toISOString();
-  await write(jess, "POST", `/api/items/${item.id}/reminders`, { when: { kind: "at", at } });
+  await write(jess, "POST", `/api/items/${item}/reminders`, { when: { kind: "at", at } });
   // The app is closed: nothing is in front, so the device is pushed
   await jess.goto("about:blank");
   await expect.poll(() => push.messages(), { timeout: 30_000 }).toHaveLength(1);
@@ -28,7 +31,7 @@ test("a reminder comes to your device, and pressing it opens its card", async ({
 
   // Pressed with the app open on another screen
   await jess.goto("/today");
-  await expect(jess.getByRole("heading", { name: "Today" }).first()).toBeVisible();
+  await expect(jess.getByRole("link", { name: /^Inbox/ }).first()).toBeVisible();
   await push.press(message);
   await expect(jess).toHaveURL(/\/inbox\?open=/);
   await answerCard(jess.getByRole("button", { name: /^Done/ }).first());

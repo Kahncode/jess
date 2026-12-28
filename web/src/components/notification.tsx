@@ -22,7 +22,7 @@ export function Notification({ title, line, onOpen, onLess, onClose }: Notificat
         <span className="small muted">{line}</span>
       </span>
       <Button action="close" small square aria-label="Close" onClick={onClose} />
-      <div className="row">
+      <div className="row flex flex-wrap gap-2">
         <Button action="show" small onClick={onOpen}>
           Open
         </Button>
