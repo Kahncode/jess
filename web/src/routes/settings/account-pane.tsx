@@ -1,6 +1,7 @@
 // An account open in Connections (setup-connections.js, Google open), with how it is, Reconnect when its sign-in ended or
-// is about to, what Jess may use, its mail (connect/account-mail.tsx), its calendars, and Remove; and Add a connection. The
-// rest of what it may use has no switch: each comes with what it switches.
+// is about to, what Jess may use, its mail (connect/account-mail.tsx), how far back it looks
+// for people, its calendars, and Remove; and Add a connection. The rest of what it may use has no switch: each comes with
+// what it switches.
 
 import { Link } from "@tanstack/react-router";
 
@@ -13,6 +14,7 @@ import { JESS_CALENDAR } from "@/lib/jess-calendar";
 import { AccountMail } from "@/routes/connect/account-mail";
 import { Calendars } from "@/routes/connect/calendars";
 import { accountName, type Connection, useForSpace } from "@/routes/connect/data";
+import { PeopleBack } from "@/routes/connect/people-back";
 import { addressOf, FIX, refusedSignIn, subOf, WHY } from "@/routes/settings/account-words";
 import { ALONE } from "@/routes/settings/alone-data";
 import { Said } from "@/routes/settings/parts";
@@ -154,6 +156,7 @@ export function AccountPane({ account, elsewhere, refused, onTest, onRemove }: P
         <MayUse account={account} elsewhere={elsewhere} />
         <div className="page">
           <AccountMail account={account} from={null} />
+          <PeopleBack account={account} />
           <Calendars connection={account} />
           <Section title="What I asked Google for">
             <p>{askedFor(account.mail.choice)}</p>

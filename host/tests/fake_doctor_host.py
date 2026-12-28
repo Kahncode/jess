@@ -7,6 +7,7 @@ from pathlib import Path
 from jess_host.doctor.checks.access import PUBLIC_ROUTES
 from jess_host.doctor.facts import (
     ApiRoute,
+    Confined,
     Container,
     Listener,
     Network,
@@ -43,6 +44,8 @@ class FakeHost:
     networks: dict[str, Network] = field(default_factory=dict)
     logged: dict[str, str] = field(default_factory=dict)
     rules: dict[str, bool] = field(default_factory=lambda: {"inviting a guest": True, "emailing guests": True})
+    mail: dict[str, bool] = field(default_factory=lambda: {"an email without your yes": True})
+    parser: Confined = field(default_factory=lambda: Confined((), ("LC_CTYPE",)))
     ways_out: dict[str, bool] = field(default_factory=lambda: {"a stopped run is refused": True})
     probes: list[SendProbe] = field(
         default_factory=lambda: [SendProbe("Google, work account", chosen=False, can_send="no")]
@@ -81,6 +84,14 @@ class FakeHost:
     def write_rules(self, container: str) -> dict[str, bool]:
         assert container == "jess-secrets-1"
         return self.rules
+
+    def mail_rules(self, container: str) -> dict[str, bool]:
+        assert container == "jess-secrets-1"
+        return self.mail
+
+    def confined(self, container: str) -> Confined:
+        assert container == "jess-worker-1"
+        return self.parser
 
     def egress_rules(self, container: str) -> dict[str, bool]:
         assert container == "jess-secrets-1"

@@ -1,8 +1,10 @@
 """Which audience someone is, when only a model can tell: one typed answer among the parts there are."""
 
+from collections.abc import Sequence
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
+from pydantic_ai.models import Model
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -38,10 +40,8 @@ class _Which(BaseModel):
 async def choose(held: HeldRun, place: Place, found: Closest, emails: list[str]) -> Part | None:
     """The part for their audience, or the closest that names none."""
     from jess.agents.prompts import prompt  # noqa: PLC0415 - `jess.ai` and the agents use the commands
-    from jess.agents.structured import structured  # noqa: PLC0415
     from jess.ai.client import ModelCalls  # noqa: PLC0415
     from jess.outside.gate import Gate  # noqa: PLC0415
-    from jess.outside.markers import cut  # noqa: PLC0415
     from jess.tools.loaded import loaded_in, record_sources  # noqa: PLC0415 - tools use the commands
 
     async with held.record.transaction() as session:
@@ -50,25 +50,43 @@ async def choose(held: HeldRun, place: Place, found: Closest, emails: list[str])
         await record_sources(session, held.id, loaded_in(whom))
     # Their name and their page may be someone else's words
     shown = (await Gate(held).answer(whom, ())).content
-    known = [f"Name: {shown['person']['name']}"] if shown["person"] else []
-    known += [f"What {name} knows of them:\n{cut(each['text'], _PAGE_LENGTH)}" for each in shown["pages"]]
-    known += [f"The user wrote to them:\n{cut(each, _EMAIL_LENGTH)}" for each in emails[:_EMAILS_SHOWN]]
+    person = shown["person"]["name"] if shown["person"] else None
+    known = known_of(name, person, [each["text"] for each in shown["pages"]], emails)
     if not known:
         # Nothing to tell by: a guess would be one audience as well as another
         return found.part
-    choices = [f"{number}. {part.audience} ({part.name})" for number, part in enumerate(found.maybe, start=1)]
-    told = "\n\n".join([f"Channel: {place.channel}", *known, "Audiences:\n" + "\n".join(choices)])
-
-    def problem(said: _Which) -> str | None:
-        fits = said.part is None or 1 <= said.part <= len(found.maybe)
-        return None if fits else f"There is no audience {said.part}"
-
     user_id = held.record.user_id
     assert user_id is not None  # noqa: S101 - a run is someone's
     purpose = Purpose(Role.CLASSIFIER, item_id=held.item_id, routine=held.routine, run_id=held.id)
     model = await ModelCalls(held.record.database, held.client).model(user_id, purpose)
-    said = await structured(model, prompt("which-audience", name), told, _Which, problem)
-    return found.part if said.part is None else found.maybe[said.part - 1]
+    part = await which(model, prompt("which-audience", name), place.channel, known, found.maybe)
+    return part or found.part
+
+
+def known_of(assistant: str, person: str | None, pages: Sequence[str], emails: Sequence[str]) -> list[str]:
+    """What tells who they are, each with its label. Empty: nothing does."""
+    from jess.outside.markers import cut  # noqa: PLC0415 - as in `choose`
+
+    known = [f"Name: {person}"] if person else []
+    known += [f"What {assistant} knows of them:\n{cut(each, _PAGE_LENGTH)}" for each in pages]
+    return known + [f"The user wrote to them:\n{cut(each, _EMAIL_LENGTH)}" for each in emails[:_EMAILS_SHOWN]]
+
+
+async def which(
+    model: Model, instructions: str, channel: str, known: Sequence[str], maybe: Sequence[Part]
+) -> Part | None:
+    """`known`: as `known_of` gives it. None: they are none of these."""
+    from jess.agents.structured import structured  # noqa: PLC0415 - the agents use the commands
+
+    choices = [f"{number}. {part.audience} ({part.name})" for number, part in enumerate(maybe, start=1)]
+    told = "\n\n".join([f"Channel: {channel}", *known, "Audiences:\n" + "\n".join(choices)])
+
+    def problem(said: _Which) -> str | None:
+        fits = said.part is None or 1 <= said.part <= len(maybe)
+        return None if fits else f"There is no audience {said.part}"
+
+    said = await structured(model, instructions, told, _Which, problem)
+    return None if said.part is None else maybe[said.part - 1]
 
 
 async def _whom(session: AsyncSession, place: Place) -> Whom:

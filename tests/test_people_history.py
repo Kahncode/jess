@@ -78,6 +78,8 @@ async def test_a_meeting_counts_once_it_ended_unless_canceled_or_declined(copy: 
         read = ok(await copy.jess.api.get(f"/api/people/{marta}/history"))
         last = ok(await copy.jess.api.get(f"/api/people/{marta}"))["last_contact"]
         assert last == read["last_contact"] == (read["contacts"][0]["at"] if read["contacts"] else None)
+        # The name goes with the event, once the copy no longer has it
+        assert all(each["title"] == each["event_id"] for each in read["contacts"])
         return [each["event_id"] for each in read["contacts"]]
 
     await copy.sync()

@@ -18,7 +18,7 @@ from jess.providers.calendars import Role
 from jess.providers.events import Reply
 from jess.providers.mail import Headers, Person
 
-_AN_HOUR = 60
+AN_HOUR = 60
 # Of the last meetings with them, and how many make a habit
 _LOOKED_AT, _ENOUGH = 20, 2
 _STEP = 5
@@ -43,8 +43,8 @@ def clocks_of(meeting: MailMeeting, yours: ZoneInfo) -> ZoneInfo:
     return ZoneInfo(meeting.zone) if meeting.zone else yours
 
 
-async def usual_minutes(session: AsyncSession, people: Collection[str], now: datetime) -> int:
-    """As long as your last meetings with all of them were, an hour when there were none to tell."""
+async def usual_minutes(session: AsyncSession, people: Collection[str], now: datetime) -> int | None:
+    """As long as your last meetings with all of them were. None: there were too few to tell."""
     event = CalendarEventRow
     whom = literal(sorted(people), ARRAY(Text))
     query = (
@@ -62,7 +62,7 @@ async def usual_minutes(session: AsyncSession, people: Collection[str], now: dat
         if starts and ends
     }
     if len(lengths) < _ENOUGH:
-        return _AN_HOUR
+        return None
     return max(_STEP, round(median(lengths.values()) / _STEP) * _STEP)
 
 

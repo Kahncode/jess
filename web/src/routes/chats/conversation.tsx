@@ -8,6 +8,8 @@ import { ConfirmDialog } from "@/components/confirm";
 import { Icon } from "@/components/icon";
 import { Segmented } from "@/components/segmented";
 import { useAssistant } from "@/lib/theme";
+import { INTERVIEW_TITLE, useInterviewOf } from "@/routes/writing/interview-chat";
+import { SoFar } from "@/routes/writing/so-far";
 import { useAnswers } from "@/shell/answers-context";
 import { useSay } from "@/shell/undo-context";
 import { Composer } from "./composer";
@@ -99,7 +101,8 @@ function Open({ chat, onBack }: { chat: Chat; onBack: () => void }) {
   const talk = useTalk({ chatId: chat.id });
   const back = `/chats?open=${encodeURIComponent(chat.id)}`;
   const { refused } = useAnswers();
-  const made = makes(chat, refused);
+  const interview = useInterviewOf(chat.id);
+  const made = interview ? INTERVIEW_TITLE : makes(chat, refused);
   return (
     <div className="chat" data-side={made ? side : "chat"} data-panel={made ? "" : undefined}>
       <div className="talk">
@@ -129,6 +132,7 @@ function Open({ chat, onBack }: { chat: Chat; onBack: () => void }) {
                 reply={reply}
                 back={back}
                 sending={talk.held ? null : talk.sending}
+                interview={interview}
               >
                 <Held talk={talk} />
               </Thread>
@@ -146,6 +150,7 @@ function Open({ chat, onBack }: { chat: Chat; onBack: () => void }) {
       {made && (
         <aside className="chat-panel" aria-label={made}>
           <Panel chat={chat} back={back} />
+          {interview && <SoFar interview={interview} />}
         </aside>
       )}
     </div>

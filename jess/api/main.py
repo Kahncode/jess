@@ -2,13 +2,11 @@ import asyncio
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from functools import cache
 
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import FastAPI, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from starlette.middleware.httpsredirect import HTTPSRedirectMiddleware
 from starlette.responses import JSONResponse
-from starlette.routing import BaseRoute
 
 from jess.agents.tracing import start_tracing, stop_tracing
 from jess.api.access import router as access_router
@@ -93,24 +91,11 @@ async def _updating(_request: Request, _error: Exception) -> JSONResponse:
 
 def add_routes(app: FastAPI) -> None:
     """Every route of the API. `python -m jess routes` lists those under /api from here (`jess.api.listing`)."""
-    app.router.routes.extend(_routes())
-    # A refused command answers its own status
-    app.add_exception_handler(CommandError, command_refused)
-
-
-@cache
-def _routes() -> tuple[BaseRoute, ...]:
-    """
-    The routes, the same for every app of the process.
-
-    FastAPI works out what each needs at the first request, over a third of a second for all of them, and keeps it with them:
-    included in each app instead, every test that calls the API would do it again.
-    """
-    api = APIRouter()
-    api.include_router(health_router)
+    app.include_router(health_router)
     # A provider sends the browser there, without its session: its one-time state is what is checked
-    api.include_router(oauth_router)
-    # Under /api, behind the guard (jess.api.guard)
+    app.include_router(oauth_router)
+    # Under /api, behind the guard (jess.api.guard). A refused command answers its own status
+    app.add_exception_handler(CommandError, command_refused)
     routers = (
         access_router,
         spaces_router,
@@ -156,8 +141,7 @@ def _routes() -> tuple[BaseRoute, ...]:
         recovery_kit_router,
     )
     for router in routers:
-        api.include_router(router, prefix=API_PREFIX)
-    return tuple(api.routes)
+        app.include_router(router, prefix=API_PREFIX)
 
 
 def create_app(settings: JessSettings | None = None) -> FastAPI:

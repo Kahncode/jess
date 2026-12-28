@@ -1,6 +1,6 @@
 # Notes before a meeting
 
-What a meeting with other people is about, what is open between you, and who is there ([features §14](../spec/features/05-rituals-and-daily-work.md); tech §1.3, §1.5; migration 0072; `jess/commands/meeting_notes/`), in the API. It has no screen yet. No card and no notification tells of them.
+What a meeting with other people is about, what is open between you, and who is there ([features §14](../spec/features/05-rituals-and-daily-work.md); tech §1.3, §1.5; migration 0072; `jess/commands/meeting_notes/`), in the API and beside the event in the [Week](frontend.md). No card and no notification tells of them.
 
 ## When
 
@@ -23,7 +23,7 @@ What a meeting with other people is about, what is open between you, and who is 
 
 - **Only the API gives them:** `notes` of each event in `GET /api/calendar/events`. `calendar_read`, the tool of the agents, answers the same events without them, and no tool answers them, so a run that writes to these guests can't pass them on.
 - **Never at Google:** nothing that writes an event reads them.
-- Their text is a model's, from someone else's words: a screen shows it as text.
+- Their text is a model's, from someone else's words: the Week shows it as text.
 
 ## Tests
 

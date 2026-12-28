@@ -11,7 +11,8 @@ from sqlalchemy import create_engine, pool
 from jess.db.database import sqlalchemy_url
 from jess.db.models import Base
 from jess.migrate import include_object
-from tests.conftest import ScratchDatabase, migrate
+from tests.conftest import ScratchDatabase
+from tests.databases import migrate
 
 # Everything a migration can create or change in the database, but Alembic's own version table
 SNAPSHOT_QUERIES: dict[str, LiteralString] = {

@@ -1,6 +1,6 @@
 # How you write
 
-The page that says how to write in your name, the interview that fills it, and what a draft is given ([features §14](../spec/features/05-rituals-and-daily-work.md), [tech §5.1](../spec/technical/05-connectors.md); D145; migration 0069). Part of the [backend](backend.md); in the API only: there is no screen yet. [Emails](mail-replies.md) are written with it. `jess/commands/writing/`, `jess/tools/writing.py`, `jess/chat/interview.py`, `jess/db/writing_models.py`, `jess/api/writing.py`.
+The page that says how to write in your name, the interview that fills it, and what a draft is given ([features §14](../spec/features/05-rituals-and-daily-work.md), [tech §5.1](../spec/technical/05-connectors.md); D145; migration 0069). Part of the [backend](backend.md), in the API and on [its screens](frontend.md). [Emails](mail-replies.md) are written with it. `jess/commands/writing/`, `jess/tools/writing.py`, `jess/chat/interview.py`, `jess/db/writing_models.py`, `jess/api/writing.py`.
 
 ## The page
 
@@ -30,6 +30,7 @@ One file, `writing/How you write.md` of the [data repository](backend.md#data-re
 2. **The chat:** once `ready`, `POST` again opens it. It has its own prompt and two tools, `writing_ask` and `writing_propose`, and no other. It says what it saw, asks what emails can't tell one question at a time, and shows two versions of a message to choose from.
 3. **The end:** one card (`writing.change`) with each part that changes. Your yes saves them; a part you changed meanwhile refuses it (`changed_since_asked`).
 
+- **What it gathered so far** (`so_far.py`, `GET /api/writing/interview/so-far`): how many questions there were and, for each part of the page and each it found, what your emails showed and what you answered. Shown beside its chat; nothing of it is saved before your yes.
 - **Nothing is asked twice** (`interviews.py`, table `writing_questions`): each topic once for each part. The chat is told what was asked and answered, and code refuses it a second time (`already_asked`), also when you come back another day.
 - **Never what your emails say** (`facts.py`): addresses, links, amounts, dates, long numbers, the names of those you wrote to, words that look like names (also inside another, as in "Marta's"), and six words in a row that only one email has. The reading is asked again once, then each line that still has one is left out. A proposal with a known person's name, an address, an amount or a date is refused (`422 holds_facts`). A name code can't tell from a word is left to the prompt and to you, who read the card. What you write on the page yourself isn't checked.
 

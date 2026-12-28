@@ -1,0 +1,40 @@
+# Emails the user sent, a few in one call, and whether each waits for an answer.
+cases:
+  - name: asked-and-thanked
+    language: en
+    sent_at: 2027-01-04T10:00:00+01:00
+    emails:
+      - {subject: The hall, waits: true, text: "Hi Nora, which of the two rooms did the caretaker keep for us? Sam"}
+      - {subject: The minutes, waits: false, text: "Hi all, here are the minutes of Friday. Let me know if you have any questions. Sam"}
+      - {subject: "Re: The keys", waits: false, text: "Got them, thank you so much! Sam"}
+  - name: asked-without-a-question-mark
+    language: en
+    sent_at: 2027-01-04T10:00:00+01:00
+    emails:
+      - {subject: The contract, waits: true, text: "Hi Tom, I attach the contract. I need it back signed before I can order the wood. Sam"}
+      - {subject: "Re: The color", waits: false, text: "Hi Ada, who could say no to that? Go with the green one. Sam"}
+  - name: une-demande-et-une-nouvelle
+    language: fr
+    sent_at: 2027-01-04T10:00:00+01:00
+    emails:
+      - {subject: Le devis, waits: true, text: "Bonjour Paul, merci de m'envoyer le devis corrigé avec la TVA. Bien à vous, Sam"}
+      - {subject: La livraison, waits: false, text: "Bonjour Élise, pour information, les dalles sont arrivées ce matin. Bonne journée, Sam"}
+  - name: une-reponse-qui-clot
+    language: fr
+    sent_at: 2027-01-04T10:00:00+01:00
+    emails:
+      - {subject: "Re: Jeudi", waits: false, text: "Oui, jeudi à 14 h me convient. À jeudi, Sam"}
+      - {subject: "Re: Les photos", waits: false, text: "Bonjour, voici les photos demandées. N'hésitez pas si vous avez des questions. Sam"}
+      - {subject: Le stage, waits: true, text: "Bonjour Hugo, dites-moi si vous acceptez que Léa passe deux jours à l'atelier. Sam"}
+  - name: una-decision-pendiente
+    language: es
+    sent_at: 2027-01-04T10:00:00+01:00
+    emails:
+      - {subject: Las ventanas, waits: true, text: "Hola, Lucía: hay que elegir entre madera y aluminio, y te toca a ti. Sin eso no puedo pedirlas. Sam"}
+      - {subject: "Re: El recibo", waits: false, text: "Recibido, muchas gracias. Un abrazo, Sam"}
+  - name: nada-que-esperar
+    language: es
+    sent_at: 2027-01-04T10:00:00+01:00
+    emails:
+      - {subject: El horario, waits: false, text: "Hola a todos: desde el lunes abrimos a las 9. Si tenéis dudas, aquí estoy. Sam"}
+      - {subject: "Re: La cena", waits: false, text: "¡Qué buena estaba la cena! ¿Verdad que habrá que repetir? Gracias por todo. Sam"}

@@ -5,14 +5,15 @@ Data only, never text to show: the app writes the words (voice: Repeats and remi
 Only some cards have one, each kind its own (`DecisionKind.beside`).
 """
 
-from datetime import date, datetime
+from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from jess.commands.decisions.day_email import MailDayBeside
-from jess.commands.decisions.message import AskedIn, MessageBeside, MessageShown
+from jess.commands.decisions.message import AskedIn, MeetingChecked, MessageBeside, MessageShown
+from jess.commands.decisions.planned import MovesBeside, NoFitBeside, PutOffBeside
 from jess.commands.decisions.recipient import RecipientBeside
 from jess.commands.decisions.templates import Fact
 from jess.commands.decisions.thread import ThreadBeside
@@ -102,57 +103,6 @@ class ConnectionBeside(_Beside):
     last_read_at: datetime | None
     # The other accounts, which are still read: "Google, work account"
     working: list[str]
-
-
-class ComesAfter(_Beside):
-    title: str
-    # None: it has no time yet
-    starts_at: datetime | None
-
-
-class DayLeft(_Beside):
-    day: date
-    # What is free within the task's hours
-    free_minutes: int
-    # You are off that day
-    away: bool
-
-
-class NoFitBeside(_Beside):
-    """A task that doesn't fit before its due date: the task, and what each day until then has left."""
-
-    kind: Literal["no_fit"] = "no_fit"
-    item_id: UUID
-    due: date
-    # What has no time yet
-    minutes: int
-    after: list[ComesAfter]
-    # The project it is in; None: on its own
-    project: str | None
-    days: list[DayLeft]
-    # When it would be, against one rule; None: no exception makes it fit
-    exception_at: datetime | None
-    # The windows that rule keeps it in, when it is one on hours
-    outside: list[str]
-
-
-class MoveBeside(_Beside):
-    item_id: UUID
-    title: str
-    # None: it has no time yet
-    was_starts_at: datetime | None
-    # None: no other time is free this week
-    now_starts_at: datetime | None
-
-
-class MovesBeside(_Beside):
-    """Other times for what is planned: each thing that moves, and those that have nowhere else to go."""
-
-    kind: Literal["moves"] = "moves"
-    # The task they make room for, or that it is about; None: several
-    item_id: UUID | None
-    due: date | None
-    moves: list[MoveBeside]
 
 
 class CaptureBeside(_Beside):
@@ -257,8 +207,10 @@ class EffectBeside(_Beside):
     recipient: RecipientBeside | None = None
     # None: the effect sends no message
     message: MessageShown | None = None
-    # The email it answers (`GET /api/mail/emails/{email_id}`)
+    # The email it answers, or the one that agreed its meeting (`GET /api/mail/emails/{email_id}`)
     email_id: UUID | None = None
+    # What was checked of that meeting
+    meeting: MeetingChecked | None = None
 
 
 class UncertainBeside(_Beside):
@@ -281,6 +233,7 @@ type Beside = Annotated[
     | ConnectionBeside
     | NoFitBeside
     | MovesBeside
+    | PutOffBeside
     | CaptureBeside
     | ThreadBeside
     | LabelBeside

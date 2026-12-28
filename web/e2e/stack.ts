@@ -45,8 +45,37 @@ BEGIN
 END $$;
 `;
 
+/** As the superuser. `variables`: what psql puts in the statements, as `name=value`. */
+function inDatabase(statements: string, ...variables: string[]): void {
+  const set = ["ON_ERROR_STOP=1", ...variables].flatMap((each) => ["--set", each]);
+  const psql = ["psql", "--dbname", "jess", "--quiet", ...set];
+  inContainer("postgres", psql, ["--user", "postgres"], statements);
+}
+
 /** Jess as just installed: no user, no passkey, nothing of theirs. */
 export function emptyJess(): void {
-  const psql = ["psql", "--dbname", "jess", "--quiet", "--set", "ON_ERROR_STOP=1"];
-  inContainer("postgres", psql, ["--user", "postgres"], FORGET_THE_USER);
+  inDatabase(FORGET_THE_USER);
+}
+
+// What Jess keeps of the emails and of what came of them. `mailboxes` stays: Jess read them all along, until just now
+const AGE_THE_MAIL = `
+BEGIN;
+SET LOCAL session_replication_role = replica;
+UPDATE emails SET at = at - :'by'::interval, created_at = created_at - :'by'::interval;
+UPDATE sorted_emails SET sorted_at = sorted_at - :'by'::interval,
+  reply_asked_at = reply_asked_at - :'by'::interval,
+  archive_asked_at = archive_asked_at - :'by'::interval,
+  label_asked_at = label_asked_at - :'by'::interval;
+UPDATE contacts_made SET at = at - :'by'::interval WHERE channel = 'email';
+UPDATE mail_drafts SET created_at = created_at - :'by'::interval;
+UPDATE mail_follows SET created_at = created_at - :'by'::interval,
+  labelled_at = labelled_at - :'by'::interval,
+  settled_for = settled_for - :'by'::interval,
+  snoozed_until = snoozed_until - :'by'::interval;
+COMMIT;
+`;
+
+/** All that Jess keeps of the mail is this many days older. In hours, as Gmail's: a day may have 23. */
+export function ageMail(days: number): void {
+  inDatabase(AGE_THE_MAIL, `by=${String(days * 24)} hours`);
 }

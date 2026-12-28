@@ -11,6 +11,7 @@ import type { Card } from "@/routes/inbox/data";
 import { Approving, Asked } from "@/routes/inbox/effect-cards";
 import { emailQuery, hasOwnAside, isWriteReply, pageAt } from "@/routes/inbox/mail-data";
 import { whoOf } from "@/routes/inbox/mail-words";
+import { recipientParts } from "@/routes/inbox/recipient-words";
 import { besideOf, spokenWhen } from "@/routes/inbox/time-words";
 import { useFormat } from "@/shell/format";
 
@@ -91,6 +92,7 @@ const FINE: [string, string][] = [
 
 /** Beside an approval about an email: writing a reply, or sending one. */
 function OfEffect({ card }: { card: Card }) {
+  const format = useFormat();
   const effect = besideOf(card, "effect");
   const { payload } = card;
   if (!effect || payload.template !== "approve") return null;
@@ -107,8 +109,8 @@ function OfEffect({ card }: { card: Card }) {
         </Part>
       )}
       <Approving
-        asked={effect.asked}
-        recipient={effect.recipient}
+        effect={effect}
+        checked={effect.recipient ? recipientParts(format, effect.recipient) : []}
         ticks={!writing && Boolean(payload.tick) && !payload.warning && !payload.large_warning}
       />
     </>

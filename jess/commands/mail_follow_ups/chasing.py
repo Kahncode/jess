@@ -5,6 +5,7 @@ It never sends by itself, whatever your rules say. The mailbox is read just befo
 card: an answer that came in between leaves no card.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -108,15 +109,18 @@ async def _chase(held: HeldRun, *, asked: bool = False) -> _Chase | None:
             email = (await session.execute(query)).scalar_one_or_none()
         if email is None and follow.address is None:
             return None
-        waits = []
+        waits = list[WaitingOn]()
         if stands.wait is not None and stands.due is not None:
             waits = await waits_to_ask(session, follow, max(stands.due, await database_now(session)), zone)
-        return _Chase(follow, stands.since, email, _say(waits, email))
+        return _Chase(
+            follow, stands.since, email, say_again([each.what for each in waits], in_thread=email is not None)
+        )
 
 
-def _say(waits: list[WaitingOn], email: EmailRow | None) -> str:
-    what = f"The user still waits for this: {'; '.join(each.what for each in waits)}. " if waits else ""
-    if email is None:
+def say_again(waits: Sequence[str], *, in_thread: bool) -> str:
+    """What the writer is told. `waits`: what the user waits for; `in_thread`: there are emails to go on from."""
+    what = f"The user still waits for this: {'; '.join(waits)}. " if waits else ""
+    if not in_thread:
         return f"{what}Ask for it, shortly and kindly."
     return (
         f"{what}Nobody answered yet. Ask again, in two or three short and kind sentences, for what the user still "

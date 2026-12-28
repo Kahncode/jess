@@ -6,6 +6,7 @@ interview, so code refuses a question asked before, however long ago you left. I
 with the page's changes: starting again then is another interview.
 """
 
+from datetime import datetime
 from enum import StrEnum
 from typing import Any, Literal
 from uuid import UUID, uuid7
@@ -63,6 +64,7 @@ class InterviewView(BaseModel):
     # Why none were, when they should have been
     problem: str | None
     chat_id: UUID | None
+    begun_at: datetime
 
 
 class AlreadyAskedError(CommandError):
@@ -96,7 +98,8 @@ async def _view(session: AsyncSession, row: WritingInterview) -> InterviewView:
             problem = output
     if row.chat_id is not None:
         state = "done" if await _is_done(session, row.id) else "open"
-    return InterviewView(id=row.id, state=state, emails=row.emails, problem=problem, chat_id=row.chat_id)
+    told = {"emails": row.emails, "problem": problem, "chat_id": row.chat_id, "begun_at": row.created_at}
+    return InterviewView(id=row.id, state=state, **told)
 
 
 async def _is_done(session: AsyncSession, interview_id: UUID) -> bool:
@@ -105,14 +108,14 @@ async def _is_done(session: AsyncSession, interview_id: UUID) -> bool:
     return bool(states) and DecisionState.OPEN not in states
 
 
-async def _latest(session: AsyncSession) -> WritingInterview | None:
+async def latest_interview(session: AsyncSession) -> WritingInterview | None:
     query = select(WritingInterview).order_by(WritingInterview.id.desc()).limit(1)
     return (await session.execute(query.execution_options(populate_existing=True))).scalar_one_or_none()
 
 
 async def read_interview(session: AsyncSession) -> InterviewView | None:
     """The last one. None: there never was any, or you deleted its chat."""
-    row = await _latest(session)
+    row = await latest_interview(session)
     return None if row is None else await _view(session, row)
 
 

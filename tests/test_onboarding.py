@@ -11,7 +11,8 @@ import psycopg
 import pytest
 from httpx2 import AsyncClient
 
-from tests.conftest import ScratchDatabase, migrate, write_headers
+from tests.conftest import ScratchDatabase, write_headers
+from tests.databases import migrate
 
 
 async def write(api: AsyncClient, method: str, url: str, body: dict[str, Any]) -> Any:  # noqa: ANN401

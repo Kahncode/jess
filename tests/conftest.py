@@ -1,5 +1,5 @@
 """
-Fixtures. Database tests run on a real PostgreSQL, one fresh database per test: a copy of one migrated once.
+Fixtures. Database tests run on a real PostgreSQL, one database per test: a copy of one migrated once.
 
 The server is either:
 
@@ -13,42 +13,37 @@ import gc
 import os
 import uuid
 from collections.abc import AsyncIterator, Iterator, Mapping
-from contextlib import contextmanager
-from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import psycopg
 import pytest
-from alembic import command
+from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
-from psycopg import sql
-from pydantic import SecretStr
 from pytest_postgresql import factories
-from sqlalchemy import URL, create_engine, insert, make_url, pool
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import URL, insert, make_url
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
+from sqlalchemy.util import LRUCache
 
+from jess.api import main
 from jess.api.guard import CSRF_HEADER, CSRF_VALUE
 from jess.api.main import create_app
 from jess.api.sessions import SESSION_COOKIE, create_session
 from jess.db.access_tables import Passkey
-from jess.db.database import Database, sqlalchemy_url
+from jess.db.database import Database
 from jess.db.user import create_user, require_user
-from jess.migrate import migration_config
 from jess.settings import JessSettings
-from shared.core.config import DatabaseSettings
 from shared.core.event_loop import new_event_loop
+from tests.databases import MigratedDatabases, ScratchDatabase, create, drop, libpq, scratch
 
 ROOT = Path(__file__).parents[1]
 ROLES_SQL = ROOT / "dev" / "postgres" / "10-roles.sql"
-# The passwords of dev/postgres/10-roles.sql
-OWNER = "jess_owner"
-OWNER_PASSWORD = "jess_owner_dev"  # noqa: S105
-APP = "jess_app"
-APP_PASSWORD = "jess_app_dev"  # noqa: S105
 # Jess's address in tests/config.yaml: the API's clients are there, and send it as their writes' Origin
 ADDRESS = "https://jess.test"
 
-postgresql_proc = factories.postgresql_proc(port=None)
+# Its data is thrown away and its databases live for one test: nothing to compile queries for, tidy up, or recover
+_THROWAWAY = "-c jit=off -c autovacuum=off -c full_page_writes=off -c synchronous_commit=off"
+postgresql_proc = factories.postgresql_proc(port=None, postgres_options=_THROWAWAY)
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -63,19 +58,66 @@ def pytest_configure(config: pytest.Config) -> None:
         raise pytest.UsageError(msg)
 
 
-def pytest_collection_finish() -> None:
-    """
-    Leave what is loaded by now, some 700,000 objects kept to the end, out of every garbage collection.
+def pytest_asyncio_loop_factories(config: pytest.Config, item: pytest.Item) -> Mapping[str, object]:  # noqa: ARG001
+    """Async tests run on the loop Jess runs on, which psycopg needs on Windows."""
+    return {"selector": new_event_loop}
 
-    Going through them again and again takes a tenth of the tests' time in Python.
+
+@pytest.fixture(scope="session", autouse=True)
+def routes_worked_out_once() -> Iterator[None]:
     """
+    Every app of a run shares its routes: they depend on the code alone, and a request brings its own app.
+
+    FastAPI works them all out again at each new app's first request, 0.3 seconds of CPU in most tests of the API.
+    """
+    first = FastAPI()
+    main.add_routes(first)
+    # Without the first app's own, such as /docs
+    own = len(FastAPI().router.routes)
+
+    def add_routes(app: FastAPI) -> None:
+        app.router.routes.extend(first.router.routes[own:])
+        app.exception_handlers.update(first.exception_handlers)
+
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr(main, "add_routes", add_routes)
+        yield
+
+
+class _CompiledSql(LRUCache[Any, Any]):
+    """What SQLAlchemy keeps of each statement, without the engine's own dialect in its key: every engine's is the same."""
+
+    def get(self, key: Any, default: Any = None) -> Any:  # noqa: ANN401
+        return super().get(key[1:], default)
+
+    def __setitem__(self, key: Any, value: Any) -> None:  # noqa: ANN401
+        super().__setitem__(key[1:], value)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def code_left_out_of_collections() -> None:
+    """What importing the code and collecting the tests made stays for the whole run: never look through it again."""
     gc.collect()
     gc.freeze()
 
 
-def pytest_asyncio_loop_factories(config: pytest.Config, item: pytest.Item) -> Mapping[str, object]:  # noqa: ARG001
-    """Async tests run on the loop Jess runs on, which psycopg needs on Windows."""
-    return {"selector": new_event_loop}
+@pytest.fixture(scope="session", autouse=True)
+def sql_compiled_once() -> Iterator[None]:
+    """
+    Every engine of a run shares its compiled SQL, as every transaction of the app's one engine does.
+
+    Each test has an engine of its own, which would compile all its statements again.
+    """
+    compiled = _CompiledSql(5000)
+
+    def create(*args: Any, **options: Any) -> AsyncEngine:  # noqa: ANN401
+        engine = create_async_engine(*args, **options)
+        engine.sync_engine.update_execution_options(compiled_cache=compiled)
+        return engine
+
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr("jess.db.database.create_async_engine", create)
+        yield
 
 
 @pytest.fixture(scope="session")
@@ -86,89 +128,30 @@ def server_url(request: pytest.FixtureRequest) -> URL:
     else:
         proc = request.getfixturevalue("postgresql_proc")
         url = URL.create("postgresql", proc.user, proc.password or None, proc.host, proc.port, "postgres")
-    with psycopg.connect(_libpq(url), autocommit=True) as connection:
+    with psycopg.connect(libpq(url), autocommit=True) as connection:
         connection.execute(ROLES_SQL.read_bytes())
     return url
-
-
-@dataclass(frozen=True)
-class ScratchDatabase:
-    admin_url: URL  # superuser
-    owner_url: URL
-    app_url: URL
-
-    def settings(self) -> JessSettings:
-        """The test config, on this database."""
-        database = DatabaseSettings(
-            url=SecretStr(self.app_url.render_as_string(hide_password=False)),
-            owner_url=SecretStr(self.owner_url.render_as_string(hide_password=False)),
-        )
-        return JessSettings.load().model_copy(update={"database": database})
-
-    def owner_connection(self) -> psycopg.Connection:
-        return psycopg.connect(_libpq(self.owner_url), autocommit=True)
-
-
-def _libpq(url: URL) -> str:
-    return url.set(drivername="postgresql").render_as_string(hide_password=False)
-
-
-def migrate(url: URL, revision: str, *, down: bool = False) -> None:
-    engine = create_engine(
-        sqlalchemy_url(SecretStr(url.render_as_string(hide_password=False))), poolclass=pool.NullPool
-    )
-    with engine.begin() as connection:
-        config = migration_config()
-        config.attributes["connection"] = connection
-        (command.downgrade if down else command.upgrade)(config, revision)
-    engine.dispose()
-
-
-@contextmanager
-def _scratch_database(server_url: URL, *, template: str | None = None) -> Iterator[ScratchDatabase]:
-    """A new database owned by the owner account, a copy of the template, dropped at the end."""
-    name = f"jess_test_{uuid.uuid4().hex}"
-    with psycopg.connect(_libpq(server_url), autocommit=True) as admin:
-        admin.execute(
-            sql.SQL("CREATE DATABASE {} OWNER {} TEMPLATE {}").format(
-                sql.Identifier(name), sql.Identifier(OWNER), sql.Identifier(template or "template1")
-            )
-        )
-        # PostgreSQL copies everything but the grants on the database itself, which the migrations change
-        if template:
-            admin.execute(
-                "UPDATE pg_database SET datacl = (SELECT datacl FROM pg_database WHERE datname = %s) WHERE datname = %s",
-                (template, name),
-            )
-    yield ScratchDatabase(
-        admin_url=server_url.set(database=name),
-        owner_url=server_url.set(username=OWNER, password=OWNER_PASSWORD, database=name),
-        app_url=server_url.set(username=APP, password=APP_PASSWORD, database=name),
-    )
-    with psycopg.connect(_libpq(server_url), autocommit=True) as admin:
-        admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
 
 
 @pytest.fixture
 def empty_database(server_url: URL) -> Iterator[ScratchDatabase]:
     """A new database owned by the owner account, with no migration applied, dropped after the test."""
-    with _scratch_database(server_url) as database:
-        yield database
+    name = create(server_url)
+    yield scratch(server_url, name)
+    drop(server_url, name)
 
 
 @pytest.fixture(scope="session")
-def migrated_template(server_url: URL) -> Iterator[str]:
-    """The name of a database migrated once for the run, only ever copied: replaying every migration is slow."""
-    with _scratch_database(server_url) as database:
-        migrate(database.owner_url, "head")
-        assert database.owner_url.database is not None
-        yield database.owner_url.database
+def migrated_databases(server_url: URL) -> Iterator[MigratedDatabases]:
+    databases = MigratedDatabases(server_url)
+    yield databases
+    databases.close()
 
 
 @pytest.fixture
-def migrated_database(server_url: URL, migrated_template: str) -> Iterator[ScratchDatabase]:
-    """A new database at the latest revision, dropped after the test."""
-    with _scratch_database(server_url, template=migrated_template) as database:
+def migrated_database(migrated_databases: MigratedDatabases) -> Iterator[ScratchDatabase]:
+    """A database at the latest revision with no row of another test, as a new copy of the migrated one is."""
+    with migrated_databases.given() as database:
         yield database
 
 
