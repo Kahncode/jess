@@ -4,7 +4,7 @@ Where Jess runs programs, in a container that holds nothing of yours, each run c
 
 | Where | What |
 | --- | --- |
-| [jess_sandbox/](../../jess_sandbox/__init__.py) | the container's program and image: the standard library alone |
+| [jess_sandbox/](../../jess_sandbox/__init__.py) | the container's program, of the standard library alone, and its image, which has the library that [searches the web](web-research.md#searching) for the runs |
 | [shared/sandbox_frames.py](../../shared/sandbox_frames.py) | what Jess and the container say to each other |
 | [jess/sandbox/](../../jess/sandbox/__init__.py) | Jess's side: `Sandbox.run`, and the probe |
 | [deploy/sandbox/seccomp.json](../../deploy/sandbox/seccomp.json) | the seccomp profile |
