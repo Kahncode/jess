@@ -73,14 +73,25 @@ export async function forgetHere(): Promise<void> {
   await (await registration.pushManager.getSubscription())?.unsubscribe();
 }
 
+/** Whether Jess has a subscription of this device, one made with a key it no longer has included. */
+async function isKept(): Promise<boolean> {
+  const [{ id }, devices] = await Promise.all([
+    api.GET("/api/session").then(dataOf),
+    api.GET("/api/push/devices").then(dataOf),
+  ]);
+  return devices.some((device) => device.id === id && device.on);
+}
+
 /**
  * As the app opens: subscribe again when what this device had no longer works, as Jess's key changed or its browser
- * dropped it. Never asks, and never turns on what was turned off.
+ * dropped it. Never asks, and never turns on what was turned off, here or from another device: its browser then forgets
+ * it too.
  */
 export async function keepHere(): Promise<void> {
   if (pushHere() !== "allowed") return;
   const [registration, { key, on }] = await Promise.all([navigator.serviceWorker.ready, pushKey()]);
   const subscription = await registration.pushManager.getSubscription();
-  const changed = subscription !== null && keyOf(subscription) !== key;
-  if (changed || (on && !subscription)) await subscribe(registration, key);
+  if (on && subscription && keyOf(subscription) === key) return;
+  if (on || (await isKept())) await subscribe(registration, key);
+  else await subscription?.unsubscribe();
 }

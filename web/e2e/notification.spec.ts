@@ -1,11 +1,11 @@
 // A reminder reaches a device with the app closed, and opens its card (features §22).
 
-import { answerCard, expect, read, test, write } from "./journey";
+import { answerCard, expect, read, test, writeClosed } from "./journey";
 import { addTask } from "./planning";
 import { Push } from "./push";
 
 const TITLE = "Call the bank about the rate";
-// Long enough to have closed the app by then
+// Jess refuses a moment in the past: long enough for the one request that sets it
 const SOON_MS = 6000;
 
 // The headless shell refuses notifications, allowed or not; the whole browser shows them
@@ -20,10 +20,11 @@ test("a reminder comes to your device, and pressing it opens its card", async ({
   await expect(here).toBeChecked();
 
   const item = await addTask(jess, TITLE, 15);
-  const at = new Date(Date.now() + SOON_MS).toISOString();
-  await write(jess, "POST", `/api/items/${item}/reminders`, { when: { kind: "at", at } });
-  // The app is closed: nothing is in front, so the device is pushed
+  // The app is closed before the reminder is set, and Jess knows it: nothing is in front, so the device is pushed
   await jess.goto("about:blank");
+  await writeClosed(jess, "PUT", "/api/push/in-front", { in_front: false });
+  const at = new Date(Date.now() + SOON_MS).toISOString();
+  await writeClosed(jess, "POST", `/api/items/${item}/reminders`, { when: { kind: "at", at } });
   await expect.poll(() => push.messages(), { timeout: 30_000 }).toHaveLength(1);
   const [message] = await push.messages();
   if (!message) throw new Error("Nothing came");

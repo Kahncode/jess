@@ -61,7 +61,7 @@ All that passes together is one notification, with what is due within 5 minutes.
 - A VAPID key (RFC 8292), made by `secrets` the first time a device asks for it, and kept in the vault: so it is in the backups, and opens with the master key of the recovery kit. A new master key keeps it.
 - `jess` gets only its public half (`GET /push/key`). It isn't told that the vault holds it: it is not in the inventory, as there is nothing you could give again. No request can use, replace or delete it.
 - Its contact address, which Web Push asks for, is the project's.
-- Lost with the vault, or damaged, a new one is made. A device subscribed with the old one can't be reached any more: it is removed at the next notification, and `GET /api/push` tells the app to subscribe again.
+- Lost with the vault, or damaged, a new one is made. A device subscribed with the old one can't be reached any more: it is removed at the next notification, and `GET /api/push` tells the app to subscribe again. The app does so by itself when it opens, but only while Jess still has the device: turned off from another one, or removed already, it stays off until you turn it on there.
 
 ## A device
 

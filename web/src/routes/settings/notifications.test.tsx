@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
@@ -231,4 +231,28 @@ it("says the quiet hours by the days that have the same ones", () => {
     { days: "Fri", times: "18:00 to Mon 07:00", note: null },
   ]);
   expect(quietLines(format, times, new Date(2026, 11, 14, 23))[0]?.note).toBe("Now, until 07:00");
+  // On Friday evening they end on Monday
+  expect(quietLines(format, times, new Date(2026, 11, 18, 20)).at(-1)?.note).toBe(
+    "Now, until Mon 07:00",
+  );
+  // From Saturday 12:00 to Sunday 14:00, more than a day; then until the Monday of the week after next
+  const long = [
+    { starts_at: at(19, 12), ends_at: at(20, 14) },
+    { starts_at: at(20, 18), ends_at: at(28, 7) },
+  ];
+  expect(quietLines(format, long, new Date(2026, 11, 19, 15))).toEqual([
+    { days: "Sat", times: "12:00 to Sun 14:00", note: "Now, until Sun 14:00" },
+    { days: "Sun", times: "18:00 to Mon 28/12 07:00", note: null },
+  ]);
+});
+
+it("says there are no quiet hours without a window, and that windows may leave none", async () => {
+  browser("granted");
+  const windows: object[] = [];
+  open({ "GET /api/windows": () => Response.json(windows) });
+  await screen.findByText(/^None until you have a window/);
+  cleanup();
+  windows.push({ id: "w1", name: "Always" });
+  open({ "GET /api/windows": () => Response.json(windows) });
+  await screen.findByText(/^None: your windows leave no time/);
 });

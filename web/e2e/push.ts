@@ -18,6 +18,9 @@ export interface Message {
   opens: string;
 }
 
+// Longer than the service worker waits for its icon (ICON_MS, web/src/lib/pushed.ts)
+const SHOWN_MS = 10_000;
+
 export class Push {
   private constructor(
     private readonly request: APIRequestContext,
@@ -64,21 +67,33 @@ export class Push {
   async press(message: Message): Promise<void> {
     const worker = this.page.context().serviceWorkers()[0];
     if (!worker) throw new Error("The app has no service worker");
-    await worker.evaluate(async (data) => {
+    const given = [JSON.stringify(message), SHOWN_MS] as const;
+    await worker.evaluate(async ([data, most]) => {
       const scope = globalThis as unknown as {
         registration: ServiceWorkerRegistration;
         PushEvent: new (type: string, init: object) => Event;
         NotificationEvent: new (type: string, init: object) => Event;
       };
-      dispatchEvent(new scope.PushEvent("push", { data }));
-      let shown: Notification | undefined;
-      while (!shown) {
-        await new Promise((resolve) => setTimeout(resolve, 50));
-        [shown] = await scope.registration.getNotifications();
-      }
+      const { registration } = scope;
+      const show = registration.showNotification.bind(registration);
+      await new Promise<void>((resolve, reject) => {
+        const late = () => {
+          reject(new Error("The service worker showed no notification"));
+        };
+        const timer = setTimeout(late, most);
+        registration.showNotification = async (...asked) => {
+          clearTimeout(timer);
+          await show(...asked).then(resolve, reject);
+        };
+        dispatchEvent(new scope.PushEvent("push", { data }));
+      }).finally(() => {
+        registration.showNotification = show;
+      });
+      const [shown] = await registration.getNotifications();
+      if (!shown) throw new Error("The notification shown is gone");
       dispatchEvent(
         new scope.NotificationEvent("notificationclick", { notification: shown, action: "" }),
       );
-    }, JSON.stringify(message));
+    }, given);
   }
 }

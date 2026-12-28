@@ -251,7 +251,7 @@ A journey that fails leaves its trace, its screenshot and the containers' logs i
 
 **The fake OpenRouter** (`tests/fake_openrouter_server.py`) serves the one of the app's own tests (`tests/fake_openrouter.py`): the key's test, the models with their prices, streamed replies, and what is said in recordings. `secrets` uses it under the same condition.
 
-**The fake push service** (`tests/fake_push_server.py`, at `JESS_E2E_PUSH`) stands for the browsers' own. `POST /control/devices` with the key of `GET /api/push` makes a device and gives the subscription to add; `GET /control/devices/{id}/messages` reads what reached it, decrypted; `DELETE /control/devices/{id}` makes it gone. A journey uses it through `Push` (`web/e2e/push.ts`): `Push.in` gives this browser one of its devices, `messages` what reached it, and `press` hands one to the service worker and presses it. It needs `test.use({ channel: "chromium" })`: the headless shell refuses notifications.
+**The fake push service** (`tests/fake_push_server.py`, at `JESS_E2E_PUSH`) stands for the browsers' own. `POST /control/devices` with the key of `GET /api/push` makes a device and gives the subscription to add; `GET /control/devices/{id}/messages` reads what reached it, decrypted; `DELETE /control/devices/{id}` makes it gone. A journey uses it through `Push` (`web/e2e/push.ts`): `Push.in` gives this browser one of its devices, `messages` what reached it, and `press` hands one to the service worker and presses it. Close the app (`about:blank`) before setting what is to be pushed, with `writeClosed` of `web/e2e/journey.ts`: while it is in front, nothing is. It needs `test.use({ channel: "chromium" })`: the headless shell refuses notifications.
 
 ## Components
 

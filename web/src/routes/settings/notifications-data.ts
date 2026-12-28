@@ -60,17 +60,39 @@ function daysText(format: Formatter, days: readonly number[]): string {
   return row ? `${names[0] ?? ""} to ${names.at(-1) ?? ""}` : names.join(", ");
 }
 
+/** The same time on the clock, so many days later. */
+function daysAfter(at: Date, days: number): Date {
+  const later = new Date(at);
+  later.setDate(later.getDate() + days);
+  return later;
+}
+
+/** "Mon 07:00", or "Mon 04/01 07:00" when the next Monday from then is another. */
+function dayAndTime(format: Formatter, at: Date, from: Date): string {
+  const near = at < daysAfter(from, 7);
+  const day = near ? format.weekdayName(weekday(at), "short") : format.shortDay(at);
+  return `${day} ${format.time(at)}`;
+}
+
 function timesText(format: Formatter, { starts_at, ends_at }: QuietTime): string {
-  const starts = new Date(starts_at);
-  const next = new Date(starts.getFullYear(), starts.getMonth(), starts.getDate() + 2);
-  const ends = new Date(ends_at);
-  // Over the weekend, the hour alone would be of the next morning
-  const day = ends >= next ? `${format.weekdayName(weekday(ends), "short")} ` : "";
-  return `${format.time(starts_at)} to ${day}${format.time(ends_at)}`;
+  const [starts, ends] = [new Date(starts_at), new Date(ends_at)];
+  // From a day later on, the hour alone would be read as the first one after the start
+  const far = ends >= daysAfter(starts, 1);
+  return `${format.time(starts)} to ${far ? dayAndTime(format, ends, starts) : format.time(ends)}`;
+}
+
+/** The hour alone is read as today's, or the next morning's. */
+function isSoon(format: Formatter, ends: Date, now: Date): boolean {
+  if (format.dayKey(ends) === format.dayKey(now)) return true;
+  return ends < daysAfter(now, 1) && format.clock(ends) < 12;
 }
 
 function noteOf(format: Formatter, { starts_at, ends_at }: QuietTime, now: Date): string | null {
-  if (new Date(starts_at) <= now) return `Now, until ${format.time(ends_at)}`;
+  if (new Date(starts_at) <= now) {
+    const ends = new Date(ends_at);
+    const until = isSoon(format, ends, now) ? format.time(ends) : dayAndTime(format, ends, now);
+    return `Now, until ${until}`;
+  }
   return format.day(starts_at, now) === "Today" ? `Today from ${format.time(starts_at)}` : null;
 }
 

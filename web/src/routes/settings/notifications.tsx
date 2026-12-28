@@ -20,6 +20,7 @@ import {
 } from "@/routes/settings/notifications-data";
 import { TellMeWhen } from "@/routes/settings/notifications-when";
 import { Section } from "@/routes/settings/parts";
+import { windowsQuery } from "@/routes/windows/data";
 import { useFormat } from "@/shell/format";
 import { useNow } from "@/shell/now";
 import { settingsQuery } from "@/shell/queries";
@@ -212,6 +213,7 @@ function QuietHours() {
   const format = useFormat();
   const now = useNow();
   const { data: times } = useQuery(quietQuery);
+  const { data: windows } = useQuery(windowsQuery);
   const lines = quietLines(format, times ?? [], now);
   return (
     <Section
@@ -225,7 +227,13 @@ function QuietHours() {
           ))}
         </Lines>
       )}
-      {times && !lines.length && <p>None: your windows leave no time outside them.</p>}
+      {times && windows && !lines.length && (
+        <p>
+          {windows.length
+            ? "None: your windows leave no time outside them."
+            : "None until you have a window: they are the time outside your windows."}
+        </p>
+      )}
       <Link
         className="link justify-self-start"
         to="/settings/$page"
