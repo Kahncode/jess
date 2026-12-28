@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 # Each tool, with the commands it runs
-READS = dict.fromkeys(
+READS: dict[str, frozenset[str]] = dict.fromkeys(
     (
         "brain_read",
         "brain_search",
