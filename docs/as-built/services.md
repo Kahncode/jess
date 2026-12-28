@@ -53,4 +53,4 @@ Removing a server deletes its secrets first, then its tools, your rules about th
 
 ## Tests
 
-`tests/fake_mcp.py` is a server with its own sign-in, as a function of a request. `tests/test_secrets_mcp.py` holds what `secrets` refuses, `tests/test_mcp.py` the ways to connect, the pins, the spaces and the health, and `tests/test_mcp_actions.py` what no run gets around.
+`tests/fake_mcp.py` is a server with its own sign-in, as a function of a request. `tests/test_secrets_mcp.py` holds what `secrets` refuses, `tests/test_mcp_sse.py` the older transport over real connections, `tests/test_mcp.py` the ways to connect, the pins, the spaces and the health, and `tests/test_mcp_actions.py` what no run gets around.

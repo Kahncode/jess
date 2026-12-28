@@ -85,7 +85,6 @@ class UseTool(Effect):
         return Declared(
             connection=mcp_connection(self.server_id),
             space_id=self.space_id,
-            # Not worded again: the same with one word changed is a new matter, as nothing says which argument names it
             target=self._target(),
             text="\n\n".join(texts) or None,
             reaches_others=True,
