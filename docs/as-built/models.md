@@ -1,6 +1,6 @@
 # Models and their costs
 
-Calling a model through `secrets`, which holds the key, paid from a budget code enforces (tech §2.5, §4.3, §4.7; D95, D99, D100, D160; migrations 0043, 0045, 0050, 0061, 0085 and 0086). Part of the [backend](backend.md); how to call a model: [the guide](../guides/calling-models.md).
+Calling a model through `secrets`, which holds the key, paid from a budget code enforces (tech §2.5, §4.3, §4.7; D95, D99, D100, D160; migrations 0043, 0045, 0050, 0061, 0085 and 0087). Part of the [backend](backend.md); how to call a model: [the guide](../guides/calling-models.md).
 
 ## Models and costs
 
