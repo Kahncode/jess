@@ -21,4 +21,9 @@ pools:
 - name: default
 # The project's own sandbox, fact's stock image with PostgreSQL 18: .fact/sandboxes/jess/Dockerfile.
 default_sandbox: jess
+# `shell`: the time all of a check's commands have together (repo.yaml), 15 minutes by default. The tests took about 22
+# with the machine busy.
+step_defaults:
+  shell:
+    timeout_minutes: 45
 classify: {}

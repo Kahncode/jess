@@ -12,12 +12,8 @@ lint:
   - [uv, run, scripts/design_system.py, --check]
   - [uv, run, scripts/app_icons.py, --check]
 test:
-  # The test files dealt out to five commands, as in .github/workflows/ci.yaml: in one, they can take longer than the
-  # time a check has. A file is in one part, by its rank in the list
-  - [bash, -c, "git ls-files ':(glob)tests/**/test_*.py' ':(glob)host/tests/**/test_*.py' | awk 'NR % 5 == 0' | xargs uv run pytest"]
-  - [bash, -c, "git ls-files ':(glob)tests/**/test_*.py' ':(glob)host/tests/**/test_*.py' | awk 'NR % 5 == 1' | xargs uv run pytest"]
-  - [bash, -c, "git ls-files ':(glob)tests/**/test_*.py' ':(glob)host/tests/**/test_*.py' | awk 'NR % 5 == 2' | xargs uv run pytest"]
-  - [bash, -c, "git ls-files ':(glob)tests/**/test_*.py' ':(glob)host/tests/**/test_*.py' | awk 'NR % 5 == 3' | xargs uv run pytest"]
-  - [bash, -c, "git ls-files ':(glob)tests/**/test_*.py' ':(glob)host/tests/**/test_*.py' | awk 'NR % 5 == 4' | xargs uv run pytest"]
+  # In one command: the time limit (`step_defaults` in project.yaml) is for all of these together, and each pytest
+  # command first spends over a minute of processor time on its processes, their PostgreSQL servers and the migrations
+  - [uv, run, pytest]
   - [uv, run, --with, pytest, --with, pillow, --with, numpy, pytest, scripts/tests]
 build: []
