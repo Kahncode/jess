@@ -53,9 +53,15 @@ class _Models:
         self.fake.answers = [*self.fake.answers, made]
 
 
+async def _asked(request: Request) -> list[str]:
+    """What the models were given to read since the reset, each call as it was sent."""
+    return [call.content.decode() for call in request.app.state.models.fake.calls]
+
+
 def create_app() -> FastAPI:
     app = FastAPI(title="A fake OpenRouter", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.models = _Models()
+    app.get("/control/asked")(_asked)
 
     @app.middleware("http")
     async def _by_host(request: Request, call_next) -> Response:  # noqa: ANN001 - Starlette's own

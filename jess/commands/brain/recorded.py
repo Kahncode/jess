@@ -12,7 +12,7 @@ One transaction at a time changes the brain: each holds its lock until it ends.
 
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from uuid import UUID, uuid7
 from zoneinfo import ZoneInfo
@@ -84,9 +84,14 @@ async def in_files[T](work: Callable[[], T]) -> T:
         raise BrainUnavailableError(msg) from error
 
 
-async def today(session: AsyncSession) -> date:
+async def day_of(session: AsyncSession, at: datetime) -> date:
+    """Where the user is at home."""
     settings = await read_settings(session)
-    return datetime.now(ZoneInfo(settings.home_time_zone or settings.time_zone or "UTC")).date()
+    return at.astimezone(ZoneInfo(settings.home_time_zone or settings.time_zone or "UTC")).date()
+
+
+async def today(session: AsyncSession) -> date:
+    return await day_of(session, datetime.now(UTC))
 
 
 async def known_by_writing(session: AsyncSession) -> Callable[[Fact], Known]:

@@ -4,7 +4,7 @@ import { ApiError } from "@/api/client";
 import type { Formatter } from "@/lib/format";
 import { shortWhen } from "@/routes/inbox/plan-words";
 import { spokenWhen } from "@/routes/inbox/time-words";
-import { listed } from "@/routes/projects/when/words";
+import { listed, unmetWords } from "@/routes/projects/when/words";
 import { dueDay, length } from "@/routes/projects/words";
 import type { Rule } from "@/routes/rules/data";
 import { capital, subjectOf, wordsOf } from "@/routes/rules/words";
@@ -105,6 +105,8 @@ function reasonOf(format: Formatter, left: LeftOut, known: Known): string {
       return `It comes after ${quoted(titles)}, which ${titles.length > 1 ? "have" : "has"} no time yet.`;
     }
     case "not_allowed":
+      if (left.unmet)
+        return `${capital(unmetWords(left.unmet, "in the weeks I plan"))}, so I haven't planned it.`;
       return "There isn't enough time left when it can happen.";
     case "busy":
       return "Your appointments take the time when it can happen.";

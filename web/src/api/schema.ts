@@ -5531,6 +5531,11 @@ export interface components {
         AddressView: {
             /** Address */
             address: string;
+            /**
+             * By Mail
+             * @default false
+             */
+            by_mail: boolean;
             channel: components["schemas"]["Channel"];
             /** Claimed By */
             claimed_by: string | null;
@@ -5539,6 +5544,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Said On */
+            said_on?: string | null;
         };
         /**
          * AfterDone
@@ -10467,6 +10474,8 @@ export interface components {
             claimed_hours: components["schemas"]["ClaimedHours"] | null;
             company: components["schemas"]["NamedCompany"] | null;
             hours: components["schemas"]["PersonHours"] | null;
+            /** Hours Said On */
+            hours_said_on: string | null;
             /**
              * Id
              * Format: uuid

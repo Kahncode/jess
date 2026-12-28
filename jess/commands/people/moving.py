@@ -43,13 +43,14 @@ async def _move_addresses(session: AsyncSession, whose: Whose, to: UUID, other: 
     row = ContactAddress
     key = row.channel, func.lower(row.address)
     mine = select(row.id, row.claimed_by, *key).where(whose == to)
-    theirs = select(row.id, row.claimed_by, row.by_mail, *key).where(whose == other)
+    theirs = select(row.id, row.claimed_by, row.by_mail, row.said_on, *key).where(whose == other)
     there = {(channel, address): (each, claimed) for each, claimed, channel, address in await session.execute(mine)}
-    for each, claimed, by_mail, channel, address in (await session.execute(theirs)).all():
+    for each, claimed, by_mail, said_on, channel, address in (await session.execute(theirs)).all():
         if (same := there.get((channel, address))) is None:
             await session.execute(update(row).where(row.id == each).values({whose: to}))
         elif same[1] is not None and claimed is None:
-            await session.execute(update(row).where(row.id == same[0]).values(claimed_by=None, by_mail=by_mail))
+            known = {"claimed_by": None, "by_mail": by_mail, "said_on": said_on}
+            await session.execute(update(row).where(row.id == same[0]).values(**known))
 
 
 async def _move(session: AsyncSession, table: Any, key: Any, to: UUID, other: UUID) -> None:  # noqa: ANN401 - rows with a person

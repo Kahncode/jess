@@ -19,6 +19,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.brain.recorded import day_of
 from jess.commands.calendars.saving import your_addresses
 from jess.commands.layer import Actor, Command, Done, execute
 from jess.commands.people.alike import Known
@@ -201,7 +202,7 @@ class AddWritten(Command[int]):
                 continue
             near, older = book.near(each)
             if near and older:
-                await self._doubt(session, book, near, each.address)
+                await self._doubt(session, book, near, each)
                 near = set()
             claimed = f"{_NEARLY} {min(near)}"[:300] if near else None
             if any(_is_doubt(row) for row in book.rows.get(each.address, [])):
@@ -217,23 +218,25 @@ class AddWritten(Command[int]):
             row = _Row(
                 id=uuid7(), person_id=person_id, address=each.address, claimed_by=claimed, by_mail=claimed is None
             )
-            ids = {"user_id": await require_user(session), "channel": "email"}
-            await session.execute(insert(ContactAddress).values(**row.model_dump(), **ids))
+            # The day of the email that makes the claim
+            said_on = await day_of(session, each.at) if claimed else None
+            more = {"user_id": await require_user(session), "channel": "email", "said_on": said_on}
+            await session.execute(insert(ContactAddress).values(**row.model_dump(), **more))
             book.add(row)
             book.wrote(each)
         await note_kept(session, [each.address for each in self.people])
         return Done(f"Added {added} {'person' if added == 1 else 'people'} you wrote to", added)
 
-    async def _doubt(self, session: AsyncSession, book: _Book, near: set[str], older: str) -> None:
+    async def _doubt(self, session: AsyncSession, book: _Book, near: set[str], older: Written) -> None:
         """Known only since you wrote to them, and later than to the one they look like."""
-        claimed_by = f"{_NEARLY} {older}"[:300]
+        claimed_by = f"{_NEARLY} {older.address}"[:300]
         ids = [each for address in near for each in book.doubt(address, claimed_by)]
-        values = {"claimed_by": claimed_by, "by_mail": False}
+        values = {"claimed_by": claimed_by, "by_mail": False, "said_on": await day_of(session, older.at)}
         await session.execute(update(ContactAddress).where(ContactAddress.id.in_(ids)).values(**values))
 
     async def _make_known(self, session: AsyncSession, book: _Book, address: str) -> None:
         """What it looked like isn't known any more, and you wrote to it again."""
-        values = {"claimed_by": None, "by_mail": True}
+        values = {"claimed_by": None, "by_mail": True, "said_on": None}
         for row in book.rows.pop(address):
             if _is_doubt(row):
                 await session.execute(update(ContactAddress).where(ContactAddress.id == row.id).values(**values))

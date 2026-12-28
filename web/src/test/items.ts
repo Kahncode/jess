@@ -12,6 +12,7 @@ interface Stored extends Item {
   body_revision_id: string | null;
   left_alone: boolean;
   place?: Schemas["PlaceView"] | null;
+  people?: Schemas["NamedPerson"][];
 }
 
 export function item(id: string, more: Partial<Stored> = {}): Stored {
@@ -68,6 +69,8 @@ export class FakeItems {
   private before: () => void = () => undefined;
   readonly sent: { method: string; path: string; body: unknown }[] = [];
   private made = 0;
+  /** What the people of an item are called, by their ids. */
+  readonly names: Record<string, string> = {};
 
   constructor(items: Stored[] = []) {
     for (const one of items) this.items.set(one.id, one);
@@ -81,6 +84,7 @@ export class FakeItems {
     const parent = stored.parent_id ? this.items.get(stored.parent_id) : undefined;
     return {
       place: null,
+      people: [],
       ...stored,
       parent: parent ? { id: parent.id, title: parent.title } : null,
       children: this.under(stored.id),
@@ -143,6 +147,11 @@ export class FakeItems {
           { status: 409 },
         );
       this.saveBody(id, answer.body.body as string);
+    }
+    if (method === "PUT" && action === "people") {
+      const { person_ids: ids, reach_people } = answer.body as unknown as Schemas["People"];
+      stored.people = ids.map((each) => ({ id: each, name: this.names[each] ?? each }));
+      stored.reach_people = reach_people ?? stored.reach_people;
     }
     if (method === "PUT" && action === "place") {
       const { source, name = null, typed, address = "12 Example Street" } = answer.body as Named;

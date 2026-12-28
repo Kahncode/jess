@@ -1,6 +1,6 @@
 // The More menu of a page (plan-item-1-more.js) and what it opens under the page's buttons: waiting on someone,
-// repeating and reminding, the place, when it can happen, the labels, moving, moving one time, and the question before finishing a project with open
-// tasks.
+// repeating and reminding, the place, when it can happen, who it is with, the labels, moving, moving one time, and the question before finishing a project
+// with open tasks.
 
 import { useState } from "react";
 
@@ -15,7 +15,16 @@ import { canSplit, type Split } from "./split";
 import { type ItemWrites, useItemWrites } from "../writes";
 
 export type Panel =
-  "wait" | "repeat" | "remind" | "labels" | "move" | "move-one" | "place" | "can-happen" | null;
+  | "wait"
+  | "repeat"
+  | "remind"
+  | "labels"
+  | "move"
+  | "move-one"
+  | "place"
+  | "can-happen"
+  | "people"
+  | null;
 
 const FAILED = "That didn't go through. Try again.";
 
@@ -124,7 +133,7 @@ function lifeEntries(
 export const hasHours = ({ preset }: Pick<Detail, "preset">) =>
   preset === "task" || preset === "project";
 
-/** Repeating, on a task or a project; reminding and where it happens, on a task. */
+/** Repeating, on a task or a project; reminding, where it happens and who it is with, on a task. */
 function timeEntries(item: Detail, more: More): (Choice | false)[] {
   const open = OPEN.includes(item.status);
   return [
@@ -147,6 +156,11 @@ function timeEntries(item: Detail, more: More): (Choice | false)[] {
       hasHours(item) &&
       choice("can-happen", "When it can happen", "sliders", () => {
         more.setPanel("can-happen");
+      }),
+    open &&
+      item.preset === "task" &&
+      choice("people", "Who it is with", "user", () => {
+        more.setPanel("people");
       }),
   ];
 }

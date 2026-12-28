@@ -1,20 +1,43 @@
 // A person you know, as the API gives them (features §16c, D146): who they are, when you were in touch, and the words
-// of that. Their page in the Brain, when they have one, says the rest.
+// of that. Their page in the Brain, when they have one, says the rest. And everyone, with where and when each can be
+// reached (docs/as-built/people.md).
 
-import { infiniteQueryOptions, useQueryClient } from "@tanstack/react-query";
+import { infiniteQueryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { api, dataOf, type Schemas } from "@/api/client";
-import type { Formatter } from "@/lib/format";
+import { deviceTimeZone, type Formatter } from "@/lib/format";
 import { spokenWhen } from "@/routes/inbox/time-words";
 import { liveQuery } from "@/shell/live";
+import { settingsQuery } from "@/shell/queries";
 import { useWrite } from "@/shell/undo-context";
 
 export type Person = Schemas["PersonView"];
+export type Address = Schemas["AddressView"];
 export type Contact = Schemas["ContactView"];
 export type Fact = Schemas["FactView"];
 
 const PAGE = 50;
+
+/** Everyone, by name. Two people may have the same one. */
+export const peopleQuery = liveQuery({
+  queryKey: ["people"],
+  queryFn: async () => dataOf(await api.GET("/api/people")),
+  tables: [
+    "people",
+    "organisations",
+    "contact_addresses",
+    "opening_hours",
+    "time_ranges",
+    "brain_pages",
+  ],
+});
+
+/** Your time zone, once your settings are read. */
+export function useYourZone(): string | undefined {
+  const { data: settings } = useQuery(settingsQuery);
+  return settings && (settings.home_time_zone ?? settings.time_zone ?? deviceTimeZone());
+}
 
 export const personQuery = (id: string) =>
   liveQuery({

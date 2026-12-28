@@ -8,6 +8,7 @@ import { api, ApiError, type Schemas } from "@/api/client";
 import { type Call, useWrite, type Written } from "@/shell/undo-context";
 import type { Choice } from "./places";
 import type { ItemHours } from "./when/data";
+import { listed } from "./when/words";
 
 export type NewItem = Schemas["NewItem"];
 export type Changes = Schemas["ItemChanges"];
@@ -61,6 +62,23 @@ function contentWrites(send: Send) {
       send(
         (init) => api.PUT("/api/items/{item_id}/hours", { ...path(id), body, ...init }),
         () => "Saved. It counts from your next replan",
+      ),
+    /** Who it is with, by their names in the same order, and whether it waits for a time to reach them. */
+    people: (id: string, body: Schemas["People"], names: readonly string[]) =>
+      send(
+        (init) => api.PUT("/api/items/{item_id}/people", { ...path(id), body, ...init }),
+        () => `With ${listed(names) || "nobody"}. It counts from your next replan`,
+      ),
+    /** Planned whenever you can, whether or not they can be reached. */
+    planAnyway: (id: string) =>
+      send(
+        (init) =>
+          api.PATCH("/api/items/{item_id}", {
+            ...path(id),
+            body: { reach_people: false },
+            ...init,
+          }),
+        () => "I plan it whether or not they can be reached. It counts from your next replan",
       ),
     space: (id: string, spaceId: string) =>
       send((init) =>

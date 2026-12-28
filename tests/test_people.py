@@ -2,16 +2,19 @@
 
 import asyncio
 import shutil
+from datetime import date
 from pathlib import Path
 from typing import Any
 from uuid import UUID
 
 import pytest
 from httpx2 import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands import Actor, execute
 from jess.commands.brain.recorded import settle
 from jess.commands.layer import Command, OnlyYoursError
+from jess.commands.people import addresses, hours
 from jess.commands.people.addresses import AddAddress, ClaimAddress, ConfirmAddress, NewAddress, Whose
 from jess.commands.people.hours import ClaimNotFoundError, ClaimPersonHours, ConfirmPersonHours, SetPersonHours
 from jess.commands.people.views import Channel, read_person
@@ -227,6 +230,36 @@ async def test_what_someone_claims_is_never_known_until_you_confirm_it(
         # Claimed again, it stays known
         again = await execute(session, claim, actor=Actor.JESS)
         assert again.value.claimed_by is None
+
+
+async def test_an_address_and_hours_have_the_day_they_were_last_said(
+    api: AsyncClient, database: Database, user_id: UUID, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def on(day: int) -> str:
+        async def today(_: AsyncSession) -> date:
+            return date(2026, 11, day)
+
+        for module in (addresses, hours):
+            monkeypatch.setattr(module, "today", today)
+        return f"2026-11-{day:02}"
+
+    person = (await write(api, "POST", "/people", name="Marta"))["value"]["id"]
+    claimed = on(3)
+    new = NewAddress(channel=Channel.EMAIL, address=MARTA)
+    claim = ClaimAddress(person_id=UUID(person), new=new, claimed_by="an email from Marta")
+    async with database.transaction(user_id=user_id) as session:
+        address = (await execute(session, claim, actor=Actor.JESS)).value
+    first = (await write(api, "PUT", f"/people/{person}/hours", **HOURS))["value"]
+    assert (first["addresses"][0]["said_on"], first["hours_said_on"]) == (claimed, claimed)
+
+    confirmed = on(9)
+    await write(api, "POST", f"/addresses/{address.id}/confirm")
+    changed = await write(api, "PUT", f"/people/{person}/hours", **HOURS | {"time_zone": "Europe/Lisbon"})
+    now = changed["value"]
+    assert (now["addresses"][0]["said_on"], now["hours_said_on"]) == (confirmed, confirmed)
+
+    await write(api, "POST", f"/activity/{changed['change_set_id']}/undo")
+    assert ok(await api.get(f"/api/people/{person}"))["hours_said_on"] == claimed
 
 
 async def test_two_people_of_the_same_name_stay_apart(
