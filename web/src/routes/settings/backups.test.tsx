@@ -76,30 +76,34 @@ it("names the step that fixes a failed test, then saves the bucket and asks for 
   const { queryClient } = renderAt("/settings/backups");
   fireEvent.click(await screen.findByRole("button", { name: "Set up" }));
 
-  const type = (field: HTMLElement, value: string) =>
-    fireEvent.change(field, { target: { value } });
-  type(await screen.findByRole("textbox", { name: "Address" }), "https://storage.example.com/");
+  const type = (field: HTMLElement, value: string) => fireEvent.input(field, { target: { value } });
+  // As Cloudflare R2 gives it, with the bucket's name
+  const address = "https://storage.example.com/home-copy";
+  type(await screen.findByRole("textbox", { name: "Address" }), address);
+  expect(screen.getByRole("textbox", { name: "Bucket" })).toHaveValue("home-copy");
   type(screen.getByRole("textbox", { name: "Key ID" }), "K004");
   type(screen.getByRole("textbox", { name: "Warn me at" }), "20 GB");
   const key = screen.getByLabelText<HTMLInputElement>("Key secret");
   type(key, KEY);
   // Another provider's words, the same fields: nothing typed is lost
   fireEvent.click(screen.getByRole("button", { name: "Backblaze B2" }));
-  fireEvent.click(screen.getByRole("button", { name: "Test the bucket" }));
+  fireEvent.click(screen.getByRole("button", { name: "Test and save the bucket" }));
 
   expect(await screen.findByText(/as in step 2, then test again/)).toBeVisible();
+  expect(screen.getByText("Nothing was saved.")).toBeVisible();
   expect(screen.queryByText("Then save your new kit")).not.toBeInTheDocument();
   await waitFor(() => {
-    expect(screen.getByRole("button", { name: "Test the bucket" })).not.toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Test and save the bucket" })).not.toHaveAttribute(
       "aria-disabled",
     );
   });
-  fireEvent.click(screen.getByRole("button", { name: "Test the bucket" }));
+  fireEvent.click(screen.getByRole("button", { name: "Test and save the bucket" }));
 
   const newKit = await section("Then save your new kit");
   expect(await within(newKit).findByRole("textbox", { name: /^Check code/ })).toBeInTheDocument();
+  expect(screen.getByText(/The bucket is saved.* recovery kit is still to be saved/)).toBeVisible();
   expect(await screen.findByRole("button", { name: "Set up the heartbeat" })).toBeInTheDocument();
-  const value = { address: "storage.example.com", name: "jess-backups", key_id: "K004", key: KEY };
+  const value = { address: "storage.example.com", name: "home-copy", key_id: "K004", key: KEY };
   await waitFor(() => {
     expect(jess.writes).toEqual([
       ["POST /api/secure-fields/once", value],
@@ -111,6 +115,55 @@ it("names the step that fixes a failed test, then saves the bucket and asks for 
   const cached = queryClient.getQueryCache().getAll();
   expect(JSON.stringify(cached.map((query) => query.state.data))).not.toContain(KEY);
   expect(document.documentElement.outerHTML).not.toContain(KEY);
+});
+
+it("asks which bucket when the address names another than the one typed", async () => {
+  const jess = fakeOnboarding({ settings: { shortcuts: {}, backup_limit_gb: 5 } });
+  renderAt("/settings/backups?open=bucket");
+  const type = (label: string, value: string) =>
+    fireEvent.input(screen.getByLabelText(label), { target: { value } });
+  await screen.findByLabelText("Address");
+  type("Bucket", "typed-one");
+  type("Address", "https://storage.example.com/other-one");
+  type("Key ID", "K004");
+  type("Key secret", KEY);
+  expect(screen.getByLabelText("Bucket")).toHaveValue("typed-one");
+  fireEvent.click(screen.getByRole("button", { name: "Test and save the bucket" }));
+
+  expect(await screen.findByRole("button", { name: "Use other-one" })).toBeInTheDocument();
+  expect(jess.writes).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Use typed-one" }));
+
+  expect(await screen.findByText(/The bucket is saved/)).toBeVisible();
+  const value = { address: "storage.example.com", name: "typed-one", key_id: "K004", key: KEY };
+  expect(jess.writes).toEqual([["POST /api/secure-fields/once", value]]);
+});
+
+it.each([
+  ["/api/secure-fields/once", /I can't tell whether the bucket was saved/],
+  ["/api/backups/bucket/fields", /so nothing was saved/],
+  ["/api/settings", /The bucket is saved.*I couldn't save the size to warn you at/],
+])("says what was saved when %s fails", async (path, said) => {
+  fakeOnboarding({ settings: { shortcuts: {}, backup_limit_gb: 5 } });
+  const answer = globalThis.fetch;
+  vi.stubGlobal("fetch", (input: string | Request, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input.url;
+    const method = init?.method ?? (typeof input === "string" ? "GET" : input.method);
+    if (method !== "GET" && new URL(url, location.origin).pathname === path)
+      return Promise.resolve(Response.json({ error: "secrets_unavailable" }, { status: 503 }));
+    return answer(input, init);
+  });
+  renderAt("/settings/backups?open=bucket");
+  const typed = { Address: "storage.example.com", "Key ID": "K004", "Warn me at": "9 GB" };
+  await screen.findByLabelText("Address");
+  for (const [label, value] of Object.entries({ ...typed, "Key secret": KEY }))
+    fireEvent.input(screen.getByLabelText(label), { target: { value } });
+  fireEvent.click(screen.getByRole("button", { name: "Test and save the bucket" }));
+
+  const found = await section("The test");
+  await waitFor(() => {
+    expect(found).toHaveTextContent(said);
+  });
 });
 
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();

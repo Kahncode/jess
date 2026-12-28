@@ -133,7 +133,7 @@ Other rules:
 
 **Backup setup (during onboarding or later, Settings → Backups):**
 1. Follow the guide for R2, B2 or another provider (§5.6): create the bucket and an access key limited to it, add the lock rule on the backup prefix, and add no rule that deletes files.
-2. Enter the bucket's S3 address, name and key in a secure vault field and set the size threshold. Jess writes a test object and reads it back; a failed test names the step that fixes it.
+2. Enter the bucket's S3 address, name and key in a secure vault field and set the size threshold. Jess writes a test object and reads it back; a failed test names the step that fixes it and says that nothing was saved. The address is taken as the provider gives it: `https://` and a final `/` are left out, and a single name after it fills in the bucket's, or Jess asks which one when another was typed. Anything else after it is refused, and so is `http://`. A passed test saves the bucket, and the page says so.
 3. Optionally add the outside heartbeat checks (§1.15).
 4. Save the regenerated recovery kit, which now includes the bucket access.
 
