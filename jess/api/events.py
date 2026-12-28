@@ -6,20 +6,26 @@ longer in the log, or was never one: the app refetches everything), then sends `
 set wrote, in the log's order, and `notice` with a notification to show in the app, to the device it is for alone. Each message's id is the cursor the browser sends back when it reconnects, so a cut
 connection loses nothing. Woken by the database (`LISTEN jess_events`), and every `HEARTBEAT_SECONDS` anyway. It needs
 a session, like every route under /api, carries only its user's events, and ends when that session does.
+
+With a device's last stream gone, the app isn't in front there any more: a browser that closes the page may not say it.
 """
 
 import json
+from collections import Counter
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from typing import Annotated, Any, LiteralString
+from typing import Annotated, Any, ClassVar, LiteralString
 from uuid import UUID
 
+import anyio
 import psycopg
 from fastapi import APIRouter, Header, Request
 from fastapi.responses import StreamingResponse
+from starlette.types import Receive, Scope, Send
 
 from jess.api.guard import USER_STATE
 from jess.api.sessions import SESSION_COOKIE, current_session, signed_in_user
+from jess.commands.push.devices import say_in_front
 from jess.db.database import Database, libpq_url
 from jess.db.events import NOTICES, Cursor, is_kept, notices_for, read_after, tail
 
@@ -95,6 +101,36 @@ async def stream_events(  # noqa: PLR0913 - what a stream needs
         await wait(heartbeat)
 
 
+class LiveStream(StreamingResponse):
+    """A stream that counts while it is open, for its device."""
+
+    # One process serves the API, so it knows every stream
+    _open: ClassVar[Counter[UUID]] = Counter()
+
+    def __init__(self, body: AsyncIterator[str], database: Database, user_id: UUID, token: str | None) -> None:
+        headers = {"Cache-Control": "no-store", "X-Accel-Buffering": "no"}
+        super().__init__(body, media_type="text/event-stream", headers=headers)
+        self._database, self._user_id, self._token = database, user_id, token
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        async with self._database.transaction(user_id=self._user_id) as session:
+            device = await current_session(session, self._token)
+        if device is None:
+            await super().__call__(scope, receive, send)
+            return
+        self._open[device] += 1
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self._open[device] -= 1
+            if not self._open[device]:
+                del self._open[device]
+                # What ends the stream may have cancelled this too
+                with anyio.CancelScope(shield=True):
+                    async with self._database.transaction(user_id=self._user_id) as session:
+                        await say_in_front(session, device, in_front=False)
+
+
 @router.get("", response_class=StreamingResponse, responses={200: {"content": {"text/event-stream": {}}}})
 async def get_events(
     request: Request, last_event_id: Annotated[str | None, Header(max_length=100)] = None
@@ -116,5 +152,4 @@ async def get_events(
             async for chunk in stream_events(database, wait, user_id=user_id, token=token, last_event_id=last_event_id):
                 yield chunk
 
-    headers = {"Cache-Control": "no-store", "X-Accel-Buffering": "no"}
-    return StreamingResponse(body(), media_type="text/event-stream", headers=headers)
+    return LiveStream(body(), database, user_id, token)

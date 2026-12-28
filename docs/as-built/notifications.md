@@ -47,7 +47,7 @@ All that passes together is one notification, with what is due within 5 minutes.
 
 ## In the app instead
 
-- The app says every 30 seconds that it is open and focused (`PUT /api/push/in-front`), which holds for 75 seconds, and says when it no longer is.
+- The app says every 30 seconds that it is open and focused (`PUT /api/push/in-front`), which holds for 75 seconds, and says when it no longer is. A closing browser may not say it, so the end of the device's last live stream says it too.
 - While a device is in front, a notification goes to its [live stream](backend.md#live-updates) as `notice` (`app_notices`), and no device is pushed.
 
 ## Who does what
