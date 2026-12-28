@@ -75,6 +75,8 @@ FILLING = [
     "items.note_area",
     "items.set_hours",
     "items.split",
+    "library.keep",
+    "library.keep_draft",
     "mail.close_meeting",
     "mail.correct",
     "mail.record_move",
@@ -101,6 +103,11 @@ FILLING = [
     "writing.add_part",
 ]
 
+# What a run read of the library, which its tools note
+_READ: LiteralString = (
+    "INSERT INTO library_reads (run_id, path, user_id, version)"
+    " SELECT id, 'library/shared/dates.py', user_id, repeat('a', 40) FROM runs LIMIT 1"
+)
 PLANNING_ROWS: list[LiteralString] = [
     "INSERT INTO measures (id, user_id, item_id, name, method) VALUES (uuidv7(), jess_user_id(), :item, 'km', 'asked')",
     (
@@ -136,6 +143,7 @@ async def fill(session: AsyncSession) -> None:
     await fill_imports(session)
     await fill_planning_tables(session, item.id)
     await fill_run_tables(session, item.id)
+    await session.execute(text(_READ))
     await fill_writing(session)
     await fill_push(session)
     await start_replan(session)

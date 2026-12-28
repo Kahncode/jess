@@ -2,27 +2,19 @@
 What a run's program may reach (tech §1.4): nothing, or the services named for it, each one you allowed.
 
 The open web is never asked for here: every run with these tools has some of Jess's, and `secrets` refuses it to those too.
-A run that isn't given `web_download` reaches nothing, whatever it names.
+A run that isn't given `web_download` reaches nothing, whatever it names. `jess.commands.workspaces.way_out` opens it.
 """
 
-import asyncio
-import contextlib
-from collections.abc import AsyncIterator, Sequence
-from contextlib import asynccontextmanager
-from dataclasses import dataclass, field
+from collections.abc import Sequence
 from uuid import UUID
 
 from jess.commands.layer import CommandError
-from jess.commands.runs.leases import RENEW_EVERY, HeldRun
 from jess.commands.workspaces.hosts import code_keys, not_allowed
 from jess.db.user import require_user
 from jess.tools.registry import Call
-from shared.core.logging import get_logger
 from shared.egress_contract import Reach, RunKey, StartEgress
 
 REACHES = "web_download"
-# Where a program finds what stands for its key
-KEY_VARIABLE = "JESS_KEY"
 
 
 class NoWayOutError(CommandError):
@@ -48,18 +40,6 @@ class NoSuchKeyError(CommandError):
         super().__init__("Code has no such key: code_hosts lists them")
 
 
-@dataclass(frozen=True)
-class WayOut:
-    """`token` None: no network at all."""
-
-    token: str | None = field(default=None, repr=False)
-    environment: dict[str, str] = field(default_factory=dict, repr=False)
-
-    @property
-    def is_open(self) -> bool:
-        return self.token is not None
-
-
 async def asked_for(call: Call, hosts: Sequence[str], key_id: UUID | None) -> StartEgress | None:
     """None: nothing. Refused unless you allowed each of the hosts; `secrets` checks them against the key's own too."""
     if not hosts and key_id is None:
@@ -82,32 +62,3 @@ async def asked_for(call: Call, hosts: Sequence[str], key_id: UUID | None) -> St
         hosts=sorted(set(hosts)),
         keys=keys,
     )
-
-
-@asynccontextmanager
-async def way_out(held: HeldRun, asked: StartEgress | None) -> AsyncIterator[WayOut]:
-    """For one program at a time: `secrets` keeps one for each run. It lasts as long as the run's lease."""
-    if asked is None:
-        yield WayOut()
-        return
-    async with held.going_out:
-        given = await held.client.start_egress(asked.model_copy(update={"lease": held.lease()}))
-        keeping = asyncio.create_task(_keep(held))
-        try:
-            # One key at most, for the one service it is for (D174)
-            environment: dict[str, str] = dict(zip((KEY_VARIABLE,), given.placeholders.values(), strict=False))
-            yield WayOut(given.token, environment)
-        finally:
-            keeping.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await keeping
-
-
-async def _keep(held: HeldRun) -> None:
-    while True:
-        await asyncio.sleep(RENEW_EVERY.total_seconds())
-        try:
-            await held.client.renew_egress(held.lease())
-        except CommandError as error:
-            # It outlasts a few failed tries. A run that was stopped is refused, and its way out ends
-            get_logger().warning("A run's way out could not be renewed", run=str(held.id), error=repr(error))

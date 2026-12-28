@@ -873,6 +873,14 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Rejected:* keeping the minute and writing less: any committed write closes a file, one to an `UNLOGGED` table too (measured on Postgres 18), so every tick, heartbeat and poll would have to stop. Skipping a copy when only bookkeeping changed: a list of tables that don't count, and one wrong entry leaves changes out of the backups without a word.
 *Became:* [tech §2.8].
 
+## Packages of scripts (28/12/26)
+
+**D187. A script's packages are taken ready-made, never built.** (28/12/26) Only wheels are looked up and installed. One the index has as source alone is refused, and Jess says so.
+*Why:* building a package runs its code while it is installed, and that code could write the lock and the answers Jess checks the package by. Nearly every package in use has a wheel.
+*Narrows:* D163, "any published package".
+*Rejected:* building in the installing run, which reaches nothing of yours but would no longer be believed; a second run for building, for a few packages that would also need a compiler in the image.
+*Became:* [tech §4.6].
+
 ---
 
 ## Visual direction (06–13/12/26)

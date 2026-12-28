@@ -1,5 +1,5 @@
 """
-Every night, the workspaces of closed tasks go, and those no run used for 14 days (tech §1.7).
+Every night, the workspaces of closed tasks go, and those no run used for 14 days (tech §1.7). So do such packages.
 
 What is worth keeping was kept with the task (`files_keep`). The worker turns the routine on by itself
 (`jess.worker.first_backup`).
@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.runs.registry import Need, Outcome, Routine, RunResult, register_routine
 from jess.commands.workspaces.folder import Folder, left_behind
 from jess.commands.workspaces.kept import CLOSED
+from jess.commands.workspaces.packages import drop_unused
 from jess.db.models import Item
 from jess.db.workspace_models import Workspace
 from jess.settings import get_settings
@@ -43,6 +44,7 @@ async def tidy(session: AsyncSession, now: datetime) -> int:
         folders = {*gone, *left_behind(known)}
         for each in folders:
             Folder(each).delete()
+        drop_unused()
         return len(folders)
 
     return await asyncio.to_thread(remove)

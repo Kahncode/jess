@@ -82,6 +82,9 @@ BOOKKEEPING_TABLES = frozenset(
         # that its person became another is recorded (migration 0089)
         "sources",
         "kept_files",
+        # The checks of the script library, and what runs read of it
+        "library_checks",
+        "library_reads",
         "source_segments",
         "source_reviews",
         # What was in a dump that is gone since (`jess.db.import_models`). Of a piece, only what was decided and what it

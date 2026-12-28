@@ -28,7 +28,7 @@ jess/
 ├── deploy/                the production Compose file, PostgreSQL's first-start files and the settings of the sandbox's proxy, what goes in /srv/jess/config
 ├── .claude/settings.json  shared Claude Code permissions
 ├── .github/               CI (`ci-ok` is the one required check), the Nightly workflow (the end-to-end journeys), the Model benchmark workflow (by hand), the tare workflow (the code's daily measures, on GitHub Pages), the Release workflow, secret scan rules, Dependabot
-├── jess/                  the app: API, worker, jobs, imports, the agents' tools, database, migrations, config, Dockerfile
+├── jess/                  the app: API, worker, jobs, imports, the agents' tools, the script library's checks and seed (`library/`), database, migrations, config, Dockerfile
 ├── jess_brain/            the `brain` container: what runs GBrain, the brain's search, with its own image; the standard library alone, never imports `jess`
 ├── jess_backups/          the `backups` container: the database's nightly full backup with wal-g, in the image; never imports `jess`
 ├── jess_sandbox/          the `sandbox` container: runs programs for Jess, each apart from the others with bubblewrap, with its own image; the standard library and `shared/sandbox_frames.py` alone, never imports `jess`
@@ -61,7 +61,7 @@ jess/
     └── research/          evidence: competitors and user setups
 ```
 
-Whoever adds a top-level folder adds it here in the same change. Before writing backend code, read [docs/guides/backend.md](docs/guides/backend.md): layout, settings, sessions and transactions, migrations, jobs and tests; before using a secret or reaching a user's account, [docs/guides/secrets-and-providers.md](docs/guides/secrets-and-providers.md); before writing an agent's run or a tool, [docs/guides/agent-runs.md](docs/guides/agent-runs.md). Before writing front-end code, read [docs/guides/frontend.md](docs/guides/frontend.md): structure, addresses, styles and layers, tokens, modes, the service worker and tests. Before changing the Release workflow or the image's signature, read [docs/guides/releasing.md](docs/guides/releasing.md); before changing the installer, [docs/guides/installing.md](docs/guides/installing.md).
+Whoever adds a top-level folder adds it here in the same change. Before writing backend code, read [docs/guides/backend.md](docs/guides/backend.md): layout, settings, sessions and transactions, migrations, jobs and tests; before using a secret or reaching a user's account, [docs/guides/secrets-and-providers.md](docs/guides/secrets-and-providers.md); before writing an agent's run or a tool, [docs/guides/agent-runs.md](docs/guides/agent-runs.md); before changing the script library or what a new instance starts with, [docs/guides/scripts.md](docs/guides/scripts.md). Before writing front-end code, read [docs/guides/frontend.md](docs/guides/frontend.md): structure, addresses, styles and layers, tokens, modes, the service worker and tests. Before changing the Release workflow or the image's signature, read [docs/guides/releasing.md](docs/guides/releasing.md); before changing the installer, [docs/guides/installing.md](docs/guides/installing.md).
 
 ---
 
@@ -137,6 +137,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 - `uv run lint-imports`: `shared`, `jess_backups`, `jess_brain`, `jess_sandbox`, `jess_secrets` and `host` never import `jess`; only `jess/providers/registry.py` imports a provider's adapter; only `jess/ai/client.py`, `jess/ai/speech.py`, the captures' transcription (`jess/commands/captures/transcribing.py`) and the chat's turn (`jess/chat/turn.py`) import `jess/ai/typed.py`; only the notifications' own code and a routine's end (`jess/commands/runs/alerts.py`) import what notifies; `jess/solver` and `jess/parsing` import nothing else of Jess.
 - `uv run pyright`: type check.
 - `uv run pytest`: the app's and the host tools' tests. They start a throwaway PostgreSQL from the installed binaries (`pg_ctl`); with Docker instead, set `JESS_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres` to use the Compose one, and add `-n 0`. Those of the sandbox's proxy need its program, or are skipped ([docs/as-built/egress.md](docs/as-built/egress.md#tests)). They run in six processes, each with its own server; `-n 0` runs them in one, for a debugger or a server of your own.
+- `uv lock --project jess/library/seed`: lock the script library a new instance starts with again, after changing its `pyproject.toml`; the sandbox's image takes its tools from it.
 - `uv run actionlint`: the workflows.
 - `uv run scripts/file_lengths.py`: no code file over 300 lines; a generated file is left out by adding it to the script's `GENERATED`.
 - `pnpm --dir web lint` (`pnpm --dir web format` fixes the formatting), `pnpm --dir web typecheck` and `pnpm --dir web test`: the web app's ESLint and Prettier, TypeScript and Vitest.

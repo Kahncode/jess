@@ -1,6 +1,6 @@
 # The weekly review
 
-Once a week, Jess has everything ready, you answer what only you can, and the next week is planned ([features §10](../spec/features/05-rituals-and-daily-work.md), [tech §3.13](../spec/technical/03-time.md), D125; `jess/commands/reviews/`, `jess/api/reviews.py`, `jess/tools/reviews.py`; migration 0095). It is a [ritual Jess ships](rituals.md#those-jess-ships), which you answer: its time, its parts and your own parts among them are changed on its page in Automations.
+Once a week, Jess has everything ready, you answer what only you can, and the next week is planned ([features §10](../spec/features/05-rituals-and-daily-work.md), [tech §3.13](../spec/technical/03-time.md), D125; `jess/commands/reviews/`, `jess/api/reviews.py`, `jess/tools/reviews.py`; migration 0096). It is a [ritual Jess ships](rituals.md#those-jess-ships), which you answer: its time, its parts and your own parts among them are changed on its page in Automations.
 
 ## Which week, and when
 
