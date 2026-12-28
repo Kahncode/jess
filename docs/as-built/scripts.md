@@ -21,7 +21,7 @@ The code Jess writes for you, kept in one Python project where nothing is used b
 You may edit the files on the server. At the next use of the library, the change is committed and recorded as yours (`script: outside edit`), then checked as it is, never reformatted. The nightly backup commits it too, without checking it.
 
 - **It passes:** it is in use from then on.
-- **It doesn't:** your file stays as you left it, the last good version goes on running, and `scripts_find` and `scripts_read` say why. Mended, it is checked again.
+- **It doesn't:** your file stays as you left it, the last good version goes on running, and `scripts_find` and `scripts_read` say why. Mended, it is checked again, and so it is once anything else in the version in use changes, such as the module it lacked.
 - **Several at once** are checked together, then, should they fail, each module by itself with its tests. One that fails doesn't hold up the others.
 
 ## The checks
@@ -54,10 +54,10 @@ A library that needs nothing but Pydantic installs nothing: the image has it.
 | `scripts_write` | writes or removes up to 20 files as one change, checked, or changes nothing | a try, a sub-run |
 | `scripts_run` | runs a script on what it is given | a try |
 
-- **Read before write:** a file the run hasn't read as it is now is refused (`read_first`). `library_reads` has what each run read.
+- **Read before write:** a file the run hasn't read as it is now is refused (`read_first`), in use or changed by hand, also when you save it while the checks run. `library_reads` has what each run read: the version in use, and the one in the folder. A script that needs a package is refused (`changed_by_hand`) while your own change to `pyproject.toml` or `uv.lock` isn't in use.
 - **Near ones:** a new script is answered with up to three that share the most words with it.
 - **The index:** the scripts by name with what each does are in the [stable part](chat.md) of a chat's context and of a background agent's, in about 4,000 characters. When there are more, those that ran the most are in it. A chat keeps its own until it is compacted.
-- **One space:** a script may be limited to one (`space_id`). It is then listed, and runs (`other_space` otherwise), only for a run about an item of that space, or a chat linked to one.
+- **One space:** a script may be limited to one (`space_id`), with no change to its text too. It is then listed, and runs (`other_space` otherwise), only for a run about an item of that space, or a chat linked to one.
 
 ## A run of a script
 
@@ -85,7 +85,8 @@ A script can't use Jess's tools, a host or a key. Offering to keep how something
 
 ## Tests
 
-- `tests/test_library.py`: the tools end to end. A script written on the shared helper by a recorded model, run, and undone with its turn, with the real checks; and with a stand-in for them, what fails, changes by hand, reading before writing, drafts from outside words, one space, a restore, and that no other tool writes the library.
+- `tests/test_library.py`: the tools end to end. A script written on the shared helper by a recorded model, run, and undone with its turn, with the real checks; and with a stand-in for them, what fails, drafts from outside words, one space, a restore, and that no other tool writes the library.
+- `tests/test_library_by_hand.py`: changes by hand, with the stand-in: used, kept out of use, checked again, and never written over unseen.
 - `tests/test_library_checks.py`: the real checks, on the seed and on a library that fails each of them.
 - `tests/test_library_packages.py`: an invented index. What is refused, and what the installing run holds and reaches, [with the real proxy](egress.md#tests) too.
 - `tests/test_library_drafts.py`: drafts used, merged, refused and undone.

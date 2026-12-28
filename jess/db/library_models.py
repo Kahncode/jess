@@ -69,13 +69,15 @@ class LibraryCheck(Base):
 
 class LibraryRead(Base):
     __tablename__ = "library_reads"
-    __table_args__ = (CheckConstraint(f"version {_BLOB}", name="version"),)
+    __table_args__ = (CheckConstraint(f"version {_BLOB} AND in_folder {_BLOB}", name="version"),)
 
     run_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("runs.id"), primary_key=True)
     path: Mapped[str] = mapped_column(Text, primary_key=True)
     user_id: Mapped[UUID] = user_id_column()
     # As the run last read it, or wrote it
     version: Mapped[str] = mapped_column(Text)
+    # And what the folder had then, which a change by hand makes another. None: you had deleted it there
+    in_folder: Mapped[str | None] = mapped_column(Text)
 
 
 class LibraryDraft(Base):
@@ -101,7 +103,7 @@ class LibraryDraft(Base):
     after: Mapped[str] = mapped_column(Text)
     # The run that wrote it had read someone else's words
     from_outside: Mapped[bool] = mapped_column(Boolean)
-    # The space a new script is for
+    # The one space its scripts are for once it is used. None: as they are
     space_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("spaces.id"))
     # The run that wrote it. Not a key: an undo may bring the draft back
     run_id: Mapped[UUID | None] = mapped_column(Uuid)

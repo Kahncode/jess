@@ -52,8 +52,9 @@ def run(given: Given) -> Answer:
     files.test_of(SCRIPT): """from library.scripts.twice import Given, run
 
 
-def test_gives_twice() -> None:
-    assert run(Given(number=3)).twice == 6
+class TestTwice:
+    def test_gives_twice(self) -> None:
+        assert run(Given(number=3)).twice == 6
 """,
 }
 TREE = files.seed() | {path: text.encode() for path, text in _FILES.items()}
@@ -95,7 +96,7 @@ async def test_what_a_new_instance_starts_with_passes_and_a_script_says_what_it_
         pytest.param(SCRIPT, "from pydantic", "import os\n\nfrom pydantic", "F401", id="lint"),
         pytest.param(SCRIPT, "number: int", "number:  int", "+    number: int", id="format"),
         pytest.param(
-            files.test_of(SCRIPT),
+            files.test_of(HELPER),
             "    assert",
             '    import pytest  # noqa: PLC0415\n\n    pytest.skip("later")\n    assert',
             "doesn't run",
@@ -141,3 +142,12 @@ async def test_what_jess_writes_is_formatted_first_and_kept_so(bench: Bench) -> 
     checked = await _changed(bench, SCRIPT, "number: int\n", "number:int\n\n\n\n\n", tidy=True)
     assert checked.problems == ()
     assert checked.tree == TREE
+
+
+async def test_a_library_of_many_modules_is_checked_whole(bench: Bench) -> None:
+    # More files than a program takes arguments
+    many = {files.SHARED + f"part_{number}": f"N = {number}\n" for number in range(130)}
+    modules = {f"{name}.py": f'"""One of many."""\n\n{code}'.encode() for name, code in many.items()}
+    test = b"def test_is_there() -> None:\n    assert True\n"
+    tree = TREE | modules | {files.test_of(path): test for path in modules}
+    assert (await check(bench, tree, set(tree), {})).problems == ()

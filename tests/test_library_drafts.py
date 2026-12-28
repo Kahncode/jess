@@ -6,7 +6,7 @@ from uuid import UUID
 
 import pytest
 from httpx2 import AsyncClient
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from jess.commands import Actor, execute, undo
 from jess.commands.layer import CommandError, OnlyYoursError
@@ -16,6 +16,7 @@ from jess.commands.library.recorded import Library, record_check, settle
 from jess.commands.library.using_drafts import DraftOutdatedError, use_draft
 from jess.commands.secrets.client import SecretsClient
 from jess.db.database import Database
+from jess.db.library_models import LibraryFile
 from jess.db.time_models import Run
 from jess.jobs import Work
 from jess.library.bench import Bench
@@ -25,6 +26,7 @@ from jess.settings import DataSettings, JessSettings, SecretsSettings
 from tests.agent_run import agent_run
 from tests.brain_desk import data_folder
 from tests.conftest import ScratchDatabase, write_headers
+from tests.items import space
 
 SCRIPT, TEST = "library/scripts/greet.py", "library/scripts/greet_test.py"
 FIRST = '"""Greets."""\n\nHELLO = "Hello"\n\n\nBETWEEN = 1\n\n\nBYE = "Bye"\n'
@@ -157,6 +159,16 @@ async def test_a_run_never_uses_one_and_it_says_whether_the_run_read_someone_els
         async with bench.record.transaction() as session:
             await execute(session, use, actor=Actor.JESS)
     assert await _in_use(bench) is None
+
+
+async def test_one_that_only_limits_a_script_to_a_space_does_so_once_used(bench: Bench) -> None:
+    await use_draft(bench, (await _keep(bench, FIRST)).id)
+    async with bench.record.transaction() as session:
+        home = await space(session, "Home")
+    await use_draft(bench, (await _keep(bench, FIRST, space_id=home)).id)
+    async with bench.record.transaction() as session:
+        query = select(LibraryFile.space_id).where(LibraryFile.path == SCRIPT)
+        assert (await session.execute(query)).scalar_one() == home
 
 
 async def test_a_change_to_a_skill_waits_and_is_not_used(bench: Bench) -> None:

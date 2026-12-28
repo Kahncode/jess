@@ -22,6 +22,8 @@ from jess.commands.library.recorded import (
     Library,
     LibraryCommand,
     has_passed,
+    limit,
+    not_limited,
     note_problem,
     record_check,
     settle,
@@ -32,7 +34,7 @@ from jess.jobs import Work
 from jess.library.bench import Bench
 from jess.library.checks import Checked, Described, check
 from jess.library.described import misshapen
-from jess.library.tree import LOCK, PROJECT, Tree, digest_of, is_test, test_of
+from jess.library.tree import LOCK, PROJECT, Tree, digest_of, test_of, units
 
 # How often a change is made again on what someone else changed while it was checked
 TRIES = 3
@@ -60,6 +62,35 @@ class LibraryBusyError(CommandError):
         super().__init__("The library changed while this was checked: try again")
 
 
+class ReadFirstError(CommandError):
+    """It would write over what the run hasn't seen."""
+
+    code = "read_first"
+
+    def __init__(self, paths: Sequence[str]) -> None:
+        super().__init__("Read these with scripts_read first, as they are now, then write them again")
+        self.paths = list(paths)
+
+    def details(self) -> dict[str, list[str]]:
+        return {"paths": self.paths}
+
+
+class ChangedByHandError(CommandError):
+    """It would write over the user's own change to the project's settings, which isn't in use."""
+
+    code = "changed_by_hand"
+
+    def __init__(self, paths: Sequence[str]) -> None:
+        super().__init__(
+            f"The user changed {', '.join(paths)} by hand, and that didn't pass its checks: this needs to change it too,"
+            " so the user has to mend it or put it back first"
+        )
+        self.paths = list(paths)
+
+    def details(self) -> dict[str, list[str]]:
+        return {"paths": self.paths}
+
+
 class ClaimedChangeError(CommandError):
     """It comes from a run that read someone else's words: it can only wait for you."""
 
@@ -77,14 +108,17 @@ class KeepFiles(LibraryCommand[list[str]]):
     files: dict[str, str | None]
     scripts: Mapping[str, Described] = {}
     summary: str
+    # The one space the scripts among `limited` are for from now on, whether their text changes or not
     space_id: UUID | None = None
+    limited: tuple[str, ...] = ()
 
     async def apply(self, session: AsyncSession) -> Done[list[str]]:
         run = await run_at_work(session)
         if run is not None and run.tainted:
             raise ClaimedChangeError
         files = {path: None if text is None else text.encode() for path, text in self.files.items()}
-        await write_files(session, files, self.scripts, self.summary, space_id=self.space_id)
+        await write_files(session, files, self.scripts, self.summary)
+        await limit(session, self.limited, self.space_id)
         return Done(f"Changed the scripts: {self.summary}", sorted(files), self.space_id)
 
     @classmethod
@@ -135,28 +169,47 @@ def differences(library: Library, tree: Tree) -> dict[str, bytes | None]:
     return {path: tree.get(path) for path in paths if tree.get(path) != library.in_use.get(path)}
 
 
-async def keep(bench: Bench, work: Work, wanted: Wanted, library: Library) -> tuple[Library, Checked]:
+async def keep(bench: Bench, work: Work, wanted: Wanted, library: Library) -> tuple[Library, bool]:
     """
     Check the change on the library as it is, and keep it. `ChecksFailedError` when it doesn't pass.
 
-    `work`: the transactions it is written in, a run's own when it is one's. `library`: as `look_over` gave it.
+    `work`: the transactions it is written in, a run's own when it is one's. `library`: as `look_over` gave it, and as
+    the change was made on: `ReadFirstError` when a file it writes changed meanwhile. False: there was nothing to change.
     """
+    made_on, limited = library, [path for path, content in wanted.files.items() if content is not None]
     for _ in range(TRIES):
+        if changed := [path for path in wanted.files if library.seen(path) != made_on.seen(path)]:
+            raise ReadFirstError(changed)
         result = await checked(bench, library, wanted.files, tidy=True)
         if not result.passed:
             raise ChecksFailedError(result.problems)
         files = differences(library, result.tree)
-        if not files:
-            return library, result
+        if not files and not await _to_limit(bench, limited, wanted.space_id):
+            return library, False
+        if theirs := [
+            path for path in files.keys() - wanted.files if library.folder.get(path) != library.in_use.get(path)
+        ]:
+            raise ChangedByHandError(sorted(theirs))
         said = {path: None if content is None else content.decode() for path, content in files.items()}
-        command = KeepFiles(files=said, scripts=dict(result.scripts), summary=wanted.summary, space_id=wanted.space_id)
+        command = KeepFiles(
+            files=said,
+            scripts=dict(result.scripts),
+            summary=wanted.summary,
+            space_id=wanted.space_id,
+            limited=tuple(limited),
+        )
         async with work.transaction() as session:
             now = await settle(session)
-            if now.in_use == library.in_use:
+            if now.in_use == library.in_use and all(now.seen(path) == library.seen(path) for path in files):
                 await execute(session, command, actor=Actor.JESS)
-                return await settle(session), result
+                return await settle(session), True
         library = await look_over(bench, to_run=False)
     raise LibraryBusyError
+
+
+async def _to_limit(bench: Bench, paths: Sequence[str], space_id: UUID | None) -> list[str]:
+    async with bench.record.transaction() as session:
+        return await not_limited(session, paths, space_id)
 
 
 async def look_over(bench: Bench, *, to_run: bool = True) -> Library:
@@ -183,17 +236,17 @@ async def _is_sound(bench: Bench, library: Library) -> bool:
 
 
 async def _take_in(bench: Bench, library: Library) -> Library:
-    """All your changes together, or, should they not pass, each by itself."""
-    if await _took(bench, library, library.edits) is None:
-        return await _settled(bench)
-    for unit in _units(library.edits) if len(_units(library.edits)) > 1 else [library.edits]:
+    """All your changes together, or, should they not pass, each by itself, and what is left again on what is in use then."""
+    apart = [] if await _took(bench, library, library.edits) is None else units(library.edits)
+    for unit in apart:
         now = await _settled(bench)
         edits = {path: now.edits[path] for path in unit if path in now.edits}
         if edits and (problem := await _took(bench, now, edits)) is not None:
             async with bench.record.transaction() as session:
                 if (await settle(session)).edits.items() >= edits.items():
-                    await note_problem(session, sorted(edits), problem)
-    return await _settled(bench)
+                    await note_problem(session, sorted(edits), problem, digest_of(now.with_files(edits)))
+    now = await _settled(bench)
+    return await _take_in(bench, now) if now.edits and now.in_use != library.in_use else now
 
 
 async def _settled(bench: Bench) -> Library:
@@ -214,12 +267,3 @@ async def _took(bench: Bench, library: Library, edits: Mapping[str, bytes | None
                 files = differences(library, result.tree) | dict(edits)
                 await write_files(session, files, result.scripts, "use what was changed by hand")
     return None
-
-
-def _units(edits: Mapping[str, bytes | None]) -> list[dict[str, bytes | None]]:
-    """What is checked by itself: a module with its tests, and the project's settings."""
-    named: dict[str, dict[str, bytes | None]] = {}
-    for path, content in edits.items():
-        name = PROJECT if path in _SETTINGS else path if is_test(path) or not path.endswith(".py") else test_of(path)
-        named.setdefault(name, {})[path] = content
-    return list(named.values())

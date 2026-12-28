@@ -49,8 +49,14 @@ def _tested(tests: list[str]) -> list[str]:
     for case in ET.parse(_REPORT).iter("testcase"):  # noqa: S314 - the run's own
         if len(case.findall("skipped")):
             return [f"{case.get('classname')}: the test {case.get('name')} doesn't run"]
-        passed.add(f"{str(case.get('classname')).replace('.', '/')}.py")
-    return [f"{path}: none of its tests ran" for path in tests if path not in passed]
+        # "library.scripts.total_test", and the names of the classes it is in, if any
+        passed.add(f"{case.get('classname')}.")
+    return [f"{path}: none of its tests ran" for path in tests if not _any_of(path, passed)]
+
+
+def _any_of(path: str, passed: set[str]) -> bool:
+    module = f"{path.removesuffix('.py').replace('/', '.')}."
+    return any(each.startswith(module) for each in passed)
 
 
 def _described(scripts: list[str]) -> tuple[list[str], dict[str, object]]:

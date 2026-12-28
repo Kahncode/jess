@@ -2,7 +2,7 @@
 
 import hashlib
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 # A whole version of the library: what each file holds
@@ -54,6 +54,17 @@ def script_path(name: str) -> str:
 
 def script_name(path: str) -> str:
     return path.removeprefix(SCRIPTS).removesuffix(".py")
+
+
+def units(paths: Iterable[str]) -> list[list[str]]:
+    """What is checked by itself: a module with its tests, and the project's settings."""
+    named: dict[str, list[str]] = {}
+    for path in paths:
+        name = (
+            PROJECT if path in {PROJECT, LOCK} else path if is_test(path) or not path.endswith(".py") else test_of(path)
+        )
+        named.setdefault(name, []).append(path)
+    return list(named.values())
 
 
 def digest_of(tree: Tree) -> str:

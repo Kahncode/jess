@@ -156,8 +156,11 @@ async def modules_for(session: AsyncSession, call: Call, library: Library) -> li
 
 async def note_read(session: AsyncSession, call: Call, library: Library, paths: Iterable[str]) -> None:
     shared = {"run_id": call.held.id, "user_id": await require_user(session)}
-    rows = [{**shared, "path": path, "version": version} for path in paths if (version := library.version(path))]
+    seen = {path: library.seen(path) for path in paths}
+    rows = [
+        {**shared, "path": path, "version": each[0], "in_folder": each[1]} for path, each in seen.items() if each[0]
+    ]
     if rows:
         new = insert(LibraryRead).values(rows)
-        seen = new.on_conflict_do_update(index_elements=["run_id", "path"], set_={"version": new.excluded.version})
-        await session.execute(seen)
+        now = {"version": new.excluded.version, "in_folder": new.excluded.in_folder}
+        await session.execute(new.on_conflict_do_update(index_elements=["run_id", "path"], set_=now))

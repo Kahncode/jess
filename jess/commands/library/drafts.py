@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.brain.in_runs import run_at_work
 from jess.commands.layer import Actor, Command, CommandError, Done, NotForRunsError, NotFoundError, execute
-from jess.commands.library.recorded import LibraryCommand, record_check, settle, write_files
+from jess.commands.library.recorded import LibraryCommand, limit, record_check, settle, write_files
 from jess.commands.spaces import SpaceNotFoundError
 from jess.db.fencing import fence_of
 from jess.db.library_models import LibraryDraft, LibraryDraftFile, LibraryFile
@@ -227,7 +227,8 @@ class UseDraft(LibraryCommand[None]):
             raise SkillDraftError
         summary = f"Used the change to {named(view.paths)}"
         files = {path: None if text is None else text.encode() for path, text in self.files.items()}
-        await write_files(session, files, self.scripts, summary, space_id=view.space_id)
+        await write_files(session, files, self.scripts, summary)
+        await limit(session, view.paths, view.space_id)
         await _remove(session, self.draft_id)
         return Done(summary, None, view.space_id)
 

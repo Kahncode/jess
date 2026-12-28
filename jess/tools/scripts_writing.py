@@ -12,10 +12,19 @@ from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.library.changing import ChecksFailedError, KeepFiles, Wanted, checked, differences, keep, look_over
+from jess.commands.library.changing import (
+    ChecksFailedError,
+    KeepFiles,
+    ReadFirstError,
+    Wanted,
+    checked,
+    differences,
+    keep,
+    look_over,
+)
 from jess.commands.library.drafts import Different, DraftKind, Example, KeepDraft, Why
 from jess.commands.library.listing import ScriptFound, nearest
-from jess.commands.library.recorded import Library
+from jess.commands.library.recorded import Library, not_limited
 from jess.commands.refused import CommandError
 from jess.commands.spaces import SpaceNotFoundError
 from jess.commands.workspaces.kept import is_tainted
@@ -30,19 +39,7 @@ from jess.tools.registry import NOT_SUB_RUNS, Call, Result, tool
 from jess.tools.scripts import FileRead, Wanting, modules_for, note_read, shown
 
 _NEAR_AT_MOST = 3
-
-
-class ReadFirstError(CommandError):
-    """It would write over what the run hasn't seen."""
-
-    code = "read_first"
-
-    def __init__(self, paths: Sequence[str]) -> None:
-        super().__init__("Read these with scripts_read first, as they are now, then write them again")
-        self.paths = list(paths)
-
-    def details(self) -> dict[str, list[str]]:
-        return {"paths": self.paths}
+_NOTHING = "Nothing changed: the library has this already"
 
 
 class SayWhatChangesError(CommandError):
@@ -99,9 +96,11 @@ declare(Written, Whose.YOURS)
 
 
 async def _refuse_unread(session: AsyncSession, call: Call, library: Library, paths: Sequence[str]) -> None:
-    query = select(LibraryRead.path, LibraryRead.version).where(LibraryRead.run_id == call.held.id)
-    read = {path: version for path, version in (await session.execute(query)).all()}  # noqa: C416 - typed rows
-    if unread := [path for path in paths if library.version(path) != read.get(path)]:
+    query = select(LibraryRead).where(LibraryRead.run_id == call.held.id)
+    read = {each.path: (each.version, each.in_folder) for each in (await session.execute(query)).scalars()}
+    # One that is nowhere has nothing to write over
+    there = {path: seen for path in paths if (seen := library.seen(path)) != (None, None)}
+    if unread := [path for path, seen in there.items() if seen != read.get(path)]:
         raise ReadFirstError(unread)
 
 
@@ -131,13 +130,12 @@ async def write(call: Call, wanted: WriteWanted) -> Result:
     near = _near(library, files, before)
     if waits:
         return await _to_wait(call, bench, library, wanted, near)
-    after, _ = await keep(bench, call.work, Wanted(files, wanted.why, wanted.space_id), library)
+    after, changed = await keep(bench, call.work, Wanted(files, wanted.why, wanted.space_id), library)
     written = [path for path in files if path in after.in_use]
     async with call.transaction() as session:
         await note_read(session, call, after, written)
-    return Result(
-        f"Changed the scripts: {wanted.why}", Written(files=[shown(after, each) for each in written], near=near)
-    )
+    said = f"Changed the scripts: {wanted.why}" if changed else _NOTHING
+    return Result(said, Written(files=[shown(after, each) for each in written], near=near))
 
 
 async def _to_wait(call: Call, bench: Bench, library: Library, wanted: WriteWanted, near: list[ScriptFound]) -> Result:
@@ -149,6 +147,12 @@ async def _to_wait(call: Call, bench: Bench, library: Library, wanted: WriteWant
     if not result.passed:
         raise ChecksFailedError(result.problems)
     made = {path: content for path, content in differences(library, result.tree).items() if is_module(path)}
+    async with call.transaction() as session:
+        # A limit to one space is a change too, to a script that stays as it is
+        for path in await not_limited(session, [each for each in files if files[each] is not None], wanted.space_id):
+            made.setdefault(path, library.in_use.get(path))
+    if not made:
+        return Result(_NOTHING, Written(near=near))
     draft = KeepDraft(
         kind=DraftKind.SCRIPT,
         files={path: None if content is None else content.decode() for path, content in made.items()},

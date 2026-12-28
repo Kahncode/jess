@@ -63,7 +63,7 @@ NEEDS = Needs(packages=("openpyxl>=3.1",))
 ## Rules
 
 - **A script imports `library.shared` and never another script.** What two scripts need goes in `library/shared/`.
-- **Every script and every shared module has its tests,** in `<name>_test.py` beside it. A file where no test passes, a skipped test, and one expected to fail all count as failures.
+- **Every script and every shared module has its tests,** in `<name>_test.py` beside it, as functions or in classes. A file where no test passes, a skipped test, and one expected to fail all count as failures.
 - **Format, lint and types** are held to the project's own `pyproject.toml`: ruff with nearly every rule, and pyright.
 - **A change runs the tests of all that uses it.** One to a shared module runs those of every script on it. One to `pyproject.toml` or `uv.lock` runs all.
 

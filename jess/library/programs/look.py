@@ -20,13 +20,11 @@ def _ran(*command: str) -> int:
     return done.returncode
 
 
-def main(arguments: list[str]) -> int:
-    split = arguments.index("--")
-    paths = arguments[split + 1 :]
-    if "--tidy" in arguments[:split] and paths:
+def main(to_tidy: list[str]) -> int:
+    if to_tidy:
         # What it can't mend is said below
-        _ran("-m", "ruff", "check", "--quiet", "--no-cache", "--fix", "--exit-zero", *paths)
-        _ran("-m", "ruff", "format", "--quiet", "--no-cache", *paths)
+        _ran("-m", "ruff", "check", "--quiet", "--no-cache", "--fix", "--exit-zero", *to_tidy)
+        _ran("-m", "ruff", "format", "--quiet", "--no-cache", *to_tidy)
     failed = [
         _ran("-m", "ruff", "format", "--quiet", "--no-cache", "--diff", "."),
         _ran("-m", "ruff", "check", "--quiet", "--no-cache", "--no-fix", "--output-format", "concise", "."),

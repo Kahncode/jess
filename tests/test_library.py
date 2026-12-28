@@ -148,47 +148,6 @@ async def test_what_fails_its_checks_changes_nothing_and_never_runs(desk: Librar
             await execute(session, KeepFiles(files={TOTAL: SCRIPT}, summary="slip in"), actor=Actor.JESS)
 
 
-async def test_a_change_by_hand_that_fails_is_kept_out_of_use_and_the_last_good_version_runs(desk: LibraryDesk) -> None:
-    async with desk.code.run() as held:
-        assert (await desk.write(held, FILES)).status == "done"
-        desk.path(TOTAL).write_text(SCRIPT + FAILS)
-        # Another one, which is fine, isn't held up by it
-        better = desk.path(AMOUNTS).read_text() + "\n# Mine\n"
-        desk.path(AMOUNTS).write_text(better)
-        ran = await desk.run(held, amounts=["1,50", "2"])
-        assert ran.content["answer"] == {"total": "3.50"}, ran
-        read = await call_tool(held, "scripts_read", {"names": ["total"]})
-        shown = read.content["files"][0]
-        assert (shown["text"], shown["users_edit"], shown["problem"]) == (SCRIPT, SCRIPT + FAILS, TOTAL)
-    library = await desk.library()
-    assert (library.in_use[TOTAL], library.in_use[AMOUNTS]) == (SCRIPT.encode(), better.encode())
-    assert desk.path(TOTAL).read_text() == SCRIPT + FAILS
-    # Mended by hand: in use at the next look
-    desk.path(TOTAL).write_text(SCRIPT + "\n# Mine\n")
-    async with desk.code.run() as held:
-        assert (await desk.run(held, amounts=[])).status == "done"
-    assert (await desk.library()).in_use[TOTAL].endswith(b"# Mine\n")
-
-
-async def test_a_run_writes_over_only_what_it_read_as_it_is_now(desk: LibraryDesk) -> None:
-    async with desk.code.run() as first:
-        assert (await desk.write(first, FILES)).status == "done"
-        # What it wrote itself, it knows
-        assert (await desk.write(first, [{**FILES[0], "text": SCRIPT + "\n# 2\n"}])).status == "done"
-    async with desk.code.run() as second:
-        change = [{**FILES[0], "text": SCRIPT + "\n# 3\n"}]
-        assert (await desk.write(second, change)).content["error"] == "read_first"
-        await call_tool(second, "scripts_read", {"names": ["total"]})
-        desk.path(TOTAL).write_text(SCRIPT + "\n# Mine\n")
-        assert (await desk.write(second, change)).content["error"] == "read_first"
-        await call_tool(second, "scripts_read", {"names": ["total"]})
-        assert (await desk.write(second, change)).status == "done"
-        # A version of before is still there to put back
-        read = (await call_tool(second, "scripts_read", {"names": ["total"]})).content
-        past = await call_tool(second, "scripts_read", {"names": ["total"], "version": read["versions"][-1]["id"]})
-        assert past.content["files"][0]["text"] == SCRIPT
-
-
 async def test_a_new_script_is_answered_with_those_that_look_like_it(desk: LibraryDesk) -> None:
     async with desk.code.run() as held:
         await desk.write(held, FILES)
@@ -209,6 +168,9 @@ async def test_after_outside_words_a_change_waits_and_what_is_in_use_stays(desk:
         await call_tool(held, "files_add", {"source_id": str(source_id), "path": "rates.csv"})
         assert (await desk.write(held, FILES)).content["error"] == "say_what_changes"
         said = {"different": "It adds up", "before": "Nothing", "after": "3.75"}
+        read = await call_tool(held, "scripts_read", {"names": [AMOUNTS]})
+        same = await desk.write(held, [{"path": AMOUNTS, "text": read.content["files"][0]["text"]}], **said)
+        assert (same.status, same.content["waits"]) == ("done", None)
         waits = await desk.write(held, FILES, **said)
         assert waits.content["waits"] is not None
         assert (await desk.run(held, amounts=[])).content["error"] == "not_found"
@@ -227,6 +189,8 @@ async def test_what_each_run_did_is_a_row_and_a_script_of_one_space_runs_there_a
         there = (await item(session, "Add up", space_id=home)).id
         elsewhere = (await item(session, "Compare", space_id=work)).id
     async with desk.code.run(there) as held:
+        assert (await desk.write(held, FILES)).status == "done"
+        # The limit alone is a change too
         assert (await desk.write(held, FILES, space_id=str(home))).status == "done"
         assert (await desk.run(held, amounts=["1"])).content["answer"] == {"total": "1"}
         broke = await desk.run(held, amounts=["not an amount"])

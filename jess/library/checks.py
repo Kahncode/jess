@@ -79,10 +79,9 @@ async def check(
     """
     if problems := misshapen(tree):
         return Checked(tree, tuple(problems))
-    there = sorted(path for path in changed if path in tree and path.endswith(".py"))
-    looked = await bench.run(
-        Program(command("look", *(["--tidy"] if tidy else []), "--", *there), {**packages, **tree}, limits=LIMITS)
-    )
+    # Named only then: a whole library may have more files than a program takes arguments
+    to_tidy = sorted(path for path in changed if path in tree and path.endswith(".py")) if tidy else []
+    looked = await bench.run(Program(command("look", *to_tidy), {**packages, **tree}, limits=LIMITS))
     if problem := _failed(looked):
         return Checked(tree, (problem,))
     if tidy:

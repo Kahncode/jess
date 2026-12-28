@@ -9,12 +9,12 @@ The library's files and the rows that record them, kept together as the brain's 
 One transaction at a time changes the library: each holds its lock until it ends.
 """
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from typing import Any
 from uuid import UUID, uuid7
 
-from sqlalchemy import delete, select, text, update
+from sqlalchemy import ColumnElement, delete, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -29,7 +29,7 @@ from jess.db.user import require_user
 from jess.library.checks import Described
 from jess.library.described import description_of
 from jess.library.graph import users_of
-from jess.library.tree import LOCK, PROJECT, digest_of, is_library_file, is_script, seed
+from jess.library.tree import LOCK, PROJECT, digest_of, is_library_file, is_script, seed, units
 
 OUTSIDE_EDIT = "outside edit"
 _STARTED = "Started the script library"
@@ -69,6 +69,10 @@ class Library:
     def version(self, path: str) -> str | None:
         """What a change to the file is made on: the version in use, or your own, when none ever was."""
         return version_of(self.in_use.get(path, self.folder.get(path)))
+
+    def seen(self, path: str) -> tuple[str | None, str | None]:
+        """What a run that reads the file has seen of it: what a change is made on, and what is in the folder."""
+        return self.version(path), version_of(self.folder.get(path))
 
     def with_files(self, files: Mapping[str, bytes | None]) -> dict[str, bytes]:
         together = {**self.in_use, **files}
@@ -159,9 +163,27 @@ async def _read(session: AsyncSession, files: LibraryFiles, folder: Mapping[str,
     held = await in_files(lambda: files.repo.contents(list(wanted.values())))
     in_use = {path: held[version] for path, version in sorted(wanted.items()) if version in held}
     differs = [row for row in rows.values() if row.in_folder != row.in_use or row.path not in in_use]
-    edits = {row.path: folder.get(row.path) for row in differs if row.problem is None}
+    library = Library(in_use, {row.path: folder.get(row.path) for row in differs}, {}, folder)
     problems = {row.path: row.problem for row in differs if row.problem is not None}
-    return Library(in_use, edits, problems, folder)
+    # What failed on another version than the one in use now may pass on this one: it is checked again
+    known = {
+        path for unit in units(library.edits) if await _known_to_fail(session, library, unit, problems) for path in unit
+    }
+    return replace(
+        library,
+        edits={path: content for path, content in library.edits.items() if path not in known},
+        problems={path: problem for path, problem in problems.items() if path in known},
+    )
+
+
+async def _known_to_fail(
+    session: AsyncSession, library: Library, unit: Sequence[str], problems: Collection[str]
+) -> bool:
+    if not all(path in problems for path in unit):
+        return False
+    tried = digest_of(library.with_files({path: library.edits[path] for path in unit}))
+    query = select(LibraryCheck.passed).where(LibraryCheck.digest == tried)
+    return (await session.execute(query)).scalar_one_or_none() is False
 
 
 async def record_check(session: AsyncSession, digest: str, *, passed: bool) -> None:
@@ -180,13 +202,11 @@ async def write_files(
     files: Mapping[str, bytes | None],
     scripts: Mapping[str, Described],
     summary: str,
-    *,
-    space_id: UUID | None = None,
 ) -> None:
     """
     The library with these files, from now on: None is one that goes. One commit, `script: <summary>`.
 
-    `scripts`: what the checks read of them. `space_id`: the one space the scripts among them are for.
+    `scripts`: what the checks read of them.
     """
     ours = library_files(session)
     folder = await in_files(ours.pages)
@@ -201,8 +221,6 @@ async def write_files(
         values: dict[str, Any] = {"in_use": version, "in_folder": version, "problem": None}
         if path.startswith("library/s"):
             values["description"] = description_of(content)
-        if is_script(path):
-            values |= {"space_id": space_id} if space_id is not None else {}
         await _write_row(session, path, values)
     for path, said in scripts.items():
         await session.execute(update(LibraryFile).where(LibraryFile.path == path).values(**said.model_dump()))
@@ -211,8 +229,32 @@ async def write_files(
         await in_files(changing(session, ours, changes, summary))
 
 
-async def note_problem(session: AsyncSession, paths: Sequence[str], problem: str) -> None:
-    """Your changes by hand that didn't pass: kept in the folder, and not in use."""
+def _to_limit(paths: Collection[str], space_id: UUID) -> ColumnElement[bool]:
+    scripts = LibraryFile.path.in_([path for path in paths if is_script(path)])
+    return scripts & LibraryFile.space_id.is_distinct_from(space_id)
+
+
+async def not_limited(session: AsyncSession, paths: Collection[str], space_id: UUID | None) -> list[str]:
+    """The scripts there are among these that `limit` would change."""
+    if space_id is None:
+        return []
+    query = select(LibraryFile.path).where(_to_limit(paths, space_id)).order_by(LibraryFile.path)
+    return list((await session.execute(query)).scalars())
+
+
+async def limit(session: AsyncSession, paths: Collection[str], space_id: UUID | None) -> None:
+    """The scripts among these are for that space alone. None: they stay as they are."""
+    if space_id is not None:
+        await session.execute(update(LibraryFile).where(_to_limit(paths, space_id)).values(space_id=space_id))
+
+
+async def note_problem(session: AsyncSession, paths: Sequence[str], problem: str, tried: str) -> None:
+    """
+    Your changes by hand that didn't pass: kept in the folder, and not in use.
+
+    `tried`: the digest of the library they would make. They are checked again once they would make another.
+    """
+    await record_check(session, tried, passed=False)
     async with recording(session, ChangeSetRow(Actor.SYSTEM, f"Not in use: {', '.join(paths)}", of_run=False)):
         differs = LibraryFile.in_use.is_distinct_from(LibraryFile.in_folder)
         kept = update(LibraryFile).where(LibraryFile.path.in_(paths), differs)
