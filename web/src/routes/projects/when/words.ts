@@ -10,6 +10,7 @@ import { rangeText } from "@/routes/windows/words";
 import type { CanHappen } from "./data";
 
 type Side = Schemas["Side"];
+type Unmet = Schemas["Unmet"];
 
 /** "a", "a and b", "a, b and c". */
 export function listed(words: readonly string[]): string {
@@ -50,41 +51,47 @@ function namedText(format: Formatter, { days, windows }: CanHappen): string {
   return [...on, `in ${windows.windows.map(({ name }) => name).join(", ")}`].join(", ");
 }
 
-const peopleText = (found: CanHappen) => listed(found.unmet?.people.map(({ name }) => name) ?? []);
+/** How each side is called, unless whoever asks knows more of it. */
+const SIDES: Record<Exclude<Side, "person">, string> = {
+  windows: "your hours",
+  days: "the days you chose",
+  place: "the opening hours of the place",
+  item: "their opening hours",
+  mode: "the opening hours for this kind of work",
+};
 
-function sideText(format: Formatter, found: CanHappen, side: Side): string {
-  const calls = found.theirs.find(({ mode }) => mode)?.mode;
-  switch (side) {
-    case "windows": {
-      const names = found.windows.windows.map(({ name }) => name);
-      return found.windows.said_by ? `your hours in ${listed(names)}` : "your hours";
-    }
-    case "days":
-      return `the days you chose (${daysText(format, found.days?.days ?? [])})`;
-    case "place":
-      return "the opening hours of the place";
-    case "item":
-      return "their opening hours";
-    case "person":
-      return `when ${peopleText(found)} can be reached`;
-    case "mode":
-      return `the opening hours for ${calls ? MODES[calls].toLowerCase() : "this kind of work"}`;
-  }
+/** Only its people don't meet: no hours of yours, or of a place, are in the way. */
+const onlyPeople = ({ one, other }: Unmet) =>
+  other === "person" && one.length > 0 && one.every((side) => side === "person");
+
+/** The sides that don't meet: "Marta and Tom have no time in common". `within`: the time looked at. */
+export function unmetWords(
+  unmet: Unmet,
+  within: string,
+  known: Partial<Record<Side, string>> = {},
+): string {
+  const names = listed(unmet.people.map(({ name }) => name));
+  if (onlyPeople(unmet)) return `${names} have no time in common`;
+  const { one, other } = unmet;
+  if (!one.length && other === "person") return `${names} can't be reached ${within}`;
+  // Its people are one side in words, however many there are
+  const sides = [...new Set([...one, other])].map((side) =>
+    side === "person" ? `when ${names} can be reached` : (known[side] ?? SIDES[side]),
+  );
+  if (!one.length) return `there is no time in ${listed(sides)} ${within}`;
+  return `${listed(sides)} ${one.length > 1 ? "never all meet" : "don't meet"}`;
 }
 
 /** Why it can't happen: "your hours in Work and their opening hours don't meet". Null when it can. */
 export function unmetText(format: Formatter, found: CanHappen): string | null {
   if (!found.unmet) return null;
-  const { one, other } = found.unmet;
-  // Its people are one side in words, however many there are
-  const unmet = [...new Set([...one, other])];
-  if (unmet.join() === "person")
-    return one.length
-      ? `${peopleText(found)} can never be reached at the same time`
-      : `${peopleText(found)} can't be reached in the next four weeks`;
-  const sides = unmet.map((side) => sideText(format, found, side));
-  if (!one.length) return `there is no time in ${listed(sides)} in the next four weeks`;
-  return `${listed(sides)} ${one.length > 1 ? "never all meet" : "don't meet"}`;
+  const names = found.windows.windows.map(({ name }) => name);
+  const mode = found.theirs.find((each) => each.mode)?.mode;
+  return unmetWords(found.unmet, "in the next four weeks", {
+    ...(found.windows.said_by && { windows: `your hours in ${listed(names)}` }),
+    days: `the days you chose (${daysText(format, found.days?.days ?? [])})`,
+    ...(mode && { mode: `the opening hours for ${MODES[mode].toLowerCase()}` }),
+  });
 }
 
 /** When it can happen, inside a sentence. */
@@ -94,6 +101,8 @@ export function canHappenText(format: Formatter, found: CanHappen, project: bool
 
 /** The line among its facts. */
 export function canHappenFact(format: Formatter, found: CanHappen, project: boolean): string {
+  // The card on its page says who
+  if (found.unmet && onlyPeople(found.unmet)) return "Never: no time in common";
   const unmet = unmetText(format, found);
   return unmet ? `Not possible: ${unmet}` : capital(canHappenText(format, found, project));
 }

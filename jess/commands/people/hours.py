@@ -11,6 +11,7 @@ from uuid import UUID
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.brain.recorded import today
 from jess.commands.layer import Actor, Command, Done, NotFoundError, execute
 from jess.commands.people.views import PersonView, Source, example_person, get_person, read_person
 from jess.commands.scheduling.hours import Hours, WeeklyRange
@@ -40,7 +41,7 @@ class SetPersonHours(Command[PersonView]):
 
     async def apply(self, session: AsyncSession) -> Done[PersonView]:
         person = await get_person(session, self.person_id, alone=True)
-        await save_person_opening(session, person.id, self.opening, claimed_by=None)
+        await save_person_opening(session, person.id, self.opening, claimed_by=None, said_on=await today(session))
         return Done(f'Set when "{person.name}" can be reached', await read_person(session, person.id))
 
     @classmethod
@@ -58,7 +59,9 @@ class ClaimPersonHours(Command[PersonView]):
 
     async def apply(self, session: AsyncSession) -> Done[PersonView]:
         person = await get_person(session, self.person_id, alone=True)
-        await save_person_opening(session, person.id, self.opening, claimed_by=self.claimed_by)
+        await save_person_opening(
+            session, person.id, self.opening, claimed_by=self.claimed_by, said_on=await today(session)
+        )
         return Done(f'Noted when someone says "{person.name}" can be reached', await read_person(session, person.id))
 
     @classmethod
@@ -90,7 +93,7 @@ class ConfirmPersonHours(Command[PersonView]):
         if (await session.execute(select(row.id).where(claim).with_for_update())).first() is None:
             raise ClaimNotFoundError
         await delete_person_opening(session, person.id, claimed=False)
-        await session.execute(update(row).where(claim).values(claimed_by=None))
+        await session.execute(update(row).where(claim).values(claimed_by=None, said_on=await today(session)))
         return Done(f'Confirmed when "{person.name}" can be reached', await read_person(session, person.id))
 
     @classmethod

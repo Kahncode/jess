@@ -24,8 +24,10 @@ import { LogPart } from "./log";
 import { FinishQuestion } from "./finish-question";
 import { JessPart } from "./jess-part";
 import { KIND_WORD, type More, moreEntries, useMore } from "./more";
+import { NoTime } from "./no-time";
 import { Notes } from "./notes";
 import { LabelsPanel, MovePanel, WaitPanel } from "./panels";
+import { PeoplePanel } from "./people-panel";
 import { PlacePanel } from "./place-panel";
 import { RemindPanel } from "./remind-panel";
 import { RepeatPanel } from "./repeat-panel";
@@ -158,6 +160,8 @@ function Opened({ item, more, finish, split }: OpenedProps) {
       {more.panel === "remind" && <RemindPanel item={item} more={more} />}
       {more.panel === "place" && <PlacePanel item={item} more={more} />}
       {more.panel === "can-happen" && <WhenPanel item={item} more={more} />}
+      {more.panel === "people" && <PeoplePanel item={item} more={more} />}
+      <NoTime item={item} more={more} />
       {more.panel === "move-one" && more.moving && (
         <MoveOnePanel key={more.moving.id} item={item} occurrence={more.moving} more={more} />
       )}

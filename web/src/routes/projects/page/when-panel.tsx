@@ -3,20 +3,20 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, type SubmitEvent, useEffect, useRef, useState } from "react";
+import { type ReactNode, type SubmitEvent, useState } from "react";
 
 import { Button, LinkButton } from "@/components/button";
 import { Icon } from "@/components/icon";
 import { Segmented } from "@/components/segmented";
 import { Warning } from "@/components/surfaces";
-import { deviceTimeZone } from "@/lib/format";
+import { useYourZone } from "@/routes/people/data";
 import { type Rule, rulesQuery } from "@/routes/rules/data";
 import { Length, WindowPicks } from "@/routes/rules/fields";
 import { STRENGTHS } from "@/routes/rules/words";
 import { DayPicks } from "@/routes/windows/fields";
 import { pressed } from "@/routes/windows/typed";
+import { useFocusInside } from "@/shell/focus";
 import { useFormat } from "@/shell/format";
-import { settingsQuery } from "@/shell/queries";
 import type { Detail } from "../data";
 import { usePaused } from "../places";
 import { type CanHappen, canHappenQuery, useTried } from "../when/data";
@@ -195,19 +195,6 @@ function Result({ item, found, draft }: Omit<PartProps, "set">) {
   return <p role="status">{said}</p>;
 }
 
-/** The focus goes into the form when it opens, and back to where it was, the More button, when it closes. */
-function useFocusInside() {
-  const form = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    const before = document.activeElement;
-    form.current?.querySelector("button")?.focus();
-    return () => {
-      if (before instanceof HTMLElement) before.focus();
-    };
-  }, []);
-  return form;
-}
-
 interface FormProps {
   item: Detail;
   more: More;
@@ -268,16 +255,16 @@ export function WhenPanel({ item, more }: { item: Detail; more: More }) {
   const format = useFormat();
   const { data: found, error } = useQuery(canHappenQuery(item.id, format.dayKey(new Date())));
   const { data: rules } = useQuery(rulesQuery);
-  const { data: settings } = useQuery(settingsQuery);
+  const zone = useYourZone();
   if (error && !found) return <Warning>{unknownText(error)}.</Warning>;
-  if (!found || !rules || !settings) return null;
+  if (!found || !rules || !zone) return null;
   return (
     <WhenForm
       item={item}
       more={more}
       found={found}
       rules={rules.filter((rule) => rule.applies_to.item_id === item.id)}
-      zone={settings.home_time_zone ?? settings.time_zone ?? deviceTimeZone()}
+      zone={zone}
     />
   );
 }

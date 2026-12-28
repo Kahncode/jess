@@ -19,7 +19,7 @@ import { placeText } from "../places";
 import { lastDone, onDay, repeatsFact } from "../repeats";
 import { OPEN, owners } from "../search";
 import { canHappenQuery } from "../when/data";
-import { canHappenFact, unknownText } from "../when/words";
+import { canHappenFact, listed, unknownText } from "../when/words";
 import { dueDay, length, ownerWord } from "../words";
 import { type Changes, useItemWrites } from "../writes";
 import { hasHours } from "./more";
@@ -73,6 +73,7 @@ function useFacts(item: Detail): [string, ReactNode][] {
     ["Repeats", series ? repeatsFact(format, series) : null],
     ["If missed", series?.if_missed ? MISSED[series.if_missed] : null],
     ["Last done", last ? onDay(format, last) : null],
+    ["With", listed(item.people.map((person) => person.name)) || null],
     ["Project", item.parent?.title ?? null],
     ["Space", spaces.find((s) => s.id === item.space_id)?.name ?? null],
     [item.preset === "goal" ? "By" : "Due", item.due ? dueDay(format, item.due) : null],

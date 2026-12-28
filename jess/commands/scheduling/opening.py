@@ -6,6 +6,7 @@ They belong to a place, so every item there has them, to one item, to a mode of 
 """
 
 import uuid
+from datetime import date
 from typing import Self
 from uuid import UUID
 
@@ -75,7 +76,7 @@ async def list_opening_hours(session: AsyncSession) -> list[KnownOpening]:
 
 
 async def save_person_opening(
-    session: AsyncSession, person_id: UUID, opening: NewOpening, *, claimed_by: str | None
+    session: AsyncSession, person_id: UUID, opening: NewOpening, *, claimed_by: str | None, said_on: date
 ) -> None:
     """
     In place of those there are, or of the last claim. A claim is always a new row: its id names what it says.
@@ -83,16 +84,14 @@ async def save_person_opening(
     The caller holds the person's row alone, so two first writes at once never both add.
     """
     row = OpeningHours
-    there = None
+    there, said = None, {"time_zone": opening.time_zone, "said_on": said_on}
     if claimed_by is not None:
         await delete_person_opening(session, person_id, claimed=True)
     else:
-        changed = (
-            update(row).where(row.person_id == person_id, row.claimed_by.is_(None)).values(time_zone=opening.time_zone)
-        )
+        changed = update(row).where(row.person_id == person_id, row.claimed_by.is_(None)).values(**said)
         there = (await session.execute(changed.returning(row.id))).scalar_one_or_none()
     if there is None:
-        there, of = uuid.uuid7(), {"person_id": person_id, "claimed_by": claimed_by, "time_zone": opening.time_zone}
+        there, of = uuid.uuid7(), {"person_id": person_id, "claimed_by": claimed_by, **said}
         await session.execute(insert(row).values(id=there, user_id=await require_user(session), **of))
     await save_hours(session, "opening_hours_id", there, opening.hours)
 

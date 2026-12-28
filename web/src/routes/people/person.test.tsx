@@ -65,8 +65,17 @@ function open(
     name: "Ada",
     page: null,
     company: null,
-    addresses: [{ id: "a1", channel: "email", address: "ada@example.org", claimed_by: null }],
+    addresses: [
+      {
+        id: "a1",
+        channel: "email",
+        address: "ada@example.org",
+        claimed_by: null,
+        by_mail: false,
+      },
+    ],
     hours: null,
+    hours_said_on: null,
     claimed_hours: null,
     last_contact: null,
     keep_in_touch: null,
@@ -154,7 +163,13 @@ it("reminds you at the rhythm you choose, until you stop it", async () => {
 });
 
 it("leaves an address someone else claimed to you", async () => {
-  const claimed = { id: "a2", channel: "phone", address: "555", claimed_by: "an email" } as const;
+  const claimed = {
+    id: "a2",
+    channel: "phone",
+    address: "555",
+    claimed_by: "an email",
+    by_mail: false,
+  } as const;
   const confirmed = vi.fn(() => {
     person.addresses = [{ ...claimed, claimed_by: null }];
     return Response.json({ change_set_id: "c1", summary: "Changed it", value: null });
