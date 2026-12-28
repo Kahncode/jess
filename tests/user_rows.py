@@ -38,7 +38,7 @@ from jess.commands.secrets.recording import record_secret_events
 from jess.commands.spaces import CreateSpace
 from jess.commands.updates.results import ReportedResult, record_result
 from jess.db.connection_models import CalendarRow
-from jess.db.model_models import EmbeddingModel, SpeechModel
+from jess.db.model_models import EmbeddingModel, SpeechModel, VoiceModel
 from jess.db.run_models import RunReached, ToolCall
 from jess.db.user import require_user
 from jess.providers.events import CalendarEvent, EventStatus, ReadEvents
@@ -132,6 +132,8 @@ async def fill(session: AsyncSession) -> None:
     )
     finder = {"model": "example/finder", "name": "Finder", "read_price": Decimal("0.00001")}
     await keep_listed(session, EmbeddingModel, [finder])
+    sayer = {"model": "cedar/sayer", "name": "Sayer", "character_price": 1, "second_price": 0, "voices": ["anna"]}
+    await keep_listed(session, VoiceModel, [sayer])
     await signed_in_token(session)
     stored = idempotency.StoredResponse(200, "application/json", b"{}")
     await idempotency.store(session, "key", b"request", stored)
