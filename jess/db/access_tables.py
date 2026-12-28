@@ -80,6 +80,10 @@ class SignInSession(Base):
     model: Mapped[str | None] = mapped_column(Text)
     brave: Mapped[bool] = mapped_column(Boolean, server_default=false())
     installed: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    # A notification there says only that something needs you (tech §3.12)
+    hide_details: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    # The app is in front there until then, as it last said: a notification shows in it instead
+    in_front_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class SetupCode(Base):

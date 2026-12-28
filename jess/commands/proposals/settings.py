@@ -17,6 +17,7 @@ from jess.commands.settings import (
     HomePlace,
     Locale,
     Name,
+    NotifyLimit,
     PlanningWeeks,
     Region,
     SettingsView,
@@ -29,7 +30,7 @@ _FACT_LENGTH = 200
 
 
 class SettingsWanted(BaseModel):
-    """The settings to change, those given alone. A name, a place or a region given as null is cleared."""
+    """The settings to change, those given alone. A name, a place, a region or a limit given as null is cleared."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
     name: Name | None = None
@@ -42,6 +43,13 @@ class SettingsWanted(BaseModel):
     keys_shown: bool = True
     backup_limit_gb: BackupLimit = 5
     planning_weeks: PlanningWeeks = 1
+    notify_decisions: bool = True
+    notify_failures: bool = True
+    notify_asked: bool = True
+    notify_check_ins: bool = True
+    notify_sessions: bool = True
+    # Null: no limit
+    notify_limit: NotifyLimit | None = None
 
     @model_validator(mode="after")
     def _something(self) -> Self:
@@ -81,6 +89,7 @@ class ApprovedSettings(Command[SettingsView]):
 
 class SettingsKind(ApprovalKind):
     name = "proposals.settings"
+    undated = "Nothing changes until you say yes, whenever that is"
 
     def describe(self, action: Command[Any]) -> ApprovePayload:
         if not isinstance(action, ApprovedSettings):

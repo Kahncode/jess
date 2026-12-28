@@ -22,6 +22,7 @@ function entry(id: string, summary: string, at: string, more: Partial<Entry> = {
     changes: [],
     undo: "not_undoable",
     changed_since: [],
+    notified: [],
     ...more,
   };
 }

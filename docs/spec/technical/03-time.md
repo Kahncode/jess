@@ -141,7 +141,7 @@ What's acceptable during time off differs for every person and every trip (a ski
   5. **Grouping:** notifications due within a few minutes of each other become one.
   6. **Already raised:** a matter whose card is open or dismissed isn't raised again unless its material state changed (`decisions`, §2.4, D161); failures follow the one-alert-per-incident rule (§3.1).
 - **Delivery:**
-  - **Web Push (VAPID)** to every registered device, its text encrypted for that device (D155). The VAPID key is a credential: `secrets` holds it and sends. An address to push to is accepted only when its host is a known browser push service's, so none can point into the network; iOS only once the app is added to the home screen. A notification's title is the assistant's name, from `assistant_name` (§1.19).
+  - **Web Push (VAPID)** to every registered device, its text encrypted for that device (D155). The VAPID key is a credential: `secrets` holds it and sends. An address to push to is accepted only when its host is a known browser push service's, so none can point into the network; iOS only once the app is added to the home screen. A notification's title says what it is about. On a device whose details are hidden, it is the assistant's name, from `assistant_name` (§1.19), and what is sent holds nothing else of the user's.
   - If the app is open and focused on a device, that device shows the notice in the app instead, and other devices aren't pushed.
   - **Slack DM** as an optional extra channel per kind.
   - Jess being down is covered by the outside heartbeat (§1.15), not by Jess.

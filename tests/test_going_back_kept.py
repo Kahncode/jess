@@ -66,7 +66,9 @@ async def test_the_database_of_then_gets_the_passkeys_and_the_secrets_of_now(
         script = tmp_path / "kept é.sql"
         script.write_text(_dump(migrated_database), encoding="utf-8")
         # Then: no such space, no secret yet, and a passkey and a device you removed since, with a notification on its way
-        admin.execute("TRUNCATE push_messages, push_subscriptions, sessions, passkeys, secret_uses, secrets")
+        admin.execute(
+            "TRUNCATE app_notices, push_messages, push_subscriptions, sessions, passkeys, secret_uses, secrets"
+        )
         admin.execute("SET session_replication_role = replica")
         admin.execute("DELETE FROM spaces WHERE name = 'Made since'")
         async with database.transaction(user_id=user_id) as session:
@@ -82,6 +84,7 @@ async def test_the_database_of_then_gets_the_passkeys_and_the_secrets_of_now(
         assert _rows(admin) == now
         assert admin.execute("SELECT count(*) FROM secrets WHERE space_id IS NOT NULL").fetchone() == (0,)
         assert admin.execute("SELECT count(*) FROM push_messages").fetchone() == (0,)
+        assert admin.execute("SELECT count(*) FROM app_notices").fetchone() == (0,)
         # Nothing runs on it before Jess is healthy
         assert admin.execute("SELECT state FROM update_pause").fetchone() == ("read_only",)
 

@@ -144,6 +144,19 @@ def test_only_a_self_check_failure_new_with_the_release_rolls_it_back(
     assert_running(instance, version)
 
 
+def test_each_run_tells_jess_what_the_self_check_found_and_goes_on_when_jess_cant_take_it(root: Path) -> None:
+    instance = fake(root, failing_checks={"listeners"})
+    assert run(instance) == 0
+    instance.failing_checks = set()
+    assert run(instance) == 0
+    assert instance.self_checks == [[{"id": "listeners", "message": "listeners is wrong."}], []]
+
+    instance.registry["0.2.0"] = Image("0.2.0")
+    instance.fail["report_self_check"] = "the admin API answered with 503"
+    assert run(instance) == 0
+    assert_running(instance, "0.2.0")
+
+
 @pytest.mark.parametrize(
     "options",
     [

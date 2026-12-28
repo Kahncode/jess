@@ -9,12 +9,21 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel
 
 from jess.api.dependencies import Session
 from jess.api.guard import unlogged
 from jess.api.sessions import SESSION_COOKIE, current_session
 from jess.api.written import Written
-from jess.commands.push.devices import PushDevice, add_push_device, read_push_device, remove_push_device
+from jess.commands.layer import Actor, execute
+from jess.commands.push.devices import (
+    HideDetails,
+    PushDevice,
+    add_push_device,
+    read_push_device,
+    remove_push_device,
+    say_in_front,
+)
 from shared.push_contract import Subscription
 
 router = APIRouter(tags=["push"])
@@ -47,6 +56,32 @@ async def add_device(session: Session, request: Request, body: Subscription) -> 
 @router.delete("/push/device")
 async def remove_device(session: Session, request: Request) -> Written[None]:
     return Written.of(await remove_push_device(session, await _device(session, request)))
+
+
+class Details(BaseModel):
+    hidden: bool
+
+
+@router.put("/push/details")
+async def hide_details(session: Session, request: Request, body: Details) -> Written[None]:
+    """Whether this device's notifications say what they are about, or only that something needs you."""
+    device = await _device(session, request)
+    done = await execute(session, HideDetails(session_id=device, hidden=body.hidden), actor=Actor.YOU)
+    return Written.of(done)
+
+
+class InFront(BaseModel):
+    in_front: bool
+
+
+@router.put("/push/in-front", status_code=HTTPStatus.NO_CONTENT)
+async def in_front(session: Session, request: Request, body: InFront) -> None:
+    """
+    Whether the app is open and focused on this device: notifications then show in it, and no device is pushed.
+
+    Say it every 30 seconds while it is, and at once when it no longer is: it counts for 75 seconds.
+    """
+    await say_in_front(session, await _device(session, request), in_front=body.in_front)
 
 
 async def _device(session: Session, request: Request) -> UUID:

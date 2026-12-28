@@ -55,6 +55,13 @@ async def test_a_ritual_shows_what_its_parts_gave_and_keeps_it(desk: RitualDesk)
     assert (await desk.chats.read(f"/rituals/{made['id']}"))["is_on"]
     assert await desk.wake(made) is not None
 
+    # On, it is a check-in: you are told once it has something to show, not of the try
+    assert await desk.chats.read("/notifications") == []
+    desk.chats.outside.answers = [calls("final_result", text="Nothing"), calls("final_result", lines=["Quiet"])]
+    await desk.run(made)
+    (told,) = await desk.chats.read("/notifications")
+    assert (told["kind"], told["title"], told["reason"]) == ("check_in", "Morning", "no_device")
+
     await desk.chats.write("DELETE", f"/rituals/{made['id']}")
     assert await desk.wake(made) is None
     assert await desk.chats.read(f"/rituals/runs/{run['run_id']}") == run

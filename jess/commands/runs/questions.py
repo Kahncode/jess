@@ -78,6 +78,8 @@ def answered(card: Decision) -> Answer | None:
 
 
 class _Question(DecisionKind):
+    undated = "Its run says when it needs an answer, if at all, and waits until then"
+
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:  # noqa: ARG002
         return None
 

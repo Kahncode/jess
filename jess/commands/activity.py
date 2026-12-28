@@ -6,7 +6,7 @@ Each entry says whether it can be undone, and when it can't because something it
 
 from collections import defaultdict
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Literal
 from uuid import UUID
@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.activity_why import WhyCould, why_of
 from jess.commands.changes import ChangedSince, RecordedChange, changed_since, read_changes
 from jess.commands.layer import Actor
+from jess.commands.notifications.read import NotificationView, notified_in
 from jess.commands.undo import is_final
 from jess.db.models import Base, ChangeSet, EffectRow
 
@@ -73,6 +74,8 @@ class Entry:
     why: WhyCould | None
     # The name of each row it touched that has one (a task's title, a space's name), as it is now or as it last was
     names: dict[UUID, str]
+    # "Why did you ping me?": what it told you of, each with why. Empty for any other entry
+    notified: list[NotificationView]
 
 
 @dataclass(frozen=True)
@@ -160,6 +163,7 @@ async def _entry(session: AsyncSession, change_set: ChangeSet, changes: list[Rec
         effect=None if effect is None else EffectEntry.model_validate(effect, from_attributes=True),
         why=await why_of(session, change_set, effect),
         names=await _names(session, changes),
+        notified=[],
     )
 
 
@@ -172,5 +176,11 @@ async def read_activity(
     ids = [change_set.id for change_set in page]
     changes = await read_changes(session, ids)
     undone = await _undone(session, ids)
-    entries = [await _entry(session, cs, changes.get(cs.id, []), undone=cs.id in undone) for cs in page]
+    notified = await notified_in(session, ids)
+    entries = [
+        replace(
+            await _entry(session, cs, changes.get(cs.id, []), undone=cs.id in undone), notified=notified.get(cs.id, [])
+        )
+        for cs in page
+    ]
     return Page(entries=entries, next_before=page[-1].id if more else None)

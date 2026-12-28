@@ -58,6 +58,7 @@ FILLING = [
     "agreement.save_soul",
     "backups.delete_old",
     "blocks.follow_google",
+    "notifications.less",
     "calendars.keep_jess_calendar",
     "captures.skip",
     "captures.sort",
