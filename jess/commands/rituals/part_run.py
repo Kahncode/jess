@@ -47,7 +47,7 @@ class PartSaid(BaseModel):
         return text
 
 
-def _outcome(said: PartSaid) -> Outcome:
+def outcome_of(said: PartSaid) -> Outcome:
     text = unmarked(said.text).strip()
     return Outcome(result=RunResult.DELIVER if text else RunResult.SILENT, output=text or _NOTHING)
 
@@ -70,5 +70,5 @@ async def run_part(held: HeldRun) -> Outcome | Parked:
         stable = prompt("ritual-part", await assistant_name(session, get_settings().data.root))
     # What it costs is the ritual's, as is its limit
     held.routine = routine_of(ritual_id)
-    ended = await in_background(held, AgentTask(Role.CHAT, stable, told, PartSaid, _outcome))
+    ended = await in_background(held, AgentTask(Role.CHAT, stable, told, PartSaid, outcome_of))
     return replace(ended, state={**ended.state, _STATE: str(shown.id)}) if isinstance(ended, Parked) else ended

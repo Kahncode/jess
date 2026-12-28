@@ -49,6 +49,8 @@ class PartKind[S: BaseModel]:
     settings: type[S]
     # The moment is the run's. Nothing to say: no row, and the part isn't shown
     rows: Callable[[AsyncSession, S, datetime], Awaitable[Sequence[PartRow]]]
+    # What it shows, in a few words, on the ritual's page: "Your objectives, and what came of each"
+    about: str = ""
 
 
 PART_KINDS: dict[str, PartKind[Any]] = {}

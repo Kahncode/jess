@@ -100,6 +100,8 @@ AGENT_RUNS: dict[str, Tools | None] = {
     "chat": UNWATCHED | PLAN | OF_PEOPLE | CHANGE_RITUALS | MAIL | GO_THROUGH,
     # A part of your own in a ritual, by itself or as a chat
     "ritual": UNWATCHED | PLAN | OF_PEOPLE | KEEP_IN_RITUAL,
+    # A part tried before it is saved: it changes nothing
+    "ritual_try": READS,
     "wake": UNWATCHED,
     "test_fire": UNWATCHED,
     "background": UNWATCHED,
@@ -164,5 +166,5 @@ OF_MAIL = {
 }
 # The two of a file, one after the other
 OF_SOURCES = {"sources.read_run", "sources.go_run"}
-# Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `ritual` row
-AGENT_JOBS = {"rituals.part_run"}
+# Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `ritual` and `ritual_try` rows
+AGENT_JOBS = {"rituals.part_run", "rituals.try_run"}

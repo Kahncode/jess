@@ -100,6 +100,11 @@ class RitualView(_Spec):
     parts: tuple[RitualPartView, ...]
 
     @property
+    def empty(self) -> bool:
+        """Every part is off, or there is none: it doesn't run."""
+        return not any(each.is_on for each in self.parts)
+
+    @property
     def spec(self) -> RitualSpec:
         parts = tuple(RitualPartSpec(id=each.id, is_on=each.is_on, part=each.part) for each in self.parts)
         return RitualSpec(name=self.name, schedule=self.schedule, answered=self.answered, parts=parts)
