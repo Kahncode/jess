@@ -12,8 +12,9 @@ _SECRET_NAME = re.compile(
 _LOCATION_NAME = re.compile(r"_(FILE|PATH|DIR)$", re.IGNORECASE)
 # A URL with a password in it: scheme://user:password@host
 _URL_WITH_PASSWORD = re.compile(r"://[^/\s:@]+:[^/\s@]+@")
-# The folders of config/ that hold secrets: Compose's secret files, and the vault's master key
-_SECRET_FOLDERS = ("secrets", "vault-key")
+# The folders of config/ that hold secrets: Compose's secret files, the vault's master key, and those of the sandbox's
+# proxy, whose public halves have no place there either
+_SECRET_FOLDERS = ("secrets", "vault-key", "egress-keys", "run-tokens")
 # Shorter secret files are not searched for: they would match by chance
 _MIN_SECRET_LENGTH = 8
 

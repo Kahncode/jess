@@ -25,8 +25,8 @@ from jess.commands.layer import Actor, CommandError, execute
 from jess.commands.mail_meetings.asking import fill_in, question
 from jess.commands.mail_meetings.closing import CloseMeetingCard
 from jess.commands.mail_meetings.matching import event_for, event_on
-from jess.commands.mail_meetings.reading import DETAILS, AgreedMeeting, letters_of, problem, told
-from jess.commands.mail_meetings.settling import When, clocks_of, moment_of, others_in, usual_minutes
+from jess.commands.mail_meetings.reading import DETAILS, AgreedMeeting, letters_of, problem, told, unclear_in
+from jess.commands.mail_meetings.settling import AN_HOUR, When, clocks_of, moment_of, others_in, usual_minutes
 from jess.commands.mail_meetings.waiting import is_calendar_known, last_seen, to_look_at
 from jess.commands.own_events.finding import Found, find_main_calendar
 from jess.commands.own_events.inviting import MOST_INVITED, CreateEventWithGuests
@@ -99,7 +99,7 @@ async def _ask_model(held: HeldRun, model: Model, meeting: MailMeeting, thread: 
 async def _keep_said(
     held: HeldRun, meeting_id: UUID, said: AgreedMeeting, people: list[Person], seen_at: datetime
 ) -> None:
-    unclear = {*said.unclear, *(("day",) if said.day is None else ()), *(("time",) if said.time is None else ())}
+    unclear = unclear_in(said)
     await _keep(
         held,
         meeting_id,
@@ -111,8 +111,7 @@ async def _keep_said(
         at_time=None if "time" in unclear else said.time,
         zone=said.zone,
         minutes=None if "length" in unclear else said.minutes,
-        # In the order they are asked
-        unclear=[each for each in DETAILS if each in unclear],
+        unclear=unclear,
         people=[each.address for each in people],
         names=[each.name for each in people],
         starts_at=None,
@@ -168,7 +167,11 @@ async def _when(session: AsyncSession, meeting: MailMeeting, yours: ZoneInfo, no
     if starts_at is None:
         meeting.at_time, meeting.unclear = None, ["time", *meeting.unclear]
         return None
-    minutes = meeting.minutes or await usual_minutes(session, meeting.people, now)
+    minutes, meeting.length_from = meeting.minutes, "said"
+    if minutes is None:
+        minutes = await usual_minutes(session, meeting.people, now)
+        meeting.length_from = "default" if minutes is None else "usual"
+    minutes = minutes or AN_HOUR
     return When(starts_at, starts_at + timedelta(minutes=minutes))
 
 

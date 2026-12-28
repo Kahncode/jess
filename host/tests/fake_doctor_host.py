@@ -7,6 +7,7 @@ from pathlib import Path
 from jess_host.doctor.checks.access import PUBLIC_ROUTES
 from jess_host.doctor.facts import (
     ApiRoute,
+    Confined,
     Container,
     Listener,
     Network,
@@ -20,6 +21,8 @@ UID, GID = 1001, 1002
 SECRET = "s3cret-database-password"  # noqa: S105 - invented
 MASTER_KEY = "aW52ZW50ZWQtbWFzdGVyLWtleS1mb3ItdGVzdHMtMTI="
 VAULT, KEY_FILE = ROOT / "vault", ROOT / "config" / "vault-key" / "master.key"
+# As the release ships it
+PROXY_CONFIG = Path(__file__).parents[2] / "deploy" / "egress" / "config.yaml"
 ADDRESS = "https://jess.example.ts.net"
 ROUTES = [
     *(ApiRoute(method, path, public=True) for method, path in sorted(PUBLIC_ROUTES)),
@@ -43,6 +46,9 @@ class FakeHost:
     rules: dict[str, bool] = field(default_factory=lambda: {"inviting a guest": True, "emailing guests": True})
     settings: dict[str, str | None] = field(default_factory=lambda: {"seccomp": None, "apparmor": None})
     apart: dict[str, bool] = field(default_factory=lambda: {"a run can't read another's files": True})
+    mail: dict[str, bool] = field(default_factory=lambda: {"an email without your yes": True})
+    parser: Confined = field(default_factory=lambda: Confined((), ("LC_CTYPE",)))
+    ways_out: dict[str, bool] = field(default_factory=lambda: {"a stopped run is refused": True})
     probes: list[SendProbe] = field(
         default_factory=lambda: [SendProbe("Google, work account", chosen=False, can_send="no")]
     )
@@ -81,6 +87,18 @@ class FakeHost:
         assert container == "jess-secrets-1"
         return self.rules
 
+    def mail_rules(self, container: str) -> dict[str, bool]:
+        assert container == "jess-secrets-1"
+        return self.mail
+
+    def confined(self, container: str) -> Confined:
+        assert container == "jess-worker-1"
+        return self.parser
+
+    def egress_rules(self, container: str) -> dict[str, bool]:
+        assert container == "jess-secrets-1"
+        return self.ways_out
+
     def send_probes(self, container: str) -> list[SendProbe]:
         assert container == "jess-api-1"
         return self.probes
@@ -111,6 +129,7 @@ def safe_host() -> FakeHost:
             ROOT / "config" / ".env": f"JESS_ROOT={ROOT}\nJESS_UID={UID}\nJESS_GID={GID}\nJESS_ADDRESS={ADDRESS}\n",
             ROOT / "config" / "secrets" / "db_app_password": SECRET + "\n",
             KEY_FILE: MASTER_KEY + "\n",
+            ROOT / "config" / "egress" / "config.yaml": PROXY_CONFIG.read_text(encoding="utf-8"),
         },
         sockets=[Listener("127.0.0.1", 8080, "docker-proxy"), Listener("100.101.102.103", 443, "tailscaled")],
         running=[
@@ -127,7 +146,17 @@ def safe_host() -> FakeHost:
                 ),
             ),
             Container("jess-worker-1"),
-            Container("jess-secrets-1", mounts=(VAULT,)),
+            Container("jess-secrets-1", mounts=(VAULT, ROOT / "config" / "secrets" / "egress_token")),
+            Container(
+                "jess-egress-1",
+                mounts=(
+                    ROOT / "config" / "egress" / "config.yaml",
+                    ROOT / "config" / "egress" / "start.sh",
+                    ROOT / "config" / "egress-keys",
+                    ROOT / "config" / "secrets" / "egress_token",
+                ),
+                networks=("jess_egress-internet", "jess_egress-secrets", "jess_sandbox"),
+            ),
             Container(
                 "jess-brain-1",
                 mounts=(ROOT / "data", ROOT / "index", ROOT / "config" / "secrets" / "brain_token"),
@@ -146,7 +175,9 @@ def safe_host() -> FakeHost:
         networks={
             "jess_brain": Network(internal=True, containers=("jess-api-1", "jess-brain-1", "jess-worker-1")),
             "jess_jess-sandbox": Network(internal=True, containers=("jess-api-1", "jess-sandbox-1", "jess-worker-1")),
-            "jess_sandbox": Network(internal=True, containers=("jess-sandbox-1",)),
+            "jess_sandbox": Network(internal=True, containers=("jess-egress-1", "jess-sandbox-1")),
+            "jess_egress-secrets": Network(internal=True, containers=("jess-egress-1", "jess-secrets-1")),
+            "jess_egress-internet": Network(internal=False, containers=("jess-egress-1",)),
         },
         routes=list(ROUTES),
     )

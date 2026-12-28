@@ -1,6 +1,6 @@
 # People and companies
 
-Who is around you, when you last spoke, where and when they can be reached ([features §16c](../spec/features/06-brain-and-skills.md), tech §1.5, §2.2, §3.6; D139, D140, D146; migrations 0062 and 0067). Part of the [backend](backend.md); in the API only: there is no screen yet. `jess/commands/people/`, `jess/db/people_models.py`, `jess/db/contact_models.py`, `jess/api/people.py`.
+Who is around you, when you last spoke, where and when they can be reached ([features §16c](../spec/features/06-brain-and-skills.md), tech §1.5, §2.2, §3.6; D139, D140, D146; migrations 0062 and 0067). Part of the [backend](backend.md), in the API. [On screen](frontend.md): a person's page, and how far back to look. The rest has no screen yet. `jess/commands/people/`, `jess/db/people_models.py`, `jess/db/contact_models.py`, `jess/api/people.py`.
 
 ## One for each page
 
@@ -70,7 +70,7 @@ Under `/api`, each write with its undo:
 | --- | --- |
 | `GET`/`POST /people`, `GET`/`DELETE /people/{id}`, `PUT /people/{id}/name` | `people.add`; `people.delete` and `people.rename`, or `brain.delete_page` and `brain.rename_page` once they have a page |
 | `POST /people/{id}/page`, `POST /people/{id}/join` | `people.start_page`, `people.join` |
-| `GET /people/{id}/history` | none: the contacts, 50 at a time, `before` a moment |
+| `GET /people/{id}/history` | none: the contacts, 50 at a time, `before` a moment, each with its email's subject or its event's name and its page at the provider, while Jess still has them |
 | `PUT /people/{id}/keep-in-touch` | `people.keep_in_touch`: `every_days`, or null for no longer |
 | `PUT /connections/{id}/people`, `GET /people/looking-back` | `connections.look_back`: how far back, and how far it is |
 | `PUT /people/{id}/company` | `people.set_company` |

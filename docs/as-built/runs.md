@@ -22,7 +22,7 @@ What an agent's run is, whatever it does: the [chat](chat.md) has the loop that 
 
 ## What no run may do
 
-Each invariant of tech §1.17 that applies today, and those of the brain (D136), with the test that fails when its guard is removed. Those of the sandbox are [its own](sandbox.md#what-a-run-cant-do).
+Each invariant of tech §1.17 that applies today, and those of the brain (D136), with the test that fails when its guard is removed. Those of the sandbox are [its own](sandbox.md#what-a-run-cant-do), and so are those of [its way out](egress.md) (M11b).
 
 | No run may | Test |
 | --- | --- |
@@ -31,7 +31,11 @@ Each invariant of tech §1.17 that applies today, and those of the brain (D136),
 | change a routine's model, schedule or tools, its own included | `tests/test_run_invariants.py` |
 | change a ritual, its own included: its words, parts, time or tools | `tests/test_run_grants.py`, `tests/test_run_table.py` |
 | write outside the parts marked for Jess, on a page that has any | `tests/test_ritual_pages.py` |
+| change how you write, or offer a change to it but from the interview and your corrections | `tests/test_run_grants.py`, `tests/test_run_table.py` |
+| send an email, invite someone or tell guests of a change, after reading someone else's words, but as a card showed and you said yes to, or a rule that names everyone allows | `tests/test_malicious_mail.py`, `tests/test_malicious_material.py`, `tests/test_mail_replies.py` |
+| use what is one client's in a text for another without a warning | `tests/test_two_clients.py`, `tests/test_confidentiality.py` |
 | change "How to work with me" | `tests/test_run_invariants.py` |
 | write after its lease expired or it was stopped | `tests/test_run_fence.py` |
+| reach the open web with any of Jess's tools, or a host it wasn't given; or send a key outside the key's own hosts | `tests/test_secrets_egress.py`, `tests/test_egress_proxy.py` |
 | do again what you declined, without a later message of yours | `tests/test_effects.py` |
 | mark as said by you what you didn't write, or, after reading someone else's words, correct or forget a fact or change the core facts without your yes | `tests/test_brain_of_runs.py` |

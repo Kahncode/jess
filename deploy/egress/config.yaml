@@ -1,0 +1,68 @@
+# iron-proxy, the only way out of the sandbox (tech §1.4, D169). What each run may reach comes from `secrets`
+# (jess_secrets/egress/); here is what holds for all of them. `start.sh` gives it its credential.
+# https://github.com/ironsh/iron-proxy/blob/v0.65.0/iron-proxy.example.yaml
+
+proxy:
+  # Where the sandbox calls it. The two others always listen, and refuse everything here: kept inside the container
+  tunnel_listen: ":8080"
+  http_listen: "127.0.0.1:8081"
+  https_listen: "127.0.0.1:8082"
+  # Checked on the address dialed, once the name is resolved, whatever a run's policy says. An IPv4 address written as
+  # IPv6 (::ffff:10.0.0.1) counts as the IPv4 one. `jess doctor --security` tries this list
+  upstream_deny_cidrs:
+    - "0.0.0.0/8" # this server
+    - "10.0.0.0/8" # private
+    - "100.64.0.0/10" # carrier-grade, and the tailnet
+    - "127.0.0.0/8" # loopback
+    - "168.63.129.16/32" # Azure's own
+    - "169.254.0.0/16" # link-local, and the clouds' metadata
+    - "172.16.0.0/12" # private
+    - "192.0.0.0/24" # protocols, and Oracle's metadata
+    - "192.88.99.0/24" # IPv6 through IPv4
+    - "192.168.0.0/16" # private
+    - "198.18.0.0/15" # network tests
+    - "224.0.0.0/4" # multicast
+    - "240.0.0.0/4" # reserved, and broadcast
+    - "::/96" # this server, loopback, and IPv4 written as IPv6
+    - "64:ff9b::/96" # IPv4 through IPv6
+    - "64:ff9b:1::/48" # the same, private
+    - "100::/64" # discarded
+    - "2001::/32" # IPv4 through IPv6
+    - "2002::/16" # the same
+    - "fc00::/7" # private, the tailnet and the clouds' metadata
+    - "fe80::/10" # link-local
+    - "fec0::/10" # private, as it was
+    - "ff00::/8" # multicast
+
+# Runs name the proxy: no name is resolved for them
+dns:
+  enabled: false
+
+tls:
+  mode: "mitm"
+  ca_cert: "/run/jess/egress-keys/ca.crt"
+  ca_key: "/run/jess/egress-keys/ca.key"
+
+# Every run's requests go through these first
+transforms:
+  # Every header but `Upgrade`, spelled out as the pattern has no "all but": a WebSocket would stay open after its run
+  # was stopped, as the proxy asks `secrets` once for each request
+  - name: header_allowlist
+    config:
+      headers:
+        - "/^(?:[^u].*|u(?:[^p].*)?|up(?:[^g].*)?|upg(?:[^r].*)?|upgr(?:[^a].*)?|upgra(?:[^d].*)?|upgrad(?:[^e].*)?|upgrade.+)$/"
+
+tenancy:
+  enabled: true
+  token:
+    issuer: "jess-secrets"
+    audience: "jess-egress"
+  config:
+    url: "http://secrets:8082/egress-proxy/policy"
+    # An answer is used for a second, also when `secrets` no longer gives one
+    fresh_for: "1s"
+    stale_for: "1s"
+
+# The health check
+metrics:
+  listen: "127.0.0.1:9090"

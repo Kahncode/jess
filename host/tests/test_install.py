@@ -12,7 +12,15 @@ from jess_host.install.run import Options, Session, install
 
 ROOT = Path("/srv/jess é")
 VERSION = "0.2.0"
-SECRETS = ("db_owner_password", "db_app_password", "updater_token", "secrets_token", "brain_token", "sandbox_token")
+SECRETS = (
+    "db_owner_password",
+    "db_app_password",
+    "updater_token",
+    "secrets_token",
+    "brain_token",
+    "sandbox_token",
+    "egress_token",
+)
 
 
 @dataclass
@@ -128,6 +136,7 @@ def test_installs_jess_with_the_owners_and_modes_of_the_spec() -> None:
         "secrets_token": (jess, 0o400),
         "brain_token": (jess, 0o400),
         "sandbox_token": (0, 0o444),
+        "egress_token": (jess, 0o400),
     }
     assert all(len(file.content) >= 16 for file in secrets.values())
     env = parse_env_file(machine.files[ROOT / "config" / ".env"].content.decode())

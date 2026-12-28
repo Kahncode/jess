@@ -2,7 +2,7 @@
 
 import json
 
-from jess_host.doctor.facts import ApiRoute, FactUnavailableError, SendProbe
+from jess_host.doctor.facts import ApiRoute, Confined, FactUnavailableError, SendProbe
 
 
 def parse_routes(text: str) -> list[ApiRoute]:
@@ -16,7 +16,7 @@ def parse_routes(text: str) -> list[ApiRoute]:
 
 
 def parse_rules(text: str, of: str) -> dict[str, bool]:
-    """What `secrets write-rules` and `sandbox-probe` print: whether each rule holds. No rule at all is no answer."""
+    """What `secrets write-rules`, `mail-rules`, `egress-rules` and `sandbox-probe` print: whether each rule holds. No rule at all is no answer."""
     try:
         rules = {str(name): holds is True for name, holds in json.loads(text.strip().splitlines()[-1]).items()}
     except IndexError, ValueError, AttributeError:
@@ -34,6 +34,16 @@ def parse_send_probes(text: str) -> list[SendProbe]:
         return [SendProbe(str(each["account"]), each["chosen"] is True, str(each["can_send"])) for each in found]
     except (IndexError, ValueError, KeyError, TypeError) as error:
         msg = "the API didn't say whether a mailbox could send"
+        raise FactUnavailableError(msg) from error
+
+
+def parse_confined(text: str) -> Confined:
+    """What `python -m jess confined` prints, as JSON on its last line."""
+    try:
+        found = json.loads(text.strip().splitlines()[-1])
+        return Confined(tuple(map(str, found["through"])), tuple(map(str, found["environment"])))
+    except (IndexError, ValueError, KeyError, TypeError) as error:
+        msg = "the worker didn't say what the process that reads files could do"
         raise FactUnavailableError(msg) from error
 
 

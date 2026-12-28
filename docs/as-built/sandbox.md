@@ -1,6 +1,6 @@
 # Sandbox
 
-Where Jess runs programs, in a container that holds nothing of yours, each run cut off from the others and from the server (M11b). The target: [tech §1.6, §1.8](../spec/technical/01-backbone.md), [D26 and D169](../spec/decisions.md); what was tried first: [sandbox-spikes.md](../research/sandbox-spikes.md). Nothing in the app runs a program yet: the self-check does. Not yet: any way out to a network, workspaces and the agents' tools.
+Where Jess runs programs, in a container that holds nothing of yours, each run cut off from the others and from the server (M11b). The target: [tech §1.6, §1.8](../spec/technical/01-backbone.md), [D26 and D169](../spec/decisions.md); what was tried first: [sandbox-spikes.md](../research/sandbox-spikes.md). Nothing in the app runs a program yet: the self-check does. Not yet: a run's use of [the way out to a network](egress.md), workspaces and the agents' tools.
 
 | Where | What |
 | --- | --- |

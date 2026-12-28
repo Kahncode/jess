@@ -76,7 +76,8 @@ function usePage<K extends string>(props: PageEditorProps<K>) {
   };
 }
 
-function SavedSince({
+/** The page was saved elsewhere while you were writing: you keep one of the two. */
+export function SavedSince({
   texts,
   onKeepMine,
   onKeepSaved,

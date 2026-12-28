@@ -3,14 +3,16 @@
 import asyncio
 import json
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from uuid import UUID
 
 import pytest
 from sqlalchemy import update
 
-from jess.commands.effects import checker
+from jess.commands.effects import checker, judging
 from jess.commands.effects.checker import AGREED, Doubt
 from jess.db.chat_models import Message
 from jess.db.connection_models import CalendarRow
@@ -60,6 +62,25 @@ async def test_what_a_rule_allows_is_done_once_the_checker_agrees(desk: EffectDe
         assert each in said
 
 
+def late_once_asked(monkeypatch: pytest.MonkeyPatch, reply: Reply) -> None:
+    """The time for an answer is up as soon as the model was asked for `reply`, however slow the machine is."""
+
+    @asynccontextmanager
+    async def until_asked(_: float) -> AsyncIterator[None]:
+        async def expire() -> None:
+            await reply.asked.wait()
+            limit.reschedule(asyncio.get_running_loop().time())
+
+        async with asyncio.timeout(None) as limit:
+            expiring = asyncio.create_task(expire())
+            try:
+                yield
+            finally:
+                expiring.cancel()
+
+    monkeypatch.setattr(judging, "asyncio", SimpleNamespace(timeout=until_asked))
+
+
 @pytest.mark.parametrize(
     ("answers", "doubt"),
     [
@@ -82,7 +103,9 @@ async def test_anything_but_a_clear_yes_is_a_card(
     await desk.allow(MARTA)
     desk.model.answers = answers
     if "timeout" in request.node.name:
-        monkeypatch.setattr(checker, "_SECONDS", 0.5)
+        (reply,) = answers
+        assert isinstance(reply, Reply)
+        late_once_asked(monkeypatch, reply)
 
     async with desk.run("chat") as held:
         acted = await desk.want(held, desk.move(guests=(MARTA,)))

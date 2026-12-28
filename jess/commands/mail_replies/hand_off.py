@@ -6,6 +6,7 @@ as for an email, by the same checks, for the person it is for.
 """
 
 import re
+from datetime import date
 from typing import Any, ClassVar
 from urllib.parse import quote
 from uuid import UUID, uuid7
@@ -113,6 +114,17 @@ class HandOffKind(DecisionKind):
 KIND = register_kind(HandOffKind())
 
 
+def told(today: date, knows: str, now_says: str | None, say: str) -> str:
+    """What the writer is given. `now_says`: the message to change."""
+    parts = (
+        f"Today is {today:%A %Y-%m-%d}.",
+        f"What is known:\n{knows}" if knows else "",
+        f"The message as it is:\n{now_says}" if now_says else "",
+        f"What the user wants said:\n{say}",
+    )
+    return "\n\n".join(filter(None, parts))
+
+
 async def hand_off(held: HeldRun, person_id: UUID, say: str, changes: UUID | None = None) -> DecisionView:
     """Write it, and raise its card. `changes`: the open card of the message to write again, which says it from then on."""
     from jess.agents.prompts import prompt  # noqa: PLC0415 - the agents use the commands
@@ -131,10 +143,8 @@ async def hand_off(held: HeldRun, person_id: UUID, say: str, changes: UUID | Non
         name, today = await assistant_name(session, get_settings().data.root), await database_now(session)
     how = await how_to_write(held, Recipient(Channel.WHATSAPP, address=number, person_id=person_id), answers=False)
     knows = await what_jess_knows(held, (), None, person_id)
-    told = [f"Today is {today:%A %Y-%m-%d}.", f"What is known:\n{knows}" if knows else ""]
-    told += [f"The message as it is:\n{now_says}" if now_says else "", f"What the user wants said:\n{say}"]
     instructions = f"{prompt('write-message', name)}\n\n{how.instructions}"
-    said = await structured(await drafter(held, None), instructions, "\n\n".join(filter(None, told)), Message)
+    said = await structured(await drafter(held, None), instructions, told(today, knows, now_says, say), Message)
     warnings = await _warnings(held, HandOff(space_id=space_id, person_id=person_id, words=said.text))
     link = f"https://wa.me/{number.lstrip('+')}?text={quote(said.text, safe='')}" if number else None
     payload = ConfirmPayload(

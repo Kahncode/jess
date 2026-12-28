@@ -11,9 +11,13 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.people.views import get_person
-from jess.db.connection_models import Connection
+from jess.db.calendar_models import CalendarEventRow
+from jess.db.connection_models import CalendarRow, Connection
 from jess.db.contact_models import ContactMade
+from jess.db.mail_models import EmailRow
 from jess.db.people_models import ContactAddress
+from jess.providers.registry import event_page, thread_page
+from shared.sign_in_contract import Provider
 
 # Fewer answers than this tell nothing usual, and older ones than the last of these say little of now
 _FEWEST, _LATEST = 3, 20
@@ -45,6 +49,14 @@ class ContactView(BaseModel):
     email_id: str | None
     calendar_id: str | None
     event_id: str | None
+    # The email's subject, or the meeting's name, while Jess has it. Someone else's words: only ever text
+    title: str | None
+    # Its page at the provider, None when there is none now
+    link: str | None
+
+
+# The rest is of its account
+_KEPT = ContactView.model_fields.keys() - {"connection_id", "title", "link"}
 
 
 class PersonHistory(BaseModel):
@@ -87,12 +99,33 @@ async def usually_answers_in(session: AsyncSession, person_id: UUID) -> timedelt
     return usual_wait((f"{account}/{thread}", at, direction) for account, thread, at, direction in rows)
 
 
+def _view(contact: ContactMade, account: Connection | None, title: str | None, event_link: str | None) -> ContactView:
+    link = None
+    if account is not None and contact.thread_id is not None:
+        link = thread_page(Provider(account.provider), contact.thread_id, account.name)
+    elif account is not None and event_link is not None:
+        link = event_page(Provider(account.provider), event_link, account.name)
+    kept = {name: getattr(contact, name) for name in _KEPT}
+    return ContactView(**kept, connection_id=account.id if account else None, title=title or None, link=link)
+
+
 async def read_history(
     session: AsyncSession, person_id: UUID, *, before: datetime | None = None, limit: int = 50
 ) -> PersonHistory:
     await get_person(session, person_id)
-    query = _of(person_id).add_columns(Connection.id)
-    query = query.outerjoin(Connection, Connection.account_id == ContactMade.account_id)
+    query = _of(person_id).add_columns(Connection, EmailRow.subject, CalendarEventRow.title, CalendarEventRow.link)
+    query = (
+        query.outerjoin(Connection, Connection.account_id == ContactMade.account_id)
+        .outerjoin(EmailRow, (EmailRow.connection_id == Connection.id) & (EmailRow.external_id == ContactMade.email_id))
+        .outerjoin(
+            CalendarRow,
+            (CalendarRow.connection_id == Connection.id) & (CalendarRow.external_id == ContactMade.calendar_id),
+        )
+        .outerjoin(
+            CalendarEventRow,
+            (CalendarEventRow.calendar_id == CalendarRow.id) & (CalendarEventRow.external_id == ContactMade.event_id),
+        )
+    )
     if before is not None:
         query = query.where(ContactMade.at < before)
     rows = (await session.execute(query.order_by(ContactMade.at.desc(), ContactMade.id).limit(limit))).all()
@@ -102,10 +135,7 @@ async def read_history(
         last_contact=(await session.execute(last)).scalar_one(),
         usually_answers_in_min=None if wait is None else round(wait.total_seconds() / 60),
         contacts=[
-            ContactView(
-                connection_id=connection_id,
-                **{name: getattr(row, name) for name in ContactView.model_fields if name != "connection_id"},
-            )
-            for row, connection_id in rows
+            _view(contact, connection, subject or event_title, event_link)
+            for contact, connection, subject, event_title, event_link in rows
         ],
     )

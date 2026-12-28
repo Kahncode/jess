@@ -12,6 +12,8 @@ from jess_host.update.ports import Health, Instance, UpdateError
 TIMEOUT_SECONDS = 300
 POLL_SECONDS = 5
 FAILURE = "failure"
+# What a sign-in at Google may do, which no release changes: going back would mend nothing
+_NOT_OF_A_RELEASE = frozenset({"mail-sending"})
 
 
 def problem(health: Health, version: str, elapsed: float) -> str | None:
@@ -46,7 +48,7 @@ def failures(results: Mapping[str, str]) -> list[str]:
 
 def new_failures(baseline: Collection[str], results: Mapping[str, str]) -> list[str]:
     """Failures of checks that didn't fail before the update: only those count against the release."""
-    return [result_id for result_id in failures(results) if result_id not in baseline]
+    return [each for each in failures(results) if each not in baseline and each not in _NOT_OF_A_RELEASE]
 
 
 def check_release(instance: Instance, version: str, started: float, baseline: Collection[str]) -> None:

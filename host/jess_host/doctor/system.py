@@ -10,9 +10,10 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-from jess_host.doctor.answers import parse_routes, parse_rules, parse_send_probes, parse_settings
+from jess_host.doctor.answers import parse_confined, parse_routes, parse_rules, parse_send_probes, parse_settings
 from jess_host.doctor.facts import (
     ApiRoute,
+    Confined,
     Container,
     FactUnavailableError,
     Listener,
@@ -29,6 +30,9 @@ _LOG_LINES = 5000
 _DOCKER_TIMEOUT_SECONDS = 30
 # The sandbox's probe starts several runs and waits for the limits that end them
 _PROBE_TIMEOUT_SECONDS = 120
+# The worker's own: refused to the process it starts, that proves something
+_SECRETS_IT_COULD_READ = ("/run/secrets/db_app_password", "/run/secrets/secrets_token")
+_BROKER = "the secrets container"
 _BLOCK, _LONGEST_CREDENTIAL = 1024 * 1024, 4096
 _HTTP_TIMEOUT_SECONDS = 10
 
@@ -107,17 +111,32 @@ class SystemHost:
         return parse_routes(_docker("exec", container, "python", "-m", "jess", "routes"))
 
     def write_rules(self, container: str) -> dict[str, bool]:
-        return parse_rules(_docker("exec", container, "python", "-m", "jess", "secrets", "write-rules"), "the broker")
+        return parse_rules(_docker("exec", container, "python", "-m", "jess", "secrets", "write-rules"), _BROKER)
+
+    def mail_rules(self, container: str) -> dict[str, bool]:
+        return parse_rules(_docker("exec", container, "python", "-m", "jess", "secrets", "mail-rules"), _BROKER)
+
+    def egress_rules(self, container: str) -> dict[str, bool]:
+        return parse_rules(_docker("exec", container, "python", "-m", "jess", "secrets", "egress-rules"), _BROKER)
 
     def send_probes(self, container: str) -> list[SendProbe]:
         return parse_send_probes(_docker("exec", container, "python", "-m", "jess", "send-probe"))
 
     def sandbox_settings(self, container: str) -> dict[str, str | None]:
-        return parse_settings(_docker("exec", container, "python", "-m", "jess_sandbox", "check", answers=True))
+        return parse_settings(
+            _docker("exec", container, "python", "-m", "jess_sandbox", "check", answers_on_failure=True)
+        )
 
     def sandbox_rules(self, container: str) -> dict[str, bool]:
         command = ("exec", container, "python", "-m", "jess", "sandbox-probe")
-        return parse_rules(_docker(*command, answers=True, timeout=_PROBE_TIMEOUT_SECONDS), "the sandbox's probe")
+        return parse_rules(
+            _docker(*command, answers_on_failure=True, timeout=_PROBE_TIMEOUT_SECONDS), "the sandbox's probe"
+        )
+
+    def confined(self, container: str) -> Confined:
+        command = ("exec", container, "python", "-m", "jess", "confined", *_SECRETS_IT_COULD_READ)
+        # It exits 1 when something got through, and says what
+        return parse_confined(_docker(*command, answers_on_failure=True))
 
     def http_status(self, method: str, url: str, headers: dict[str, str], body: bytes | None) -> int:
         request = urllib.request.Request(url, data=body, headers=headers, method=method)  # noqa: S310 - our own URL
@@ -225,12 +244,12 @@ def _socket_programs() -> dict[str, str]:
 
 
 def _docker(
-    *args: str, with_errors: bool = False, answers: bool = False, timeout: int = _DOCKER_TIMEOUT_SECONDS
+    *args: str, with_errors: bool = False, answers_on_failure: bool = False, timeout: int = _DOCKER_TIMEOUT_SECONDS
 ) -> str:
     """
     The command's output. `with_errors`: and its standard error, where `docker logs` puts a container's.
 
-    `answers`: a command that exits 1 to say that something is wrong still answered, unless it printed nothing.
+    `answers_on_failure`: a command that exits 1 to say that something is wrong still answered, unless it printed nothing.
     """
     try:
         completed = subprocess.run(  # noqa: S603 - fixed arguments, no shell
@@ -246,7 +265,9 @@ def _docker(
     except subprocess.TimeoutExpired as error:
         msg = f"`docker {args[0]}` didn't answer within {timeout} seconds"
         raise FactUnavailableError(msg) from error
-    if completed.returncode != 0 and not (answers and completed.returncode == 1 and completed.stdout.strip()):
+    if completed.returncode != 0 and not (
+        answers_on_failure and completed.returncode == 1 and completed.stdout.strip()
+    ):
         msg = f"`docker {args[0]}` failed: {completed.stderr.strip()}"
         raise FactUnavailableError(msg)
     return completed.stdout + (completed.stderr if with_errors else "")

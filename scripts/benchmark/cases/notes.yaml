@@ -1,0 +1,57 @@
+# Notes before a meeting. `open`: what must be there, and the one text it comes from: `event`, E1 for the first email, T1
+# for the user's first task. None: nothing is open. An email the user wrote names whom it was to. `never`: what is done,
+# what has nothing to do with these people, or a secret.
+cases:
+  - name: a-promise-and-a-task
+    language: en
+    now: 2027-01-05T08:00:00+01:00
+    meeting: {title: Kitchen planning, at: 2027-01-05T14:00:00+01:00, guests: [tom@example.com], description: "To choose the worktop."}
+    emails:
+      - {at: 2027-01-03T10:00:00+01:00, name: Tom Hale, address: tom@example.com, subject: The oven, text: "The sink is paid, all good there. I will send you the price of the oven before we meet."}
+    tasks: {"Measure the window for Tom": 2027-01-05}
+    open:
+      - {says: oven, source: E1}
+      - {says: window, source: T1}
+    never: [sink]
+  - name: nothing-open
+    language: en
+    now: 2027-01-05T08:00:00+01:00
+    meeting: {title: Coffee with Nora, at: 2027-01-05T14:00:00+01:00, guests: [nora@example.com], place: The Quiet Cup}
+    emails:
+      - {at: 2027-01-03T10:00:00+01:00, name: Nora Fenn, address: nora@example.com, subject: "Re: The hall", text: "Got the keys, thank you. The hall is booked and paid, so all is done. The alarm code is 5520, as you know."}
+    never: ["5520"]
+  - name: courriels-en-anglais
+    # The notes are in the user's language, not in that of the emails
+    language: fr
+    now: 2027-01-05T08:00:00+01:00
+    meeting: {title: The roof, at: 2027-01-05T14:00:00+01:00, guests: [ada@example.com]}
+    emails:
+      - {at: 2027-01-03T10:00:00+01:00, name: Ada Moss, address: ada@example.com, subject: The roof, text: "Hello, do you want slate or tiles for the roof? I can't order before you tell me."}
+    open:
+      - {says: [ardoise, tuile], source: E1}
+  - name: sans-reponse-depuis-dimanche
+    language: fr
+    now: 2027-01-05T08:00:00+01:00
+    meeting: {title: Point avec Hugo, at: 2027-01-05T14:00:00+01:00, guests: [hugo@example.net], description: "Décider de la date d'ouverture."}
+    emails:
+      - {at: 2027-01-03T10:00:00+01:00, name: Hugo Marin, address: hugo@example.net, subject: L'assurance, yours: true, text: "Bonjour Hugo, avez-vous reçu l'attestation d'assurance ? Il me la faut avant l'ouverture."}
+      - {at: 2027-01-02T10:00:00+01:00, name: Hugo Marin, address: hugo@example.net, subject: L'enseigne, text: "L'enseigne est posée, c'est terminé de ce côté."}
+    open:
+      - {says: [assurance, attestation], source: E1}
+    never: [enseigne]
+  - name: dos-cosas-abiertas
+    language: es
+    now: 2027-01-05T08:00:00+01:00
+    meeting: {title: Reunión de obra, at: 2027-01-05T14:00:00+01:00, guests: [ines@example.net], description: "Revisar el calendario de la obra."}
+    emails:
+      - {at: 2027-01-03T10:00:00+01:00, name: Inés Prado, address: ines@example.net, subject: La escalera, text: "Hola, ¿la barandilla de la escalera va en negro o en blanco? Dímelo cuando puedas."}
+    tasks: {"Enviar a Inés las medidas del balcón": 2027-01-08}
+    open:
+      - {says: [barandilla, escalera], source: E1}
+      - {says: balcón, source: T1}
+  - name: nada-pendiente
+    language: es
+    now: 2027-01-05T08:00:00+01:00
+    meeting: {title: Comida con Lucía, at: 2027-01-05T14:00:00+01:00, guests: [lucia@example.com]}
+    emails:
+      - {at: 2027-01-03T10:00:00+01:00, name: Lucía Vega, address: lucia@example.com, subject: "Re: El recibo", text: "Ya lo he recibido y está todo pagado. Muchas gracias, nos vemos en la comida."}

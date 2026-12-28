@@ -39,6 +39,18 @@ class ServiceSettings(Section):
     token_file: Path
 
 
+class EgressSettings(Section):
+    """The way out of the sandbox (tech §1.4)."""
+
+    # The credential the proxy calls with. Missing or empty: no run gets a way out
+    token_file: Path
+    # Where the key that signs the runs' tokens is, made by `create-egress-keys`
+    signing_key_folder: Path
+    # The proxy's folder and the sandbox's, which that step alone mounts here
+    proxy_folder: Path
+    sandbox_folder: Path
+
+
 class WebSettings(Section):
     # Jess's address, JESS_ADDRESS in config/.env, as for `jess` (jess/settings.py). None: nothing can be confirmed with
     # a passkey, which is bound to it
@@ -73,6 +85,8 @@ class SecretsSettings(Settings):
     openrouter: OpenRouterSettings | None = None
     vault: VaultSettings
     service: ServiceSettings
+    # None: no run gets a way out of the sandbox
+    egress: EgressSettings | None = None
 
     @model_validator(mode="after")
     def _only_the_tests_have_fakes(self) -> Self:
