@@ -55,6 +55,7 @@ from jess.api.run_events import router as run_events_router
 from jess.api.runs import router as runs_router
 from jess.api.scheduling import router as scheduling_router
 from jess.api.secrets import router as secrets_router
+from jess.api.send_list import router as send_list_router
 from jess.api.series import router as series_router
 from jess.api.slow_burn import router as slow_burn_router
 from jess.api.sources import router as sources_router
@@ -135,6 +136,7 @@ def _all_routes() -> APIRouter:
         slow_burn_router,
         automations_router,
         rituals_router,
+        send_list_router,
         runs_router,
         run_events_router,
         chats_router,

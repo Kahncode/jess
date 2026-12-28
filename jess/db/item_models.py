@@ -62,6 +62,7 @@ class Item(Base):
         CheckConstraint("owner IN ('you', 'jess', 'together')", name="owner"),
         CheckConstraint("done_kind IN ('finite', 'ongoing')", name="done_kind"),
         CheckConstraint("estimate_min BETWEEN 1 AND 100000", name="estimate_min"),
+        CheckConstraint("took IN ('quicker', 'about_right', 'longer')", name="took"),
         CheckConstraint("mode IN ('deep', 'quick', 'call', 'email', 'errand', 'admin', 'social')", name="mode"),
         CheckConstraint(
             "(time_box_start IS NULL) = (time_box_end IS NULL) AND time_box_start <= time_box_end", name="time_box"
@@ -98,6 +99,8 @@ class Item(Base):
     done_kind: Mapped[str] = mapped_column(Text)
     due: Mapped[date | None] = mapped_column(Date)
     estimate_min: Mapped[int | None] = mapped_column(Integer)
+    # How long it took beside that, as you said once it was done: kept, and used for nothing yet (M16)
+    took: Mapped[str | None] = mapped_column(Text)
     mode: Mapped[str | None] = mapped_column(Text)
     place_id: Mapped[UUID | None] = mapped_column(
         Uuid, ForeignKey("places.id", deferrable=True, initially="DEFERRED"), index=True

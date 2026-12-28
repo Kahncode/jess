@@ -14,6 +14,7 @@ import yaml
 from pydantic import Field
 from pydantic_ai.models import Model
 
+from benchmark.briefing_cases import BriefingCase
 from benchmark.judging import Case, Data, Ended, Verdict
 from benchmark.mail_cases import MailCase
 from benchmark.source_cases import SourceCase
@@ -218,6 +219,7 @@ JOBS: dict[str, type[_File]] = {
     "edits": _File[EditCase],
     "audience": _File[AudienceCase],
     "chat": _Texts[TextCase],
+    "briefings": _Texts[BriefingCase],
     "drafting": _Texts[DraftingCase],
     "messages": _Texts[MessageCase],
 }
