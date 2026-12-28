@@ -17,15 +17,19 @@
   const toggles = (label, names, on, css = 'row') => `<div class="p-field">${label ? `<span class="label">${label}</span>` : ''}<div class="${css}">${names.map(n => `<button class="btn sm ${on.includes(n) ? 'p-on' : ''}" aria-pressed="${on.includes(n)}">${n}</button>`).join('')}</div></div>`;
   const plain = (names, on) => `<span class="seg">${names.map(name => `<button aria-pressed="${name === on}">${name}</button>`).join('')}</span>`;
   const month = on => `<div class="row">${plain(['Days of the month', 'A day of the week'], on)}</div>`;
-  const chosen = (every, unit, parts, next, act, at) => `<div class="card" data-from="fixed"><h3>Repeat</h3>${kinds('On a schedule')}
+  const chosen = (every, unit, parts, next, act, at, missed = 'It stays, marked late, until you do it. The next one keeps its date.') => `<div class="card" data-from="fixed"><h3>Repeat</h3>${kinds('On a schedule')}
     <div class="row p-fields">${field('Every', every, true)}${pick('', unit)}${field('From', '17/12/26', true)}${at ? field('At', at, true) : ''}</div>${parts}
-    <div class="p-field"><span class="label">If one is missed</span><div class="row">${plain(['Still needed', 'Skip it'], 'Still needed')}</div><span class="small muted">It stays, marked late, until you do it. The next one keeps its date.</span></div>
+    <div class="p-field"><span class="label">If one is missed</span><div class="row">${plain(['Still needed', 'Skip it'], 'Still needed')}</div><span class="small muted">${missed}</span></div>
     <p class="small muted">Next: ${next}. Times are where you are. <button class="d-link">Use one time zone</button></p>${buttons('Repeat', act)}</div>`;
   const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const DATES = [...Array.from({ length: 31 }, (_, i) => String(i + 1)), 'The last day'];
   const ends = `<div class="p-field"><span class="label">Ends</span><div class="row p-fields">${plain(['Never', 'On a date', 'After some times'], 'After some times')}${field('Times', '10', true)}</div></div>`;
-  Plan.repeatWeek = () => chosen('1', 'weeks', toggles('On', WEEK, WEEK.slice(0, 5)) + links('Only the day it starts on', 'No set time', 'Set when it ends'), 'Thu 17/12, then Fri 18/12', 'repeating-week', '18:00');
+  Plan.repeatWeek = () => chosen('1', 'weeks', toggles('On', WEEK, WEEK.slice(0, 5)) + links('Only the day it starts on', 'Add a time', 'Every few hours', 'No set time', 'Set when it ends'), 'Thu 17/12, then Fri 18/12', 'repeating-week', '18:00');
+  // Several times a day, one by one or every few hours (D177)
+  const each = n => `Each one stays, marked late, until you do it: after a missed day, there are ${n} to do.`;
+  Plan.repeatTimes = () => chosen('1', 'days', `<div class="row p-fields">${field('And at', '20:00', true)}<button class="btn sm">Remove</button></div>` + links('Add a time', 'Every few hours', 'No set time', 'Set when it ends'), 'Thu 17/12, 20:00, then Fri 18/12, 08:00', 'repeating-times', '08:00', each(2));
+  Plan.repeatHours = () => chosen('1', 'days', `<div class="row p-fields">${field('Hours apart', '3', true)}${field('First at', '09:00', true)}${field('Last by', '18:00', true)}</div><p class="small muted">At 09:00, 12:00, 15:00 and 18:00.</p>` + links('Choose each time', 'No set time', 'Set when it ends'), 'Thu 17/12, 12:00, then Thu 17/12, 15:00', 'repeating-hours', '', each(4));
   Plan.repeatEnds = () => chosen('2', 'weeks', toggles('On', WEEK, ['Tue', 'Thu']) + ends + links('Monday to Friday', 'Only the day it starts on', 'Set a time'), 'Thu 17/12, then Tue 29/12', 'repeating-ends');
   Plan.repeatMonth = () => chosen('1', 'months', month('Days of the month') + toggles('', DATES, ['The last day'], 'p-dates') + links('Only the day it starts on', 'Set a time', 'Set when it ends'), 'Thu 31/12, then 31/01/27', 'repeating-month');
   Plan.repeatYear = () => chosen('1', 'years', toggles('In', MONTHS, ['March', 'September']) + month('A day of the week') + `<div class="row p-fields">${pick('', 'The first')}${pick('', 'Monday')}</div>` + links('Only the day it starts on', 'Set a time', 'Set when it ends'), '01/03/27, then 06/09/27', 'repeating-year');
@@ -48,11 +52,12 @@
   Plan.repeatLines = {
     repeating: "Every 2 years, from 14/12/24. Next: 14/12/28. If it's missed, it stays until done.", 'repeating-after': 'Every 12 months after you last did it. Next: about 05/10/27.',
     'repeating-week': "Every weekday at 18:00. Next: Thu 17/12. If it's missed, it stays until done.", 'repeating-ends': "Every 2 weeks on Tuesday and Thursday, 10 times. Next: Thu 17/12. If it's missed, it stays until done.",
+    'repeating-times': "Every day at 08:00 and 20:00. Next: Thu 17/12, 20:00. If it's missed, it stays until done.", 'repeating-hours': "Every day, every 3 hours from 09:00 to 18:00. Next: Thu 17/12, 12:00. If it's missed, it stays until done.",
     'repeating-month': "The last day of each month. Next: Thu 31/12. If it's missed, it stays until done.", 'repeating-year': "The first Monday of March and September. Next: 01/03/27. If it's missed, it stays until done.",
     reminding: "I'll remind you Thu 17/12 at 14:30", 'reminding-when': "I'll remind you when Book the room is done, or Fri 18/12 at the latest",
-    'moved-one': 'This one moved to Sat 19/12 10:00. The others stay', 'skipped-one': 'Skipped Sun 20/12. Next: Sun 27/12',
+    'moved-one': 'This one moved to Sat 19/12 10:00. The others stay', 'skipped-one': 'Skipped Sun 20/12, 10:00. Next: Sun 27/12, 10:00',
   };
-  Plan.repeatForms = { repeat: Plan.repeatForm, 'repeat-skip': it => Plan.repeatForm(it, true), 'repeat-after': Plan.repeatAfter, 'repeat-week': Plan.repeatWeek, 'repeat-ends': Plan.repeatEnds, 'repeat-month': Plan.repeatMonth, 'repeat-year': Plan.repeatYear, remind: Plan.remindForm, 'remind-when': Plan.remindWhen, 'move-one': Plan.moveOne };
+  Plan.repeatForms = { repeat: Plan.repeatForm, 'repeat-skip': it => Plan.repeatForm(it, true), 'repeat-after': Plan.repeatAfter, 'repeat-week': Plan.repeatWeek, 'repeat-ends': Plan.repeatEnds, 'repeat-times': Plan.repeatTimes, 'repeat-hours': Plan.repeatHours, 'repeat-month': Plan.repeatMonth, 'repeat-year': Plan.repeatYear, remind: Plan.remindForm, 'remind-when': Plan.remindWhen, 'move-one': Plan.moveOne };
 
   /** The past and next times of a repeating item: [when, what, open]. Open ones can be moved or skipped alone. */
   Plan.times = it => {

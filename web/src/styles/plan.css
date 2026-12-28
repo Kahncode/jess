@@ -103,6 +103,10 @@
 /* Jess on this task, and a repeating one's times */
 .p-next { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line); }
 .p-next:first-child { border-top: 0; }
+/* Several on one day, under it */
+.p-day { padding-top: 8px; border-top: 1px solid var(--line); }
+.p-day:first-child { padding-top: 0; border-top: 0; }
+.p-day .p-next { border-top: 0; padding-left: 12px; }
 /* Fields side by side line up on their boxes, whether or not each has a label */
 .p-fields { align-items: end; }
 .p-unit { line-height: var(--control); }

@@ -6,7 +6,7 @@ import { useState } from "react";
 import type { Formatter } from "@/lib/format";
 import { useFormat } from "@/shell/format";
 import { type Item } from "./data";
-import { type Occurrence, onDay } from "./repeats";
+import { type Occurrence, whenOf } from "./repeats";
 import { openItems, useItemWrites } from "./writes";
 
 export interface Asking {
@@ -17,9 +17,9 @@ export interface Asking {
 
 const FAILED = "That didn't go through. Try again.";
 
-/** A repeating one's line: "Done for Mon 14/12". */
+/** A repeating one's line: "Done for Mon 14/12, 08:00". */
 function doneLine(format: Formatter, current: Occurrence | null) {
-  return current ? () => `Done for ${onDay(format, current.due_on)}` : undefined;
+  return current ? () => `Done for ${whenOf(format, current)}` : undefined;
 }
 
 export function useFinish() {

@@ -1,5 +1,5 @@
-// The rarer parts of the Repeat form (plan-item-1-repeat.js), each shown once asked for: a time of day, the days of the
-// week or of the month, the months, and when it ends.
+// The rarer parts of the Repeat form (plan-item-1-repeat.js), each shown once asked for: the days of the week or of the
+// month, the months, and when it ends. Its times of day are in repeat-times-fields.tsx.
 
 import { LinkButton } from "@/components/button";
 import { Segmented } from "@/components/segmented";
@@ -14,6 +14,7 @@ import {
   type Ends,
   monthOf,
   type SetValues,
+  timeLinks,
   type Values,
   weekdayOf,
 } from "./repeat-draft";
@@ -25,23 +26,6 @@ const MONTHS = Array.from({ length: 12 }, (_, at) => at + 1);
 interface PartProps {
   values: Values;
   set: SetValues;
-}
-
-/** Its time, beside how often. */
-export function AtField({ values, set }: PartProps) {
-  if (values.at === null) return null;
-  return (
-    <Field
-      label="At"
-      type="time"
-      short
-      required={false}
-      value={values.at}
-      onValue={(at) => {
-        set({ at });
-      }}
-    />
-  );
 }
 
 function Toggle({
@@ -269,7 +253,7 @@ export function MoreLinks({ values, set }: PartProps) {
   const schedule = values.kind === "schedule";
   const links: [string, Partial<Values>][] = [
     ...(schedule ? daysLinks(values) : []),
-    values.at === null ? ["Set a time", { at: "09:00" }] : ["No set time", { at: null }],
+    ...timeLinks(values),
   ];
   if (schedule && !values.ends)
     links.push(["Set when it ends", { ends: { by: "times", on: "", times: "10" } }]);

@@ -10,7 +10,7 @@ import type { Formatter } from "@/lib/format";
 import { useFormat } from "@/shell/format";
 import { liveQuery } from "@/shell/live";
 import { type Call, useWrite, type Written } from "@/shell/undo-context";
-import { clock, type Occurrence, onDay, repeatLine } from "./repeats";
+import { clock, type Occurrence, onDay, repeatLine, whenOf } from "./repeats";
 
 export type Repeat = Schemas["OnSchedule"] | Schemas["AfterDone"];
 export type ReminderWhen = Schemas["At"] | Schemas["BeforeDue"] | Schemas["OnCondition"];
@@ -27,14 +27,14 @@ export const remindersQuery = (id: string) =>
     tables: ["change_sets"],
   });
 
-/** The next dates it would come on, on this schedule, as the server would create them; none asked for without one. */
-export const repeatDatesQuery = (id: string, schedule: Schemas["OnSchedule"] | null) =>
+/** The next times it would come, on this schedule, as the server would create them; none asked for without one. */
+export const repeatTimesQuery = (id: string, schedule: Schemas["OnSchedule"] | null) =>
   queryOptions({
-    queryKey: ["repeat-dates", id, schedule],
+    queryKey: ["repeat-times", id, schedule],
     queryFn: schedule
       ? async () =>
           dataOf(
-            await api.GET("/api/items/{item_id}/repeat/dates", {
+            await api.GET("/api/items/{item_id}/repeat/times", {
               params: { path: { item_id: id }, query: schedule },
             }),
           )
@@ -71,14 +71,14 @@ function repeatWrites(write: Write, format: Formatter) {
           return `This one moved to ${onDay(format, dueOn)}${at}. The others stay`;
         },
       ),
-    /** "Skipped Sun 20/12. Next: Sun 27/12" */
+    /** "Skipped Sun 20/12, 08:00. Next: Sun 20/12, 20:00" */
     skip: (skipped: Occurrence, next: Occurrence | null) =>
       write(
         (init) =>
           api.POST("/api/occurrences/{occurrence_id}/skip", { ...occurrence(skipped.id), ...init }),
         () => {
-          const then = next ? `. Next: ${onDay(format, next.due_on)}` : "";
-          return `Skipped ${onDay(format, skipped.due_on)}${then}`;
+          const then = next ? `. Next: ${whenOf(format, next)}` : "";
+          return `Skipped ${whenOf(format, skipped)}${then}`;
         },
       ),
   };
