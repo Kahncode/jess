@@ -33,16 +33,12 @@ export interface WritingPartProps {
   onRemove?: (() => Promise<void> | void) | undefined;
 }
 
-export function WritingPart(props: WritingPartProps) {
-  const { typed, onType, unsaved, answered, writes, onSave, onLeave, onRemove } = props;
-  const id = useId();
-  const form = useRef<HTMLFormElement>(null);
-  const trying = useTry(writes);
+/** Sending one thing at a time, and why it was refused. */
+function useSending() {
   const [refused, setRefused] = useState("");
   const [busy, setBusy] = useState(false);
-  const part = ownPart(typed);
-  const over = overText(typed.words, WORDS_LENGTH);
   const send = async (what: () => Promise<void> | void) => {
+    if (busy) return;
     setRefused("");
     setBusy(true);
     try {
@@ -52,19 +48,16 @@ export function WritingPart(props: WritingPartProps) {
       setBusy(false);
     }
   };
-  const isWritten = () => {
-    if (form.current?.reportValidity() === false || over) return false;
-    if (part.name && part.words) return true;
-    setRefused("Give it a name, and say what you want.");
-    return false;
-  };
-  const submit = (event: SubmitEvent) => {
-    event.preventDefault();
-    if (!busy && isWritten()) void send(() => onSave(part));
-  };
+  return { refused, setRefused, busy, send };
+}
+
+type Typing = Pick<WritingPartProps, "typed" | "onType">;
+
+/** Its name and what you want, with a warning when that is too long. */
+function NameAndWords({ typed, onType, over }: Typing & { over: string }) {
+  const id = useId();
   return (
-    <form ref={form} className="card" aria-label="A part of your own" onSubmit={submit}>
-      <h3>A part of your own</h3>
+    <>
       <Field
         label="Name"
         placeholder="Emotional check-in"
@@ -93,35 +86,70 @@ export function WritingPart(props: WritingPartProps) {
         />
       </div>
       {over && <Warning>Too long to save. {over}</Warning>}
+    </>
+  );
+}
+
+interface ButtonsProps extends Pick<WritingPartProps, "unsaved" | "onLeave"> {
+  busy: boolean;
+  trying: boolean;
+  onTry: () => void;
+  onRemove: (() => void) | undefined;
+}
+
+function Buttons({ busy, trying, onTry, unsaved, onLeave, onRemove }: ButtonsProps) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button type="submit" action="confirm" variant="primary" aria-disabled={busy || undefined}>
+        Save
+      </Button>
+      <Button action="run" aria-disabled={trying || undefined} onClick={onTry}>
+        Try it now
+      </Button>
+      <LeaveIt unsaved={unsaved} onLeave={onLeave} />
+      {onRemove && (
+        <Button action="delete" variant="delete" onClick={onRemove}>
+          Remove it
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function WritingPart(props: WritingPartProps) {
+  const { typed, onType, unsaved, answered, writes, onSave, onLeave, onRemove } = props;
+  const form = useRef<HTMLFormElement>(null);
+  const trying = useTry(writes);
+  const { refused, setRefused, busy, send } = useSending();
+  const part = ownPart(typed);
+  const over = overText(typed.words, WORDS_LENGTH);
+  const isWritten = () => {
+    if (form.current?.reportValidity() === false || over) return false;
+    if (part.name && part.words) return true;
+    setRefused("Give it a name, and say what you want.");
+    return false;
+  };
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    if (!busy && isWritten()) void send(() => onSave(part));
+  };
+  return (
+    <form ref={form} className="card" aria-label="A part of your own" onSubmit={submit}>
+      <h3>A part of your own</h3>
+      <NameAndWords typed={typed} onType={onType} over={over} />
       <KeptOn typed={typed} onType={onType} />
       <TryResult trying={trying} now={part} answered={answered} />
       {refused && <Warning>{refused}</Warning>}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" action="confirm" variant="primary" aria-disabled={busy || undefined}>
-          Save
-        </Button>
-        <Button
-          action="run"
-          aria-disabled={trying.working || undefined}
-          onClick={() => {
-            if (!trying.working && isWritten()) void trying.start(part);
-          }}
-        >
-          Try it now
-        </Button>
-        <LeaveIt unsaved={unsaved} onLeave={onLeave} />
-        {onRemove && (
-          <Button
-            action="delete"
-            variant="delete"
-            onClick={() => {
-              if (!busy) void send(onRemove);
-            }}
-          >
-            Remove it
-          </Button>
-        )}
-      </div>
+      <Buttons
+        busy={busy}
+        trying={trying.working}
+        onTry={() => {
+          if (!trying.working && isWritten()) void trying.start(part);
+        }}
+        unsaved={unsaved}
+        onLeave={onLeave}
+        onRemove={onRemove && (() => void send(onRemove))}
+      />
     </form>
   );
 }

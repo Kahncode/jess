@@ -142,6 +142,25 @@ function RoutineButtons({ automation, state, writes }: Omit<PaneProps, "writing"
   );
 }
 
+/** Off until it ran once: with every part off there is nothing to try. */
+function NotOnYetButtons(props: PaneProps) {
+  const { automation, writes, ritual } = props;
+  return (
+    <>
+      {!(ritual && isEmpty(ritual)) && (
+        <Button
+          action="run"
+          variant="primary"
+          onClick={() => void writes.runNow(automation.routine ?? "")}
+        >
+          Try it now
+        </Button>
+      )}
+      <DeleteRitual {...props} />
+    </>
+  );
+}
+
 /** Its buttons, by kind and group, as the mockup shows them. */
 function Buttons(props: PaneProps) {
   const { automation, state, writes, ritual } = props;
@@ -172,21 +191,7 @@ function Buttons(props: PaneProps) {
     );
   // Held by its space or its task: resumed there
   if (paused) return <OpenTask automation={automation} />;
-  if (automation.group === "not_on_yet")
-    return (
-      <>
-        {!(ritual && isEmpty(ritual)) && (
-          <Button
-            action="run"
-            variant="primary"
-            onClick={() => void writes.runNow(automation.routine ?? "")}
-          >
-            Try it now
-          </Button>
-        )}
-        <DeleteRitual {...props} />
-      </>
-    );
+  if (automation.group === "not_on_yet") return <NotOnYetButtons {...props} />;
   // Nothing to run, skip or move while every part is off
   if (ritual && isEmpty(ritual) && automation.group !== "running_now")
     return <PauseButton state={state} />;
@@ -220,6 +225,22 @@ function Runs({ automation }: { automation: Automation }) {
   );
 }
 
+/** The card a button opened: pausing it, or moving its next run. */
+function OpenedCard({
+  automation,
+  state,
+  writes,
+}: Pick<PaneProps, "automation" | "state" | "writes">) {
+  const close = () => {
+    state.setOpening(null);
+  };
+  if (state.opening === "pausing")
+    return <PauseCard automation={automation} writes={writes} onClose={close} />;
+  if (state.opening === "moving")
+    return <MoveCard automation={automation} writes={writes} onClose={close} />;
+  return null;
+}
+
 export function AutomationPane({
   automation,
   state,
@@ -234,9 +255,6 @@ export function AutomationPane({
   const space = automation.space_id
     ? spaces?.find((s) => s.id === automation.space_id)?.name
     : "Every space";
-  const close = () => {
-    state.setOpening(null);
-  };
   return (
     <section aria-label={automation.name}>
       <div>
@@ -246,12 +264,7 @@ export function AutomationPane({
       <div className="flex flex-wrap items-center gap-2">
         <Buttons {...{ automation, state, writes, ritual, writing }} />
       </div>
-      {state.opening === "pausing" && (
-        <PauseCard automation={automation} writes={writes} onClose={close} />
-      )}
-      {state.opening === "moving" && (
-        <MoveCard automation={automation} writes={writes} onClose={close} />
-      )}
+      <OpenedCard automation={automation} state={state} writes={writes} />
       <div className="aside">
         <div className="page">
           <p className="read">{whatItDoes(format, automation)}</p>

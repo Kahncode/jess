@@ -7,7 +7,7 @@ import { Button } from "@/components/button";
 import { Field } from "@/components/field";
 import { Warning } from "@/components/surfaces";
 import { AskBeforeLeaving } from "@/shell/ask-before-leaving";
-import { moved, type OwnPart } from "./data";
+import { moved, type OwnPart, type RitualSpec } from "./data";
 import { PartList } from "./part-list";
 import { scheduleOf, type TypedTime } from "./schedule";
 import { inShort, isChanged, NEW_PART, type TypedPart, typedPart } from "./typed-part";
@@ -70,34 +70,39 @@ function useDraftParts() {
 
 type DraftParts = ReturnType<typeof useDraftParts>;
 
-function Parts({ draft, writes }: { draft: DraftParts; writes: RitualWrites }) {
+function DraftList({ draft }: { draft: DraftParts }) {
   const { parts, setParts, writing } = draft;
   return (
+    <PartList
+      parts={parts.map(({ id, on, part }) => ({
+        id,
+        on,
+        own: true,
+        name: part.name,
+        note: `Yours: "${inShort(part.words)}"`,
+      }))}
+      onMove={(id, by) => {
+        setParts((now) =>
+          moved(
+            now,
+            now.findIndex((each) => each.id === id),
+            by,
+          ),
+        );
+      }}
+      onEdit={writing ? undefined : draft.edit}
+      onTurn={(id, on) => {
+        setParts((now) => now.map((each) => (each.id === id ? { ...each, on } : each)));
+      }}
+    />
+  );
+}
+
+function Parts({ draft, writes }: { draft: DraftParts; writes: RitualWrites }) {
+  const { parts, writing } = draft;
+  return (
     <>
-      {parts.length > 0 && (
-        <PartList
-          parts={parts.map(({ id, on, part }) => ({
-            id,
-            on,
-            own: true,
-            name: part.name,
-            note: `Yours: "${inShort(part.words)}"`,
-          }))}
-          onMove={(id, by) => {
-            setParts((now) =>
-              moved(
-                now,
-                now.findIndex((each) => each.id === id),
-                by,
-              ),
-            );
-          }}
-          onEdit={writing ? undefined : draft.edit}
-          onTurn={(id, on) => {
-            setParts((now) => now.map((each) => (each.id === id ? { ...each, on } : each)));
-          }}
-        />
-      )}
+      {parts.length > 0 && <DraftList draft={draft} />}
       {writing ? (
         <WritingPart
           key={writing.id}
@@ -131,33 +136,49 @@ export interface NewRitualProps {
   onLeave: () => void;
 }
 
-export function NewRitual({ writes, onAdded, onLeave }: NewRitualProps) {
-  const [name, setName] = useState("");
-  const [time, setTime] = useState(FIRST_TIME);
+/** The ritual as the API takes it, or what is missing from it. */
+function drafted(name: string, time: TypedTime, parts: readonly Drafted[]): RitualSpec | string {
+  const schedule = scheduleOf(time);
+  if (!name.trim()) return "Give it a name.";
+  if (!schedule) return "Choose at least one day, and a time.";
+  if (!parts.some(({ on }) => on)) return "Add a part first, and leave it on.";
+  return {
+    name: name.trim(),
+    schedule,
+    answered: false,
+    parts: parts.map(({ on, part }) => ({ is_on: on, part })),
+  };
+}
+
+/** Adding it once, and why it was refused. */
+function useAdding({ writes, onAdded }: NewRitualProps) {
   const [refused, setRefused] = useState("");
   const [busy, setBusy] = useState(false);
-  const draft = useDraftParts();
-  const { parts, writing } = draft;
-  const add = async () => {
-    const schedule = scheduleOf(time);
-    if (!name.trim()) return "Give it a name.";
-    if (!schedule) return "Choose at least one day, and a time.";
-    if (!parts.some(({ on }) => on)) return "Add a part first, and leave it on.";
+  const add = async (ritual: RitualSpec | string) => {
+    if (busy) return;
+    if (typeof ritual === "string") {
+      setRefused(ritual);
+      return;
+    }
     setBusy(true);
     try {
-      const { routine } = await writes.add({
-        name: name.trim(),
-        schedule,
-        answered: false,
-        parts: parts.map(({ on, part }) => ({ is_on: on, part })),
-      });
+      const { routine } = await writes.add(ritual);
       onAdded(routine);
-      return "";
+      setRefused("");
     } catch (error) {
       setBusy(false);
-      return refusal(error);
+      setRefused(refusal(error));
     }
   };
+  return { refused, busy, add };
+}
+
+export function NewRitual(props: NewRitualProps) {
+  const [name, setName] = useState("");
+  const [time, setTime] = useState(FIRST_TIME);
+  const { refused, busy, add } = useAdding(props);
+  const draft = useDraftParts();
+  const { parts, writing } = draft;
   const typed = Boolean(name.trim()) || parts.length > 0 || time !== FIRST_TIME;
   const unsaved = typed || (writing !== null && isChanged(writing.typed, writing.from));
   return (
@@ -175,7 +196,7 @@ export function NewRitual({ writes, onAdded, onLeave }: NewRitualProps) {
         }}
       />
       <TimeFields typed={time} onType={setTime} />
-      <Parts draft={draft} writes={writes} />
+      <Parts draft={draft} writes={props.writes} />
       {!writing && (
         <>
           <p className="small muted">It stays off until it ran once and you saw what it does.</p>
@@ -185,13 +206,11 @@ export function NewRitual({ writes, onAdded, onLeave }: NewRitualProps) {
               action="run"
               variant="primary"
               aria-disabled={busy || undefined}
-              onClick={() => {
-                if (!busy) void add().then(setRefused);
-              }}
+              onClick={() => void add(drafted(name, time, parts))}
             >
               Try it now
             </Button>
-            <Button action="close" onClick={onLeave}>
+            <Button action="close" onClick={props.onLeave}>
               Leave it
             </Button>
           </div>

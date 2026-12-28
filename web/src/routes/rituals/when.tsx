@@ -22,38 +22,43 @@ import {
 } from "./schedule";
 import { refusal, type RitualWrites } from "./writes";
 
-/** Every which day, and at what time. */
-export function TimeFields({
-  typed,
-  onType,
-}: {
+interface TimeProps {
   typed: TypedTime;
   onType: (typed: TypedTime) => void;
-}) {
+}
+
+function Every({ typed, onType }: TimeProps) {
   const id = useId();
+  return (
+    <div className="min-w-0 grid gap-1">
+      <label className="label" htmlFor={id}>
+        Every
+      </label>
+      <select
+        id={id}
+        className="field"
+        value={typed.every}
+        onChange={(event) => {
+          onType({ ...typed, every: event.target.value });
+        }}
+      >
+        {choices(useDays()).map((choice) => (
+          <option key={choice.id} value={choice.id}>
+            {choice.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+/** Every which day, and at what time. */
+export function TimeFields({ typed, onType }: TimeProps) {
   const several = typed.every === "days" || typed.every === "first";
   return (
     <>
       <div className="flex flex-wrap gap-3">
-        <div className="min-w-0 grid gap-1">
-          <label className="label" htmlFor={id}>
-            Every
-          </label>
-          <select
-            id={id}
-            className="field"
-            value={typed.every}
-            onChange={(event) => {
-              onType({ ...typed, every: event.target.value });
-            }}
-          >
-            {choices(useDays()).map((choice) => (
-              <option key={choice.id} value={choice.id}>
-                {choice.label}
-              </option>
-            ))}
-          </select>
-        </div>
+        <Every typed={typed} onType={onType} />
         <Field
           label="At"
           type="time"
@@ -111,25 +116,21 @@ function startsFrom(ritual: Ritual): TypedTime {
 const HOURS = "hours";
 const TIME = "time";
 
-/** `title`: of the card. `onSaved`: once a change went through. */
-export function WhenCard({
-  ritual,
-  writes,
-  title = "When",
-  onSaved,
-}: {
+interface WhenProps {
   ritual: Ritual;
   writes: RitualWrites;
+  /** Of the card. */
   title?: string;
-  onSaved?: () => void;
-}) {
-  const format = useFormat();
-  const { kind } = ritual.schedule;
-  const held = kind === "follows_hours" ? HOURS : TIME;
+  /** Once a change went through. */
+  onSaved?: (() => void) | undefined;
+}
+
+/** The way and the time chosen but not saved yet, and saving them. */
+function useSchedule({ ritual, writes, onSaved }: WhenProps) {
+  const held = ritual.schedule.kind === "follows_hours" ? HOURS : TIME;
   const [way, setWay] = useState<string | null>(null);
   const [typed, setTyped] = useState<TypedTime | null>(null);
   const [refused, setRefused] = useState("");
-  const shown = way ?? held;
   const time = typed ?? startsFrom(ritual);
   const save = async (schedule: Schedule) => {
     setRefused("");
@@ -142,12 +143,32 @@ export function WhenCard({
       setRefused(refusal(error));
     }
   };
-  const submit = (event: SubmitEvent) => {
-    event.preventDefault();
-    const schedule = scheduleOf(time);
-    if (schedule) void save(schedule);
-    else setRefused("Choose at least one day, and a time.");
+  return {
+    held,
+    shown: way ?? held,
+    time,
+    toSave: typed !== null || held === HOURS,
+    refused,
+    setTyped,
+    save,
+    pickWay: (id: string) => {
+      setRefused("");
+      setWay(id);
+    },
+    submit: (event: SubmitEvent) => {
+      event.preventDefault();
+      const schedule = scheduleOf(time);
+      if (schedule) void save(schedule);
+      else setRefused("Choose at least one day, and a time.");
+    },
   };
+}
+
+export function WhenCard(props: WhenProps) {
+  const { ritual, title = "When" } = props;
+  const format = useFormat();
+  const { held, shown, time, toSave, refused, setTyped, save, pickWay, submit } =
+    useSchedule(props);
   return (
     <Card label={title}>
       <h3>{title}</h3>
@@ -159,10 +180,7 @@ export function WhenCard({
             { id: TIME, label: "At a time I set" },
           ]}
           value={shown}
-          onChange={(id) => {
-            setRefused("");
-            setWay(id);
-          }}
+          onChange={pickWay}
         />
       </div>
       {shown === HOURS && held === HOURS && <p className="muted">{followsWords(format, ritual)}</p>}
@@ -172,7 +190,7 @@ export function WhenCard({
       {shown === TIME && (
         <form className="grid gap-3" onSubmit={submit}>
           <TimeFields typed={time} onType={setTyped} />
-          {(typed !== null || held === HOURS) && (
+          {toSave && (
             <div>
               <Button type="submit" action="confirm">
                 Save the time

@@ -28,7 +28,8 @@ const UP = -1;
 const DOWN = 1;
 const moveKey = (id: string, by: number) => `${id} ${String(by)}`;
 
-export function PartList({ parts, onMove, onEdit, onTurn }: PartListProps) {
+/** Keeps the focus on the arrow pressed as its part moves: `list` holds the arrows, `onPress` is told of each press. */
+function useFollowedFocus(parts: readonly ListedPart[]) {
   const list = useRef<HTMLDivElement>(null);
   const pressed = useRef<{ id: string; by: number } | null>(null);
   const order = parts.map(({ id }) => id).join();
@@ -42,7 +43,22 @@ export function PartList({ parts, onMove, onEdit, onTurn }: PartListProps) {
     const next = [button(was.by), button(-was.by)].find((each) => each && !each.disabled);
     next?.focus();
   }, [order]);
-  const arrow = ({ id, name }: ListedPart, by: -1 | 1, stuck: boolean) => (
+  const onPress = (id: string, by: number) => {
+    pressed.current = { id, by };
+  };
+  return { list, onPress };
+}
+
+interface ArrowProps {
+  part: ListedPart;
+  by: -1 | 1;
+  /** At that end of the list already. */
+  stuck: boolean;
+  onMove: PartListProps["onMove"];
+}
+
+function Arrow({ part: { id, name }, by, stuck, onMove }: ArrowProps) {
+  return (
     <button
       type="button"
       className="btn sm square"
@@ -50,7 +66,6 @@ export function PartList({ parts, onMove, onEdit, onTurn }: PartListProps) {
       aria-label={`Move ${name} ${by === UP ? "up" : "down"}`}
       disabled={stuck}
       onClick={() => {
-        pressed.current = { id, by };
         onMove(id, by);
       }}
     >
@@ -59,6 +74,14 @@ export function PartList({ parts, onMove, onEdit, onTurn }: PartListProps) {
       </span>
     </button>
   );
+}
+
+export function PartList({ parts, onMove, onEdit, onTurn }: PartListProps) {
+  const { list, onPress } = useFollowedFocus(parts);
+  const move: PartListProps["onMove"] = (id, by) => {
+    onPress(id, by);
+    onMove(id, by);
+  };
   return (
     <div ref={list}>
       <Lines>
@@ -82,8 +105,8 @@ export function PartList({ parts, onMove, onEdit, onTurn }: PartListProps) {
                     Edit
                   </Button>
                 )}
-                {arrow(part, UP, i === 0)}
-                {arrow(part, DOWN, i === parts.length - 1)}
+                <Arrow part={part} by={UP} stuck={i === 0} onMove={move} />
+                <Arrow part={part} by={DOWN} stuck={i === parts.length - 1} onMove={move} />
                 <Switch
                   label={part.name}
                   on={part.on}

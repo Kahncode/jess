@@ -29,61 +29,82 @@ const TITLES: Record<number, string> = {
   3: "Three moments together",
 };
 
-function Moments({ rituals }: { rituals: readonly Ritual[] }) {
-  const format = useFormat();
-  const writes = useRitualWrites();
+/** Whether a ritual is on, and turning it on or off, as Automations does. */
+function useTurning() {
   const { resume, pause, runNow } = useAutomationWrites();
   const { data: automations } = useQuery(automationsQuery);
-  const [setting, setSetting] = useState<string | null>(null);
-  const open = rituals.find(({ id }) => id === setting);
+  const automationOf = ({ routine }: Ritual) =>
+    automations?.find((each) => each.routine === routine);
   const turn = (ritual: Ritual, on: boolean) => {
-    const automation = automations?.find(({ routine }) => routine === ritual.routine);
+    const automation = automationOf(ritual);
     if (!automation) return;
     if (!on) void pause(automation, null);
     // One that never ran goes on once it did
     else if (ritual.is_on) void resume(automation);
     else void runNow(ritual.routine);
   };
-  const isOn = ({ routine, is_on }: Ritual) =>
-    is_on && automations?.find((each) => each.routine === routine)?.paused?.by !== "itself";
+  const isOn = (ritual: Ritual) => ritual.is_on && automationOf(ritual)?.paused?.by !== "itself";
+  return { isOn, turn };
+}
+
+interface MomentProps {
+  ritual: Ritual;
+  on: boolean;
+  onTurn: (on: boolean) => void;
+  /** Its time is being set, under the list. */
+  setting: boolean;
+  onSet: () => void;
+}
+
+function Moment({ ritual, on, onTurn, setting, onSet }: MomentProps) {
+  const when = shortWhen(useFormat(), ritual) || "No time yet";
+  return (
+    <Line
+      main={ritual.name}
+      note={ritual.parts
+        .filter((part) => part.is_on)
+        .map(({ name }) => name)
+        .join(", ")}
+      end={
+        <>
+          <Button
+            small
+            aria-expanded={setting}
+            aria-label={`${ritual.name}: ${when}`}
+            onClick={onSet}
+          >
+            <span className="num">{when}</span>
+          </Button>
+          <Switch label={ritual.name} on={on} onChange={onTurn} />
+        </>
+      }
+    />
+  );
+}
+
+function Moments({ rituals }: { rituals: readonly Ritual[] }) {
+  const writes = useRitualWrites();
+  const { isOn, turn } = useTurning();
+  const [setting, setSetting] = useState<string | null>(null);
+  const open = rituals.find(({ id }) => id === setting);
   return (
     <>
       <Card>
         <Lines>
-          {rituals.map((ritual) => {
-            const when = shortWhen(format, ritual) || "No time yet";
-            return (
-              <Line
-                key={ritual.id}
-                main={ritual.name}
-                note={ritual.parts
-                  .filter((part) => part.is_on)
-                  .map(({ name }) => name)
-                  .join(", ")}
-                end={
-                  <>
-                    <Button
-                      small
-                      aria-expanded={setting === ritual.id}
-                      aria-label={`${ritual.name}: ${when}`}
-                      onClick={() => {
-                        setSetting(setting === ritual.id ? null : ritual.id);
-                      }}
-                    >
-                      <span className="num">{when}</span>
-                    </Button>
-                    <Switch
-                      label={ritual.name}
-                      on={isOn(ritual)}
-                      onChange={(on) => {
-                        turn(ritual, on);
-                      }}
-                    />
-                  </>
-                }
-              />
-            );
-          })}
+          {rituals.map((ritual) => (
+            <Moment
+              key={ritual.id}
+              ritual={ritual}
+              on={isOn(ritual)}
+              onTurn={(on) => {
+                turn(ritual, on);
+              }}
+              setting={setting === ritual.id}
+              onSet={() => {
+                setSetting(setting === ritual.id ? null : ritual.id);
+              }}
+            />
+          ))}
         </Lines>
       </Card>
       {open && (

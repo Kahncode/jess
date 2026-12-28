@@ -90,14 +90,43 @@ function hint({ copy, page }: TypedPart): string {
   return `I fill only the parts of the template you marked for me.${goes}`;
 }
 
-export function KeptOn({
-  typed,
-  onType,
-}: {
+interface KeptOnProps {
   typed: TypedPart;
   onType: (typed: TypedPart) => void;
-}) {
-  const template = typed.copy !== "page";
+}
+
+/** Which page or template, and what becomes of it. */
+function Where({ typed, onType }: KeptOnProps) {
+  return (
+    <>
+      <div className="flex flex-wrap gap-3">
+        <Pages
+          label={typed.copy === "page" ? "Page" : "Template"}
+          page={typed.page}
+          onPick={(page) => {
+            onType({ ...typed, page });
+          }}
+        />
+        <Select
+          label="Goes in"
+          value={typed.copy}
+          onPick={(copy) => {
+            onType({ ...typed, copy: copy as TypedPart["copy"] });
+          }}
+        >
+          {Object.entries(COPIES).map(([copy, { pick }]) => (
+            <option key={copy} value={copy}>
+              {pick}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <p className="small muted">{hint(typed)}</p>
+    </>
+  );
+}
+
+export function KeptOn({ typed, onType }: KeptOnProps) {
   return (
     <>
       <Lines>
@@ -115,33 +144,7 @@ export function KeptOn({
           }
         />
       </Lines>
-      {typed.keep && (
-        <>
-          <div className="flex flex-wrap gap-3">
-            <Pages
-              label={template ? "Template" : "Page"}
-              page={typed.page}
-              onPick={(page) => {
-                onType({ ...typed, page });
-              }}
-            />
-            <Select
-              label="Goes in"
-              value={typed.copy}
-              onPick={(copy) => {
-                onType({ ...typed, copy: copy as TypedPart["copy"] });
-              }}
-            >
-              {Object.entries(COPIES).map(([copy, { pick }]) => (
-                <option key={copy} value={copy}>
-                  {pick}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <p className="small muted">{hint(typed)}</p>
-        </>
-      )}
+      {typed.keep && <Where typed={typed} onType={onType} />}
     </>
   );
 }
