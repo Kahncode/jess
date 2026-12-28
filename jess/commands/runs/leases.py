@@ -121,6 +121,8 @@ class HeldRun:
     # Its checks of such words take turns, and whether some couldn't be checked, so weren't read
     checking: asyncio.Lock = field(default_factory=asyncio.Lock)
     unchecked: bool = False
+    # Its programs that reach a service take turns: each has a way out of its own, in the place of the one before
+    going_out: asyncio.Lock = field(default_factory=asyncio.Lock)
     # The brain could not be searched or read
     unsearched: bool = False
 

@@ -72,7 +72,9 @@ class Asked:
 def _given(name: str, value: object) -> bool:
     if not isinstance(value, str):
         return False
-    return bool(_PLACEHOLDER.fullmatch(value) if _KEY.fullmatch(name) else name in ENVIRONMENT and _VALUE.fullmatch(value))
+    return bool(
+        _PLACEHOLDER.fullmatch(value) if _KEY.fullmatch(name) else name in ENVIRONMENT and _VALUE.fullmatch(value)
+    )
 
 
 def _text(value: object) -> bool:

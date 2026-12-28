@@ -13,12 +13,25 @@ export function Message({ from, children }: { from: "you" | "jess"; children: Re
   );
 }
 
+/** Code Jess ran, and what it printed. */
+export interface Ran {
+  id: number;
+  code: string;
+  output: string | null;
+}
+
 /** What Jess did to get there, closed until opened. Tool output in the device's own monospace font. */
-export function ShowWork({ steps }: { steps: string[] }) {
+export function ShowWork({ steps, ran = [] }: { steps: string[]; ran?: Ran[] }) {
   return (
     <details className="work">
       <summary>Show work</summary>
       <p className="code muted mt-2">{steps.join(" · ")}</p>
+      {ran.map(({ id, code, output }) => (
+        <div key={id}>
+          <pre className="code mt-2">{code}</pre>
+          {output && <pre className="code muted mt-2">{output}</pre>}
+        </div>
+      ))}
     </details>
   );
 }

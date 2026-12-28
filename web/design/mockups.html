@@ -285,6 +285,7 @@ dialog.modal:not([open]) { display: none; }
 /* Chat: your message on sunken paper, Jess's as plain text, "Show work" closed */
 .me { justify-self: end; max-width: 80%; background: var(--paper-sunken); border-radius: var(--radius); padding: 10px 14px; }
 .work > summary { cursor: pointer; color: var(--ink-muted); font-size: 14px; }
+.work pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Pencil: strokes drawn by the pencil's code */
 .pencil { position: absolute; overflow: visible; pointer-events: none; fill: none; stroke: var(--accent); stroke-linecap: round; stroke-linejoin: round; filter: url(#graphite); }

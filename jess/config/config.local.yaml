@@ -28,3 +28,6 @@ captures:
   root: ".tmp/jess/captures"
 sources:
   root: ".tmp/jess/sources"
+# The files of the tasks' runs
+workspaces:
+  root: ".tmp/jess/workspaces"

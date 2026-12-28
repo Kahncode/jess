@@ -69,6 +69,8 @@ class Ended:
     err: bytes
     # Those of its folder at the end, as `Program.files` has them; none when a limit ended it
     files: dict[str, bytes]
+    # Names left out: links, devices, and what leads outside the folder
+    refused: tuple[str, ...] = ()
 
 
 class _Ended(BaseModel):
@@ -222,8 +224,8 @@ async def _read(reader: StreamReader, messages: asyncio.Queue[bytes], most_bytes
         elif kind is Kind.ENDED:
             ended = _Ended.model_validate_json(content)
             whole = ended.reason is Reason.FINISHED and parts[Kind.FILES]
-            files = unpack(bytes(parts[Kind.FILES]), most_bytes) if whole else {}
-            return Ended(ended.reason, ended.exit_code, bytes(parts[Kind.OUT]), bytes(parts[Kind.ERR]), files)
+            files, refused = unpack(bytes(parts[Kind.FILES]), most_bytes) if whole else ({}, ())
+            return Ended(ended.reason, ended.exit_code, bytes(parts[Kind.OUT]), bytes(parts[Kind.ERR]), files, refused)
         else:
             break
     msg = "the connection closed before its end"

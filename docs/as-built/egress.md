@@ -1,11 +1,11 @@
 # The way out of the sandbox, as built
 
-What code Jess runs may reach, and with which keys (M11b). The target: [tech §1.4](../spec/technical/01-backbone.md), D169. [The sandbox](sandbox.md) is built, but gives no run a way out yet: the tests and CI stand in for one.
+What code Jess runs may reach, and with which keys (M11b). The target: [tech §1.4](../spec/technical/01-backbone.md), D169. How a run [in the sandbox](sandbox.md#running-a-program) gets there, and [which tools ask for it](workspaces.md#what-code-may-reach).
 
 ## Who does what
 
 - **`egress`** is [iron-proxy](https://github.com/ironsh/iron-proxy), the only container on the sandbox's network besides the sandbox. It asks `secrets` what each request's run may reach, and uses the answer for a second at most.
-- **`jess`** says what a run may reach when it starts: `SecretsClient.start_egress`, with the run's lease. It gets the run's token for the proxy, and a placeholder for each key. `renew_egress` follows the lease, `revoke_run` ends it. Nothing calls the first two yet.
+- **`jess`** says what a run may reach when it starts: `SecretsClient.start_egress`, with the run's lease. It gets the run's token for the proxy, and a placeholder for each key. `renew_egress` follows the lease, `revoke_run` ends it. `jess/tools/ways_out.py` calls the first two, for one program of a run at a time.
 - **`secrets`** ([jess_secrets/egress/](../../jess_secrets/egress/__init__.py)) keeps that with the lease in the vault's file, signs the token and answers the proxy. The contract is [shared/egress_contract.py](../../shared/egress_contract.py).
 
 The proxy calls `/egress-proxy/…` with a credential of its own, `egress_token`. `jess`'s credential is refused there, as that answer holds the keys' values, and the proxy's is refused everywhere else.
@@ -51,13 +51,14 @@ For each request, the host, the method, the result (`reached`, `refused` or `fai
 | --- | --- | --- |
 | `config/egress-keys/` | the certificate authority the proxy opens TLS with, and what checks the runs' tokens | `egress` |
 | `config/run-tokens/` | the key that signs the runs' tokens | `secrets` |
-| `config/sandbox-ca/` | the authority's certificate alone | the sandbox, later |
+| `config/sandbox-ca/` | the authority's certificate alone | `sandbox` |
 
 The authority lasts 10 years and is made again 60 days before its end, at a start. iron-proxy takes its credential from its environment alone: [start.sh](../../deploy/egress/start.sh) reads it from a file there, so `docker inspect` doesn't show it.
 
 ## Tests
 
 - [tests/test_egress_proxy.py](../../tests/test_egress_proxy.py) runs the real proxy with the shipped files, between the real `secrets` and an invented service: every line of [the spike's table](../research/sandbox-spikes.md), and the keys. It needs the proxy's program, named by `JESS_TEST_EGRESS_PROXY` or on the `PATH`, and is skipped without it. CI takes it out of the pinned image. With Docker: `docker create` that image, then `docker cp <container>:/usr/local/bin/iron-proxy .` (Linux only).
+- [tests/test_code_egress.py](../../tests/test_code_egress.py): the same proxy, from a tool's call: a script uses a key by its placeholder and can't send it to another host, a run that names no host reaches nothing, and a download taints its run. Skipped without the program too.
 - `tests/test_secrets_egress.py`: what `secrets` gives and refuses. `tests/test_compose.py`: who mounts what.
 - CI's `stack` job tries the networks: from the sandbox's, nothing answers but the proxy.
 - The [self-check](stack.md#jess-doctor---security) covers a running server.

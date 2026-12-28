@@ -118,7 +118,7 @@ Granted per run, checked three times:
 ### 1.7 Workspaces
 - Owned by `jess`, on a `workspaces` folder only `jess` mounts. One folder per task that needs one.
 - Streamed into the sandbox at run start; changes streamed back at the end. A run never sees another task's workspace.
-- Quotas: per workspace (e.g. 1 GB; repos shallow-cloned by default) and total. Above the total, Jess asks before creating new ones.
+- Quotas: per workspace (64 MB, at most doubled, as a run holds its files in memory, §1.6; repos shallow-cloned by default) and total (2 GB). Above either, Jess asks: for more room, or before creating new ones.
 - Cleanup: deleted when the task closes or after N days idle (e.g. 14), by a nightly script. Anything worth keeping goes to the project's files area or the brain first.
 
 ### 1.8 Concurrency
@@ -211,7 +211,7 @@ Problem seen with Hermes: files written by a container appear owned by the conta
 - **One host user, `jess`, owns `/srv/jess/`.** The install script creates it and writes its UID and GID to `config/.env`.
 - **Everything that writes shared folders runs as that UID:GID:** the `jess` and `secrets` containers, and `brain` for its index (`user:` in Compose, from `.env`). Images are built to run under any UID: no user hard-coded in the image, `HOME` and caches pointed at writable paths.
 - **Humans get access through the group.** Your own login user joins the `jess` group. Shared folders (`data/`, `backups/`, `captures/`, `sources/`, `workspaces/`) have the setgid bit, so new files inherit the group, and processes run with umask `002`, so files are group-readable and group-writable. The vault master key and `vault/` stay owner-only.
-- **Sandbox runs never write host files.** They write only to per-run folders inside the `sandbox` container; `jess` copies results back into `workspaces/` as itself. Only `jess`, `secrets` and `brain` mount host folders (`brain`: `index/`, and `data/` read-only), and for the database, `postgres` and `backups` (§2.8).
+- **Sandbox runs never write host files.** They write only to per-run folders inside the `sandbox` container; `jess` copies results back into `workspaces/` as itself. Only `jess`, `secrets` and `brain` mount host folders (`brain`: `index/`, and `data/` read-only), beside the proxy's public certificate, which `sandbox` reads, and for the database, `postgres` and `backups` (§2.8).
 - **`db/` stays owned by the Postgres image's user.** Nobody needs to open those files directly; you reach the data through Jess or `psql`. `backups/db/` is written by that user too (wal-g), and read by the `jess` group.
 - **Checks:** the host updater verifies owner, group and mode of the shared folders at every start and repairs them, logging a warning in Activity when it had to. CI has a test that writes a file from each container and asserts it comes out owned by `jess` and group-readable (§1.17).
 

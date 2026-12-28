@@ -48,7 +48,9 @@ def environment(given: Mapping[str, str]) -> dict[str, str]:
     return ENVIRONMENT | dict(given)
 
 
-def command(program: tuple[str, ...], limits: Limits, *, told: int, channel: int, left: int, gate: int = 0) -> list[str]:
+def command(  # noqa: PLR0913 - its open files
+    program: tuple[str, ...], limits: Limits, *, told: int, channel: int, left: int, gate: int = 0
+) -> list[str]:
     """
     `told`, `channel` and `left`: open files, for bubblewrap's status, the run's messages and its files at the end.
 

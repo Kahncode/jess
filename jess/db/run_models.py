@@ -58,6 +58,8 @@ class ToolCall(Base):
     result: Mapped[str | None] = mapped_column(Text)
     # The code of what refused or stopped it
     refusal: Mapped[str | None] = mapped_column(Text)
+    # What a program it ran printed, for Show work. Maybe someone else's words
+    output: Mapped[str | None] = mapped_column(Text)
     # The card it raised for you
     decision_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("decisions.id", ondelete="SET NULL"))
     started_at: Mapped[datetime] = created_at_column()

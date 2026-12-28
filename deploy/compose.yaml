@@ -263,6 +263,12 @@ services:
         source: ${JESS_ROOT:-/srv/jess}/sources
         target: /srv/jess/sources
         bind: {create_host_path: false}
+      # The files of the tasks' runs, sent to the sandbox and back (tech §1.7). No other container has them
+      - &workspaces
+        type: bind
+        source: ${JESS_ROOT:-/srv/jess}/workspaces
+        target: /srv/jess/workspaces
+        bind: {create_host_path: false}
       # When the database's last backup was
       - &database-backups
         type: bind
@@ -306,6 +312,7 @@ services:
       - *data
       - *captures
       - *sources
+      - *workspaces
       - *database-backups
       # The data folder's nightly bundles
       - type: bind

@@ -11,7 +11,7 @@ from jess.sandbox.client import Program, RunRefusedError
 from jess_sandbox.way_out import with_token
 from tests.sandbox_desk import python, running_sandbox
 
-TOKEN = "invented.run.token"
+TOKEN = "invented.run.token"  # noqa: S105 - as it says
 _WITHIN_SECONDS = 20
 _ASKS = """
 import os, urllib.request
@@ -56,7 +56,10 @@ async def test_without_a_way_out_a_run_has_nothing_to_call(tmp_path: Path) -> No
 def test_a_tunnel_stays_open_and_any_other_request_closes_so_that_none_goes_without_a_token() -> None:
     asked = b"\r\nHost: a\r\nConnection: keep-alive\r\nproxy-authorization: Basic eDp5\r\n\r\n"
     ours = b"\r\nProxy-Authorization: Bearer " + TOKEN.encode()
-    assert with_token(b"CONNECT a:443 HTTP/1.1" + asked, TOKEN) == b"CONNECT a:443 HTTP/1.1" + ours + b"\r\nHost: a\r\n\r\n"
+    assert (
+        with_token(b"CONNECT a:443 HTTP/1.1" + asked, TOKEN)
+        == b"CONNECT a:443 HTTP/1.1" + ours + b"\r\nHost: a\r\n\r\n"
+    )
     closed = b"GET http://a/ HTTP/1.1" + ours + b"\r\nConnection: close\r\nHost: a\r\n\r\n"
     assert with_token(b"GET http://a/ HTTP/1.1" + asked, TOKEN) == closed
 

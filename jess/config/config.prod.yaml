@@ -61,3 +61,7 @@ captures:
 # The files you add, kept as they are, mounted by deploy/compose.yaml (tech §2.9)
 sources:
   root: "/srv/jess/sources"
+
+# The files of the tasks' runs (tech §1.7): no backup has them
+workspaces:
+  root: "/srv/jess/workspaces"

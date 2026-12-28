@@ -30,10 +30,11 @@ def without_the_container(host: FakeHost) -> None:
         ({"networks": ("jess_sandbox",)}, "isn't on the network jess_jess-sandbox"),
         ({"mounts": (ROOT / "data",)}, "data"),
         ({"mounts": (ROOT / "config" / "secrets" / "secrets_token",)}, "secrets_token"),
+        ({"writable": (ROOT / "config" / "sandbox-ca",)}, "can write"),
         ({"ports": (PublishedPort("127.0.0.1", 8085, "8085/tcp"),)}, "8085"),
         ({"environment": {"OPENROUTER_API_KEY": "invented"}}, "OPENROUTER_API_KEY"),
     ],
-    ids=["another-network", "missing-network", "data", "another-secret", "port", "key"],
+    ids=["another-network", "missing-network", "data", "another-secret", "writes-the-authority", "port", "key"],
 )
 def test_a_sandbox_that_is_open_fails(changes: dict[str, object], said: str) -> None:
     host = safe_host()

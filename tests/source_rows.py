@@ -26,6 +26,11 @@ _LINK = (
 )
 
 
+async def fill_workspace(session: AsyncSession, item_id: UUID) -> None:
+    added = "INSERT INTO workspaces (id, user_id, item_id) VALUES (uuidv7(), jess_user_id(), :item)"
+    await session.execute(text(added), {"item": item_id})
+
+
 async def fill_sources(session: AsyncSession, item_id: UUID) -> None:
     for row in (_SOURCE, _SEGMENT, _REVIEW):
         await session.execute(text(row))

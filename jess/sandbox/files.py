@@ -27,14 +27,15 @@ def pack(files: Mapping[str, bytes]) -> bytes:
     return packed.getvalue()
 
 
-def unpack(packed: bytes, most_bytes: int) -> dict[str, bytes]:
+def unpack(packed: bytes, most_bytes: int) -> tuple[dict[str, bytes], tuple[str, ...]]:
     """
-    The regular files, by path, and the empty folders, whose names end with a /.
+    The regular files, by path, with the empty folders, whose names end with a /; and the names of what is left out.
 
-    Links, devices and paths that leave the folder are left out, never followed.
+    That is links, devices and paths that leave the folder: none is ever followed.
     """
     files: dict[str, bytes] = {}
     folders: set[str] = set()
+    refused: list[str] = []
     held = 0
     try:
         with tarfile.open(fileobj=io.BytesIO(packed), mode="r:") as tar:
@@ -49,13 +50,20 @@ def unpack(packed: bytes, most_bytes: int) -> dict[str, bytes]:
                     folders.add(name)
                 elif entry.isreg() and inside(name) and (content := tar.extractfile(entry)) is not None:
                     files[name] = content.read()
+                elif PurePosixPath(entry.name).parts:
+                    # As text any one can store: it may be no name at all
+                    refused.append(ascii(str(PurePosixPath(entry.name)))[1:-1][:200])
     except (tarfile.TarError, ValueError, EOFError, OSError) as error:
         msg = "not a tar"
         raise BadFilesError(msg) from error
     full = {str(parent) for name in [*files, *folders] for parent in PurePosixPath(name).parents}
-    return files | {f"{name}/": b"" for name in sorted(folders - full - files.keys())}
+    empty = {f"{name}/": b"" for name in sorted(folders - full - files.keys())}
+    return files | empty, tuple(refused)
 
 
 def inside(name: str) -> bool:
+    """A path that stays in the folder it is put in, whatever it is named."""
     path = PurePosixPath(name)
-    return bool(path.parts) and not path.is_absolute() and ".." not in path.parts and "\0" not in name
+    # A program may leave bytes that are no text
+    is_text = "\0" not in name and name.encode("utf-8", "ignore").decode() == name
+    return bool(path.parts) and is_text and not path.is_absolute() and ".." not in path.parts

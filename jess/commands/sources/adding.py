@@ -45,8 +45,14 @@ def check_size(content: bytes) -> None:
         raise FileTooLargeError(limit)
 
 
-async def add_source(session: AsyncSession, name: str, content: bytes, space_id: UUID | None) -> SourceRow:
-    """The source of this content: the one there is when it was added before, whatever its name."""
+async def add_source(
+    session: AsyncSession, name: str, content: bytes, space_id: UUID | None, item_id: UUID | None = None
+) -> SourceRow:
+    """
+    The source of this content: the one there is when it was added before, whatever its name.
+
+    `item_id`: the task a run made it for, and keeps it with.
+    """
     check_size(content)
     files = SourceFiles.configured()
     sha256 = await asyncio.to_thread(digest_of, content)
@@ -68,11 +74,13 @@ async def add_source(session: AsyncSession, name: str, content: bytes, space_id:
         "media_type": media_type,
         "size_bytes": len(content),
         "space_id": space_id,
+        "item_id": item_id,
         "state": SourceState.WAITING,
     }
     await session.execute(insert(SourceRow).values(**values))
     await defer(session, start_reading, source_id=str(source_id))
-    await record_entry(session, actor=Actor.YOU, summary=f'Added the file "{name}"', space_id=space_id)
+    actor, did = (Actor.YOU, "Added") if item_id is None else (Actor.JESS, "Kept")
+    await record_entry(session, actor=actor, summary=f'{did} the file "{name}"', space_id=space_id)
     # Last: one whose source is then lost is deleted by the nightly backup
     await asyncio.to_thread(files.save, sha256, content)
     return await get_source(session, source_id)
