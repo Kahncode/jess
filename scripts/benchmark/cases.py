@@ -16,6 +16,7 @@ from pydantic_ai.models import Model
 
 from benchmark.judging import Case, Data, Ended, Verdict
 from benchmark.mail_cases import MailCase
+from benchmark.research_cases import ResearchCase
 from benchmark.source_cases import SourceCase
 from benchmark.text_cases import DraftingCase, TextCase, Worded
 from benchmark.thread_cases import FollowUpCase, MeetingCase, NotesCase
@@ -211,6 +212,7 @@ JOBS: dict[str, type[_File]] = {
     "sorting": _File[SortingCase],
     "mail": _File[MailCase],
     "sources": _File[SourceCase],
+    "research": _File[ResearchCase],
     "meetings": _File[MeetingCase],
     "follow-ups": _File[FollowUpCase],
     "notes": _File[NotesCase],
