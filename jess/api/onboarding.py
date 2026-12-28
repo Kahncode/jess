@@ -6,6 +6,7 @@ Skipping a step, finishing, and the cards of what a release adds after you finis
 
 from http import HTTPStatus
 from typing import Annotated, Any
+from uuid import UUID
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
@@ -23,6 +24,8 @@ from jess.commands.onboarding.progress import (
     StepKey,
     read_onboarding,
 )
+from jess.commands.rituals.shipping import turn_on_shipped
+from jess.commands.series import clock
 
 router = APIRouter(prefix="/onboarding", tags=["onboarding"])
 
@@ -51,9 +54,24 @@ async def skip_step(session: Session, body: Step) -> Written[OnboardingView]:
     return Written.of(await execute(session, SkipStep(key=body.key), actor=Actor.YOU))
 
 
+class Confirmed(Step):
+    # Of the routines' step: those Jess ships that you turned off on the card, by their ids
+    without: Annotated[list[UUID], Field(max_length=200)] | None = None
+
+
+# The step that shows the routines Jess ships
+_ROUTINES = "routines"
+
+
 @router.post("/confirm")
-async def confirm_step(session: Session, body: Step) -> Written[OnboardingView]:
-    """Pass a step whose data was there already, such as your windows: it is done."""
+async def confirm_step(session: Session, body: Confirmed) -> Written[OnboardingView]:
+    """
+    Pass a step whose data was there already, such as your windows: it is done.
+
+    That of the routines turns on those Jess ships that never ran, but for `without`: each by its first run.
+    """
+    if body.key == _ROUTINES:
+        await turn_on_shipped(session, body.without or (), clock.now())
     return Written.of(await execute(session, ConfirmStep(key=body.key), actor=Actor.YOU))
 
 

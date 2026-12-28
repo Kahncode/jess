@@ -94,6 +94,8 @@ class RitualView(_Spec):
     routine: str
     # False: it runs by itself only once it was tried, and worked
     is_on: bool
+    # One Jess ships, by its name: `weekly_review`. None: you added it
+    shipped: str | None
     name: str
     schedule: Schedule
     answered: bool

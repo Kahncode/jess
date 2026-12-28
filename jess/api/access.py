@@ -35,6 +35,7 @@ from jess.api.sessions import (
 )
 from jess.api.written import Written
 from jess.commands import Actor, execute
+from jess.commands.rituals.shipping import ship
 from jess.commands.scheduling.starting import StartScheduling
 from jess.db.user import create_user, set_user
 
@@ -159,6 +160,7 @@ async def set_up(session: Session, request: Request, body: SetupAnswer) -> Respo
     if user_id is None:
         await create_user(session)
         await execute(session, StartScheduling(), actor=Actor.SYSTEM)
+        await ship(session)
     else:
         await set_user(session, user_id)
     passkey_id = await passkeys.store_passkey(session, new, used=True)

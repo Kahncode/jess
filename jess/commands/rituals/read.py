@@ -25,6 +25,8 @@ class RitualRunNotFoundError(NotFoundError):
 class ShownPart(BaseModel):
     id: UUID
     name: str
+    # The built-in one it was; None: your own
+    kind: str | None
     # `chat`: yours to do in a chat. `working`: Jess is on it. `waiting`: it asked you something, on a card in the Inbox
     state: PartState
     rows: list[PartRow]
@@ -93,6 +95,7 @@ def _shown(part: RitualRunPart, run: Run | None, page: str | None) -> ShownPart:
     return ShownPart(
         id=part.id,
         name=part.name,
+        kind=part.kind,
         state=state,
         rows=[PartRow.model_validate(each) for each in part.rows],
         text=said if state == "shown" else None,

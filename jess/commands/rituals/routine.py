@@ -18,6 +18,7 @@ from jess.commands.decisions.views import database_now
 from jess.commands.rituals.hours import next_run, your_hours
 from jess.commands.rituals.kinds import PartRow, part_kind
 from jess.commands.rituals.rows import PREFIX, list_rituals
+from jess.commands.rituals.shipping import SHIPPED
 from jess.commands.rituals.spec import BuiltInPart, OwnPart, RitualPartView, RitualView
 from jess.commands.runs.leases import NewRun, RunKind
 from jess.commands.runs.registry import Kept, Outcome, Routine, RunResult, register_kept
@@ -37,7 +38,7 @@ async def read_routines(session: AsyncSession) -> dict[str, Routine]:
             label=f'the ritual "{each.name}"',
             script=partial(run_ritual, ritual=each),
             next_time=partial(next_run, hours, each),
-            calls_model=True,
+            calls_model=not each.answered,
             check_in=each.name,
             empty=each.empty,
         )
@@ -51,7 +52,14 @@ register_kept(Kept(prefix=PREFIX, read=read_routines, gone="a ritual that is gon
 async def run_ritual(session: AsyncSession, ritual: RitualView) -> Outcome:
     fence = fence_of(session)
     assert fence is not None  # noqa: S101 - a script works for its run
-    run_id, user_id = fence.run_id, await require_user(session)
+    if ritual.shipped is not None and (runs := SHIPPED[ritual.shipped].runs) is not None:
+        return await runs(session, ritual, fence.run_id)
+    return outcome_of(await show_parts(session, ritual, fence.run_id))
+
+
+async def show_parts(session: AsyncSession, ritual: RitualView, run_id: UUID) -> list[str]:
+    """What each part shows, kept with the run. Their states, in their order."""
+    user_id = await require_user(session)
     kept = {"run_id": run_id, "user_id": user_id, "ritual_id": ritual.id, "name": ritual.name}
     await session.execute(insert(RitualRun).values(**kept))
     states, untrusted = [], False
@@ -59,18 +67,19 @@ async def run_ritual(session: AsyncSession, ritual: RitualView) -> Outcome:
         if isinstance(part.part, OwnPart):
             shown = await _yours(session, part, answered=ritual.answered)
         else:
-            shown = await _built_in(session, part, part.part)
+            shown = {"kind": part.part.kind, **await _built_in(session, part, part.part)}
         untrusted |= any(row["untrusted"] for row in shown["rows"])
         states.append(shown["state"])
         ids = {"id": uuid.uuid7(), "user_id": user_id, "run_id": run_id, "part_id": part.id}
         await session.execute(insert(RitualRunPart).values(**ids, position=position, name=part.name, **shown))
-    if "shown" in states:
+    # One you answer is read part by part: a model words those that are only read
+    if "shown" in states and not ritual.answered:
         wording = await _word(session, tainted=untrusted)
         await session.execute(update(RitualRun).where(RitualRun.run_id == run_id).values(wording_run_id=wording))
-    return _outcome(states)
+    return states
 
 
-def _outcome(states: list[str]) -> Outcome:
+def outcome_of(states: list[str]) -> Outcome:
     if states and set(states) == {"failed"}:
         return Outcome(result=RunResult.FAILED, output="None of its parts could be read")
     if not {"shown", "yours", "failed"} & set(states):

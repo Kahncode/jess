@@ -90,6 +90,7 @@ async def list_rituals(session: AsyncSession) -> list[RitualView]:
             id=row.id,
             routine=routine_of(row.id),
             is_on=routine_of(row.id) in on,
+            shipped=row.shipped,
             name=row.name,
             schedule=schedule_of(row),
             answered=row.answered,
@@ -123,13 +124,15 @@ def _part(row: RitualPart, paths: dict[UUID, str]) -> RitualPartView:
     return RitualPartView(id=row.id, is_on=row.is_on, name=part.name, part=part, page_gone=gone)
 
 
-async def write_ritual(session: AsyncSession, spec: RitualSpec, was: RitualView | None) -> UUID:
-    """The ritual's rows as the spec says. A part that stays keeps its row; one left out goes."""
+async def write_ritual(
+    session: AsyncSession, spec: RitualSpec, was: RitualView | None, *, shipped: str | None = None
+) -> UUID:
+    """The ritual's rows as the spec says. A part that stays keeps its row; one left out goes. `shipped`: of a new one."""
     user_id = await require_user(session)
     ritual_id = was.id if was else uuid.uuid7()
     values = {"name": spec.name, "answered": spec.answered, **_time_values(spec.schedule)}
     if was is None:
-        await session.execute(insert(Ritual).values(id=ritual_id, user_id=user_id, **values))
+        await session.execute(insert(Ritual).values(id=ritual_id, user_id=user_id, shipped=shipped, **values))
     else:
         await session.execute(update(Ritual).where(Ritual.id == ritual_id).values(**values))
     values_of_parts = await part_values(session, spec, was)

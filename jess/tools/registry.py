@@ -46,6 +46,13 @@ RUN_COMMANDS = frozenset(
         "brain.forget",
         # What comes out of a part of a ritual, on the page you gave it: the marked parts of one that has any
         "rituals.keep",
+        # The weekly review, opened and settled in a chat, as you say there
+        "reviews.open",
+        "reviews.correct",
+        "reviews.answer",
+        "reviews.keep",
+        "reviews.finish",
+        "reviews.skip",
         # Who it is with. When a person can be reached, and what is known of them, is yours to say
         "items.set_people",
         "people.start_page",

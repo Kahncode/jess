@@ -23,6 +23,7 @@ from jess.worker.first_backup import turn_on_backups
 from jess.worker.heartbeat import keep_heartbeat
 from jess.worker.imports import watch_imports
 from jess.worker.secret_events import watch_secret_events
+from jess.worker.shipping import ship_new
 from jess.worker.sources import bring_files_back
 from jess.worker.tick import WORKER_NAME, tick_forever
 from jess.worker.wakes import claim_pass, utc_now, watch_wakes
@@ -57,6 +58,8 @@ async def run_worker(settings: JessSettings, *, wait: bool = True, install_signa
         background.append(asyncio.create_task(watch_secret_events(database, secrets)))
         background.append(asyncio.create_task(watch_calendars(database)))
         background.append(asyncio.create_task(keep_heartbeat(database, secrets, worker.stale_after_seconds)))
+    if wait:
+        background.append(asyncio.create_task(ship_new(database)))
     if wait and settings.backups.data is not None:
         background.append(asyncio.create_task(turn_on_backups(database)))
     if wait and settings.backups.sources is not None:
