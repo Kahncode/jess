@@ -11,7 +11,7 @@ lint:
   - [uv, run, pyright]
   - [uv, run, scripts/design_system.py, --check]
   - [uv, run, scripts/app_icons.py, --check]
-  # Here, as in CI's `lint` job: the commands of a check share one time limit (15 min), and the app's tests need nearly all
+  # Here, as in CI's `lint` job: the commands of a check share one time limit (project.yaml), and the app's tests need much
   # of theirs on a busy machine
   - [uv, run, --with, pytest, --with, pillow, --with, numpy, pytest, scripts/tests]
 test:
