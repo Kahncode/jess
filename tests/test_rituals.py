@@ -155,6 +155,37 @@ async def test_changing_your_windows_moves_the_next_run_but_not_that_of_a_set_ti
     assert await times() == (None, "08:00")
 
 
+async def test_saying_a_window_is_for_work_moves_the_wrap_to_its_end_and_nothing_else(desk: RitualDesk) -> None:
+    def window(name: str, ends: str, *, work: bool = False) -> dict[str, Any]:
+        week = [{"day": day, "starts": "09:00:00", "ends": ends} for day in range(7)]
+        return {"name": name, "zone_mode": "follows_me", "work": work, "hours": {"weekly": week, "dates": []}}
+
+    async def wrap_at() -> str:
+        due_at = await desk.wake(wrap)
+        assert due_at is not None
+        return f"{due_at:%H:%M}"
+
+    office = (await desk.chats.write("POST", "/windows", window("Office", "17:00:00")))["value"]
+    await desk.chats.write("POST", "/windows", window("Evening", "22:00:00"))
+    await desk.chats.write("PATCH", "/settings", {"home_time_zone": "UTC"})
+    space = (await desk.chats.write("POST", "/spaces", {"name": "Work"}))["value"]["id"]
+    item = {"title": "Call the bank", "space_id": space}
+    task = (await desk.chats.write("POST", "/items", item))["value"]["id"]
+    period = "starts_at=2027-01-04T00:00:00Z&ends_at=2027-01-11T00:00:00Z"
+    can_happen = f"/items/{task}/can-happen?{period}"
+    wrap = await desk.add(built_in(EMPTY), schedule={"kind": "follows_hours", "follows": "work_end"})
+    await desk.run(wrap)
+    windows, before = await desk.chats.read("/windows"), await desk.chats.read(can_happen)
+    assert (await wrap_at(), len(before["ranges"])) == ("22:00", 7)
+
+    changed = await desk.chats.write("PUT", f"/windows/{office['id']}", window("Office", "17:00:00", work=True))
+
+    assert await wrap_at() == "17:00"
+    assert await desk.chats.read(can_happen) == before
+    await desk.undo(changed)
+    assert (await wrap_at(), await desk.chats.read("/windows")) == ("22:00", windows)
+
+
 async def test_a_new_time_moves_the_next_run(desk: RitualDesk) -> None:
     made = await desk.add(built_in(EMPTY))
     await desk.run(made)

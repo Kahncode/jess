@@ -1,5 +1,5 @@
-// The window open under the week: its name, its times that day and the days it has them, its exceptions, and removing
-// it. Everything a drag does can be typed here.
+// The window open under the week: its name, its times that day and the days it has them, whether it is for work, its
+// exceptions, and removing it. Everything a drag does can be typed here.
 
 import { type SubmitEvent, useState } from "react";
 
@@ -10,7 +10,7 @@ import { type Range, timeText } from "@/lib/hours";
 import { useFormat } from "@/shell/format";
 import type { Window } from "./data";
 import { Exceptions } from "./exceptions";
-import { DayPicks, TimeFields } from "./fields";
+import { DayPicks, TimeFields, WorkSwitch } from "./fields";
 import { BACKWARDS, typedRange } from "./typed";
 import { daysWith, rangesOn, type Spot, toggled, withoutSpot, withSpot } from "./week";
 
@@ -103,6 +103,12 @@ export function OpenedWindow(props: OpenedProps) {
           const next = toggled(window, other, range);
           // Its only day: removing it is Remove's
           if (next.hours.weekly.length) onChange(next);
+        }}
+      />
+      <WorkSwitch
+        on={window.work}
+        onChange={(work) => {
+          onChange({ ...window, work });
         }}
       />
       <Exceptions window={window} onChange={onChange} />
