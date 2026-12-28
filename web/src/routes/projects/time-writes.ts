@@ -2,7 +2,7 @@
 // reminder. Each write's line says what it did in the voice's words (voice-patterns.md, Repeats and reminders), with
 // Undo; the page, the lists and Automations follow the live stream, and this tab refetches at once.
 
-import { useQueryClient } from "@tanstack/react-query";
+import { queryOptions, skipToken, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { api, dataOf, type Schemas } from "@/api/client";
@@ -25,6 +25,22 @@ export const remindersQuery = (id: string) =>
         await api.GET("/api/items/{item_id}/reminders", { params: { path: { item_id: id } } }),
       ),
     tables: ["change_sets"],
+  });
+
+/** The next dates it would come on, on this schedule, as the server would create them; none asked for without one. */
+export const repeatDatesQuery = (id: string, schedule: Schemas["OnSchedule"] | null) =>
+  queryOptions({
+    queryKey: ["repeat-dates", id, schedule],
+    queryFn: schedule
+      ? async () =>
+          dataOf(
+            await api.GET("/api/items/{item_id}/repeat/dates", {
+              params: { path: { item_id: id }, query: schedule },
+            }),
+          )
+      : skipToken,
+    // Its times may be ticked, moved or skipped meanwhile
+    meta: { tables: ["occurrences"] },
   });
 
 type Write = <T extends Written>(call: Call<T>, said?: (written: T) => string) => Promise<T>;

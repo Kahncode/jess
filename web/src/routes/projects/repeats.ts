@@ -1,9 +1,11 @@
-// How an item repeats, in Jess's words (voice-patterns.md, Repeats and reminders), and the date math the Repeat form
-// says back before it is saved. Days are YYYY-MM-DD; a day of the month a month doesn't have falls on its last day, as
-// the series do (tech §3.2).
+// How an item repeats, in Jess's words (voice-patterns.md, Repeats and reminders), and moving a day by some units. Days
+// are YYYY-MM-DD; a day of the month a month doesn't have falls on its last day, as the series do (tech §3.2).
 
 import type { Schemas } from "@/api/client";
 import type { Formatter } from "@/lib/format";
+import { type End, LAST, type MonthDay, readRule } from "./repeat-rule";
+import { listed } from "./when/words";
+import { ordinal } from "./words";
 
 export type Unit = Schemas["Unit"];
 export type Series = Schemas["SeriesView"];
@@ -16,34 +18,7 @@ export const UNITS: { id: Unit; label: string; one: string }[] = [
   { id: "years", label: "years", one: "a year" },
 ];
 
-const FREQ: Record<Unit, string> = {
-  days: "DAILY",
-  weeks: "WEEKLY",
-  months: "MONTHLY",
-  years: "YEARLY",
-};
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** The rule of "every 2 years": `FREQ=YEARLY;INTERVAL=2`. */
-export function ruleFor(every: number, unit: Unit): string {
-  return every === 1 ? `FREQ=${FREQ[unit]}` : `FREQ=${FREQ[unit]};INTERVAL=${String(every)}`;
-}
-
-/** How often a rule repeats, if it says no more than that: a rule with days or an end of its own is null. */
-export function everyOf(rule: string): { every: number; unit: Unit } | null {
-  const parts = new Map(
-    rule
-      .toUpperCase()
-      .replace(/^RRULE:/, "")
-      .split(";")
-      .map((part) => part.split("=") as [string, string]),
-  );
-  const unit = UNITS.find((u) => FREQ[u.id] === parts.get("FREQ"))?.id;
-  const every = Number(parts.get("INTERVAL") ?? "1");
-  const known = [...parts.keys()].every((name) => ["FREQ", "INTERVAL", "WKST"].includes(name));
-  if (!unit || !known || !Number.isInteger(every) || every < 1) return null;
-  return { every, unit };
-}
 
 const toTime = (day: string) => Date.parse(`${day}T00:00:00Z`);
 const toDay = (time: number) => new Date(time).toISOString().slice(0, 10);
@@ -56,28 +31,6 @@ export function addUnits(day: string, count: number, unit: Unit): string {
   const months = month - 1 + count * (unit === "years" ? 12 : 1);
   const last = new Date(Date.UTC(year, months + 1, 0)).getUTCDate();
   return toDay(Date.UTC(year, months, Math.min(date, last)));
-}
-
-/** The first `count` days, on or after `from`, of a schedule every so many units from `startsOn`. */
-export function datesFrom(
-  startsOn: string,
-  every: number,
-  unit: Unit,
-  from: string,
-  count: number,
-): string[] {
-  const found: string[] = [];
-  const span = unit === "days" ? every : unit === "weeks" ? every * 7 : 0;
-  // Days and weeks jump straight to `from`; months and years start a step before it
-  const behind = Math.max(0, toTime(from) - toTime(startsOn)) / DAY_MS;
-  const longest = every * (unit === "years" ? 366 : 31);
-  let step = span ? Math.ceil(behind / span) : Math.max(0, Math.floor(behind / longest) - 1);
-  while (found.length < count) {
-    const day = addUnits(startsOn, step * every, unit);
-    if (day >= from) found.push(day);
-    step += 1;
-  }
-  return found;
 }
 
 /** A day as a sentence says it: Sun 20/12 this year, 14/12/28 in another. */
@@ -100,14 +53,55 @@ export function units(every: number, unit: Unit): string {
 
 const upper = (text: string) => (text[0] ?? "").toUpperCase() + text.slice(1);
 
-/** How often a schedule comes: "Every 2 years", "Every Sunday", "Every day"; "On a schedule" for a rule of its own. */
+const NTH: Record<number, string> = {
+  1: "first",
+  2: "second",
+  3: "third",
+  4: "fourth",
+  [LAST]: "last",
+};
+export const NTHS = [1, 2, 3, 4, LAST].map((nth) => ({ nth, word: NTH[nth] ?? "" }));
+
+/** A month by its number, 1 being January: "March". */
+export const monthName = (format: Formatter, month: number) =>
+  format.month(`2026-${String(month).padStart(2, "0")}-01`);
+
+/** "weekdays", "Tuesday and Thursday". */
+function daysOf(format: Formatter, days: readonly number[]): string {
+  if (days.join() === "0,1,2,3,4") return "weekdays";
+  return listed(days.map((day) => format.weekdayName(day, "long")));
+}
+
+/** "the first Monday", "the 15th and last day". */
+function dayOf(format: Formatter, day: MonthDay): string {
+  if (day.by === "weekday")
+    return `the ${NTH[day.nth] ?? ""} ${format.weekdayName(day.weekday, "long")}`;
+  return `the ${listed(day.dates.map((date) => (date === LAST ? "last day" : ordinal(date))))}`;
+}
+
+/** How often a schedule comes: "Every 2 years", "Every Sunday", "The first Monday of March and September"; "On a
+ * schedule" for a rule that says more than the form can. */
 export function howOften(format: Formatter, series: Pick<Series, "rule" | "starts_on">): string {
-  const found = everyOf(series.rule ?? "");
-  if (!found) return "On a schedule";
-  const { every, unit } = found;
-  if (every > 1) return `Every ${units(every, unit)}`;
+  const rule = readRule(series.rule ?? "");
+  if (!rule) return "On a schedule";
+  const { every, unit, days, day } = rule;
+  const months = listed(rule.months.map((month) => monthName(format, month)));
+  if (every > 1) {
+    const on = days.length ? daysOf(format, days) : day && dayOf(format, day);
+    return `Every ${units(every, unit)}${on ? ` on ${on}` : ""}${months ? ` of ${months}` : ""}`;
+  }
+  if (day) return `${upper(dayOf(format, day))} of ${months || "each month"}`;
+  if (days.length === 7) return "Every day";
+  if (days.length) return `Every ${daysOf(format, days).replace(/^weekdays$/, "weekday")}`;
   if (unit === "weeks") return `Every ${format.weekday(`${series.starts_on}T12:00:00`)}`;
   return `Every ${unit.slice(0, -1)}`;
+}
+
+/** ", 10 times", ", until 31/12/27"; nothing when it never ends. */
+function endWords(format: Formatter, end: End, now: Date): string {
+  if (end.by === "never") return "";
+  if (end.by === "date") return `, until ${onDay(format, end.on, now)}`;
+  return end.times === 1 ? ", once" : `, ${String(end.times)} times`;
 }
 
 /** In the Times heading: "Every 2 years", "12 months after the last". */
@@ -117,14 +111,17 @@ export function shortRepeat(format: Formatter, series: Series): string {
   return howOften(format, series);
 }
 
-/** The Repeats fact: "Every 2 years, from 14/12/24", "Every Sunday at 10:00", "12 months after you last did it". */
+/** The Repeats fact: "Every 2 years, from 14/12/24", "Every weekday at 18:00", "The last day of each month, 10 times",
+ * "12 months after you last did it". */
 export function repeatsFact(format: Formatter, series: Series, now: Date = new Date()): string {
-  if (series.kind === "after_done")
-    return `${upper(units(series.every ?? 1, series.unit ?? "days"))} after you last did it`;
-  const often = howOften(format, series);
   const at = series.at ? ` at ${clock(format, series.at)}` : "";
-  const weekday = !/\d/.test(often);
-  return weekday ? `${often}${at}` : `${often}${at}, from ${onDay(format, series.starts_on, now)}`;
+  if (series.kind === "after_done")
+    return `${upper(units(series.every ?? 1, series.unit ?? "days"))} after you last did it${at && `,${at}`}`;
+  const rule = readRule(series.rule ?? "");
+  // Where its dates come from, when neither the words nor chosen days say it
+  const counted = rule && rule.every > 1 && !rule.days.length && !rule.day;
+  const from = counted ? `, from ${onDay(format, series.starts_on, now)}` : "";
+  return `${howOften(format, series)}${at}${from}${rule ? endWords(format, rule.end, now) : ""}`;
 }
 
 export const MISSED_WORDS = {

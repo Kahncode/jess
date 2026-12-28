@@ -263,6 +263,10 @@ Under it: the cost if there was one ("€0.04"), and "Show work".
 | --- | --- |
 | Every 2 years, from 14/03/25 | "Every 2 years, from 14/03/25. Next: 14/03/27. If it's missed, it stays until done." |
 | Every Sunday, skip if missed | "Every Sunday at 10:00. A missed one is skipped." |
+| Every weekday | "Every weekday at 18:00. Next: Thu 17/12. If it's missed, it stays until done." |
+| The last day of the month | "The last day of each month. Next: Thu 31/12. If it's missed, it stays until done." |
+| A weekday of chosen months | "The first Monday of March and September. Next: 01/03/27. If it's missed, it stays until done." |
+| Every 2 weeks, then it ends | "Every 2 weeks on Tuesday and Thursday, 10 times. Next: Thu 17/12. If it's missed, it stays until done." |
 | 12 months after the last one | "12 months after you last did it. Next: about 05/10/27." |
 | A reminder | "I'll remind you Thu 17/12 at 14:30." / "I'll remind you when Book the room is done, or Fri 18/12 at the latest." |
 
