@@ -76,7 +76,7 @@ from jess.migrations.user_data import protect_user_rows, record_changes, run_sql
 run_sql_script(protect_user_rows("items") + record_changes("items"))  # record_changes(table, key="id")
 ```
 
-- `protect_user_rows`: the row-level security policy on `user_id`. Every table with a `user_id` needs it: `tests/test_user_data.py` checks, with no user and with another user's id, that the app account reads and writes no row of any of them, and fails for a table it finds empty, so give the new table a row through its command's `example`, or, for a table no command writes yet, in `fill_planning_tables` there.
+- `protect_user_rows`: the row-level security policy on `user_id`. Every table with a `user_id` needs it: `tests/test_user_data.py` checks, with no user and with another user's id, that the app account reads and writes no row of any of them, and fails for a table it finds empty, so give the new table a row through its command's `example`, named in `tests/filling_commands.py`, or, for a table no command writes yet, in `fill_planning_tables` there.
 - `record_changes`: the command layer's trigger. Every table with a `user_id` has it, except the bookkeeping tables of `jess.db.user.BOOKKEEPING_TABLES`; a test checks that too. Its key is the table's one-column primary key, a UUID.
 - `jess.migrations.user_data` also has the columns and keys these tables share (`user_id_column`, `user_fk`, `item_fk`, `created_at_column`) and `run_sql_script`, for revisions from `0004` on.
 

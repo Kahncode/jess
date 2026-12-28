@@ -60,6 +60,7 @@ from jess.tools.loaded import Loaded, record_sources
 from jess.worker.main import run_worker
 from shared.approval_contract import Action
 from tests.conftest import ScratchDatabase, signed_in_token
+from tests.filling_commands import FILLING_COMMANDS
 from tests.mail_rows import fill_mail
 from tests.secrets_service import FakeVault, added, used
 from tests.source_rows import fill_sources
@@ -96,8 +97,8 @@ GENERATED: LiteralString = "SELECT attname::text FROM pg_attribute WHERE attgene
 
 async def fill(session: AsyncSession) -> None:
     """A row in every table of user data, written as Jess writes them."""
-    for command in COMMANDS.values():
-        await execute(session, await command.example(session), actor=Actor.YOU)
+    for name in FILLING_COMMANDS:
+        await execute(session, await COMMANDS[name].example(session), actor=Actor.YOU)
     undone = await execute(session, CreateSpace(name="Undone"), actor=Actor.YOU)
     assert undone.change_set_id is not None
     await undo(session, undone.change_set_id, actor=Actor.YOU)
