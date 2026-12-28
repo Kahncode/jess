@@ -1,6 +1,7 @@
 """Something that comes several times a day (features §3, tech §3.2, D177): each time is an occurrence of its own."""
 
 from datetime import UTC, date, datetime, time, timedelta
+from typing import Any
 from uuid import UUID
 
 import pytest
@@ -9,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands import Actor, execute, undo
 from jess.commands.items.lifecycle import Complete
+from jess.commands.layer import Command
 from jess.commands.series.commands import OnSchedule, SetRepeat, times_ahead
 from jess.commands.series.engine import IfMissed
 from jess.commands.series.occurrences import AdvanceSeries, MoveOccurrence, SkipOccurrence
@@ -47,14 +49,15 @@ async def test_two_times_of_one_day_are_done_moved_and_skipped_apart_with_undo(
         item_id = await repeating(session, "Take the pills", TWICE)
         before = await rows(session)
         ids = {(row["scheduled_on"], row["scheduled_time"]): key for key, row in before.items()}
-        for command, left in (
+        cases: list[tuple[Command[Any], list[tuple[time, str]]]] = [
             (Complete(item_id=item_id), [(MORNING, "done"), (EVENING, "open")]),
             (SkipOccurrence(occurrence_id=ids[MONDAY, EVENING]), [(MORNING, "open"), (EVENING, "skipped")]),
             (
                 MoveOccurrence(occurrence_id=ids[MONDAY, MORNING], due_on=MONDAY, due_time=time(22)),
                 [(EVENING, "open"), (time(22), "open")],
             ),
-        ):
+        ]
+        for command, left in cases:
             done = await execute(session, command, actor=Actor.YOU)
             assert await of_day(session, item_id, MONDAY) == left
             assert await of_day(session, item_id, TUESDAY) == [(MORNING, "open"), (EVENING, "open")]
