@@ -19,7 +19,7 @@ from jess.commands.models.key import NEEDS_KEY
 from jess.commands.runs.cards import home_zone
 from jess.commands.runs.leases import NewRun, RunKind
 from jess.commands.runs.registry import Kept, Outcome, Routine, RunResult, Source, register_kept
-from jess.commands.tidying.looking import changed_since, look, note_looked_at
+from jess.commands.tidying.looking import changed_since, digests, look, note_looked_at
 from jess.commands.tidying.tidying_run import NAME, tidy
 from jess.db.brain_models import BrainPage
 
@@ -38,7 +38,7 @@ def next_sunday(after: datetime, zone: ZoneInfo) -> datetime:
 async def _marker(session: AsyncSession) -> str | None:
     """Unchanged while no page changed: the run is then skipped."""
     pages = await in_files(brain_files(session).pages)
-    return None if await changed_since(session, pages) else "nothing"
+    return None if await changed_since(session, digests(pages)) else "nothing"
 
 
 async def _script(session: AsyncSession) -> Outcome:
@@ -47,9 +47,10 @@ async def _script(session: AsyncSession) -> Outcome:
     # What you changed by hand is yours before anything looks at it
     await settle(session)
     pages = await in_files(brain_files(session).pages)
-    changed = await changed_since(session, pages)
+    now = digests(pages)
+    changed = await changed_since(session, now)
     found = await look(session, pages)
-    await note_looked_at(session, pages, [path for path in changed if not found.needs_reading(path)])
+    await note_looked_at(session, {path: now[path] for path in changed if not found.needs_reading(path)})
     groups = found.groups(changed)[:MOST_GROUPS]
     for group in groups:
         state = {"pages": list(group.pages), "settles": list(group.settles)}

@@ -15,6 +15,7 @@ from sqlalchemy.orm import InstrumentedAttribute
 from jess.db.contact_models import KeepInTouch
 from jess.db.people_models import ContactAddress, ItemPerson, Person
 from jess.db.scheduling_models import OpeningHours
+from jess.db.source_models import SourceSegment
 
 type Whose = InstrumentedAttribute[UUID | None]
 
@@ -24,6 +25,8 @@ async def join_people(session: AsyncSession, person: Person, other: Person) -> N
     await _move(session, ItemPerson, ItemPerson.item_id, person.id, other.id)
     await _move(session, OpeningHours, OpeningHours.claimed_by.is_(None), person.id, other.id)
     await _move(session, KeepInTouch, None, person.id, other.id)
+    theirs = update(SourceSegment).where(SourceSegment.person_id == other.id)
+    await session.execute(theirs.values(person_id=person.id))
     if person.organisation_id is None and other.organisation_id is not None:
         with_company = update(Person).where(Person.id == person.id).values(organisation_id=other.organisation_id)
         await session.execute(with_company)

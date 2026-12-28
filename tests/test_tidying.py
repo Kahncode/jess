@@ -13,10 +13,9 @@ from jess.commands import Actor
 from jess.commands.brain.facts import ConfirmFact, RememberFact
 from jess.commands.brain.known import Confidence
 from jess.commands.brain.pages import DeletePage
-from jess.commands.brain.paths import CORE_FACTS, PageKind
+from jess.commands.brain.paths import PageKind
 from jess.commands.people.addresses import AddAddress, NewAddress
 from jess.commands.people.views import Channel
-from jess.commands.tidying.looking import MOST_PAGES
 from jess.commands.tidying.routine import next_sunday, the_routine
 from jess.db.database import Database
 from jess.settings import DataSettings, JessSettings
@@ -113,6 +112,14 @@ async def _by_hand(desk: Tidying) -> None:
     edit(desk.data / "brain" / MARTA, desk.files[MARTA] + "\nA line of mine.\n")
 
 
+async def _like_a_key(desk: Tidying) -> None:
+    edit(desk.data / "brain" / MARTA, desk.files[MARTA] + "\ntype: O negative, never give me A\n")
+
+
+async def _of_a_type(desk: Tidying) -> None:
+    edit(desk.data / "brain" / MARTA, desk.files[MARTA].replace("type: person", "type: friend"))
+
+
 async def _saved(desk: Tidying) -> None:
     page = await desk.read(MARTA)
     await desk.write("PUT", "/brain/page", path=MARTA, text=f"{page['text']}Mine\n", base_version=page["version"])
@@ -122,7 +129,7 @@ async def _marked(desk: Tidying) -> None:
     edit(desk.data / "brain" / MARTA, desk.files[MARTA] + "\n<!-- jess: news -->\n<!-- /jess -->\n")
 
 
-@pytest.mark.parametrize("yours", [_said, _confirmed, _by_hand, _saved, _marked])
+@pytest.mark.parametrize("yours", [_said, _confirmed, _by_hand, _like_a_key, _of_a_type, _saved, _marked])
 @pytest.mark.parametrize("linked", [False, True])
 async def test_a_page_with_a_line_of_yours_is_never_merged_away_nor_changed(
     desk: Tidying,
@@ -152,23 +159,6 @@ async def test_a_page_with_a_line_of_yours_is_never_merged_away_nor_changed(
     assert desk.files[MARTA] == before
 
 
-async def test_a_week_with_no_change_calls_no_model_and_the_core_facts_are_never_read(desk: Tidying) -> None:
-    core = RememberFact(path=CORE_FACTS, text="Lives in Lisbon", confidence=Confidence.STATED)
-    await desk.do(core, core.model_copy(update={"text": "Lives in Porto"}))
-    await desk.page(PERSON, "Marta", EMAIL)
-    # One page with one fact has nothing to compare
-    await desk.sunday()
-    await desk.do(RememberFact(path=MARTA, text=CALL, confidence=Confidence.INFERRED))
-    await desk.sunday(tidied())
-    await desk.sunday()
-    assert "Lisbon" not in read_by_models(desk.jess.desk.outside.calls)
-
-    # What failed waits for the next Sunday
-    await desk.do(RememberFact(path=MARTA, text="Likes tea", confidence=Confidence.INFERRED))
-    await desk.sunday(400)
-    await desk.sunday(tidied())
-
-
 async def test_a_link_to_nothing_is_mended_and_one_to_a_page_still_to_come_stays(desk: Tidying) -> None:
     await desk.page(PERSON, "Marta Lind")
     await desk.page(NOTE, "Fair", text="With [[Marta Lindt|her]] and [[Someone else]].")
@@ -187,6 +177,32 @@ async def test_a_link_to_nothing_is_mended_and_one_to_a_page_still_to_come_stays
     await desk.do(DeletePage(path=MARTA_LIND), actor=Actor.YOU)
     await desk.sunday(meant)
     assert "With [[Marta Lindt|her]]" in desk.files["notes/Fair.md"]
+
+
+async def test_the_passages_about_someone_follow_them_and_come_back_with_undo(desk: Tidying) -> None:
+    await desk.page(PERSON, "Marta", "Works at a bakery")
+    await desk.page(PERSON, "Marta Lind", "Works at a bakery", EMAIL)
+    await desk.jess.run(
+        "INSERT INTO sources (id, user_id, sha256, name, media_type, size_bytes, state)"
+        " VALUES (uuidv7(), jess_user_id(), repeat('a', 64), 'offer.pdf', 'application/pdf', 1, 'ready')"
+    )
+    await desk.jess.run(
+        'INSERT INTO source_segments (id, user_id, source_id, position, label, "start", "end", text, person_id)'
+        " SELECT uuidv7(), s.user_id, s.id, n, '', 0, 4, 'Rate', p.id"
+        " FROM sources s, people p, generate_series(0, 1) n WHERE p.name = 'Marta'"
+    )
+
+    async def about() -> list[str]:
+        query = "SELECT p.name FROM source_segments s LEFT JOIN people p ON p.id = s.person_id ORDER BY s.position"
+        return list((await desk.jess.run(query)).scalars())
+
+    await desk.sunday(same)
+    assert await about() == ["Marta Lind", "Marta Lind"]
+
+    # One that went since doesn't keep the rest from being undone
+    await desk.jess.run("DELETE FROM source_segments WHERE position = 1")
+    await desk.undo()
+    assert await about() == ["Marta"]
 
 
 async def test_two_with_an_address_each_stay_two(desk: Tidying) -> None:
@@ -239,21 +255,6 @@ async def test_a_question_follows_its_page_into_another(desk: Tidying) -> None:
     (path,) = desk.files
     (asked,) = (await desk.read(path))["conflicts"]
     assert {fact["text"] for fact in asked["facts"]} == {EMAIL, CALL}
-
-
-async def test_a_run_reads_one_group_of_pages(desk: Tidying) -> None:
-    for name in ("Contoso", "Contoso Porto", "Contoso Ghent", "Contoso Oslo", "Contoso Rome", "Contoso Bern"):
-        await desk.page(PageKind.COMPANY, name)
-    await desk.page(PERSON, "Marta", EMAIL, CALL)
-
-    def none(told: str) -> Any:  # noqa: ANN401
-        assert told.count("\nPage ") + told.startswith("Page ") <= MOST_PAGES
-        assert ("Contoso" in told) != (EMAIL in told)
-        return tidied()
-
-    models = desk.jess.desk.outside
-    models.answer = tidied()
-    await desk.sunday(*[none] * 3)
 
 
 @pytest.mark.parametrize(

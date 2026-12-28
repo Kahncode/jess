@@ -15,15 +15,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.brain.marks import places
 from jess.commands.brain.page import FACTS, HISTORY, LINKS, Page
 from jess.commands.brain.pages import RenamePage
-from jess.commands.brain.paths import CORE_FACTS
+from jess.commands.brain.paths import CORE_FACTS, kind_of
 from jess.commands.brain.recorded import brain_files, in_files
 from jess.commands.layer import Actor
 from jess.db.brain_models import BrainPage
 from jess.db.change_models import Change, ChangeSet
 
-# What code writes on any page, whoever asked for it
-_FRAME = ("---", *(f"## {name}" for name in (FACTS, LINKS, HISTORY)))
-_KEYS = ("type:", "jess_id:")
+# The headings code writes on any page, whoever asked for it
+_HEADINGS = frozenset(f"## {name}" for name in (FACTS, LINKS, HISTORY))
 
 
 async def only_jess_wrote(session: AsyncSession, pages: Mapping[str, bytes]) -> set[str]:
@@ -37,8 +36,15 @@ async def only_jess_wrote(session: AsyncSession, pages: Mapping[str, bytes]) -> 
     files = brain_files(session)
     held = await in_files(lambda: files.repo.contents(sorted(versions)))
     return {
-        path for page_id, path in ids.items() if _lines(candidates[path].lines) <= _jess_lines(steps[page_id], held)
+        path
+        for page_id, path in ids.items()
+        if _lines(candidates[path], frame := _frame(page_id, path)) <= _jess_lines(steps[page_id], held, frame)
     }
+
+
+def _frame(page_id: UUID, path: str) -> frozenset[str]:
+    """The frontmatter code itself writes on this page. The same words with another value, or in its text, are a line."""
+    return frozenset(("---", f"type: {kind_of(path)}", f"jess_id: {page_id}"))
 
 
 type _Step = tuple[bool, bool, str | None, str | None]
@@ -60,7 +66,7 @@ async def _steps(session: AsyncSession, ids: Iterable[UUID]) -> dict[UUID, list[
     return steps
 
 
-def _jess_lines(steps: Iterable[_Step], held: Mapping[str, bytes]) -> set[str]:
+def _jess_lines(steps: Iterable[_Step], held: Mapping[str, bytes], frame: frozenset[str]) -> set[str]:
     """The lines Jess put on the page, but those you put there too, before or after."""
     jess: set[str] = set()
     yours: set[str] = set()
@@ -68,14 +74,18 @@ def _jess_lines(steps: Iterable[_Step], held: Mapping[str, bytes]) -> set[str]:
         # A version no commit has any more says nothing, so the lines it brought are nobody's
         if now not in held or (was is not None and was not in held):
             continue
-        before, after = (Page.read(held[each]).lines if each else () for each in (was, now))
-        if by_you and renamed and len(before) == len(after):
+        before, after = (Page.read(held[each] if each else b"") for each in (was, now))
+        if by_you and renamed and len(before.lines) == len(after.lines):
             # Another page got a new name: the links to it followed, in lines whose words you didn't write
-            jess |= {b.strip() for a, b in zip(before, after, strict=True) if a != b and a.strip() in jess - yours}
+            both = zip(before.lines, after.lines, strict=True)
+            jess |= {b.strip() for a, b in both if a != b and a.strip() in jess - yours}
             continue
-        (yours if by_you else jess).update(_lines(after) - _lines(before))
+        (yours if by_you else jess).update(_lines(after, frame) - _lines(before, frame))
     return jess - yours
 
 
-def _lines(lines: Iterable[str]) -> set[str]:
-    return {line for each in lines if (line := each.strip()) and line not in _FRAME and not line.startswith(_KEYS)}
+def _lines(page: Page, frame: frozenset[str]) -> set[str]:
+    """Its lines, but those code writes: `frame`, in the frontmatter alone, and the headings of its sections."""
+    top = {line.strip() for line in page.lines[: page.body]} - frame
+    text = {line.strip() for line in page.lines[page.body :]} - _HEADINGS
+    return (top | text) - {""}

@@ -73,7 +73,11 @@ class Given:
 
 
 async def give(gate: Gate, look: Look, pages: Pages, paths: Sequence[str]) -> Given:
-    """Each page with its facts numbered, and the links to nothing that may mean one of them."""
+    """
+    Each page with its facts numbered, and the links to nothing that may mean one of them.
+
+    A link that may mean a page that isn't here isn't given: the model couldn't know that there is another.
+    """
     from jess.outside.pages import tell_page  # noqa: PLC0415 - it uses the gate, which uses the commands
 
     facts: list[tuple[str, Fact]] = []
@@ -86,7 +90,7 @@ async def give(gate: Gate, look: Look, pages: Pages, paths: Sequence[str]) -> Gi
 
         told = await tell_page(gate, pages, path, label)
         said.append(f"Page {number}, {told.path}:\n{cut(told.text, _PAGE_LENGTH)}")
-    links = [each for each in look.dead if each.page in paths and not set(each.near).isdisjoint(paths)]
+    links = [each for each in look.dead if {each.page, *each.near} <= set(paths)]
     names = await _names(gate, pages, links)
     named = [(link, name) for link, name in zip(links, names, strict=True) if name is not None]
     for number, (link, name) in enumerate(named, start=1):

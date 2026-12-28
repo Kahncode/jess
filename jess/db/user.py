@@ -76,7 +76,8 @@ BOOKKEEPING_TABLES = frozenset(
         "voice_models",
         "tidied_pages",
         "captures",
-        # A file you deleted can't come back, and its text comes from the file (`jess.db.source_models`)
+        # A file you deleted can't come back, and its text comes from the file (`jess.db.source_models`). Of a segment, only
+        # that its person became another is recorded (migration 0088)
         "sources",
         "source_segments",
         "source_reviews",

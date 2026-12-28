@@ -60,9 +60,9 @@ class Look:
     dead: tuple[DeadLink, ...]
 
     def related(self, path: str) -> list[str]:
-        """Its twins, the pages its dead links may mean, and those with a dead link that may mean it."""
+        """Its twins, the pages its dead links may mean, and those with a dead link that may mean it, or others."""
         links = [each for each in self.dead if path == each.page or path in each.near]
-        beside = {other for each in links for other in ((each.page,) if path in each.near else each.near)}
+        beside = {other for each in links for other in (each.page, *each.near)}
         return sorted(self.twins.get(path, frozenset())) + sorted(beside - self.twins.get(path, frozenset()) - {path})
 
     def needs_reading(self, path: str) -> bool:
@@ -168,24 +168,27 @@ async def _same_address(session: AsyncSession) -> list[set[str]]:
 # What was looked at already
 
 
-def _digests(pages: Mapping[str, bytes]) -> dict[str, str]:
-    said = {path: "\n".join([version_of(content) or "", *_dead_links(path, pages)]) for path, content in pages.items()}
+def digests(pages: Mapping[str, bytes], paths: Iterable[str] | None = None) -> dict[str, str]:
+    """What each says, and where its links lead nowhere. `paths`: of those alone, of the pages there are."""
+    there = pages if paths is None else [path for path in paths if path in pages]
+    said = {path: "\n".join([version_of(pages[path]) or "", *_dead_links(path, pages)]) for path in there}
     return {path: sha256(each.encode("utf-8", "surrogateescape")).hexdigest() for path, each in said.items()}
 
 
-async def changed_since(session: AsyncSession, pages: Mapping[str, bytes]) -> set[str]:
-    """Those not looked at as they are now, but the core facts, which nothing here touches."""
+async def changed_since(session: AsyncSession, now: Mapping[str, str]) -> set[str]:
+    """Those not looked at as they are `now`, by their digests, but the core facts, which nothing here touches."""
     query = select(BrainPage.path, TidiedPage.digest).join(TidiedPage, TidiedPage.page_id == BrainPage.id)
     seen = {path: digest for path, digest in await session.execute(query)}  # noqa: C416 - typed rows
-    return {path for path, digest in _digests(pages).items() if path != CORE_FACTS and seen.get(path) != digest}
+    return {path for path, digest in now.items() if path != CORE_FACTS and seen.get(path) != digest}
 
 
-async def note_looked_at(session: AsyncSession, pages: Mapping[str, bytes], paths: Collection[str]) -> None:
-    digests, user_id = _digests(pages), await require_user(session)
-    rows = select(BrainPage.id, BrainPage.path).where(BrainPage.path.in_([each for each in paths if each in digests]))
+async def note_looked_at(session: AsyncSession, looked_at: Mapping[str, str]) -> None:
+    """`looked_at`: the digest of each page, as it was read."""
+    user_id = await require_user(session)
+    rows = select(BrainPage.id, BrainPage.path).where(BrainPage.path.in_(looked_at))
     ids: dict[UUID, str] = {page_id: path for page_id, path in await session.execute(rows)}  # noqa: C416 - typed rows
     if ids:
-        values = [{"page_id": each, "user_id": user_id, "digest": digests[path]} for each, path in ids.items()]
+        values = [{"page_id": each, "user_id": user_id, "digest": looked_at[path]} for each, path in ids.items()]
         new = insert(TidiedPage).values(values)
         await session.execute(
             new.on_conflict_do_update(index_elements=[TidiedPage.page_id], set_={"digest": new.excluded.digest})

@@ -19,6 +19,11 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 CONFLICTS, TIDIED = "fact_conflicts", "tidied_pages"
+# Bookkeeping, but for who a passage is about once two people become one: Undo parts them again
+JOINED = """
+    CREATE TRIGGER record_join AFTER UPDATE OF person_id ON source_segments
+        FOR EACH ROW WHEN (OLD.person_id <> NEW.person_id) EXECUTE FUNCTION jess_record_change('id');
+"""
 FACTS = "one ~ '^[0-9a-f]{64}$' AND other ~ '^[0-9a-f]{64}$' AND one <> other"
 
 
@@ -52,9 +57,10 @@ def upgrade() -> None:
         user_fk(TIDIED),
         sa.PrimaryKeyConstraint("page_id", name=op.f(f"pk_{TIDIED}")),
     )
-    run_sql_script(protect_user_rows(CONFLICTS) + record_changes(CONFLICTS) + protect_user_rows(TIDIED))
+    run_sql_script(protect_user_rows(CONFLICTS) + record_changes(CONFLICTS) + protect_user_rows(TIDIED) + JOINED)
 
 
 def downgrade() -> None:
+    op.execute("DROP TRIGGER record_join ON source_segments")
     op.drop_table(TIDIED)
     op.drop_table(CONFLICTS)

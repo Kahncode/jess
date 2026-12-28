@@ -37,7 +37,7 @@ from jess.commands.runs.leases import NewRun, RunKind, open_run
 from jess.commands.scheduling.spans import Span
 from jess.commands.secrets.recording import record_secret_events
 from jess.commands.spaces import CreateSpace
-from jess.commands.tidying.looking import note_looked_at
+from jess.commands.tidying.looking import digests, note_looked_at
 from jess.commands.updates.results import ReportedResult, record_result
 from jess.db.connection_models import CalendarRow
 from jess.db.model_models import EmbeddingModel, SpeechModel, VoiceModel
@@ -212,4 +212,4 @@ async def fill_run_tables(session: AsyncSession, item_id: UUID) -> None:
             session, "people/Marta.md", "Prefers email", (RunAtWork(run_id, tainted=False, chat_id=None), None)
         )
     pages = await in_files(brain_files(session).pages)
-    await note_looked_at(session, pages, pages)
+    await note_looked_at(session, digests(pages))
