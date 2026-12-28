@@ -1,7 +1,7 @@
 """
-Google's and OpenRouter's hosts answered by other addresses, for the end-to-end tests' stack alone.
+Google's, OpenRouter's and the push services' hosts answered by other addresses, for the end-to-end tests' stack alone.
 
-`SecretsSettings.google` and `SecretsSettings.openrouter` say which.
+`SecretsSettings.google`, `SecretsSettings.openrouter` and `SecretsSettings.push` say which.
 
 Requests are made, checked and recorded as for the service itself; only the connection goes elsewhere, with the host it
 was meant for in `Host`. None of them can reach the service then.
@@ -15,9 +15,10 @@ from pydantic import HttpUrl
 from jess_secrets.domains import DNS_HOST, REGISTRIES_HOST
 from jess_secrets.google.allowlist import CALENDAR_HOST, GMAIL_HOST, PEOPLE_HOST
 from jess_secrets.google.oauth import TOKEN_HOST
-from jess_secrets.settings import GoogleSettings, OpenRouterSettings
+from jess_secrets.settings import GoogleSettings, OpenRouterSettings, PushSettings
 from shared.maps_contract import PLACES_HOST, ROUTES_HOST
 from shared.models_contract import MODELS_HOST
+from shared.push_contract import PUSH_HOSTS, WINDOWS_HOSTS
 
 _GOOGLE_HOSTS = (CALENDAR_HOST, PEOPLE_HOST, GMAIL_HOST, TOKEN_HOST, PLACES_HOST, ROUTES_HOST)
 # Nothing answers for them there: a domain can't be checked, and no test asks the internet
@@ -36,12 +37,17 @@ class _Elsewhere(httpx2.AsyncHTTPTransport):
 
 
 def mounts(
-    google: GoogleSettings | None, openrouter: OpenRouterSettings | None
+    google: GoogleSettings | None, openrouter: OpenRouterSettings | None, push: PushSettings | None
 ) -> dict[str, httpx2.AsyncBaseTransport]:
     """The client's `mounts` that send what is for each service given to its address."""
-    return (_answered_by(google.address, (*_GOOGLE_HOSTS, *_DOMAINS_HOSTS)) if google else {}) | (
-        _answered_by(openrouter.address, (MODELS_HOST,)) if openrouter else {}
-    )
+    found: dict[str, httpx2.AsyncBaseTransport] = {}
+    if google:
+        found |= _answered_by(google.address, (*_GOOGLE_HOSTS, *_DOMAINS_HOSTS))
+    if openrouter:
+        found |= _answered_by(openrouter.address, (MODELS_HOST,))
+    if push:
+        found |= _answered_by(push.address, (*PUSH_HOSTS, f"*.{WINDOWS_HOSTS}"))
+    return found
 
 
 def _answered_by(address: HttpUrl, hosts: Iterable[str]) -> dict[str, httpx2.AsyncBaseTransport]:

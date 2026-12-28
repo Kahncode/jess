@@ -232,7 +232,7 @@ The testing rules of the run apply: a test earns its place. Vitest, with jsdom f
 
 ## End-to-end journeys
 
-A journey is what a person does, on the real stack: the image, PostgreSQL, the worker and `secrets`, against a fake Google and a fake OpenRouter. `uv run scripts/e2e.py` starts a stack of its own, runs every journey on a computer and on a phone, and removes it (Linux or macOS, Docker); `-- --project desktop task` runs one file on one of them, and `--keep` leaves the stack up at <http://localhost:18080>. The Nightly workflow runs them each night, and by hand from Actions; it isn't part of `ci-ok`.
+A journey is what a person does, on the real stack: the image, PostgreSQL, the worker and `secrets`, against a fake Google, OpenRouter and push service. `uv run scripts/e2e.py` starts a stack of its own, runs every journey on a computer and on a phone, and removes it (Linux or macOS, Docker); `-- --project desktop task` runs one file on one of them, and `--keep` leaves the stack up at <http://localhost:18080>. The Nightly workflow runs them each night, and by hand from Actions; it isn't part of `ci-ok`.
 
 A journey costs seconds each night: write one for a milestone's main flow, and leave the cases to the screens' own tests above.
 
@@ -249,6 +249,8 @@ A journey that fails leaves its trace, its screenshot and the containers' logs i
 **The fake Google** (`tests/fake_google/`) answers the sign-in, the tokens, the calendar list, events (pages, sync tokens and their 410, etags, writes), contacts and their search, mail with its history, labels (put on emails and taken off too), drafts and sending, and Google Maps. A journey has an email arrive with `POST /control/accounts/{account}/emails`, and reads the drafts at `/control/accounts/{account}/drafts` and what was sent at `/control/accounts/{account}/sent`. A new call to Google is added there with the rule Google applies to it, checked in `tests/test_fake_google.py`: a fake that forgives more than Google hides the bug. It doesn't expand repeating events: a journey gives each time as an event, with `recurringEventId`. `secrets` uses it only where `app_environment` is `test` ([as built](../as-built/stack.md#end-to-end-stack)).
 
 **The fake OpenRouter** (`tests/fake_openrouter_server.py`) serves the one of the app's own tests (`tests/fake_openrouter.py`): the key's test, the models with their prices, streamed replies, and what is said in recordings. `secrets` uses it under the same condition.
+
+**The fake push service** (`tests/fake_push_server.py`, at `JESS_E2E_PUSH`) stands for the browsers' own. `POST /control/devices` with the key of `GET /api/push` makes a device and gives the subscription to add; `GET /control/devices/{id}/messages` reads what reached it, decrypted; `DELETE /control/devices/{id}` makes it gone.
 
 ## Components
 

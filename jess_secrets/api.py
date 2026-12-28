@@ -5,7 +5,7 @@ It opens secure fields, deletes a secret, sends requests with one (the broker), 
 nightly snapshot of what it keeps, copies the local backups to your bucket (`off_site`), deletes the old ones there after your yes
 (`cleanup`), pings the heartbeat service (`heartbeat`), checks the recovery kit's code, and checks the passkey that
 confirms going back to a time (`approvals`). It signs in to Google accounts and keeps their tokens (`google`), and asks
-what is publicly known of a domain (`domains`).
+what is publicly known of a domain (`domains`). It sends notifications to your devices (`push`).
 
 Every request but `GET /health` needs the service credential, `Authorization: Bearer <token>`, from the Compose secret
 `secrets_token` that only `jess` and `secrets` mount: any other caller is refused with 401, whatever the address. The
@@ -53,8 +53,9 @@ from jess_secrets.google.sign_ins import SignIns
 from jess_secrets.heartbeat import FILE as HEARTBEAT_FILE
 from jess_secrets.heartbeat import Heartbeats
 from jess_secrets.off_site import OffSite
+from jess_secrets.push.sending import Pushes, add_push
 from jess_secrets.refusals import add_refusals
-from jess_secrets.settings import GoogleSettings, OpenRouterSettings, RelyingParty
+from jess_secrets.settings import GoogleSettings, OpenRouterSettings, PushSettings, RelyingParty
 from jess_secrets.vault import Vault
 from shared.backups import nightly_file
 from shared.core.logging import RequestIDLoggerMiddleware, get_logger
@@ -99,16 +100,17 @@ def create_app(  # noqa: PLR0913 - what the service runs with
     *,
     google: GoogleSettings | None = None,
     openrouter: OpenRouterSettings | None = None,
+    push: PushSettings | None = None,
     proxy: Proxy | None = None,
 ) -> FastAPI:
     """
     The service.
 
     `backups`: the local ones. `client` is what sends outside: tests give their own. `rp`: Jess's address, which passkeys
-    are bound to and Google sends the browser back to. `google`, `openrouter`: others than their own, in the end-to-end
-    tests' stack alone. `proxy`: None, and no run gets a way out of the sandbox.
+    are bound to and Google sends the browser back to. `google`, `openrouter`, `push`: others than their own, in the
+    end-to-end tests' stack alone. `proxy`: None, and no run gets a way out of the sandbox.
     """
-    client = client or new_client(mounts(google, openrouter))
+    client = client or new_client(mounts(google, openrouter, push))
     heartbeats = Heartbeats(vault, client)
     off_site = OffSite(vault, client, backups, copied=heartbeats.after_copy)
     cleaner = Cleaner(vault, client)
@@ -137,6 +139,7 @@ def create_app(  # noqa: PLR0913 - what the service runs with
     add_approvals(app, Approvals(vault, rp))
     add_broker(app, Broker(vault, client, tokens))
     add_domains(app, Domains(client))
+    add_push(app, Pushes(vault, client))
     runs = EgressRuns(vault, RunTokens(proxy.signing_key if proxy else None))
     add_egress(app, runs, EgressReports(vault, runs))
     add_refusals(app)
