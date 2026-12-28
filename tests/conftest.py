@@ -13,17 +13,14 @@ The server is either:
 
 import gc
 import os
-import sqlite3
 import uuid
 from collections.abc import AsyncIterator, Callable, Iterator, Mapping
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 import psycopg
 import pytest
-import structlog
 from alembic import command
 from httpx2 import ASGITransport, AsyncClient
 from psycopg import sql
@@ -32,7 +29,6 @@ from pytest_postgresql import factories
 from sqlalchemy import URL, create_engine, insert, make_url, pool
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.api import main
 from jess.api.guard import CSRF_HEADER, CSRF_VALUE
 from jess.api.main import create_app
 from jess.api.sessions import SESSION_COOKIE, create_session
@@ -43,9 +39,8 @@ from jess.migrate import migration_config
 from jess.settings import JessSettings
 from shared.core.config import DatabaseSettings
 from shared.core.event_loop import new_event_loop
-from shared.core.logging import configure_logging
+from tests.costs_once import plain_tracebacks, share_routes, share_statements, vaults_not_waiting_for_the_disk
 from tests.emptying import Fresh, emptied, look
-from tests.shared_routes import shared_routes
 
 ROOT = Path(__file__).parents[1]
 ROLES_SQL = ROOT / "dev" / "postgres" / "10-roles.sql"
@@ -80,44 +75,19 @@ def pytest_collection_finish() -> None:
     gc.set_threshold(20_000, 20)
 
 
-@pytest.fixture(scope="session", autouse=True)
-def vaults_not_waiting_for_the_disk() -> Iterator[None]:
-    """SQLite's files reach the disk when they may, as those of the tests' PostgreSQL: none outlives a power cut."""
-    connect = sqlite3.connect
-
-    def connected(*args: Any, **kwargs: Any) -> sqlite3.Connection:  # noqa: ANN401
-        connection = connect(*args, **kwargs)
-        connection.execute("PRAGMA synchronous = OFF")
-        return connection
-
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(sqlite3, "connect", connected)
-        yield
-
-
 def pytest_asyncio_loop_factories(config: pytest.Config, item: pytest.Item) -> Mapping[str, object]:  # noqa: ARG001
     """Async tests run on the loop Jess runs on, which psycopg needs on Windows."""
     return {"selector": new_event_loop}
 
 
 @pytest.fixture(scope="session", autouse=True)
-def tracebacks_not_drawn() -> None:
-    """The log's tracebacks are plain text: drawn as in a developer's console, each took up to a second of CPU."""
+def costs_once() -> Iterator[None]:
+    """What every test would pay for again, and none is about (`tests.costs_once`)."""
     with pytest.MonkeyPatch.context() as patched:
-        patched.setattr(structlog.dev, "RichTracebackFormatter", lambda **_: structlog.dev.plain_traceback)
-        # Once per process: the apps the tests make keep it
-        configure_logging(JessSettings.load())
-
-
-@pytest.fixture(scope="session", autouse=True)
-def routes_worked_out_once() -> Iterator[None]:
-    """
-    Every app of a run shares its routes: they depend on the code alone, and a request brings its own app.
-
-    FastAPI works them all out again at each new app's first request, 0.3 seconds of CPU in most tests of the API.
-    """
-    with pytest.MonkeyPatch.context() as patched:
-        patched.setattr(main, "add_routes", shared_routes())
+        share_routes(patched)
+        share_statements(patched)
+        vaults_not_waiting_for_the_disk(patched)
+        plain_tracebacks()
         yield
 
 
@@ -168,7 +138,7 @@ def migrate(url: URL, revision: str, *, down: bool = False) -> None:
 
 
 @contextmanager
-def _scratch_database(server_url: URL, *, template: str | None = None) -> Iterator[ScratchDatabase]:
+def scratch_database(server_url: URL, *, template: str | None = None) -> Iterator[ScratchDatabase]:
     """A new database owned by the owner account, a copy of the template, dropped at the end."""
     name = f"jess_test_{uuid.uuid4().hex}"
     with psycopg.connect(_libpq(server_url), autocommit=True) as admin:
@@ -200,14 +170,14 @@ def _scratch_database(server_url: URL, *, template: str | None = None) -> Iterat
 @pytest.fixture
 def empty_database(server_url: URL) -> Iterator[ScratchDatabase]:
     """A new database owned by the owner account, with no migration applied, dropped after the test."""
-    with _scratch_database(server_url) as database:
+    with scratch_database(server_url) as database:
         yield database
 
 
 @pytest.fixture(scope="session")
 def migrated_template(server_url: URL) -> Iterator[str]:
     """The name of a database migrated once for the run, only ever copied: replaying every migration is slow."""
-    with _scratch_database(server_url) as database:
+    with scratch_database(server_url) as database:
         migrate(database.owner_url, "head")
         assert database.owner_url.database is not None
         yield database.owner_url.database
@@ -232,7 +202,7 @@ def copies(server_url: URL, migrated_template: str) -> Iterator[Callable[[], _Co
             nonlocal copy
             if copy is None or not copy.usable:
                 last.pop_all().close()
-                database = last.enter_context(_scratch_database(server_url, template=migrated_template))
+                database = last.enter_context(scratch_database(server_url, template=migrated_template))
                 with psycopg.connect(_libpq(database.admin_url), autocommit=True) as admin:
                     copy = _Copy(database, look(admin))
             return copy

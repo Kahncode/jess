@@ -10,7 +10,8 @@ from typing import LiteralString
 import psycopg
 from psycopg import sql
 
-# What a migration can change: each object's row, by the transaction that wrote it
+# What a migration can change: how many rows there are, and the last transaction that wrote one. A change writes the
+# row again in a later transaction, and a removal leaves one less
 _CATALOGS = ("attribute", "attrdef", "constraint", "index", "namespace", "policy", "proc", "rewrite", "trigger", "type")
 # Not by transaction: emptying a table writes here
 _RELATIONS: LiteralString = """
@@ -39,7 +40,7 @@ class Fresh:
 
 
 def _schema(admin: psycopg.Connection) -> tuple[str, ...]:
-    written = "SELECT md5(string_agg(concat(t.ctid, t.xmin), ',' ORDER BY t.ctid)) FROM {} t"
+    written = "SELECT concat(count(*), '|', max(xmin::text::bigint)) FROM {}"
     queries = [sql.SQL(written).format(sql.Identifier(f"pg_{name}")) for name in _CATALOGS]
     parts = sql.SQL(", ").join(
         sql.SQL("({})").format(query) for query in [*queries, sql.SQL(_RELATIONS), sql.SQL(_DATABASE)]
@@ -71,7 +72,8 @@ def emptied(admin: psycopg.Connection, fresh: Fresh) -> bool:
     admin.execute(_OTHERS)
     if _schema(admin) != fresh.schema or _rows(admin, list(fresh.rows)) != fresh.rows:
         return False
-    tables = [sql.Identifier(name) for name in _filled(admin) if name not in fresh.rows]
+    names = [name for name in _filled(admin) if name not in fresh.rows]
+    tables = [sql.Identifier(name) for name in names]
     with admin.transaction():
         # No trigger, so none refuses or records it, and no foreign key
         admin.execute("SET LOCAL session_replication_role = replica")
@@ -84,6 +86,5 @@ def emptied(admin: psycopg.Connection, fresh: Fresh) -> bool:
     if tables:
         # Their files are cut to nothing, so the next rows are in the order they are written, as in a new table
         admin.execute(sql.SQL("VACUUM (INDEX_CLEANUP ON) {}").format(sql.SQL(", ").join(tables)))
-        for table in tables:
-            admin.execute("SELECT pg_clear_relation_stats('public', %s)", (table.as_string(admin).strip('"'),))
+        admin.execute("SELECT pg_clear_relation_stats('public', name) FROM unnest(%s::text[]) name", (names,))
     return _filled(admin) == sorted(fresh.rows)
