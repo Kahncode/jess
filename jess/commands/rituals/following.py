@@ -3,7 +3,7 @@ The next wake of each ritual, kept at its next time (tech §3.13): your windows,
 
 Run at the end of every change set that wrote one of them, an undo's too. A time you moved by hand stays, and a wake
 that is due already runs. A ritual that ran today, or this week, waits for the next one.
-One with every part off has none.
+One with every part off has none, not even the time you moved it to: that one is back with its first part on again.
 """
 
 import uuid
@@ -17,7 +17,7 @@ from jess.commands.rituals.hours import next_run, your_hours
 from jess.commands.rituals.rows import list_rituals
 from jess.commands.rituals.schedule import YourHours
 from jess.commands.rituals.spec import RitualView
-from jess.commands.runs.holds import holds_of
+from jess.commands.runs.holds import Holds, holds_of
 from jess.commands.series import clock
 from jess.db.time_models import Routine, Run, Wake
 from jess.db.user import require_user
@@ -30,7 +30,11 @@ async def follow_hours(session: AsyncSession) -> None:
     hours, now = await your_hours(session), clock.now()
     query = select(Routine).where(Routine.name.in_(rituals)).execution_options(populate_existing=True)
     for row in (await session.execute(query)).scalars().all():
-        await _follow(session, row, hours, rituals[row.name], now)
+        if rituals[row.name].empty:
+            # A run that is under way ends its own wake
+            await session.execute(delete(Wake).where(Wake.routine_id == row.id, Wake.run_id.is_(None)))
+        else:
+            await _follow(session, row, hours, rituals[row.name], now)
 
 
 async def _follow(session: AsyncSession, row: Routine, hours: YourHours, ritual: RitualView, now: datetime) -> None:
@@ -50,6 +54,8 @@ async def _follow(session: AsyncSession, row: Routine, hours: YourHours, ritual:
             return  # it is tried again before its next time
         due_at = next_run(hours, ritual, max(after, hours.once_per(ritual.schedule, run.started_at)))
     if wake is None:
+        if _still_to_come(holds, now, run.started_at if run else None):
+            due_at = holds.moved_to
         if due_at is not None:
             ids = {"id": uuid.uuid7(), "user_id": await require_user(session)}
             await session.execute(insert(Wake).values(**ids, kind="routine", routine_id=row.id, due_at=due_at))
@@ -61,6 +67,13 @@ async def _follow(session: AsyncSession, row: Routine, hours: YourHours, ritual:
     if holds.skipped_at == wake.due_at:
         # The one you skipped is still the next one
         await session.execute(update(Routine).where(Routine.id == row.id).values(skipped_at=due_at))
+
+
+def _still_to_come(holds: Holds, now: datetime, ran_at: datetime | None) -> bool:
+    """Whether the time you moved is still ahead: a run since the time it was moved from stood for it."""
+    if holds.moved_from is None or holds.moved_to is None or holds.moved_to <= now:
+        return False
+    return ran_at is None or ran_at < holds.moved_from
 
 
 follow_tables({"windows", "time_ranges", "settings", "rituals", "ritual_parts"}, follow_hours)

@@ -129,12 +129,17 @@ async def test_a_part_that_couldnt_run_is_refused(desk: RitualDesk, parts: list[
     assert await desk.chats.read("/rituals") == []
 
 
-async def test_a_ritual_with_every_part_off_doesnt_run(desk: RitualDesk) -> None:
+@pytest.mark.parametrize("moved", [False, True])
+async def test_a_ritual_with_every_part_off_doesnt_run(desk: RitualDesk, moved: bool) -> None:  # noqa: FBT001
     made = await desk.add(built_in(EMPTY))
     run_now = f"/automations/routines/{made['routine']}/run-now"
     await desk.run(made)
     due = await desk.wake(made)
     assert due is not None
+    if moved:
+        due += timedelta(hours=1)
+        await desk.chats.write("POST", f"/automations/routines/{made['routine']}/move-next", {"to": due.isoformat()})
+        assert await desk.wake(made) == due
 
     off = [{**each, "is_on": False} for each in [{key: made["parts"][0][key] for key in ("id", "part")}]]
     changed = await desk.change(made, parts=off)
