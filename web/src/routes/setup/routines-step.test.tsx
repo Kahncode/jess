@@ -20,7 +20,12 @@ const press = (name: string) => {
 };
 
 it("shows the rituals this release has, with their times, and keeps them", async () => {
-  const mine = review({ id: "mine", name: "Money", parts: [own("a", "Spending", "Look")] });
+  const mine = review({
+    id: "mine",
+    shipped: null,
+    name: "Money",
+    parts: [own("a", "Spending", "Look")],
+  });
   const jess = fakeOnboarding({
     settings: { shortcuts: {}, region_override: "GB" },
     rituals: [review(), mine],
@@ -41,7 +46,32 @@ it("shows the rituals this release has, with their times, and keeps them", async
   await waitFor(() => {
     expect(router.state.location.pathname).toBe("/setup/trust");
   });
-  expect(jess.writes).toEqual([["POST /api/onboarding/confirm", { key: "routines" }]]);
+  expect(jess.writes).toEqual([["POST /api/onboarding/confirm", { key: "routines", without: [] }]]);
+});
+
+it("turns on one that never ran once you keep the card, unless you turned it off there", async () => {
+  const [on, off] = ["Weekly review", "Morning brief"].map((name) =>
+    review({ id: name, name, is_on: false, routine: `rituals.${name}` }),
+  );
+  if (!on || !off) return;
+  const jess = fakeOnboarding({
+    rituals: [on, off],
+    automations: [on, off].map((each) => automationOf(each)),
+  });
+  const { router } = renderAt("/setup/routines");
+
+  const brief = await screen.findByRole("switch", { name: "Morning brief" });
+  expect(brief).toBeChecked();
+  fireEvent.click(brief);
+  expect(brief).not.toBeChecked();
+  expect(jess.writes).toEqual([]);
+  press("Keep these");
+  await waitFor(() => {
+    expect(router.state.location.pathname).toBe("/setup/trust");
+  });
+  expect(jess.writes).toEqual([
+    ["POST /api/onboarding/confirm", { key: "routines", without: ["Morning brief"] }],
+  ]);
 });
 
 it("asks the browser for this device's notifications from the button alone", async () => {
@@ -68,5 +98,5 @@ it("says how to allow them once the browser refused, and the step still goes on"
   await waitFor(() => {
     expect(router.state.location.pathname).toBe("/setup/trust");
   });
-  expect(jess.writes).toEqual([["POST /api/onboarding/confirm", { key: "routines" }]]);
+  expect(jess.writes).toEqual([["POST /api/onboarding/confirm", { key: "routines", without: [] }]]);
 });

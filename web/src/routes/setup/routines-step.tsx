@@ -29,22 +29,30 @@ const TITLES: Record<number, string> = {
   3: "Three moments together",
 };
 
-/** Whether a ritual is on, and turning it on or off, as Automations does. */
+/**
+ * Whether a ritual is on, and turning it on or off, as Automations does.
+ *
+ * One that never ran shows on, and goes on once you keep the card, but for those you turned off here (`without`).
+ */
 function useTurning() {
-  const { resume, pause, runNow } = useAutomationWrites();
+  const { resume, pause } = useAutomationWrites();
+  const [without, setWithout] = useState<readonly string[]>([]);
   const { data: automations } = useQuery(automationsQuery);
   const automationOf = ({ routine }: Ritual) =>
     automations?.find((each) => each.routine === routine);
   const turn = (ritual: Ritual, on: boolean) => {
+    if (!ritual.is_on) {
+      setWithout(on ? without.filter((id) => id !== ritual.id) : [...without, ritual.id]);
+      return;
+    }
     const automation = automationOf(ritual);
     if (!automation) return;
-    if (!on) void pause(automation, null);
-    // One that never ran goes on once it did
-    else if (ritual.is_on) void resume(automation);
-    else void runNow(ritual.routine);
+    if (on) void resume(automation);
+    else void pause(automation, null);
   };
-  const isOn = (ritual: Ritual) => ritual.is_on && automationOf(ritual)?.paused?.by !== "itself";
-  return { isOn, turn };
+  const isOn = (ritual: Ritual) =>
+    ritual.is_on ? automationOf(ritual)?.paused?.by !== "itself" : !without.includes(ritual.id);
+  return { isOn, turn, without };
 }
 
 interface MomentProps {
@@ -82,9 +90,12 @@ function Moment({ ritual, on, onTurn, setting, onSet }: MomentProps) {
   );
 }
 
-function Moments({ rituals }: { rituals: readonly Ritual[] }) {
+interface MomentsProps extends Pick<ReturnType<typeof useTurning>, "isOn" | "turn"> {
+  rituals: readonly Ritual[];
+}
+
+function Moments({ rituals, isOn, turn }: MomentsProps) {
   const writes = useRitualWrites();
-  const { isOn, turn } = useTurning();
   const [setting, setSetting] = useState<string | null>(null);
   const open = rituals.find(({ id }) => id === setting);
   return (
@@ -128,9 +139,10 @@ export function RoutinesStep() {
   const { step } = useStep();
   const { data = [] } = useQuery(ritualsQuery);
   const rituals = data.filter(isShipped);
+  const { isOn, turn, without } = useTurning();
   const { submit, busy, refused } = useStepSubmit(
     async () => {
-      const body = { key: step.id };
+      const body = { key: step.id, without: [...without] };
       const { value } = await write((init) =>
         api.POST("/api/onboarding/confirm", { body, ...init }),
       );
@@ -144,7 +156,7 @@ export function RoutinesStep() {
         Between them I stay quiet unless something can&apos;t wait.
       </Say>
       {/* Beside the step's form, not in it: setting a time has a form of its own */}
-      <Moments rituals={rituals} />
+      <Moments rituals={rituals} isOn={isOn} turn={turn} />
       <p className="small muted">
         The times follow your hours. Later you can change what is in each, and add your own.
       </p>
