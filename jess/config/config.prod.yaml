@@ -56,3 +56,7 @@ captures:
 # The files you add, kept as they are, mounted by deploy/compose.yaml (tech §2.9)
 sources:
   root: "/srv/jess/sources"
+
+# What you brought to be imported, for a time and in no backup, mounted by deploy/compose.yaml (tech §4.8)
+imports:
+  root: "/srv/jess/imports"

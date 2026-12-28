@@ -28,7 +28,7 @@ jess/
 ├── deploy/                the production Compose file, PostgreSQL's first-start files and the settings of the sandbox's proxy, what goes in /srv/jess/config
 ├── .claude/settings.json  shared Claude Code permissions
 ├── .github/               CI (`ci-ok` is the one required check), the Nightly workflow (the end-to-end journeys), the Model benchmark workflow (by hand), the tare workflow (the code's daily measures, on GitHub Pages), the Release workflow, secret scan rules, Dependabot
-├── jess/                  the app: API, worker, jobs, the agents' tools, database, migrations, config, Dockerfile
+├── jess/                  the app: API, worker, jobs, imports, the agents' tools, database, migrations, config, Dockerfile
 ├── jess_brain/            the `brain` container: what runs GBrain, the brain's search, with its own image; the standard library alone, never imports `jess`
 ├── jess_backups/          the `backups` container: the database's nightly full backup with wal-g, in the image; never imports `jess`
 ├── jess_secrets/          the `secrets` container: the encrypted vault, the broker, the sign-ins to Google accounts, the backups' copy to an S3 bucket, the outside heartbeat's pings, the lookups of domains, what each run may reach from the sandbox and their service, in the image; never imports `jess`
@@ -126,7 +126,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 
 **Production stack** (Linux or macOS, Docker; `deploy/compose.yaml`)
 
-- `uv run scripts/stack.py up [--address URL]`: prepare `.tmp/jess` as the installer prepares `/srv/jess` (shared folders, `backups/` and its folders, `index/`, `vault/` and the master key's folder `config/vault-key/`, passwords in `config/secrets/`, `config/.env` with your UID and GID and Jess's address, `http://localhost:8080` by default), build the two images (`jess:local`, and `jess-brain:local` from `jess_brain/Dockerfile`) and start PostgreSQL, the migrations, the API (<http://127.0.0.1:8080>), the worker, `secrets`, `backups` and `brain`, waiting until they are healthy. `down` stops it; `prepare` only prepares the folder.
+- `uv run scripts/stack.py up [--address URL]`: prepare `.tmp/jess` as the installer prepares `/srv/jess` (shared folders, `backups/` and its folders, `imports/`, `index/`, `vault/` and the master key's folder `config/vault-key/`, passwords in `config/secrets/`, `config/.env` with your UID and GID and Jess's address, `http://localhost:8080` by default), build the two images (`jess:local`, and `jess-brain:local` from `jess_brain/Dockerfile`) and start PostgreSQL, the migrations, the API (<http://127.0.0.1:8080>), the worker, `secrets`, `backups` and `brain`, waiting until they are healthy. `down` stops it; `prepare` only prepares the folder.
 - On a server, the same stack: `docker compose --env-file /srv/jess/config/.env -f deploy/compose.yaml up --detach --wait`.
 
 **Check** (CI runs all of them, behind the single required check `ci-ok`)

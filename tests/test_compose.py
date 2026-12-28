@@ -98,6 +98,17 @@ def test_the_database_s_backups_are_made_with_no_network_and_never_written_by_je
     assert files["read_only"]
 
 
+def test_only_jess_reaches_what_you_bring_to_import(services: dict[str, dict[str, Any]]) -> None:
+    """By its own mount, or by one of the whole folder, which no container has."""
+    holders = {
+        name
+        for name, service in services.items()
+        for mount in _mounts(service)
+        if mount["source"].rstrip("/").endswith(("/imports", "}"))
+    }
+    assert holders == {"api", "worker"}
+
+
 def test_only_jess_reaches_the_files_you_add(services: dict[str, dict[str, Any]]) -> None:
     holders = {
         (name, mount["source"].rsplit("}/", 1)[1])

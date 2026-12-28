@@ -260,6 +260,12 @@ services:
         source: ${JESS_ROOT:-/srv/jess}/sources
         target: /srv/jess/sources
         bind: {create_host_path: false}
+      # What you brought to be imported, for a time (tech §4.8). No other container has it, and no backup
+      - &imports
+        type: bind
+        source: ${JESS_ROOT:-/srv/jess}/imports
+        target: /srv/jess/imports
+        bind: {create_host_path: false}
       # When the database's last backup was
       - &database-backups
         type: bind
@@ -303,6 +309,7 @@ services:
       - *data
       - *captures
       - *sources
+      - *imports
       - *database-backups
       # The data folder's nightly bundles
       - type: bind

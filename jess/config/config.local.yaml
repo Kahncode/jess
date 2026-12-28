@@ -28,3 +28,5 @@ captures:
   root: ".tmp/jess/captures"
 sources:
   root: ".tmp/jess/sources"
+imports:
+  root: ".tmp/jess/imports"

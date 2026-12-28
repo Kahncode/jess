@@ -48,6 +48,7 @@ from jess.providers.writing import EventContent
 from jess.tools.loaded import Loaded, record_sources
 from shared.approval_contract import Action
 from tests.conftest import signed_in_token
+from tests.import_desk import fill_imports
 from tests.mail_rows import fill_mail
 from tests.push_desk import fill_push
 from tests.secrets_service import FakeVault, added, used
@@ -126,6 +127,7 @@ async def fill(session: AsyncSession) -> None:
     item = await example_item(session, "Run 10 km")
     await write_to_log(session, item.id, EntryKind.NOTE, "6.5 km, slow but fine.", actor=Actor.YOU)
     await fill_sources(session, item.id)
+    await fill_imports(session)
     await fill_planning_tables(session, item.id)
     await fill_run_tables(session, item.id)
     await fill_writing(session)

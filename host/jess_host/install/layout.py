@@ -60,6 +60,8 @@ FOLDERS = (
     Spec(SOURCE_BACKUPS, USER, GROUP, 0o2770),
     Spec("captures", USER, GROUP, 0o2770),
     Spec("sources", USER, GROUP, 0o2770),
+    # In no backup and no snapshot: its dumps are deleted 30 days after the last answer (tech §4.8)
+    Spec("imports", USER, GROUP, 0o2770),
     Spec("workspaces", USER, GROUP, 0o2770),
     Spec("vault", USER, GROUP, 0o700),
     Spec(INDEX, USER, GROUP, 0o700),
