@@ -4124,11 +4124,11 @@ Plan.week = (() => {
   const guide = () => `<div class="j-page"><div>${J.seg(['Cloudflare R2', 'Backblaze B2', 'Another'], 'Cloudflare R2')}</div>
     ${step(1, 'Make a private bucket', '', `Make it in ${J.out('Cloudflare, R2')}. Add a lock rule of 30 days, so nobody can delete a recent backup. Leave out any rule that deletes old files.`)}
     ${step(2, 'Make a key for this bucket only', '', `Make it in ${J.out('Cloudflare, R2 API tokens')}. It may read and write there, and nowhere else.`)}
-    ${step(3, 'Bring them here', `${field('Address', 'storage.example.com', '')}${field('Bucket', 'jess-backups', '')}${field('Key ID', 'K004a1b2c3', '')}${typed('Key secret', 'xxxxxxxxxxxxxxxx')}${field('Warn me at', '5 GB')}<div><button class="btn">Test the bucket</button></div>`)}
+    ${step(3, 'Bring them here', `${field('Address', 'storage.example.com', '')}${field('Bucket', 'jess-backups', '')}${field('Key ID', 'K004a1b2c3', '')}${typed('Key secret', 'xxxxxxxxxxxxxxxx')}${field('Warn me at', '5 GB')}<div><button class="btn">Test and save the bucket</button></div>`)}
     ${help()}</div>`;
   const setUp = () => `<div class="j-two"><div class="j-page">
     ${J.section('Where should backups go?', guide(), 'A storage bucket you own, at another company than your server.')}</div>
-    <div class="j-page">${J.section('The test', J.from('fixed', J.lines([ok('I can write and read it')])))}
+    <div class="j-page">${J.section('The test', J.from('fixed', `${J.lines([ok('I can write and read it')])}<p>The bucket is saved, and backups now go there. Your new recovery kit is still to be saved.</p>`))}
     ${J.section('Then save your new kit', `${command('sudo jess recovery-kit', 'It now holds the bucket key too. Run this on your server and keep it in your password manager.')}${J.field('Check code, from the last line', '', '6 letters')}<div><button class="btn primary">Check the code</button></div>`)}</div></div>`;
 
   const goBack = () => `<div class="j-page" style="max-width:640px">${J.back('Backups', 'settings:Backups')}
