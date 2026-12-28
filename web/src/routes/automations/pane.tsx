@@ -4,6 +4,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 
 import { Button } from "@/components/button";
 import { isEmpty, isShipped, type Ritual, ritualsQuery } from "@/routes/rituals/data";
@@ -27,6 +28,8 @@ interface PaneProps {
   writes: AutomationWrites;
   /** What it is made of, when it is a ritual. */
   ritual?: Ritual | undefined;
+  /** Whether a part of it is being written. */
+  writing: boolean;
 }
 
 function OpenTask({ automation }: { automation: Automation }) {
@@ -73,9 +76,10 @@ function ReconnectAccount({ account }: { account: NonNullable<Automation["accoun
   );
 }
 
-/** A ritual you added can go again. Those Jess ships are paused, or have their parts turned off. */
-function DeleteRitual({ ritual, state, writes }: PaneProps) {
-  if (!ritual || isShipped(ritual)) return null;
+/** A ritual you added can go again. Those Jess ships are paused, or have their parts turned off.
+ * Not while a part is being written: its words would go with it. */
+function DeleteRitual({ ritual, state, writes, writing }: PaneProps) {
+  if (writing || !ritual || isShipped(ritual)) return null;
   return (
     <Button
       action="delete"
@@ -90,7 +94,7 @@ function DeleteRitual({ ritual, state, writes }: PaneProps) {
   );
 }
 
-function RoutineButtons({ automation, state, writes }: PaneProps) {
+function RoutineButtons({ automation, state, writes }: Omit<PaneProps, "writing">) {
   const name = automation.routine ?? "";
   const running = automation.runs.find(({ status }) => status === "running");
   if (automation.group === "running_now")
@@ -216,7 +220,12 @@ function Runs({ automation }: { automation: Automation }) {
   );
 }
 
-export function AutomationPane({ automation, state, writes }: Omit<PaneProps, "ritual">) {
+export function AutomationPane({
+  automation,
+  state,
+  writes,
+}: Omit<PaneProps, "ritual" | "writing">) {
+  const [writing, setWriting] = useState(false);
   const format = useFormat();
   const { data: rituals } = useQuery({ ...ritualsQuery, enabled: isRitual(automation) });
   const ritual = rituals?.find(({ routine }) => routine === automation.routine);
@@ -235,7 +244,7 @@ export function AutomationPane({ automation, state, writes }: Omit<PaneProps, "r
         <p className="muted">{[KINDS[automation.kind].label, space].filter(Boolean).join(" · ")}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Buttons automation={automation} state={state} writes={writes} ritual={ritual} />
+        <Buttons {...{ automation, state, writes, ritual, writing }} />
       </div>
       {state.opening === "pausing" && (
         <PauseCard automation={automation} writes={writes} onClose={close} />
@@ -252,6 +261,7 @@ export function AutomationPane({ automation, state, writes }: Omit<PaneProps, "r
               ritual={ritual}
               writes={ritualWrites}
               onWriting={(on) => {
+                setWriting(on);
                 state.hold(on ? idOf(automation) : null);
               }}
             />

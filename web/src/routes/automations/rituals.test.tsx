@@ -152,6 +152,18 @@ it("asks before words not saved are lost", async () => {
   expect(router.state.location.search).toEqual({ open: "routine:rituals.rmoney" });
 });
 
+it("can't delete a ritual while a part of it is being written", async () => {
+  const parts = [own("spent", "Spending", "Go through it with me")];
+  jess({ rituals: [review({ is_on: false, parts })] });
+  renderAt("/automations");
+  fireEvent.click(await screen.findByRole("button", { name: "Add a part" }));
+  expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+
+  press("Leave it");
+  await screen.findByRole("button", { name: "Add a part" });
+  expect(button("Delete")).toBeInTheDocument();
+});
+
 it("adds a ritual with a part and a time, runs it once and opens it, off until then", async () => {
   const fake = jess();
   renderAt("/automations");
