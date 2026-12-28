@@ -18,11 +18,36 @@ _BY_TRIGGER = {
     "run": GivenTo.SUB_RUN,
 }
 
+# A try of a part changes nothing (features §10): only what reads. Named one by one, so that a new tool isn't given, and
+# one that keeps something of its own without a command, such as the times it offered, isn't either
+_IN_A_TRY = frozenset(
+    {
+        "brain_read",
+        "brain_search",
+        "calendar_read",
+        "days_read",
+        "items_read",
+        "items_search",
+        "labels_list",
+        "people_find",
+        "people_history",
+        "plan_read",
+        "read_source",
+        "rituals_read",
+        "rules_read",
+        "search_sources",
+        "settings_read",
+        "spaces_list",
+    }
+)
+
 
 def grants_for(kind: RunKind, trigger: str) -> frozenset[str]:
     """The names of the tools such a run gets, for `NewRun.grants`. Only an agent's run has any."""
     if kind is not RunKind.AGENT:
         return frozenset()
+    if trigger == "ritual_try":
+        return _IN_A_TRY
     purpose = _BY_TRIGGER[trigger]
     return frozenset(name for name, each in TOOLS.items() if purpose in each.given_to)
 

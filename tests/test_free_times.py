@@ -9,7 +9,7 @@ from uuid import UUID, uuid7
 from zoneinfo import ZoneInfo
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from jess.commands.decisions import views
@@ -116,6 +116,15 @@ def _breaks(week: Week, starts_at: datetime, *, over_a_wish: bool) -> list[str]:
     st.sampled_from([0, 20]),
     st.integers(-60, 48 * 60),
 )
+# The first time is from 23:00 to 0:30, and the next day has room from midnight
+@example(
+    [_hours("America/New_York", frozenset(range(5)), 9, 12)] * 3,
+    [solver.Busy(starts_at=START, ends_at=START + timedelta(hours=23), is_meeting=False)],
+    (),
+    90,
+    0,
+    0,
+)
 def test_the_times_keep_the_rules_and_everyones_hours_and_are_on_other_days_when_they_can(  # noqa: PLR0913, PLR0917
     everyone: list[tuple[spans.Span, ...]],
     busy: list[solver.Busy],
@@ -150,7 +159,13 @@ def test_the_times_keep_the_rules_and_everyones_hours_and_are_on_other_days_when
     days = {_day(each.span.starts_at) for each in found}
     if len(found) < 3 or len(days) < len(found):
         starts = [START + timedelta(minutes=15 * each) for each in range((END - START) // timedelta(minutes=15))]
-        assert not any(_day(each) not in days and not _breaks(week, each, over_a_wish=True) for each in starts)
+        # One that ends after midnight takes the start of the next day
+        apart = [
+            each
+            for each in starts
+            if all(each >= one.span.ends_at or each + timedelta(minutes=minutes) <= one.span.starts_at for one in found)
+        ]
+        assert not any(_day(each) not in days and not _breaks(week, each, over_a_wish=True) for each in apart)
 
 
 @pytest.fixture

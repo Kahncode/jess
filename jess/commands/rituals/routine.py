@@ -15,7 +15,7 @@ from sqlalchemy import insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.views import database_now
-from jess.commands.rituals.hours import your_hours
+from jess.commands.rituals.hours import next_run, your_hours
 from jess.commands.rituals.kinds import PartRow, part_kind
 from jess.commands.rituals.rows import PREFIX, list_rituals
 from jess.commands.rituals.spec import BuiltInPart, OwnPart, RitualPartView, RitualView
@@ -36,9 +36,10 @@ async def read_routines(session: AsyncSession) -> dict[str, Routine]:
             name=each.routine,
             label=f'the ritual "{each.name}"',
             script=partial(run_ritual, ritual=each),
-            next_time=partial(hours.next_time, each.schedule),
+            next_time=partial(next_run, hours, each),
             calls_model=True,
             check_in=each.name,
+            empty=each.empty,
         )
         for each in rituals
     }

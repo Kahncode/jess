@@ -3710,6 +3710,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rituals/parts/tries/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tried Part
+         * @description What the try gives, once it ended.
+         */
+        get: operations["get_tried_part_api_rituals_parts_tries__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rituals/parts/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try Own Part
+         * @description Try a part of your own before you save it. It only reads: nothing is kept, changed or sent.
+         */
+        post: operations["try_own_part_api_rituals_parts_try_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rituals/runs/{run_id}": {
         parameters: {
             query?: never;
@@ -5536,6 +5576,8 @@ export interface components {
          * @description A part Jess builds in. `settings`: what it takes, as JSON Schema.
          */
         BuiltInPartView: {
+            /** About */
+            about: string;
             /** Kind */
             kind: string;
             /** Label */
@@ -10734,6 +10776,27 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** RitualListed */
+        RitualListed: {
+            /** Answered */
+            answered: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is On */
+            is_on: boolean;
+            /** Name */
+            name: string;
+            /** Parts */
+            parts: components["schemas"]["RitualPartView"][];
+            /** Routine */
+            routine: string;
+            schedule: components["schemas"]["Schedule"];
+            /** Usual At */
+            usual_at: string | null;
+        };
         /** RitualPartSpec */
         RitualPartSpec: {
             /** Id */
@@ -12012,6 +12075,19 @@ export interface components {
             contacts: components["schemas"]["ProblemView"] | null;
             mail: components["schemas"]["MailTest"] | null;
             problem: components["schemas"]["ProblemView"] | null;
+        };
+        /** TriedPart */
+        TriedPart: {
+            /** Problem */
+            problem: string | null;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            state: components["schemas"]["PartState"];
+            /** Text */
+            text: string | null;
         };
         /** TripView */
         TripView: {
@@ -21629,7 +21705,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RitualView"][];
+                    "application/json": components["schemas"]["RitualListed"][];
                 };
             };
         };
@@ -21689,6 +21765,82 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BuiltInPartView"][];
                 };
+            };
+        };
+    };
+    get_tried_part_api_rituals_parts_tries__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TriedPart"];
+                };
+            };
+            /** @description No such ritual, part, run or page */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    try_own_part_api_rituals_parts_try_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnPart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TriedPart"];
+                };
+            };
+            /** @description No such ritual, part, run or page */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `unknown_part`, `part_settings`, or `no_place_marked`: the template has no part marked for Jess */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

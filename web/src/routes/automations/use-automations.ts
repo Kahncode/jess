@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import { useShortcut } from "@/shell/shortcut-registry";
 import { showAllSpaces, useSpace } from "@/shell/space";
-import { type Automation, automationsQuery, filtered, idOf, type Kind } from "./data";
+import { type Automation, automationsQuery, filtered, idOf, type Kind, NEW_RITUAL } from "./data";
 
 /** What opens under the open one's buttons: pausing it, or moving its next time. */
 export type Opening = "pausing" | "moving" | null;
@@ -53,13 +53,22 @@ export function useAutomations(open: string | undefined) {
   const query = useQuery(automationsQuery);
   const all = query.data ?? [];
   const shown = filtered(all, { space, kind });
-  const opened = shown.find((automation) => idOf(automation) === open);
+  // One being written in stays open while the list changes around it: by the filters, or as something runs
+  const [held, setHeld] = useState<{ id: string; at: string | undefined } | null>(null);
+  const kept = held?.at === open ? all.find((automation) => idOf(automation) === held?.id) : null;
+  const adding = open === NEW_RITUAL;
+  const opened = kept ?? shown.find((automation) => idOf(automation) === open);
   // On a computer one is always open: the first, until another is chosen
-  const pane = opened ?? shown[0];
+  const pane = adding ? undefined : (opened ?? shown[0]);
   const navigate = useShow();
   const show = (automation: Automation | null, replace = false) => {
     setOpening(null);
     navigate(automation, replace);
+  };
+
+  /** Keep this one open, or let the list decide again. */
+  const hold = (id: string | null) => {
+    setHeld(id === null ? null : { id, at: open });
   };
 
   useMoving(shown, pane, show);
@@ -72,6 +81,8 @@ export function useAutomations(open: string | undefined) {
     all,
     shown,
     opened,
+    adding,
+    hold,
     pane,
     show,
     kind,

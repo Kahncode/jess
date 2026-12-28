@@ -62,7 +62,8 @@ class _Search:
         return spans.Span(comes_at(day, None, self.zone), comes_at(day + _DAY, None, self.zone))
 
     def days(self, found: Sequence[Fit]) -> list[spans.Span]:
-        return [self._day(each.span) for each in found]
+        """The days they begin on, and the rest of one that ends after midnight."""
+        return [taken for each in found for taken in (self._day(each.span), each.span)]
 
 
 def find_times(around: Around) -> list[Fit]:

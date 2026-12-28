@@ -67,7 +67,7 @@ export const ACTION_ICONS = {
   undo: "undo", // Undo, Back to, Go back to this time
   send: "plane", // Send it
   later: "clock", // Wait, Later, Not now
-  remind: "bell", // Remind me
+  remind: "bell", // Remind me, Allow notifications
   repeat: "repeat", // Ask me again, Keep telling me
   skip: "skip",
   pause: "pause",
