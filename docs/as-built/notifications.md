@@ -9,7 +9,7 @@ No code asks for a notification. Each comes from what is already there (`jess/co
 | Kind | From |
 | --- | --- |
 | `decision` | an open card with a time to decide by |
-| `failure` | a card of something you depend on: a routine that keeps failing (the copy to your bucket is one), an account or calendar that can't be read, the restore test, the [self-check](updater.md) |
+| `failure` | a card of something you depend on: a routine that keeps failing (the copy to your bucket is one) or can't run as something it needs is missing, an account or calendar that can't be read, the restore test, the [self-check](updater.md) |
 | `asked` | a reminder's card, at a time or on a condition |
 | `check_in` | a [ritual](rituals.md) that has something to show |
 | `session` | nothing yet: a working session (M15) |
@@ -21,15 +21,15 @@ No code asks for a notification. Each comes from what is already there (`jess/co
 
 ## The gate
 
-`judge` (`gate.py`) is pure, and goes in this order. The job `notifications.look` passes what waits through it, a minute after it came (a reminder or check-in at once) and at each time something is held until.
+`judge` (`gate.py`) is pure, and goes in this order. The job `notifications.look` passes what waits through it, a minute after it came (a reminder or check-in at once), at each time something is held until, and when what decides changes, such as your windows or settings.
 
 1. **Off, or "Less of this":** refused. It stays in the Inbox.
 2. **Time off:** a hook that lets everything through (M17).
 3. **Quiet hours** (`quiet.py`): outside all your windows, in the zone you are in. Held until they end. A reminder and a check-in come through. Without any window, no time is quiet.
-4. **Your daily limit**, if you set one: over it, refused. It counts what was pushed since midnight, a group as one, but not reminders and check-ins. The last one says how many wait in the Inbox and the first time to decide by.
-5. **The next check-in,** for a decision only: held while the check-in comes before its time to decide by, and refused as told once a check-in ran after it was raised or reopened. If none comes before, it goes out now.
+4. **Your daily limit**, if you set one: over it, refused. It counts what went out since midnight, in the app too, a group as one, but not reminders and check-ins. The last one says how many wait in the Inbox and the first time to decide by.
+5. **The next check-in,** for a decision only: held while the check-in comes before its time to decide by, and refused as told once a check-in that had something to show began after it was raised or reopened. If none comes before, it goes out now.
 
-All that passes together is one notification. One of a single card opens it.
+All that passes together is one notification, with what is due within 5 minutes. One of a single card opens it, any other opens the Inbox. When no device is in front or takes notifications, it is refused (`no_device`) and waits in the Inbox.
 
 ## "Less of this"
 
@@ -42,7 +42,7 @@ All that passes together is one notification. One of a single card opens it.
 ## Settings
 
 - In `GET`/`PATCH /api/settings`: `notify_decisions`, `notify_failures`, `notify_asked`, `notify_check_ins` and `notify_sessions` (all on), and `notify_limit` (none). In a chat, Jess reads them and proposes a change on a card, as any other setting.
-- **Hidden details,** for each device: `PUT /api/push/details`. What is sent then has the assistant's name as its title and "Something needs you." as its text, before it is encrypted.
+- **Hidden details,** for each device: `PUT /api/push/details`. What is sent then has the assistant's name as its title and "Something needs you." as its text, before it is encrypted; the last one your daily limit allows also says how many wait and by when.
 
 ## In the app instead
 
@@ -66,7 +66,7 @@ All that passes together is one notification. One of a single card opens it.
 
 | Route | Does |
 | --- | --- |
-| `GET /api/push` | the key to subscribe with, and whether this device gets notifications |
+| `GET /api/push` | the key to subscribe with, whether this device gets notifications, and whether it hides their details |
 | `PUT /api/push/device` | adds the asking device, with what its browser's subscription says. `409 push_key_changed`, `422 not_a_push_service` |
 | `DELETE /api/push/device` | takes it off |
 

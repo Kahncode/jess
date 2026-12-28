@@ -34,6 +34,7 @@ What fails in the self-check is one card in the Inbox, under Today, however many
 
 - It is raised, or takes new words, only when the checks that fail aren't the same as before, with one failure in Activity each time.
 - "Leave it until it changes", or a dismissal, keeps it closed while the same checks fail. "I fixed it" closes it too, but the next run that still finds a failure asks again.
+- It is a [notification](notifications.md) of a failure, once for the same checks: others that fail are another.
 - A run whose self-check passes closes it. A failure after that is a new card, even of the same checks, and even if you had closed the last one.
 
 ## Folders and secrets
