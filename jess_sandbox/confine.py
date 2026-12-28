@@ -13,8 +13,10 @@ from jess_sandbox.asked import Limits
 
 BWRAP = "/usr/bin/bwrap"
 WORK = "/work"
+# The proxy's certificate authority, public, where Compose mounts it. In /etc, which the AppArmor profile lets a run have
+CA = "jess/ca"
 # Files of the image that programs look for in /etc. `passwd` and `group` are a run's own (`etc/`)
-_ETC = ("alternatives", "ld.so.cache", "ld.so.conf", "ld.so.conf.d", "ssl/certs", "ssl/openssl.cnf", "mime.types")
+_ETC = ("alternatives", "ld.so.cache", "ld.so.conf", "ld.so.conf.d", "ssl/certs", "ssl/openssl.cnf", "mime.types", CA)
 _OWN_ETC = Path(__file__).parent / "etc"
 # The one file of this program that a run sees: the image puts it beside Python's libraries
 INSIDE = Path("/usr/local/lib/jess-sandbox/inside.py")
@@ -26,6 +28,18 @@ ENVIRONMENT = {
     "LANG": "C.UTF-8",
     "PYTHONDONTWRITEBYTECODE": "1",
     "PYTHONUNBUFFERED": "1",
+    # Files go in and out without links or modes (jess/sandbox/files.py): git is told not to look for them
+    "GIT_CONFIG_COUNT": "2",
+    "GIT_CONFIG_KEY_0": "core.fileMode",
+    "GIT_CONFIG_VALUE_0": "false",
+    "GIT_CONFIG_KEY_1": "core.symlinks",
+    "GIT_CONFIG_VALUE_1": "false",
+    "GIT_AUTHOR_NAME": "Jess",
+    "GIT_AUTHOR_EMAIL": "jess@localhost",
+    "GIT_COMMITTER_NAME": "Jess",
+    "GIT_COMMITTER_EMAIL": "jess@localhost",
+    # It has nobody to ask
+    "GIT_TERMINAL_PROMPT": "0",
 }
 
 
@@ -34,8 +48,14 @@ def environment(given: Mapping[str, str]) -> dict[str, str]:
     return ENVIRONMENT | dict(given)
 
 
-def command(program: tuple[str, ...], limits: Limits, *, told: int, channel: int, left: int) -> list[str]:
-    """`told`, `channel` and `left`: open files, for bubblewrap's status, the run's messages and its files at the end."""
+def command(  # noqa: PLR0913 - its open files
+    program: tuple[str, ...], limits: Limits, *, told: int, channel: int, left: int, gate: int = 0
+) -> list[str]:
+    """
+    `told`, `channel` and `left`: open files, for bubblewrap's status, the run's messages and its files at the end.
+
+    `gate`: another, where a run with a way out hands over what it listens on (`way_out`). 0: it has none.
+    """
     megabytes = str(limits.files_mb * 1024 * 1024)
     return [
         # The first to go when the container's memory is full, never the service
@@ -60,5 +80,5 @@ def command(program: tuple[str, ...], limits: Limits, *, told: int, channel: int
         "--chdir", WORK,
         "--json-status-fd", str(told),
         "--", sys.executable, "-I", "-S", str(INSIDE),
-        str(limits.memory_mb), str(limits.processes), str(limits.files_mb), str(channel), str(left), "--", *program,
+        str(limits.memory_mb), str(limits.processes), str(limits.files_mb), str(channel), str(left), str(gate), "--", *program,
     ]  # fmt: skip

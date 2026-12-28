@@ -23,6 +23,7 @@ from jess.db.item_models import Item
 from jess.db.run_models import ToolCall
 from jess.db.time_models import Run
 from jess.outside.markers import unmarked
+from jess.tools.code import code_of
 
 _GIST_LENGTH = 120
 
@@ -32,6 +33,9 @@ class ToolUsed(BaseModel):
     status: Literal["running", "done", "refused", "failed"]
     # In a few words, or the code of what refused it
     said: str | None
+    # The code it ran, and what that printed: maybe someone else's words
+    code: str | None
+    output: str | None
 
 
 class ReplyWork(BaseModel):
@@ -167,7 +171,10 @@ async def _messages(session: AsyncSession, chat_id: UUID) -> list[MessageView]:
     tools: dict[UUID, list[ToolUsed]] = {}
     calls = select(ToolCall).join(Run, Run.id == ToolCall.run_id).where(Run.chat_id == chat_id).order_by(ToolCall.id)
     for call in (await session.execute(calls)).scalars():
-        used = ToolUsed.model_validate({"tool": call.tool, "status": call.status, "said": call.result or call.refusal})
+        used = ToolUsed.model_validate(
+            {"tool": call.tool, "status": call.status, "said": call.result or call.refusal}
+            | {"code": code_of(call.tool, call.arguments), "output": call.output and unmarked(call.output)}
+        )
         tools.setdefault(call.run_id, []).append(used)
     pictures = await picture_refs(session, chat_id)
     return [_message(row, tools, pictures) for row in rows]

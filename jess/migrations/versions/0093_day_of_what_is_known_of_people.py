@@ -1,8 +1,8 @@
 """
 The day an address or a person's hours were said, by you or by whoever claims them
 
-Revision ID: 0092
-Revises: 0091
+Revision ID: 0093
+Revises: 0092
 Create Date: 2026-12-28
 """
 
@@ -11,8 +11,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0092"
-down_revision: str | None = "0091"
+revision: str = "0093"
+down_revision: str | None = "0092"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

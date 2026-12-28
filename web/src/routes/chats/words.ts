@@ -24,6 +24,7 @@ const DOING: [RegExp, string][] = [
   [/^(plan|blocks)_/, "Looking at your plan"],
   [/^(calendar|day)/, "Reading your calendar"],
   [/^(settings|rules)_/, "Reading your rules"],
+  [/^(code|files|web)_/, "Working it out with code"],
   [/^(items|labels|spaces)_/, "Going through your tasks"],
 ];
 
@@ -52,6 +53,10 @@ export function workSteps(format: Formatter, { tools, seconds, cost }: Work): st
   const time = seconds === null ? [] : [lasted(seconds)];
   return [...steps, ...time, format.dollars(Number(cost))];
 }
+
+/** The code it ran, each with what it printed. */
+export const ranIn = ({ tools }: Work) =>
+  tools.flatMap(({ code, output }, id) => (code === null ? [] : [{ id, code, output }]));
 
 const at = (format: Formatter, planned: string) =>
   planned.length === 10 ? format.day(`${planned}T12:00:00`) : format.when(planned);

@@ -1,6 +1,7 @@
 """Why a command, or an undo, is refused: nothing was written. `jess.api.errors` answers each with its code."""
 
 from typing import Any, ClassVar
+from uuid import UUID
 
 
 class CommandError(Exception):
@@ -11,6 +12,14 @@ class CommandError(Exception):
 
     def details(self) -> dict[str, Any]:
         return {}
+
+
+class AskedYouError(CommandError):
+    """Refused until you say yes to the card it raised. None: you said no to this very thing already."""
+
+    def __init__(self, message: str, decision_id: UUID | None) -> None:
+        super().__init__(message)
+        self.decision_id = decision_id
 
 
 class OnlyYoursError(CommandError):

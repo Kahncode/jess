@@ -6,6 +6,7 @@ The files you add and the threads of emails you ask about: kept or linked, gone 
 
 - **The way in** is the [captures'](captures.md): `POST /api/captures/{id}/file?source=file&name=…`, with the file as the body. Any kind is taken, up to `sources.max_file_mb` (64 MB unless your settings say otherwise, 200 at most). The capture is `sorted` at once, with the source's `source_id`.
 - **Kept once:** the file is in the folder `sources.root` names (`/srv/jess/sources`), under the SHA-256 of its content. The same content again, whatever its name, is the source already there. If its file was lost, it comes back, and is read if it couldn't be.
+- **Kept by a run:** a file that [code made for a task](workspaces.md#the-tools) is added in the same way, by the tool `files_keep`, and linked to the task in `kept_files`. Activity says that Jess kept it.
 - **What it is** comes from its first bytes (`jess/parsing/kinds.py`), never from its name or the type the device says.
 - **States:** `waiting`, `failed` with a code, a reason and the next try, `to_check` for orders, `ready` to be found, and `unreadable`: a kind Jess can't read yet, which is kept and can be downloaded.
 - **Live:** the command layer doesn't record the table, as undoing a deletion couldn't bring the file back. A trigger of its own writes the event `sources`.

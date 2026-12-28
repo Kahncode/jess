@@ -174,7 +174,7 @@ def safe_host() -> FakeHost:
             ),
             Container(
                 "jess-sandbox-1",
-                mounts=(ROOT / "config" / "secrets" / "sandbox_token",),
+                mounts=(ROOT / "config" / "secrets" / "sandbox_token", ROOT / "config" / "sandbox-ca"),
                 networks=("jess_jess-sandbox", "jess_sandbox"),
             ),
             Container(

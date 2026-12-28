@@ -51,10 +51,13 @@ class Limits:
 @dataclass(frozen=True)
 class Program:
     command: tuple[str, ...]
-    # In its folder, /work, where it starts
+    # In its folder, /work, where it starts. An empty folder is its name with a / at the end
     files: Mapping[str, bytes] = field(default_factory=dict)
     environment: Mapping[str, str] = field(default_factory=dict)
     limits: Limits = Limits()
+    # What the run may reach, as a token for the proxy (`SecretsClient.start_egress`), which the program never sees.
+    # None: it has no network at all
+    way_out: str | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
@@ -64,8 +67,10 @@ class Ended:
     exit_code: int | None
     out: bytes
     err: bytes
-    # Those of its folder at the end; none when a limit ended it
+    # Those of its folder at the end, as `Program.files` has them; none when a limit ended it
     files: dict[str, bytes]
+    # Names left out: links, devices, and what leads outside the folder
+    refused: tuple[str, ...] = ()
 
 
 class _Ended(BaseModel):
@@ -81,8 +86,8 @@ class Sandbox:
         """
         Waits for a place, runs the program to its end, and says how it ended.
 
-        Chats go before background work, which never takes the last places. The program has no network. What it writes,
-        its messages included, is only as trusted as what it read.
+        Chats go before background work, which never takes the last places. What it writes, its messages included, is
+        only as trusted as what it read.
         """
         packed = pack(program.files)
         reader, writer = await self._connected()
@@ -93,6 +98,7 @@ class Sandbox:
                 "environment": dict(program.environment),
                 "limits": asdict(program.limits),
                 "for_chat": for_chat,
+                "way_out": program.way_out,
             }
             with _its_failures():
                 writer.write(frame(Kind.START, json.dumps(asked).encode()))
@@ -218,8 +224,8 @@ async def _read(reader: StreamReader, messages: asyncio.Queue[bytes], most_bytes
         elif kind is Kind.ENDED:
             ended = _Ended.model_validate_json(content)
             whole = ended.reason is Reason.FINISHED and parts[Kind.FILES]
-            files = unpack(bytes(parts[Kind.FILES]), most_bytes) if whole else {}
-            return Ended(ended.reason, ended.exit_code, bytes(parts[Kind.OUT]), bytes(parts[Kind.ERR]), files)
+            files, refused = unpack(bytes(parts[Kind.FILES]), most_bytes) if whole else ({}, ())
+            return Ended(ended.reason, ended.exit_code, bytes(parts[Kind.OUT]), bytes(parts[Kind.ERR]), files, refused)
         else:
             break
     msg = "the connection closed before its end"

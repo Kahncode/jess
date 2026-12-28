@@ -9,6 +9,7 @@ from jess_host.doctor.checks.closed import FIX, JESS, holds, of_service, reaches
 from jess_host.doctor.core import Result, Status, check
 from jess_host.doctor.facts import Container, Context, FactUnavailableError
 from jess_host.install import apparmor
+from jess_host.install.layout import SANDBOX_CA
 
 _NETWORKS = {"jess-sandbox": JESS, "sandbox": {"egress"}}
 
@@ -42,8 +43,10 @@ def _profile_missing(context: Context) -> bool:
 
 def _container(context: Context, container: Container) -> list[str]:
     settings = context.host.sandbox_settings(container.name)
+    # The certificate is public, but a run that could write it would choose whom the next ones trust
+    authority = context.root / SANDBOX_CA
     return [
-        *holds(container, {context.config / "secrets" / "sandbox_token"}),
+        *holds(container, {context.config / "secrets" / "sandbox_token", authority}, {authority}),
         *reaches(context, container, _NETWORKS),
         *(f"{name}: {problem}" for name, problem in settings.items() if problem is not None),
     ]

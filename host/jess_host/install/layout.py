@@ -71,7 +71,8 @@ FOLDERS = (
     Spec(VAULT_KEY_FOLDER, USER, GROUP, 0o700),
     Spec(EGRESS_KEYS, USER, GROUP, 0o700),
     Spec(RUN_TOKENS, USER, GROUP, 0o700),
-    Spec(SANDBOX_CA, USER, GROUP, 0o700),
+    # A certificate, which the sandbox reads as a user of its own
+    Spec(SANDBOX_CA, USER, GROUP, 0o755),
     Spec("config/secrets", ROOT, ROOT, 0o700),
     Spec("updates", ROOT, ROOT, 0o700),
 )

@@ -21,12 +21,15 @@ class Running:
 
 
 @asynccontextmanager
-async def running_sandbox(folder: Path) -> AsyncIterator[Running]:
+async def running_sandbox(
+    folder: Path, proxy: tuple[str, int] = ("127.0.0.1", 9), authority: Path | None = None
+) -> AsyncIterator[Running]:
+    """`proxy`: what is in the place of `egress`. By default nothing answers there. `authority`: whom runs trust."""
     work = folder / "the run é"
     work.mkdir()
     token_file = folder / "token"
     token_file.write_text("shared\n")
-    service = Service(token_file, Places(2), command_in(work), lease_seconds=10)
+    service = Service(token_file, Places(2), command_in(work, authority), lease_seconds=10, proxy=proxy)
     server = await service.listen("127.0.0.1", 0)
     yield Running(service, server.sockets[0].getsockname()[1], token_file)
     server.close()

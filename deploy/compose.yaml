@@ -266,6 +266,12 @@ services:
         source: ${JESS_ROOT:-/srv/jess}/sources
         target: /srv/jess/sources
         bind: {create_host_path: false}
+      # The files of the tasks' runs, sent to the sandbox and back (tech §1.7). No other container has them
+      - &workspaces
+        type: bind
+        source: ${JESS_ROOT:-/srv/jess}/workspaces
+        target: /srv/jess/workspaces
+        bind: {create_host_path: false}
       # What you brought to be imported, for a time (tech §4.8). No other container has it, and no backup
       - &imports
         type: bind
@@ -315,6 +321,7 @@ services:
       - *data
       - *captures
       - *sources
+      - *workspaces
       - *imports
       - *database-backups
       # The data folder's nightly bundles
@@ -563,8 +570,8 @@ services:
     restart: unless-stopped
     logging: *logging
 
-  # Where programs run for Jess, each apart from the others (jess_sandbox, tech §1.6, D169). It mounts nothing of yours,
-  # holds one token, and refuses to start when a setting below is weaker (jess_sandbox/checks.py). Nothing waits for it
+  # Where programs run for Jess, each apart from the others (jess_sandbox, tech §1.6, D169). It mounts nothing of yours
+  # but a certificate, holds one token, and refuses to start when a setting below is weaker (jess_sandbox/checks.py). Nothing waits for it
   sandbox:
     image: ${JESS_SANDBOX_IMAGE:-jess-sandbox:local}
     # Its own user, which owns no file of the server: not the one of the other containers
@@ -587,6 +594,15 @@ services:
     environment:
       JESS_SANDBOX_RUNS: ${JESS_SANDBOX_RUNS:-4}
     secrets: [sandbox_token]
+    volumes:
+      # The proxy's certificate authority, public: what a run with a way out trusts. In /etc, for the AppArmor profile
+      - type: bind
+        source: ${JESS_ROOT:-/srv/jess}/config/sandbox-ca
+        target: /etc/jess/ca
+        read_only: true
+        bind: {create_host_path: false}
+    depends_on:
+      egress-keys: {condition: service_completed_successfully}
     networks:
       sandbox: {}
       jess-sandbox:
