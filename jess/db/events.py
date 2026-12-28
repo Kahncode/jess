@@ -96,6 +96,7 @@ async def notices_for(
     query = select(AppNotice).where(AppNotice.session_id == device, written).order_by(AppNotice.id)
     found: dict[int, list[dict[str, Any]]] = {}
     for row in (await session.execute(query)).scalars():
-        shown = {"id": str(row.id), "title": row.title, "body": row.body, "opens": row.opens}
+        less = [str(each) for each in row.less]
+        shown = {"id": str(row.id), "title": row.title, "body": row.body, "opens": row.opens, "less": less}
         found.setdefault(row.tx, []).append(shown)
     return found

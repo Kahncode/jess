@@ -5,7 +5,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Outlet, useLocation, useRouter } from "@tanstack/react-router";
-import { type MouseEvent, useEffect, useMemo } from "react";
+import { type MouseEvent, useCallback, useEffect, useMemo, useState } from "react";
 
 import { Icon } from "@/components/icon";
 import { Header, MenuButton, PhoneNav, type Tab } from "@/components/nav";
@@ -13,6 +13,7 @@ import { Formatter, formatLocale } from "@/lib/format";
 import { usePhone } from "@/lib/phone";
 import { fetchSignedIn } from "@/lib/session";
 import { useAssistant } from "@/lib/theme";
+import type { Told } from "@/lib/told";
 import { useUpdating } from "@/lib/updating";
 import { useSetupNews } from "@/routes/setup/news";
 import { NAVIGATION, useTabCounts } from "@/screens";
@@ -20,13 +21,15 @@ import { AddPanel } from "@/shell/adding/panel";
 import { AddingProvider } from "@/shell/adding/provider";
 import { AnswersProvider } from "@/shell/answers";
 import { ChatsProvider } from "@/shell/chats";
-import { useDeviceNameReport, useDeviceReport } from "@/shell/device";
+import { useDeviceNameReport, useDeviceReport, useKeepHere } from "@/shell/device";
 import { FormatContext } from "@/shell/format";
 import { resolveKeys } from "@/shell/keys";
 import { AskBar } from "@/shell/jess-bar";
+import { useInFront } from "@/shell/in-front";
 import { connectLive } from "@/shell/live";
 import { JessMenu, MENU_ID } from "@/shell/menu";
 import { currentEntry } from "@/shell/navigation";
+import { NoticeDock } from "@/shell/notices";
 import { settingsQuery } from "@/shell/queries";
 import { ShortcutProvider } from "@/shell/shortcuts";
 import { SpendMeter } from "@/shell/spend-meter";
@@ -41,9 +44,13 @@ const TABS: Tab[] = NAVIGATION.tabs.map((entry) => ({
   icon: entry.icon,
 }));
 
-/** The live stream, while the frame is shown. When it is refused, the app checks it is still signed in. */
+/**
+ * The live stream, while the frame is shown. When it is refused, the app checks it is still signed in. Returns the
+ * notifications it brought to show here, until they are closed.
+ */
 function useLive(signedOut: () => void) {
   const queryClient = useQueryClient();
+  const [notices, setNotices] = useState<readonly Told[]>([]);
   useEffect(
     () =>
       connectLive(queryClient, {
@@ -52,9 +59,17 @@ function useLive(signedOut: () => void) {
             if (!signedIn) signedOut();
           });
         },
+        // Sent again after a cut, it is shown once
+        onNotice: (told) => {
+          setNotices((now) => [...now.filter((each) => each.id !== told.id), told]);
+        },
       }),
     [queryClient, signedOut],
   );
+  const close = useCallback((closed: readonly Told[]) => {
+    setNotices((now) => now.filter((each) => !closed.includes(each)));
+  }, []);
+  return { notices, close };
 }
 
 /** The tabs and the meter are plain links: within the app, the router follows them without loading the page again. */
@@ -71,7 +86,7 @@ function useFollowLinks() {
 }
 
 /** The frame itself, inside what every screen shares. `keysShown`: keys on buttons, else hidden. */
-function Frame({ keysShown }: { keysShown: boolean }) {
+function Frame({ keysShown, live }: { keysShown: boolean; live: ReturnType<typeof useLive> }) {
   const pathname = useLocation({ select: (location) => location.pathname });
   const updating = useUpdating();
   const follow = useFollowLinks();
@@ -123,6 +138,7 @@ function Frame({ keysShown }: { keysShown: boolean }) {
       )}
       {tabs.length > 0 && <PhoneNav tabs={tabs} current={current} />}
       <AddPanel />
+      <NoticeDock notices={live.notices} close={live.close} />
       <ThemePreview />
     </div>
   );
@@ -131,7 +147,9 @@ function Frame({ keysShown }: { keysShown: boolean }) {
 export function AppFrame() {
   const { data: settings } = useQuery(settingsQuery);
   const signedOut = useSignedOut();
-  useLive(signedOut);
+  const live = useLive(signedOut);
+  useInFront();
+  useKeepHere();
   useDeviceReport(settings);
   useDeviceNameReport();
   useTheme(settings);
@@ -149,7 +167,7 @@ export function AppFrame() {
           <AnswersProvider onSignedOut={signedOut}>
             <ChatsProvider>
               <AddingProvider onSignedOut={signedOut}>
-                <Frame keysShown={settings?.keys_shown ?? true} />
+                <Frame keysShown={settings?.keys_shown ?? true} live={live} />
               </AddingProvider>
             </ChatsProvider>
           </AnswersProvider>

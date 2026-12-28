@@ -6,6 +6,7 @@ import { registerSW } from "virtual:pwa-register";
 
 import { noteThemeOff } from "@/lib/theme";
 import { createAppRouter } from "@/router";
+import { openWhatIsPressed } from "@/shell/told-opened";
 import "@/styles/index.css";
 
 // The service worker caches the app shell. A new version takes over as soon as it is installed and reloads the page
@@ -21,11 +22,13 @@ if (!root) {
 }
 
 const queryClient = new QueryClient();
+const router = createAppRouter(queryClient);
+openWhatIsPressed(router, queryClient);
 
 createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={createAppRouter(queryClient)} />
+      <RouterProvider router={router} />
     </QueryClientProvider>
   </StrictMode>,
 );

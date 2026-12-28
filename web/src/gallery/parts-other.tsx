@@ -130,7 +130,20 @@ export function States() {
         </div>
       </Part>
       <Part name="Notification">
-        <Notification title="Dentist: Tuesday or Thursday?" line="They hold both until 18:00." />
+        <Notification
+          title="Dentist: Tuesday or Thursday?"
+          line="They hold both until 18:00."
+          onOpen={ignore}
+          onLess={ignore}
+          onClose={ignore}
+        />
+        <Notification
+          title="2 things for you"
+          line={"Dentist: Tuesday or Thursday?\nI can't read your work calendar"}
+          onOpen={ignore}
+          onLess={ignore}
+          onClose={ignore}
+        />
       </Part>
       <Part name="Space switcher, status and labels">
         <div className="card">

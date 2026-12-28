@@ -1593,7 +1593,8 @@ export interface paths {
          * Get Events
          * @description The live stream: `ready` or `reset`, then `changed` with the tables each change wrote.
          *
-         *     `notice`: a notification to show here, as the app is in front on this device: its `id`, `title`, `body` and `opens`.
+         *     `notice`: a notification to show here, as the app is in front on this device: its `id`, `title`, `body`, `opens`,
+         *     and in `less` the notifications "Less of this" on it is said of.
          */
         get: operations["get_events_api_events_get"];
         put?: never;
@@ -2465,7 +2466,9 @@ export interface paths {
         };
         /**
          * Get Notifications
-         * @description The newest first; `before`: the last one of the page you have. Sent, held, refused or settled, each with why.
+         * @description The newest first, sent, held, refused or settled, each with why.
+         *
+         *     `before`: the last one of the page you have. `decision_id`: those of that card.
          */
         get: operations["get_notifications_api_notifications_get"];
         put?: never;
@@ -2489,7 +2492,11 @@ export interface paths {
          */
         get: operations["get_less_api_notifications_less_get"];
         put?: never;
-        post?: never;
+        /**
+         * Less Of This
+         * @description The value: what to say back, with the check-in it waits for.
+         */
+        post: operations["less_of_this_api_notifications_less_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2513,17 +2520,20 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/notifications/{notification_id}/less": {
+    "/api/notifications/quiet": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Get Quiet Hours
+         * @description The quiet hours of the week from now, as your windows leave them, where you are. None when you have no windows.
+         */
+        get: operations["get_quiet_hours_api_notifications_quiet_get"];
         put?: never;
-        /** Less Of This */
-        post: operations["less_of_this_api_notifications__notification_id__less_post"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3399,26 +3409,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/push/details": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Hide Details
-         * @description Whether this device's notifications say what they are about, or only that something needs you.
-         */
-        put: operations["hide_details_api_push_details_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/push/device": {
         parameters: {
             query?: never;
@@ -3433,8 +3423,67 @@ export interface paths {
          */
         put: operations["add_device_api_push_device_put"];
         post?: never;
-        /** Remove Device */
-        delete: operations["remove_device_api_push_device_delete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Devices
+         * @description Each signed-in device: whether it gets notifications, and whether it hides their details.
+         */
+        get: operations["get_devices_api_push_devices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/devices/{device_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Device
+         * @description Send no more to a device, this one or another. Only that device adds itself again.
+         */
+        delete: operations["remove_device_api_push_devices__device_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/devices/{device_id}/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Hide Details
+         * @description Whether a device's notifications say what they are about, or only that something needs you.
+         */
+        put: operations["hide_details_api_push_devices__device_id__details_put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6553,6 +6602,21 @@ export interface components {
             hidden: boolean;
         };
         /**
+         * DevicePush
+         * @description What a signed-in device gets.
+         */
+        DevicePush: {
+            /** Hide Details */
+            hide_details: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** On */
+            on: boolean;
+        };
+        /**
          * DeviceReport
          * @description What the app says of the device it runs on: `model` where the browser gives it, `installed` when opened so.
          */
@@ -8166,6 +8230,11 @@ export interface components {
             /** Was */
             was: string;
             why: components["schemas"]["Left"];
+        };
+        /** LessOf */
+        LessOf: {
+            /** Notifications */
+            notifications: string[];
         };
         /** LessView */
         LessView: {
@@ -9968,8 +10037,6 @@ export interface components {
         Provider: "google";
         /** PushDevice */
         PushDevice: {
-            /** Hide Details */
-            hide_details: boolean;
             /** Key */
             key: string;
             /** On */
@@ -10014,6 +10081,19 @@ export interface components {
             credential: {
                 [key: string]: unknown;
             };
+        };
+        /** QuietTime */
+        QuietTime: {
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
         };
         /**
          * ReachedPerson
@@ -12596,6 +12676,15 @@ export interface components {
             summary?: string | null;
             /** Value */
             value: components["schemas"]["RuleView"][];
+        };
+        /** Written[str] */
+        Written_str_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Value */
+            value: string;
         };
         /**
          * YourAnswer
@@ -18730,6 +18819,7 @@ export interface operations {
         parameters: {
             query?: {
                 before?: string | null;
+                decision_id?: string | null;
                 limit?: number;
             };
             header?: never;
@@ -18778,6 +18868,53 @@ export interface operations {
             };
         };
     };
+    less_of_this_api_notifications_less_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LessOf"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_str_"];
+                };
+            };
+            /** @description No such notification */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `less_not_offered`: on a reminder or a check-in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     tell_again_api_notifications_less__less_id__delete: {
         parameters: {
             query?: never;
@@ -18816,13 +18953,11 @@ export interface operations {
             };
         };
     };
-    less_of_this_api_notifications__notification_id__less_post: {
+    get_quiet_hours_api_notifications_quiet_get: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                notification_id: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -18833,30 +18968,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Written_NoneType_"];
-                };
-            };
-            /** @description No such notification */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description `less_not_offered`: on a reminder or a check-in */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["QuietTime"][];
                 };
             };
         };
@@ -20712,39 +20824,6 @@ export interface operations {
             };
         };
     };
-    hide_details_api_push_details_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Details"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Written_NoneType_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     add_device_api_push_device_put: {
         parameters: {
             query?: never;
@@ -20790,7 +20869,7 @@ export interface operations {
             };
         };
     };
-    remove_device_api_push_device_delete: {
+    get_devices_api_push_devices_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -20805,7 +20884,73 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["DevicePush"][];
+                };
+            };
+        };
+    };
+    remove_device_api_push_devices__device_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hide_details_api_push_devices__device_id__details_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Details"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

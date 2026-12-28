@@ -102,7 +102,8 @@ async def get_events(
     """
     The live stream: `ready` or `reset`, then `changed` with the tables each change wrote.
 
-    `notice`: a notification to show here, as the app is in front on this device: its `id`, `title`, `body` and `opens`.
+    `notice`: a notification to show here, as the app is in front on this device: its `id`, `title`, `body`, `opens`,
+    and in `less` the notifications "Less of this" on it is said of.
     """
     database: Database = request.app.state.database
     url = libpq_url(request.app.state.settings.database.app_url())
