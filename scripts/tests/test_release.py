@@ -127,6 +127,26 @@ def test_plan_from_a_repository(tmp_path: Path) -> None:
     assert lines[-1] == lines[3].removeprefix("notes<<")
 
 
+def test_a_release_never_goes_back(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Only a commit after every tagged version, or a release candidate's own, can be released."""
+    repo = tmp_path / "dépôt git"
+    repo.mkdir()
+    _git(repo, "init", "--quiet")
+    for tag in ["v0.1.0", "before", "v0.2.0-rc.1", "after", "tip"]:
+        _git(
+            repo, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--allow-empty", "-m", "fix: x"
+        )
+        _git(repo, "tag", tag)
+
+    assert main(["--repo", str(repo), "--commit", "before", "--version", "0.3.0"]) == 1
+    assert "v0.2.0-rc.1" in capsys.readouterr().err
+    assert main(["--repo", str(repo), "--commit", "v0.2.0-rc.1", "--version", "0.2.0"]) == 0
+    capsys.readouterr()
+    assert main(["--repo", str(repo), "--commit", "after"]) == 0
+    # The notes stop at the commit: neither v0.1.0's own nor the tip's
+    assert capsys.readouterr().out.count("- x (") == 3
+
+
 def _short_head(repo: Path) -> str:
     return subprocess.run(
         ["git", "-C", str(repo), "rev-parse", "--short=7", "HEAD"],  # noqa: S607

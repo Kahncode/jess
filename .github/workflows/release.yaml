@@ -2,8 +2,9 @@ name: Release
 
 # One button, one approval: Actions > Release > Run workflow on main (docs/guides/releasing.md).
 #
-# 1. plan: on main only, for a commit whose CI passed, computes the version and the notes (scripts/release.py) and
-#    shows them in the run's summary.
+# 1. plan: on main only, for a commit of main (its last, or the one given) whose CI passed and that comes after every
+#    version already released, computes the version and the notes (scripts/release.py) and shows them in the run's
+#    summary.
 # 2. publish: waits for the owner's approval in the `release` environment, then builds three images for amd64 and arm64:
 #    the brain's and the sandbox's, then Jess's, whose Compose file names the other two by digest. It pushes each to
 #    GHCR, signs it keylessly with this workflow's identity, and last creates the version tag and the GitHub release,
@@ -16,6 +17,11 @@ name: Release
 on:
   workflow_dispatch:
     inputs:
+      commit:
+        description: "Commit of main to release, its SHA (empty: the last one)"
+        required: false
+        type: string
+        default: ""
       version:
         description: "Version, such as 1.2.0 or 1.2.0-rc.1 (empty: from the commits since the last release)"
         required: false
@@ -58,12 +64,32 @@ jobs:
             echo "::error::Releases are made from main only, not $GITHUB_REF" >&2
             exit 1
           fi
+      # main's own, not the commit's: an older commit is checked and planned by today's script
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
       - id: commit
-        run: echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+        name: Only a commit of main
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          commit=${COMMIT:-$GITHUB_SHA}
+          if ! [[ "$commit" =~ ^[0-9a-f]{7,40}$ ]] || ! sha=$(git rev-parse --verify --quiet "$commit^{commit}"); then
+            echo "::error::Not the SHA of a commit of this repository" >&2
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$sha" "$GITHUB_SHA"; then
+            echo "::error::$sha is not on main" >&2
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - name: Only a commit whose CI passed
         env:
           GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.sha }}
+          SHA: ${{ steps.commit.outputs.sha }}
         run: |
           # The latest CI run of the push of this commit to main, its last attempt: completed and successful
           run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yaml/runs?head_sha=$SHA&branch=main&event=push&per_page=1" \
@@ -74,31 +100,27 @@ jobs:
             exit 1
           fi
           echo "CI passed: $url"
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          fetch-tags: true
-          persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - id: plan
         name: Version and notes
         env:
+          SHA: ${{ steps.commit.outputs.sha }}
           VERSION: ${{ inputs.version }}
           PRERELEASE: ${{ inputs.prerelease }}
         run: |
-          args=(--version "$VERSION" --github-output "$GITHUB_OUTPUT" --notes "$RUNNER_TEMP/notes.md")
+          args=(--commit "$SHA" --version "$VERSION" --github-output "$GITHUB_OUTPUT" --notes "$RUNNER_TEMP/notes.md")
           if [ "$PRERELEASE" = true ]; then args+=(--prerelease); fi
           uv run --no-project scripts/release.py "${args[@]}"
       - name: Summary, to read before approving
         env:
+          SHA: ${{ steps.commit.outputs.sha }}
           TAG: ${{ steps.plan.outputs.tag }}
           PRERELEASE: ${{ steps.plan.outputs.prerelease }}
         run: |
           {
             echo "# $TAG"
             echo
-            echo "Commit $GITHUB_SHA. Pre-release: $PRERELEASE."
+            echo "Commit $SHA. Pre-release: $PRERELEASE."
             echo
             cat "$RUNNER_TEMP/notes.md"
           } >> "$GITHUB_STEP_SUMMARY"
