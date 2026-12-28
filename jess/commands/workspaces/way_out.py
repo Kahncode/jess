@@ -1,4 +1,4 @@
-"""The way out of one program in the sandbox (tech §1.4): opened by `secrets` for its run, and kept with the run's lease."""
+"""A program's way out of the sandbox (tech §1.4), open for one program of a run at a time, as long as the run's lease."""
 
 import asyncio
 import contextlib

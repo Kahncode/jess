@@ -15,8 +15,8 @@ from jess.commands.secrets.client import SecretsClient
 from jess.commands.sources import adding, files
 from jess.commands.workspaces import folder, room
 from jess.jobs import Work
+from jess.sandbox import running as running_programs
 from jess.settings import JessSettings, SourcesSettings, WorkspacesSettings
-from jess.tools import sandboxed
 from jess.tools.executor import Answered, call_tool
 from jess.tools.grants import grants_for
 from tests.sandbox_desk import Running, running_sandbox
@@ -80,6 +80,6 @@ async def code_desk(  # noqa: PLR0913, PLR0917 - what stands around it
                 "workspaces": WorkspacesSettings(root=root, **(limits or {})),
             }
         )
-        for module in (adding, files, folder, room, sandboxed):
+        for module in (adding, files, folder, room, running_programs):
             monkeypatch.setattr(module, "get_settings", lambda: ours)
         yield CodeDesk(work, client, running, root)

@@ -6,8 +6,7 @@ can tell then what it printed.
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
-from http import HTTPStatus
+from dataclasses import dataclass, field
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -17,10 +16,10 @@ from jess.commands.layer import CommandError
 from jess.commands.proposals.workspaces import propose_room
 from jess.commands.refused import AskedYouError
 from jess.commands.workspaces.kept import AllFullError, FullError, Opened, PutBack, is_tainted, open_workspace, put_back
+from jess.commands.workspaces.way_out import way_out
 from jess.outside.sources import Whose, declare
-from jess.sandbox.client import Ended, Limits, Program, RunRefusedError, Sandbox, SandboxUnavailableError
-from jess.sandbox.way_out import way_out
-from jess.settings import get_settings
+from jess.sandbox.client import Limits, Program
+from jess.sandbox.running import run_program
 from jess.tools.registry import Call, Result
 from jess.tools.ways_out import asked_for
 from shared.sandbox_frames import Reason
@@ -28,16 +27,13 @@ from shared.sandbox_frames import Reason
 # What a model reads of what was printed, each way, and what Show work keeps
 MOST_SHOWN = 20_000
 _MOST_NAMES = 100
+# Where a program finds what isn't the task's: no file of a task has such a name
+BESIDE = ".library/"
+_MB = 1024 * 1024
+# The sandbox's own most (jess_sandbox/asked.py)
+_MOST_FILES_MB = 512
 # Every tool that may ask for more room
 ASKS_FOR_ROOM = (RaiseApproval,)
-
-
-class NoSandboxError(CommandError):
-    status = HTTPStatus.SERVICE_UNAVAILABLE
-    code = "no_sandbox"
-
-    def __init__(self, why: str) -> None:
-        super().__init__(f"No program can be run now: {why}")
 
 
 class FullAskedError(AskedYouError):
@@ -68,6 +64,28 @@ class Job:
     hosts: Sequence[str] = ()
     key_id: UUID | None = None
     seconds: float = 120
+    # Files that go with the task's, under `BESIDE`: they are none of them, and never come back into them
+    beside: Mapping[str, bytes] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Worked:
+    """What came of a program: what the model reads, and what it left under `BESIDE`."""
+
+    ran: Ran
+    left: Mapping[str, bytes]
+    # The card for more room, if one was raised
+    card: UUID | None
+
+    @property
+    def said(self) -> str:
+        if self.ran.ended is not Reason.FINISHED:
+            return f"Stopped by its limit: {self.ran.ended}"
+        return "Ran" if self.ran.exit_code == 0 else f"Ran, exit code {self.ran.exit_code}"
+
+    @property
+    def output(self) -> str:
+        return "\n".join(each.rstrip("\n") for each in (self.ran.printed, self.ran.errors) if each)
 
 
 async def opened(call: Call, *, to_read: bool = False) -> Opened:
@@ -102,23 +120,29 @@ async def _ask_for_room(call: Call, workspace_id: UUID | None, error: CommandErr
 
 
 async def run_job(call: Call, job: Job) -> Result:
+    done = await run_beside(call, job)
+    return Result(done.said, done.ran, done.card, done.output)
+
+
+async def run_beside(call: Call, job: Job) -> Worked:
     asked = await asked_for(call, job.hosts, job.key_id)
     before = await opened(call)
     async with way_out(call.held, asked) as out:
         # Twice the room: a program may need more on its way, and one that leaves too much has you asked for more
+        room = min(2 * before.room_mb + sum(map(len, job.beside.values())) // _MB, _MOST_FILES_MB)
         program = Program(
             tuple(job.command),
-            files=before.held.files,
+            files={**_apart(before.held.files, beside=False), **job.beside},
             environment=out.environment,
-            limits=Limits(seconds=job.seconds, files_mb=2 * before.room_mb),
+            limits=Limits(seconds=job.seconds, files_mb=room),
             way_out=out.token,
         )
-        ended = await _ended(call, program)
+        ended = await run_program(program, for_chat=call.held.chat_id is not None)
     outside, card = out.is_open or before.tainted, None
     changed, refused, kept = list[str](), [*before.held.refused, *ended.refused], True
     if ended.reason is Reason.FINISHED:
         try:
-            done = await keep_files(call, before, ended.files, outside=outside)
+            done = await keep_files(call, before, _apart(ended.files, beside=False), outside=outside)
             changed, refused = done.changed, [*refused, *done.refused]
         except FullAskedError as error:
             kept, card = False, error.decision_id
@@ -136,20 +160,11 @@ async def run_job(call: Call, job: Job) -> Result:
         files_kept=kept,
         untrusted=outside,
     )
-    return Result(_said(ended), ran, card, "\n".join(each.rstrip("\n") for each in (printed, errors) if each))
+    return Worked(ran, _apart(ended.files, beside=True), card)
 
 
-async def _ended(call: Call, program: Program) -> Ended:
-    try:
-        return await Sandbox(get_settings().sandbox).run(program, for_chat=call.held.chat_id is not None)
-    except (SandboxUnavailableError, RunRefusedError) as error:
-        raise NoSandboxError(str(error)) from error
-
-
-def _said(ended: Ended) -> str:
-    if ended.reason is not Reason.FINISHED:
-        return f"Stopped by its limit: {ended.reason}"
-    return "Ran" if ended.exit_code == 0 else f"Ran, exit code {ended.exit_code}"
+def _apart(files: Mapping[str, bytes], *, beside: bool) -> dict[str, bytes]:
+    return {name: content for name, content in files.items() if name.startswith(BESIDE) is beside}
 
 
 def _text(printed: bytes) -> str:

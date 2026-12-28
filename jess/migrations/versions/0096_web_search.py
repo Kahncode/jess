@@ -1,8 +1,8 @@
 """
 What searches the web, and the search engines left alone for a while
 
-Revision ID: 0095
-Revises: 0094
+Revision ID: 0096
+Revises: 0095
 Create Date: 2026-12-28
 """
 
@@ -11,8 +11,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0095"
-down_revision: str | None = "0094"
+revision: str = "0096"
+down_revision: str | None = "0095"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

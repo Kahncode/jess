@@ -2,14 +2,16 @@
 Plan a release: the next version, from the Conventional Commits since the last release, and its notes.
 
     uv run scripts/release.py [--version 1.2.0 | --version 1.2.0-rc.1] [--prerelease]
-        [--github-output PATH] [--notes PATH]
+        [--commit SHA] [--github-output PATH] [--notes PATH]
 
-The last release is the highest stable `v*` tag merged into HEAD. Since it, a breaking change bumps the major version
-(the minor one before 1.0), a `feat` the minor one, anything else the patch one; the first release is 0.1.0.
+It releases `--commit`, HEAD by default, which must have every version already tagged in its history: a release never
+goes back to before another. The last release is the highest stable `v*` tag. Since it, a breaking change bumps the
+major version (the minor one before 1.0), a `feat` the minor one, anything else the patch one; the first release is
+0.1.0.
 `--prerelease` makes the next `-rc.N`. `--version` overrides the computed version: it must be SemVer, without build
 metadata, and higher than every existing version tag. The plan goes to `--github-output` (`version`, `tag`,
 `prerelease`, `notes`) and the notes to `--notes`; without them, both are printed. Exits 1 with a reason when there is
-nothing to release or the override is refused.
+nothing to release, or the commit or the override is refused.
 """
 
 import argparse
@@ -31,7 +33,7 @@ SECTIONS = (("breaking", "Breaking changes"), ("feat", "Features"), ("fix", "Fix
 
 
 class ReleaseError(Exception):
-    """Nothing to release, or a version the owner gave that can't be released."""
+    """Nothing to release, or a commit or a version the owner gave that can't be released."""
 
 
 @dataclass(frozen=True)
@@ -180,10 +182,10 @@ def _git(*args: str, cwd: Path) -> str:
     return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True).stdout  # noqa: S603, S607
 
 
-def read_tags(repo: Path) -> list[Version]:
-    """The version tags merged into HEAD; other `v*` tags are ignored."""
+def read_tags(repo: Path, *merged: str) -> list[Version]:
+    """The version tags, `--merged` or `--no-merged` into a commit; other `v*` tags are ignored."""
     versions = []
-    for tag in _git("tag", "--list", "v*", "--merged", "HEAD", cwd=repo).split():
+    for tag in _git("tag", "--list", "v*", *merged, cwd=repo).split():
         try:
             versions.append(Version.parse(tag.removeprefix("v")))
         except ReleaseError:
@@ -191,9 +193,17 @@ def read_tags(repo: Path) -> list[Version]:
     return versions
 
 
-def read_commits(repo: Path, since: Version | None) -> list[Commit]:
-    """The commits since the tag of `since` (all of them without one), oldest first."""
-    revisions = [f"v{since}..HEAD"] if since else ["HEAD"]
+def check_descends(repo: Path, commit: str) -> None:
+    """Refuse a commit without every tagged version, pre-releases included, in its history."""
+    missing = max(read_tags(repo, "--no-merged", commit), key=Version.key, default=None)
+    if missing is not None:
+        msg = f"{commit} doesn't come after v{missing}, already released: choose a later commit"
+        raise ReleaseError(msg)
+
+
+def read_commits(repo: Path, since: Version | None, commit: str) -> list[Commit]:
+    """The commits up to `commit` since the tag of `since` (all of them without one), oldest first."""
+    revisions = [f"v{since}..{commit}"] if since else [commit]
     out = _git("log", "--reverse", "--format=%H%x1f%B%x1e", *revisions, cwd=repo)
     commits = []
     for record in out.split("\x1e"):
@@ -215,15 +225,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Plan the next release: its version and notes.")
     parser.add_argument("--version", default="", help="the version to release instead of the computed one")
     parser.add_argument("--prerelease", action="store_true", help="release a pre-release (-rc.N)")
+    parser.add_argument("--commit", default="HEAD", help="the commit to release (default: HEAD)")
     parser.add_argument("--repo", type=Path, default=Path.cwd(), help="the git repository (default: here)")
     parser.add_argument("--github-output", type=Path, help="append the plan to this file ($GITHUB_OUTPUT)")
     parser.add_argument("--notes", type=Path, help="write the notes to this file")
     args = parser.parse_args(argv)
     try:
+        check_descends(args.repo, args.commit)
         existing = read_tags(args.repo)
         release = plan(
             existing,
-            read_commits(args.repo, last_stable(existing)),
+            read_commits(args.repo, last_stable(existing), args.commit),
             override=args.version.strip() or None,
             prerelease=args.prerelease,
         )

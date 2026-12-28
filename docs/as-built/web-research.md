@@ -1,6 +1,6 @@
 # Searching and reading the web
 
-How Jess looks something up, with a link for each thing it says, and why a hostile page can't make it send anything out (M14). The target: [tech §1.3, §1.4](../spec/technical/01-backbone.md), [§5.4](../spec/technical/05-connectors.md), [D180 and D181](../spec/decisions.md). Migration 0095.
+How Jess looks something up, with a link for each thing it says, and why a hostile page can't make it send anything out (M14). The target: [tech §1.3, §1.4](../spec/technical/01-backbone.md), [§5.4](../spec/technical/05-connectors.md), [D180 and D181](../spec/decisions.md). Migration 0096.
 
 | Where | What |
 | --- | --- |

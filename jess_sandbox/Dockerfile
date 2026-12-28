@@ -21,6 +21,11 @@ RUN rm -f /etc/apt/sources.list.d/* \
     && apt-get -o Acquire::Retries=5 install -y --no-install-recommends bubblewrap ca-certificates git \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=uv /uv /uvx /usr/local/bin/
+# What the script library's checks run, and Pydantic, by the hashes of the library's own lock (jess/library/seed)
+COPY jess/library/seed/pyproject.toml jess/library/seed/uv.lock /tmp/library/
+RUN uv export --project /tmp/library --frozen --quiet --no-emit-project --output-file /tmp/library/requirements.txt \
+    && uv pip install --system --no-cache --no-build --require-hashes --compile-bytecode --requirement /tmp/library/requirements.txt \
+    && rm -rf /tmp/library
 # What the programs Jess sends here use (`sandbox` in pyproject.toml), as uv.lock pins it, by its hashes
 COPY pyproject.toml uv.lock /tmp/locked/
 RUN uv export --project /tmp/locked --frozen --only-group sandbox --output-file /tmp/locked/requirements.txt \

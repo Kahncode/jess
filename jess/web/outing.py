@@ -4,8 +4,8 @@ from collections.abc import Sequence
 
 from jess.commands.layer import CommandError
 from jess.commands.runs.leases import HeldRun
+from jess.commands.workspaces.way_out import way_out
 from jess.sandbox.client import Ended, Limits, Program, RunRefusedError, Sandbox, SandboxUnavailableError
-from jess.sandbox.way_out import way_out
 from jess.settings import get_settings
 from jess.web.in_sandbox import program
 from shared.egress_contract import Reach, StartEgress

@@ -2,7 +2,7 @@
 What a run's program may reach (tech §1.4): nothing, or the services named for it, each one you allowed.
 
 The open web is never asked for here: every run with these tools has some of Jess's, and `secrets` refuses it to those too.
-A run that isn't given `web_download` reaches nothing, whatever it names.
+A run that isn't given `web_download` reaches nothing, whatever it names. `jess.commands.workspaces.way_out` opens it.
 """
 
 from collections.abc import Sequence
