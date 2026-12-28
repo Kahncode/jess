@@ -109,9 +109,14 @@ OFFERS = {"calendar_free_times": frozenset[str]()}
 SERVICE_READS = {"services.read": frozenset[str](), "services_find": frozenset[str]()}
 SERVICE_ACTIONS = {"services.act": frozenset({"effects.request"})}
 
+# A question for a researcher, which reads the web in this run's place. Never for a sub-run: it can't start another
+LOOKS_UP = {"web_research": frozenset[str]()}
+# The researcher: it reads what anyone wrote, so it has nothing of yours, not even to read
+RESEARCHER: Tools = dict.fromkeys(("web_open", "web_search"), frozenset[str]())
+
 type Tools = Mapping[str, set[str] | frozenset[str]]
 SUB_RUN: Tools = READS | ITEMS | CODE | SERVICE_READS
-UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT | OFFERS | REACHES | SERVICE_ACTIONS
+UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT | OFFERS | REACHES | SERVICE_ACTIONS | LOOKS_UP
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
     "chat": UNWATCHED | PLAN | OF_PEOPLE | CHANGE_RITUALS | MAIL | GO_THROUGH,
@@ -125,8 +130,8 @@ AGENT_RUNS: dict[str, Tools | None] = {
     "run": SUB_RUN,
     "answer": None,
 }
-# A chat's turn, by what the chat is for
-CHATS_OF_THEIR_OWN: dict[str, Tools] = {"interview": INTERVIEW}
+# A run with a purpose of its own: a chat's turn, by what the chat is for, and a sub-run
+OF_THEIR_OWN: dict[str, Tools] = {"interview": INTERVIEW, "researcher": RESEARCHER}
 
 
 @dataclass(frozen=True)

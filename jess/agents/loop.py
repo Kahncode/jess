@@ -89,6 +89,7 @@ class AgentLoop[T]:
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
     # What words from outside go through, for a turn whose checks no spending limit stops
     gate: Gate | None = None
+    most_requests: int = field(default_factory=lambda: MOST_REQUESTS)
     # All that was exchanged, once it ended
     messages: list[ModelMessage] = field(default_factory=list, init=False)
     # Of these, what its passes added. Never found by the history's length: Pydantic AI joins requests in a row
@@ -136,7 +137,7 @@ class AgentLoop[T]:
             model_settings=_CACHED,
         )
         agent.output_validator(checked)
-        limits = UsageLimits(request_limit=MOST_REQUESTS)
+        limits = UsageLimits(request_limit=self.most_requests)
         async with agent.iter(
             prompt, message_history=history, deferred_tool_results=results, usage_limits=limits, usage=self._usage
         ) as run:

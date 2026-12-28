@@ -65,6 +65,7 @@ _FLUSH_SECONDS = 0.1
 _LOOK_SECONDS = 15
 _UNREAD = "I couldn't check some text from outside for orders to me, so I didn't read it. I'll try again next time."
 _UNSEARCHED = "I couldn't search what I know in the Brain, so something may be missing here."
+_UNSEARCHED_WEB = "I couldn't search the web: every search engine refused me just now."
 _NO_ANSWER = {"answer": None, "detail": "They closed the question, or wrote something else instead"}
 
 
@@ -128,7 +129,12 @@ class Turn(Watcher):
         while isinstance(ended, Waiting):
             results = ended.results(await self._wait(ended.decision_id))
             ended = await loop.run(None, loop.messages, results)
-        for missed, words in ((self.held.unchecked, _UNREAD), (self.held.unsearched, _UNSEARCHED)):
+        missing = (
+            (self.held.unchecked, _UNREAD),
+            (self.held.unsearched, _UNSEARCHED),
+            (self.held.unsearched_web, _UNSEARCHED_WEB),
+        )
+        for missed, words in missing:
             if missed:
                 # Said by code: the model may not
                 await self.said(words)

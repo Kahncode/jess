@@ -20,7 +20,7 @@ from jess.commands.layer import Actor, CommandError, execute
 from jess.commands.models.comparing import TYPICAL, Tokens, best_change, costs_less, in_place_of, is_better
 from jess.commands.models.key import NEEDS_KEY
 from jess.commands.models.prices import MILLION, read_prices
-from jess.commands.models.roles import OFFERED, Role, chosen_models, follows
+from jess.commands.models.roles import Role, chosen_models, follows
 from jess.commands.models.speech import SECONDS_AN_HOUR
 from jess.commands.models.suggesting import CloseSuggestions, declined, suggest_better, suggest_instead
 from jess.commands.runs.cards import home_zone
@@ -58,7 +58,7 @@ class _Known:
         for slot, model in sorted(self.chosen.items()):
             if slot in _OF_ANOTHER_KIND or (yours := self.listed.get(model)) is None:
                 continue
-            roles = [role for role in OFFERED if role.value == slot or self._follows(role, slot)]
+            roles = [role for role in Role if role.value == slot or self._follows(role, slot)]
             found.append(_Pick(slot, yours, self._used(model, roles), sees=slot == Role.VISION))
         return found
 

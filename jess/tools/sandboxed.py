@@ -19,9 +19,10 @@ from jess.commands.refused import AskedYouError
 from jess.commands.workspaces.kept import AllFullError, FullError, Opened, PutBack, is_tainted, open_workspace, put_back
 from jess.outside.sources import Whose, declare
 from jess.sandbox.client import Ended, Limits, Program, RunRefusedError, Sandbox, SandboxUnavailableError
+from jess.sandbox.way_out import way_out
 from jess.settings import get_settings
 from jess.tools.registry import Call, Result
-from jess.tools.ways_out import asked_for, way_out
+from jess.tools.ways_out import asked_for
 from shared.sandbox_frames import Reason
 
 # What a model reads of what was printed, each way, and what Show work keeps

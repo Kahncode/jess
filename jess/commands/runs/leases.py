@@ -26,6 +26,7 @@ from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.runs.events import add_event
+from jess.commands.runs.on_the_web import OnTheWeb
 from jess.commands.runs.policy import signature
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.secrets.client import SecretsClient
@@ -40,6 +41,8 @@ from shared.forward_contract import RunLease
 # How long a run may be silent before what it does is refused, and how often it says it is there
 LEASE = timedelta(minutes=2)
 RENEW_EVERY = timedelta(seconds=30)
+# What a sub-run may never do, whatever its grant and its tools say (tech §1.4): ask you, or cause an effect outside Jess
+NEVER_IN_A_SUB_RUN = frozenset({"decisions.raise", "decisions.raise_approval", "effects.request"})
 
 
 class RunKind(StrEnum):
@@ -116,6 +119,10 @@ class HeldRun:
     chat_id: UUID | None = None
     # Another run started it: it never asks you anything (tech §1.4)
     is_sub_run: bool = False
+    # You wait for it: a chat's turn, or a run it started. The sandbox takes it first
+    for_chat: bool = False
+    # Of a researcher (`jess.agents.researcher`): what it was given and read. No other run opens a page
+    web: OnTheWeb | None = None
     # Of a run that goes on from your answer
     state: dict[str, Any] | None = None
     # The id of the marks around someone else's words in what its models read (`jess.outside`)
@@ -129,9 +136,17 @@ class HeldRun:
     going_out: asyncio.Lock = field(default_factory=asyncio.Lock)
     # The brain could not be searched or read
     unsearched: bool = False
+    # Of what it read of the web: the hashes of texts that seem to give orders, which no card asks about, and the
+    # addresses whose words were kept from its models
+    giving_orders: set[str] = field(default_factory=set)
+    kept_out: set[str] = field(default_factory=set)
+    # No search engine took what it looked for on the web
+    unsearched_web: bool = False
 
     def work(self, commands: frozenset[str] = frozenset()) -> Work:
         """Its transactions, for these commands alone: none unless they are named."""
+        if self.is_sub_run:
+            commands -= NEVER_IN_A_SUB_RUN
         return replace(self._outside, fence=replace(self.fence, commands=commands))
 
     @property
@@ -163,7 +178,7 @@ async def _take(outside: Work, client: SecretsClient, run_id: UUID) -> HeldRun:
     fence = Fence(run.id, run.fence_token, run.change_set_id, frozenset())
     grants = frozenset(run.grants)
     more = {"routine": run.routine, "chat_id": run.chat_id, "state": run.state}
-    more["is_sub_run"] = run.parent_run_id is not None
+    more |= {"is_sub_run": run.parent_run_id is not None, "for_chat": run.chat_id is not None}
     return HeldRun(run.id, RunKind(run.kind), grants, run.item_id, fence, run.lease_expires_at, outside, client, **more)
 
 

@@ -51,6 +51,9 @@ class _Walk:
             return (part_of or FoundIn(place="tool")) if words_of(type(value)) or not self._declared else part_of
         if declared.whose is Whose.PART:
             return part_of
+        if declared.whose is Whose.WEB:
+            # Each page by itself: one that seems to give orders doesn't hold back the others
+            return FoundIn(place="web", name=getattr(value, "address", None))
         if declared.whose is Whose.OUTSIDE:
             return part_of or FoundIn(place="tool")
         if declared.whose is Whose.ITEM:

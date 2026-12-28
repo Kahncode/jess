@@ -176,10 +176,10 @@ class RuleBeside(_Beside):
 class FoundIn(BaseModel, frozen=True):
     """Where a text from outside is, and who wrote it, as far as Jess knows."""
 
-    place: Literal["event", "calendar", "capture", "item", "label", "contact", "page", "tool", "email", "source"]
+    place: Literal["event", "calendar", "capture", "item", "label", "contact", "page", "tool", "email", "source", "web"]
     # The event's, the capture's, the task's, the label's, the file's; None: it has none
     id: UUID | None = None
-    # The event's or the task's title, the label's name, the path of a page of the brain, or how it came: `shared`, `pasted`. Someone else's words too
+    # The event's or the task's title, the label's name, the path of a page of the brain, the address of one of the web, or how it came: `shared`, `pasted`. Someone else's words too
     name: str | None = None
     # The address of who wrote it
     who: str | None = None
