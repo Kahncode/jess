@@ -18,6 +18,7 @@ from jess.commands import (
     effects,
     free_times,
     going_through,
+    imports,
     injection,
     items,
     learning,
@@ -52,6 +53,7 @@ from jess.commands import (
     tidying,
     travel,
     updates,
+    workspaces,
     writing,
 )
 from jess.commands.layer import COMMANDS, Actor, Command, CommandError, Done, Executed, NotFoundError, execute
@@ -79,6 +81,7 @@ __all__ = [
     "execute",
     "free_times",
     "going_through",
+    "imports",
     "injection",
     "items",
     "learning",
@@ -114,5 +117,6 @@ __all__ = [
     "travel",
     "undo",
     "updates",
+    "workspaces",
     "writing",
 ]

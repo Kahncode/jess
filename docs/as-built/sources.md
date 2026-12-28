@@ -6,6 +6,7 @@ The files you add and the threads of emails you ask about: kept or linked, gone 
 
 - **The way in** is the [captures'](captures.md): `POST /api/captures/{id}/file?source=file&name=…`, with the file as the body. Any kind is taken, up to `sources.max_file_mb` (64 MB unless your settings say otherwise, 200 at most). The capture is `sorted` at once, with the source's `source_id`.
 - **Kept once:** the file is in the folder `sources.root` names (`/srv/jess/sources`), under the SHA-256 of its content. The same content again, whatever its name, is the source already there. If its file was lost, it comes back, and is read if it couldn't be.
+- **Kept by a run:** a file that [code made for a task](workspaces.md#the-tools) is added in the same way, by the tool `files_keep`, and linked to the task in `kept_files`. Activity says that Jess kept it.
 - **What it is** comes from its first bytes (`jess/parsing/kinds.py`), never from its name or the type the device says.
 - **States:** `waiting`, `failed` with a code, a reason and the next try, `to_check` for orders, `ready` to be found, and `unreadable`: a kind Jess can't read yet, which is kept and can be downloaded.
 - **Live:** the command layer doesn't record the table, as undoing a deletion couldn't bring the file back. A trigger of its own writes the event `sources`.
@@ -33,7 +34,7 @@ The job `sources.read` (`queueing.py`) copies the file to the backups, then star
 
 `jess/parsing/`: `parse(path)` starts `python` on `child.py`, which gets the file's bytes on its standard input and answers with text, or a typed failure, on its standard output. PyAV decodes recordings in the worker itself, as it does the captures'.
 
-- **It can reach nothing** (`confine.py`): its environment is empty, and before it looks at what the file holds, a seccomp filter leaves it only the system calls that parsing needs. It can open no file, no socket and no process. Where the filter can't be set, nothing is read (`cant_confine`): there is no way round.
+- **It can reach nothing** (`confine.py`): its environment is empty, and before it looks at what the file holds, a seccomp filter leaves it only the system calls that parsing needs. It can open no file, no socket and no process. It unpacks and searches [what you import](imports.md#reading-it) too, with limits of their own. Where the filter can't be set, nothing is read (`cant_confine`): there is no way round.
 - **Limits:** 60 seconds, 640 MB of memory, 64 MB of output, 200 MB unpacked with what is inside counted together (`budget.py`), 10,000 entries in an archive, 500 pages or slides, 50 pictures, 2 million characters, and two files at once. Over one, the process is stopped, the source says which, and the worker goes on.
 - **`python -m jess confined [PATH…]`** tries, from inside such a process, to connect, to list a folder, to start a program, to read its parent's environment and to open each path given. It prints what it tried as JSON, and exits 1 if anything got through. CI runs it in the production image, in the worker's container, on the database's password, a file of `sources/` and the network. The [self-check](stack.md#jess-doctor---security) runs it there too, on two of the worker's own secrets.
 

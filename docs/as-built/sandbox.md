@@ -1,6 +1,6 @@
 # Sandbox
 
-Where Jess runs programs, in a container that holds nothing of yours, each run cut off from the others and from the server (M11b). The target: [tech §1.6, §1.8](../spec/technical/01-backbone.md), [D26, D169 and D185](../spec/decisions.md); what was tried first: [sandbox-spikes.md](../research/sandbox-spikes.md). Nothing in the app runs a program yet: the self-check does. Not yet: a run's use of [the way out to a network](egress.md), workspaces and the agents' tools.
+Where Jess runs programs, in a container that holds nothing of yours, each run cut off from the others and from the server (M11b). The target: [tech §1.6, §1.8](../spec/technical/01-backbone.md), [D26, D169 and D185](../spec/decisions.md); what was tried first: [sandbox-spikes.md](../research/sandbox-spikes.md). What the agents' tools do with it: [code and files](workspaces.md).
 
 | Where | What |
 | --- | --- |
@@ -24,7 +24,8 @@ ended.reason, ended.exit_code, ended.out, ended.err, ended.files
 - **Jess opens the connection**, on the `jess-sandbox` network, with the token of `config/secrets/sandbox_token`, and the run lives as long as it. Cancelling `run` is Stop: the connection closes and the sandbox kills the run's first process, with which the kernel ends every other. A Jess that is silent for 20 seconds ends its run too.
 - **Files** go in and come back as a tar. Of what comes back, only regular files inside the folder are kept: no link, device or path that leaves it. A file the program made unreadable comes back too; one that can't be packed is left out, and the run's error output says so.
 - **Messages:** the run's open file number `JESS_CHANNEL` is a socket. Each line written there reaches `on_message`, and what it returns comes back as a line. A line over 1 MB, or more than 4 MB of answers the run doesn't read, ends it. What `on_message` raises ends it too, and comes out of `run` as it is. Later tasks give Jess's tools this way.
-- **Variables:** a run gets `PATH`, `HOME`, `TMPDIR`, `LANG`, Python's two and `JESS_CHANNEL`. Jess may set `LANG`, `LC_ALL` and `TZ`; any other name is refused (`jess_sandbox/asked.py`).
+- **Variables:** a run gets `PATH`, `HOME`, `TMPDIR`, `LANG`, Python's two, git's settings and `JESS_CHANNEL`. Jess may set `LANG`, `LC_ALL` and `TZ`, and `JESS_KEY…` to a key's placeholder and nothing else; any other name is refused (`jess_sandbox/asked.py`).
+- **A way out** (`way_out=`, the run's token of [egress](egress.md)): without it, a run has no network at all. With it, the program finds a proxy on its own loopback, and the certificate authority to trust, in its variables. The first process of the run opens that socket and hands it to the service, which answers there and passes each connection on to `egress`, adding the token (`jess_sandbox/way_out.py`). So the run still has no interface but its loopback, and never sees its token. The proxy is the only address the service connects to for it.
 - **Why it ended** (`Reason`): by itself, with its exit code and files, or by a limit, with what it had printed.
 - **When the container isn't there**, Jess tries for 20 seconds, longer than its nightly restart takes, then raises `SandboxUnavailableError`, as it does at once when the container refuses its token or stops halfway. A run asked for with a limit too high or a variable never given raises `RunRefusedError`.
 
@@ -52,7 +53,7 @@ So a run that sets out to can fill the container, and the kernel may then end an
 
 - See another run's files or processes.
 - Find a variable, folder, secret or open file of yours or of a container.
-- Reach an address, by name or by number. It has no network interface but its own loopback.
+- Reach an address, by name or by number. It has no network interface but its own loopback, where a run given [a way out](#running-a-program) finds the proxy.
 - Write outside `/work`, `/tmp` and `/dev/shm`.
 - Gain a capability, or make a user namespace, a mount namespace or a mount.
 - Take over another process, or find one of its own that isn't held to its limits.
@@ -73,4 +74,4 @@ The service looks at what the kernel says it has (`jess_sandbox/checks.py`), and
 
 ## Tests
 
-`tests/test_sandbox.py` runs the client and the service with a stand-in for bubblewrap: files, messages, limits, Stop, the lease, places, and what is refused. `tests/test_sandbox_runs.py` does so for what surrounds the program: the limits of the process that starts it, files made unreadable, what `on_message` raises, and a run stopped while it starts. `tests/test_sandbox_restart.py` covers when the nightly restart is due, and that it waits for the runs going on. What only the namespaces hold is tried by CI's `stack` job on the real container: the profile in force, the probe, Stop with a process that detached itself ([stopped.py](../../tests/sandbox/stopped.py)), and each setting weakened in turn ([weakened.py](../../tests/sandbox/weakened.py)).
+`tests/test_sandbox.py` runs the client and the service with a stand-in for bubblewrap: files, messages, limits, Stop, the lease, places, and what is refused. `tests/test_sandbox_runs.py` does so for what surrounds the program: the limits of the process that starts it, files made unreadable, what `on_message` raises, and a run stopped while it starts. `tests/test_sandbox_way_out.py` covers the way out: the token added, never shown to the run, and nothing without one. `tests/test_code_egress.py` tries it with [the real proxy](egress.md#tests). `tests/test_sandbox_restart.py` covers when the nightly restart is due, and that it waits for the runs going on. What only the namespaces hold is tried by CI's `stack` job on the real container: the profile in force, the probe, Stop with a process that detached itself ([stopped.py](../../tests/sandbox/stopped.py)), and each setting weakened in turn ([weakened.py](../../tests/sandbox/weakened.py)).

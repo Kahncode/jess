@@ -18,6 +18,7 @@ from pydantic import ValidationError
 from sqlalchemy import func, insert, update
 
 from jess.commands.layer import CommandError
+from jess.commands.refused import AskedYouError
 from jess.commands.runs.events import add_event
 from jess.commands.runs.leases import HeldRun
 from jess.db.fencing import RunStoppedError
@@ -52,6 +53,7 @@ class _Ended:
     content: dict[str, Any]
     loaded: Loaded | None = None
     decision_id: UUID | None = None
+    output: str | None = None
 
 
 async def call_tool(
@@ -108,12 +110,14 @@ async def _done(tool: Tool, result: Result, arguments: dict[str, Any], gate: Gat
     own = {form for each in _texts(arguments) for form in (each, each.strip())}
     shown = await gate.answer(result.content, loaded.items, loaded.whole, declared=declared, own=own)
     loaded.untrusted |= shown.untrusted
-    return _Ended("done", result.said[:_SAID_LENGTH], shown.content, loaded, result.decision_id)
+    return _Ended("done", result.said[:_SAID_LENGTH], shown.content, loaded, result.decision_id, result.output)
 
 
 async def _refused(error: CommandError, gate: Gate) -> _Ended:
     """One that quotes an item holds its words: marked, or held back, with that item's."""
     refused = _stopped("refused", error.code, str(error), **error.details())
+    if isinstance(error, AskedYouError):
+        return replace(refused, decision_id=error.decision_id)
     if (loaded := loaded_in_refusal(error)) is None:
         return refused
     said = {name: each for name, each in refused.content.items() if name != "error"}
@@ -150,6 +154,7 @@ async def _record_end(held: HeldRun, call_id: UUID, name: str, ended: _Ended) ->
 async def _write_end(held: HeldRun, call_id: UUID, name: str, ended: _Ended) -> None:
     column = "result" if ended.status == "done" else "refusal"
     values = {"status": ended.status, column: ended.said, "decision_id": ended.decision_id}
+    values["output"] = None if ended.output is None else plain(ended.output)
     async with held.record.transaction() as session:
         await session.execute(
             update(ToolCall).where(ToolCall.id == call_id).values(**values, finished_at=func.clock_timestamp())

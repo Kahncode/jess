@@ -256,7 +256,9 @@ def test_of_the_files_a_program_left_only_its_own_come_back() -> None:
         _entry("hard", tarfile.LNKTYPE, "/etc/passwd"),
         _entry("null", tarfile.CHRTYPE),
     )
-    assert unpack(packed, 100) == {"kept.txt": b"xx"}
+    files, refused = unpack(packed, 100)
+    assert files == {"kept.txt": b"xx"}
+    assert {"../outside", "/etc/passwd", "secret", "hard"} <= set(refused)
     with pytest.raises(BadFilesError):
         unpack(packed, 3)
     with pytest.raises(BadFilesError):

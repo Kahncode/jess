@@ -6,8 +6,9 @@ words, to a fact or the core facts (D136).
 
 - `asking`: raises the card, once for each matter. `settings`, `rules`, `rituals`, `people` and `brain`: the exact change each yes
   makes, with what was there when Jess asked: a card about something that changed since is refused, and nothing changes.
+- `workspaces`: a service code may reach, and more disk for the files it works on.
 """
 
-from jess.commands.proposals import asking, brain, people, rituals, rules, settings
+from jess.commands.proposals import asking, brain, people, rituals, rules, settings, workspaces
 
-__all__ = ["asking", "brain", "people", "rituals", "rules", "settings"]
+__all__ = ["asking", "brain", "people", "rituals", "rules", "settings", "workspaces"]

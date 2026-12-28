@@ -1,6 +1,6 @@
 # Services by their address
 
-Any MCP server on the web, connected by its address, with no code for any one of them (M14). The target: [tech §5.2](../spec/technical/05-connectors.md), [features §18b](../spec/features/07-security-and-connectors.md), [D179 and D182](../spec/decisions.md). In the API only. Migration 0091. Not yet: finding how a service connects, a pasted configuration, the screens, and servers that run locally.
+Any MCP server on the web, connected by its address, with no code for any one of them (M14). The target: [tech §5.2](../spec/technical/05-connectors.md), [features §18b](../spec/features/07-security-and-connectors.md), [D179 and D182](../spec/decisions.md). In the API only. Migration 0093. Not yet: finding how a service connects, a pasted configuration, the screens, and servers that run locally.
 
 | Where | What |
 | --- | --- |

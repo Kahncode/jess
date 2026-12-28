@@ -12,6 +12,8 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
 - `rituals`: your rituals, asked to change by a card, and what comes out of their parts.
 - `free_times`: three free times for a meeting, to offer someone.
 - `questions`: asks you something, and waits for the answer.
+- `code`: Python, a shell, git and a download, run in the sandbox (`sandboxed`), and what they may reach (`ways_out`).
+  `files`: the files of the task they work on.
 - `services`: the tools of the servers you connected.
 - `sources`: the files you added, searched and read.
 - `writing`: the two tools of the interview about how you write.
@@ -21,9 +23,11 @@ from jess.tools import (
     asking,
     brain,
     calendar,
+    code,
     effects,
     event_guests,
     executor,
+    files,
     free_times,
     grants,
     items,
@@ -35,8 +39,10 @@ from jess.tools import (
     questions,
     registry,
     rituals,
+    sandboxed,
     services,
     sources,
+    ways_out,
     writing,
 )
 
@@ -44,9 +50,11 @@ __all__ = [
     "asking",
     "brain",
     "calendar",
+    "code",
     "effects",
     "event_guests",
     "executor",
+    "files",
     "free_times",
     "grants",
     "items",
@@ -58,7 +66,9 @@ __all__ = [
     "questions",
     "registry",
     "rituals",
+    "sandboxed",
     "services",
     "sources",
+    "ways_out",
     "writing",
 ]

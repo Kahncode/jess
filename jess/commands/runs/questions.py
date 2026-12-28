@@ -29,12 +29,13 @@ from jess.commands.decisions.templates import (
     Template,
 )
 from jess.commands.decisions.views import Answered, DecisionState, DecisionView, database_now, get_decision
-from jess.commands.keys import KeyInAnswerError, find_keys
+from jess.commands.keys import KeyInAnswerError
 from jess.commands.layer import Actor, Command, CommandError, Done, Executed, execute
 from jess.commands.runs.parking import UNDO_FOR, resume_run
 from jess.commands.secrets.client import SecretsClient
 from jess.db.models import Decision
 from jess.jobs import defer_at
+from jess.parsing.keys import find_keys
 
 
 class Asked(BaseModel):

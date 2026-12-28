@@ -111,6 +111,8 @@ class Result:
     content: BaseModel
     # The card it raised for you
     decision_id: UUID | None = None
+    # What the program it ran printed, for Show work: the model reads `content` alone
+    output: str | None = None
 
 
 @dataclass(frozen=True)

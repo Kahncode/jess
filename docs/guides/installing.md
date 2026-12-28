@@ -166,7 +166,7 @@ With firewalld, or another firewall, the review reports SSH and leaves it to you
 | Path | Owner:group | Mode | |
 | --- | --- | --- | --- |
 | `/srv/jess/` | `jess:jess` | `750` | |
-| `data/`, `backups/`, `captures/`, `sources/`, `workspaces/` | `jess:jess` | `2770` | setgid: new files get the group (tech §1.14) |
+| `data/`, `backups/`, `captures/`, `sources/`, `imports/`, `workspaces/` | `jess:jess` | `2770` | setgid: new files get the group (tech §1.14) |
 | `backups/db/` | `999:jess` | `2750` | the database's backups, written by PostgreSQL's image user and read by the group (tech §2.8) |
 | `backups/vault/` | `jess:jess` | `700` | the vault's nightly snapshots, still encrypted, and those of the heartbeat's addresses |
 | `backups/data/` | `jess:jess` | `2770` | the nightly bundles of `data/` |
@@ -182,7 +182,7 @@ With firewalld, or another firewall, the review reports SSH and leaves it to you
 | `config/secrets/brain_token` | `jess:jess` | `400` | what Jess and the brain's search call each other with: read by the API, the worker and `brain` |
 | `config/secrets/sandbox_token` | `root:root` | `444` | Jess's credential to the sandbox: read by the API, the worker and `sandbox`, which has a user of its own; the folder closes it to everyone else |
 | `config/secrets/egress_token` | `jess:jess` | `400` | the credential of the sandbox's proxy to `secrets`: read by these two |
-| `config/egress-keys/`, `config/run-tokens/`, `config/sandbox-ca/` | `jess:jess` | `700` | [the keys of the sandbox's way out](../as-built/egress.md#keys-of-the-proxy), made at the first start |
+| `config/egress-keys/`, `config/run-tokens/`; `config/sandbox-ca/`, a certificate | `jess:jess` | `700`; `755` | [the keys of the sandbox's way out](../as-built/egress.md#keys-of-the-proxy), made at the first start |
 | `index/` | `jess:jess` | `700` | the brain's search index, written by `brain` alone. In no backup: it is made again from `data/` when it is missing (tech §6.2) |
 | `vault/` | `jess:jess` | `700` | the vault's encrypted store and the heartbeat's addresses, mounted into `secrets`, read-only into its one-shot `secrets-key`, into `secrets-rotate` while `jess rotate-key` or `jess new-vault` runs, and into `secrets-fetch` while `jess go-back`, `jess restore` or its monthly test brings backups back from the bucket (tech §6.1) |
 | `config/vault-key/` | `jess:jess` | `700` | the vault's master key, `master.key` (`400`), which the one-shot `secrets-key` writes on the first start, `jess rotate-key` and `jess new-vault` replace, and `secrets` reads at every start, mounted read-only |
@@ -203,7 +203,7 @@ Backups also go to a bucket you own once you set it up in Settings, Backups, eve
 
 ## Running it again
 
-Run the same command again at any time: it reviews the server, offers the fixes still missing, and changes only what differs from what it would install. It never replaces a secret (it may fix the secret's owner and mode) and never touches what is inside `db/`, `data/`, `vault/`, `config/vault-key/`, `config/egress-keys/`, `config/run-tokens/`, `config/sandbox-ca/`, `captures/`, `sources/`, `workspaces/` or the four folders of `backups/`. When there was nothing to change, it says so. It prints a new setup code, which replaces the last one; your passkeys keep working as long as the server's name on the tailnet stays the same.
+Run the same command again at any time: it reviews the server, offers the fixes still missing, and changes only what differs from what it would install. It never replaces a secret (it may fix the secret's owner and mode) and never touches what is inside `db/`, `data/`, `vault/`, `config/vault-key/`, `config/egress-keys/`, `config/run-tokens/`, `config/sandbox-ca/`, `captures/`, `sources/`, `imports/`, `workspaces/` or the four folders of `backups/`. When there was nothing to change, it says so. It prints a new setup code, which replaces the last one; your passkeys keep working as long as the server's name on the tailnet stays the same.
 
 ## Updates
 

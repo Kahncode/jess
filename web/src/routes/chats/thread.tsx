@@ -19,7 +19,7 @@ import { type Chat, type Message, sortOut } from "./data";
 import { CaughtCard } from "./key-cards";
 import { SentPictures } from "./attached";
 import type { Reply } from "./use-reply";
-import { answerWords, doing, endedWords, workSteps } from "./words";
+import { answerWords, doing, endedWords, ranIn, workSteps } from "./words";
 
 const REMOVED = "[key removed]";
 
@@ -56,7 +56,9 @@ function Replied({ message, last }: { message: Message; last: boolean }) {
             {ended}
           </p>
         )}
-        {work && work.tools.length > 0 && <ShowWork steps={workSteps(format, work)} />}
+        {work && work.tools.length > 0 && (
+          <ShowWork steps={workSteps(format, work)} ran={ranIn(work)} />
+        )}
         {text && <Listen id={message.id} text={text} what="this reply" />}
         {changeSet && (
           <button type="button" className="quiet small" onClick={() => void undo(changeSet)}>

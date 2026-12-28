@@ -100,6 +100,17 @@ def test_the_database_s_backups_are_made_with_no_network_and_never_written_by_je
     assert files["read_only"]
 
 
+def test_only_jess_reaches_what_you_bring_to_import(services: dict[str, dict[str, Any]]) -> None:
+    """By its own mount, or by one of the whole folder, which no container has."""
+    holders = {
+        name
+        for name, service in services.items()
+        for mount in _mounts(service)
+        if mount["source"].rstrip("/").endswith(("/imports", "}"))
+    }
+    assert holders == {"api", "worker"}
+
+
 def test_only_jess_reaches_the_files_you_add(services: dict[str, dict[str, Any]]) -> None:
     holders = {
         (name, mount["source"].rsplit("}/", 1)[1])
@@ -165,7 +176,9 @@ def test_the_sandbox_mounts_nothing_of_yours_and_shares_its_networks_with_jess_a
     services: dict[str, dict[str, Any]],
 ) -> None:
     sandbox = services["sandbox"]
-    assert not {"volumes", "ports", "cap_add", "env_file"} & set(sandbox)
+    assert not {"ports", "cap_add", "env_file"} & set(sandbox)
+    # The proxy's certificate authority, which is public
+    assert [(each["target"], each["read_only"]) for each in sandbox["volumes"]] == [("/etc/jess/ca", True)]
     assert (sandbox["secrets"], set(sandbox["environment"])) == (["sandbox_token"], {"JESS_SANDBOX_RUNS"})
     assert set(sandbox["networks"]) == {"sandbox", "jess-sandbox"}
     # What the container refuses to start above
@@ -211,6 +224,7 @@ def test_the_sandbox_s_way_out_shares_its_keys_with_nobody(services: dict[str, d
         ("egress-keys", "run-tokens", False),
         ("egress-keys", "sandbox-ca", False),
         ("egress", "egress-keys", True),
+        ("sandbox", "sandbox-ca", True),
         ("secrets", "run-tokens", True),
     }
     assert services["egress-keys"]["network_mode"] == "none"

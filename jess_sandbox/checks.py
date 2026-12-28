@@ -23,8 +23,8 @@ TOKEN = Path("/run/secrets/sandbox_token")
 # a filter the kernel answers something else than EPERM
 _KEYCTL = {"x86_64": 250, "aarch64": 219}
 _NO_OPERATION = 9999
-# What Docker mounts in any container
-_DOCKER_S = {"/etc/hosts", "/etc/hostname", "/etc/resolv.conf", str(TOKEN)}
+# What Docker mounts in any container, and the certificate authority of the proxy, which is no secret
+_DOCKER_S = {"/etc/hosts", "/etc/hostname", "/etc/resolv.conf", str(TOKEN), f"/etc/{confine.CA}"}
 # File systems of the kernel's own, and memory. The root is looked at by itself
 _KERNEL_S = {"proc", "sysfs", "tmpfs", "devpts", "mqueue", "cgroup", "cgroup2"}
 # As deploy/compose.yaml. Without it, systemd's own limit for the container is one too, far higher

@@ -129,7 +129,7 @@ def safe_host() -> FakeHost:
     folder = PathInfo(uid=UID, gid=GID, mode=0o42770, is_dir=True)
     return FakeHost(
         paths={
-            **{ROOT / name: folder for name in ("data", "backups", "captures", "sources", "workspaces")},
+            **{ROOT / name: folder for name in ("data", "backups", "captures", "sources", "imports", "workspaces")},
             VAULT: PathInfo(UID, GID, 0o40700, is_dir=True),
             KEY_FILE: PathInfo(UID, GID, 0o100400, is_dir=False),
         },
@@ -149,6 +149,7 @@ def safe_host() -> FakeHost:
                     ROOT / "data",
                     ROOT / "captures",
                     ROOT / "sources",
+                    ROOT / "imports",
                     ROOT / "backups" / "db",
                     ROOT / "config" / "secrets" / "db_app_password",
                 ),
@@ -173,7 +174,7 @@ def safe_host() -> FakeHost:
             ),
             Container(
                 "jess-sandbox-1",
-                mounts=(ROOT / "config" / "secrets" / "sandbox_token",),
+                mounts=(ROOT / "config" / "secrets" / "sandbox_token", ROOT / "config" / "sandbox-ca"),
                 networks=("jess_jess-sandbox", "jess_sandbox"),
             ),
             Container(
