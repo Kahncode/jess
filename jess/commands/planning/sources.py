@@ -24,11 +24,12 @@ async def read_blocks(
         .order_by(row.starts_at, row.id)
         .execution_options(populate_existing=True)
     )
+    return [as_found(each) for each in (await session.execute(query)).scalars()]
+
+
+def as_found(row: PlannedBlock) -> BlockNow:
     names = ("id", "item_id", "kind", "starts_at", "ends_at", "on_date", "pinned")
-    return [
-        BlockNow(**{name: getattr(each, name) for name in names}, event_id=each.google_event_id)
-        for each in (await session.execute(query)).scalars()
-    ]
+    return BlockNow(**{name: getattr(row, name) for name in names}, event_id=row.google_event_id)
 
 
 async def read_titles(session: AsyncSession, ids: Collection[UUID]) -> dict[UUID, str]:

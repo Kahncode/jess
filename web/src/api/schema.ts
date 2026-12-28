@@ -3220,6 +3220,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plan/slipped/{day}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Slipped
+         * @description What was planned that day and wasn't done in its time, with when it is now, and what undoes that.
+         */
+        get: operations["get_slipped_api_plan_slipped__day__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/push": {
         parameters: {
             query?: never;
@@ -4513,6 +4533,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/writing/interview/so-far": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get So Far
+         * @description What the last one gathered, by part: your emails' habits, and what you answered. Nothing is saved before the end.
+         */
+        get: operations["get_so_far_api_writing_interview_so_far_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/writing/parts": {
         parameters: {
             query?: never;
@@ -4723,6 +4763,8 @@ export interface components {
          */
         Answered: {
             card: components["schemas"]["DecisionView"];
+            /** Chat Id */
+            chat_id?: string | null;
             /**
              * Held S
              * @default 0
@@ -4921,7 +4963,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -5988,8 +6030,12 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Link */
+            link: string | null;
             /** Thread Id */
             thread_id: string | null;
+            /** Title */
+            title: string | null;
         };
         /** ContactsFound */
         ContactsFound: {
@@ -6384,6 +6430,7 @@ export interface components {
              * @enum {string}
              */
             kind: "effect";
+            meeting?: components["schemas"]["MeetingChecked"] | null;
             message?: components["schemas"]["MessageShown"] | null;
             recipient?: components["schemas"]["RecipientBeside"] | null;
         };
@@ -7263,8 +7310,20 @@ export interface components {
             /** Run Id */
             run_id: string | null;
         };
+        /** InterviewSoFar */
+        InterviewSoFar: {
+            /** Asked */
+            asked: number;
+            /** Parts */
+            parts: components["schemas"]["PartSoFar"][];
+        };
         /** InterviewView */
         InterviewView: {
+            /**
+             * Begun At
+             * Format: date-time
+             */
+            begun_at: string;
             /** Chat Id */
             chat_id: string | null;
             /** Emails */
@@ -8109,6 +8168,21 @@ export interface components {
          * @enum {string}
          */
         MarkState: "met" | "skipped" | "confirmed";
+        /**
+         * MeetingChecked
+         * @description What code looked at for a meeting agreed by email, whose event an approval creates.
+         */
+        MeetingChecked: {
+            /** Free */
+            free: boolean | null;
+            /**
+             * Length From
+             * @enum {string}
+             */
+            length_from: "said" | "usual" | "default";
+            /** Minutes */
+            minutes: number;
+        };
         /** MeetingNotes */
         MeetingNotes: {
             /** About */
@@ -8932,6 +9006,18 @@ export interface components {
             /** Untrusted */
             untrusted: boolean;
         };
+        /**
+         * PartSoFar
+         * @description A part, with what the interview has for it. Neither: it wasn't asked about yet.
+         */
+        PartSoFar: {
+            /** Name */
+            name: string;
+            /** Said */
+            said: components["schemas"]["SaidOfPart"][];
+            /** Seen */
+            seen: string;
+        };
         PartSpec: components["schemas"]["BuiltInPart"] | components["schemas"]["OwnPart"];
         /** @enum {string} */
         PartState: "shown" | "nothing" | "failed" | "working" | "waiting" | "stopped" | "chat";
@@ -9011,6 +9097,16 @@ export interface components {
             start: number;
             /** Text */
             text: string;
+        };
+        /** PassedBeside */
+        PassedBeside: {
+            /** Event There */
+            event_there: boolean;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
         };
         /**
          * PasskeyView
@@ -9455,6 +9551,24 @@ export interface components {
             key: string;
             /** On */
             on: boolean;
+        };
+        /**
+         * PutOffBeside
+         * @description The times a task had, each passed without it being done, since it was last worked on.
+         */
+        PutOffBeside: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "put_off";
+            /** Times */
+            times: components["schemas"]["PassedBeside"][];
         };
         /**
          * Question
@@ -10123,6 +10237,13 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** SaidOfPart */
+        SaidOfPart: {
+            /** Answer */
+            answer: string;
+            /** Question */
+            question: string;
+        };
         /** SamePerson */
         SamePerson: {
             /**
@@ -10484,6 +10605,39 @@ export interface components {
              * @default false
              */
             other_device: boolean;
+        };
+        /** SlippedDay */
+        SlippedDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            refusal: components["schemas"]["Refusal"] | null;
+            /** Tasks */
+            tasks: components["schemas"]["SlippedTask"][];
+        };
+        /** SlippedTask */
+        SlippedTask: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Decision Id */
+            decision_id: string | null;
+            /** Done */
+            done: boolean;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            now: components["schemas"]["When"] | null;
+            /** Put Off */
+            put_off: number;
+            /** Taken By */
+            taken_by: string[];
+            /** Title */
+            title: string;
+            was: components["schemas"]["When"];
         };
         /** @enum {string} */
         Slot: "main" | "cheap" | "cheapest_speech";
@@ -19737,6 +19891,37 @@ export interface operations {
             };
         };
     };
+    get_slipped_api_plan_slipped__day__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlippedDay"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_push_api_push_get: {
         parameters: {
             query?: never;
@@ -22855,6 +23040,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InterviewChat"];
+                };
+            };
+        };
+    };
+    get_so_far_api_writing_interview_so_far_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewSoFar"] | null;
                 };
             };
         };

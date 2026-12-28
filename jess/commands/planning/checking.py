@@ -5,8 +5,8 @@ It only asks: every move it finds is a card's. The routine queues the job, which
 one that can't read a calendar tries again later the same day (`keeping`).
 """
 
-from collections.abc import Iterator
-from dataclasses import dataclass
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, time, timedelta
 from uuid import UUID
 
@@ -18,6 +18,8 @@ from jess.commands.planning.beside import Conflict
 from jess.commands.planning.gathering import Gathered
 from jess.commands.planning.late import for_late
 from jess.commands.planning.offers import NoPlace, Offer, due_soon, for_conflicts, for_task
+from jess.commands.planning.result import When
+from jess.commands.planning.slipping import for_slipped
 from jess.commands.runs.registry import Outcome, Routine, RunResult, register_routine
 from jess.jobs import defer
 
@@ -33,6 +35,8 @@ class Asked:
     tasks: frozenset[UUID] | None
     # Those that have a card already
     also: frozenset[UUID] = frozenset()
+    # Of those, the ones that slipped, and when they were
+    slipped: Mapping[UUID, When | None] = field(default_factory=dict)
 
 
 def look_over(gathered: Gathered, asked: Asked) -> list[Offer | NoPlace]:
@@ -48,7 +52,11 @@ def _found(gathered: Gathered, asked: Asked) -> Iterator[Offer | NoPlace]:
         due = {each.id for each in gathered.week.tasks if due_soon(gathered, each.id)}
         tasks = (due | asked.also) & {each.id for each in gathered.week.tasks}
     for item_id in sorted(tasks):
-        if (found := for_late(gathered, item_id) or for_task(gathered, item_id)) is not None:
+        if item_id in asked.slipped:
+            found = for_slipped(gathered, item_id, asked.slipped[item_id])
+        else:
+            found = for_late(gathered, item_id) or for_task(gathered, item_id)
+        if found is not None:
             yield found
 
 

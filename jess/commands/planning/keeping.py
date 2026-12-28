@@ -1,13 +1,15 @@
 """
 The plan kept up between two replans (features §7), by one job, `plan.keep_up`.
 
-Two things alone happen without a yes:
+Three things alone happen without a yes:
 
 - A block that an appointment came on moves to the next free time within your hours. All of those together are one
   change set: one line, one undo.
 - A new task for these weeks takes free time within your rules, all of them (D111).
+- A task whose time passed, and that isn't done, takes the next free time in the same way (D153, `slipping`): at the end
+  of the day's plan, or before the next morning (`end_of_day`). All of a day's are one change set.
 
-Neither moves anything else, and neither touches a block you pinned. All the rest is asked with a card (`cards`), by the
+None moves anything else, and none touches a block you pinned. All the rest is asked with a card (`cards`), by the
 same job right after, or once a day (`checking`): a task that fits only if something moves, one that would miss its due
 date, a pinned block that something is on.
 
@@ -26,16 +28,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.calendars.jess_calendar import jess_calendar
 from jess.commands.calendars.writes import CalendarWriteFailedError, Reason
 from jess.commands.calendars.writing import hold_syncs
-from jess.commands.layer import Actor
+from jess.commands.layer import Actor, record_failure
 from jess.commands.planning import arriving
 from jess.commands.planning.beside import Conflict, conflicts_of
 from jess.commands.planning.cards import CONFLICTS, close_matters, matter_of, open_matters, raise_about
 from jess.commands.planning.checking import Asked, look_over
 from jess.commands.planning.fresh import get_around, refresh
 from jess.commands.planning.gathering import Gathered, gather
+from jess.commands.planning.in_the_way import ask_what_is_in_the_way
 from jess.commands.planning.offer_words import moved_words, planned_words
 from jess.commands.planning.offers import Offer, OfferedMove, for_conflicts, for_task, still_good
-from jess.commands.planning.result import RefusedError
+from jess.commands.planning.passed import Passed, find_slipped, keep_passed
+from jess.commands.planning.refusing import why_words
+from jess.commands.planning.result import Refusal, RefusedError, When
+from jess.commands.planning.slipped_words import slipped_line
+from jess.commands.planning.slipping import for_slipped, new_times
 from jess.commands.planning.taking import changes_from, write_changes
 from jess.commands.planning.writing import PlanOutdatedError
 from jess.commands.secrets.client import SecretsClient
@@ -55,22 +62,32 @@ def _utc_now() -> datetime:
 
 
 @long_job(name=arriving.JOB)
-async def keep_up(work: Work, *, daily: bool = False, tries: int = 0) -> None:
+async def keep_up(work: Work, *, daily: bool = False, slipped: bool = False, tries: int = 0) -> None:
     client = SecretsClient(get_settings().secrets)
     try:
-        done = await keep_plan(work, client, daily=daily)
+        done = await keep_plan(work, client, daily=daily, slipped=slipped, again=tries > 0)
     finally:
         await client.close()
-    if not done and daily and tries < _MOST_TRIES:
+    if not done and (daily or slipped) and tries < _MOST_TRIES:
         async with work.transaction() as session:
             again = datetime.now(UTC) + _TRY_AGAIN * 2**tries
-            await defer_at(session, again, keep_up, daily=True, tries=tries + 1)
+            await defer_at(session, again, keep_up, daily=daily, slipped=slipped, tries=tries + 1)
 
 
-async def keep_plan(
-    work: Work, client: SecretsClient, clock: Callable[[], datetime] = _utc_now, *, daily: bool = False
+async def keep_plan(  # noqa: PLR0913 - what to look at
+    work: Work,
+    client: SecretsClient,
+    clock: Callable[[], datetime] = _utc_now,
+    *,
+    daily: bool = False,
+    slipped: bool = False,
+    again: bool = False,
 ) -> bool:
-    """Whether it looked at everything: not while a calendar can't be read. `daily`: over the whole plan too."""
+    """
+    Whether it looked at everything: not while a calendar can't be read.
+
+    `daily`: over the whole plan too. `slipped`: the day's plan is over. `again`: it said already why it couldn't.
+    """
     async with work.transaction() as session:
         if not await arriving.is_planning(session):
             return True
@@ -78,13 +95,26 @@ async def keep_plan(
     for _ in range(ATTEMPTS):
         try:
             await refresh(work, client, clock())
-            if await keeping.arrived():
+            if await keeping.arrived() and (not slipped or await keeping.slipped()):
                 if daily:
                     await keeping.look_over()
                 return True
-        except RefusedError, NoTimeZoneError:
+        except RefusedError as error:
+            if slipped and not again:
+                await _say_why(work, error.refusal, clock())
+            return False
+        except NoTimeZoneError:
             return False
     return False
+
+
+async def _say_why(work: Work, refusal: Refusal, now: datetime) -> None:
+    """In Activity, when something waits for a new time."""
+    async with work.transaction() as session:
+        if left := len(await find_slipped(session, now)):
+            what = "what wasn't done in its time" if left > 1 else "a task that wasn't done in its time"
+            summary = f"Couldn't find a new time for {what}, so nothing moved"
+            await record_failure(session, actor=Actor.JESS, summary=summary, failure=why_words(refusal))
 
 
 @dataclass
@@ -126,7 +156,7 @@ class _Keeping:
         moved = {each.block_id for each in moves}
         left = {each.key for each in conflicts if each.block.id not in moved}
 
-        async def then(session: AsyncSession) -> None:
+        async def then(session: AsyncSession, _: UUID | None) -> None:
             await arriving.note_seen(session, conflicts)
 
         said = moved_words(moves, gathered.horizon.zone, gathered.week.now)
@@ -140,7 +170,7 @@ class _Keeping:
         found = await asyncio.to_thread(for_task, await self._around(gathered), item_id)
         moves = found.moves if isinstance(found, Offer) and found.within_rules else ()
 
-        async def then(session: AsyncSession) -> None:
+        async def then(session: AsyncSession, _: UUID | None) -> None:
             await arriving.looked_at(session, [item_id])
             if found is not None and not moves:
                 await raise_about(session, found, gathered.week.now)
@@ -148,12 +178,52 @@ class _Keeping:
         said = planned_words(moves, gathered.horizon.zone, gathered.week.now)
         return await self._write(gathered, moves, said, then)
 
+    async def slipped(self) -> bool:
+        """New times for what wasn't done in its own, together; then a card for each that needs your yes."""
+        async with self.work.transaction() as session:
+            await ask_what_is_in_the_way(session, self.clock())
+        gathered, slipped = await self._slipped()
+        order = sorted(slipped, key=lambda each: arriving.order_of(gathered.wanted[each]))
+        moves = await asyncio.to_thread(new_times, await self._around(gathered), order) if order else ()
+        placed = {each.item_id for each in moves}
+
+        async def then(session: AsyncSession, change_set_id: UUID | None) -> None:
+            await keep_passed(session, [slipped[each] for each in placed], change_set_id)
+
+        said = slipped_line(moves, gathered.horizon.zone, gathered.week.now) if moves else ""
+        if moves and not await self._write(gathered, moves, said, then):
+            return False
+        return len(placed) == len(slipped) or await self._ask_about_slipped()
+
+    async def _slipped(self) -> tuple[Gathered, dict[UUID, Passed]]:
+        gathered, *_ = await self._gather()
+        async with self.work.transaction() as session:
+            found = await find_slipped(session, gathered.week.now)
+        return gathered, {each.item_id: each for each in found if each.item_id in gathered.wanted}
+
+    async def _ask_about_slipped(self) -> bool:
+        gathered, slipped = await self._slipped()
+        around = await self._around(gathered)
+        offers = {}
+        for item_id, each in slipped.items():
+            was = When(starts_at=each.starts_at, ends_at=each.ends_at)
+            offers[item_id] = await asyncio.to_thread(for_slipped, around, item_id, was)
+
+        async def then(session: AsyncSession, _: UUID | None) -> None:
+            for item_id, offer in offers.items():
+                # One that waits for something with no time itself is looked at again the next day
+                if offer is not None:
+                    await keep_passed(session, [slipped[item_id]])
+                    await raise_about(session, offer, gathered.week.now, again=True)
+
+        return await self._write(gathered, (), "", then)
+
     async def _write(
         self,
         gathered: Gathered,
         moves: Sequence[OfferedMove],
         said: str,
-        then: Callable[[AsyncSession], Awaitable[None]],
+        then: Callable[[AsyncSession, UUID | None], Awaitable[None]],
     ) -> bool:
         """The moves, and what goes with them, if the plan is still as it was gathered."""
         try:
@@ -163,10 +233,12 @@ class _Keeping:
                 await hold_syncs(session, {calendar.account_id})
                 if await gather(session, gathered.week.now, self._held) != gathered:
                     return False
+                change_set_id = None
                 if moves:
                     changes, now = changes_from(gathered, moves), self.clock()
-                    await write_changes(session, self.client, changes, said=said, actor=Actor.JESS, now=now)
-                await then(session)
+                    done = await write_changes(session, self.client, changes, said=said, actor=Actor.JESS, now=now)
+                    change_set_id = done.change_set_id
+                await then(session, change_set_id)
         except PlanOutdatedError:
             return False
         except CalendarWriteFailedError as error:
@@ -188,7 +260,13 @@ class _Keeping:
         news = [e for e in here if arriving.asked_key(e.key) not in known and (conflicts is None or e.key in conflicts)]
         mine = [each for each in here if each in news or each.key in asked]
         about = {each.item_id for key, each in cards.items() if key != CONFLICTS and each.item_id is not None}
-        what = Asked(conflicts=tuple(mine), tasks=None if conflicts is None else frozenset(), also=frozenset(about))
+        slipped = {
+            each.item_id: each.stuck[0].was if each.stuck else None
+            for each in cards.values()
+            if isinstance(each, Offer) and each.slipped and each.item_id is not None
+        }
+        every = None if conflicts is None else frozenset[UUID]()
+        what = Asked(conflicts=tuple(mine), tasks=every, also=frozenset(about), slipped=slipped)
         offers = await asyncio.to_thread(look_over, gathered, what)
         async with self.work.transaction() as session:
             for each in offers:

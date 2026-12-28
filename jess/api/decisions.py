@@ -6,6 +6,7 @@ closed since refuses it with 409 `stale_decision`, the `reason` and the `current
 (`POST /api/activity/{change_set_id}/undo`): it undoes what the answer did and reopens the card.
 """
 
+from dataclasses import replace
 from http import HTTPStatus
 from typing import Any
 from uuid import UUID
@@ -16,6 +17,7 @@ from pydantic import BaseModel
 from jess.api.dependencies import Session
 from jess.api.guard import unlogged
 from jess.api.written import Written
+from jess.chat.in_the_way import open_in_the_way
 from jess.chat.turns import Turns
 from jess.commands import Actor, execute
 from jess.commands.decisions.answering import DismissDecision, Version, answer_card
@@ -63,6 +65,9 @@ async def answer_decision(request: Request, session: Session, decision_id: UUID,
     done = await answer_card(session, client, decision_id, body.version, body.answer)
     turns: Turns = request.app.state.turns
     await turns.card_closed(session, decision_id)
+    if (opened := await open_in_the_way(session, decision_id)) is not None:
+        await turns.start_after(session, opened.run_id)
+        done = replace(done, value=done.value.model_copy(update={"chat_id": opened.chat_id}))
     return Written.of(done)
 
 

@@ -6,19 +6,18 @@ from datetime import datetime
 from uuid import UUID
 
 from pydantic import BaseModel
-from sqlalchemy import exists, or_, select
+from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from jess.commands.calendars.days import times_of, touches, zone_or_utc
 from jess.commands.items.common import OPEN_STATUSES
+from jess.commands.planning.passed import events_over
 from jess.commands.planning.result import When
 from jess.commands.planning.writing import WritePlan
-from jess.db.calendar_models import CalendarEventRow
 from jess.db.item_models import Item
 from jess.db.models import Change, ChangeSet
 from jess.db.planning_models import PlannedBlock, PlanRun
-from jess.providers.events import Period, Reply
+from jess.providers.events import Period
 
 
 class DisplacedBlock(BaseModel):
@@ -66,7 +65,12 @@ async def read_displaced(session: AsyncSession, since: datetime, now: datetime) 
         ids = {"block_id": block.id, "item_id": block.item_id}
         found[change_set_id, at].append(DisplacedBlock(**ids, title=title, was=was, now=When.model_validate(here)))
     return [
-        Displaced(change_set_id=change_set_id, at=at, by=await _on(session, blocks), blocks=blocks)
+        Displaced(
+            change_set_id=change_set_id,
+            at=at,
+            by=await events_over(session, [_period(each.was) for each in blocks]),
+            blocks=blocks,
+        )
         for (change_set_id, at), blocks in found.items()
         if not await _moved_since(session, change_set_id, blocks)
     ]
@@ -82,11 +86,5 @@ async def _moved_since(session: AsyncSession, change_set_id: UUID, blocks: Seque
     return (await session.execute(later.limit(1))).first() is not None
 
 
-async def _on(session: AsyncSession, blocks: Sequence[DisplacedBlock]) -> list[str]:
-    """What keeps you busy at the times they had, by when it starts."""
-    row, zone = CalendarEventRow, await zone_or_utc(session)
-    at = [touches(Period(starts_at=each.was.starts_at, ends_at=each.was.ends_at), zone) for each in blocks]
-    mine = or_(row.reply.is_(None), row.reply != Reply.DECLINED)
-    query = select(row).where(or_(*at), row.busy, ~row.made_by_jess, mine).order_by(row.id)
-    events = sorted((await session.execute(query)).scalars(), key=lambda each: times_of(each, zone))
-    return list(dict.fromkeys(each.title for each in events))
+def _period(at: When) -> Period:
+    return Period(starts_at=at.starts_at, ends_at=at.ends_at)

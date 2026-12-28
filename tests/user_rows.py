@@ -62,6 +62,10 @@ PLANNING_ROWS: list[LiteralString] = [
         "INSERT INTO seen_conflicts (id, user_id, key, until)"
         " SELECT uuidv7(), jess_user_id(), 'a', now() FROM items WHERE id = :item"
     ),
+    (
+        "INSERT INTO passed_times (id, user_id, item_id, block_id, day, starts_at, ends_at, event_there)"
+        " VALUES (uuidv7(), jess_user_id(), :item, uuidv7(), '2027-01-04', now(), now() + interval '1 hour', false)"
+    ),
     "INSERT INTO blocks (id, user_id, item_id, kind, on_date) VALUES (uuidv7(), jess_user_id(), :item, 'work', '2027-01-04')",
 ]
 

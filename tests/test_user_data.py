@@ -15,7 +15,6 @@ import psycopg
 import pytest
 from psycopg import sql
 from psycopg.types.json import Jsonb
-from sqlalchemy import URL
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands import Actor, execute
@@ -27,7 +26,7 @@ from jess.jobs import defer, job
 from jess.settings import JessSettings
 from jess.worker.main import run_worker
 from shared.core.event_loop import new_event_loop
-from tests.conftest import ScratchDatabase, scratch_database
+from tests.databases import MigratedDatabases, ScratchDatabase
 from tests.user_rows import fill
 
 USER_TABLES: LiteralString = """
@@ -52,7 +51,7 @@ def _tables(connection: psycopg.Connection, query: LiteralString) -> set[str]:
 
 @pytest.fixture(scope="module")
 def filled(
-    server_url: URL, migrated_template: str, tmp_path_factory: pytest.TempPathFactory
+    migrated_databases: MigratedDatabases, tmp_path_factory: pytest.TempPathFactory
 ) -> Iterator[ScratchDatabase]:
     """
     A database of this file's own, filled once: that runs every command, and takes longer than all of the tests here.
@@ -67,7 +66,7 @@ def filled(
             await fill(session)
         await database.close()
 
-    with scratch_database(server_url, template=migrated_template) as scratch:
+    with migrated_databases.given() as scratch:
         database = Database(scratch.settings().database, tmp_path_factory.mktemp("dätä of jess"))
         with asyncio.Runner(loop_factory=new_event_loop) as runner:
             runner.run(fill_it(database))
@@ -89,9 +88,8 @@ def _refused(connection: psycopg.Connection, statement: sql.Composed, params: tu
         return True
 
 
-@pytest.mark.parametrize("acting_for", [None, "another user"])
 def test_the_app_account_reads_and_writes_no_row_of_another_user(
-    filled: ScratchDatabase, app_connection: psycopg.Connection, acting_for: str | None
+    filled: ScratchDatabase, app_connection: psycopg.Connection
 ) -> None:
     with filled.owner_connection() as owner:
         tables = _tables(owner, USER_TABLES)
@@ -102,23 +100,24 @@ def test_the_app_account_reads_and_writes_no_row_of_another_user(
         keys = {t: owner.execute(KEYS, (t,)).fetchone() for t in tables}
         computed = _tables(owner, GENERATED)
     assert [t for t, row in rows.items() if row is None] == [], "fill() must write a row in every table of user data"
-    if acting_for:
-        app_connection.execute("SELECT set_config('jess.user_id', %s, false)", (str(uuid.uuid4()),))
-
-    seen, written = {}, {}
-    for table in sorted(tables):
-        name, (key,) = sql.Identifier(table), (sql.Identifier(keys[table][0]),)  # pyright: ignore[reportOptionalSubscript]
-        seen[table] = app_connection.execute(sql.SQL("SELECT count(*) FROM {}").format(name)).fetchone()
-        row = rows[table][0]  # pyright: ignore[reportOptionalSubscript]
-        columns = sql.SQL(", ").join(sql.Identifier(each) for each in row if each not in computed)
-        added = sql.SQL("INSERT INTO {0} ({1}) SELECT {1} FROM jsonb_populate_record(NULL::{0}, %s::jsonb)")
-        written[table] = [
-            _refused(app_connection, sql.SQL("UPDATE {} SET {} = {}").format(name, key, key)),
-            _refused(app_connection, sql.SQL("DELETE FROM {}").format(name)),
-            _refused(app_connection, added.format(name, columns), (Jsonb(row),)),
-        ]
-    assert seen == dict.fromkeys(tables, (0,))
-    assert written == {table: [True, True, True] for table in tables}
+    # With no user, then as another one, on the same rows: filling every table is slow
+    for user in (None, uuid.uuid4()):
+        if user:
+            app_connection.execute("SELECT set_config('jess.user_id', %s, false)", (str(user),))
+        seen, written = {}, {}
+        for table in sorted(tables):
+            name, (key,) = sql.Identifier(table), (sql.Identifier(keys[table][0]),)  # pyright: ignore[reportOptionalSubscript]
+            seen[table] = app_connection.execute(sql.SQL("SELECT count(*) FROM {}").format(name)).fetchone()
+            row = rows[table][0]  # pyright: ignore[reportOptionalSubscript]
+            columns = sql.SQL(", ").join(sql.Identifier(each) for each in row if each not in computed)
+            added = sql.SQL("INSERT INTO {0} ({1}) SELECT {1} FROM jsonb_populate_record(NULL::{0}, %s::jsonb)")
+            written[table] = [
+                _refused(app_connection, sql.SQL("UPDATE {} SET {} = {}").format(name, key, key)),
+                _refused(app_connection, sql.SQL("DELETE FROM {}").format(name)),
+                _refused(app_connection, added.format(name, columns), (Jsonb(row),)),
+            ]
+        assert seen == dict.fromkeys(tables, (0,)), f"for {user}"
+        assert written == {table: [True, True, True] for table in tables}, f"for {user}"
 
 
 def test_every_table_with_a_user_id_is_recorded_by_the_command_layer_or_bookkeeping(

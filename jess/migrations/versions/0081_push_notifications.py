@@ -1,8 +1,8 @@
 """
 The devices that take notifications, and what waits to reach one
 
-Revision ID: 0079
-Revises: 0078
+Revision ID: 0081
+Revises: 0080
 Create Date: 2026-12-27
 """
 
@@ -13,8 +13,8 @@ from alembic import op
 
 from jess.migrations.user_data import created_at_column, protect_user_rows, run_sql_script, user_fk, user_id_column
 
-revision: str = "0079"
-down_revision: str | None = "0078"
+revision: str = "0081"
+down_revision: str | None = "0080"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

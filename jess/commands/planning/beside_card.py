@@ -2,7 +2,7 @@
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.decisions.beside import ComesAfter, DayLeft, MoveBeside, MovesBeside, NoFitBeside
+from jess.commands.decisions.planned import ComesAfter, DayLeft, MoveBeside, MovesBeside, NoFitBeside
 from jess.commands.items.common import get_item
 from jess.commands.items.projects import project_of
 from jess.commands.planning.offers import NoPlace, Offer

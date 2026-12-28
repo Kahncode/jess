@@ -2,7 +2,7 @@
 The tables, as SQLAlchemy models. The migrations create them; a test checks the two agree.
 
 Change sets are in `jess.db.change_models`, what you add in `jess.db.capture_models`, the files among it in `jess.db.source_models`, items and their side tables in `jess.db.item_models`, decision cards in
-`jess.db.decision_models`, the onboarding's progress in `jess.db.onboarding_models`, planning's in `jess.db.planning_models`,
+`jess.db.decision_models`, the onboarding's progress in `jess.db.onboarding_models`, planning's in `jess.db.planning_models` and `jess.db.passed_models`,
 your windows and scheduling rules in `jess.db.scheduling_models`, models and what they cost in `jess.db.model_models`, the
 soul file in `jess.db.agreement_models`, repeating series in `jess.db.series_models`, conditions and reminders in
 `jess.db.reminder_models`, rituals in `jess.db.ritual_models`, runs in `jess.db.time_models`, what each did in `jess.db.run_models`, updates in
@@ -47,6 +47,7 @@ from jess.db import (  # noqa: F401 - so `Base.metadata` holds every table
     meeting_note_models,
     model_models,
     offered_time_models,
+    passed_models,
     push_models,
     writing_models,
 )
