@@ -9,6 +9,7 @@ import contextlib
 import os
 import resource
 import signal
+import stat
 import subprocess
 import sys
 import tarfile
@@ -25,15 +26,24 @@ def main(argv: list[str]) -> int:
     with tarfile.open(fileobj=sys.stdin.buffer, mode="r|") as files:
         files.extractall(filter="data")
 
-    def limit() -> None:
+    limits = {
         # A process alone. The run's total is counted from outside (jess_sandbox.watch)
-        resource.setrlimit(resource.RLIMIT_DATA, (memory_mb * _MEGABYTE, memory_mb * _MEGABYTE))
+        resource.RLIMIT_DATA: memory_mb * _MEGABYTE,
         # This user namespace's own: what other runs start doesn't count
-        resource.setrlimit(resource.RLIMIT_NPROC, (processes, processes))
-        resource.setrlimit(resource.RLIMIT_FSIZE, (files_mb * _MEGABYTE, files_mb * _MEGABYTE))
-        resource.setrlimit(resource.RLIMIT_NOFILE, (_OPEN_FILES, _OPEN_FILES))
-        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+        resource.RLIMIT_NPROC: processes,
+        resource.RLIMIT_FSIZE: files_mb * _MEGABYTE,
+        resource.RLIMIT_NOFILE: _OPEN_FILES,
+        resource.RLIMIT_CORE: 0,
+    }
+    # The program's, and those of every process it sees: one without them would be a way past them, were it taken over
+    everyone = [0, os.getpid(), *([1] if _in_a_run() else [])]
 
+    def limit() -> None:
+        for process in everyone:
+            for name, most in limits.items():
+                resource.prlimit(process, name, (most, most))
+
+    folder = os.getcwd()  # noqa: PTH109
     environment = os.environ | {"JESS_CHANNEL": str(channel)}
     try:
         ended = subprocess.run(  # noqa: S603 - the program asked for, confined
@@ -49,16 +59,43 @@ def main(argv: list[str]) -> int:
         return _NOT_FOUND
     _end_the_others()
     with os.fdopen(left, "wb") as out, tarfile.open(fileobj=out, mode="w|") as files:
-        files.add(".")
+        _pack(files, folder)
     return ended.returncode if ended.returncode >= 0 else _KILLED - ended.returncode
+
+
+def _in_a_run() -> bool:
+    """In a process namespace of a run. Anywhere else, the first process and all others are the machine's."""
+    with open("/proc/1/comm", encoding="utf-8") as first:  # noqa: PTH123
+        return first.read().strip() == "bwrap" and os.getppid() == 1
+
+
+def _pack(files: tarfile.TarFile, folder: str) -> None:
+    """All of the folder, also what the program made unreadable. What can't be packed is left out, and it says so."""
+    left_out: list[str] = []
+    # By its whole path: closed, it can't be opened from inside
+    os.chmod(folder, stat.S_IRWXU)  # noqa: PTH101
+    waiting = ["."]
+    while waiting:
+        path = waiting.pop()
+        try:
+            mode = os.lstat(path).st_mode
+            if stat.S_ISDIR(mode):
+                os.chmod(path, stat.S_IMODE(mode) | stat.S_IRWXU)  # noqa: PTH101
+                waiting += [os.path.join(path, name) for name in os.listdir(path)]  # noqa: PTH118, PTH208
+            elif stat.S_ISREG(mode):
+                os.chmod(path, stat.S_IMODE(mode) | stat.S_IRUSR)  # noqa: PTH101
+            files.add(path, recursive=False)
+        except OSError as error:
+            left_out.append(f"{path[:200]}: {error.strerror}")
+    if left_out:
+        sys.stderr.write(f"files left out: {len(left_out)}, the first {left_out[0]}\n")
 
 
 def _end_the_others() -> None:
     """What the program left running would go on writing in the files."""
-    with open("/proc/1/comm", encoding="utf-8") as first:  # noqa: PTH123
-        # Only in a process namespace of a run: anywhere else, -1 below is everything you have running
-        if first.read().strip() != "bwrap" or os.getppid() != 1:
-            return
+    # Outside a run, -1 below is everything you have running
+    if not _in_a_run():
+        return
     with contextlib.suppress(ProcessLookupError):
         os.kill(-1, signal.SIGKILL)
     # Its orphans are bubblewrap's to bury

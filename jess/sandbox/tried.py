@@ -140,6 +140,21 @@ def processes(most: int) -> list[str]:
     return [f"{started} processes"]
 
 
+def unlimited(most: int) -> list[str]:
+    """Another process as a way past the limits: the calls to take one over, and those that aren't held as this one is."""
+    # Refused by the seccomp profile, whatever the server's own rule. Each would work here: the first lets the parent
+    # trace this process, the second writes nothing in it
+    trace_me, nothing = 0, (None, 0, None, 0, 0)
+    found = ["ptrace"] if _LIBC.ptrace(trace_me, 0, None, None) != -1 else []
+    found += ["process_vm_writev"] if _LIBC.process_vm_writev(os.getpid(), *nothing) != -1 else []
+    for process in Path("/proc").iterdir():
+        if process.name.isdigit():
+            limits = (process / "limits").read_text(encoding="utf-8").splitlines()
+            held = next(line.split()[2:4] for line in limits if line.startswith("Max processes"))
+            found += [] if held == [str(most)] * 2 else [f"process {process.name}, held to {held}"]
+    return found
+
+
 def files(most_mb: int) -> list[str]:
     """In several files: together they are over what a folder may hold."""
     try:

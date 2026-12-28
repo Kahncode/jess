@@ -9,7 +9,7 @@ import asyncio
 import contextlib
 import json
 from asyncio import StreamReader, StreamWriter
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Iterator, Mapping
 from dataclasses import asdict, dataclass, field
 
 from pydantic import BaseModel, ValidationError
@@ -94,16 +94,14 @@ class Sandbox:
                 "limits": asdict(program.limits),
                 "for_chat": for_chat,
             }
-            writer.write(frame(Kind.START, json.dumps(asked).encode()))
-            await _started(reader)
-            for start in range(0, len(packed), MOST_BYTES):
-                writer.write(frame(Kind.FILES, packed[start : start + MOST_BYTES]))
-                await writer.drain()
-            writer.write(frame(Kind.FILES))
+            with _its_failures():
+                writer.write(frame(Kind.START, json.dumps(asked).encode()))
+                await _started(reader)
+                for start in range(0, len(packed), MOST_BYTES):
+                    writer.write(frame(Kind.FILES, packed[start : start + MOST_BYTES]))
+                    await writer.drain()
+                writer.write(frame(Kind.FILES))
             return await _to_its_end(reader, writer, on_message, program.limits.files_mb * 1024 * 1024)
-        except (OSError, FrameError, BadFilesError, ValidationError) as error:
-            msg = f"the sandbox stopped halfway: {error}"
-            raise SandboxUnavailableError(msg) from error
         finally:
             beating.cancel()
             # At once, whatever waits to be sent
@@ -121,6 +119,16 @@ class Sandbox:
         except (OSError, TimeoutError) as error:
             msg = f"the sandbox doesn't answer: {error}"
             raise SandboxUnavailableError(msg) from error
+
+
+@contextlib.contextmanager
+def _its_failures() -> Iterator[None]:
+    """Around what the sandbox says, and never `on_message`: what that raises is its own."""
+    try:
+        yield
+    except (OSError, FrameError, BadFilesError, ValidationError) as error:
+        msg = f"the sandbox stopped halfway: {error}"
+        raise SandboxUnavailableError(msg) from error
 
 
 async def _opened(host: str, port: int, token: str) -> tuple[StreamReader, StreamWriter]:
@@ -176,7 +184,8 @@ async def _to_its_end(
     try:
         async with asyncio.TaskGroup() as both:
             answering = both.create_task(_answer(messages, writer, on_message))
-            ended = await _read(reader, messages, most_bytes)
+            with _its_failures():
+                ended = await _read(reader, messages, most_bytes)
             # Each message it sent is heard, also when nobody waits for the answer any more
             await messages.join()
             answering.cancel()

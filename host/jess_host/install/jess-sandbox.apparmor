@@ -1,7 +1,8 @@
 # The AppArmor profile of the `sandbox` container (tech §1.6, D169), loaded by `jess layout` and at every boot.
 #
-# Docker's own profile (github.com/moby/profiles, apparmor/template.go) with one difference: where it denies every
-# mount, this one allows those bubblewrap makes to set a run apart, each only where bubblewrap makes it.
+# Docker's own profile (github.com/moby/profiles, apparmor/template.go) with two differences: where it denies every
+# mount, this one allows those bubblewrap makes to set a run apart, each only where bubblewrap makes it; and no process
+# may take over another, where Docker's lets a container's own.
 
 abi <abi/3.0>,
 
@@ -81,5 +82,6 @@ profile jess-sandbox flags=(attach_disconnected,mediate_deleted) {
   signal (receive) peer=runc,
   signal (receive) peer=crun,
   signal (send,receive) peer=jess-sandbox,
-  ptrace (trace,tracedby,read,readby) peer=jess-sandbox,
+  # Read alone: a program never writes in another process, /proc/<number>/mem included
+  ptrace (read,readby) peer=jess-sandbox,
 }

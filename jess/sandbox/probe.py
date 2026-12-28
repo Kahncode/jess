@@ -68,6 +68,7 @@ class _Probe:
             "writes only in its folders": lambda: self._nothing("written"),
             "gains no capability": lambda: self._nothing("gained"),
             "is held to its processes": lambda: self._nothing("processes", _LIMITS.processes),
+            "gets past no limit through another process": lambda: self._nothing("unlimited", _LIMITS.processes),
             "is held to its files": lambda: self._nothing("files", _LIMITS.files_mb),
             "is held to its time": lambda: self._over("import time; time.sleep(60)", _SOON, Reason.TIME),
             "is held to the memory its processes map": self._memory,

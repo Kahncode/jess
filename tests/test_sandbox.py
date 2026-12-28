@@ -10,7 +10,6 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 
 import pytest
-from pydantic import HttpUrl
 
 from jess.sandbox import probe
 from jess.sandbox.client import (
@@ -26,10 +25,10 @@ from jess.sandbox.files import BadFilesError, unpack
 from jess.settings import SandboxSettings
 from jess_sandbox import watch
 from jess_sandbox.places import FEWEST, Places
-from jess_sandbox.service import Service
 from jess_sandbox.session import Session
 from shared.sandbox_frames import Kind, Reason, frame, read_frame
 from tests.fake_bubblewrap import command_in
+from tests.sandbox_desk import Running, python, running_sandbox
 
 _WITHIN_SECONDS = 20
 # It greets by the file, asks on its channel, and leaves the answer in another file
@@ -44,28 +43,10 @@ sys.exit(3)
 """
 
 
-class Running:
-    def __init__(self, service: Service, port: int, token_file: Path) -> None:
-        self.service, self.port = service, port
-        self.settings = SandboxSettings(url=HttpUrl(f"http://127.0.0.1:{port}"), token_file=token_file)
-        self.jess = Sandbox(self.settings)
-
-
 @pytest.fixture
 async def running(tmp_path: Path) -> AsyncIterator[Running]:
-    work = tmp_path / "the run é"
-    work.mkdir()
-    token_file = tmp_path / "token"
-    token_file.write_text("shared\n")
-    service = Service(token_file, Places(2), command_in(work), lease_seconds=10)
-    server = await service.listen("127.0.0.1", 0)
-    yield Running(service, server.sockets[0].getsockname()[1], token_file)
-    server.close()
-    await service.end_all()
-
-
-def _python(code: str, **changes: object) -> Program:
-    return Program(("python3", "-c", code), **changes)  # type: ignore[arg-type]
+    async with running_sandbox(tmp_path) as sandbox:
+        yield sandbox
 
 
 async def test_a_program_gets_its_files_answers_and_nothing_of_the_service_and_gives_back_what_it_left(
@@ -78,7 +59,7 @@ async def test_a_program_gets_its_files_answers_and_nothing_of_the_service_and_g
         asked.append(message)
         return b"the keeper, "
 
-    program = _python(_GREETER, files={"in/name.txt": b"lighthouse"}, environment={"TZ": "UTC"})
+    program = python(_GREETER, files={"in/name.txt": b"lighthouse"}, environment={"TZ": "UTC"})
     async with asyncio.timeout(_WITHIN_SECONDS):
         ended = await running.jess.run(program, for_chat=True, on_message=answer)
 
@@ -101,7 +82,7 @@ async def test_a_run_over_a_limit_ends_and_says_which(
     running: Running, code: str, limits: Limits, reason: Reason
 ) -> None:
     async with asyncio.timeout(_WITHIN_SECONDS):
-        ended = await running.jess.run(_python(code, limits=limits), for_chat=True)
+        ended = await running.jess.run(python(code, limits=limits), for_chat=True)
     assert (ended.reason, ended.exit_code, ended.files) == (reason, None, {})
     assert len(ended.out) <= limits.output_kb * 1024
 
@@ -119,7 +100,7 @@ async def test_a_run_that_ends_while_jess_answers_it_still_says_why(running: Run
 
     code = "import os, time; os.write(int(os.environ['JESS_CHANNEL']), b'who?\\n'); time.sleep(60)"
     async with asyncio.timeout(_WITHIN_SECONDS):
-        ended = await running.jess.run(_python(code, limits=Limits(seconds=2)), for_chat=True, on_message=slowly)
+        ended = await running.jess.run(python(code, limits=Limits(seconds=2)), for_chat=True, on_message=slowly)
     assert ended.reason is Reason.TIME
     assert heard.is_set()
 
@@ -132,7 +113,7 @@ async def test_stop_ends_the_program(running: Running) -> None:
 
     code = "import os, time; os.write(int(os.environ['JESS_CHANNEL']), b'%d\\n' % os.getppid()); time.sleep(60)"
     async with asyncio.timeout(_WITHIN_SECONDS):
-        run = asyncio.create_task(running.jess.run(_python(code), for_chat=True, on_message=note))
+        run = asyncio.create_task(running.jess.run(python(code), for_chat=True, on_message=note))
         process = os.pidfd_open(await said.get())
         run.cancel()
         with pytest.raises(asyncio.CancelledError):
@@ -170,7 +151,7 @@ async def test_a_run_that_ends_before_it_read_its_files_still_says_why(running: 
     # A file where a folder must be, then more than any buffer on the way holds
     files = {"a": b"", "a/b": b"", "large": b"x" * 50_000_000}
     async with asyncio.timeout(_WITHIN_SECONDS):
-        ended = await running.jess.run(_python("", files=files), for_chat=True)
+        ended = await running.jess.run(python("", files=files), for_chat=True)
     assert (ended.reason, ended.exit_code) == (Reason.FINISHED, 1)
     assert b"inside.py" in ended.err
 
@@ -212,7 +193,7 @@ async def test_a_run_that_asks_for_more_than_any_may_have_is_refused(
 ) -> None:
     async with asyncio.timeout(_WITHIN_SECONDS):
         with pytest.raises(RunRefusedError):
-            await running.jess.run(_python("", **asked), for_chat=True)
+            await running.jess.run(python("", **asked), for_chat=True)
 
 
 async def test_nobody_runs_a_program_without_the_token(running: Running, tmp_path: Path) -> None:
@@ -220,7 +201,7 @@ async def test_nobody_runs_a_program_without_the_token(running: Running, tmp_pat
         file = tmp_path / "wrong"
         file.write_text(wrong)
         with pytest.raises(SandboxUnavailableError, match="401"):
-            await Sandbox(running.settings.model_copy(update={"token_file": file})).run(_python(""), for_chat=True)
+            await Sandbox(running.settings.model_copy(update={"token_file": file})).run(python(""), for_chat=True)
 
 
 async def test_background_work_leaves_room_for_a_chat_and_goes_after_one_that_waits() -> None:

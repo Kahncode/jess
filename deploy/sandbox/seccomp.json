@@ -419,9 +419,7 @@
   },
   {
    "names": [
-    "process_vm_readv",
-    "process_vm_writev",
-    "ptrace"
+    "process_vm_readv"
    ],
    "action": "SCMP_ACT_ALLOW",
    "includes": {
@@ -1146,9 +1144,7 @@
     "kcmp",
     "pidfd_getfd",
     "process_madvise",
-    "process_vm_readv",
-    "process_vm_writev",
-    "ptrace"
+    "process_vm_readv"
    ],
    "action": "SCMP_ACT_ALLOW",
    "includes": {

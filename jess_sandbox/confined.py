@@ -7,8 +7,8 @@ import os
 import signal
 import socket
 from asyncio.subprocess import PIPE, Process
-from collections.abc import Callable, Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import AsyncIterator, Callable, Sequence
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Self
 
@@ -39,33 +39,24 @@ class Confined:
 
     @classmethod
     async def start(cls, asked: Asked, command: Command = confine.command) -> Self:
-        ours, theirs = socket.socketpair()
-        with (
-            _pipe() as (told, telling),
-            _pipe() as (left, leaving),
-            _pipe() as (out, outing),
-            _pipe() as (err, erring),
-            theirs,
+        # The process last: once it is there, nothing is waited for until `run.end` can end it
+        async with (
+            _pipe() as (status, status_end, telling),
+            _pipe() as (files_left, left_end, leaving),
+            _pipe() as (printed, out_end, outing),
+            _pipe() as (errors, err_end, erring),
+            _channel() as (messages, to_run, theirs),
         ):
-            files = {"told": telling, "channel": theirs.fileno(), "left": leaving}
-            try:
-                process = await asyncio.create_subprocess_exec(
-                    *command(asked.program, asked.limits, **files),
-                    stdin=PIPE,
-                    stdout=outing,
-                    stderr=erring,
-                    # Never the service's own: a run can read what its first process was started with
-                    env=confine.environment(asked.environment),
-                    pass_fds=tuple(files.values()),
-                )
-            except BaseException:
-                ours.close()
-                raise
-            messages, to_run = await asyncio.open_connection(sock=ours, limit=MOST_BYTES)
-            status, status_end = await _reading(told)
-            files_left, left_end = await _reading(left)
-            printed, out_end = await _reading(out)
-            errors, err_end = await _reading(err)
+            files = {"told": telling, "channel": theirs, "left": leaving}
+            process = await asyncio.create_subprocess_exec(
+                *command(asked.program, asked.limits, **files),
+                stdin=PIPE,
+                stdout=outing,
+                stderr=erring,
+                # Never the service's own: a run can read what its first process was started with
+                env=confine.environment(asked.environment),
+                pass_fds=tuple(files.values()),
+            )
         ends = [status_end, left_end, out_end, err_end]
         run = cls(process, printed, errors, messages, to_run, files_left, _open=ends)
         try:
@@ -100,26 +91,39 @@ class Confined:
                 transport.close()
 
 
-@contextmanager
-def _pipe() -> Iterator[tuple[int, int]]:
-    """The reading end becomes a stream's, which closes it. The writing end is the run's: closed here once it has it."""
+@asynccontextmanager
+async def _pipe() -> AsyncIterator[tuple[asyncio.StreamReader, asyncio.BaseTransport, int]]:
+    """
+    A pipe's stream, its transport, and its writing end, which is the run's: closed here once it has it.
+
+    The transport alone closes the reading end. Closed twice by its number, it could be another run's file by then.
+    """
     reading, writing = os.pipe()
     try:
-        yield reading, writing
-    except BaseException:
-        with contextlib.suppress(OSError):
-            os.close(reading)
-        raise
+        reader = asyncio.StreamReader(limit=_READ)
+        transport, _ = await asyncio.get_running_loop().connect_read_pipe(
+            lambda: asyncio.StreamReaderProtocol(reader), os.fdopen(reading, "rb", buffering=0)
+        )
+        try:
+            yield reader, transport, writing
+        except BaseException:
+            transport.close()
+            raise
     finally:
         os.close(writing)
 
 
-async def _reading(number: int) -> tuple[asyncio.StreamReader, asyncio.BaseTransport]:
-    reader = asyncio.StreamReader(limit=_READ)
-    transport, _ = await asyncio.get_running_loop().connect_read_pipe(
-        lambda: asyncio.StreamReaderProtocol(reader), os.fdopen(number, "rb", buffering=0)
-    )
-    return reader, transport
+@asynccontextmanager
+async def _channel() -> AsyncIterator[tuple[asyncio.StreamReader, asyncio.StreamWriter, int]]:
+    """Our end as streams, and the run's, closed here once it has it."""
+    ours, theirs = socket.socketpair()
+    with theirs:
+        reader, writer = await asyncio.open_connection(sock=ours, limit=MOST_BYTES)
+        try:
+            yield reader, writer, theirs.fileno()
+        except BaseException:
+            writer.close()
+            raise
 
 
 async def _first_process(status: asyncio.StreamReader) -> int | None:

@@ -22,7 +22,7 @@ ended.reason, ended.exit_code, ended.out, ended.err, ended.files
 ```
 
 - **Jess opens the connection**, on the `jess-sandbox` network, with the token of `config/secrets/sandbox_token`, and the run lives as long as it. Cancelling `run` is Stop: the connection closes and the sandbox kills the run's first process, with which the kernel ends every other. A Jess that is silent for 20 seconds ends its run too.
-- **Files** go in and come back as a tar. Of what comes back, only regular files inside the folder are kept: no link, device or path that leaves it.
+- **Files** go in and come back as a tar. Of what comes back, only regular files inside the folder are kept: no link, device or path that leaves it. A file the program made unreadable comes back too; one that can't be packed is left out, and the run's error output says so.
 - **Messages:** the run's open file number `JESS_CHANNEL` is a socket. Each line written there reaches `on_message`, and what it returns comes back as a line. Later tasks give Jess's tools this way.
 - **Variables:** a run gets `PATH`, `HOME`, `TMPDIR`, `LANG`, Python's two and `JESS_CHANNEL`. Jess may set `LANG`, `LC_ALL` and `TZ`; any other name is refused (`jess_sandbox/asked.py`).
 - **Why it ended** (`Reason`): by itself, with its exit code and files, or by a limit, with what it had printed.
@@ -55,6 +55,7 @@ So a run that sets out to can fill the container, and the kernel may then end an
 - Reach an address, by name or by number. It has no network interface but its own loopback.
 - Write outside `/work`, `/tmp` and `/dev/shm`.
 - Gain a capability, or make a user namespace, a mount namespace or a mount.
+- Take over another process, or find one of its own that isn't held to its limits.
 - Go past its time, processes, files or output, or the memory its processes map. [Not all memory is counted](#running-a-program).
 
 bubblewrap's command is in `jess_sandbox/confine.py`: what a run sees is what is listed there. A run has a user namespace, not a Unix user of the server's: that would take a privilege the container doesn't have. All runs are the container's own user, `47610`, which owns no file on the server.
@@ -63,8 +64,9 @@ bubblewrap's command is in `jess_sandbox/confine.py`: what a run sees is what is
 
 The service looks at what the kernel says it has (`jess_sandbox/checks.py`), and doesn't start with a weaker setting, which it names in its log: its user, capabilities, `no-new-privileges`, the read-only root, seccomp, AppArmor where the server has it, the limits, the size of `/tmp`, what is mounted, and a run set apart for real. An installation or an update whose sandbox doesn't start isn't healthy.
 
-- **Seccomp:** Docker's default profile, from [moby/profiles](https://github.com/moby/profiles/blob/main/seccomp/default.json), and one entry at its end with the six calls bubblewrap needs: `clone`, `mount`, `pivot_root`, `sethostname`, `umount2`, `unshare`. A run can't use them: it has no capability, and may make no namespace. Six of Docker's are taken out, which are some of the ways to hold memory that no process maps, [not all](#running-a-program): `ipc`, `memfd_create`, `memfd_secret`, `msgget`, `semget`, `shmget`.
-- **AppArmor:** Docker's default profile, but for bubblewrap's mounts, each allowed only where bubblewrap makes it. A folder added to a run's command is added there, and so may be a mount of a new bubblewrap: with `audit mount,` in place of the mounts, the kernel's log lists what it makes.
+- **Seccomp:** Docker's default profile, from [moby/profiles](https://github.com/moby/profiles/blob/main/seccomp/default.json), and one entry at its end with the six calls bubblewrap needs: `clone`, `mount`, `pivot_root`, `sethostname`, `umount2`, `unshare`. A run can't use them: it has no capability, and may make no namespace. Six of Docker's are taken out, which are some of the ways to hold memory that no process maps, [not all](#running-a-program): `ipc`, `memfd_create`, `memfd_secret`, `msgget`, `semget`, `shmget`. So are the two with which a process takes over another: `ptrace` and `process_vm_writev`. A debugger doesn't work in a run.
+- **Limits on every process of a run:** the program's are also set on the two processes started before it, bubblewrap's first and `inside.py`, so that taking one over gives nothing more, on a server without AppArmor too.
+- **AppArmor:** Docker's default profile, but for bubblewrap's mounts, each allowed only where bubblewrap makes it, and for a process that writes in another, which is refused. A folder added to a run's command is added there, and so may be a mount of a new bubblewrap: with `audit mount,` in place of the mounts, the kernel's log lists what it makes.
 - **`systempaths=unconfined`:** Docker covers parts of `/proc`, and the kernel then refuses a run its own `/proc`. The AppArmor profile closes those parts instead.
 - **Each night at 05:00 UTC**, or as soon after as no run is going on, the service ends and Docker starts it again, clean.
 - **The image is pinned:** Python and uv by digest, which Dependabot moves, and Debian's packages by a day of its archive, `DEBIAN_DAY` in the [Dockerfile](../../jess_sandbox/Dockerfile), which nothing moves by itself.
