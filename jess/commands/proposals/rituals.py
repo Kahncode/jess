@@ -74,6 +74,7 @@ class ApprovedRitual(Command[None]):
 
 class RitualKind(ApprovalKind):
     name = "proposals.ritual"
+    undated = "Nothing changes until you say yes, whenever that is"
 
     def describe(self, action: Command[Any]) -> ApprovePayload:
         if not isinstance(action, ApprovedRitual):

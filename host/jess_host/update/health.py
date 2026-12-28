@@ -7,7 +7,7 @@ failure it didn't have before the update.
 
 from collections.abc import Collection, Mapping
 
-from jess_host.update.ports import Health, Instance, UpdateError
+from jess_host.update.ports import Checked, Health, Instance, UpdateError
 
 TIMEOUT_SECONDS = 300
 POLL_SECONDS = 5
@@ -42,11 +42,11 @@ def wait_healthy(instance: Instance, version: str, started: float) -> None:
         instance.sleep(POLL_SECONDS)
 
 
-def failures(results: Mapping[str, str]) -> list[str]:
-    return sorted(result_id for result_id, status in results.items() if status == FAILURE)
+def failures(results: Mapping[str, Checked]) -> list[str]:
+    return sorted(result_id for result_id, result in results.items() if result.status == FAILURE)
 
 
-def new_failures(baseline: Collection[str], results: Mapping[str, str]) -> list[str]:
+def new_failures(baseline: Collection[str], results: Mapping[str, Checked]) -> list[str]:
     """Failures of checks that didn't fail before the update: only those count against the release."""
     return [each for each in failures(results) if each not in baseline and each not in _NOT_OF_A_RELEASE]
 

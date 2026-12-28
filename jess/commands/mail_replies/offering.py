@@ -119,6 +119,7 @@ class DraftKind(DecisionKind):
     name = "mail.draft"
     template = Template.CONFIRM
     stays = True
+    undated = "The draft waits, and nothing is sent until you say so"
 
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:  # noqa: ARG002
         return None

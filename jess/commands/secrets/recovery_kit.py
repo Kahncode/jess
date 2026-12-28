@@ -30,6 +30,7 @@ class KitNotSaved(DecisionKind):
     name = "recovery_kit.save"
     template = Template.FILL_IN
     standing = True
+    undated = "Nothing says when the server could be lost: it stays until it is saved"
 
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:  # noqa: ARG002
         return None

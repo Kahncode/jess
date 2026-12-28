@@ -12,7 +12,7 @@ left is: only the end of going back lifts the pause, once Jess is healthy.
 
 TABLES = ("passkeys", "sessions", "push_subscriptions", "secrets", "secret_uses")
 # Emptied with them, and not copied
-_DROPPED = ("push_messages",)
+_DROPPED = ("push_messages", "app_notices")
 
 # The rows are the database's own a moment ago, so they are loaded without the checks between tables, then the one link
 # that leads out of them is checked: a space made since doesn't exist in the other database

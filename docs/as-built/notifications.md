@@ -1,6 +1,53 @@
 # Notifications, as built
 
-How a notification reaches a device (M11). The target: [tech §3.12](../spec/technical/03-time.md), D13, D155. Nothing decides yet what is sent, nor is anything on screen: only the sending is built.
+What may interrupt you, when, and why (features §22), and how it reaches a device (M11). The target: [tech §3.12](../spec/technical/03-time.md), D13, D154, D155, D157, D161, D162. The screens aren't built yet.
+
+## What notifies
+
+No code asks for a notification. Each comes from what is already there (`jess/commands/notifications/candidates.py`), as a row of `notifications` with its kind, state, reason and devices:
+
+| Kind | From |
+| --- | --- |
+| `decision` | an open card with a time to decide by |
+| `failure` | a card of something you depend on: a routine that keeps failing (the copy to your bucket is one), an account or calendar that can't be read, the restore test, the [self-check](updater.md) |
+| `asked` | a reminder's card, at a time or on a condition |
+| `check_in` | a [ritual](rituals.md) that has something to show |
+| `session` | nothing yet: a working session (M15) |
+
+- The kinds are an enum, and the database refuses another. An import contract keeps the sending to this code, and no run can call its commands.
+- **A time to decide by, or why not:** each kind of card has one, or says why it has none (`undated`); a card with neither is refused. One without a time never notifies.
+- **Once:** a card is a candidate again only when its matter's state (`material`) changed. A failure is one per incident: neither a retry nor the daily reminder is another.
+- **Settled meanwhile:** a card answered, dismissed or expired while it was held sends nothing. Reopened by Undo, it is a candidate again.
+
+## The gate
+
+`judge` (`gate.py`) is pure, and goes in this order. The job `notifications.look` passes what waits through it, a minute after it came (a reminder or check-in at once) and at each time something is held until.
+
+1. **Off, or "Less of this":** refused. It stays in the Inbox.
+2. **Time off:** a hook that lets everything through (M17).
+3. **Quiet hours** (`quiet.py`): outside all your windows, in the zone you are in. Held until they end. A reminder and a check-in come through. Without any window, no time is quiet.
+4. **Your daily limit**, if you set one: over it, refused. It counts what was pushed since midnight, a group as one, but not reminders and check-ins. The last one says how many wait in the Inbox and the first time to decide by.
+5. **The next check-in,** for a decision only: held while the check-in comes before its time to decide by, and refused as told once a check-in ran after it was raised. If none comes before, it goes out now.
+
+All that passes together is one notification. One of a single card opens it.
+
+## "Less of this"
+
+`POST /api/notifications/{id}/less` on a decision or a failure: that kind of card, or that routine or connection, waits for your next check-in from then on. It is a command with undo. `GET /api/notifications/less` lists them and `DELETE /api/notifications/less/{id}` ends one. On a reminder or a check-in: `409 less_not_offered`.
+
+## Why it came
+
+`GET /api/notifications` lists each one, sent or not, with `why` in words. In Activity, the entry of a notification has it in `notified`, with the devices.
+
+## Settings
+
+- In `GET`/`PATCH /api/settings`: `notify_decisions`, `notify_failures`, `notify_asked`, `notify_check_ins` and `notify_sessions` (all on), and `notify_limit` (none). In a chat, Jess reads them and proposes a change on a card, as any other setting.
+- **Hidden details,** for each device: `PUT /api/push/details`. What is sent then has the assistant's name as its title and "Something needs you." as its text, before it is encrypted.
+
+## In the app instead
+
+- The app says every 30 seconds that it is open and focused (`PUT /api/push/in-front`), which holds for 75 seconds, and says when it no longer is.
+- While a device is in front, a notification goes to its [live stream](backend.md#live-updates) as `notice` (`app_notices`), and no device is pushed.
 
 ## Who does what
 
@@ -48,4 +95,5 @@ Past its `until`, it isn't sent, and Activity says so. Each message has an id, f
 
 - `jess doctor --security` has `push-key` and `push-credentials` ([stack](stack.md#jess-doctor---security)).
 - [tests/fake_push.py](../../tests/fake_push.py) is a push service with its devices: it checks the signature, and decrypts what it gets. The end-to-end stack runs it as `fake-push`; no journey uses it yet.
-- [tests/test_push.py](../../tests/test_push.py) is the whole, with the security tests; [tests/test_secrets_push.py](../../tests/test_secrets_push.py) the key in the vault, and the encryption against the standard's own example.
+- [tests/test_notification_gate.py](../../tests/test_notification_gate.py) is the gate and the quiet hours, on a midnight, a clock change and days without windows; [tests/test_notifications.py](../../tests/test_notifications.py) goes from a card to the phone, with the security test of hidden details; [tests/test_run_invariants.py](../../tests/test_run_invariants.py) what no run can do.
+- [tests/test_push.py](../../tests/test_push.py) is the sending, with the security tests; [tests/test_secrets_push.py](../../tests/test_secrets_push.py) the key in the vault, and the encryption against the standard's own example.

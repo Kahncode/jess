@@ -192,7 +192,8 @@ def _is_over(meeting: MailMeeting, when: When | None, zone: ZoneInfo, now: datet
 
 
 async def _question(session: AsyncSession, meeting: MailMeeting, now: datetime) -> None:
-    raised = await execute(session, question(meeting, DETAILS[meeting.unclear[0]], now), actor=Actor.JESS)
+    zone = clocks_of(meeting, await zone_or_utc(session))
+    raised = await execute(session, question(meeting, DETAILS[meeting.unclear[0]], now, zone), actor=Actor.JESS)
     before, asked = meeting.decision_id, raised.value.id if raised.value else None
     if before is not None and before != asked:
         await _close(session, before, "The emails say something else now")

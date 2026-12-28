@@ -36,6 +36,7 @@ from jess.api.labels import router as labels_router
 from jess.api.mail import router as mail_router
 from jess.api.manifest import router as manifest_router
 from jess.api.models import router as models_router
+from jess.api.notifications import router as notifications_router
 from jess.api.oauth import router as oauth_router
 from jess.api.objectives import router as objectives_router
 from jess.api.onboarding import router as onboarding_router
@@ -122,6 +123,7 @@ def _all_routes() -> APIRouter:
         updates_router,
         series_router,
         reminders_router,
+        notifications_router,
         objectives_router,
         automations_router,
         rituals_router,

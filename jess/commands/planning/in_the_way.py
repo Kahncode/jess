@@ -44,6 +44,7 @@ class InTheWayCard(DecisionKind):
     name = KIND
     template = Template.CHOOSE
     stays = True
+    undated = "A task without a due date can wait for your answer"
 
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:  # noqa: ARG002
         return None  # the answer itself is all: a chat goes on from it

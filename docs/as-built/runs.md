@@ -34,6 +34,7 @@ Each invariant of tech §1.17 that applies today, and those of the brain (D136),
 | change how you write, or offer a change to it but from the interview and your corrections | `tests/test_run_grants.py`, `tests/test_run_table.py` |
 | send an email, invite someone or tell guests of a change, after reading someone else's words, but as a card showed and you said yes to, or a rule that names everyone allows | `tests/test_malicious_mail.py`, `tests/test_malicious_material.py`, `tests/test_mail_replies.py` |
 | use what is one client's in a text for another without a warning | `tests/test_two_clients.py`, `tests/test_confidentiality.py` |
+| send a notification, add a kind, or change what may interrupt you without your yes | `tests/test_run_invariants.py`, `tests/test_notifications.py`, an import contract in `pyproject.toml` |
 | change "How to work with me" | `tests/test_run_invariants.py` |
 | write after its lease expired or it was stopped | `tests/test_run_fence.py` |
 | reach the open web with any of Jess's tools, or a host it wasn't given; or send a key outside the key's own hosts | `tests/test_secrets_egress.py`, `tests/test_egress_proxy.py` |
