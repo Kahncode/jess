@@ -17,6 +17,7 @@ import { CapCard } from "./cap-card";
 import { ChatCard } from "./chat-card";
 import { type Chat, type Message, sortOut } from "./data";
 import { CaughtCard } from "./key-cards";
+import { Sources } from "./sources";
 import { SentPictures } from "./attached";
 import type { Reply } from "./use-reply";
 import { answerWords, doing, endedWords, ranIn, workSteps } from "./words";
@@ -59,6 +60,7 @@ function Replied({ message, last }: { message: Message; last: boolean }) {
         {work && work.tools.length > 0 && (
           <ShowWork steps={workSteps(format, work)} ran={ranIn(work)} />
         )}
+        <Sources pages={message.pages} />
         {text && <Listen id={message.id} text={text} what="this reply" />}
         {changeSet && (
           <button type="button" className="quiet small" onClick={() => void undo(changeSet)}>
