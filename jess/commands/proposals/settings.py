@@ -20,6 +20,7 @@ from jess.commands.settings import (
     PlanningWeeks,
     Region,
     SettingsView,
+    SlowBurnNumber,
     TimeZone,
     UpdateMode,
     read_settings,
@@ -42,6 +43,8 @@ class SettingsWanted(BaseModel):
     keys_shown: bool = True
     backup_limit_gb: BackupLimit = 5
     planning_weeks: PlanningWeeks = 1
+    slow_burn_a_week: SlowBurnNumber = 1
+    slow_burn_under_way: SlowBurnNumber = 2
 
     @model_validator(mode="after")
     def _something(self) -> Self:

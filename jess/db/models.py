@@ -10,7 +10,8 @@ soul file in `jess.db.agreement_models`, repeating series in `jess.db.series_mod
 `jess.db.connection_models`, what Jess keeps of your mail in `jess.db.mail_models`, what Jess writes in their calendars in `jess.db.calendar_write_models`,
 what Jess does outside and what you allow in `jess.db.effect_models`, what it learns from in `jess.db.learning_models`,
 the texts checked for orders in `jess.db.injection_models`, the people and companies around you in `jess.db.people_models`,
-how you write in `jess.db.writing_models`.
+how you write in `jess.db.writing_models`, your settings in `jess.db.settings_models`, what you never get to in
+`jess.db.slow_burn_models`.
 Every table of user data has a `user_id`, under row-level security (`jess.db.user`). The command layer's trigger records
 those commands write (`jess.commands`); the rest are in `jess.db.user.BOOKKEEPING_TABLES`.
 """
@@ -22,7 +23,6 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
-    ForeignKey,
     Index,
     Integer,
     LargeBinary,
@@ -49,6 +49,7 @@ from jess.db import (  # noqa: F401 - so `Base.metadata` holds every table
     offered_time_models,
     passed_models,
     push_models,
+    slow_burn_models,
     writing_models,
 )
 from jess.db.access_tables import Passkey, PasskeyChallenge, SetupCode, SignInSession
@@ -76,6 +77,7 @@ from jess.db.run_models import RunEvent, RunReached, RunSource, ToolCall
 from jess.db.scheduling_models import OpeningHours, RuleWindow, SchedulingRule, TimeRange, TravelRulesRow, Window
 from jess.db.secret_models import SecretRow, SecretUse
 from jess.db.series_models import Occurrence, Series
+from jess.db.settings_models import Shortcut, UserSettings
 from jess.db.source_models import SourceLink, SourceRow, SourceSegment
 from jess.db.time_models import Routine, Run, Wake
 from jess.db.update_models import UpdateOffer, UpdateResult
@@ -226,57 +228,9 @@ class Space(Base):
     # Its routines, conditions and follow-ups paused until that moment, or until resumed; your reminders still come
     paused: Mapped[bool] = mapped_column(Boolean, server_default=false())
     paused_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # What you never get to is looked for there (tech §3.13)
+    slow_burn: Mapped[bool] = mapped_column(Boolean, server_default=false())
     created_at: Mapped[datetime] = created_at_column()
-
-
-class UserSettings(Base):
-    """The user's settings (tech §2.6), one row, written by the first change: without it, all have their defaults."""
-
-    __tablename__ = "settings"
-    __table_args__ = (
-        CheckConstraint("name = btrim(name) AND length(name) BETWEEN 1 AND 100", name="name"),
-        CheckConstraint("length(home_place) BETWEEN 1 AND 500", name="home_place"),
-        CheckConstraint("length(home_time_zone) BETWEEN 1 AND 64", name="home_time_zone"),
-        CheckConstraint("length(locale) BETWEEN 2 AND 35", name="locale"),
-        CheckConstraint("length(time_zone) BETWEEN 1 AND 64", name="time_zone"),
-        CheckConstraint("region_override ~ '^[A-Z]{2}$'", name="region_override"),
-        CheckConstraint("update_mode IN ('auto', 'ask')", name="update_mode"),
-        CheckConstraint("backup_limit_gb > 0", name="backup_limit_gb"),
-        CheckConstraint("planning_weeks BETWEEN 1 AND 4", name="planning_weeks"),
-    )
-
-    user_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("users.id"), primary_key=True)
-    name: Mapped[str | None] = mapped_column(Text)
-    home_place: Mapped[str | None] = mapped_column(Text)
-    home_time_zone: Mapped[str | None] = mapped_column(Text)
-    # The browser's language and the device's time zone, as the app last reported them
-    locale: Mapped[str | None] = mapped_column(Text)
-    time_zone: Mapped[str | None] = mapped_column(Text)
-    region_override: Mapped[str | None] = mapped_column(Text)
-    theme_enabled: Mapped[bool] = mapped_column(Boolean)
-    update_mode: Mapped[str] = mapped_column(Text)
-    # Keys shown on buttons, on a computer
-    keys_shown: Mapped[bool] = mapped_column(Boolean, server_default=true())
-    backup_limit_gb: Mapped[int] = mapped_column(Integer, server_default=text("5"))
-    # How many weeks a replan places blocks in, this one included
-    planning_weeks: Mapped[int] = mapped_column(Integer, server_default=text("1"))
-
-
-class Shortcut(Base):
-    """A keyboard shortcut: action → key, each unique per user (tech §1.16)."""
-
-    __tablename__ = "shortcuts"
-    __table_args__ = (
-        UniqueConstraint("user_id", "action"),
-        UniqueConstraint("user_id", "key"),
-        CheckConstraint("action ~ '^[a-z][a-z0-9_.-]{0,63}$'", name="action"),
-        CheckConstraint("length(key) BETWEEN 1 AND 32", name="key"),
-    )
-
-    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
-    user_id: Mapped[UUID] = user_id_column()
-    action: Mapped[str] = mapped_column(Text)
-    key: Mapped[str] = mapped_column(Text)
 
 
 class IdempotencyKey(Base):

@@ -16,7 +16,7 @@ from jess.chat.store import ChatNotFoundError, turn_at_work
 from jess.commands.brain.read import PageName, named
 from jess.commands.costs.limits import Target
 from jess.commands.decisions.views import DecisionView, read_decision
-from jess.commands.items.read import ItemRef
+from jess.commands.items.common import ItemRef
 from jess.commands.runs.questions import open_question
 from jess.db.chat_models import Chat, ChatItem, Message
 from jess.db.item_models import Item

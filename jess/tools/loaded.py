@@ -20,8 +20,8 @@ from jess.commands.brain.paths import CORE_FACTS
 from jess.commands.calendars.views import CalendarEventView
 from jess.commands.effects.emails import ThreadRef
 from jess.commands.injection.origins import event_is_outside, outside_items
-from jess.commands.items.common import ItemFields, QuotesItemError
-from jess.commands.items.read import ItemRef
+from jess.commands.items.common import ItemFields, ItemRef, QuotesItemError
+from jess.commands.items.next_step import StepWait
 from jess.commands.layer import CommandError
 from jess.commands.sources.views import SourceFile, SourcePassage
 from jess.db.calendar_models import CalendarEventRow
@@ -59,8 +59,6 @@ def loaded_in(content: BaseModel) -> Loaded:
     for model in _models(content):
         if isinstance(model, ItemFields | ItemRef):
             found.items.add(model.id)
-            if isinstance(model, ItemFields):
-                found.whole.add(model.id)
         elif isinstance(model, CalendarEventView):
             found.events.add(model.id)
         elif isinstance(model, LoadedPage):
@@ -73,8 +71,16 @@ def loaded_in(content: BaseModel) -> Loaded:
             found.threads.add(model)
         for name in _ITEM_FIELDS & type(model).model_fields.keys():
             found.items.update(_ids(getattr(model, name)))
+        found.whole.update(_whole(model))
         found.untrusted |= getattr(model, "untrusted", False) is True
     return found
+
+
+def _whole(model: BaseModel) -> set[UUID]:
+    """The item it holds more of than the title: all of it, or whom it waits on."""
+    if isinstance(model, ItemFields):
+        return {model.id}
+    return {model.item_id} if isinstance(model, StepWait) else set()
 
 
 def loaded_in_refusal(error: CommandError) -> Loaded | None:

@@ -9,6 +9,7 @@ import { useDrawn } from "@/pencil/use-marks";
 import { useFormat } from "@/shell/format";
 import { useAssistant } from "@/lib/theme";
 import type { Arranged, Group, Item } from "./data";
+import { NextStepLine } from "./next-step";
 import { dueDay, length, progressOf, whoOf } from "./words";
 
 export interface RowActions {
@@ -51,6 +52,7 @@ function Name({
       >
         <span className="name">{item.title}</span>
       </button>
+      <NextStepLine item={item} />
       {sub.length > 0 && <span className="p-sub small muted num">{sub.join(" · ")}</span>}
     </span>
   );
@@ -178,6 +180,7 @@ function GroupView({ group, shown, ticked, actions }: GroupProps) {
           </button>
         )}
       </summary>
+      {project && <NextStepLine item={project} />}
       <div className="items">
         {group.rows.map((item) => (
           <Row
@@ -204,6 +207,7 @@ function GoalRow({ goal, current, onOpen }: { goal: Item; current: boolean; onOp
     >
       <span className="p-title">{goal.title}</span>
       <span className="small muted grow">Goal</span>
+      <NextStepLine item={goal} />
     </button>
   );
 }

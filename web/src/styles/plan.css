@@ -46,6 +46,8 @@
 .p-group summary > span { white-space: nowrap; }
 .p-group summary > .p-title { overflow: hidden; text-overflow: ellipsis; }
 .p-group .items { padding: 0 0 12px; }
+.p-nextstep { display: block; min-width: 0; overflow-wrap: anywhere; }
+.p-group > .p-nextstep { margin: -8px 0 8px 28px; }
 .p-group .btn.sm { height: 28px; }
 .p-title { font-weight: 600; color: var(--ink); }
 .p-progress { display: inline-flex; gap: 10px; align-items: center; width: 120px; }
@@ -62,6 +64,8 @@
 .p-columns { position: sticky; top: -24px; z-index: 2; background: var(--paper); padding: 6px 0 6px 28px; margin: 0; }
 .item.p-small { display: flex; gap: 12px; align-items: center; }
 .p-goal { font: inherit; text-align: left; width: 100%; background: none; border: 0; border-block: 1px solid var(--line); display: flex; gap: 12px; align-items: center; min-height: 48px; margin-bottom: 16px; padding-left: 28px; color: var(--ink); cursor: pointer; }
+.p-goal:has(.p-nextstep) { flex-wrap: wrap; gap: 0 12px; padding-block: 10px; }
+.p-goal > .p-nextstep { flex-basis: 100%; }
 .p-empty { display: grid; gap: 12px; justify-items: start; padding: 32px 0; }
 
 /* Adding by hand */

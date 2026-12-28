@@ -1675,6 +1675,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/{item_id}/bring-up-again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring Up Again
+         * @description Take "Leave it alone" back.
+         */
+        post: operations["bring_up_again_api_items__item_id__bring_up_again_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items/{item_id}/can-happen": {
         parameters: {
             query?: never;
@@ -1789,6 +1809,26 @@ export interface paths {
         post?: never;
         /** Unlabel Item */
         delete: operations["unlabel_item_api_items__item_id__labels__label_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{item_id}/leave-alone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leave Alone
+         * @description Never bring it up again as something you never get to, nor anything in it.
+         */
+        post: operations["leave_alone_api_items__item_id__leave_alone_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3853,6 +3893,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/slow-burn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Never Got To
+         * @description What nothing happened to for 4 weeks, in the spaces it is on for, the best candidate first.
+         */
+        get: operations["get_never_got_to_api_slow_burn_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/slow-burn/spaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Slow Burn Spaces
+         * @description Each space, with whether it is on there. How many a week, and at once, are in `/api/settings`.
+         */
+        get: operations["get_slow_burn_spaces_api_slow_burn_spaces_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/slow-burn/spaces/{space_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Turn Slow Burn */
+        put: operations["turn_slow_burn_api_slow_burn_spaces__space_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sources": {
         parameters: {
             query?: never;
@@ -5490,6 +5587,16 @@ export interface components {
             shortcuts?: {
                 [key: string]: string;
             };
+            /**
+             * Slow Burn A Week
+             * @default 1
+             */
+            slow_burn_a_week: number;
+            /**
+             * Slow Burn Under Way
+             * @default 2
+             */
+            slow_burn_under_way: number;
             /**
              * Theme Enabled
              * @default false
@@ -7444,11 +7551,14 @@ export interface components {
             jess_paused: boolean;
             /** Labels */
             labels: components["schemas"]["LabelView"][];
+            /** Left Alone */
+            left_alone: boolean;
             /** Links */
             links: components["schemas"]["LinkOut"][];
             /** Log */
             log: components["schemas"]["EventView"][];
             mode: components["schemas"]["Mode"] | null;
+            next_step: components["schemas"]["NextStep"] | null;
             occurrence: components["schemas"]["OccurrenceView"] | null;
             origin_kind: components["schemas"]["OriginKind"];
             /** Origin Ref */
@@ -7602,6 +7712,7 @@ export interface components {
             /** Labels */
             labels: components["schemas"]["LabelView"][];
             mode: components["schemas"]["Mode"] | null;
+            next_step: components["schemas"]["NextStep"] | null;
             occurrence: components["schemas"]["OccurrenceView"] | null;
             origin_kind: components["schemas"]["OriginKind"];
             /** Origin Ref */
@@ -8464,6 +8575,35 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** NeverGotTo */
+        NeverGotTo: {
+            /** Due */
+            due: string | null;
+            item: components["schemas"]["ItemRef"];
+            last: components["schemas"]["Touch"];
+            /** Left Min */
+            left_min: number | null;
+            parent: components["schemas"]["ItemRef"] | null;
+            /** Passed Over */
+            passed_over: number;
+            preset: components["schemas"]["Preset"];
+            priority: components["schemas"]["Priority"] | null;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
+            /** Start By */
+            start_by: string | null;
+            step: components["schemas"]["Step-Output"] | null;
+            /** Was Planned */
+            was_planned: boolean;
+        };
         /** NewAddress */
         NewAddress: {
             /** Address */
@@ -8650,6 +8790,26 @@ export interface components {
             line?: string | null;
             /** Title */
             title: string;
+        };
+        /**
+         * NextState
+         * @enum {string}
+         */
+        NextState: "step" | "waiting" | "blocked" | "set_aside" | "none";
+        /** NextStep */
+        NextStep: {
+            /**
+             * Blocked By
+             * @default []
+             */
+            blocked_by: components["schemas"]["ItemRef"][];
+            state: components["schemas"]["NextState"];
+            step?: components["schemas"]["Step-Output"] | null;
+            /**
+             * Waiting On
+             * @default []
+             */
+            waiting_on: components["schemas"]["StepWait"][];
         };
         /**
          * NextTo
@@ -10568,6 +10728,16 @@ export interface components {
                 [key: string]: string;
             };
             /**
+             * Slow Burn A Week
+             * @default 1
+             */
+            slow_burn_a_week: number;
+            /**
+             * Slow Burn Under Way
+             * @default 2
+             */
+            slow_burn_under_way: number;
+            /**
              * Theme Enabled
              * @default false
              */
@@ -10683,6 +10853,18 @@ export interface components {
         };
         /** @enum {string} */
         Slot: "main" | "cheap" | "cheapest_speech";
+        /** SlowBurnSpace */
+        SlowBurnSpace: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** On */
+            on: boolean;
+        };
         /** SomeThings */
         SomeThings: {
             /** Thing Ids */
@@ -10944,9 +11126,36 @@ export interface components {
          */
         Status: "not_started" | "planned" | "in_progress" | "waiting" | "done" | "paused" | "dropped";
         /** Step */
-        Step: {
+        "Step-Input": {
             /** Key */
             key: string;
+        };
+        /**
+         * Step
+         * @description An item to do next, with its next planned time, if any: from when, or only its day.
+         */
+        "Step-Output": {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** On Date */
+            on_date: string | null;
+            /** Starts At */
+            starts_at: string | null;
+            /** Title */
+            title: string;
+        };
+        /** StepWait */
+        StepWait: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Who */
+            who: string;
         };
         /** StoppedRun */
         StoppedRun: {
@@ -11168,6 +11377,11 @@ export interface components {
             tool: string;
         };
         /**
+         * Touch
+         * @enum {string}
+         */
+        Touch: "added" | "edited" | "worked_on" | "chosen" | "planned";
+        /**
          * TravelMode
          * @description Stored with your rules: never rename one.
          * @enum {string}
@@ -11277,6 +11491,11 @@ export interface components {
              * Format: uuid
              */
             space_id: string;
+        };
+        /** Turned */
+        Turned: {
+            /** On */
+            on: boolean;
         };
         /** TypedPlace */
         TypedPlace: {
@@ -11962,6 +12181,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["SettingsView"];
+        };
+        /** Written[SlowBurnSpace] */
+        Written_SlowBurnSpace_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["SlowBurnSpace"];
         };
         /** Written[SoulView] */
         Written_SoulView_: {
@@ -16289,6 +16516,51 @@ export interface operations {
             };
         };
     };
+    bring_up_again_api_items__item_id__bring_up_again_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_can_happen_api_items__item_id__can_happen_get: {
         parameters: {
             query: {
@@ -16585,6 +16857,51 @@ export interface operations {
             path: {
                 item_id: string;
                 label_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leave_alone_api_items__item_id__leave_alone_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
             };
             cookie?: never;
         };
@@ -18326,7 +18643,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Step"];
+                "application/json": components["schemas"]["Step-Input"];
             };
         };
         responses: {
@@ -18465,7 +18782,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Step"];
+                "application/json": components["schemas"]["Step-Input"];
             };
         };
         responses: {
@@ -21368,6 +21685,95 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+        };
+    };
+    get_never_got_to_api_slow_burn_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NeverGotTo"][];
+                };
+            };
+        };
+    };
+    get_slow_burn_spaces_api_slow_burn_spaces_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlowBurnSpace"][];
+                };
+            };
+        };
+    };
+    turn_slow_burn_api_slow_burn_spaces__space_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                space_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Turned"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_SlowBurnSpace_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

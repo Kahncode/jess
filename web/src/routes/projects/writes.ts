@@ -127,6 +127,9 @@ function lifeWrites(send: Send) {
       send((init) => api.POST("/api/items/{item_id}/bring-back", { ...path(id), ...init })),
     setAside: (id: string) =>
       send((init) => api.POST("/api/items/{item_id}/set-aside", { ...path(id), ...init })),
+    /** It may be brought up again as something you never get to: "Leave it alone", taken back. */
+    bringUpAgain: (id: string) =>
+      send((init) => api.POST("/api/items/{item_id}/bring-up-again", { ...path(id), ...init })),
     wait: (id: string, body: Wait) =>
       send((init) => api.POST("/api/items/{item_id}/wait", { ...path(id), body, ...init })),
   };
