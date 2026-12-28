@@ -24,7 +24,7 @@ class Backups(Protocol):
         ...
 
     def dump_kept(self, path: Path) -> None:
-        """What stays as it is now: the passkeys, the sessions and the secret inventory, as SQL."""
+        """What stays as it is now: the tables of `kept.py`, as SQL."""
         ...
 
     def load_kept(self, path: Path) -> None:

@@ -115,6 +115,9 @@ class SystemHost:
     def egress_rules(self, container: str) -> dict[str, bool]:
         return parse_rules(_docker("exec", container, "python", "-m", "jess", "secrets", "egress-rules"))
 
+    def push_rules(self, container: str) -> dict[str, bool]:
+        return parse_rules(_docker("exec", container, "python", "-m", "jess", "secrets", "push-rules"))
+
     def send_probes(self, container: str) -> list[SendProbe]:
         return parse_send_probes(_docker("exec", container, "python", "-m", "jess", "send-probe"))
 
@@ -172,7 +175,7 @@ def parse_routes(text: str) -> list[ApiRoute]:
 
 
 def parse_rules(text: str) -> dict[str, bool]:
-    """What `python -m jess secrets write-rules`, `mail-rules` or `egress-rules` prints, as JSON on its last line. No rule at all is no answer."""
+    """What `python -m jess secrets write-rules`, `mail-rules`, `egress-rules` or `push-rules` prints, as JSON on its last line. No rule at all is no answer."""
     try:
         rules = {str(name): holds is True for name, holds in json.loads(text.strip().splitlines()[-1]).items()}
     except IndexError, ValueError, AttributeError:

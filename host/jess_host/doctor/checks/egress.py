@@ -46,7 +46,7 @@ _ITEM = re.compile(r'^ *- *"?(?P<range>[0-9a-fA-F.:/]+)"?', re.MULTILINE)
 @check("egress", group="security")
 def egress(context: Context) -> list[Result]:
     containers = context.jess_containers()
-    services = {_service(context, container): container for container in containers}
+    services = {service_of(context, container): container for container in containers}
     if (proxy := services.get("egress")) is None:
         message = "The sandbox's proxy isn't there, so there was nothing to check, and no run has a way out."
         return [Result("egress", Status.WARNING, message, "Start it with `docker compose up --detach`.")]
@@ -67,7 +67,7 @@ _AS_SHIPPED = (
 )
 
 
-def _service(context: Context, container: Container) -> str:
+def service_of(context: Context, container: Container) -> str:
     """As Compose names it: the project, the service, then a number, or `run` and an id for a one-shot."""
     named = _SERVICE.match(container.name.removeprefix(f"{context.project}-"))
     return named["service"] if named else container.name
@@ -96,7 +96,7 @@ def _shared(context: Context, containers: list[Container]) -> list[str]:
         for name, holders in _HOLDERS.items()
         for container in containers
         for path in container.mounts
-        if _service(context, container) not in holders
+        if service_of(context, container) not in holders
         and ((context.root / name).is_relative_to(path) or path.is_relative_to(context.root / name))
     ]
 
@@ -110,7 +110,7 @@ def _networks(context: Context) -> list[str]:
         wrong += [
             f"{each} is on the network {name}"
             for each in network.containers
-            if _service(context, Container(each)) not in allowed or not each.startswith(f"{context.project}-")
+            if service_of(context, Container(each)) not in allowed or not each.startswith(f"{context.project}-")
         ]
     return wrong
 

@@ -1,5 +1,5 @@
 """
-`python -m jess secrets [serve | create-key | recovery-kit | rotate-key | new-vault | fetch | write-rules | mail-rules | create-egress-keys | egress-rules]`: the commands of the `secrets` container.
+`python -m jess secrets [serve | create-key | recovery-kit | rotate-key | new-vault | fetch | write-rules | mail-rules | create-egress-keys | egress-rules | push-rules]`: the commands of the `secrets` container.
 
 - `serve` (the default): check the key file, open the vault and serve `jess_secrets.api`. A key file that fails its
   checks, or no service credential, stops it with exit code 1. A missing or wrong key, or a damaged vault, doesn't:
@@ -23,6 +23,8 @@
   on the first start (`jess_secrets.egress.keys`).
 - `egress-rules`: whether `secrets` refuses a run each way out of the sandbox it must, as JSON, for the same check
   (`jess_secrets.egress.probe`).
+- `push-rules`: whether `secrets` keeps the notifications' key to itself and sends them to push services alone, as JSON,
+  for the same check (`jess_secrets.push.probe`).
 """
 
 import asyncio
@@ -64,6 +66,7 @@ def main(command: str) -> int:
         "write-rules": lambda: write_rules(sys.stdout),
         "mail-rules": lambda: mail_rules(sys.stdout),
         "egress-rules": lambda: egress_rules(sys.stdout),
+        "push-rules": lambda: push_rules(sys.stdout),
     }
     if command in unlogged:
         return unlogged[command]()
@@ -177,6 +180,13 @@ def egress_rules(out: TextIO) -> int:
     return 0
 
 
+def push_rules(out: TextIO) -> int:
+    from jess_secrets.push.probe import probe  # noqa: PLC0415 - for this command alone
+
+    out.write(json.dumps(asyncio.run(probe())) + "\n")
+    return 0
+
+
 def _alone(change: Callable[[], None], err: TextIO) -> int:
     """Run what changes the vault's key while nothing else holds the vault, saying why when it can't."""
     try:
@@ -231,8 +241,10 @@ def serve(settings: SecretsSettings) -> int:
                 "OpenRouter is a fake one: this is the end-to-end tests' stack",
                 address=str(settings.openrouter.address),
             )
+        if settings.push is not None:
+            log.warning("The push service is a fake one: this is the end-to-end tests' stack")
         origin = settings.web.origin()
-        fakes = {"google": settings.google, "openrouter": settings.openrouter}
+        fakes = {"google": settings.google, "openrouter": settings.openrouter, "push": settings.push}
         uvicorn.run(
             create_app(vault, token, settings.vault.backups, origin=origin, proxy=_proxy(settings), **fakes),
             host=service.host,

@@ -1,6 +1,6 @@
 """The tables of signing in (tech §1.9): passkeys, sign-in sessions, the setup code and passkey challenges."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import (
@@ -21,6 +21,9 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
 from jess.db.base import Base, created_at_column, user_id_column
+
+# A session unused for longer is refused
+MAX_IDLE = timedelta(days=90)
 
 
 class Passkey(Base):

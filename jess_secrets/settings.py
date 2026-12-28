@@ -67,11 +67,19 @@ class OpenRouterSettings(Section):
     address: HttpUrl
 
 
+class PushSettings(Section):
+    """Another push service than the browsers' own: the end-to-end tests' fake one."""
+
+    # What answers for the push services' hosts, as `secrets` reaches it
+    address: HttpUrl
+
+
 class SecretsSettings(Settings):
     web: WebSettings = WebSettings()
-    # None, always outside the end-to-end tests' stack: Google itself, OpenRouter itself
+    # None, always outside the end-to-end tests' stack: Google itself, OpenRouter itself, the browsers' push services
     google: GoogleSettings | None = None
     openrouter: OpenRouterSettings | None = None
+    push: PushSettings | None = None
     vault: VaultSettings
     service: ServiceSettings
     # None: no run gets a way out of the sandbox
@@ -79,10 +87,10 @@ class SecretsSettings(Settings):
 
     @model_validator(mode="after")
     def _only_the_tests_have_fakes(self) -> Self:
-        """Whoever answers for them gets the sign-ins and the model key: `secrets` doesn't start with one elsewhere."""
+        """Whoever answers for them gets the sign-ins, the model key or where your devices are: `secrets` doesn't start with one elsewhere."""
         if self.app_environment is AppEnvironment.TEST:
             return self
-        for name in ("google", "openrouter"):
+        for name in ("google", "openrouter", "push"):
             if getattr(self, name) is not None:
                 msg = f"{name} is for the end-to-end tests' stack only: remove it"
                 raise ValueError(msg)

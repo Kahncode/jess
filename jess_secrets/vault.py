@@ -15,14 +15,16 @@ same transaction. The file and its rows are `jess_secrets.store`'s.
 """
 
 import sqlite3
+from collections.abc import Callable
 from pathlib import Path
 from uuid import UUID, uuid7
 
 from pydantic import AwareDatetime
 
 from jess_secrets import events, kit
-from jess_secrets.crypto import seal, secret_data
+from jess_secrets.crypto import seal
 from jess_secrets.errors import (
+    DamagedSecretError,
     SecretHeldError,
     SecretNotFoundError,
     State,
@@ -31,10 +33,13 @@ from jess_secrets.errors import (
 )
 from jess_secrets.key_check import check_key
 from jess_secrets.store import (
-    VAULT_VERSION,
+    OWN_CONNECTION,
+    PUSH_KEY,
+    Row,
     Secret,
     all_rows,
     copy_file,
+    insert_row,
     now_text,
     owned_row,
     read_row,
@@ -93,18 +98,13 @@ class Vault:
         secret_id, now = secret_id or uuid7(), now_text()
         if details.kind is Kind.BUCKET_KEY:
             kit.bucket_of(value)
-        content = Secret(value, frozenset(details.allowed_hosts)).content()
-        associated = secret_data(VAULT_VERSION, user, details.connection, secret_id, details.kind)
-        nonce, ciphertext = seal(key, content, associated)
         with transaction(self.path) as db:
             if instead_of is not None:
                 _delete(db, instead_of, user, now)
             if db.execute("SELECT 1 FROM secrets WHERE id = ?", (str(secret_id),)).fetchone():
                 raise SecretHeldError
-            db.execute(
-                "INSERT INTO secrets VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (str(secret_id), str(user), details.connection, details.kind, nonce, ciphertext, now, now),
-            )
+            row = Row(secret_id, user, details.connection, details.kind)
+            insert_row(db, key, row, Secret(value, frozenset(details.allowed_hosts)), now)
             events.write_event(db, user=user, secret_id=secret_id, at=now, happened=Added(secret=details))
             _kit_follows(db, details.kind, now)
         return secret_id
@@ -178,9 +178,24 @@ class Vault:
         key = self._open_key()
         with transaction(self.path) as db:
             row = read_row(db, secret_id)
-        if (row.user, row.connection) != (user, connection):
+        if (row.user, row.connection) != (user, connection) or row.kind == PUSH_KEY:
             raise WrongConnectionError
         return row.unsealed(key)
+
+    def push_key(self, user: UUID, make: Callable[[], str]) -> str:
+        """The key that signs the user's notifications, made the first time. For `jess_secrets.push` alone, never answered."""
+        key = self._open_key()
+        with transaction(self.path) as db:
+            for row in all_rows(db):
+                if (row.user, row.kind) == (user, PUSH_KEY):
+                    try:
+                        return row.unsealed(key).value
+                    except DamagedSecretError:
+                        # It isn't yours to give again: a new one takes its place, and each device subscribes again
+                        db.execute("DELETE FROM secrets WHERE id = ?", (str(row.id),))
+            value = make()
+            insert_row(db, key, Row(uuid7(), user, OWN_CONNECTION, PUSH_KEY), Secret(value, frozenset()), now_text())
+        return value
 
     def kind_of(self, secret_id: UUID, *, user: UUID) -> str:
         self._open_key()
@@ -195,10 +210,11 @@ class Vault:
             events.write_event(db, user=user, secret_id=secret_id, at=now_text(), happened=happened)
 
     def held(self, user: UUID) -> list[Held]:
-        """The user's secrets in the vault: which, and when each was last saved."""
+        """The user's secrets in the vault, but the key `secrets` made: which, and when each was last saved."""
         self._open_key()
         with transaction(self.path) as db:
-            rows = db.execute("SELECT id, updated_at FROM secrets WHERE user_id = ? ORDER BY id", (str(user),))
+            query = "SELECT id, updated_at FROM secrets WHERE user_id = ? AND kind != ? ORDER BY id"
+            rows = db.execute(query, (str(user), PUSH_KEY))
             return [Held(id=UUID(secret_id), saved_at=saved_at) for secret_id, saved_at in rows]
 
     def events(self, after: int) -> list[SecretEvent]:
