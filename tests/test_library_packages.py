@@ -1,5 +1,7 @@
 """The packages the script library needs (D163): chosen, checked and installed in runs that reach the index alone."""
 
+import os
+import shutil
 import sys
 from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass, field, replace
@@ -28,7 +30,7 @@ from jess.library.bench import Bench
 from jess.library.tree import LOCK, PROJECT, Tree
 from jess.sandbox.client import Ended, Program
 from jess.settings import JessSettings, SecretsSettings
-from jess_sandbox import asked
+from jess_sandbox import asked, confine
 from jess_secrets.egress.keys import CA_CERTIFICATE
 from shared.egress_contract import Egress, Reach, StartEgress
 from shared.forward_contract import RevokeRun, RunLease
@@ -102,8 +104,13 @@ class Packages:
 
 @pytest.fixture(autouse=True)
 def _on_this_machine(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The tests' Python, and room for processes: without a user namespace, all those of this user count."""
+    """The tests' Python and uv, and room for processes: without a user namespace, all those of this user count."""
     monkeypatch.setattr(checks, "PYTHON", sys.executable)
+    # The sandbox's image has uv on a run's PATH. This machine may have it elsewhere, as CI's does
+    uv = shutil.which("uv")
+    assert uv, "uv isn't on the PATH"
+    path = os.pathsep.join((confine.ENVIRONMENT["PATH"], str(Path(uv).parent)))
+    monkeypatch.setitem(confine.ENVIRONMENT, "PATH", path)
     monkeypatch.setattr(asked, "MOST", replace(asked.MOST, processes=5000))
     monkeypatch.setattr(installing, "LIMITS", replace(installing.LIMITS, processes=5000))
 
