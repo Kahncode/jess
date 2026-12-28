@@ -126,8 +126,7 @@ class Turn(Watcher):
         loop = AgentLoop(self.held, model, stable, str, watcher=self, clock=self.clock, gate=gate)
         ended = await loop.run(prompt, history)
         while isinstance(ended, Waiting):
-            results = ended.results(await self._wait(ended.decision_id))
-            ended = await loop.run(None, loop.messages, results)
+            ended = await loop.go_on(ended, await self._wait(ended.decision_id), loop.messages)
         for missed, words in ((self.held.unchecked, _UNREAD), (self.held.unsearched, _UNSEARCHED)):
             if missed:
                 # Said by code: the model may not

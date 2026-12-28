@@ -15,7 +15,8 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
 - `code`: Python, a shell, git and a download, run in the sandbox (`sandboxed`), and what they may reach (`ways_out`).
   `files`: the files of the task they work on.
 - `scripts`: the script library: found and read. `scripts_writing`: changed, once checked. `scripts_running`:
-  one of its scripts, run.
+  one of its scripts, run. `in_scripts`: the tools one may call, `script_calls`: its calls, answered, and `deciding`:
+  its typed questions to a model.
 - `services`: the tools of the servers you connected.
 - `sources`: the files you added, searched and read.
 - `writing`: the two tools of the interview about how you write.
@@ -26,12 +27,14 @@ from jess.tools import (
     brain,
     calendar,
     code,
+    deciding,
     effects,
     event_guests,
     executor,
     files,
     free_times,
     grants,
+    in_scripts,
     items,
     labels,
     mail,
@@ -42,6 +45,7 @@ from jess.tools import (
     registry,
     rituals,
     sandboxed,
+    script_calls,
     scripts,
     scripts_running,
     scripts_writing,
@@ -56,12 +60,14 @@ __all__ = [
     "brain",
     "calendar",
     "code",
+    "deciding",
     "effects",
     "event_guests",
     "executor",
     "files",
     "free_times",
     "grants",
+    "in_scripts",
     "items",
     "labels",
     "mail",
@@ -72,6 +78,7 @@ __all__ = [
     "registry",
     "rituals",
     "sandboxed",
+    "script_calls",
     "scripts",
     "scripts_running",
     "scripts_writing",

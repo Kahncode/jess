@@ -127,6 +127,9 @@ class HeldRun:
     unchecked: bool = False
     # Its programs that reach a service take turns: each has a way out of its own, in the place of the one before
     going_out: asyncio.Lock = field(default_factory=asyncio.Lock)
+    # Its scripts that may ask you something take turns, and whether one waits for your answer: one question at a time
+    asking: asyncio.Lock = field(default_factory=asyncio.Lock)
+    asked: bool = False
     # The brain could not be searched or read
     unsearched: bool = False
 

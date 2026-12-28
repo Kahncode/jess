@@ -31,6 +31,7 @@ from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.workspaces import packages
 from jess.commands.workspaces.way_out import way_out
 from jess.db.user import require_user
+from jess.library import toolbox
 from jess.library.bench import Bench
 from jess.library.checks import command
 from jess.library.described import packages_of
@@ -61,7 +62,12 @@ async def vet(bench: Bench, tree: Tree) -> None:
 
 
 async def installed(bench: Bench, tree: Tree) -> dict[str, bytes]:
-    """The files of `packages/`, as the lock has them. None is needed beside what the sandbox's image has: empty."""
+    """What goes beside the library: the files of `packages/`, as the lock has them, and Jess's tools as functions."""
+    return {**await _packages(bench, tree), toolbox.PATH: toolbox.toolbox()}
+
+
+async def _packages(bench: Bench, tree: Tree) -> dict[str, bytes]:
+    """None is needed beside what the sandbox's image has: empty."""
     if not beyond_base(required(tree)):
         return {}
     if (there := await asyncio.to_thread(packages.kept, tree)) is not None:

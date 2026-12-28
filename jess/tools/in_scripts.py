@@ -1,0 +1,77 @@
+"""
+Which of Jess's tools a script may have (tech §1.4, §4.6; D166), and what each reads, in the words of a card.
+
+A script calls them over the connection Jess opened to run it, and each call goes through the executor of the run that
+started it. It has those it declares, and never one that run hasn't.
+"""
+
+from collections.abc import Iterable
+
+from jess.tools.registry import TOOLS, Tool
+
+# A program of its own, inside another's: a script is one. The task's files are in the folder it starts in
+_NEVER = frozenset(
+    {
+        "code_git",
+        "code_hosts",
+        "code_propose_host",
+        "code_run",
+        "files_add",
+        "files_keep",
+        "files_list",
+        "files_read",
+        "files_write",
+        "scripts_find",
+        "scripts_read",
+        "scripts_run",
+        "scripts_write",
+        "web_download",
+        # For a model that looks for a tool: a script names its own
+        "services_find",
+        # Those of the interview, which runs no script
+        "writing_ask",
+        "writing_propose",
+    }
+)
+# By how the names of tools start
+_READS = {
+    "ask_": "your answers",
+    "blocks_": "your plan",
+    "brain_": "the Brain",
+    "calendar_": "your calendars",
+    "days_": "your calendars",
+    "event_": "your calendars",
+    "items_": "your tasks",
+    "labels_": "your labels",
+    "mail_": "your mail",
+    "message_": "your mail",
+    "people_": "the people you know",
+    "plan_": "your plan",
+    "read_source": "your files",
+    "ritual": "your rituals",
+    "rules_": "your settings",
+    "search_sources": "your files",
+    "settings_": "your settings",
+    "sources_": "your files",
+    "spaces_": "your labels",
+}
+# Every script with a tool starts in their folder
+_TASK_FILES = "the files of its task"
+
+
+def for_scripts() -> list[Tool]:
+    return [TOOLS[name] for name in sorted(TOOLS.keys() - _NEVER)]
+
+
+def may_be_in_scripts(name: str) -> bool:
+    return name not in _NEVER
+
+
+def reads(tools: Iterable[str]) -> str:
+    """What a script with these can read: "Your mail, your tasks, the files of its task"."""
+    found = {
+        next((words for start, words in _READS.items() if each.startswith(start)), "the services you connected")
+        for each in tools
+    }
+    said = ", ".join([*sorted(found), _TASK_FILES])
+    return said[0].upper() + said[1:]

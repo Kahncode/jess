@@ -15,9 +15,11 @@ from jess.commands.library.changing import look_over
 from jess.commands.library.files import in_files, library_files
 from jess.commands.library.listing import ScriptFound, list_modules, nearest, spaces_of
 from jess.commands.library.recorded import Library
+from jess.commands.library.services import waiting
 from jess.commands.refused import NotFoundError
 from jess.db.library_models import LibraryRead
 from jess.db.user import require_user
+from jess.library import toolbox
 from jess.library.bench import Bench
 from jess.library.graph import imported, users_of
 from jess.library.tree import is_test, script_path, test_of
@@ -42,7 +44,7 @@ class FindWanted(Wanting):
 
 
 class ReadWanted(Wanting):
-    # Scripts by their names, or any file by its path
+    # Scripts by their names, or any file by its path. A tool by its name: how a script calls it, and what it gives
     names: Annotated[list[Annotated[str, StringConstraints(max_length=200)]], Field(min_length=1, max_length=10)]
     # As a past version had them, by its id in `versions`: to put one back, write it again
     version: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{40}$")] | None = None
@@ -101,7 +103,10 @@ async def find(call: Call, wanted: FindWanted) -> Result:
 async def read(call: Call, wanted: ReadWanted) -> Result:
     library = await look_over(Bench.of(call.held), to_run=False)
     known = library.in_use.keys() | library.folder.keys()
-    named = [each if "/" in each else script_path(each) for each in wanted.names]
+    tools = [FileRead(path=toolbox.PATH, text=text) for each in wanted.names if (text := toolbox.function_of(each))]
+    named = [each if "/" in each else script_path(each) for each in wanted.names if not toolbox.function_of(each)]
+    if not named:
+        return Result(f"Read {len(tools)} tools", FilesRead(files=tools))
     if wanted.version is None and (missing := [each for each in named if each not in known]):
         raise NoSuchScriptError(missing)
     paths = list(dict.fromkeys(each for path in named for each in (path, *_tests_beside(path, known))))
@@ -113,7 +118,8 @@ async def read(call: Call, wanted: ReadWanted) -> Result:
         past = await in_files(lambda: files.repo.history(files.area, paths[0], _PAST_VERSIONS))
     versions = [Version(id=each.id, at=each.at.isoformat(), summary=each.summary) for each in past]
     return Result(
-        f"Read {len(paths)} files", FilesRead(files=[shown(library, each) for each in paths], versions=versions)
+        f"Read {len(paths)} files",
+        FilesRead(files=[*tools, *(shown(library, each) for each in paths)], versions=versions),
     )
 
 
@@ -151,7 +157,9 @@ def _text(content: bytes) -> str:
 
 async def modules_for(session: AsyncSession, call: Call, library: Library) -> list[ScriptFound]:
     spaces = await spaces_of(session, item_id=call.held.item_id, chat_id=call.held.chat_id)
-    return await list_modules(session, library.in_use, spaces)
+    waits = await waiting(session, library.in_use)
+    found = await list_modules(session, library.in_use, spaces)
+    return [each.model_copy(update={"waits_for": waits.get(each.name or "", [])}) for each in found]
 
 
 async def note_read(session: AsyncSession, call: Call, library: Library, paths: Iterable[str]) -> None:

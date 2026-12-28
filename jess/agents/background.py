@@ -31,6 +31,7 @@ from jess.commands.models.roles import Role
 from jess.commands.runs.leases import HeldRun
 from jess.commands.runs.parking import Parked
 from jess.commands.runs.registry import Outcome, RunResult
+from jess.db.plain import plain
 from jess.tools.loaded import CORE_LOADED, Loaded, record_sources
 
 
@@ -64,11 +65,12 @@ async def _run[T: BaseModel](held: HeldRun, task: AgentTask[T], user_id: UUID) -
     if held.state is None:
         ended = await loop.run(task.text)
     else:
-        asked = Waiting(held.state["call_id"], held.id, "", held.state["others"])
-        ended = await loop.run(None, restored(held.state["history"]), asked.results(held.state["answer"]))
+        asked = Waiting(held.state["call_id"], held.id, "", held.state["others"], held.state["script"])
+        ended = await loop.go_on(asked, held.state["answer"], restored(held.state["history"]))
     if not isinstance(ended, Waiting):
         return ended
     state = {"stable": stable, "history": stored(loop.messages), "call_id": ended.call_id, "others": ended.others}
+    state["script"] = plain(ended.script)
     return Parked(ended.title, state)
 
 
