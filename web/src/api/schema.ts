@@ -4492,6 +4492,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/writing/interview/so-far": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get So Far
+         * @description What the last one gathered, by part: your emails' habits, and what you answered. Nothing is saved before the end.
+         */
+        get: operations["get_so_far_api_writing_interview_so_far_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/writing/parts": {
         parameters: {
             query?: never;
@@ -5969,8 +5989,12 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Link */
+            link: string | null;
             /** Thread Id */
             thread_id: string | null;
+            /** Title */
+            title: string | null;
         };
         /** ContactsFound */
         ContactsFound: {
@@ -6365,6 +6389,7 @@ export interface components {
              * @enum {string}
              */
             kind: "effect";
+            meeting?: components["schemas"]["MeetingChecked"] | null;
             message?: components["schemas"]["MessageShown"] | null;
             recipient?: components["schemas"]["RecipientBeside"] | null;
         };
@@ -7244,8 +7269,20 @@ export interface components {
             /** Run Id */
             run_id: string | null;
         };
+        /** InterviewSoFar */
+        InterviewSoFar: {
+            /** Asked */
+            asked: number;
+            /** Parts */
+            parts: components["schemas"]["PartSoFar"][];
+        };
         /** InterviewView */
         InterviewView: {
+            /**
+             * Begun At
+             * Format: date-time
+             */
+            begun_at: string;
             /** Chat Id */
             chat_id: string | null;
             /** Emails */
@@ -8090,6 +8127,21 @@ export interface components {
          * @enum {string}
          */
         MarkState: "met" | "skipped" | "confirmed";
+        /**
+         * MeetingChecked
+         * @description What code looked at for a meeting agreed by email, whose event an approval creates.
+         */
+        MeetingChecked: {
+            /** Free */
+            free: boolean | null;
+            /**
+             * Length From
+             * @enum {string}
+             */
+            length_from: "said" | "usual" | "default";
+            /** Minutes */
+            minutes: number;
+        };
         /** MeetingNotes */
         MeetingNotes: {
             /** About */
@@ -8912,6 +8964,18 @@ export interface components {
             text: string;
             /** Untrusted */
             untrusted: boolean;
+        };
+        /**
+         * PartSoFar
+         * @description A part, with what the interview has for it. Neither: it wasn't asked about yet.
+         */
+        PartSoFar: {
+            /** Name */
+            name: string;
+            /** Said */
+            said: components["schemas"]["SaidOfPart"][];
+            /** Seen */
+            seen: string;
         };
         PartSpec: components["schemas"]["BuiltInPart"] | components["schemas"]["OwnPart"];
         /** @enum {string} */
@@ -10124,6 +10188,13 @@ export interface components {
             path: string;
             /** Text */
             text: string;
+        };
+        /** SaidOfPart */
+        SaidOfPart: {
+            /** Answer */
+            answer: string;
+            /** Question */
+            question: string;
         };
         /** SamePerson */
         SamePerson: {
@@ -22815,6 +22886,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InterviewChat"];
+                };
+            };
+        };
+    };
+    get_so_far_api_writing_interview_so_far_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewSoFar"] | null;
                 };
             };
         };

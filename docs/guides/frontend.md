@@ -28,7 +28,7 @@ CI runs the generated client's check (`uv run scripts/api_client.py --check`), l
 | `web/src/sw.ts` | The service worker: the app's shell offline, what other apps share, and Background Sync ([below](#installing-and-offline)) |
 | `web/src/router.ts` | The route tree: the frame and its screens, Sign in, the gallery, the not-found screen |
 | `web/src/screens.ts` | The registry: every screen and settings page, which the router and the navigation read |
-| `web/src/routes/` | The screens: one file, or a folder (`activity/`), each; the settings pages in `settings/`; the onboarding's wizard and steps in `setup/`; what both show in a folder of its own: connecting an account in `connect/`, the windows editor in `windows/`, picking a model in `models/`, costs and the field of a limit in `costs/`, what Jess made of a note in `added/`. The scheduling rules are in `rules/`, whose words a project's page uses too |
+| `web/src/routes/` | The screens: one file, or a folder (`activity/`), each; the settings pages in `settings/`; the onboarding's wizard and steps in `setup/`; what both show in a folder of its own: connecting an account in `connect/`, the windows editor in `windows/`, picking a model in `models/`, costs and the field of a limit in `costs/`, what Jess made of a note in `added/`, how you write in `writing/`. The scheduling rules are in `rules/`, whose words a project's page uses too |
 | `web/src/shell/` | The app's frame and what every screen shares: the routes it hangs from, the navigation and Jess's menu, the Settings frame, the live stream, the shortcuts, the undo line, the answers to decision cards and their queue, the space switcher, the formatter's context, what signing out does (`signed-out.ts`), adding things (`adding/`, [below](#adding-things-and-the-microphone)) |
 | `web/src/api/` | The API's types, generated (`schema.ts`), and the typed client (`client.ts`) |
 | `web/src/components/` | The component library: typed data and callbacks in, nothing fetched. The icons (`icons.svg`) and one icon per action (`actions.ts`) |
@@ -73,12 +73,13 @@ The navigation is built from `web/src/screens.ts`, so a screen is listed only on
 2. Export it as a `Screen` (`web/src/shell/registry.ts`): the route, its other addresses if any (`more`, such as the whole page of a project, `/projects/<id>`), and its entry: the label, the address, the icon, a tab or Jess's menu, and its `order` among them (the comment of `ScreenEntry` gives each screen's).
 3. Add it to `SCREENS` in `web/src/screens.ts`. The router adds its route, the header and the phone show its tab or menu entry, and `/` opens the first tab.
 4. When it shows one task or project, call `useItemOnScreen(id)` (`web/src/shell/chats-context.ts`), `null` while none is open: a chat started from the Jess bar is then about it.
+5. Show words that may be someone else's (an email, an event, a name) as text, and a link that comes with them with `<OutsideLink>` (`web/src/components/outside-link.tsx`): it is a link only at an `https` address.
 
 `web/src/routes/activity/screen.tsx` is the example; `web/src/routes/projects/screen.tsx` has a second address. Test the screen through the router (`renderAt` of `web/src/test/app.tsx`, with `serve` and `fakeEventSource` of `web/src/test/fakes.ts`).
 
 ## Adding a settings page
 
-A page is a `SettingsPage` (`web/src/shell/registry.ts`): its id (its address, `/settings/<id>`), its title, the line under it in the phone's list, and its component, which shows the page's content only: the frame gives the list, the title on a phone and Back. Add it to `SETTINGS_PAGES` in `web/src/screens.ts`, in the order of `setup-settings.js`. Settings joins Jess's menu with its first page. The pages are in `web/src/routes/settings/` (`pages.ts` lists them); a setting changes with `useChangeSettings()` (`data.ts`), which shows the change on the undo line and gives every screen the new settings at once.
+A page is a `SettingsPage` (`web/src/shell/registry.ts`): its id (its address, `/settings/<id>`), its title, the line under it in the phone's list, and its component, which shows the page's content only: the frame gives the list, the title on a phone and Back. Add it to `SETTINGS_PAGES` in `web/src/screens.ts`, in the order of `setup-settings.js`. To ask before leaving a page with text not saved, use the router's `useBlocker`, as `AskBeforeLeaving` does in `web/src/routes/settings/how-you-write.tsx`. Settings joins Jess's menu with its first page. The pages are in `web/src/routes/settings/` (`pages.ts` lists them); a setting changes with `useChangeSettings()` (`data.ts`), which shows the change on the undo line and gives every screen the new settings at once.
 
 ## Secrets
 

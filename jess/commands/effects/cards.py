@@ -18,6 +18,7 @@ from jess.commands.decisions.raising import Card, raise_card
 from jess.commands.decisions.templates import ApproveAnswer, ApprovePayload, Fact, Template
 from jess.commands.decisions.views import Answered, DecisionState, DecisionView, database_now
 from jess.commands.effects.actions import EffectRef
+from jess.commands.effects.agreed import email_agreed_in, meeting_checked
 from jess.commands.effects.approving import HOLD, ApproveEffect, DeclineEffect, asked_of, tick_of
 from jess.commands.effects.checking import Said
 from jess.commands.effects.deciding import Wanted
@@ -84,7 +85,7 @@ class EffectKind(ApprovalKind):
         return int(HOLD.total_seconds()) if reaches else 0
 
     async def beside(self, session: AsyncSession, card: DecisionView) -> EffectBeside:
-        """Your last message its run answers: the reason it asks at all."""
+        """What it comes from, what it sends, and what was checked."""
         asked = await asked_of(session, card.id)
         effect, recipient = asked.effect.build(), await recipient_beside(session, asked.checked)
         told, message = effect.told(asked.target), None
@@ -104,7 +105,8 @@ class EffectKind(ApprovalKind):
             action=effect.action,
             recipient=recipient,
             message=message,
-            email_id=await _email_of(session, asked),
+            email_id=await _email_of(session, asked) or await email_agreed_in(session, card.id),
+            meeting=await meeting_checked(session, card.id),
         )
 
     async def carry_out(

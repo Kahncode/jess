@@ -1,5 +1,5 @@
-// What is open beside the week, or over it on a phone (plan-week.js): an event with its link to Google Calendar, or a
-// block with its task. An event's words may be anyone's: they are text, never markup (tech §1.3).
+// What is open beside the week, or over it on a phone (plan-week.js): an event with its link to Google Calendar and
+// what to know before a meeting, or a block with its task. An event's words may be anyone's: they are text, never markup (tech §1.3).
 
 import { Button } from "@/components/button";
 import { ActionIcon } from "@/components/icon";
@@ -7,6 +7,7 @@ import { Outside } from "@/components/surfaces";
 import { useFormat } from "@/shell/format";
 import type { Clash, Entry } from "./arrange";
 import { BlockPane } from "./block-pane";
+import { MeetingNotes } from "./meeting-notes";
 import { Facts, Head } from "./pane-parts";
 import { TripPane } from "./trip-pane";
 import type { MovingBlocks } from "./use-moving";
@@ -53,6 +54,7 @@ function EventDetails({ entry, now }: { entry: EventEntry; now: Date }) {
           As last read at {readAt(format, calendar.last_read_at, now)}. It may have changed since.
         </p>
       )}
+      {event.notes && <MeetingNotes notes={event.notes} />}
       <Facts
         facts={[
           ["Calendar", calendar?.name],

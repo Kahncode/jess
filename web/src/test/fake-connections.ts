@@ -65,12 +65,32 @@ export function unfinished(id: string, clientId: string | null, more: Partial<Co
   });
 }
 
+/** Looking back a year in an account, a month of it read. */
+export function lookingBack(
+  id: string,
+  more: Partial<Schemas["LookingBack"]> = {},
+): Schemas["LookingBack"] {
+  return {
+    connection_id: id,
+    back: "year",
+    state: "looking",
+    reached_at: "2026-11-24T08:00:00Z",
+    until: "2025-12-24T08:00:00Z",
+    emails: 210,
+    people: 34,
+    problem: null,
+    ...more,
+  };
+}
+
 export interface FakeConnections {
   connections: Connection[];
   /** What the next tests find: null for what works. */
   test: Pick<Schemas["TriedConnection"], "problem" | "contacts" | "mail">;
   setup: Schemas["JessCalendarSetup"];
   travel: Schemas["WriteCheck"];
+  /** How far back each account looks for people, once you said. */
+  lookingBack: Schemas["LookingBack"][];
   /** Why the next sign-in can't start. */
   refusal: string | null;
   writes: [string, unknown][];
@@ -84,6 +104,7 @@ export function fakeConnections(held: Partial<FakeConnections> = {}): FakeConnec
     test: { problem: null, contacts: null, mail: null },
     setup: { state: "made", calendar_id: "jess", candidates: [] },
     travel: WORKS,
+    lookingBack: [],
     refusal: null,
     writes: [],
     ...held,
@@ -131,6 +152,13 @@ export function connectionAnswers(fake: FakeConnections): Record<string, Answer>
       ];
       const missing = isSignedIn(now) ? needs.filter((each) => !now.granted.includes(each)) : [];
       return written(change(id, { missing, mail: { ...now.mail, choice } }));
+    }),
+    "GET /api/people/looking-back": () => Response.json(fake.lookingBack),
+    "PUT /api/connections/*/people": recorded((id, body) => {
+      const { back } = body as Schemas["HowFarBack"];
+      const others = fake.lookingBack.filter((each) => each.connection_id !== id);
+      fake.lookingBack = [...others, lookingBack(id, { back })];
+      return written(null);
     }),
     "DELETE /api/connections/*": recorded(() => {
       fake.connections = [];

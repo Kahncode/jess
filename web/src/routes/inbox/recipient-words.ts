@@ -15,7 +15,8 @@ export interface BesidePart {
   rows?: Row[];
 }
 
-const UNCHECKED = "Couldn't check";
+export const UNCHECKED = "Couldn't check";
+export const CHECKED = "What I checked";
 
 const counted = (count: number, one: string) => `${String(count)} ${one}${count === 1 ? "" : "s"}`;
 
@@ -85,6 +86,6 @@ export function recipientParts(
   }
   return [
     ...(recipient.warned ? [{ title: "Before you answer", text: askFirst(recipient) }] : []),
-    { title: "What I checked", rows: checked(format, recipient, now) },
+    { title: CHECKED, rows: checked(format, recipient, now) },
   ];
 }

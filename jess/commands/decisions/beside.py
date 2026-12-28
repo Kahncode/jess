@@ -12,7 +12,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from jess.commands.decisions.day_email import MailDayBeside
-from jess.commands.decisions.message import AskedIn, MessageBeside, MessageShown
+from jess.commands.decisions.message import AskedIn, MeetingChecked, MessageBeside, MessageShown
 from jess.commands.decisions.planned import MovesBeside, NoFitBeside, PutOffBeside
 from jess.commands.decisions.recipient import RecipientBeside
 from jess.commands.decisions.templates import Fact
@@ -200,8 +200,10 @@ class EffectBeside(_Beside):
     recipient: RecipientBeside | None = None
     # None: the effect sends no message
     message: MessageShown | None = None
-    # The email it answers (`GET /api/mail/emails/{email_id}`)
+    # The email it answers, or the one that agreed its meeting (`GET /api/mail/emails/{email_id}`)
     email_id: UUID | None = None
+    # What was checked of that meeting
+    meeting: MeetingChecked | None = None
 
 
 class UncertainBeside(_Beside):
