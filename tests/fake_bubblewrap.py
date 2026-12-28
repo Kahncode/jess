@@ -18,8 +18,8 @@ def command_in(work: Path) -> Callable[..., list[str]]:
     from jess_sandbox import inside  # noqa: PLC0415
     from jess_sandbox.asked import Limits  # noqa: PLC0415
 
-    def command(program: tuple[str, ...], limits: Limits, *, told: int, channel: int, left: int) -> list[str]:
-        ours = (limits.memory_mb, limits.processes, limits.files_mb, channel, left)
+    def command(program: tuple[str, ...], limits: Limits, *, told: int, channel: int, left: int, gate: int = 0) -> list[str]:
+        ours = (limits.memory_mb, limits.processes, limits.files_mb, channel, left, gate)
         started = [sys.executable, "-I", "-S", inside.__file__, *map(str, ours), "--", *program]
         return [sys.executable, "-I", "-S", __file__, str(told), str(work), *started]
 

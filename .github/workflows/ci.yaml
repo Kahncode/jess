@@ -749,7 +749,7 @@ jobs:
             "$JESS_ROOT/config/egress-keys/ca.key $jess 400"
             "$JESS_ROOT/config/run-tokens $jess 700"
             "$JESS_ROOT/config/run-tokens/signing.key $jess 400"
-            "$JESS_ROOT/config/sandbox-ca $jess 700"
+            "$JESS_ROOT/config/sandbox-ca $jess 755"
             "$JESS_ROOT/config/vault-key $jess 700"
             "$JESS_ROOT/config/vault-key/master.key $jess 400"
             "$JESS_ROOT/data $jess 2770"

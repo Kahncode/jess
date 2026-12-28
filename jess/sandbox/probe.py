@@ -28,6 +28,10 @@ _KNOWN = [
     "PYTHONDONTWRITEBYTECODE",
     "PYTHONUNBUFFERED",
     "JESS_CHANNEL",
+    "GIT_CONFIG_COUNT",
+    *(f"GIT_CONFIG_{each}_{number}" for each in ("KEY", "VALUE") for number in range(2)),
+    *(f"GIT_{who}_{each}" for who in ("AUTHOR", "COMMITTER") for each in ("NAME", "EMAIL")),
+    "GIT_TERMINAL_PROMPT",
 ]
 # The internet, and Jess's other containers by name
 _ELSEWHERE = [

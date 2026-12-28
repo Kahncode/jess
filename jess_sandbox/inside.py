@@ -9,6 +9,7 @@ import contextlib
 import os
 import resource
 import signal
+import socket
 import stat
 import subprocess
 import sys
@@ -18,11 +19,13 @@ import time
 _MEGABYTE = 1024 * 1024
 _OPEN_FILES = 1024
 _NOT_FOUND, _KILLED = 127, 128
+# The proxy's certificate authority (jess_sandbox/confine.py): it opens every connection, so no other is trusted
+_CA = "/etc/jess/ca/ca.crt"
 
 
 def main(argv: list[str]) -> int:
-    memory_mb, processes, files_mb, channel, left = (int(each) for each in argv[:5])
-    program = argv[6:]
+    memory_mb, processes, files_mb, channel, left, gate = (int(each) for each in argv[:6])
+    program = argv[7:]
     with tarfile.open(fileobj=sys.stdin.buffer, mode="r|") as files:
         files.extractall(filter="data")
 
@@ -44,7 +47,7 @@ def main(argv: list[str]) -> int:
                 resource.prlimit(process, name, (most, most))
 
     folder = os.getcwd()  # noqa: PTH109
-    environment = os.environ | {"JESS_CHANNEL": str(channel)}
+    environment = os.environ | {"JESS_CHANNEL": str(channel)} | (_way_out(gate) if gate else {})
     try:
         ended = subprocess.run(  # noqa: S603 - the program asked for, confined
             program,
@@ -61,6 +64,16 @@ def main(argv: list[str]) -> int:
     with os.fdopen(left, "wb") as out, tarfile.open(fileobj=out, mode="w|") as files:
         _pack(files, folder)
     return ended.returncode if ended.returncode >= 0 else _KILLED - ended.returncode
+
+
+def _way_out(gate: int) -> dict[str, str]:
+    """Listen on the run's own loopback, and hand that over: whoever calls there is answered from outside the run."""
+    with socket.create_server(("127.0.0.1", 0)) as listener, socket.socket(fileno=gate) as outside:
+        socket.send_fds(outside, [b"\0"], [listener.fileno()])
+        proxy = f"http://127.0.0.1:{listener.getsockname()[1]}"
+    names = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY")
+    trusted = ("SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "PIP_CERT", "GIT_SSL_CAINFO")
+    return dict.fromkeys([*names, *map(str.lower, names)], proxy) | dict.fromkeys(trusted, _CA)
 
 
 def _in_a_run() -> bool:

@@ -13,6 +13,7 @@ from jess_sandbox import confine
 from jess_sandbox.confined import Command
 from jess_sandbox.places import Places
 from jess_sandbox.session import Session
+from jess_sandbox.way_out import PROXY
 from shared.sandbox_frames import LEASE_SECONDS, MOST_BYTES, PATH, PROTOCOL
 
 _HEAD_SECONDS = 10
@@ -28,6 +29,7 @@ class Service:
     places: Places
     command: Command = confine.command
     lease_seconds: float = LEASE_SECONDS
+    proxy: tuple[str, int] = PROXY
     _sessions: set[asyncio.Task[None]] = field(default_factory=set)
 
     async def listen(self, host: str, port: int) -> asyncio.Server:
@@ -50,7 +52,7 @@ class Service:
                 await writer.drain()
                 return
             writer.write(f"HTTP/1.1 {status}\r\nconnection: upgrade\r\nupgrade: {PROTOCOL}\r\n\r\n".encode())
-            await Session(reader, writer, self.places, self.command, self.lease_seconds).serve()
+            await Session(reader, writer, self.places, self.command, self.lease_seconds, self.proxy).serve()
         except ConnectionError, TimeoutError, asyncio.IncompleteReadError, asyncio.LimitOverrunError:
             pass
         finally:
