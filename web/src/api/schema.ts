@@ -561,6 +561,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brain/page/facts/choose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose Fact
+         * @description Which of two facts that contradict each other is right, or both. None: the question goes, and nothing changes.
+         */
+        post: operations["choose_fact_api_brain_page_facts_choose_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brain/page/facts/confirm": {
         parameters: {
             query?: never;
@@ -6126,6 +6146,21 @@ export interface components {
             template: "choose";
         };
         /**
+         * ChooseFact
+         * @description Your answer: the facts that are right, one or both, which you said from now on; the one left out goes.
+         *
+         *     None is right: the question is dismissed, and the page stays as it is.
+         */
+        ChooseFact: {
+            /**
+             * Conflict Id
+             * Format: uuid
+             */
+            conflict_id: string;
+            /** Right */
+            right: string[];
+        };
+        /**
          * ChooseHelp
          * @description Your spaces and labels as chosen: at least one space.
          */
@@ -6316,6 +6351,19 @@ export interface components {
             title: string;
             /** Yes Label */
             yes_label: string;
+        };
+        /**
+         * ConflictView
+         * @description Two facts that contradict each other, until you say which is right.
+         */
+        ConflictView: {
+            /** Facts */
+            facts: components["schemas"]["FactView"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
         };
         /**
          * ConnectionActions
@@ -9579,6 +9627,8 @@ export interface components {
         PageView: {
             /** Cap */
             cap: number | null;
+            /** Conflicts */
+            conflicts: components["schemas"]["ConflictView"][];
             /** Facts */
             facts: components["schemas"]["FactView"][];
             /** History */
@@ -14129,7 +14179,7 @@ export interface operations {
                     "application/json": components["schemas"]["PageView"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14167,7 +14217,7 @@ export interface operations {
                     "application/json": components["schemas"]["Written_PageView_"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14211,7 +14261,7 @@ export interface operations {
                     "application/json": components["schemas"]["Written_NoneType_"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14249,7 +14299,45 @@ export interface operations {
                     "application/json": components["schemas"]["Written_PageView_"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `page_path`: not a page's path; `too_long`: over the core facts' cap, with `length` and `cap` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    choose_fact_api_brain_page_facts_choose_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChooseFact"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_PageView_"];
+                };
+            };
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14287,7 +14375,7 @@ export interface operations {
                     "application/json": components["schemas"]["Written_PageView_"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14325,7 +14413,7 @@ export interface operations {
                     "application/json": components["schemas"]["Written_PageView_"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14363,7 +14451,7 @@ export interface operations {
                     "application/json": components["schemas"]["Written_PageView_"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14400,7 +14488,7 @@ export interface operations {
                     "application/json": components["schemas"]["PageCommit"][];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14438,7 +14526,7 @@ export interface operations {
                     "application/json": components["schemas"]["Written_PageView_"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14476,7 +14564,7 @@ export interface operations {
                     "application/json": components["schemas"]["Written_PageView_"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;

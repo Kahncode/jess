@@ -1,6 +1,6 @@
 # Brain
 
-Linked Markdown pages that you and Jess both write (features §16, §16b; tech §6.2; D136 to D138; migrations 0059 and 0063). Part of the [backend](backend.md); in the API and in [runs](#in-runs); its screen is [the Brain](frontend.md), and [a person's page](frontend.md) shows the summary and the facts of theirs, to confirm or delete. `jess/commands/brain/`. A page in `people/` or `companies/` is also [a person or a company](people.md).
+Linked Markdown pages that you and Jess both write (features §16, §16b; tech §6.2; D136 to D138, D172; migrations 0059, 0063 and 0089). Part of the [backend](backend.md); in the API and in [runs](#in-runs); its screen is [the Brain](frontend.md), and [a person's page](frontend.md) shows the summary and the facts of theirs, to confirm or delete. `jess/commands/brain/`. A page in `people/` or `companies/` is also [a person or a company](people.md).
 
 ## A page
 
@@ -24,7 +24,7 @@ A client since October, waiting for a revised quote.
 - First quote sent, 2026-10-20
 ```
 
-- **The format** is read and written by one module (`page.py`; a fact's line in `known.py`). A page is its lines: a change touches those it is about, and every other byte stays, line breaks and bytes that aren't UTF-8 included. A page by hand may have any shape. A person's or a company's also holds its row's id in the frontmatter, `jess_id` ([People](people.md#one-for-each-page)).
+- **The format** is read and written by one module (`page.py`; an entry of a list in `entries.py`, a fact's line in `known.py`). A page is its lines: a change touches those it is about, and every other byte stays, line breaks and bytes that aren't UTF-8 included. A page by hand may have any shape. A person's or a company's also holds its row's id in the frontmatter, `jess_id` ([People](people.md#one-for-each-page)).
 - **A fact** is an entry of the list under `Facts`, with the indented lines after it. It ends with how Jess knows it: `stated` (`you said`), `inferred` (`worked out`, and from what) or `claimed` (`claimed by`, and whose claim). Only the last parentheses count, and what Jess writes is put on one line, so a claim can't be worded to pass for something you said. A line with no such ending was written by hand: you said it.
 - **Links** are `[[Marta]]`, or `[[people/Marta]]` where two pages share a name; of two, the one in the same folder comes first. A link to a page that doesn't exist leads nowhere (`path: null`).
 - **Names:** no hidden name, and none of `\ / : * ? " < > | [ ] # ^`, on 100 characters at most. A file put there by hand under another name, or that isn't `.md`, is committed but is no page.
@@ -42,8 +42,10 @@ A client since October, waiting for a revised quote.
 | `brain.correct` | `POST /page/facts/correct` | the line replaced |
 | `brain.forget` | `POST /page/facts/forget` | the line deleted, and an entry of the page's history that says the same |
 | `brain.confirm` | `POST /page/facts/confirm` | a fact worked out or claimed becomes one you said |
+| `brain.choose_fact` | `POST /page/facts/choose` | your answer to [Which is right?](#which-is-right): the facts that are right, or none |
+| `brain.merge_pages`, `brain.mend_link`, `brain.ask_which` | none | [the weekly tidying's](#kept-in-order) |
 
-`GET /api/brain` gives the folders with their counts and pages, `GET /page?path=` a page with its text, its version, its facts typed and its links both ways, and `GET /page/history?path=` its latest 200 commits, a deleted page's too. A fact is named by its text; `404 fact_not_found` once it is gone. In the API you are the one who writes, so a fact is always `stated`; a run's is checked by the commands ([below](#in-runs)).
+`GET /api/brain` gives the folders with their counts and pages, `GET /page?path=` a page with its text, its version, its facts typed, those that contradict each other (`conflicts`) and its links both ways, and `GET /page/history?path=` its latest 200 commits, a deleted page's too. A fact is named by its text; `404 fact_not_found` once it is gone. In the API you are the one who writes, so a fact is always `stated`; a run's is checked by the commands ([below](#in-runs)).
 
 - **What you write is said by you:** in a page you save, a fact line that is new or changed gets `(you said, <today>)`, whatever it said of itself. A line left as it was, moved or not, keeps its own, and its bytes that aren't UTF-8, which the API shows as `�`. In one Jess saves, a new line that doesn't say how it is known was worked out.
 - **Never overwritten blindly:** a save over a newer version, yours or Jess's, is refused with both texts (`409 page_changed`). The other commands apply to the page as it is now, so they keep what was written meanwhile; a file that changes on the disk while one writes is read again and the change applied again, three tries in all (`409 changed_meanwhile`).
@@ -65,13 +67,30 @@ What Jess remembers and recalls by itself. The tools are in `jess/tools/brain.py
 - **A fact found in a file or a thread** is added as `claimed`, by who said it, when you keep it on [the source's card](sources.md#going-through-it), or at once if you allowed that.
 - **A run never writes a page's text:** it starts an empty page and adds facts (403 `facts_only`), so each says how it is known.
 - **A fact is there already** when the page says the same but for its own name, capitals, quotes and the punctuation around words: "Marta prefers email" on Marta's page is "Prefers email". Any other sign counts: "€500" isn't "$500". Only a stronger word changes it.
-- **Where it comes from** is in `fact_sources`, by the hash of its text: the run and, for what you said, the message. It follows a page that is renamed. Nothing shows it.
+- **Where it comes from** is in `fact_sources`, by the hash of its text: the run and, for what you said, the message. It follows a page that is renamed or [merged](#kept-in-order), and a fact whose link changed. Nothing shows it.
 - **Whose words a page holds** (`loaded.py`): one with a claim is someone else's, whole, so it is checked, marked and taints the run ([outside words](outside-words.md)). So is one a tainted run named, and one that links to it. Confirming or deleting its claims clears the first; a name a tainted run gave stays someone else's.
 - **What was read** is in `run_sources` (kind `page`), for each page a search or a read gave, with the projects, people and companies it links to, and itself when it is one. [Confidentiality](effects.md#pages-of-the-brain) reads them.
 - **The core facts** (`core.py`) are in the stable part of a chat's turn, a background agent's, the sorting's and the splitting's prompts, and those of [going through a source](sources.md#going-through-it), and in their sources. What a text for someone else gives away of them is [a warning](effects.md#the-core-facts). They never hold a claim, and a fact of another kind named "Core facts" is refused. A write over the cap gives Jess the size, and it shortens them with the same tools. When the file can't be read, the run goes on without them.
 - **When the brain can't be searched**, the tool says so and code ends the chat's reply with a line that says it too. Without GBrain, `way: files` tells the model that only words were looked for.
 - **Before a long chat is shortened**, its facts are kept by the same rules ([chat](chat.md)).
 - **Parts marked for Jess:** on a page with any, a run writes in them and nowhere else ([rituals](rituals.md#on-a-page)).
+
+## Kept in order
+
+`jess/commands/tidying/` (D172): the routine `brain.tidy`, Sundays at 05:00 at home, or as [moved in Automations](backend.md#automations). It turns on by itself once the brain has a page and Jess has a key for the models.
+
+- **Code finds what to look at** (`looking.py`): the pages changed since they were last looked at (`tidied_pages`, by a hash of the text and of the links that lead nowhere). Beside each go the pages that may be the same person or thing, by a known address both have or by names that are nearly the same ("Marta" and "Marta Lind", or one sign apart, never with other numbers), and those a link to nothing may have meant. A link is given to the model only with every page it may mean. A changed page with two facts or more is read for what contradicts. The rest is noted as looked at without a model, and a week with no change is skipped.
+- **One group a run** (`tidying_run.py`, job `brain.tidy_run`): at most 5 pages, and 50 groups a week. One typed call of the model for `classifier`, with no tool, names the pages that are the same, the links and the pages they meant, and the facts that can't both be true, all by the numbers it was given. What failed, or went over the spending limit, waits for the next Sunday. So does a page someone else changed while the model was answering. Claims go through the [gate](outside-words.md) and taint the run.
+- **Only pages Jess wrote are changed** (`written.py`): not one line of them was written by you, whether typed, confirmed, chosen or brought back by Undo. A `type:` you changed, or such a line in the text, counts. A fact you said in a chat is a line Jess wrote: its page may be merged, and the fact stays one you said. A line whose origin isn't known is yours. The commands check it themselves for every page they would touch, those whose link would only follow included, and refuse the whole change (403 `yours_too`). The core facts, a page with parts marked for Jess and one a ritual writes on or copies are never changed. So two pages you parted with Undo are never merged again.
+- **Merged** (`merging.py`): the page that says more takes the other's facts, history, links and text, or the other way round when that is refused, as when a line of yours links to the page that would go. Each fact keeps how it is known and where it comes from; of two that say the same, the stronger word stays. The links follow, and so does the row of [the person or company](people.md), with the passages of [files](sources.md) about them. A name alone doesn't make two people one: when each has a known address the other hasn't, they stay two (409 `not_the_same`). In a run that read claims, any difference is enough. So do two people with different companies, or who both have hours or a rhythm.
+- **Mended:** a link to nothing leads to the page it meant. One to a page nobody wrote yet stays.
+- **One Undo** brings back all a run merged and mended. Each question it asked is a change of its own, so that Undo leaves it.
+
+### Which is right?
+
+Two facts of a page that contradict each other are a question at the top of it, whoever wrote them: no card, no notification. They are in `fact_conflicts`, by the hashes of their texts, so the question goes when the page no longer says both. The fact you choose becomes one you said and the other goes; Both makes both yours; Leave it changes nothing. The same two never ask again. The core facts are never asked about.
+
+Tests: `tests/test_tidying.py` and `tests/test_tidying_reading.py`; `tests/test_run_table.py` holds the run to its commands.
 
 ## Files, commits and undo together
 
