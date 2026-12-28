@@ -113,15 +113,18 @@ class ScriptCalls:
                 return {"content": await decided(self.call, said.decide, self.written)}
             except CommandError as error:
                 return _error(error.code, str(error))
-        if said.tool is None:
-            return _error("not_understood", "Call Jess with the functions of library.jess")
-        asks = said.tool in TOOLS and TOOLS[said.tool].waits
+        if said.tool is not None:
+            return await self._tool(said.tool, said, message)
+        return _error("not_understood", "Call Jess with the functions of library.jess")
+
+    async def _tool(self, name: str, said: _Said, message: dict[str, Any]) -> dict[str, Any]:
+        asks = name in TOOLS and TOOLS[name].waits
         if asks and self.reaches and said.reached:
             return _error(
                 "ask_first", "Ask before you reach a service, or reach it inside once(): it would be done again"
             )
         held, clock, gate = self.call.held, self.call.clock, self.call.gate
-        answered = await call_tool(held, said.tool, said.arguments, clock, gate, only=self.tools)
+        answered = await call_tool(held, name, said.arguments, clock, gate, only=self.tools)
         if answered.status != "done":
             return unmarked(answered.content)
         if asks:

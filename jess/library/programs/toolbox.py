@@ -25,7 +25,8 @@ class RefusedError(Exception):
     """Jess didn't do it. `code` says why, `said` has all it answered."""
 
     def __init__(self, said: Mapping[str, Any]) -> None:
-        super().__init__(f"{said.get('error')}: {said.get('detail')}")
+        more = [str(each) for each in said.get("problems", [])]
+        super().__init__("\n".join([f"{said.get('error')}: {said.get('detail')}", *more]))
         self.code = str(said.get("error"))
         self.said = dict(said)
 
