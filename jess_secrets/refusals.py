@@ -4,7 +4,6 @@ from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from jess_secrets.approvals import NoPasskeyError
 from jess_secrets.bucket import BucketRefusedError
 from jess_secrets.errors import (
     DamagedSecretError,
@@ -30,7 +29,6 @@ from jess_secrets.google.maps import MapsKeyRefusedError
 from jess_secrets.google.oauth import SignInError
 from jess_secrets.heartbeat import HeartbeatRefusedError
 from jess_secrets.kit import WrongCodeError
-from jess_secrets.passkeys import PasskeyRefusedError
 from shared.effect_contract import EFFECT_NOT_ALLOWED
 from shared.egress_contract import EGRESS_NOT_ALLOWED, EGRESS_UNAVAILABLE
 from shared.forward_contract import RUN_REVOKED
@@ -54,8 +52,6 @@ _REFUSALS: dict[type[VaultError], tuple[int, str]] = {
     NoAnswerError: (status.HTTP_502_BAD_GATEWAY, "no_answer"),
     NotSentError: (status.HTTP_502_BAD_GATEWAY, "not_sent"),
     NotBackedUpError: (status.HTTP_503_SERVICE_UNAVAILABLE, "not_backed_up"),
-    NoPasskeyError: (status.HTTP_409_CONFLICT, "no_confirming_passkey"),
-    PasskeyRefusedError: (status.HTTP_403_FORBIDDEN, "passkey_refused"),
     DamagedSecretError: (status.HTTP_503_SERVICE_UNAVAILABLE, "damaged_secret"),
 }
 
