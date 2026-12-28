@@ -66,7 +66,8 @@ class DeliverReminder(Command[DecisionView | None]):
         reminder = (await session.execute(query.execution_options(populate_existing=True))).scalar_one_or_none()
         if reminder is None:
             return Done("Nothing to remind you of", None)
-        item = await get_item(session, reminder.item_id)
+        # Locked, so one finished or dropped at this moment either ends it first, or sees its card and closes it
+        item = await get_item(session, reminder.item_id, lock=True)
         at = (await session.execute(text("SELECT jess_reminder_moment(:id)"), {"id": reminder.id})).scalar_one()
         held = item.status in {Status.DONE, Status.DROPPED} or item.jess_paused
         if held or at is None or at > self.claimed_at:

@@ -19,23 +19,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.days import zone_or_utc
 from jess.commands.conditions.specs import OnCondition, TimePasses
-from jess.commands.decisions.effects import close
-from jess.commands.decisions.views import DecisionState
 from jess.commands.items.common import OPEN_STATUSES, Preset, Status
 from jess.commands.items.create import CreateItem, example_space
 from jess.commands.items.lifecycle import Complete
 from jess.commands.layer import Actor, Command, Done, execute
 from jess.commands.people.views import PersonView, example_person, get_person, last_contacts, read_person
-from jess.commands.reminders.commands import matter_key
 from jess.commands.reminders.views import MORNING
 from jess.commands.series import clock
 from jess.commands.series.rules import comes_at
 from jess.db.connection_models import Connection
 from jess.db.contact_models import ContactMade, KeepInTouch
-from jess.db.decision_models import Decision
 from jess.db.models import Item, ItemPerson, Space
 from jess.db.people_models import ContactAddress
-from jess.db.reminder_models import Reminder
 from jess.db.user import require_user
 
 EveryDays = Annotated[int, Field(ge=1, le=730)]
@@ -108,7 +103,7 @@ class SetRhythm(Command[PersonView]):
         if self.every_days is None:
             for each in await read_rows(session, [person.id]):
                 if each.is_open and each.item_id is not None:
-                    await _close(session, each.item_id)
+                    await Complete(item_id=each.item_id, drop_open=True).apply(session)
             await session.execute(delete(KeepInTouch).where(this))
             return Done(f'No longer keeping in touch with "{person.name}"', await read_person(session, person.id))
         changed = update(KeepInTouch).where(this).values(every_days=self.every_days).returning(KeepInTouch.id)
@@ -171,7 +166,7 @@ class BeenInTouch(Command[None]):
         person = await get_person(session, self.person_id, alone=True)
         for each in await read_rows(session, [person.id]):
             if each.is_open and each.item_id is not None:
-                await _close(session, each.item_id)
+                await Complete(item_id=each.item_id, drop_open=True).apply(session)
         await session.execute(update(KeepInTouch).where(KeepInTouch.person_id == person.id).values(item_id=None))
         return Done(f'No need to get in touch with "{person.name}" now', None)
 
@@ -180,16 +175,6 @@ class BeenInTouch(Command[None]):
         asked = await AskInTouch.example(session)
         await execute(session, asked, actor=Actor.JESS)
         return cls(person_id=asked.person_id)
-
-
-async def _close(session: AsyncSession, item_id: UUID) -> None:
-    """The follow-up, and its card if it came."""
-    await Complete(item_id=item_id, drop_open=True).apply(session)
-    reminders = (await session.execute(select(Reminder.id).where(Reminder.item_id == item_id))).scalars()
-    keys = [matter_key(each) for each in reminders]
-    cards = select(Decision).where(Decision.matter_key.in_(keys), Decision.state == DecisionState.OPEN)
-    for card in (await session.execute(cards.with_for_update())).scalars():
-        await close(session, card, DecisionState.DISMISSED, None)
 
 
 async def _space(session: AsyncSession, person_id: UUID) -> UUID | None:
