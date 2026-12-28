@@ -22,7 +22,9 @@ from tests.fake_openrouter import (
     KEY,
     LARGE,
     LISTENER,
+    SAYER,
     SEEKER,
+    SINGER,
     SMALL,
     WHISPERER,
     FakeOpenRouter,
@@ -30,6 +32,7 @@ from tests.fake_openrouter import (
     listed,
     offer,
     speech,
+    voice,
 )
 from tests.secrets_service import client_of, service
 
@@ -132,6 +135,7 @@ async def test_roles_follow_the_two_models_unless_one_has_its_own(jess: AsyncCli
         "summaries": ("cheap", None),
         "speech_to_text": ("cheapest_speech", None),
         "embeddings": (None, None),
+        "text_to_speech": (None, None),
     }
     unused = await jess.put("/api/models/roles/research", json={"model": SMALL}, headers=write_headers())
     assert (unused.status_code, unused.json()["error"]) == (422, "role_not_offered")
@@ -185,3 +189,40 @@ async def test_no_model_finds_by_meaning_until_you_pick_one_that_keeps_nothing(
     for picked in (FINDER, None):
         choices = (await jess.put(path, json={"model": picked}, headers=write_headers())).json()["value"]
         assert {each["role"]: each["own"] for each in choices["roles"]}["embeddings"] == picked
+
+
+async def test_nothing_reads_aloud_until_you_pick_a_model_that_keeps_nothing_and_its_voice(
+    jess: AsyncClient, outside: FakeOpenRouter
+) -> None:
+    # Of these, the first keeps what it reads; the others have no voice to pick, no sound Jess plays, or too short a part
+    unfit = [
+        voice("cedar/keeper"),
+        voice("cedar/voiceless", voices=[]),
+        voice("cedar/packed", formats=("mp3",)),
+        voice("cedar/short", most=200),
+    ]
+    outside.voices += unfit
+    outside.private += [offer(each["id"], "0") for each in unfit[1:]]
+    await _give_key(jess)
+
+    listed_ = (await jess.get("/api/models/voices")).json()
+    assert [(each["model"], round(each["per_brief"], 4), each["voices"]) for each in listed_] == [
+        (SINGER, 0.0185, ["anna", "tom"]),
+        (SAYER, 0.02, ["anna", "tom"]),
+    ]
+
+    path = "/api/models/roles/text_to_speech"
+    for refused in ({"model": LARGE}, {"model": "cedar/keeper"}, {"model": SAYER, "voice": "nobody"}):
+        assert (await jess.put(path, json=refused, headers=write_headers())).status_code == 404
+    elsewhere = await jess.put(
+        "/api/models/roles/chat", json={"model": LARGE, "voice": "anna"}, headers=write_headers()
+    )
+    assert (elsewhere.status_code, elsewhere.json()["error"]) == (422, "no_voice")
+    for picked, voice_said in (
+        ({"model": SAYER}, "anna"),
+        ({"model": SAYER, "voice": "tom"}, "tom"),
+        ({"model": None}, None),
+    ):
+        choices = (await jess.put(path, json=picked, headers=write_headers())).json()["value"]
+        reads = next(each for each in choices["roles"] if each["role"] == "text_to_speech")
+        assert (reads["own"], reads["voice"], choices["gone"]) == (picked["model"], voice_said, [])
