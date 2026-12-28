@@ -90,6 +90,28 @@ async def test_deleted_it_isnt_written_again_for_that_review(desk: ReviewDesk) -
     assert kept(desk)[1][1] == FRIDAY + timedelta(weeks=1)
 
 
+@pytest.mark.parametrize("how", ["deleted", "undone"])
+async def test_a_review_brought_back_has_no_time_when_you_took_it_away(desk: ReviewDesk, how: str) -> None:
+    if how == "deleted":
+        desk.plan.desk.google.events.delete(desk.plan.desk.jess, kept(desk)[0])
+        await desk.keep_time()
+    else:
+        (written,) = await desk.rows("SELECT id AS change_set_id FROM change_sets WHERE summary LIKE 'Kept%16:00'")
+        await desk.undo(written)
+    # Skipped, the one after has its time; then the skip is undone
+    after = FRIDAY + timedelta(weeks=1)
+    await desk.next_at(after)
+    await desk.keep_time()
+    assert kept(desk)[1][1] == after
+    await desk.next_at(FRIDAY)
+    await desk.keep_time()
+    assert (desk.plan.events(), await due_at(desk)) == ({}, FRIDAY)
+
+    await desk.next_at(after)
+    await desk.keep_time()
+    assert kept(desk)[1][1] == after
+
+
 async def test_it_follows_the_routine_and_undo_takes_it_away_for_good(desk: ReviewDesk) -> None:
     event_id, _ = kept(desk)
     await desk.next_at(FRIDAY + timedelta(hours=1))

@@ -22,7 +22,7 @@ Once a week, Jess has everything ready, you answer what only you can, and the ne
   - **a project with nothing left to do** that isn't done, three at most, those you said could wait last time after the others: `wait`, `step` (which adds one) or `done`;
   - **something [you never get to](slow-burn.md):** as many as you take on in a week, while fewer than you want under way are. `next_week` suggests it with the objectives, `not_next_week` counts it as passed over, `leave_alone` ends it. Not answered, it is passed over when you end the review as done, not when you skip it;
   - **passed over three times,** it is asked what is in the way instead: `first_step` (which adds it), `avoiding`, `something_else` or `leave_alone`. Its count then starts again.
-- **Next week's objectives** (`next_week.py`): those chosen, and what is suggested, with why: `not_done`, all of them; then ten at most, `you_said` (at the loose ends), `due` by the end of that week or at risk, and the next steps of a `goal` and of a `project`. Something is suggested once, never with what it is in. Beside them, what is left of those kept and of those suggested, against the time your windows have left (`free_min`, none while a calendar can't be read). `POST /{id}/objectives` chooses the `kept`; the `left` are kept in `review_left_out` and not suggested at the next review, unless you say so there.
+- **Next week's objectives** (`next_week.py`): those chosen, and what is suggested, with why: `not_done`, all of them; then ten at most, `you_said` (at the loose ends), `due` by the end of that week or at risk, and the next steps of a `goal` and of a `project`. Something is suggested once, never with what it is in. Beside them, what is left of those kept and of those suggested, against the time your windows have left (`free_min`, none while a calendar can't be read). `POST /{id}/objectives` chooses the `kept`; the `left` are kept in `review_left_out` and not suggested at the next review, nor what they are in or what is under them, unless you say so there.
 - **Plan my week** (`planning.py`): `POST /{id}/plan` is a [replan asked for that week](scheduling.md#replanning). `plan` in the review has its run, or why it was refused, such as a calendar that can't be read, and what didn't fit with its ways out. Undo of its change set takes the whole plan back. Nothing is chosen or planned before you say so.
 
 ## The 30 minutes
@@ -31,7 +31,7 @@ An event in the Jess calendar at the review's next time (`keeping_time.py`, job 
 
 - **Moved in Google,** the review moves with it, that time alone. To a time it can't have, such as one that passed, the event goes back.
 - **Moved in Jess,** its event follows. Paused, off or with every part off, it has none.
-- **Deleted in Google,** or undone in Activity, it isn't written again for that review, which still comes.
+- **Deleted in Google,** or undone in Activity, it isn't written again for that review, which still comes. Skip that one and undo the skip, and the time kept meanwhile for the one after goes, until it is next.
 - **The planner leaves it free,** as any event of yours.
 
 ## In a chat

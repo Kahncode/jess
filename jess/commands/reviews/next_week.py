@@ -117,7 +117,7 @@ async def _suggestions(
     for item_id, why in _new(tree, said, await _due(session, review.week), await _goals(session)):
         # What it is in stands for it, and it for what it is in
         around = {*tree.line(item_id), *tree.everything_under(item_id)}
-        if not around & (known | new.keys()) and (why is WhySuggested.YOU_SAID or item_id not in before):
+        if not around & (known | new.keys()) and (why is WhySuggested.YOU_SAID or not around & before):
             new[item_id] = why
     return found + await _suggested(session, tree, review.week, dict(list(new.items())[:_MOST_NEW]))
 

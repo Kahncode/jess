@@ -86,6 +86,9 @@ async def keep_time(session: AsyncSession, client: SecretsClient, now: datetime)
         session.expunge(row)
         providers = await Providers.of(session, client, {calendar.account_id})
         event = await providers.read(calendar, row.event_id)
+        if review is not None and row.for_at != review.for_at and await _has_none(session, review.for_at):
+            # The one to come was brought back after its own time was taken away: this one was for a later review
+            review = None
         await _Kept(session, client, calendar, row, now).settle(event, review)
     elif row is None and review is not None and not await _undone(session, review.for_at):
         await _write_new(session, client, calendar, review, now)
@@ -97,6 +100,12 @@ async def _kept(session: AsyncSession, review: NextReview | None, now: datetime)
     mine = row.event_id.is_not(None) | (row.for_at == (review.for_at if review else None))
     query = select(row).where(row.starts_at > now, mine).order_by(row.event_id.is_(None), row.starts_at).limit(1)
     return (await session.execute(query.execution_options(populate_existing=True))).scalar_one_or_none()
+
+
+async def _has_none(session: AsyncSession, for_at: datetime) -> bool:
+    """You deleted that review's time, or undid it."""
+    row = select(ReviewTime.id).where(ReviewTime.for_at == for_at)
+    return (await session.execute(select(row.exists()))).scalar_one() or await _undone(session, for_at)
 
 
 async def _undone(session: AsyncSession, for_at: datetime) -> bool:

@@ -68,5 +68,7 @@ async def previous(session: AsyncSession, week: date) -> WeeklyReview | None:
 
 
 async def latest(session: AsyncSession) -> WeeklyReview | None:
-    query = select(WeeklyReview).order_by(WeeklyReview.week.desc()).limit(1)
+    """The open one, which may be before one that ended when you undid its end, or else the last."""
+    is_open = WeeklyReview.state == ReviewState.OPEN
+    query = select(WeeklyReview).order_by(is_open.desc(), WeeklyReview.week.desc()).limit(1)
     return (await session.execute(query.execution_options(populate_existing=True))).scalar_one_or_none()

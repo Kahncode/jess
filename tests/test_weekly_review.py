@@ -121,11 +121,16 @@ async def test_its_card_stays_until_it_is_done_or_skipped(desk: ReviewDesk) -> N
 
     await desk.undo(skipped)
     assert ((await desk.read())["state"], len(await desk.cards())) == ("open", 1)
-    await desk.send("skip")
+    skipped = await desk.send("skip")
     # That week alone
     assert "already" in await desk.comes(FRIDAY + timedelta(weeks=1, hours=1))
     await desk.comes(FRIDAY + timedelta(weeks=2))
     assert ((await desk.read())["week"], len(await desk.cards())) == ("2027-01-11", 1)
+
+    # Open again, it is the one to go on with, though a later one is done
+    await desk.send("done")
+    await desk.undo(skipped)
+    assert ((await desk.read())["week"], len(await desk.cards())) == (second["week"], 1)
 
 
 async def test_a_project_with_no_next_step_is_asked_about(desk: ReviewDesk) -> None:
@@ -180,8 +185,9 @@ async def test_what_you_never_get_to_is_asked_about_until_the_third_time(desk: R
 
 async def test_nothing_is_chosen_before_you_keep_it_nor_suggested_again_once_left(desk: ReviewDesk) -> None:
     plan = desk.plan
-    for name in ("Not done", "Given up"):
-        await plan.task(name)
+    await plan.task("Not done")
+    given_up = await plan.task("Given up", None, preset=Preset.PROJECT)
+    await plan.task("Its only step", parent_id=given_up)
     await plan.task("Taxes", due=date(2026, 12, 30))
     await plan.task("Insurance", due=date(2026, 12, 31))
     await choose(desk, "Not done", "Given up")
@@ -204,6 +210,7 @@ async def test_nothing_is_chosen_before_you_keep_it_nor_suggested_again_once_lef
     await desk.send("done")
 
     await desk.comes(FRIDAY + timedelta(weeks=1))
+    # Nor in part, by the step of the project given up
     assert titles((await desk.read())["next_week"]["suggestions"]) == ["Not done", "Insurance"]
     # The week after that, it may be again
     await desk.comes(FRIDAY + timedelta(weeks=2))
