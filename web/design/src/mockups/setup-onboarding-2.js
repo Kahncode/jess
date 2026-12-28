@@ -32,7 +32,12 @@
     go: 'Open Today', skip: '',
   };
 
-  const STEPS = [...window.J_STEPS, ['Brain dump', dump], ['First plan', plan], ['Routines', routines], ['Trust', trust], ['Backups', last]];
+  const home = {
+    html: say('Let me browse from your home', "Optional. I search the web from your server, and many sites refuse servers. You already use Tailscale, so a computer at home can pass that traffic on.")
+      + `<div class="card">${J.lines([J.line('Your home network', 'I get no access to it, nor to your other devices'), J.line('When that computer is off', 'I go out from the server, as before'), J.line('It takes', 'About 5 minutes')])}</div>`,
+    go: 'Set it up',
+  };
+  const STEPS = [...window.J_STEPS, ['Brain dump', dump], ['First plan', plan], ['Routines', routines], ['Trust', trust], ['Browse from home', home], ['Backups', last]];
   const names = STEPS.map(s => s[0]), PARTS = window.J_PARTS;
   const states = names.flatMap(n => [n, ...Object.keys(PARTS).filter(p => PARTS[p][0] === n)]);
   const skipFor = (step, i) => (i === 0 || step.skip === '' ? '' : `<button class="btn" data-go="onboarding:${step.skipTo || names[i + 1]}">${step.skip || 'Skip for now'}</button>`);

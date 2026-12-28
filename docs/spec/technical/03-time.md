@@ -32,6 +32,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 
 ### 3.3 Conditions
 - Small checks registered in code: a reply arrived on a thread, an event ended, an item changed status, a page changed, a parcel status. Each has a polling interval and an optional deadline ("when Bob replies, or Friday, whichever comes first").
+- **On the web or in a connected app** ("when the ski pass goes on sale"), the check is a script of the library (§4.6) that Jess writes for it, within the rules for pages (§5.4) or the connection's reads (§5.2). One that can't be told by code reads what changed with a model, and only when it changed.
 - **Each condition keeps a small saved state** (a few KB: the last value it saw, a hash, a status), so "the page changed" or "the parcel status changed" is decided by comparing in code. A condition returns `{fire, state}` (OpenClaw's trigger scripts).
 - The AI is called only when a check comes back true [user-c §10.7].
 - A **follow-up** is an item whose wake is a condition with a deadline; a reminder on a condition is one too. It fires once, on whichever comes first.

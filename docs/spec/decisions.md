@@ -822,6 +822,43 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Rejected:* every imported page as `claimed`.
 *Became:* [features §4b], [tech §4.8].
 
+## The web, connections and other agents (28/12/26)
+
+**D179. Jess has no catalogue of services in its code.** How a service connects, and which one to recommend, is looked up on the spot, from its own pages, by a skill, and shown before anything is connected. The code keeps only what holds for all: keys in the vault, reads on and actions asking, pinned descriptions, results untrusted. Google's calendar and mail stay built in, since the product depends on them (D67).
+*Why:* services, gateways and their addresses change every week, like models (§4.3). A list in the code would be wrong soon, and would favour whoever is on it.
+*Rejected:* a curated catalogue with logos and checked addresses; a suggested search service; adapters for well-known services.
+*Risk accepted:* a page can lie about where a service is. The card shows both domains and warns when they differ or are new.
+*Became:* [features §18b], [tech §5.2, §5.4].
+
+**D180. Searching the web never asks. What is limited is which addresses may be opened.** Queries are no longer checked for confidentiality. A run opens only addresses it was given word for word.
+*Why:* a question before each search would make research useless, and other assistants don't ask either. A search goes to the service you chose; an address made up by a tricked run goes to whoever tricked it.
+*Rejected:* a card for a query that uses private notes; a list of allowed sites.
+*Risk accepted:* your search service sees what Jess looks for, private matters included; a hostile page can still learn a little from which of its links is opened.
+*Became:* [features §18, §18b], [tech §1.5, §5.4].
+
+**D181. Jess searches and reads pages by itself, from where it runs, and from your home when it can.** No key, no account, no cost. A connection or the model provider's search can take over if you choose it. The home route (D36) comes with web research instead of the browser. Jess suggests it, and once set up it is used by default for searches and pages.
+*Why:* the simplest thing that works, with nothing to sign up for. Search engines and sites often refuse a data center; Jess is in a tailnet already, so a home connection is a few minutes away, without giving Jess the home network.
+*Rejected:* the model provider's paid search as the default; a paid search or page-reading service as the default; moving to a paid search when the free one is refused; pages waiting for your computer to be on.
+*Risk accepted:* public engines may refuse, change their pages, or not allow automatic searches in their terms. Then search fails, says so, and you can choose another way.
+*Supersedes:* in D36, direct as the default, for searches and pages only. The browser keeps its rules.
+*Became:* [features §18b], [tech §5.4, §5.5], M14 in the plan.
+
+**D182. MCP servers that run locally are supported like the others, in the sandbox.** With the same configuration other assistants take.
+*Why:* many services have only that, and what works in another assistant should work in Jess.
+*Rejected:* web servers only, with local ones as an exception; running them in `jess`, beside the data.
+*Became:* [features §18b], [tech §5.2].
+
+**D183. Another agent can talk to Jess, by a right of its key that is off at first.** Its words count as that agent's, never as yours.
+*Why:* an agent at work has things to ask and to hand over that no route foresees. If its words counted as yours, whoever tricks it could make Jess act at once.
+*Rejected:* items only; a talking key that can approve, or that acts as you.
+*Risk accepted:* a key that can talk can learn anything Jess knows in its spaces.
+*Became:* [features §18b], [tech §1.20].
+
+**D184. Google can't limit Jess to a folder, so the vault does.** The token can read all of Drive; `secrets` lets through only what is under the folders you picked, and the screen says so.
+*Why:* Google's narrow permission doesn't cover what is in a folder, and picking files one by one is no way to share a project.
+*Rejected:* a service account the folder is shared with, one more long-lived key; copying the folder into Jess.
+*Became:* [features §18b], [tech §5.1].
+
 ---
 
 ## Visual direction (06–13/12/26)
