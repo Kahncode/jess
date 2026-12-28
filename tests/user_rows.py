@@ -52,7 +52,7 @@ from tests.import_desk import fill_imports
 from tests.mail_rows import fill_mail
 from tests.push_desk import fill_push
 from tests.secrets_service import FakeVault, added, used
-from tests.source_rows import fill_sources
+from tests.source_rows import fill_sources, fill_workspace
 from tests.writing_desk import fill_writing
 
 # Commands whose examples together write in every table that a command writes: running all of them takes ten times longer,
@@ -66,6 +66,7 @@ FILLING = [
     "calendars.keep_jess_calendar",
     "captures.skip",
     "captures.sort",
+    "code.allow_host",
     "connections.look_back",
     "costs.set_limit",
     "effects.ask_again",
@@ -93,6 +94,7 @@ FILLING = [
     "travel.follow_google",
     "trust.set_rule",
     "updates.offer",
+    "workspaces.more_room",
     "writing.add_part",
 ]
 
@@ -127,6 +129,7 @@ async def fill(session: AsyncSession) -> None:
     item = await example_item(session, "Run 10 km")
     await write_to_log(session, item.id, EntryKind.NOTE, "6.5 km, slow but fine.", actor=Actor.YOU)
     await fill_sources(session, item.id)
+    await fill_workspace(session, item.id)
     await fill_imports(session)
     await fill_planning_tables(session, item.id)
     await fill_run_tables(session, item.id)

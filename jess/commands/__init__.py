@@ -52,6 +52,7 @@ from jess.commands import (
     tidying,
     travel,
     updates,
+    workspaces,
     writing,
 )
 from jess.commands.layer import COMMANDS, Actor, Command, CommandError, Done, Executed, NotFoundError, execute
@@ -114,5 +115,6 @@ __all__ = [
     "travel",
     "undo",
     "updates",
+    "workspaces",
     "writing",
 ]

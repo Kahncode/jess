@@ -150,7 +150,7 @@ jobs:
           lfs: true
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync --locked
-      # The sandbox's proxy as the stack runs it, for tests/test_egress_proxy.py
+      # The sandbox's proxy as the stack runs it, for tests/test_egress_proxy.py and tests/test_code_egress.py
       - run: |
           image=$(uv run python -c "import yaml; print(yaml.safe_load(open('deploy/compose.yaml'))['services']['egress']['image'])")
           container=$(docker create "$image")
@@ -479,7 +479,7 @@ jobs:
               print(json.load(response)["token"])
           EOF
           )
-          # A container in the place of the sandbox's, with what it will have: the certificate, and a run's token
+          # A container in the place of the sandbox's, with what it has: the certificate, and a run's token
           postgres=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$($COMPOSE ps --quiet postgres)")
           docker run --rm --interactive --network jess_sandbox --user "$(id -u):$(id -g)" --entrypoint python \
             --env "TOKEN=$token" --volume "$JESS_ROOT/config/sandbox-ca:/ca:ro" jess:ci - "$postgres" <<'EOF'
@@ -761,7 +761,7 @@ jobs:
             "$JESS_ROOT/config/egress-keys/ca.key $jess 400"
             "$JESS_ROOT/config/run-tokens $jess 700"
             "$JESS_ROOT/config/run-tokens/signing.key $jess 400"
-            "$JESS_ROOT/config/sandbox-ca $jess 700"
+            "$JESS_ROOT/config/sandbox-ca $jess 755"
             "$JESS_ROOT/config/vault-key $jess 700"
             "$JESS_ROOT/config/vault-key/master.key $jess 400"
             "$JESS_ROOT/data $jess 2770"

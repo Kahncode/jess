@@ -44,7 +44,9 @@ SECRETS_MODE = 0o700
 # `secrets-key` writes the key there on the first start
 VAULT_FOLDERS = ("vault", "config/vault-key", "backups/vault")
 # The keys of the sandbox's way out, which its one-shot `egress-keys` makes (tech §1.4)
-EGRESS_FOLDERS = ("config/egress-keys", "config/run-tokens", "config/sandbox-ca")
+EGRESS_FOLDERS = ("config/egress-keys", "config/run-tokens")
+# The certificate of the sandbox's way out, which the sandbox reads as a user of its own
+SANDBOX_CA, SANDBOX_CA_MODE = "config/sandbox-ca", 0o755
 VAULT_MODE = 0o700
 # The brain's search index, made again when it is missing (tech §6.2)
 INDEX, INDEX_MODE = "index", 0o700
@@ -77,6 +79,7 @@ def prepare(root: Path, image: str, address: str = DEFAULT_ADDRESS) -> Path:
     _folder(root / INDEX, INDEX_MODE)
     for name in VAULT_FOLDERS + EGRESS_FOLDERS:
         _folder(root / name, VAULT_MODE)
+    _folder(root / SANDBOX_CA, SANDBOX_CA_MODE)
     for name, mode in SECRETS.items():
         path = root / "config" / "secrets" / name
         if not path.exists():

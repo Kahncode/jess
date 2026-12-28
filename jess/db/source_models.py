@@ -86,6 +86,19 @@ class SourceRow(Base):
     created_at: Mapped[datetime] = created_at_column()
 
 
+class KeptFile(Base):
+    """A file a run kept with a task: one it made, or one of the same content that was there."""
+
+    __tablename__ = "kept_files"
+    __table_args__ = (UniqueConstraint("source_id", "item_id"),)
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    source_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("sources.id", ondelete="CASCADE"))
+    item_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("items.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = created_at_column()
+
+
 class SourceSegment(Base):
     """
     A passage of a source's text, by the characters it spans: what a search finds, and what a link leads to.

@@ -2,12 +2,16 @@
 
 import json
 import re
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from typing import Any, Self
 
 # The names a run may be given, beside those `confine` sets. Any other is refused, never dropped in silence (tech §1.6)
 ENVIRONMENT = frozenset({"LANG", "LC_ALL", "TZ"})
 _VALUE = re.compile(r"[\w.@/+:-]{1,100}", re.ASCII)
+# And what stands for a key (`secrets` makes it), under a name that says so: never a key itself
+_KEY = re.compile(r"JESS_KEY(_[A-Z0-9_]{1,40})?")
+_PLACEHOLDER = re.compile(r"jess-placeholder-[\w-]{20,80}", re.ASCII)
+_TOKEN = re.compile(r"[\w.-]{1,4096}", re.ASCII)
 _MOST_ARGUMENTS = 256
 
 
@@ -36,6 +40,8 @@ class Asked:
     environment: dict[str, str]
     limits: Limits
     for_chat: bool
+    # The run's token for the proxy, which the program never sees. None: it has no network at all
+    way_out: str | None = field(default=None, repr=False)
 
     @classmethod
     def read(cls, content: bytes) -> Self:
@@ -43,6 +49,7 @@ class Asked:
             said = json.loads(content)
             program, environment = said["program"], said.get("environment", {})
             limits, for_chat = _limits(said.get("limits", {})), said.get("for_chat", False)
+            way_out = said.get("way_out")
         except (ValueError, KeyError, TypeError, AttributeError) as error:
             msg = "not a run"
             raise RefusedError(msg) from error
@@ -53,10 +60,21 @@ class Asked:
             msg = "not a run"
             raise RefusedError(msg)
         for name, value in environment.items():
-            if name not in ENVIRONMENT or not (_text(value) and _VALUE.fullmatch(value)):
+            if not _given(name, value):
                 msg = f"a run is never given the variable {name[:50]!r}, or not with that value"
                 raise RefusedError(msg)
-        return cls(tuple(program), environment, limits, for_chat)
+        if way_out is not None and not (_text(way_out) and _TOKEN.fullmatch(way_out)):
+            msg = "not a token"
+            raise RefusedError(msg)
+        return cls(tuple(program), environment, limits, for_chat, way_out)
+
+
+def _given(name: str, value: object) -> bool:
+    if not isinstance(value, str):
+        return False
+    return bool(
+        _PLACEHOLDER.fullmatch(value) if _KEY.fullmatch(name) else name in ENVIRONMENT and _VALUE.fullmatch(value)
+    )
 
 
 def _text(value: object) -> bool:

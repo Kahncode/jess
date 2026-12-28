@@ -32,6 +32,8 @@ class Confined:
     to_run: asyncio.StreamWriter
     # Its files, as a tar, once the program ended
     left: asyncio.StreamReader
+    # Where it hands over what it listens on, when it has a way out (`way_out`)
+    gate: socket.socket
     # A handle on the first process of its namespace, whose end is that of every other. Not its number, which the kernel
     # gives again
     first: int | None = None
@@ -46,8 +48,11 @@ class Confined:
             _pipe() as (printed, out_end, outing),
             _pipe() as (errors, err_end, erring),
             _channel() as (messages, to_run, theirs),
+            _gate() as (gate, handing),
         ):
             files = {"told": telling, "channel": theirs, "left": leaving}
+            if asked.way_out is not None:
+                files["gate"] = handing
             process = await asyncio.create_subprocess_exec(
                 *command(asked.program, asked.limits, **files),
                 stdin=PIPE,
@@ -58,7 +63,7 @@ class Confined:
                 pass_fds=tuple(files.values()),
             )
         ends = [status_end, left_end, out_end, err_end]
-        run = cls(process, printed, errors, messages, to_run, files_left, _open=ends)
+        run = cls(process, printed, errors, messages, to_run, files_left, gate, _open=ends)
         try:
             run.first = await _first_process(status)
         except BaseException:
@@ -87,6 +92,7 @@ class Confined:
                 os.close(self.first)
                 self.first = None
             self.to_run.close()
+            self.gate.close()
             for transport in self._open:
                 transport.close()
 
@@ -123,6 +129,18 @@ async def _channel() -> AsyncIterator[tuple[asyncio.StreamReader, asyncio.Stream
             yield reader, writer, theirs.fileno()
         except BaseException:
             writer.close()
+            raise
+
+
+@asynccontextmanager
+async def _gate() -> AsyncIterator[tuple[socket.socket, int]]:
+    ours, theirs = socket.socketpair()
+    ours.setblocking(False)  # noqa: FBT003 - its only argument
+    with theirs:
+        try:
+            yield ours, theirs.fileno()
+        except BaseException:
+            ours.close()
             raise
 
 

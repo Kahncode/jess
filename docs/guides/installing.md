@@ -182,7 +182,7 @@ With firewalld, or another firewall, the review reports SSH and leaves it to you
 | `config/secrets/brain_token` | `jess:jess` | `400` | what Jess and the brain's search call each other with: read by the API, the worker and `brain` |
 | `config/secrets/sandbox_token` | `root:root` | `444` | Jess's credential to the sandbox: read by the API, the worker and `sandbox`, which has a user of its own; the folder closes it to everyone else |
 | `config/secrets/egress_token` | `jess:jess` | `400` | the credential of the sandbox's proxy to `secrets`: read by these two |
-| `config/egress-keys/`, `config/run-tokens/`, `config/sandbox-ca/` | `jess:jess` | `700` | [the keys of the sandbox's way out](../as-built/egress.md#keys-of-the-proxy), made at the first start |
+| `config/egress-keys/`, `config/run-tokens/`; `config/sandbox-ca/`, a certificate | `jess:jess` | `700`; `755` | [the keys of the sandbox's way out](../as-built/egress.md#keys-of-the-proxy), made at the first start |
 | `index/` | `jess:jess` | `700` | the brain's search index, written by `brain` alone. In no backup: it is made again from `data/` when it is missing (tech §6.2) |
 | `vault/` | `jess:jess` | `700` | the vault's encrypted store and the heartbeat's addresses, mounted into `secrets`, read-only into its one-shot `secrets-key`, into `secrets-rotate` while `jess rotate-key` or `jess new-vault` runs, and into `secrets-fetch` while `jess go-back`, `jess restore` or its monthly test brings backups back from the bucket (tech §6.1) |
 | `config/vault-key/` | `jess:jess` | `700` | the vault's master key, `master.key` (`400`), which the one-shot `secrets-key` writes on the first start, `jess rotate-key` and `jess new-vault` replace, and `secrets` reads at every start, mounted read-only |

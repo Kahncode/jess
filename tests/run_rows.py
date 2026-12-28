@@ -84,6 +84,19 @@ MAIL = {
 }
 # Starts the reader on a file or a thread, which proposes on a card
 GO_THROUGH = {"sources_go_through": frozenset[str]()}
+# Code and the files of the task, in the sandbox. None is a way out by itself: a program reaches the hosts you allowed
+# alone, and only in a run that is given `web_download`. The one card is for more disk
+CODE = dict.fromkeys(("code_git", "code_run", "files_add", "files_write"), frozenset({"decisions.raise_approval"})) | {
+    "files_list": frozenset[str](),
+    "files_read": frozenset[str](),
+}
+# To a service you allowed (D167). Never for a sub-run
+REACHES = {
+    "code_hosts": frozenset[str](),
+    "code_propose_host": frozenset({"decisions.raise_approval"}),
+    "files_keep": frozenset[str](),
+    "web_download": frozenset({"decisions.raise_approval"}),
+}
 KEEP_IN_RITUAL = {"ritual_keep": {"rituals.keep"}}
 
 # The interview about how you write: a question, and a card with the page's changes. Nothing else, not even to read
@@ -93,8 +106,8 @@ INTERVIEW = {"writing_ask": {"decisions.raise"}, "writing_propose": {"decisions.
 OFFERS = {"calendar_free_times": frozenset[str]()}
 
 type Tools = Mapping[str, set[str] | frozenset[str]]
-SUB_RUN: Tools = READS | ITEMS
-UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT | OFFERS
+SUB_RUN: Tools = READS | ITEMS | CODE
+UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT | OFFERS | REACHES
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
     "chat": UNWATCHED | PLAN | OF_PEOPLE | CHANGE_RITUALS | MAIL | GO_THROUGH,

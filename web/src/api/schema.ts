@@ -12361,6 +12361,10 @@ export interface components {
         };
         /** ToolUsed */
         ToolUsed: {
+            /** Code */
+            code: string | null;
+            /** Output */
+            output: string | null;
             /** Said */
             said: string | null;
             /**

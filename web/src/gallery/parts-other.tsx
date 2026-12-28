@@ -272,7 +272,13 @@ export function Reading() {
               Northwind, not Contoso.
             </p>
             <ShowWork
-              steps={["read quote-march-v2.pdf", 'searched notes "discount"', "drafted email"]}
+              steps={[
+                "read quote-march-v2.pdf",
+                'searched notes "discount"',
+                "ran code",
+                "drafted email",
+              ]}
+              ran={[{ id: 1, code: "print(12 * 650)", output: "7800" }]}
             />
           </Message>
         </div>
