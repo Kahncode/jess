@@ -1712,7 +1712,7 @@ DAILY.INBOX = (() => {
     title: 'Install this update', foot: 'No answer means it waits. The next version asks again.', options: ['Install it tonight', 'Skip this version'],
     rows: [['Version', '0.15.0. You have 0.14.0'], ['From', "Jess's own releases, signature checked"], ['When', 'Tonight, 03:00. About 2 min away'], ['If it fails', 'Back to 0.14.0, nothing lost']],
   });
-  const feature = question({ q: 'Bring your things from another assistant?', why: 'New in 0.15.0. Notes, tasks and routines come over, and you review all of it first.', options: ['Set it up', 'Skip for now'], by: 'No rush' });
+  const feature = question({ q: 'Bring your things from another assistant?', why: 'New in 0.15.0. Tasks, notes and routines come over one part at a time, and you say yes to each.', options: ['Set it up', 'Skip for now'], by: 'No rush' });
   const MOMENTS = {
     'Weekly review': { key: 'review', group: 'Today', ic: 'cal', title: 'Your weekly review is ready', gist: '9 of 12 done. About 25 min', right: '16:00', main: from('fixed', `<div class="card"><h3>Your weekly review is ready</h3><p class="muted">I scored the week and drafted the next one. You answer the questions, then I plan.</p><div class="row"><a class="btn primary" href="#review">${icon('run')}Start the review</a><button class="btn" data-answer="Skip this week">${icon('skip')}Skip this week</button></div><p class="small muted">It stays here until you do it or skip it.</p></div>`),
       context: part('What is in it', list([['Last week', '9 of 12 done'], ['Loose ends', '2 questions'], ['Emotional check-in', 'Yours'], ["Next week's objectives", '5 so far'], ['Plan my week', '']])) },
@@ -1721,7 +1721,7 @@ DAILY.INBOX = (() => {
     'An update': { key: 'update', group: 'Today', ic: 'install', title: 'Install this update', gist: 'Version 0.15.0', right: 'Tonight', main: update,
       context: part('What changed', '<ul class="d-news"><li>Bring things from another assistant</li><li>The week opens faster</li><li>Fixed: a moved routine could show twice</li></ul>') + '<p class="small muted" data-from="fixed">You asked me to ask first. <button class="d-link" data-go="settings:Updates">Change that</button></p>' },
     'Something new': { key: 'feature', group: 'No rush', ic: 'plus', title: 'Bring your things from another assistant?', gist: 'New in 0.15.0', right: '', main: feature,
-      context: part('What happens', facts([['Takes', 'About 10 min'], ['You need', 'The file your other assistant makes'], ['If you skip', 'It stays in Settings. I won\'t ask again']])) },
+      context: part('What happens', facts([['You need', 'A file with what you have there. I tell you how'], ['If you skip', 'Ask me in a chat, any day']])) },
     'A new label': { key: 'label', group: 'No rush', ic: 'plus', title: 'A label for the garden?', gist: '4 tasks would get it', right: '', main: question({ q: 'Do you want a Garden label?', why: "4 of your tasks are about the garden, and none of your labels fit.", options: ['Add the label', 'No label for this'], by: 'No rush' }),
       context: part('What would get it', list([['Order seeds for spring', 'Personal'], ['Fix the garden gate', 'Home repairs'], ['Ask about the hedge', 'Home repairs'], ['Prune the apple tree', 'Personal']])) },
   };
@@ -1831,6 +1831,50 @@ DAILY.INBOX = (() => {
     'All right': ['Good. Same tomorrow.'], 'Stop asking': ['I stop asking. The list stays in Automations.'], 'Go through it': ["Reading it. I'll show you what I find."],
     'Invite Lena': ['Inviting lena.holm@fabrikam.example', 'Invited. It is in your calendar.'], "Don't invite": ["Not invited. I won't ask again unless you bring it up."], 'Open in WhatsApp': ['Opened in WhatsApp. Did you send it? It stays in Activity.'], 'Not needed': ['Dropped'], 'Ignore both': ['Ignored. I took nothing from them.'],
   });
+})();
+</script>
+<script>
+// Every day: what you bring from elsewhere, one part at a time, each a card in the Inbox (D177, D178).
+(() => {
+  const { facts, question } = DAILY;
+  const { MOMENTS, LINES } = DAILY.INBOX;
+  const section = (title, html) => `<section class="d-sec"><h3>${title}</h3>${html}</section>`;
+  const thing = ([name, note, does = 'Skip']) => `<div class="d-row d-plain d-found"><span class="d-text"><span><span class="name">${name}</span></span><span class="small muted">${note}</span></span><button class="btn sm" ${does === 'Skip' ? 'data-skip' : ''} aria-label="${does}: ${name}">${does}</button></div>`;
+  const group = ([label, rows]) => `<div><div class="label">${label}</div>${rows.map(thing).join('')}</div>`;
+  const more = text => `<div><button class="d-link">${text}</button></div>`;
+  const left = (title, rows) => `<details><summary>${title}</summary><div class="d-list" style="margin-top:6px">${rows.map(([name, why]) => thing([name, why, 'Keep'])).join('')}</div></details>`;
+  const card = ({ title, why, body, keep }) => `<div class="card"><div data-from="fixed"><h3>${title}</h3><p class="muted">${why}</p></div><div class="col" style="gap:16px" data-from="jess">${body}</div><div class="row"><button class="btn primary" data-answer="Keep this part">${icon('check')}${keep}</button><button class="btn" data-answer="Skip this part">${icon('skip')}Skip this part</button></div><p class="small muted">Nothing is added until you say so.</p></div>`;
+  const about = rows => section('This part', facts(rows)) + '<p class="small muted" data-from="fixed">3 parts wait for you, 9 come after. <button class="d-link" data-go="chats:Bringing things over">Open the chat</button></p>';
+
+  /* Tasks: rows read by code, the odd ones asked about on the same card */
+  const paused = question({ q: 'What about the 6 tasks marked "Paused"?', why: 'None of them has a date.', options: [['Keep them for someday', 'Suggested'], 'Leave them out', 'Plan them like the others'], by: 'For this part only' });
+  MOMENTS['Tasks you bring over'] = {
+    key: 'parttasks', stays: true, group: 'No rush', ic: 'check', title: '41 tasks from Notion', gist: '1 question. Part 1 of 12', right: '',
+    main: paused + card({ title: 'Add these 41 tasks?', why: 'The open ones, with their dates and steps.', keep: 'Add 41',
+      body: [['Home repairs', [['Compare boiler quotes', '45 min · due Fri 08/01'], ['Fix the garden gate', '30 min']]], ['Northwind workshop', [['Print the handouts', '20 min · due Mon 11/01'], ['Send the monthly report', 'Repeats on the 1st']]]].map(group).join('') + more('Show the 37 others')
+        + left('9 left out', [['Buy the train tickets', 'You have it already, in Ski week'], ['Test task', 'It looks like a test']]) }),
+    context: about([['From', 'notion-export.zip, Tasks'], ['Was open', '50 of 312'], ['Its "Slot"', 'I read it as the planned day'], ['Its "Context"', 'Became labels: Call, Errand']]),
+  };
+
+  /* Notes: who wrote them decides how sure Jess is of them */
+  const whose = question({ q: 'Did you write the notes in Projects and People?', why: 'What you wrote, I take as your word. The rest I treat as something I was told.', options: [['Yes, I did', 'Suggested'], 'My old assistant did', 'Some of each'], by: 'For this part only' });
+  MOMENTS['Notes you bring over'] = {
+    key: 'partnotes', stays: true, group: 'No rush', ic: 'book', title: '64 notes, now 38 pages', gist: '1 question. Part 3 of 12', right: '',
+    main: whose + card({ title: 'Add these 38 pages to the Brain?', why: "Your words stay as you wrote them. I only moved, merged and linked.", keep: 'Add 38',
+      body: [['Merged', [['Marta', '4 notes, now on one page'], ['Boiler', '3 notes, the same quote twice']]], ['As they are', [['Workshop, what worked last time', 'In Notes, linked to Northwind workshop'], ['House, measurements', 'In Notes, linked to Home repairs']]]].map(group).join('') + more('Show the 34 others')
+        + left('11 left out', [['Untitled 3', 'Empty'], ['Moving to the new flat', 'Over since 2024'], ['Ten tips for better sleep', 'Copied from a website']]) }),
+    context: about([['From', 'vault.zip, Projects and People'], ['Notes', '64'], ['Pictures', '12, kept with their notes']]),
+  };
+
+  /* A routine with what it needs: nothing is copied, and it stays off */
+  MOMENTS['A routine you bring over'] = {
+    key: 'partroutine', stays: true, group: 'No rush', ic: 'repeat', title: 'Your price watch', gist: '1 job, 2 scripts, 1 skill. Part 6 of 12', right: '',
+    main: card({ title: 'Bring your price watch over?', why: 'A job, 2 scripts and a skill in your old assistant.', keep: 'Bring it over',
+      body: [['What it becomes', [['Watch 2 prices, every day at 09:00', 'A routine. Off until you saw it run once'], ['Read the price on a page', 'A script. I write my own from your 2, and test it']]]].map(group).join('')
+        + left('1 left out', [['How to compare products', 'A skill. I do this already']]) }),
+    context: about([['From', 'assistant-export.zip'], ['It would reach', '2 shops, and I ask first'], ['Until it is ready', 'Your old one can go on']]),
+  };
+  Object.assign(LINES, { 'Keep this part': ['Added. I start on the next part.'], 'Skip this part': ["Skipped. I won't bring it up again."] });
 })();
 </script>
 <script>
@@ -2239,7 +2283,9 @@ DAILY.INBOX = (() => {
     }
     function onClick({ target }) {
       const picked = target.closest(ANSWER), entry = target.closest('[data-open]'), by = target.closest('[data-step]'), left1 = target.closest('[data-skip]');
-      if (picked && picked.closest('[data-pane]')) answer(picked);
+      /* A question about one part of an import: the part stays open for its Keep */
+      const partOnly = open?.stays && picked?.matches('.opt');
+      if (picked && picked.closest('[data-pane]')) { if (!partOnly) answer(picked); }
       else if (entry) openItem(left.find(i => i.key === entry.dataset.open));
       else if (by) step(Number(by.dataset.step));
       else if (target.closest('[data-toggle]')) { showList = !showList; render(); }
@@ -2277,7 +2323,7 @@ DAILY.INBOX = (() => {
   screen({
     id: 'inbox', group: 'Every day', name: 'Inbox', tab: 'Inbox', desktop, phone: phoneView,
     note: 'One tap answers and the next one opens, with everything needed to decide beside it. Keys: 1, 2, 3 answer a question; y, e, n an approval, so going fast never approves one; j and k move, z undoes. Change them in Settings.',
-    states: ['Questions', 'Approval open', 'An approval you can allow', 'A service a script wants', "An address that isn't Anna's", 'An address that looks wrong', 'A first email', 'May I write replies?', 'A reply is ready', 'A reply, drafts only', "The day's mail", 'A long thread', 'What a thread holds', 'A meeting agreed by email', 'A message for WhatsApp', 'Orders from strangers', 'Prompt injection warning', 'Not sure it happened', 'After an answer', "A task that doesn't fit", 'An update', 'Something new', 'A new label', 'Weekly review', 'A better model', 'A reminder', 'A late reminder', 'Missed while offline', 'A routine failed', 'Kit not saved', 'A backup failed', 'Backups near the limit', 'Google sign-in ended', 'Offline', 'Updating', 'Empty'],
+    states: ['Questions', 'Approval open', 'An approval you can allow', 'A service a script wants', "An address that isn't Anna's", 'An address that looks wrong', 'A first email', 'May I write replies?', 'A reply is ready', 'A reply, drafts only', "The day's mail", 'A long thread', 'What a thread holds', 'Tasks you bring over', 'Notes you bring over', 'A routine you bring over', 'A meeting agreed by email', 'A message for WhatsApp', 'Orders from strangers', 'Prompt injection warning', 'Not sure it happened', 'After an answer', "A task that doesn't fit", 'An update', 'Something new', 'A new label', 'Weekly review', 'A better model', 'A reminder', 'A late reminder', 'Missed while offline', 'A routine failed', 'Kit not saved', 'A backup failed', 'Backups near the limit', 'Google sign-in ended', 'Offline', 'Updating', 'Empty'],
     ready(root, state) { frames(root).forEach(frame => run(frame, state)); DAILY.start = null; },
   });
 })();
@@ -2300,6 +2346,7 @@ DAILY.INBOX = (() => {
   ];
   LIST.push({ state: 'Voice interview', title: 'How you write', word: 'Needs an answer', gist: 'Which of these would you send?', dot: 'soon', right: '09:05' });
   LIST.push({ state: 'Make this a script?', title: 'Invoices', word: 'Needs an answer', gist: 'Make this a script?', dot: 'soon', right: '08:58' });
+  LIST.push({ state: 'Bringing things over', title: 'Things from my old assistant', word: 'Working', gist: '3 parts wait in your Inbox', dot: 'active', right: '08:40' });
   const OLDER = [['What did the banker say about rates?', '3.1% for ten years', 'Mon 14/12'], ['Ideas for the workshop', 'Three openings, one kept', 'Fri 11/12']];
   const table = (heads, rows) => `<table><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td class="num">${c}</td>`).join('')}</tr>`).join('')}</table>`;
   const task = (name, rows) => `<section class="d-sec" data-from="setup"><div class="d-head"><h3>Task</h3><a class="d-link small" href="#item">Open it</a></div><p>${name}</p>${facts(rows)}</section>`;
@@ -2330,6 +2377,11 @@ DAILY.INBOX = (() => {
     'Make this a script?': { makes: 'About',
       html: me('Rename the invoices in my downloads by date and client, like last month.') + says(`<p>Done, 9 files.</p>${work('read 9 invoices<br>renamed 9 files<br>21 seconds · $0.04')}`) + question({ q: 'Make this a script?', why: 'You asked for the same on 16/11. Then I do it the same way each time, and it costs nothing.', options: ['Yes', 'Not this one'], by: 'You can go on without answering.' }),
       panel: task('Sort the invoices', [['Space', 'Work'], ['When', 'Done today 08:57']]) },
+    'Bringing things over': { makes: 'The parts',
+      html: me('I want to bring over everything from my old assistant.') + says('<p>Paste this there. It makes one file with everything it has. Then add the file here.</p>') + `<div class="command-box"><pre class="command wrap">Export everything you have for me into one zip: tasks, notes, memory, rules, scheduled jobs, scripts and skills. Leave out passwords and keys. Add a README that says what each folder is.</pre><button class="copy" aria-label="Copy" title="Copy">${icon('copy')}</button></div>`
+        + me(`<span class="row">${icon('file')}assistant-export.zip</span>`) + says(`<p>460 files. I see tasks, a folder of notes, 26 jobs and about 80 skills. I make it 12 parts, for about $3.</p><p>I left out 2 things that look like keys. You can save them again when something needs them.</p><p>Each part waits in your Inbox when it is ready, 3 at a time. Tasks come first.</p>${work('listed 460 files<br>read the README and 31 samples<br>2 minutes · $0.08')}`)
+        + question({ q: 'Is there anything I should leave alone?', why: '14 skills are about a job search, last used in October.', options: [['Leave the job search out', 'Suggested'], 'Bring everything'], by: 'Or just type what to leave out.' }),
+      panel: `<section class="d-sec" data-from="setup"><h3>12 parts</h3><div class="d-list">${[['Tasks', 'Waiting for you', 'soon'], ['How to work with you', 'Waiting for you', 'soon'], ['Projects and people', 'Waiting for you', 'soon'], ['Daily notes', 'Next', ''], ['Weekly review', 'Later', ''], ['Price watch', 'Later', '']].map(([name, state, dot]) => `<div class="d-row d-plain"><span>${name}</span><span class="row small"><span class="dot ${dot}"></span>${state}</span></div>`).join('')}</div><button class="d-link small" style="justify-self:start">Show the 6 others</button></section><div class="row"><button class="btn" data-go="inbox:Tasks you bring over">Open the first</button><button class="btn">${icon('pause')}Pause</button></div><p class="small muted" data-from="fixed">I delete the file 30 days after your last answer. <button class="d-link">Delete it now</button></p>` },
     Stopped: { makes: 'About',
       html: me('Ask the ski hotel if we can check in at noon.') + says(`<p>I wrote a short email and asked for your yes.</p><p class="row small muted">${icon('close')}You said no to sending it, 09:48</p><p>Stopped because you declined the email. The draft is saved. I won't ask again unless you bring it up.</p>`),
       panel: quote('Draft to the ski hotel, not sent', 'Hello, could we check in at noon on 03/02? Our train arrives early.') + task('Arrive early at the hotel', [['Project', 'Ski week'], ['When', 'Not planned yet']]) },
@@ -2365,7 +2417,7 @@ DAILY.INBOX = (() => {
   screen({
     id: 'chats', group: 'Every day', name: 'Chats', tab: null, desktop, phone: phoneView,
     note: 'The conversation in the middle, what it is making on the right. What comes out lives in its task, so a chat can be closed and forgotten.',
-    states: ['Approval', 'Question', 'Replying', 'Over the cap', 'Key caught', 'Working', 'Reported back', 'Stopped', 'Voice interview', 'Make this a script?', 'List'],
+    states: ['Approval', 'Question', 'Replying', 'Over the cap', 'Key caught', 'Working', 'Reported back', 'Stopped', 'Voice interview', 'Make this a script?', 'Bringing things over', 'List'],
     ready(root, state) {
       count(root, DAILY.INBOX.ITEMS.length);
       if (state === 'Over the cap') root.querySelectorAll('.d-spend').forEach(m => { m.classList.add('over'); m.querySelector('span').textContent = '$20.40 / $20'; m.querySelector('i').style.width = '100%'; });
@@ -4324,7 +4376,7 @@ KEYS.now = { ...KEYS.defaults };
   const { say, choice } = window.J_SETUP;
   const dump = {
     html: say("Tell me what's on your mind", 'Anything, in any order. I sort it and show you what I understood.')
-      + `<div class="card"><div class="row" style="gap:16px;flex-wrap:nowrap"><button class="btn j-mic" aria-label="Record">${icon('mic')}</button><span>Tap, and talk for as long as you like${J.note('Or type below, one thing after another')}</span></div><textarea class="j-area" aria-label="Type it" placeholder="Book the train, call the bank, something about the boiler"></textarea></div>`,
+      + `<div class="card"><div class="row" style="gap:16px;flex-wrap:nowrap"><button class="btn j-mic" aria-label="Record">${icon('mic')}</button><span>Tap, and talk for as long as you like${J.note('Or type below, one thing after another')}</span></div><textarea class="j-area" aria-label="Type it" placeholder="Book the train, call the bank, something about the boiler"></textarea></div><div class="card"><div class="row"><span class="grow">You have it somewhere else already?${J.note('Another assistant, a task app, a folder of notes. You go on here, and it comes to your Inbox in parts')}</span><button class="btn" data-go="chats:Bringing things over">${icon('file')}Bring it over</button></div></div>`,
     go: 'Sort it', to: 'What I understood',
   };
   /* Sorting needs a model: set up, it comes back here */

@@ -192,6 +192,7 @@ Containers can be replaced at any time; these folders are the instance. All unde
 | `data/` | **One git repo** with `brain/` (knowledge), `skills/` (prose skills and the script library, §4.6), `files/` (project files areas [features §15]), `theme/` (the user's theme, §1.19) and `writing/` (how you write, §5.1) | Git | Yes |
 | `sources/` | Raw copies of outside sources kept as snapshots (§2.9), stored by content hash; not in git, not indexed by GBrain | None needed: files never change, new ones are added | Yes |
 | `captures/` | The recordings and pictures you add, until they are read (§1.16) | None | No (temporary) |
+| `imports/` | What you brought to be imported, one folder each, deleted 30 days after your last answer (§4.8) | None | No (temporary) |
 | `workspaces/` | Temporary per-task working folders | None | No (temporary) |
 | `index/` | GBrain's search index | None | No (rebuilt from `brain/`) |
 | `backups/` | Local backup tier (§2.8) | n/a | Is the source of the off-site copy |

@@ -373,23 +373,23 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Done when:** a task asked for twice in a chat becomes, on accepting the offer, a tested script in the shared library that reuses an existing module; a script broken on purpose is repaired and runs again; "no calls on Friday afternoons" becomes a tested custom rule the solver respects; a reflection on a run that read an email produces a draft, not a live change; the code curator merges two near-duplicate helpers with tests passing.
 
 ## M13 — Import from other assistants and tools
-**Goal:** a power user moves their existing assistant into Jess in one sitting.
+**Goal:** you bring what you have elsewhere, in parts, whenever you like.
 **Depends on:** M12.
 **Scope:**
-- Export prompt for other assistants (zip + README, any structure); Notion, Todoist and Obsidian exports [tech §4.8; features §4b].
-- Analysis as an agent run in the sandbox: read-only file tools over the export, network `none`, no effects, typed mapping; injection classifier over it; secrets found are listed, not imported [tech §4.8].
-- Scripts and skills re-evaluated, never copied: drop, rewrite into the script library as a tested script, or keep as a quarantined skill [features §4b; tech §4.8].
-- Mapping: scheduled jobs → proposed routines (inactive until test-fired); memory and notes → brain pages marked imported (confidence `claimed`); rules → draft working agreement and schedule rules; tasks → candidates [tech §4.8].
-- One review screen grouped by kind with defaults, batch approval; re-runnable with matching (no duplicates) [tech §4.8].
+- **Long work from a chat** handed to a background job linked to it, which reports back there; an import is its first use [features §9b; tech §1.8].
+- **Import as a shipped skill** (D177), from a dump: a zip or files in any structure, and a prompt that makes another assistant export everything. No code for one assistant or app, no screen of its own [features §4b; tech §4.8].
+- The dump in its own folder, secrets taken out, deleted 30 days after the last answer [tech §4.8].
+- **In parts:** pieces listed by code, grouped by a run, then a run and an Inbox card for each part, 3 waiting at most; the state in the database [tech §4.8].
+- Tasks, notes tidied and whole (D178), rules, scheduled jobs, scripts and skills re-evaluated and never copied [features §4b; tech §4.8].
+- Importing again: only what is new or changed. The cleanup task [features §4b].
 
-**Onboarding and settings:** import option in the brain dump step [features §4b]. Settings → Import (re-run).
-**Done when:** a real Hermes export (user C's), Notion tasks and an Obsidian vault import into Jess; nothing imported runs before passing its tests.
+**Onboarding and settings:** offered beside the brain dump [features §4b]. No Settings page.
+**Done when:** a real Hermes export (user C's), a Notion export and an Obsidian vault are brought in part by part, over more than one day; importing one again proposes only what changed; nothing imported runs before passing its tests.
 
 ## M14 — Web research, MCP connectors and Composio
 **Goal:** Jess can research the web and use any of the user's apps through MCP.
 **Depends on:** M13.
 **Scope:**
-- **Long work from a chat** handed to a background job linked to it, which reports back there [features §9b; tech §1.8].
 - **Search and fetch:** provider interface (Firecrawl or Tavily suggested; Brave, Exa) with your key as a placeholder; researcher runs in the sandbox under external policy with a core-written question; typed reports; queries pass the confidentiality check [tech §5.4, §1.3, §1.4].
 - Chat delegates web reading to researcher sub-runs [tech §1.3].
 - **Sub-runs:** delegation tools, with the fixed denylist (no further sub-runs, no messaging you or posting, no sign-in, no paying, no routines or schedules) on top of grants [tech §1.4].
@@ -400,6 +400,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - Google Drive: files Jess creates and folders you share (files shared by others untrusted) [tech §5.1, §1.3].
 - Meeting-note tools (e.g. Granola) as snapshot sources; storage mode chosen on the connect card; "after every meeting" ingestion routine [tech §2.9, §5.2].
 - **Any API** as a connection, from its description and a key [features §18b; tech §5.8].
+- **Import from a connection:** Notion, Todoist or any connected app read as a dump, for the import skill of M13, and its cleanup task done by Jess with your yes [features §4b; tech §4.8].
 - **Drive access as you choose**, up to all of it [features §18b; tech §5.1].
 - **Keys for your other agents:** the MCP server and the API routes open to them, "working on it", the test that lists what a key can reach [features §18b; tech §1.20].
 

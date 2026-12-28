@@ -809,6 +809,21 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Risk accepted:* a voice that takes less than 300 characters at once isn't offered, and with the phone locked the sound may pause, so the screen is kept on.
 *Became:* [tech §1.16, §6.5].
 
+## Import (28/12/26)
+
+**D177. Import is a skill Jess uses in a chat, whenever you have something to bring, in parts that each wait in the Inbox.** It takes a dump, from anywhere; a connection is another way to get one, never needed. Nothing is written for one assistant or one app. The dump is deleted 30 days after its last part is answered.
+*Why:* people move over in steps and from several places. A large import fits in no context and in no sitting: a run and a card per part solves both, and what you answer on one spares questions on the next. A dump is a copy of a whole life, which a kept source isn't.
+*Rejected:* a step of the onboarding, or a page in Settings; one screen to review it all; a limit on the number of questions, which would leave most imports half understood; reading an assistant's own backup, which holds its keys and changes with its versions; keeping dumps for good.
+*Became:* [features §4b], [tech §4.8].
+
+**D178. Notes you wrote count as said by you when imported.** Jess asks who wrote them. What another assistant remembered stays its claim.
+*Why:* a page with a claim taints every run that reads it (§1.3), so a whole vault of claims would make nearly every chat ask more.
+*Risk accepted:* outside words you once pasted in a note, and that the classifier missed, count as yours.
+*Rejected:* every imported page as `claimed`.
+*Became:* [features §4b], [tech §4.8].
+
+---
+
 ## Visual direction (06–13/12/26)
 
 Input to the design gate (plan, gate D). Superseded in part: the accent's value and the nod mark by D37, the paper by D43, what amber means by D44, the motion by D45.

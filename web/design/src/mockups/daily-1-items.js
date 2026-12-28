@@ -53,7 +53,7 @@ DAILY.INBOX = (() => {
     title: 'Install this update', foot: 'No answer means it waits. The next version asks again.', options: ['Install it tonight', 'Skip this version'],
     rows: [['Version', '0.15.0. You have 0.14.0'], ['From', "Jess's own releases, signature checked"], ['When', 'Tonight, 03:00. About 2 min away'], ['If it fails', 'Back to 0.14.0, nothing lost']],
   });
-  const feature = question({ q: 'Bring your things from another assistant?', why: 'New in 0.15.0. Notes, tasks and routines come over, and you review all of it first.', options: ['Set it up', 'Skip for now'], by: 'No rush' });
+  const feature = question({ q: 'Bring your things from another assistant?', why: 'New in 0.15.0. Tasks, notes and routines come over one part at a time, and you say yes to each.', options: ['Set it up', 'Skip for now'], by: 'No rush' });
   const MOMENTS = {
     'Weekly review': { key: 'review', group: 'Today', ic: 'cal', title: 'Your weekly review is ready', gist: '9 of 12 done. About 25 min', right: '16:00', main: from('fixed', `<div class="card"><h3>Your weekly review is ready</h3><p class="muted">I scored the week and drafted the next one. You answer the questions, then I plan.</p><div class="row"><a class="btn primary" href="#review">${icon('run')}Start the review</a><button class="btn" data-answer="Skip this week">${icon('skip')}Skip this week</button></div><p class="small muted">It stays here until you do it or skip it.</p></div>`),
       context: part('What is in it', list([['Last week', '9 of 12 done'], ['Loose ends', '2 questions'], ['Emotional check-in', 'Yours'], ["Next week's objectives", '5 so far'], ['Plan my week', '']])) },
@@ -62,7 +62,7 @@ DAILY.INBOX = (() => {
     'An update': { key: 'update', group: 'Today', ic: 'install', title: 'Install this update', gist: 'Version 0.15.0', right: 'Tonight', main: update,
       context: part('What changed', '<ul class="d-news"><li>Bring things from another assistant</li><li>The week opens faster</li><li>Fixed: a moved routine could show twice</li></ul>') + '<p class="small muted" data-from="fixed">You asked me to ask first. <button class="d-link" data-go="settings:Updates">Change that</button></p>' },
     'Something new': { key: 'feature', group: 'No rush', ic: 'plus', title: 'Bring your things from another assistant?', gist: 'New in 0.15.0', right: '', main: feature,
-      context: part('What happens', facts([['Takes', 'About 10 min'], ['You need', 'The file your other assistant makes'], ['If you skip', 'It stays in Settings. I won\'t ask again']])) },
+      context: part('What happens', facts([['You need', 'A file with what you have there. I tell you how'], ['If you skip', 'Ask me in a chat, any day']])) },
     'A new label': { key: 'label', group: 'No rush', ic: 'plus', title: 'A label for the garden?', gist: '4 tasks would get it', right: '', main: question({ q: 'Do you want a Garden label?', why: "4 of your tasks are about the garden, and none of your labels fit.", options: ['Add the label', 'No label for this'], by: 'No rush' }),
       context: part('What would get it', list([['Order seeds for spring', 'Personal'], ['Fix the garden gate', 'Home repairs'], ['Ask about the hedge', 'Home repairs'], ['Prune the apple tree', 'Personal']])) },
   };
