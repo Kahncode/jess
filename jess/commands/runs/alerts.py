@@ -143,6 +143,14 @@ async def _after_failure(session: AsyncSession, run: Run, due_at: datetime | Non
         await _alert_failure(session, run, streak, due_at)
 
 
+async def _tell_check_in(session: AsyncSession, run: Run) -> None:
+    from jess.commands.notifications.candidates import note_check_in  # noqa: PLC0415 - it reads the routines
+
+    routine = await routine_named(session, run.of_routine)
+    if routine is not None and routine.check_in is not None:
+        await note_check_in(session, routine.name, routine.check_in, run.id)
+
+
 async def after_run(session: AsyncSession, run: Run, due_at: datetime | None) -> None:
     """What a finished run from its wake raises or closes. `due_at`: when the routine runs next."""
     result = RunResult(run.result)
@@ -152,6 +160,8 @@ async def after_run(session: AsyncSession, run: Run, due_at: datetime | None) ->
     await _close(session, run.of_routine, (FAILED,))
     if result in {RunResult.DELIVER, RunResult.PROGRESS}:
         await _close(session, run.of_routine, (BLOCKED, NEEDS_YOU))
+        if result is RunResult.DELIVER:
+            await _tell_check_in(session, run)
     elif result is RunResult.NEEDS_YOU:
         output = run.output or ""
         await _flag(

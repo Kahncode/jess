@@ -3,7 +3,7 @@
 
 One stream per open app. It opens with `ready` (a new stream) or `reset` (the `Last-Event-ID` it came back with is no
 longer in the log, or was never one: the app refetches everything), then sends `changed` with the tables each change
-set wrote, in the log's order. Each message's id is the cursor the browser sends back when it reconnects, so a cut
+set wrote, in the log's order, and `notice` with a notification to show in the app, to the device it is for alone. Each message's id is the cursor the browser sends back when it reconnects, so a cut
 connection loses nothing. Woken by the database (`LISTEN jess_events`), and every `HEARTBEAT_SECONDS` anyway. It needs
 a session, like every route under /api, carries only its user's events, and ends when that session does.
 """
@@ -19,9 +19,9 @@ from fastapi import APIRouter, Header, Request
 from fastapi.responses import StreamingResponse
 
 from jess.api.guard import USER_STATE
-from jess.api.sessions import SESSION_COOKIE, signed_in_user
+from jess.api.sessions import SESSION_COOKIE, current_session, signed_in_user
 from jess.db.database import Database, libpq_url
-from jess.db.events import Cursor, is_kept, read_after, tail
+from jess.db.events import NOTICES, Cursor, is_kept, notices_for, read_after, tail
 
 router = APIRouter(prefix="/events", tags=["events"])
 
@@ -76,13 +76,19 @@ async def stream_events(  # noqa: PLR0913 - what a stream needs
             if await signed_in_user(session, token) != user_id:
                 return
             events = await read_after(session, cursor)
+            device = await current_session(session, token)
+            notices = await notices_for(session, device, [each for each in events or () if NOTICES in each.tables])
             if events is None:
                 cursor = await tail(session)
         if events is None:
             yield message("reset", cursor, {})
         for event in events or ():
             cursor = event.cursor
-            yield message("changed", cursor, {"tables": event.tables})
+            if NOTICES not in event.tables:
+                yield message("changed", cursor, {"tables": event.tables})
+                continue
+            for notice in notices.get(event.cursor.tx, ()):
+                yield message("notice", cursor, notice)
         if events == []:
             # A comment: keeps the connection open through proxies, and finds a client that left
             yield ":\n\n"
@@ -93,7 +99,11 @@ async def stream_events(  # noqa: PLR0913 - what a stream needs
 async def get_events(
     request: Request, last_event_id: Annotated[str | None, Header(max_length=100)] = None
 ) -> StreamingResponse:
-    """The live stream: `ready` or `reset`, then `changed` with the tables each change wrote."""
+    """
+    The live stream: `ready` or `reset`, then `changed` with the tables each change wrote.
+
+    `notice`: a notification to show here, as the app is in front on this device: its `id`, `title`, `body` and `opens`.
+    """
     database: Database = request.app.state.database
     url = libpq_url(request.app.state.settings.database.app_url())
     user_id: UUID = request.scope["state"][USER_STATE]

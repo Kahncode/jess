@@ -30,6 +30,7 @@ class NewSetup(DecisionKind):
 
     name = "onboarding.new"
     template = Template.CHOOSE
+    undated = "A suggestion: nothing waits for it"
 
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:
         if not isinstance(answer, ChooseAnswer) or not card.matter_key.startswith(MATTER):

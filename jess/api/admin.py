@@ -1,7 +1,7 @@
 """
 The admin API, for the host updater alone: it pauses Jess for an update and lifts the pause (tech §1.10, D40).
 
-Its routes for updates that ask first are in `jess.api.admin_updates`.
+Its routes for updates that ask first, and for what the host tools found, are in `jess.api.admin_updates`.
 
 It is its own app on its own port (`admin.port`), served beside the app by the API process, so the tailnet proxy, which
 reaches only the app's port, never exposes it. Every request needs the updater's token (`admin.token_file`) as a bearer
@@ -27,7 +27,7 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.api.admin_updates import going_back_router, restore_tests_router
+from jess.api.admin_updates import going_back_router, restore_tests_router, self_check_router
 from jess.api.admin_updates import router as updates_router
 from jess.api.beside import require_token, serve_beside, token_digest
 from jess.api.errors import command_refused
@@ -117,6 +117,7 @@ def create_admin_app(settings: JessSettings, database: Database) -> FastAPI:
     app.include_router(updates_router)
     app.include_router(going_back_router)
     app.include_router(restore_tests_router)
+    app.include_router(self_check_router)
     return app
 
 

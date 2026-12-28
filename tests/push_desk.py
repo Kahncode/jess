@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid7
 
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient, Response
@@ -21,6 +21,8 @@ from jess.commands.push.devices import AddPushDevice, push_devices
 from jess.commands.push.sending import Notification, deliver, notify_device
 from jess.commands.secrets.client import SecretsClient
 from jess.db.database import Database
+from jess.db.notification_models import AppNotice
+from jess.db.user import require_user
 from jess.jobs import Work
 from jess.settings import JessSettings
 from jess_secrets.crypto import new_key
@@ -34,7 +36,10 @@ DENTIST = Notification(title="Jess", body="Dentist at 15:00 é", opens="/tasks/1
 
 async def fill_push(session: AsyncSession) -> None:
     """A device, and a notification on its way there."""
-    device = await execute(session, await AddPushDevice.example(session), actor=Actor.YOU)
+    command = await AddPushDevice.example(session)
+    device = await execute(session, command, actor=Actor.YOU)
+    shown = {"title": DENTIST.title, "body": DENTIST.body, "opens": DENTIST.opens}
+    session.add(AppNotice(id=uuid7(), user_id=await require_user(session), session_id=command.session_id, **shown))
     await notify_device(session, device.value, DENTIST, datetime.now(UTC))
 
 

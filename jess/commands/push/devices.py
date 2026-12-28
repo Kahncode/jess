@@ -5,13 +5,14 @@ Signing it out, or removing its passkey, removes it too, in the database (`jess.
 """
 
 import uuid
+from datetime import timedelta
 from typing import Self
 from uuid import UUID
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from pydantic import BaseModel
-from sqlalchemy import delete, func, insert, or_, select
+from sqlalchemy import delete, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import Actor, Command, CommandError, Done, Executed, execute
@@ -20,6 +21,9 @@ from jess.db.access_tables import MAX_IDLE, Passkey, SignInSession
 from jess.db.push_models import PushSubscription
 from jess.db.user import require_user
 from shared.push_contract import Subscription, push_address, to_text
+
+# The app says it again every 30 seconds while it is in front: one that is closed without a word is soon forgotten
+IN_FRONT_FOR = timedelta(seconds=75)
 
 
 class NotAPushServiceError(CommandError):
@@ -42,6 +46,8 @@ class PushDevice(BaseModel):
     key: str
     # The asking device gets notifications, with that key
     on: bool
+    # Its notifications say only that something needs you
+    hide_details: bool
 
 
 class AddPushDevice(Command[UUID]):
@@ -109,10 +115,41 @@ class RemovePushDevice(Command[None]):
         return cls(subscription_id=added.value)
 
 
+class HideDetails(Command[None]):
+    """What a device's notifications show on its locked screen (D155). Its text then never leaves Jess."""
+
+    command = "push.hide_details"
+    final = True
+    only_yours = True
+    session_id: UUID
+    hidden: bool
+
+    async def apply(self, session: AsyncSession) -> Done[None]:
+        changed = update(SignInSession).where(
+            SignInSession.id == self.session_id, SignInSession.hide_details != self.hidden
+        )
+        changes = await session.execute(changed.values(hide_details=self.hidden).returning(SignInSession.id))
+        verb = "Hid" if self.hidden else "Showed"
+        entry = changes.scalar_one_or_none() is not None
+        return Done(f"{verb} the details of notifications on a device", None, entry=entry)
+
+    @classmethod
+    async def example(cls, session: AsyncSession) -> Self:
+        return cls(session_id=(await AddPushDevice.example(session)).session_id, hidden=True)
+
+
+async def say_in_front(session: AsyncSession, session_id: UUID, *, in_front: bool) -> None:
+    """Whether the app is open and focused there: what comes shows in it, and no device is pushed."""
+    until = func.now() + IN_FRONT_FOR if in_front else None
+    await session.execute(update(SignInSession).where(SignInSession.id == session_id).values(in_front_until=until))
+
+
 async def read_push_device(session: AsyncSession, client: SecretsClient, session_id: UUID | None) -> PushDevice:
     key = await client.push_key(await require_user(session))
     query = select(PushSubscription.id).where(PushSubscription.session_id == session_id, PushSubscription.key == key)
-    return PushDevice(key=key, on=(await session.execute(query)).scalar_one_or_none() is not None)
+    on = (await session.execute(query)).scalar_one_or_none() is not None
+    hidden = select(SignInSession.hide_details).where(SignInSession.id == session_id)
+    return PushDevice(key=key, on=on, hide_details=bool((await session.execute(hidden)).scalar_one_or_none()))
 
 
 async def add_push_device(

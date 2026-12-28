@@ -24,6 +24,7 @@ class UserSettings(Base):
         CheckConstraint("planning_weeks BETWEEN 1 AND 4", name="planning_weeks"),
         CheckConstraint("slow_burn_a_week BETWEEN 1 AND 7", name="slow_burn_a_week"),
         CheckConstraint("slow_burn_under_way BETWEEN 1 AND 7", name="slow_burn_under_way"),
+        CheckConstraint("notify_limit BETWEEN 1 AND 100", name="notify_limit"),
     )
 
     user_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("users.id"), primary_key=True)
@@ -44,6 +45,13 @@ class UserSettings(Base):
     # Of what you never get to: how many are brought up a week, and under way at once at most
     slow_burn_a_week: Mapped[int] = mapped_column(Integer, server_default=text("1"))
     slow_burn_under_way: Mapped[int] = mapped_column(Integer, server_default=text("2"))
+    # Which of the five kinds may notify you (tech §3.12), and how many a day; None: no limit
+    notify_decisions: Mapped[bool] = mapped_column(Boolean, server_default=true())
+    notify_failures: Mapped[bool] = mapped_column(Boolean, server_default=true())
+    notify_asked: Mapped[bool] = mapped_column(Boolean, server_default=true())
+    notify_check_ins: Mapped[bool] = mapped_column(Boolean, server_default=true())
+    notify_sessions: Mapped[bool] = mapped_column(Boolean, server_default=true())
+    notify_limit: Mapped[int | None] = mapped_column(Integer)
 
 
 class Shortcut(Base):

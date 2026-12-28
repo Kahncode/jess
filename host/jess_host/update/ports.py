@@ -54,6 +54,14 @@ class Release:
 
 
 @dataclass(frozen=True)
+class Checked:
+    """A result of the self-check: its status, and what it found, never a secret."""
+
+    status: str
+    message: str
+
+
+@dataclass(frozen=True)
 class Health:
     """What the running release answers. None where it doesn't answer."""
 
@@ -123,8 +131,8 @@ class Instance(Protocol):
         """
         ...
 
-    def doctor(self, version: str) -> dict[str, str]:
-        """`jess doctor --security` of these host tools: each result's id and status."""
+    def doctor(self, version: str) -> dict[str, Checked]:
+        """`jess doctor --security` of these host tools: each result, by its id."""
         ...
 
     # The pause, through the admin API
@@ -151,6 +159,10 @@ class Instance(Protocol):
 
     def report(self, result: dict[str, str | None]) -> None:
         """Tell Jess what an update did: recorded once by its id, in Activity and the history."""
+        ...
+
+    def report_self_check(self, result: dict[str, object]) -> None:
+        """Tell Jess what fails in the self-check, or that nothing does: one card for as long as it lasts."""
         ...
 
     # The snapshot

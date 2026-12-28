@@ -216,6 +216,7 @@ class StrangersWarning(DecisionKind):
     name = KIND
     template = Template.CHOOSE
     stays = True
+    undated = "What it is about was left out, and nothing waits for it"
 
     @override
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:

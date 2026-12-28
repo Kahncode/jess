@@ -1,6 +1,6 @@
 # What you never get to
 
-The tasks and projects of yours that nothing happened to for 4 weeks ([features §11](../spec/features/05-rituals-and-daily-work.md), [tech §3.13](../spec/technical/03-time.md), D158; `jess/commands/slow_burn/`, `jess/api/slow_burn.py`; migration 0083). In the API; on screen, only what you left alone, on its page.
+The tasks and projects of yours that nothing happened to for 4 weeks ([features §11](../spec/features/05-rituals-and-daily-work.md), [tech §3.13](../spec/technical/03-time.md), D158; `jess/commands/slow_burn/`, `jess/api/slow_burn.py`; migration 0084). In the API; on screen, only what you left alone, on its page.
 
 ## What is found
 

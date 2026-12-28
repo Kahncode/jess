@@ -43,6 +43,7 @@ _MOST_FACTS, _MOST_CHANGES = 12, 8
 class EffectKind(ApprovalKind):
     name = "effects.approve"
     guarded = True
+    undated = "Nothing leaves Jess until you say yes"
 
     def describe(self, action: Command[Any]) -> ApprovePayload:
         if not isinstance(action, ApproveEffect):

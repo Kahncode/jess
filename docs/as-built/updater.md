@@ -16,7 +16,7 @@ Every run, `--check` included, first finishes or returns from an interrupted [go
 
 1. **Repair the folders.** Each folder of the installer's layout gets back its owner, group and mode; each repair is recorded (tech §1.14). While a new release is in place but not yet confirmed (`switching`, `finishing`), it is that release's layout, applied as in step 8.
 2. **Recover.** If the state file names an update under way, the interrupted run is finished or rolled back (below), and this run ends there; only an update stopped before its snapshot was complete goes on to the next steps.
-3. **Self-check.** `jess doctor --security --json` of the current host tools. Its failures are recorded, and kept as the baseline: after the update, only a failure not among them counts. A self-check that can't run stops the update.
+3. **Self-check.** `jess doctor --security --json` of the current host tools. Its failures are recorded, and kept as the baseline: after the update, only a failure not among them counts. Jess is told at once what fails, with the messages, or that nothing does: `POST /admin/self-check/results`, at each run, while Jess isn't paused yet. If Jess can't take it, the journal says so and the update goes on: the next run tells it again. Jess keeps [one card](#the-self-checks-card) for it. A self-check that can't run stops the update, and nothing is told.
 4. **Find a newer release.** By the timer and `--check`, the update mode first, from the admin API; when it can't be read, nothing is installed and the failure is recorded. The tags of the image's repository (from `JESS_IMAGE`), read from the registry's API, anonymously. Only the highest stable version (`X.Y.Z`, never a pre-release) above the running one is a candidate; if it failed here before, or, by the timer, you skipped it, nothing is installed until a newer one appears.
 5. **Before anything changes:** free disk space (2 GB for Docker; the database's size plus 2 GB for the snapshot), the image pulled and its signature verified (D41), and its release notes read from it (`/app/release-notes.md`, as plain text). In ask mode, only now is it offered and its answer read ([Asking first](#asking-first)). Then its Compose file is copied out to `updates/releases/<version>/`, [the brain's image](#the-brains-image) it names is verified and pulled, and its host tools installed in `/opt/jess/<version>/`. A failure here stops the update; Jess was never paused.
 6. **Pause.** `POST /admin/drain`, then `GET /admin/drain-status` every 5 seconds until no job runs. After 10 minutes, `POST /admin/interrupt`, and 2 more minutes for the jobs to end. Then `POST /admin/read-only`.
@@ -27,6 +27,15 @@ Every run, `--check` included, first finishes or returns from an interrupted [go
 11. **If the rollback fails too,** the stack is taken down and stays down, the snapshot is kept, and the state records the recovery steps. Every later run does nothing but say so, until a person runs `jess update --rollback`, which tries the rollback again.
 
 The data repository isn't in the snapshot; no snapshot holds the vault's master key. PostgreSQL's major upgrades are never automatic.
+
+## The self-check's card
+
+What fails in the self-check is one card in the Inbox, under Today, however many runs find it (`jess/commands/updates/self_check.py`, tech §1.18). It names the first five failures and the command that shows them all.
+
+- It is raised, or takes new words, only when the checks that fail aren't the same as before, with one failure in Activity each time.
+- "Leave it until it changes", or a dismissal, keeps it closed while the same checks fail. "I fixed it" closes it too, but the next run that still finds a failure asks again.
+- It is a [notification](notifications.md) of a failure, once for the same checks: others that fail are another.
+- A run whose self-check passes closes it. A failure after that is a new card, even of the same checks, and even if you had closed the last one.
 
 ## Folders and secrets
 

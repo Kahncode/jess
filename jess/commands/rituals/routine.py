@@ -38,6 +38,7 @@ async def read_routines(session: AsyncSession) -> dict[str, Routine]:
             script=partial(run_ritual, ritual=each),
             next_time=partial(hours.next_time, each.schedule),
             calls_model=True,
+            check_in=each.name,
         )
         for each in rituals
     }

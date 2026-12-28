@@ -116,6 +116,7 @@ class SkipUpdate(Command[None]):
 
 class UpdateKind(ApprovalKind):
     name = "updates.install"
+    undated = "The release you have goes on until you say yes"
 
     def describe(self, action: Command[Any]) -> ApprovePayload:
         if not isinstance(action, InstallUpdate):

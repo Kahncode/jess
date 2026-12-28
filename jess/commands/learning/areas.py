@@ -161,6 +161,7 @@ class DeclineLabel(Command[None]):
 class LabelSuggestion(DecisionKind):
     name = KIND
     template = Template.CONFIRM
+    undated = "A suggestion: nothing waits for it"
 
     @override
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:

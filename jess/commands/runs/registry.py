@@ -106,6 +106,9 @@ class Routine:
     calls_model: bool = False
     # Its failure card in its own words. All its failures are then one problem, whatever each says: one card for them all
     failure_card: FailureCard | None = None
+    # One of your check-ins, by its title: what can wait does until then, and it may notify you when it has something to
+    # tell (tech §3.12)
+    check_in: str | None = None
 
 
 ROUTINES: dict[str, Routine] = {}

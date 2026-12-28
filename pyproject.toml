@@ -133,6 +133,12 @@ protected_modules = ["jess.ai.typed"]
 allowed_importers = ["jess.ai.client", "jess.ai.speech", "jess.chat.turn", "jess.commands.captures.transcribing"]
 
 [[tool.importlinter.contracts]]
+name = "only the notifications' own code sends one, through its gate: no model, routine or tool can (tech §3.12)"
+type = "protected"
+protected_modules = ["jess.commands.push.sending", "jess.commands.notifications.out", "jess.commands.notifications.candidates"]
+allowed_importers = ["jess.commands.push", "jess.commands.notifications", "jess.commands.runs.alerts"]
+
+[[tool.importlinter.contracts]]
 name = "reading a file knows nothing else of Jess: a file from a stranger may attack the program that opens it (tech §2.9, D149)"
 type = "forbidden"
 source_modules = ["jess.parsing"]
