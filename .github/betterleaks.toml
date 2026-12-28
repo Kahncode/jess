@@ -37,3 +37,10 @@ condition = "AND"
 paths = ['''^tests/test_parsing_confined\.py$''']
 regexTarget = "secret"
 regexes = ['''^password$''']
+
+[[allowlists]]
+description = "The invented secrets of the imports' tests, and the mark `[key removed]` that takes a secret's place (tests/test_imports_secrets.py, tests/test_secrets_in_text.py; test_imports.py in older commits)"
+condition = "AND"
+paths = ['''^tests/test_(imports|imports_secrets|secrets_in_text)\.py$''']
+regexTarget = "secret"
+regexes = ['''^(corr3ct-horse|pw|ab12cd34ef56ab12cd34|\[key removed\])$''']
