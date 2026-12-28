@@ -42,12 +42,12 @@ All that passes together is one notification, with what is due within 5 minutes.
 ## Settings
 
 - In `GET`/`PATCH /api/settings`: `notify_decisions`, `notify_failures`, `notify_asked`, `notify_check_ins` and `notify_sessions` (all on), and `notify_limit` (none). In a chat, Jess reads them and proposes a change on a card, as any other setting.
-- **Quiet hours** aren't a setting: `GET /api/notifications/quiet` gives those of the next days, as your windows leave them.
+- **Quiet hours** aren't a setting: `GET /api/notifications/quiet` gives those of the week from now, as your windows leave them.
 - **Hidden details,** for each device: `PUT /api/push/devices/{id}/details`. What is sent then has the assistant's name as its title and "Something needs you." as its text, before it is encrypted; the last one your daily limit allows also says how many wait and by when.
 
 ## In the app instead
 
-- The app says every 30 seconds that it is open and focused (`PUT /api/push/in-front`), which holds for 75 seconds, and says when it no longer is. A closing browser may not say it, so the end of the device's last live stream says it too.
+- The app says every 30 seconds that it is open and focused (`PUT /api/push/in-front`), which holds for 75 seconds, and says when it no longer is. A closing browser may not say it, so the end of the device's last live stream says it too. The API counts the streams in its memory (`LiveStream`, `jess/api/events.py`), which holds because one process serves it.
 - While a device is in front, a notification goes to its [live stream](backend.md#live-updates) as `notice` (`app_notices`), and no device is pushed.
 
 ## Who does what
@@ -61,7 +61,7 @@ All that passes together is one notification, with what is due within 5 minutes.
 - A VAPID key (RFC 8292), made by `secrets` the first time a device asks for it, and kept in the vault: so it is in the backups, and opens with the master key of the recovery kit. A new master key keeps it.
 - `jess` gets only its public half (`GET /push/key`). It isn't told that the vault holds it: it is not in the inventory, as there is nothing you could give again. No request can use, replace or delete it.
 - Its contact address, which Web Push asks for, is the project's.
-- Lost with the vault, or damaged, a new one is made. A device subscribed with the old one can't be reached any more: it is removed at the next notification, and `GET /api/push` tells the app to subscribe again. The app does so by itself when it opens, but only while Jess still has the device: turned off from another one, or removed already, it stays off until you turn it on there.
+- Lost with the vault, or damaged, a new one is made. A device subscribed with the old one can't be reached any more: it is removed at the next notification, and `GET /api/push` tells the app to subscribe again. The app does so by itself when it opens or comes back into view, but only while Jess still has the device: turned off from another one, or removed already, it stays off until you turn it on there.
 
 ## A device
 
