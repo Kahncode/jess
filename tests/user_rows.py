@@ -52,6 +52,44 @@ from tests.secrets_service import FakeVault, added, used
 from tests.source_rows import fill_sources
 from tests.writing_desk import fill_writing
 
+# Commands whose examples together write in every table that a command writes: running all of them takes ten times longer,
+# and `tests/test_commands.py` runs each one. For a new table, add one that writes in it
+FILLING = [
+    "agreement.save_soul",
+    "backups.delete_old",
+    "blocks.follow_google",
+    "calendars.keep_jess_calendar",
+    "captures.skip",
+    "captures.sort",
+    "connections.look_back",
+    "costs.set_limit",
+    "effects.ask_again",
+    "effects.decline",
+    "injection.answer",
+    "items.note_area",
+    "items.set_hours",
+    "items.split",
+    "mail.close_meeting",
+    "mail.correct",
+    "mail.record_move",
+    "models.set_role",
+    "onboarding.raise_news",
+    "own_events.record_told",
+    "people.add_address",
+    "people.ask_in_touch",
+    "people.claim_address",
+    "plan.write",
+    "rituals.keep",
+    "routines.turn_on",
+    "series.advance",
+    "settings.change",
+    "travel.change_rules",
+    "travel.follow_google",
+    "trust.set_rule",
+    "updates.offer",
+    "writing.add_part",
+]
+
 PLANNING_ROWS: list[LiteralString] = [
     "INSERT INTO measures (id, user_id, item_id, name, method) VALUES (uuidv7(), jess_user_id(), :item, 'km', 'asked')",
     (
@@ -72,8 +110,8 @@ PLANNING_ROWS: list[LiteralString] = [
 
 async def fill(session: AsyncSession) -> None:
     """A row in every table of user data, written as Jess writes them."""
-    for command in COMMANDS.values():
-        await execute(session, await command.example(session), actor=Actor.YOU)
+    for name in FILLING:
+        await execute(session, await COMMANDS[name].example(session), actor=Actor.YOU)
     undone = await execute(session, CreateSpace(name="Undone"), actor=Actor.YOU)
     assert undone.change_set_id is not None
     await undo(session, undone.change_set_id, actor=Actor.YOU)

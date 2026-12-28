@@ -54,7 +54,7 @@ def filled(
     migrated_databases: MigratedDatabases, tmp_path_factory: pytest.TempPathFactory
 ) -> Iterator[ScratchDatabase]:
     """
-    A database of this file's own, filled once: that runs every command, and takes longer than all of the tests here.
+    A database of this file's own, filled once: that takes longer than all of the tests here.
 
     They only try what is refused, so none changes it for another.
     """
