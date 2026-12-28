@@ -3,7 +3,7 @@
 
 import type { Page } from "@playwright/test";
 
-import { expect, read, test, write } from "./journey";
+import { answerCard, expect, read, test, write } from "./journey";
 import {
   answers,
   cardTitles,
@@ -63,16 +63,17 @@ test("nobody answers your reply, and a week later Jess asks to ask again", async
   test.setTimeout(420_000);
   const { thread, connection } = await emailArrives({ jess, google, models }, EMAIL);
   const card = jess.getByRole("region", { name: `Approval: ${SENDING}` });
+  const asked = jess.getByRole("region", { name: "Write a reply to Ada Example?" });
 
   // Answered, with your yes
   await jess.goto("/inbox");
   await openCard(jess, project.name, "Write a reply to Ada Example");
   await models.next(...writes(REPLY));
-  await jess.getByRole("button", { name: /^Yes, write it/ }).click();
+  await answerCard(asked.getByRole("button", { name: /^Yes, write it/ }));
   await openCard(jess, project.name, "Reply to ada@example.com");
   await expect(card.getByText(REPLY)).toBeVisible();
   expect(await google.sent()).toEqual([]);
-  await card.getByRole("button", { name: /^Send it/ }).click();
+  await answerCard(card.getByRole("button", { name: /^Send it/ }));
   const reply = { thread, to: "ada@example.com", subject: "Re: The floor", text: REPLY };
   await expect.poll(() => google.sent(), PLANNED).toEqual([reply]);
 
@@ -105,7 +106,7 @@ test("nobody answers your reply, and a week later Jess asks to ask again", async
   expect(await google.sent()).toEqual([reply]);
 
   // Your second yes, and nothing else ever left
-  await card.getByRole("button", { name: /^Send it/ }).click();
+  await answerCard(card.getByRole("button", { name: /^Send it/ }));
   await expect(card).toBeHidden();
   await expect.poll(() => google.sent(), PLANNED).toEqual([reply, again]);
   await expect.poll(() => google.drafts(), PLANNED).toEqual([]);

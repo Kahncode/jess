@@ -1,7 +1,7 @@
 // What every journey starts from: a Jess just installed, a fake Google and a fake OpenRouter just started, a browser with a passkey device.
 // `page` is that browser before anything is set up; `jess` is one signed in, with the onboarding behind it.
 
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Locator, type Page } from "@playwright/test";
 
 import { Google } from "./google";
 import { Models } from "./models";
@@ -45,6 +45,24 @@ export async function createPasskey(page: Page): Promise<void> {
   await page.getByLabel("Setup code").fill(setupCode());
   await page.getByRole("button", { name: "Create a passkey" }).click();
   await expect(page.getByRole("heading", { name: "What should I call you?" })).toBeVisible();
+}
+
+/**
+ * Answer a card with this button of it, pressed again while the card stays. One that asks for a yes ignores presses for
+ * a moment when it takes the place of an answered one (ARMING_MS, web/src/routes/inbox/inbox.tsx), and the page shows it
+ * only by staying as it is. Find the button inside its card: the next card may have one with the same name.
+ */
+export async function answerCard(button: Locator): Promise<void> {
+  await button.click();
+  await expect(async () => {
+    try {
+      // Longer than an answered card takes to step out
+      await expect(button).toBeHidden({ timeout: 1000 });
+    } catch (stays) {
+      await button.click({ timeout: 1000 });
+      throw stays;
+    }
+  }).toPass({ timeout: 10_000 });
 }
 
 /** A write of the signed-in page to Jess's API, for what a journey needs there but isn't about. */

@@ -6,7 +6,7 @@ import type { Page } from "@playwright/test";
 
 import { ACCOUNT, APP } from "./google";
 import { connect } from "./connect";
-import { createPasskey, expect, STEPS, test, write } from "./journey";
+import { answerCard, createPasskey, expect, STEPS, test, write } from "./journey";
 import { GOOGLE } from "./stack";
 
 const WORK = "2002";
@@ -119,7 +119,8 @@ test.describe("connected before mail was there", () => {
       await expect(card).toHaveCount(1, { timeout: 2000 });
     }).toPass({ timeout: 20_000 });
     await card.click();
-    await jess.getByRole("button", { name: "Skip for now" }).click();
+    const question = jess.getByRole("region", { name: "Connect your mail too?" });
+    await answerCard(question.getByRole("button", { name: "Skip for now" }));
     await expect(jess.getByText("Skipped. It's in Settings when you want it.")).toBeVisible();
 
     await jess.goto("/today");
