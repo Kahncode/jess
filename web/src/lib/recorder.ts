@@ -9,6 +9,7 @@ import {
   type KeptRecording,
   newId,
 } from "@/lib/captures-kept";
+import { keepScreenOn } from "@/lib/screen-on";
 
 /** Why there is no recording: you or the browser said no, there is no microphone, or it didn't start. */
 export type MicProblem = "blocked" | "none" | "failed";
@@ -66,30 +67,6 @@ function meter(stream: MediaStream) {
       return Math.min(1, Math.sqrt(Math.sqrt(power)) * 1.4);
     },
     close: () => void context.close().catch(() => undefined),
-  };
-}
-
-/** The screen stays on until this is called; it goes off by itself when the app is hidden, and is asked again after. */
-function keepScreenOn(): () => void {
-  let held: WakeLockSentinel | undefined;
-  let over = false;
-  const ask = () => {
-    if (document.visibilityState !== "visible") return;
-    const wakeLock = (navigator as { wakeLock?: WakeLock }).wakeLock;
-    void wakeLock
-      ?.request("screen")
-      .then((sentinel) => {
-        if (over) void sentinel.release();
-        else held = sentinel;
-      })
-      .catch(() => undefined);
-  };
-  ask();
-  document.addEventListener("visibilitychange", ask);
-  return () => {
-    over = true;
-    document.removeEventListener("visibilitychange", ask);
-    void held?.release();
   };
 }
 

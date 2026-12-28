@@ -13,7 +13,8 @@ export type Choices = Schemas["ChoicesView"];
 export type JobModel = Schemas["RoleView"];
 export type SpeechModel = Schemas["SpeechModelView"];
 export type EmbeddingModel = Schemas["EmbeddingModelView"];
-/** The two you pick; speech follows the cheapest that does it, and brain search none. */
+export type VoiceModel = Schemas["VoiceModelView"];
+/** The two you pick; speech follows the cheapest that does it, brain search and reading aloud none. */
 export type Slot = Exclude<JobModel["follows"], "cheapest_speech" | null>;
 
 /** Empty until the key was tested. */
@@ -37,10 +38,17 @@ export const embeddingsQuery = liveQuery({
   tables: ["embedding_models"],
 });
 
+/** Those that read aloud, the cheapest first. */
+export const voicesQuery = liveQuery({
+  queryKey: ["models", "voices"],
+  queryFn: async () => dataOf(await api.GET("/api/models/voices")),
+  tables: ["voice_models"],
+});
+
 export const choicesQuery = liveQuery({
   queryKey: ["models", "choices"],
   queryFn: async () => dataOf(await api.GET("/api/models/roles")),
-  tables: ["model_choices", "model_prices", "speech_models", "embedding_models"],
+  tables: ["model_choices", "model_prices", "speech_models", "embedding_models", "voice_models"],
 });
 
 /** Both picked: what the onboarding's step asks for. */
@@ -61,13 +69,13 @@ export function useModelWrites() {
           ),
         );
       },
-      /** A job's own model; null: the one it follows again, if any. */
-      setJob: async (role: JobModel["role"], model: string | null) => {
+      /** A job's own model; null: the one it follows again, if any. `voice`: to read aloud, one of the model's. */
+      setJob: async (role: JobModel["role"], model: string | null, voice?: string) => {
         shown(
           await write((init) =>
             api.PUT("/api/models/roles/{role}", {
               params: { path: { role } },
-              body: { model },
+              body: { model, ...(voice && { voice }) },
               ...init,
             }),
           ),

@@ -149,6 +149,12 @@ For a screen that follows the clock, `useNow()` (`web/src/shell/now.ts`) gives t
 
 Text a model wrote goes through `written(format, text)` (`web/src/lib/markers.ts`), which writes its [marked dates, times and amounts](../as-built/chat.md#the-agent-loop) with the same formatter.
 
+The dates of what is read aloud are in words (`web/src/lib/say-date.ts`), the only other file that may use `Intl`.
+
+## Listen
+
+`<Listen id text what />` (`web/src/shell/listen.tsx`) reads a text of Jess's aloud, with its Pause and Stop, and shows nothing until a model that reads aloud is picked. `id` names the text in the whole app, `text` is as Jess wrote it, Markdown and markers included, and `what` says what it is to a screen reader ("this reply"). `web/src/lib/spoken.ts` makes the words one says and cuts them in parts; `web/src/lib/reading.ts` plays one text at a time, whatever the screen. Test with `fakeSound()` and `sound(seconds)` of `web/src/test/fake-sound.ts`.
+
 ## The undo line and the space switcher
 
 - **Undo line:** the last write sent through `useWrite` shows its summary with Undo, and its key, `z` by default, for 10 seconds; it acts on the last action only (D53). Activity undoes older ones with `useUndo()`. `useSay()` shows a line of its own, with an Undo of its own (an answer not sent yet). `useDone()` shows a change made another way, with Undo by its change set, and counts down to `heldUntil` when what it did waits. A line with a change set is kept in the tab, so it survives a reload; one of `useSay()` isn't. A screen with a place for the line (the Inbox's foot) gives it with `useUndoSlot()` as a ref; elsewhere it floats at the bottom.

@@ -1,7 +1,7 @@
 // A model's price and the jobs' names, in words (setup-notices.js, Tools and models).
 
 import type { Formatter } from "@/lib/format";
-import type { EmbeddingModel, JobModel, Model, Slot, SpeechModel } from "./data";
+import type { EmbeddingModel, JobModel, Model, Slot, SpeechModel, VoiceModel } from "./data";
 
 // Providers bill by pieces of words, about four for three words
 const WORDS_FOR_ONE = 0.75;
@@ -32,6 +32,14 @@ export function hourWords(format: Formatter, { per_hour: hour }: SpeechModel): s
   return hour === 0 ? "Free" : `About ${format.price(hour)} for an hour of talking`;
 }
 
+/** "About $0.02 for a brief". */
+export function briefWords(format: Formatter, { per_brief: brief }: VoiceModel): string {
+  return brief === 0 ? "Free" : `About ${format.price(brief)} for a brief`;
+}
+
+/** A voice as its provider names it: "Anna". */
+export const voiceName = (voice: string) => voice.slice(0, 1).toUpperCase() + voice.slice(1);
+
 export const SLOTS: Record<Slot, { title: string; does: string }> = {
   main: { title: "Main model", does: "Talks with you and plans" },
   cheap: { title: "Cheap model", does: "Sorts and sums up" },
@@ -47,6 +55,7 @@ export const JOBS: Record<JobModel["role"], string> = {
   summaries: "Summaries",
   speech_to_text: "Speech",
   embeddings: "Brain search",
+  text_to_speech: "Reading aloud",
 };
 
 /** Whether the job calls Jess's own functions, which not every model can do. */

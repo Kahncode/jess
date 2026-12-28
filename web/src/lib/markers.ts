@@ -7,7 +7,10 @@ const MARKER = /\{\{\s*(date|time|amount):([^{}]*)\}\}/g;
 // One whose end isn't there: the reply is still being written, or its start is all a list shows
 const CUT = /\{(?:\{[^{}]*\}?)?$/;
 
-function said(format: Formatter, kind: string, value: string): string | null {
+/** What writes them: the formatter, or one that says them aloud. */
+export type Writes = Pick<Formatter, "amount" | "day" | "when">;
+
+function said(format: Writes, kind: string, value: string): string | null {
   if (kind === "amount") {
     const [amount = "", currency = ""] = value.split(" ");
     return Number.isFinite(Number(amount)) && /^[A-Z]{3}$/.test(currency)
@@ -21,7 +24,7 @@ function said(format: Formatter, kind: string, value: string): string | null {
 }
 
 /** The text with each marker written the way you read it. One that can't be read stays as it is. */
-export function written(format: Formatter, text: string): string {
+export function written(format: Writes, text: string): string {
   return text
     .replace(MARKER, (whole, kind: string, value: string) => {
       return said(format, kind, value.trim()) ?? whole;

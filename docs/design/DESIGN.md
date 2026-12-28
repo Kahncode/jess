@@ -87,6 +87,7 @@ The morning brief is a card over Today until you close it, and says only what th
 | Component | Rule |
 | --- | --- |
 | Button | `primary`: one per screen. Plain: the usual action. `delete`: outlined brick. `final`: filled brick, only in the confirmation of something that can't be undone. Labels are verbs |
+| Listen | Reads a text aloud: Listen, then Pause or Resume, and Stop. The first is one button all along, so the keyboard stays on it. One text at a time in the whole app: once its screen is left, a bar under the header has the same buttons. Without a model that reads aloud, there is none |
 | Icons on buttons | Every button has an icon before its label, one per meaning, from one list: `ACTION_ICONS` in [actions.ts](../../web/src/components/actions.ts). A button is told its action; it never guesses it from its label. Never two icons for one action, or one icon for two. A button that shows a value ("07:00", "€30 a month") has none |
 | Decision card | Question, one line of why, the options, the decide-by time. One tap on an option is the answer; the next question opens. Templates: choose, approve, confirm, fill in |
 | Undo line | What just happened, with Undo: "Sending to Marta in 10 s". One at a time, at the bottom |

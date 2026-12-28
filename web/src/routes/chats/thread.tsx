@@ -11,6 +11,7 @@ import { written } from "@/lib/markers";
 import { type InterviewChat, questionOf } from "@/routes/writing/interview-chat";
 import { useChats } from "@/shell/chats-context";
 import { useFormat } from "@/shell/format";
+import { Listen } from "@/shell/listen";
 import { useUndo } from "@/shell/undo-context";
 import { CapCard } from "./cap-card";
 import { ChatCard } from "./chat-card";
@@ -56,6 +57,7 @@ function Replied({ message, last }: { message: Message; last: boolean }) {
           </p>
         )}
         {work && work.tools.length > 0 && <ShowWork steps={workSteps(format, work)} />}
+        {text && <Listen id={message.id} text={text} what="this reply" />}
         {changeSet && (
           <button type="button" className="quiet small" onClick={() => void undo(changeSet)}>
             <Icon name="undo" />
