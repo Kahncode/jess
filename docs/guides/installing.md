@@ -34,9 +34,11 @@ It goes in this order, and stops with the reason at the first step that fails:
 6. **Installs Jess**, after listing the changes and asking once:
    - the `jess` system user and group, and the folders of `/srv/jess/` (below);
    - the two database passwords and the tokens Jess's containers and the updater call each other with, generated once into secret files;
+   - where the server has AppArmor, as Ubuntu and Debian do, the sandbox's profile, `/etc/apparmor.d/jess-sandbox`, written and loaded;
    - the image `ghcr.io/kahncode/jess:<version>`, pulled, then **verified**: only an image signed by this repository's release workflow is accepted ([releasing](releasing.md#the-signature)). An image that fails is never started, nor anything copied out of it;
    - from the verified image, without starting it: `config/compose.yaml` and the files it mounts, and the host tools, installed into `/opt/jess/<version>/` with their locked dependencies and the repository's Python (`.python-version`). `/usr/local/bin/jess` points at them;
    - the image of the brain's search, `ghcr.io/kahncode/jess-brain`, which that Compose file names by digest, verified the same way, then pulled;
+   - the image of the sandbox, `ghcr.io/kahncode/jess-sandbox`, in the same way;
    - `config/.env`, with the `jess` user's UID and GID, the image by digest, and Jess's address, `https://<server>.<tailnet>.ts.net`, to which passkeys are bound;
    - the stack, started with `docker compose up --wait` until healthy;
    - the app's port served over HTTPS on the tailnet: `tailscale serve --bg --https=443 http://127.0.0.1:8080`. Never Funnel, never the admin port. If Funnel is on for port 443, or something else is served there, the installer stops.
@@ -140,7 +142,7 @@ If it stops, fix what it says and run it again: it starts over, or goes on once 
 
 | Item | `ok` when | The fix offered |
 | --- | --- | --- |
-| `docker` | `docker version` and `docker compose version` answer | Docker Engine and the Compose plugin from [Docker's apt repository](https://docs.docker.com/engine/install/). A Docker that is installed but broken is left alone: fix it, then run again |
+| `docker` | `docker version` and `docker compose version` answer | Docker Engine and the Compose plugin from [Docker's apt repository](https://docs.docker.com/engine/install/), and the `apparmor` package, without which Docker confines no container. A Docker that is installed but broken is left alone: fix it, then run again |
 | `tailscale` | signed in | Tailscale from [Tailscale's apt repository](https://pkgs.tailscale.com/stable/), then the sign-in (step 4) |
 | `cosign` | version 3 or later | Sigstore's `.deb` of cosign 3.1.7 from its GitHub release, checked against its SHA-256 pinned in the code |
 | `firewall` | ufw on and refusing incoming connections by default, or firewalld on | ufw: deny incoming, allow outgoing, allow everything on `tailscale0`, allow Tailscale's `41641/udp`, keep SSH's port open, turn it on |
@@ -172,18 +174,20 @@ With firewalld, or another firewall, the review reports SSH and leaves it to you
 | `db/` | `999:999` | `700` | PostgreSQL's image user; created once, never changed after |
 | `config/` | `root:jess` | `750` | |
 | `config/.env` | `root:jess` | `640` | `JESS_ROOT`, `JESS_UID`, `JESS_GID`, `JESS_IMAGE`, `JESS_ADDRESS`; other lines you add are kept |
-| `config/compose.yaml`, `config/postgres/`, `config/egress/` | `root:root` | `644` | from the image |
+| `config/compose.yaml`, `config/postgres/`, `config/sandbox/`, `config/egress/` | `root:root` | `644` | from the image |
 | `config/secrets/` | `root:root` | `700` | |
 | `config/secrets/db_owner_password`, `db_app_password` | `root:root` | `444` | read by PostgreSQL's user and by Jess's, inside the containers; the folder closes them to everyone else |
 | `config/secrets/updater_token` | `jess:jess` | `400` | read by the API |
 | `config/secrets/secrets_token` | `jess:jess` | `400` | Jess's credential to `secrets`: read by the API, the worker and `secrets` |
 | `config/secrets/brain_token` | `jess:jess` | `400` | what Jess and the brain's search call each other with: read by the API, the worker and `brain` |
+| `config/secrets/sandbox_token` | `root:root` | `444` | Jess's credential to the sandbox: read by the API, the worker and `sandbox`, which has a user of its own; the folder closes it to everyone else |
 | `config/secrets/egress_token` | `jess:jess` | `400` | the credential of the sandbox's proxy to `secrets`: read by these two |
 | `config/egress-keys/`, `config/run-tokens/`, `config/sandbox-ca/` | `jess:jess` | `700` | [the keys of the sandbox's way out](../as-built/egress.md#keys-of-the-proxy), made at the first start |
 | `index/` | `jess:jess` | `700` | the brain's search index, written by `brain` alone. In no backup: it is made again from `data/` when it is missing (tech §6.2) |
 | `vault/` | `jess:jess` | `700` | the vault's encrypted store and the heartbeat's addresses, mounted into `secrets`, read-only into its one-shot `secrets-key`, into `secrets-rotate` while `jess rotate-key` or `jess new-vault` runs, and into `secrets-fetch` while `jess go-back`, `jess restore` or its monthly test brings backups back from the bucket (tech §6.1) |
 | `config/vault-key/` | `jess:jess` | `700` | the vault's master key, `master.key` (`400`), which the one-shot `secrets-key` writes on the first start, `jess rotate-key` and `jess new-vault` replace, and `secrets` reads at every start, mounted read-only |
 | `recovery-kit.txt` | `root:root` | `600` | written by `jess recovery-kit` and `jess rotate-key`: [the recovery kit](#the-recovery-kit) |
+| `/etc/apparmor.d/jess-sandbox` | `root:root` | `644` | the sandbox's AppArmor profile, where the server has AppArmor: loaded at every boot |
 | `/opt/jess/<version>/` | `root:root` | `755` | the host tools: `source/` and `venv/`; uv's Pythons in `/opt/jess/python/` |
 | `/usr/local/bin/jess` | | | a link to `/opt/jess/<version>/venv/bin/jess` |
 | `updates/` | `root:root` | `700` | the updater's: its state, the staged releases and the snapshots, which hold the database and the secrets |
@@ -228,7 +232,7 @@ An update also creates the folders and secrets the new release adds to [the list
 | `--decline-fixes` | answer no to every fix of the review; Jess is still installed if the server has what it needs |
 | `--auth-key-file PATH` | sign in to Tailscale with the auth key in this file. There is no option for the key itself: a command's arguments are visible to every user of the server |
 | `--root PATH` | Jess's folder, `/srv/jess` by default |
-| `--image REPOSITORY` | another registry's copy of the image, `ghcr.io/kahncode/jess` by default. Its signature must still be the release workflow's. The brain's image still comes from where the release names it |
+| `--image REPOSITORY` | another registry's copy of the image, `ghcr.io/kahncode/jess` by default. Its signature must still be the release workflow's. The brain's and the sandbox's images still come from where the release names them |
 
 Exit codes: `0` when Jess runs, its self-check passes and it printed a setup code; `1` when the installer stopped, saying why, the self-check found a failure, or no setup code could be made; `2` for a usage error. `jess restore` has the same ones, but needs a setup code only when Jess's address changed.
 

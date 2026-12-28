@@ -1,9 +1,9 @@
-"""The images of a repository on this server, and those of the brain that no kept release names."""
+"""The images of a repository on this server, and those of its parts (the brain, the sandbox) that no kept release names."""
 
 import json
 from collections.abc import Callable, Sequence
 
-from jess_host.install import brain_image, release
+from jess_host.install import part_images, release
 from jess_host.install.machine import InstallError, Machine
 from jess_host.update.ports import LocalImage, Release
 
@@ -29,8 +29,8 @@ def images_to_remove(images: Sequence[LocalImage], keep: set[str]) -> list[str]:
     return [reference for image in images if image.digest not in keep for reference in image.references]
 
 
-def unused_brains(machine: Machine, kept: Sequence[Release], images: Callable[[str], list[LocalImage]]) -> list[str]:
-    """The brain's images that none of these releases names, each read from its own Compose file, in its image."""
+def unused_parts(machine: Machine, kept: Sequence[Release], images: Callable[[str], list[LocalImage]]) -> list[str]:
+    """The images of the brain and the sandbox that none of these releases names, each read from its own Compose file, in its image."""
     named: dict[str, set[str]] = {}
     for each in kept:
         with release.image_files(machine, each.image, ("deploy",)) as files:
@@ -38,7 +38,7 @@ def unused_brains(machine: Machine, kept: Sequence[Release], images: Callable[[s
         if compose is None:
             msg = f"{each.version}'s image has no Compose file"
             raise InstallError(msg)
-        if (image := brain_image.named_in(compose)) is not None:
+        for image in part_images.named_in(compose):
             repository, _, digest = image.partition("@")
             named.setdefault(repository, set()).add(digest)
     return [ref for repository, digests in named.items() for ref in images_to_remove(images(repository), digests)]

@@ -22,7 +22,7 @@ What an agent's run is, whatever it does: the [chat](chat.md) has the loop that 
 
 ## What no run may do
 
-Each invariant of tech §1.17 that applies today, and those of the brain (D136), with the test that fails when its guard is removed. Of the sandbox, only [its way out](egress.md) is built (M11b).
+Each invariant of tech §1.17 that applies today, and those of the brain (D136), with the test that fails when its guard is removed. Those of the sandbox are [its own](sandbox.md#what-a-run-cant-do), and so are those of [its way out](egress.md) (M11b).
 
 | No run may | Test |
 | --- | --- |

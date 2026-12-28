@@ -336,7 +336,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 
 **Scope:**
 - `sandbox` container, **hardened**: read-only root, all capabilities dropped, `no-new-privileges`, a seccomp and an AppArmor profile of our own (never `unconfined`), pids/memory/CPU limits, bounded tmpfs, and a **validate step that refuses weaker settings**; baked dependencies (Playwright, git, Python); per-run `pip install` when allowed; nightly restart [tech §1.6].
-- **Per-run isolation** with bubblewrap: own process, mount and network namespaces, read-only base, per-run tmpfs folders, resource limits, own Unix user; **empty allowlisted environment** per run [tech §1.6].
+- **Per-run isolation** with bubblewrap: own process, mount and network namespaces, read-only base, per-run tmpfs folders, resource limits, own user namespace; **empty allowlisted environment** per run [tech §1.6].
 - `egress`, iron-proxy, with per-run policies `none` / `named` / `external`, per-run credentials, SSRF guard (private, loopback, link-local and metadata addresses refused; proxy and CA settings locked) [tech §1.4].
 - **Placeholders for sandbox credentials:** scripts get sealed placeholders; `egress` swaps in the real secret (resolved through `secrets`) only for that secret's allowed hosts, fails closed otherwise, stops at run end; every swap logged as a secret use [tech §1.4, §6.1].
 - Workspaces: per-task folders owned by `jess`, streamed in and out, quotas, idle cleanup [tech §1.7].

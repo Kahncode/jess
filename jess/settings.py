@@ -132,6 +132,15 @@ class BrainSettings(Section):
     relay_port: int = Field(default=8083, ge=0, le=65535)
 
 
+class SandboxSettings(Section):
+    """The `sandbox` container (tech §1.6). Without its address, no program is run."""
+
+    # http://<name>:<port>, on the network Jess shares with it alone
+    url: HttpUrl | None = None
+    # The file holding the token Jess calls it with
+    token_file: Path | None = None
+
+
 class TracingSettings(Section):
     """Traces of the agents' runs, to an OpenTelemetry collector of yours (tech §4.7). Off unless it has an address."""
 
@@ -154,6 +163,7 @@ class JessSettings(Settings):
     backups: BackupsSettings = BackupsSettings()
     secrets: SecretsSettings = SecretsSettings()
     brain: BrainSettings = BrainSettings()
+    sandbox: SandboxSettings = SandboxSettings()
     tracing: TracingSettings = TracingSettings()
 
 

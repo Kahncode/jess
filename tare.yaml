@@ -6,6 +6,7 @@ modules:
   jess: [/jess/]
   jess_backups: [/jess_backups/]
   jess_brain: [/jess_brain/]
+  jess_sandbox: [/jess_sandbox/]
   jess_secrets: [/jess_secrets/]
   shared: [/shared/]
   tests: [/tests/]

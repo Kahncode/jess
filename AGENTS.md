@@ -31,6 +31,7 @@ jess/
 ├── jess/                  the app: API, worker, jobs, the agents' tools, database, migrations, config, Dockerfile
 ├── jess_brain/            the `brain` container: what runs GBrain, the brain's search, with its own image; the standard library alone, never imports `jess`
 ├── jess_backups/          the `backups` container: the database's nightly full backup with wal-g, in the image; never imports `jess`
+├── jess_sandbox/          the `sandbox` container: runs programs for Jess, each apart from the others with bubblewrap, with its own image; the standard library and `shared/sandbox_frames.py` alone, never imports `jess`
 ├── jess_secrets/          the `secrets` container: the encrypted vault, the broker, the sign-ins to Google accounts, the backups' copy to an S3 bucket, the outside heartbeat's pings, the lookups of domains, what each run may reach from the sandbox and their service, in the image; never imports `jess`
 ├── shared/                settings and logging, under the app; never imports `jess`
 ├── host/                  the host tools (`jess` command), an independent package; never imports `jess`; tests in host/tests
@@ -108,12 +109,13 @@ Every command runs from the repository root. The API, the worker and the migrati
 - `uv run python -m jess backups [now]`: the `backups` container's nightly full backup of the database, or one now: `sudo docker compose … exec backups python -m jess backups now` on a server. It needs wal-g and PostgreSQL's files, so it runs in the production stack only.
 - `uv run python -m jess brain-search "words"`: search the brain's pages as Jess does, as JSON: how it searched (`meaning`, `words` or `files`), and the pages.
 - `uv run python -m jess confined [PATH…]`: whether the process that reads files can reach the network, a program or each file given, tried from inside it. Exits 1 if anything got through. Linux only.
+- `uv run python -m jess sandbox-probe`: what a program run in the `sandbox` container could reach, tried from inside runs, as JSON: each rule, and whether it holds. Exits 1 if one doesn't. It needs the production stack: `docker compose … exec api python -m jess sandbox-probe`; `jess doctor --security` runs it.
 - `uv run jess`: the host tools' command.
 - `uv run jess doctor --security [--json] [--root .tmp/jess]`: the security self-check of a running stack (root folder `$JESS_ROOT`, default `/srv/jess`). Exits 1 on a failure, never on a warning; `--json` is for the updater.
 - `uv run python -m jess setup-code`: a setup code, to create a passkey in development at <http://localhost:5173> (Use a code). On a server, `sudo jess setup-code` runs it in the `api` container.
 - `uv run python -m jess send-probe`: whether each mailbox's sign-in could send mail, without sending; `jess doctor --security` runs it in the `api` container.
 - `sudo uvx --from 'git+https://github.com/Kahncode/jess@vX.Y.Z#subdirectory=host' jess install [--dry-run]`: on a server, review it and install that release ([docs/guides/installing.md](docs/guides/installing.md)). Linux only, as root; never run it on your own machine.
-- `sudo jess layout`: on a server, create the folders and secrets this release needs. `jess update` runs it from the new release's host tools; you rarely need it by hand.
+- `sudo jess layout`: on a server, create the folders and secrets this release needs, and load the sandbox's AppArmor profile. `jess update` runs it from the new release's host tools; you rarely need it by hand.
 - `sudo jess update [--rollback | --check]` and `sudo jess status`: on a server, install the newest release now (held until healthy, rolled back with the snapshot otherwise), or with `--check` only offer it, and show the release, the last update and the pause ([docs/as-built/updater.md](docs/as-built/updater.md)). A systemd timer runs `jess update --scheduled` nightly, which follows the update mode set in Jess. Linux only, as root.
 - `sudo jess go-back`: on a server, carry out the going back to a time, or its undoing, that a passkey confirmed in Settings, Backups. A systemd path unit runs it; by hand, it finishes one that was interrupted ([docs/as-built/updater.md](docs/as-built/updater.md#going-back-to-a-time)). Linux only, as root.
 - `sudo uvx --from 'git+https://github.com/Kahncode/jess@vX.Y.Z#subdirectory=host' jess restore [--kit FILE]`: on a new server, bring Jess back from the bucket with the recovery kit ([docs/guides/installing.md](docs/guides/installing.md#restore-on-a-new-server)). Linux only, as root; never run it on your own machine.
@@ -126,13 +128,13 @@ Every command runs from the repository root. The API, the worker and the migrati
 
 **Production stack** (Linux or macOS, Docker; `deploy/compose.yaml`)
 
-- `uv run scripts/stack.py up [--address URL]`: prepare `.tmp/jess` as the installer prepares `/srv/jess` (shared folders, `backups/` and its folders, `index/`, `vault/` and the master key's folder `config/vault-key/`, passwords in `config/secrets/`, `config/.env` with your UID and GID and Jess's address, `http://localhost:8080` by default), build the two images (`jess:local`, and `jess-brain:local` from `jess_brain/Dockerfile`) and start PostgreSQL, the migrations, the API (<http://127.0.0.1:8080>), the worker, `secrets`, `backups` and `brain`, waiting until they are healthy. `down` stops it; `prepare` only prepares the folder.
+- `uv run scripts/stack.py up [--address URL]`: prepare `.tmp/jess` as the installer prepares `/srv/jess` (shared folders, `backups/` and its folders, `index/`, `vault/` and the master key's folder `config/vault-key/`, passwords in `config/secrets/`, `config/.env` with your UID and GID and Jess's address, `http://localhost:8080` by default), build the three images (`jess:local`, `jess-brain:local` from `jess_brain/Dockerfile` and `jess-sandbox:local` from `jess_sandbox/Dockerfile`), load the sandbox's AppArmor profile with sudo where the machine has AppArmor, and start PostgreSQL, the migrations, the API (<http://127.0.0.1:8080>), the worker, `secrets`, `backups`, `brain` and `sandbox`, waiting until they are healthy. `down` stops it; `prepare` only prepares the folder.
 - On a server, the same stack: `docker compose --env-file /srv/jess/config/.env -f deploy/compose.yaml up --detach --wait`.
 
 **Check** (CI runs all of them, behind the single required check `ci-ok`)
 
 - `uv run ruff check .` (fixes what it can) and `uv run ruff format .`: lint and format.
-- `uv run lint-imports`: `shared`, `jess_backups`, `jess_brain`, `jess_secrets` and `host` never import `jess`; only `jess/providers/registry.py` imports a provider's adapter; only `jess/ai/client.py`, `jess/ai/speech.py`, the captures' transcription (`jess/commands/captures/transcribing.py`) and the chat's turn (`jess/chat/turn.py`) import `jess/ai/typed.py`; only the notifications' own code and a routine's end (`jess/commands/runs/alerts.py`) import what notifies; `jess/solver` and `jess/parsing` import nothing else of Jess.
+- `uv run lint-imports`: `shared`, `jess_backups`, `jess_brain`, `jess_sandbox`, `jess_secrets` and `host` never import `jess`; only `jess/providers/registry.py` imports a provider's adapter; only `jess/ai/client.py`, `jess/ai/speech.py`, the captures' transcription (`jess/commands/captures/transcribing.py`) and the chat's turn (`jess/chat/turn.py`) import `jess/ai/typed.py`; only the notifications' own code and a routine's end (`jess/commands/runs/alerts.py`) import what notifies; `jess/solver` and `jess/parsing` import nothing else of Jess.
 - `uv run pyright`: type check.
 - `uv run pytest`: the app's and the host tools' tests. They start a throwaway PostgreSQL from the installed binaries (`pg_ctl`); with Docker instead, set `JESS_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres` to use the Compose one, and add `-n 0`. Those of the sandbox's proxy need its program, or are skipped ([docs/as-built/egress.md](docs/as-built/egress.md#tests)). They run in six processes, each with its own server; `-n 0` runs them in one, for a debugger or a server of your own.
 - `uv run actionlint`: the workflows.
@@ -145,7 +147,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 
 **End to end** (Linux or macOS, Docker; CI runs it each night, not in `ci-ok`)
 
-- `uv run scripts/e2e.py [--no-build] [--keep] [-- <Playwright arguments>]`: build the two images, start a new production stack of its own against a fake Google, OpenRouter and push service, run every journey of `web/e2e/` in a browser on a computer and a phone, and remove it. `-- --project phone task` runs only those of `task.spec.ts`, on the phone. A failure leaves its trace and screenshot in `web/test-results/`. How to add a journey: [docs/guides/frontend.md](docs/guides/frontend.md#end-to-end-journeys).
+- `uv run scripts/e2e.py [--no-build] [--keep] [-- <Playwright arguments>]`: build the three images, start a new production stack of its own against a fake Google, OpenRouter and push service, run every journey of `web/e2e/` in a browser on a computer and a phone, and remove it. `-- --project phone task` runs only those of `task.spec.ts`, on the phone. A failure leaves its trace and screenshot in `web/test-results/`. How to add a journey: [docs/guides/frontend.md](docs/guides/frontend.md#end-to-end-journeys).
 
 **Model benchmark** (by hand only; it spends money)
 

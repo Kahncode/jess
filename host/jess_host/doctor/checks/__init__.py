@@ -14,6 +14,7 @@ from jess_host.doctor.checks import (
     mail_writes,
     parsing,
     push,
+    sandbox,
     vault,
 )
 
@@ -31,5 +32,6 @@ __all__ = [
     "mail_writes",
     "parsing",
     "push",
+    "sandbox",
     "vault",
 ]
