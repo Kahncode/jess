@@ -43,7 +43,8 @@ def _score_of(benchmarks: object) -> Decimal | None:
     score = of.get("intelligence_index") if isinstance(of, dict) else None
     if isinstance(score, bool) or not isinstance(score, int | float) or not 0 < score <= _MOST_SCORED:
         return None
-    return round(Decimal(str(score)), 2)
+    # As it is kept, where one under half a hundredth is zero
+    return round(Decimal(str(score)), 2) or None
 
 
 class ModelNotListedError(NotFoundError):

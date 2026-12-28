@@ -6,7 +6,7 @@ month, and raises one card at most, for the change worth most (`suggesting`). Mo
 read aloud have no public score, so they are compared only once yours ends (`tell_endings`, after each daily read).
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from decimal import Decimal
@@ -122,14 +122,20 @@ def _same_as(said_no_to: ModelSide | None, row: ModelPrice) -> bool:
     return said_no_to is not None and all(getattr(said_no_to, part) == getattr(now, part) for part in parts)
 
 
+async def _offered(session: AsyncSession, known: _Known) -> list[ModelPrice]:
+    """The listed models, but those you said no to that are still the same."""
+    no = await declined(session)
+    return [row for row in known.listed.values() if not _same_as(no.get(row.model), row)]
+
+
 async def look(session: AsyncSession, at: datetime | None = None) -> bool:
     """
     Raise the card of the month of `at`, this one by default, for the change worth most. Whether there was one.
 
     A model you didn't use last month has nothing to gain.
     """
-    known, no = await _read(session, at), await declined(session)
-    offered = [row for row in known.listed.values() if not _same_as(no.get(row.model), row)]
+    known = await _read(session, at)
+    offered = await _offered(session, known)
     # One that ends has a card of its own
     picks = [pick for pick in known.picks() if pick.used.calls and pick.yours.ends_on is None]
     changes = [
@@ -148,7 +154,8 @@ async def tell_endings(session: AsyncSession) -> None:
     """A card for each model of yours the list gives an end date, once for each date; those that no longer hold close."""
     await execute(session, CloseSuggestions(), actor=Actor.JESS)
     known, zone = await _read(session), await home_zone(session)
-    ending = [_instead(known, pick) for pick in known.picks() if pick.yours.ends_on is not None]
+    offered = await _offered(session, known)
+    ending = [_instead(offered, pick) for pick in known.picks() if pick.yours.ends_on is not None]
     for slot in (Role.SPEECH_TO_TEXT.value, Role.EMBEDDINGS.value):
         ending += [await _cheapest_instead(session, slot, model) for model in [known.chosen.get(slot)] if model]
     for about in ending:
@@ -156,9 +163,9 @@ async def tell_endings(session: AsyncSession) -> None:
             await suggest_instead(session, about, zone)
 
 
-def _instead(known: _Known, pick: _Pick) -> ModelBeside | None:
+def _instead(offered: Sequence[ModelPrice], pick: _Pick) -> ModelBeside | None:
     used = pick.used if pick.used.calls else TYPICAL
-    other = in_place_of(pick.yours, list(known.listed.values()), used, sees=pick.sees)
+    other = in_place_of(pick.yours, offered, used, sees=pick.sees)
     return None if other is None else _beside(pick, other)
 
 

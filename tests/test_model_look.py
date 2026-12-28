@@ -134,6 +134,7 @@ CHEAP_AND_GOOD = scored(NEXT, 58, "0.000001", "0.000005")
         pytest.param(listed(LARGE, "0.000004", "0.00002"), CHEAP_AND_GOOD, id="yours has no score"),
         pytest.param(scored(LARGE, 52), CHEAP_AND_GOOD | {"benchmarks": []}, id="scores of another shape"),
         pytest.param(scored(LARGE, 52), scored(NEXT, "best", "0.000001", "0.000005"), id="a score that is no number"),
+        pytest.param(scored(LARGE, 52), scored(NEXT, 0.004, "0.000001", "0.000005"), id="a score kept as zero"),
         pytest.param(scored(LARGE, 52), scored(NEXT, 58, "0", "0"), id="free"),
         pytest.param(scored(LARGE, 52), scored(NEXT, 58, "0.000001", "0"), id="half a price"),
         pytest.param(scored(LARGE, 52), CHEAP_AND_GOOD | {"pricing": {"prompt": "0.000001"}}, id="no price"),
@@ -199,6 +200,19 @@ async def test_a_model_declined_comes_back_only_once_its_price_or_its_score_chan
     [card] = await looking.look(scored(LARGE, 52), scored(NEXT, 58, "0.000003", "0.000015"))
     await looking.answer(card, "keep")
     assert len(await looking.look(scored(LARGE, 52), changed, month_later=True)) == again
+
+
+async def test_a_model_declined_is_not_suggested_when_yours_ends_unless_it_changed(looking: Looking) -> None:
+    await looking.used(A_MILLION, 200_000)
+    [card] = await looking.look(scored(LARGE, 52), scored(NEXT, 58))
+    await looking.answer(card, "keep")
+
+    ending, dearer = scored(LARGE, 52, expiration_date="2030-01-31"), scored("cedar/dear", 60, "0.00001", "0.00005")
+    [instead] = await looking.endings(ending, scored(NEXT, 58), dearer)
+    assert instead["beside"]["other"]["model"] == "cedar/dear"
+    await looking.answer(instead, "keep")
+    [changed] = await looking.endings(ending | {"expiration_date": "2030-02-28"}, scored(NEXT, 59), dearer)
+    assert changed["beside"]["other"]["model"] == NEXT
 
 
 async def test_a_card_about_a_model_you_changed_yourself_closes_and_is_no_no(looking: Looking) -> None:
