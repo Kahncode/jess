@@ -85,10 +85,48 @@ function When({ window, spot, range, onChange }: OpenedProps) {
   );
 }
 
-export function OpenedWindow(props: OpenedProps) {
-  const { window, spot, range, onChange, onRemove, onClose } = props;
-  const day = useFormat().weekdayName(spot.day, "long");
+function Actions({
+  window,
+  spot,
+  day,
+  onChange,
+  onRemove,
+  onClose,
+}: OpenedProps & { day: string }) {
   const isLast = window.hours.weekly.length === 1;
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button action="confirm" onClick={onClose}>
+        Done
+      </Button>
+      {!isLast && (
+        <Button
+          action="skip"
+          onClick={() => {
+            onChange(withoutSpot(window, spot));
+            onClose();
+          }}
+        >
+          Not on {day}
+        </Button>
+      )}
+      <Button
+        action="delete"
+        variant="delete"
+        onClick={() => {
+          onRemove(window.id);
+          onClose();
+        }}
+      >
+        Remove the window
+      </Button>
+    </div>
+  );
+}
+
+export function OpenedWindow(props: OpenedProps) {
+  const { window, spot, range, onChange } = props;
+  const day = useFormat().weekdayName(spot.day, "long");
   return (
     <Card label={`${window.name}, ${day}`}>
       <h3>
@@ -112,32 +150,7 @@ export function OpenedWindow(props: OpenedProps) {
         }}
       />
       <Exceptions window={window} onChange={onChange} />
-      <div className="flex flex-wrap gap-2">
-        <Button action="confirm" onClick={onClose}>
-          Done
-        </Button>
-        {!isLast && (
-          <Button
-            action="skip"
-            onClick={() => {
-              onChange(withoutSpot(window, spot));
-              onClose();
-            }}
-          >
-            Not on {day}
-          </Button>
-        )}
-        <Button
-          action="delete"
-          variant="delete"
-          onClick={() => {
-            onRemove(window.id);
-            onClose();
-          }}
-        >
-          Remove the window
-        </Button>
-      </div>
+      <Actions {...props} day={day} />
     </Card>
   );
 }
