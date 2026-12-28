@@ -161,16 +161,17 @@ async def _sift(dump: Dump, files: list[Unpacked], held: _Lease) -> list[NewPiec
                 # One that can't be read is still one of the things there
                 sha256 = await asyncio.to_thread(_digest, path)
                 sifted = Sifted(media_type="application/octet-stream", readable=False, things=[Thing(sha256=sha256)])
-            pieces += [_piece(each, sifted, thing) for thing in sifted.things]
+            where = _where(each.path)
+            pieces += [NewPiece(each.number, where, sifted.media_type, sifted.readable, it) for it in sifted.things]
             if len(pieces) > MOST_PIECES:
                 raise ParseError(Problem.TOO_MUCH_INSIDE)
     return pieces
 
 
-def _piece(file: Unpacked, sifted: Sifted, thing: Thing) -> NewPiece:
-    path = without_keys(file.path, find_secrets(file.path))
-    path = "".join(each if each.isprintable() else "�" for each in path)[:_LONGEST_PATH]
-    return NewPiece(file=file.number, path=path, media_type=sifted.media_type, readable=sifted.readable, thing=thing)
+def _where(path: str) -> str:
+    """As it is stored: someone may have a key in a name, or what no name should have."""
+    clean = without_keys(path, find_secrets(path))
+    return "".join(each if each.isprintable() else "�" for each in clean)[:_LONGEST_PATH]
 
 
 def _digest(path: Path) -> str:

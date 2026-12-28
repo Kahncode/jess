@@ -45,4 +45,4 @@ What you bring from another assistant or app: a dump of any structure, taken in 
 
 ## Tests
 
-`tests/test_imports.py` (a cut upload, importing again, keys in no table, log or answer, deleting, a job cut short, a missing folder), `tests/test_unpacking.py` (each way an archive could get out or never end, and a process taken over), `tests/test_secrets_in_text.py`, and `tests/test_compose.py` (no other container mounts it). `tests/import_desk.py` has the desk.
+`tests/test_imports.py` (a cut upload, importing again, deleting, a job cut short, a missing folder), `tests/test_imports_secrets.py` (keys in no table, log or answer), `tests/test_unpacking.py` (each way an archive could get out or never end, and a process taken over), `tests/test_secrets_in_text.py`, and `tests/test_compose.py` (no other container mounts it). `tests/import_desk.py` has the desk.
