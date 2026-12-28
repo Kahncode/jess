@@ -21,7 +21,7 @@ The `secrets` container is `jess_secrets/`; how its vault, key and service work:
 - **The code that adds a secret registers its test call**, once, at import: `register_test("openrouter", test)`, or with a provider's name for all its accounts (`jess/commands/secrets/reconnect.py`). It is one request through `SecretsClient.forward` that says whether the service takes the key. A secret tested before it is saved, as the bucket's and the Google Maps key's are, only checks that `secrets` holds it. The reconnect checklist ticks a lost secret off with it, and never without one.
 - **A new service's keys** get their form in `host/jess_host/doctor/checks/credentials.py`, so that the [self-check](../as-built/stack.md#jess-doctor---security) finds one outside the vault.
 - **What uses a secret waits for it:** a routine declares `needs=(needs_secret("openrouter", "the OpenRouter key"),)`, so it is blocked, saying so, while the secret is missing or not tested yet.
-- The recovery kit and the master key leave `secrets` only as the output of `python -m jess secrets recovery-kit`, for root on the host (D62): never add a route that answers with either, nor one that calls `passkeys.expect`: only the host says which passkey may confirm going back to a time (D76). What the kit holds changes only through `Vault`, which then makes a new version (`kit.changed`).
+- The recovery kit and the master key leave `secrets` only as the output of `python -m jess secrets recovery-kit`, for root on the host (D62): never add a route that answers with either. What the kit holds changes only through `Vault`, which then makes a new version (`kit.changed`).
 - A `Kind`'s value is part of what each secret is encrypted with: never rename one (`shared/secrets_contract.py`).
 
 ## Providers

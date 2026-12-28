@@ -113,7 +113,8 @@ class PasskeyChallenge(Base):
 
     __tablename__ = "passkey_challenges"
     __table_args__ = (
-        CheckConstraint("purpose IN ('sign_in', 'setup', 'add')", name="purpose"),
+        CheckConstraint("purpose IN ('sign_in', 'setup', 'add', 'confirm_add', 'going_back')", name="purpose"),
+        CheckConstraint("num_nonnulls(go_back_at, undoes) = (purpose = 'going_back')::integer", name="going_back"),
         Index("ix_passkey_challenges_expires_at", "expires_at"),
     )
 
@@ -121,3 +122,6 @@ class PasskeyChallenge(Base):
     purpose: Mapped[str] = mapped_column(Text)
     challenge: Mapped[bytes] = mapped_column(LargeBinary)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # What `going_back` asks to confirm: the time to go back to, or the going back to undo
+    go_back_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    undoes: Mapped[UUID | None] = mapped_column(Uuid)

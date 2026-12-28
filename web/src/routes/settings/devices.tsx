@@ -10,7 +10,7 @@ import { Command } from "@/components/command";
 import { Button } from "@/components/button";
 import { ConfirmDialog } from "@/components/confirm";
 import { Line, Lines } from "@/components/surfaces";
-import { addPasskey, type AddResult } from "@/lib/passkeys";
+import { addPasskey, type AddResult, type Ceremony, confirmAdding } from "@/lib/passkeys";
 import { deviceName, inSentence, passkeyName } from "@/routes/settings/device-names";
 import {
   type Device,
@@ -29,6 +29,12 @@ const ADDED: Record<AddResult, string> = {
   "no-passkey": "No passkey was added.",
   refused: "That passkey was refused. Try again.",
   unreachable: "I can't be reached right now. Try again.",
+};
+
+const NOT_CONFIRMED: Record<Exclude<AddResult, "added">, string> = {
+  "no-passkey": "No passkey answered, so none was added.",
+  refused: "That passkey was refused, so none was added. Try again.",
+  unreachable: ADDED.unreachable,
 };
 
 /** After a change here: the lists again, or sign in when this device was signed out. */
@@ -159,13 +165,56 @@ function usePasskeyWrites(devices: Device[], say: (text: string) => void) {
       },
     );
   };
-  const add = () => {
-    void addPasskey().then((result) => {
-      say(ADDED[result]);
-      after(false);
-    });
+  return { remove };
+}
+
+/**
+ * Add a passkey, in two presses: one you have answers, then the new one is created. Each has its own press because
+ * Safari asks for a passkey only from one.
+ */
+function AddPasskey({ say }: { say: (text: string) => void }) {
+  const after = useAfter();
+  const [allowed, setAllowed] = useState<Ceremony | null>(null);
+  const confirm = async () => {
+    say("");
+    const confirmed = await confirmAdding();
+    if (typeof confirmed === "string") say(NOT_CONFIRMED[confirmed]);
+    else setAllowed(confirmed);
   };
-  return { remove, add };
+  const create = async (ceremony: Ceremony) => {
+    setAllowed(null);
+    say(ADDED[await addPasskey(ceremony)]);
+    after(false);
+  };
+  if (!allowed)
+    return (
+      <div className="grid gap-2">
+        <div>
+          <Button action="passkey" onClick={() => void confirm()}>
+            Add a passkey
+          </Button>
+        </div>
+        <p className="small muted">I ask for one you have first.</p>
+      </div>
+    );
+  return (
+    <div className="grid gap-2">
+      <p role="status">Confirmed. Now create the new one, on this device or another.</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="primary" action="passkey" autoFocus onClick={() => void create(allowed)}>
+          Create a passkey
+        </Button>
+        <Button
+          action="close"
+          onClick={() => {
+            setAllowed(null);
+          }}
+        >
+          Don't add one
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 function Passkeys({ devices, say }: { devices: Device[]; say: (text: string) => void }) {
@@ -190,11 +239,7 @@ function Passkeys({ devices, say }: { devices: Device[]; say: (text: string) => 
           />
         ))}
       </Lines>
-      <div>
-        <Button action="passkey" onClick={writes.add}>
-          Add a passkey
-        </Button>
-      </div>
+      <AddPasskey say={say} />
       <ConfirmDialog
         open={removing !== null}
         title="Remove this passkey?"

@@ -793,6 +793,14 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 
 ---
 
+## Any passkey confirms going back to a time (28/12/26)
+
+**D175. A passkey is a passkey: any one that signs in to Jess also confirms going back to a time, and undoing it.** Supersedes D76. Those there before, those added in Settings and those made with a setup code alike; a removed one no longer does. `jess` checks the answer, as it does for signing in: fresh, for that change only, one answer within five minutes. `secrets` keeps no public keys and only writes the approval in `vault/`, which the host acts on. Adding a passkey while signed in now asks for one you already have, so an open session alone can neither add one nor go back.
+*Why:* the usual passkey signed in, then failed when something had to be recovered, and nothing on the screen told the two kinds apart.
+*Risk accepted:* a compromised `jess` can start a going back alone. It can already read and change nearly all the data, and going back can be undone for 7 days.
+*Rejected:* `secrets` checking the answer against the keys `jess` gives it, which protects no more and keeps a second check of the same thing; a way to promote a passkey, one more thing to know before the day it is needed.
+*Became:* [tech §1.9], [tech §2.8].
+
 ## Visual direction (06–13/12/26)
 
 Input to the design gate (plan, gate D). Superseded in part: the accent's value and the nod mark by D37, the paper by D43, what amber means by D44, the motion by D45.

@@ -2620,9 +2620,29 @@ export interface paths {
         put?: never;
         /**
          * Add Passkey
-         * @description Add a passkey while signed in, such as a phone's or a security key. Its id, or 400 `passkey_refused`.
+         * @description Add a passkey while signed in, such as a phone's or a security key. Its id, or 403 `passkey_refused`.
          */
         post: operations["add_passkey_api_passkeys_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/passkeys/confirm/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Adding Options
+         * @description Adding a passkey asks for one you have first: an open session could be anyone's who finds Jess open.
+         */
+        post: operations["confirm_adding_options_api_passkeys_confirm_options_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2638,7 +2658,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add Passkey Options */
+        /**
+         * Add Passkey Options
+         * @description The options to create a passkey, for the answer of one you have. Nothing else gives them.
+         */
         post: operations["add_passkey_options_api_passkeys_options_post"];
         delete?: never;
         options?: never;
@@ -9108,6 +9131,18 @@ export interface components {
              */
             starts_at: string;
         };
+        /** PasskeyAnswer */
+        PasskeyAnswer: {
+            /**
+             * Challenge Id
+             * Format: uuid
+             */
+            challenge_id: string;
+            /** Credential */
+            credential: {
+                [key: string]: unknown;
+            };
+        };
         /**
          * PasskeyView
          * @description A passkey: never its key. `multi_device`: synced by a password manager; `aaguid` names its maker.
@@ -9582,6 +9617,13 @@ export interface components {
             id: string;
             /** Options */
             options: {
+                [key: string]: unknown;
+            };
+        };
+        /** QuestionAnswer */
+        QuestionAnswer: {
+            /** Credential */
+            credential: {
                 [key: string]: unknown;
             };
         };
@@ -12098,18 +12140,6 @@ export interface components {
          * @enum {string}
          */
         ZoneMode: "follows_me" | "fixed";
-        /** PasskeyAnswer */
-        jess__api__access__PasskeyAnswer: {
-            /**
-             * Challenge Id
-             * Format: uuid
-             */
-            challenge_id: string;
-            /** Credential */
-            credential: {
-                [key: string]: unknown;
-            };
-        };
         /** Name */
         jess__api__labels__Name: {
             /** Name */
@@ -12159,13 +12189,6 @@ export interface components {
          * @enum {string}
          */
         jess__providers__calendars__Role: "owner" | "writer" | "reader" | "free_busy";
-        /** PasskeyAnswer */
-        shared__approval_contract__PasskeyAnswer: {
-            /** Credential */
-            credential: {
-                [key: string]: unknown;
-            };
-        };
         /**
          * Level
          * @description The trust ladder (features §9). Stored: never rename one.
@@ -12988,7 +13011,7 @@ export interface operations {
                     "application/json": components["schemas"]["Written_Question_"];
                 };
             };
-            /** @description `no_confirming_passkey`, or `nothing_to_undo` */
+            /** @description `nothing_to_undo` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -13022,7 +13045,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["shared__approval_contract__PasskeyAnswer"];
+                "application/json": components["schemas"]["QuestionAnswer"];
             };
         };
         responses: {
@@ -18515,7 +18538,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["jess__api__access__PasskeyAnswer"];
+                "application/json": components["schemas"]["PasskeyAnswer"];
             };
         };
         responses: {
@@ -18528,15 +18551,8 @@ export interface operations {
                     "application/json": components["schemas"]["Written_UUID_"];
                 };
             };
-            /** @description Refused: `passkey_refused`, `setup_code_refused` or `setup_code_locked` */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Refused: `passkey_refused` */
-            401: {
+            /** @description `passkey_refused`: no passkey was added */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -18553,7 +18569,7 @@ export interface operations {
             };
         };
     };
-    add_passkey_options_api_passkeys_options_post: {
+    confirm_adding_options_api_passkeys_confirm_options_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -18569,6 +18585,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Written_CeremonyView_"];
+                };
+            };
+        };
+    };
+    add_passkey_options_api_passkeys_options_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasskeyAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_CeremonyView_"];
+                };
+            };
+            /** @description `passkey_refused`: no passkey was added */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -21225,7 +21281,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["jess__api__access__PasskeyAnswer"];
+                "application/json": components["schemas"]["PasskeyAnswer"];
             };
         };
         responses: {
