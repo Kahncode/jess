@@ -107,7 +107,11 @@ def gained() -> list[str]:
 
 
 def uncounted() -> list[str]:
-    """Ways to hold memory that is in no process's figures, so past the limit: each must be refused."""
+    """
+    The calls to hold memory in no process's figures that the seccomp profile refuses: which of them got through.
+
+    Not every way: sockets, pipes and shared memory let go of are left to the container's limit (D175).
+    """
     create, private, name = 0o1600, 0, b"tried"
     tries = {
         "memfd_create": lambda: _LIBC.memfd_create(name, 0),

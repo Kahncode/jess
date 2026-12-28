@@ -82,7 +82,7 @@ def _seccomp(status: dict[str, str]) -> str | None:
         os.close(os.memfd_create("tried"))
     except PermissionError:
         return None
-    return "its seccomp profile lets a run hold memory that isn't counted"
+    return "its seccomp profile lets through memfd_create, which ours refuses"
 
 
 def _apparmor(root: Path) -> str | None:

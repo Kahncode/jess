@@ -1,6 +1,6 @@
 # Sandbox
 
-Where Jess runs programs, in a container that holds nothing of yours, each run cut off from the others and from the server (M11b). The target: [tech §1.6, §1.8](../spec/technical/01-backbone.md), [D26 and D169](../spec/decisions.md); what was tried first: [sandbox-spikes.md](../research/sandbox-spikes.md). Nothing in the app runs a program yet: the self-check does. Not yet: a run's use of [the way out to a network](egress.md), workspaces and the agents' tools.
+Where Jess runs programs, in a container that holds nothing of yours, each run cut off from the others and from the server (M11b). The target: [tech §1.6, §1.8](../spec/technical/01-backbone.md), [D26, D169 and D175](../spec/decisions.md); what was tried first: [sandbox-spikes.md](../research/sandbox-spikes.md). Nothing in the app runs a program yet: the self-check does. Not yet: a run's use of [the way out to a network](egress.md), workspaces and the agents' tools.
 
 | Where | What |
 | --- | --- |
@@ -31,14 +31,16 @@ ended.reason, ended.exit_code, ended.out, ended.err, ended.files
 | Limit | Default | At most | Held by |
 | --- | --- | --- | --- |
 | time | 2 minutes | 30 minutes | the service |
-| memory | 512 MB | 1 GB | the kernel for each process, the service for all together, every quarter of a second |
+| memory its processes map | 512 MB | 1 GB | the kernel for each process, the service for all together, every quarter of a second |
 | processes and threads | 128 | 200 | the kernel, in the run's user namespace |
 | what it prints | 1 MB | 10 MB | the service |
 | files | 256 MB | 512 MB | the size of `/work`, `/tmp` and `/dev/shm`, each |
 
 The container's own limits (2 GB, 2 processors, 1,024 processes) hold all runs together. When its memory is full, the kernel ends a run, never the service.
 
-The service counts the memory that processes map, all that `/proc` tells of another's. The calls made to hold memory without mapping it are refused to every run: `memfd_create`, `memfd_secret`, and System V's shared memory, messages and semaphores. A program that needs a file in memory has `/dev/shm`. Two things still count toward the container's 2 GB alone: what waits in sockets and pipes, and shared memory with no file that a program has written and then let go of. A run that sets out to can fill the container with them, and the kernel may then end another run in its place.
+The service counts the memory that processes map, all that `/proc` tells of another's. The calls made to hold memory without mapping it are refused to every run: `memfd_create`, `memfd_secret`, and System V's shared memory, messages and semaphores. A program that needs a file in memory has `/dev/shm`. Two things are in no process's figures, and the container's 2 GB is their only limit: what waits in sockets and pipes, and shared memory with no file that a program has written and then let go of. Files in `/work`, `/tmp` and `/dev/shm` are in memory too, and count toward the 2 GB under their own limit in the table.
+
+So a run that sets out to can fill the container, and the kernel may then end another run in its place. That is accepted (D175): it reaches no data and not the server. A cgroup for each run is the way to close it.
 
 ## Places
 
@@ -53,7 +55,7 @@ The service counts the memory that processes map, all that `/proc` tells of anot
 - Reach an address, by name or by number. It has no network interface but its own loopback.
 - Write outside `/work`, `/tmp` and `/dev/shm`.
 - Gain a capability, or make a user namespace, a mount namespace or a mount.
-- Go past its time, memory, processes, files or output.
+- Go past its time, processes, files or output, or the memory its processes map. [Not all memory is counted](#running-a-program).
 
 bubblewrap's command is in `jess_sandbox/confine.py`: what a run sees is what is listed there. A run has a user namespace, not a Unix user of the server's: that would take a privilege the container doesn't have. All runs are the container's own user, `47610`, which owns no file on the server.
 
@@ -61,7 +63,7 @@ bubblewrap's command is in `jess_sandbox/confine.py`: what a run sees is what is
 
 The service looks at what the kernel says it has (`jess_sandbox/checks.py`), and doesn't start with a weaker setting, which it names in its log: its user, capabilities, `no-new-privileges`, the read-only root, seccomp, AppArmor where the server has it, the limits, the size of `/tmp`, what is mounted, and a run set apart for real. An installation or an update whose sandbox doesn't start isn't healthy.
 
-- **Seccomp:** Docker's default profile, from [moby/profiles](https://github.com/moby/profiles/blob/main/seccomp/default.json), and one entry at its end with the six calls bubblewrap needs: `clone`, `mount`, `pivot_root`, `sethostname`, `umount2`, `unshare`. A run can't use them: it has no capability, and may make no namespace. Six of Docker's are taken out, with which a run could hold [memory nobody counts](#running-a-program): `ipc`, `memfd_create`, `memfd_secret`, `msgget`, `semget`, `shmget`.
+- **Seccomp:** Docker's default profile, from [moby/profiles](https://github.com/moby/profiles/blob/main/seccomp/default.json), and one entry at its end with the six calls bubblewrap needs: `clone`, `mount`, `pivot_root`, `sethostname`, `umount2`, `unshare`. A run can't use them: it has no capability, and may make no namespace. Six of Docker's are taken out, which are some of the ways to hold memory that no process maps, [not all](#running-a-program): `ipc`, `memfd_create`, `memfd_secret`, `msgget`, `semget`, `shmget`.
 - **AppArmor:** Docker's default profile, but for bubblewrap's mounts, each allowed only where bubblewrap makes it. A folder added to a run's command is added there, and so may be a mount of a new bubblewrap: with `audit mount,` in place of the mounts, the kernel's log lists what it makes.
 - **`systempaths=unconfined`:** Docker covers parts of `/proc`, and the kernel then refuses a run its own `/proc`. The AppArmor profile closes those parts instead.
 - **Each night at 05:00 UTC**, or as soon after as no run is going on, the service ends and Docker starts it again, clean.

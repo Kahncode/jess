@@ -211,8 +211,8 @@ jobs:
     # PostgreSQL to `jess` and the passwords out of every environment, restores its database to a moment seconds before a
     # change, and passes the security self-check. The brain container finds a page as it is added, changed and deleted,
     # reaches Jess alone, and makes its index again. On the sandbox's network, only the proxy answers, and it lets a run
-    # reach its own hosts alone. The sandbox runs under its AppArmor profile, keeps runs apart and to their limits, ends
-    # one on Stop, and refuses to start with any setting weakened
+    # reach its own hosts alone. The sandbox runs under its AppArmor profile, keeps runs apart and to their limits (for
+    # memory, on what their processes map), ends one on Stop, and refuses to start with any setting weakened
     runs-on: ubuntu-latest
     env:
       JESS_ROOT: ${{ github.workspace }}/.tmp/jess

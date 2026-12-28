@@ -791,6 +791,11 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Rejected:* removing the key from requests to the run's other hosts, which code can get round by writing it another way.
 *Became:* [tech §1.4].
 
+**D175. A run's memory limit covers the memory its processes map, and the container's limit alone holds the rest.** (28/12/26) The kernel holds each process, and the service adds up all the run's processes every quarter of a second and ends the run when it is over. The rest is shared memory a program wrote then let go of, and what waits in sockets and pipes: only the container's 2 GB limits it. Files are in memory too: they count toward the 2 GB, under a size limit of their own for each folder. No kernel limit for each run is built now.
+*Why:* a run that fills the container can make the kernel end another run, but it reaches no data and not the server.
+*Later:* a cgroup for each run is the way to close it.
+*Became:* [tech §1.6].
+
 ---
 
 ## Visual direction (06–13/12/26)

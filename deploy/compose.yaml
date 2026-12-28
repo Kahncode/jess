@@ -565,7 +565,8 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
-      # Docker's own profile, with the calls bubblewrap needs and without those that hold memory nobody counts
+      # Docker's own profile, with the calls bubblewrap needs and without six that hold memory no process maps. Other
+      # ways to hold some remain: the memory limit below is all that holds them (D175)
       - seccomp=./sandbox/seccomp.json
       # The host tools load it (host/jess_host/install/jess-sandbox.apparmor). A server without AppArmor ignores it
       - apparmor=jess-sandbox
