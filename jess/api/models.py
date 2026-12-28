@@ -12,9 +12,10 @@ from jess.api.secrets import SecureField
 from jess.api.written import Written
 from jess.commands import Actor, execute
 from jess.commands.backups.first import try_first
+from jess.commands.models.daily import ROUTINE
 from jess.commands.models.embeddings import EmbeddingModelView, list_embedding_models
 from jess.commands.models.key import check_credit, open_key_field, try_key
-from jess.commands.models.prices import ROUTINE, ModelView, list_models, read_prices
+from jess.commands.models.prices import ModelView, list_models, read_prices
 from jess.commands.models.roles import ChoicesView, PickModels, Role, SetRoleModel, read_choices
 from jess.commands.models.speech import SpeechModelView, list_speech_models
 from jess.commands.models.voices import VoiceModelView, list_voice_models

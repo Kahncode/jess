@@ -4,6 +4,7 @@ import type { IconName } from "@/components/actions";
 import type { Schemas } from "@/api/client";
 import type { Card } from "@/routes/inbox/data";
 import { draftOf, isHandOff, isMailDraft, isWriteReply } from "@/routes/inbox/mail-data";
+import { modelTitle } from "@/routes/inbox/model-words";
 import { besideOf } from "@/routes/inbox/time-words";
 
 /** One of an approval's facts, as code wrote it. */
@@ -12,10 +13,10 @@ export function factOf({ payload }: Card, label: string): string | undefined {
   return payload.facts.find((fact) => fact.label === label)?.value;
 }
 
-/** A card's title, in a list and as its question. */
+/** A card's title in a list, or once it is closed. */
 export function titleOf(card: Card): string {
   const whom = isWriteReply(card) && factOf(card, "To");
-  return whom ? `Write a reply to ${whom}?` : card.payload.title;
+  return whom ? `Write a reply to ${whom}?` : (modelTitle(card) ?? card.payload.title);
 }
 
 /** The line under a mail card's title in a list. */
