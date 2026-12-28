@@ -15,6 +15,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   onlineManager.setOnline(true);
@@ -103,4 +104,28 @@ it("starts an upload that was cut off again by itself, as the same file", async 
   });
   expect(jess.captures).toHaveLength(1);
   expect(new Set(jess.sent.map(({ key }) => key)).size).toBe(1);
+});
+
+it("says a file is gone only when Jess says so, and asks again while it doesn't answer", async () => {
+  let status = 503;
+  fakeCaptures({
+    "GET /api/sources/*": () =>
+      Response.json({ error: status === 404 ? "not_found" : "updating" }, { status }),
+  });
+  const { queryClient } = await openPanel();
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"], shouldAdvanceTime: true });
+  fireEvent.change(screen.getByLabelText("Files to attach"), {
+    target: { files: [file("lease.pdf")] },
+  });
+  await waitFor(() => {
+    const read = queryClient.getQueryCache().find({ queryKey: ["source"], exact: false });
+    expect(read?.state.status).toBe("error");
+  });
+  expect(lines().getByText("Reading it")).toBeVisible();
+
+  status = 404;
+  act(() => {
+    vi.advanceTimersByTime(5_000);
+  });
+  expect(await lines().findByText("I don't have it any more")).toBeVisible();
 });

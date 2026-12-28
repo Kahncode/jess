@@ -9,7 +9,7 @@ import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
 import type { KeptCapture } from "@/lib/captures-kept";
 import { useUploaded } from "@/lib/upload";
-import { sourceAt, sourceQuery } from "@/routes/sources/data";
+import { isGone, sourceAt, sourceQuery } from "@/routes/sources/data";
 import { doingWords, failureOf, UNREADABLE } from "@/routes/sources/words";
 import { type Added, useAdding } from "@/shell/adding/context";
 import { useTryNow } from "@/shell/adding/notes";
@@ -19,6 +19,7 @@ import { type Became, became, refusedWords } from "@/shell/adding/words";
 
 // The rest is in the Inbox, or sorted
 const MOST = 20;
+const AGAIN_MS = 5_000;
 
 const Clip = ({ text }: { text: string }) => <span className="clip">{text}</span>;
 
@@ -126,11 +127,16 @@ function SentFile({ id, name, sourceId }: { id: string; name: string; sourceId: 
   const router = useRouter();
   const { show } = useAdding();
   const around = useAround();
-  const { data: source, error } = useQuery(sourceQuery(sourceId));
+  const { data: source, error } = useQuery({
+    ...sourceQuery(sourceId),
+    // Jess didn't answer, as while it updates: asked again until it does
+    refetchInterval: ({ state }) =>
+      state.status === "error" && !isGone(state.error) ? AGAIN_MS : false,
+  });
   const through = source?.going_through;
   const card = through?.state === "done" ? through.capture_id : null;
   const { data: review } = useQuery({ ...reviewQuery(card ?? id), enabled: card !== null });
-  if (error && !source) return <Line name={name} note="I don't have it any more" icon="file" />;
+  if (isGone(error)) return <Line name={name} note="I don't have it any more" icon="file" />;
   const doing = source ? doingWords(source) : "Reading it";
   if (!source || doing) return <Line name={name} note={doing ?? "Reading it"} icon="clock" />;
   if (card && review?.things.length)

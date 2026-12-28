@@ -2,7 +2,7 @@
 // and only ever queues it, as outside material. Any site can make a browser send such a form, so nothing here may do
 // more: it answers nothing, approves nothing and opens no chat.
 
-import { keep, keepFile, newId } from "@/lib/captures-kept";
+import { keep, keepFile, type KeptFile, MOST_FILE_BYTES, newId } from "@/lib/captures-kept";
 import { isPicture, pictureType } from "@/lib/pictures";
 
 /** The manifest's share target (vite.config.ts). */
@@ -29,13 +29,17 @@ export async function queueShare(form: FormData): Promise<void> {
   if (words) await keep({ kind: "text", source: "shared", text: words, ...newId() });
   for (const file of form.getAll("files")) {
     if (typeof file === "string") continue;
+    const { name, size } = file;
+    const kept: KeptFile = { kind: "file", name, size, spaceId: null, ...newId() };
+    if (size > MOST_FILE_BYTES) {
+      // Nobody is there to tell: its line says why, with Delete, and what is in it is never read
+      await keep({ ...kept, refused: "too_large" });
+      continue;
+    }
     const content = await file.arrayBuffer();
     const mediaType = pictureType(file);
     if (mediaType && isPicture(file))
       await keep({ kind: "picture", source: "shared", mediaType, content, ...newId() });
-    else {
-      const { name, size } = file;
-      await keepFile({ kind: "file", name, size, spaceId: null, ...newId() }, content);
-    }
+    else await keepFile(kept, content);
   }
 }

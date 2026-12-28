@@ -1,7 +1,7 @@
 // The sources: the files you added and the threads gone through (docs/as-built/sources.md). Their names and texts are
 // someone else's words: only ever text.
 
-import { api, dataOf, type Schemas } from "@/api/client";
+import { api, ApiError, dataOf, type Schemas } from "@/api/client";
 import { liveQuery } from "@/shell/live";
 
 export type SourceText = Schemas["SourceText"];
@@ -23,6 +23,9 @@ export const sourceQuery = (id: string, position = 0) =>
     },
     tables: ["sources"],
   });
+
+/** Whether it was deleted, rather than Jess not answering. */
+export const isGone = (error: Error | null) => error instanceof ApiError && error.status === 404;
 
 /** Where an item came from: the passages that led to it. */
 export const itemSourcesQuery = (id: string) =>

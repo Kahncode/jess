@@ -2,10 +2,8 @@
 
 import { useState } from "react";
 
+import { MOST_FILE_BYTES } from "@/lib/captures-kept";
 import { useAdding } from "@/shell/adding/context";
-
-// The most Jess can be set to take (sources.max_file_mb, jess/settings.py). It says itself when it takes less
-const MOST_BYTES = 200 * 1024 * 1024;
 
 const named = (files: readonly File[]) => files.map(({ name }) => `"${name}"`).join(", ");
 
@@ -15,7 +13,7 @@ export function useFiles() {
   const [refused, setRefused] = useState<string | null>(null);
   const take = async (files: readonly File[]) => {
     setRefused(null);
-    const large = files.filter(({ size }) => size > MOST_BYTES);
+    const large = files.filter(({ size }) => size > MOST_FILE_BYTES);
     const lost: File[] = [];
     for (const file of files)
       if (!large.includes(file)) await addFile(file).catch(() => lost.push(file));

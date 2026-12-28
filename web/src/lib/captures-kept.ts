@@ -55,6 +55,10 @@ export interface KeptRecording extends Kept {
   chat: ForChat | null;
 }
 
+// The most Jess can be set to take (sources.max_file_mb, jess/settings.py). It says itself when it takes less, but stops
+// listening to a body far over this, which looks like a lost connection: a larger file must never be sent
+export const MOST_FILE_BYTES = 200 * 1024 * 1024;
+
 /** A file of any kind. What is in it is a piece of its own, so that reading the list never reads files. */
 export interface KeptFile extends Kept {
   kind: "file";

@@ -5,14 +5,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { ApiError } from "@/api/client";
 import { Button } from "@/components/button";
 import { ConfirmDialog } from "@/components/confirm";
 import { ActionIcon } from "@/components/icon";
 import { Working } from "@/components/progress";
 import { Warning } from "@/components/surfaces";
 import { pageAt } from "@/routes/inbox/mail-data";
-import { fileAt, partOf, sourceQuery, type SourceText } from "@/routes/sources/data";
+import { fileAt, isGone, partOf, sourceQuery, type SourceText } from "@/routes/sources/data";
 import { PassagesText } from "@/routes/sources/text";
 import { useSourceWrites } from "@/routes/sources/use-source";
 import { doingWords, failureOf, UNREADABLE } from "@/routes/sources/words";
@@ -161,7 +160,7 @@ function State({ source, writes }: { source: SourceText; writes: Writes }) {
 export function SourcePage({ id, passage }: { id: string; passage: number | undefined }) {
   const { data: source, error } = useQuery(sourceQuery(id, partOf(passage ?? 0)));
   const writes = useSourceWrites(id);
-  const gone = error instanceof ApiError && error.status === 404;
+  const gone = isGone(error);
   if (gone || (error && !source))
     return (
       <div className="narrow source">
