@@ -1,6 +1,6 @@
 # Services by their address
 
-Any MCP server on the web, connected by its address, with no code for any one of them (M14). The target: [tech §5.2](../spec/technical/05-connectors.md), [features §18b](../spec/features/07-security-and-connectors.md), [D179 and D182](../spec/decisions.md). In the API only. Not yet: finding how a service connects, a pasted configuration, the screens, and servers that run locally.
+Any MCP server on the web, connected by its address, with no code for any one of them (M14). The target: [tech §5.2](../spec/technical/05-connectors.md), [features §18b](../spec/features/07-security-and-connectors.md), [D179 and D182](../spec/decisions.md). In the API only. Migration 0091. Not yet: finding how a service connects, a pasted configuration, the screens, and servers that run locally.
 
 | Where | What |
 | --- | --- |
@@ -25,7 +25,7 @@ A key or token the server repeats in an answer is masked before `jess` gets it.
 
 ## Signing in
 
-`POST /api/mcp/look` says the ways a server takes, the best first: `open` (it asks for nothing), `registration` (Jess registers itself), `key` (the secure field) and `app` (the client ID and secret of an app you make there). A refusal is `mcp_refused`, with `refusal`, why, and `ways`, those left. `PUT …/way` takes another until the first one worked. The redirect is Jess's own address. Tokens are renewed by `secrets`, one renewal at a time.
+`POST /api/mcp/look` says the ways a server takes, the best first: `open` (it asks for nothing), `registration` (Jess registers itself), `key` (the secure field) and `app` (the client ID and secret of an app you make there). A refusal is `mcp_refused`, with `refusal`, why, and `ways`, those left. `PUT …/way` takes another until the first one worked. The redirect is Jess's own address, `/oauth/callback`, which goes on to `/settings/connections` with `server`, the one that signed in, or `sign_in`, the refusal. Tokens are renewed by `secrets`, one renewal at a time.
 
 After a sign-in, or `POST …/try`, the tools are listed. When a new vault lost a server, its next sign-in or try tells it again.
 
@@ -33,7 +33,7 @@ After a sign-in, or `POST …/try`, the tools are listed. When a new vault lost 
 
 - **Reads and actions:** a tool the server doesn't mark as read-only is an action. One that acts and isn't marked as only adding may delete, so you are always told of it at least.
 - **Pinned** (`pins.py`): title, description, input and those marks are kept as in the first list. Later, a tool that is new or that differs is withheld: `offered` holds what the server says now, `differences` each part that changed. `POST …/accept` names the digest you saw, and is refused when it changed again. Accepting forgets what you allowed the tool alone.
-- **Checked at each use:** the server lists its tools again in the same session, before a read and before an action you approved. One that changed isn't used, and one card says so (`mcp.changed`).
+- **Checked at each use:** the server lists its tools again in the same session, before a read and before an action is made. One that changed isn't used, and one card says so (`mcp.changed`).
 - **Limits:** 500 tools for a server, 20,000 characters for one tool's description and input. A longer one isn't listed.
 
 ## In a run
@@ -43,7 +43,7 @@ After a sign-in, or `POST …/try`, the tools are listed. When a new vault lost 
 - **How many:** up to 24,000 characters of descriptions, in one order. The others are found with `services_find`, and offered from the next step on.
 - **A read** answers `ServiceAnswer`, cut at 20,000 characters, an image only mentioned. It is someone else's words, marked, checked for orders and tainting the run, unless you said that only you write there (`only_you_write`). The run's sources name the server, so a text that goes elsewhere warns that it uses what the service answered.
 - **An action** is an effect, `mcp.call` or `mcp.call_deletes`. Code can't tell whom it reaches, so it counts as reaching someone and as not undoable: a run that read outside words always asks, whatever you allowed. Its card shows every argument: the short ones as facts, the others quoted whole. The safety checker is told their lengths, never their words. The run learns that it was done, not what the server answered. A call the server doesn't take, by MCP's own error, failed and did nothing.
-- **What I can do alone** lists each action by itself, "use "Add a note" in Notes". A rule is for one tool in one space, never for a recipient. It is forgotten when the tool changes or its server moves to another space.
+- **What I can do alone** lists each action by itself, "use "Add a note" in Notes". A rule is for one tool in one space, never for a recipient. It is forgotten when you accept a change to the tool, or its server moves to another space.
 
 ## Health
 

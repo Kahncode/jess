@@ -9,7 +9,7 @@ No code asks for a notification. Each comes from what is already there (`jess/co
 | Kind | From |
 | --- | --- |
 | `decision` | an open card with a time to decide by |
-| `failure` | a card of something you depend on: a routine that keeps failing (the copy to your bucket is one) or can't run as something it needs is missing, an account or calendar that can't be read, the restore test, the [self-check](updater.md) |
+| `failure` | a card of something you depend on: a routine that keeps failing (the copy to your bucket is one) or can't run as something it needs is missing, an account or calendar that can't be read, a [connected server](services.md#health) whose sign-in or key ended, the restore test, the [self-check](updater.md) |
 | `asked` | a reminder's card, at a time or on a condition |
 | `check_in` | a [ritual](rituals.md) that has something to show |
 | `session` | nothing yet: a working session (M15) |
