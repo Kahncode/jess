@@ -79,6 +79,9 @@ a.btn { text-decoration: none; }
 /* Fields side by side line up on their boxes, whether or not each has a label */
 .p-fields { align-items: end; }
 .p-unit { line-height: var(--control); }
+.p-dates { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; max-width: 360px; }
+.p-dates .btn { padding-inline: 0; }
+.p-dates .btn:last-child { grid-column: span 4; }
 .p-versions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .p-versions .card { align-content: start; }
 .p-versions ins { text-decoration: none; background: var(--accent-soft); padding: 1px 4px; border-radius: var(--radius-mark); }
