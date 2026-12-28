@@ -174,6 +174,16 @@ class DataRepo:
         rows = (line.split("\t", 2) for line in listed.split("\n") if line)
         return [Commit(id, datetime.fromtimestamp(int(at), UTC), summary) for id, at, summary in rows]  # noqa: A001
 
+    def content_at(self, commit: str, area: Area, path: str) -> bytes | None:
+        """What one file of the area held in a commit. None: it wasn't there."""
+        if not _COMMIT.fullmatch(commit):
+            msg = f"Not a commit: {commit!r}"
+            raise DataRepoError(msg)
+        with self._open():
+            if not self._run("ls-tree", commit, "--", f"{area.folder}/{path}"):
+                return None
+            return self._run("cat-file", "blob", f"{commit}:{area.folder}/{path}")
+
     def save(self) -> str:
         """Commit what no commit holds yet, such as a theme's draft. The commit that holds everything as it is now."""
         with self._open():

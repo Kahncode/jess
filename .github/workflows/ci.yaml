@@ -558,6 +558,19 @@ jobs:
             [ "$label" = "jess-sandbox (enforce)" ] || { echo "process $process: $label" >&2; exit 1; }
           done
           $COMPOSE exec -T api python -m jess sandbox-probe
+      - name: The script library a new instance starts with passes its checks in the sandbox, within its limits
+        run: |
+          $COMPOSE exec -T api python - <<'EOF'
+          import asyncio
+          import jess.commands
+          from jess.library.bench import Bench
+          from jess.library.checks import check
+          from jess.library.tree import seed
+
+          tree = seed()
+          checked = asyncio.run(check(Bench(None, None), tree, set(tree), {}))
+          assert tree and checked.passed, checked.problems
+          EOF
       - name: Stop ends a run and all it started within seconds
         run: |
           read -ra compose <<<"$COMPOSE"

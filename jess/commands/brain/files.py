@@ -10,13 +10,17 @@ replaced whole, and only while it still is what the caller read.
 
 import os
 import stat
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
+
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.brain.paths import SUFFIX, is_page, page_path
 from jess.commands.layer import CommandError, ReadAgainError
 from jess.data_repo import Area, DataRepo, DataRepoError, blob_id
+from jess.db.database import on_failure
 
 # Pages by their path: what each was, and what it becomes. None: no such page
 type Changes = Mapping[str, tuple[bytes | None, bytes | None]]
@@ -43,10 +47,17 @@ class BrainFiles:
     def folder(self) -> Path:
         return self.repo.root / self.area.folder
 
+    def checked(self, path: str) -> str:
+        """The path, once it is one these files may have. Another kind of file says its own (`jess.commands.library`)."""
+        return page_path(path)
+
+    def is_one(self, path: str) -> bool:
+        return path.endswith(SUFFIX) and is_page(path)
+
     def _locate(self, path: str) -> Path:
         """Where the page is, or would be. Refused when a link, or anything but folders, is on the way."""
         at = self.folder
-        *folders, name = page_path(path).split("/")
+        *folders, name = self.checked(path).split("/")
         for folder in ("", *folders):
             at /= folder
             mode = _mode(at)
@@ -75,7 +86,7 @@ class BrainFiles:
             for name in names:
                 at = Path(folder, name)
                 path = at.relative_to(self.folder).as_posix()
-                if not name.endswith(SUFFIX) or not is_page(path) or not stat.S_ISREG(_mode(at) or 0):
+                if not self.is_one(path) or not stat.S_ISREG(_mode(at) or 0):
                     continue
                 if (content := _read(at)) is not None:
                     found[path] = content
@@ -109,6 +120,24 @@ class BrainFiles:
                 was, content = changes[path]
                 self.write(path, was, was=content)
             raise
+
+
+def changing(session: AsyncSession, files: BrainFiles, changes: Changes, summary: str) -> Callable[[], None]:
+    """What writes them in one commit, blocking, and takes them back should the session's transaction fail."""
+
+    def take_back() -> None:
+        for path, (was, content) in changes.items():
+            # Changed since: it is someone else's now
+            with suppress(ReadAgainError):
+                files.write(path, was, was=content)
+        files.repo.commit(files.area, "take back what was not kept", within=tuple(changes))
+
+    def change() -> None:
+        files.change(changes, summary)
+        # Here, not after the wait: a cancellation meanwhile is raised by it, and the file has changed
+        on_failure(session, take_back)
+
+    return change
 
 
 def _mode(at: Path) -> int | None:

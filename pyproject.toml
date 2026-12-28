@@ -90,6 +90,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 "host/tests/*" = ["S101", "PLR2004", "INP001"] # the host tools' tests, a folder of modules beside the package
 "scripts/*" = ["T201", "INP001", "PLR2004"] # standalone development scripts, which print
 "scripts/tests/*" = ["S101", "S603", "E402", "INP001", "PLR2004"]
+"jess/library/programs/*" = ["S603", "T201"] # they run in the sandbox, start its tools and print
 "jess/migrations/versions/*" = ["D400", "D415", "INP001", "S608"] # revision files: their SQL is built from their own constants
 
 [tool.importlinter]
@@ -174,6 +175,8 @@ forbidden_modules = ["jess", "shared"]
 
 [tool.pyright]
 include = ["jess", "jess_backups", "jess_brain", "jess_sandbox", "jess_secrets", "shared", "host", "tests"]
+# The script library a new instance starts with: a project of its own, checked by its own settings (tests/test_library_checks.py)
+exclude = ["**/__pycache__", "jess/library/seed"]
 pythonVersion = "3.14"
 typeCheckingMode = "standard"
 # The host tools' tests import their fakes as pytest does, from their own folder
