@@ -21,6 +21,6 @@ The tasks and projects of yours that nothing happened to for 4 weeks ([features 
 
 ## Tests
 
-`tests/test_slow_burn.py`; `web/src/routes/projects/projects.test.tsx`.
+`tests/test_slow_burn.py`; `web/src/routes/projects/next-step.test.tsx`.
 
 **Not yet:** the weekly review that suggests one, keeps to how many, counts it as passed over and asks after three, and the settings on the review's page (M11); Jess working on them between your slots (M15).
