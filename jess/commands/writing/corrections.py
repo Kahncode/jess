@@ -222,6 +222,7 @@ class AddOfferedLine(Command[None]):
 class LineOffer(DecisionKind):
     name = LINE_KIND
     template = Template.CONFIRM
+    undated = "A suggestion: nothing waits for it"
 
     @override
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:

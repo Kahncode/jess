@@ -93,6 +93,7 @@ class ApprovedRule(Command[None]):
 
 class RuleKind(ApprovalKind):
     name = "proposals.rule"
+    undated = "Nothing changes until you say yes, whenever that is"
 
     def describe(self, action: Command[Any]) -> ApprovePayload:
         if not isinstance(action, ApprovedRule):

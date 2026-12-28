@@ -58,6 +58,13 @@ class GuardedKindError(CommandError):
         super().__init__(f"Only its own code raises a card of the kind {kind}")
 
 
+class UndatedCardError(RuntimeError):
+    """Its kind doesn't say why a card of it may have no time to decide by (features §9b): a mistake in code."""
+
+    def __init__(self, kind: str) -> None:
+        super().__init__(f"A card of the kind {kind} needs a time to decide by")
+
+
 @dataclass(frozen=True)
 class Card:
     kind: str
@@ -113,6 +120,8 @@ async def raise_card(
     again_after_yes: bool = False,
     again_once_closed: bool = False,
 ) -> Done[DecisionView | None]:
+    if card.decide_by is None and get_kind(card.kind).undated is None:
+        raise UndatedCardError(card.kind)
     now = await database_now(session)
     latest = await expire_due(session, card.matter_key)
     again = again or (again_once_closed and latest is not None and latest.state != DecisionState.OPEN)

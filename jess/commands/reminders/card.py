@@ -33,6 +33,7 @@ from jess.commands.series import clock
 from jess.commands.series.engine import OccurrenceStatus, finish
 from jess.commands.series.rules import comes_at
 from jess.db.models import Item
+from jess.db.notification_models import NotificationKind
 from jess.db.reminder_models import Reminder
 from jess.db.series_models import Occurrence
 
@@ -111,6 +112,7 @@ def _reminder_id(card: DecisionView) -> UUID:
 class ReminderCard(DecisionKind):
     name = KIND
     template = Template.CHOOSE
+    notifies = NotificationKind.ASKED
 
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:
         if not isinstance(answer, ChooseAnswer) or card.item_id is None:

@@ -52,6 +52,7 @@ class ApprovedPersonHours(Command[PersonView]):
 
 class PersonHoursKind(ApprovalKind):
     name = "proposals.person_hours"
+    undated = "Nothing changes until you say yes, whenever that is"
 
     def describe(self, action: Command[Any]) -> ApprovePayload:
         if not isinstance(action, ApprovedPersonHours):

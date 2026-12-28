@@ -38,6 +38,8 @@ A ritual is a routine whose parts, order, days and time are yours ([features §1
 - **From a template,** each time or each week (Monday to Sunday) gets a copy beside it, `Journal 2026-12-25.md` or `Journal 2026-W52.md`, made when the first thing is kept. A run keeps the page it began: a chat you go on with the week after still writes on its own week's. A template needs a marked part (`no_place_marked`). The core facts page can't be one, nor be kept on.
 - **After reading someone else's words,** what is kept ends with "(claimed by what I read for this, …)", so that whoever reads the page is tainted.
 
+A ritual is a check-in: its next time is what [a decision waits for](notifications.md#the-gate), and when it has something to show, you are told.
+
 ## API
 
 `/api/rituals`: the list, `POST`, `PUT` and `DELETE` of one; `/parts`, the built-in kinds with their settings as JSON Schema; `/{id}/runs`, what its last runs showed; `/runs/{run_id}`, one of them. Each part of a run has a state: `shown`, `nothing`, `failed`, `working`, `waiting` (for your answer), `stopped` or `chat`.

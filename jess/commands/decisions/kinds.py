@@ -9,6 +9,7 @@ An approval's kind builds the whole card from the real action, the exact command
 
 from abc import ABC, abstractmethod
 from typing import Any, ClassVar
+from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,6 +25,7 @@ from jess.commands.decisions.templates import (
 from jess.commands.decisions.views import Answered, DecisionView
 from jess.commands.layer import Command, CommandError, Executed
 from jess.commands.secrets.client import SecretsClient
+from jess.db.notification_models import NotificationKind
 
 type AnyAnswer = ChooseAnswer | ApproveAnswer | ConfirmAnswer | FillInAnswer
 
@@ -42,6 +44,10 @@ class DecisionKind(ABC):
     this_week: ClassVar[bool] = False
     # Dismissing it is Later: it stays in the Inbox, with no time to decide by, until it is answered
     stays: ClassVar[bool] = False
+    # Why its cards may have no time to decide by. None: each is raised with one, or refused (`decisions.raising`)
+    undated: ClassVar[str | None] = None
+    # The reason its cards may interrupt you for: with a time to decide by, a decision; at once, the others
+    notifies: ClassVar[NotificationKind] = NotificationKind.DECISION
 
     @abstractmethod
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:
@@ -67,6 +73,14 @@ class DecisionKind(ABC):
 
     async def beside(self, session: AsyncSession, card: DecisionView) -> Beside | None:  # noqa: ARG002
         """What the Inbox shows beside the card; None: nothing of its kind."""
+        return None
+
+    def incident(self, card_id: UUID, material: str) -> str:  # noqa: ARG002
+        """For a failure: what is one incident, notified once. A card is one, as long as it stays open."""
+        return str(card_id)
+
+    def depends_on(self, matter_key: str) -> str | None:  # noqa: ARG002
+        """For a failure: what failed, `routine:<name>` or `connection:<id>`. None: what its kind is about."""
         return None
 
 
