@@ -35,7 +35,7 @@
   const spent = `<div class="j-page">${J.back('Activity', 'activity:List')}<div><h1>Model and search costs</h1><p class="muted num">$13.00 of $20 in December</p></div>
     ${by('Cost by use', [['Conversations', '$6.40'], ['Sort new mail', '$2.20'], ['Northwind workshop', '$1.90'], ['Morning brief', '$1.50'], ['Everything else', '$1.00']])}
     ${by('Cost by space', [['Work', '$8.40'], ['Personal', '$4.60']])}
-    ${by('Cost by model or service', [['Cedar Large', '$9.20'], ['Cedar Small', '$2.10'], ['Web search', '$1.70']])}
+    ${by('Cost by model or service', [['Cedar Large', '$9.20'], ['Cedar Small', '$2.10'], ['Other models', '$1.70']])}
     <p class="small muted">The limits are in ${J.link('Tools and models', 'settings:Tools and models')}.</p></div>`;
   screen({
     id: 'activity', group: 'Jess', name: 'Activity', tab: null,

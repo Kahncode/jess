@@ -13,7 +13,7 @@ Built in, because the product depends on it [features §18b], and reached throug
 |---|---|
 | Gmail | Read all mail; labels; drafts. Sending only through the broker's grant check |
 | Calendar | Read every calendar; write the Jess calendar and travel blocks on your main calendar by itself, and other events on calendars you own as an effect (§1.5) |
-| Drive | Your choice: files Jess creates plus folders you share with it (default), or all of it, read-only or with writing [features §18b]. Whatever the choice, files others own or shared are untrusted (§1.3), and deleting and sharing are effects |
+| Drive | Your choice, more than one possible: files Jess creates (default); the notes and transcripts of Google Meet; folders you pick; all of it. Read-only, or with writing [features §18b]. Whatever the choice, files others own or shared are untrusted (§1.3), and deleting and sharing are effects |
 | Contacts | Read only |
 | Maps | Routes and places (§3.7) |
 
@@ -23,6 +23,12 @@ Built in, because the product depends on it [features §18b], and reached throug
 - **Labelling and archiving, if turned on:** `gmail.messages.modify`, which no send method lists either: to be tested too.
 - Turning one on later is a new sign-in at Google, for that permission alone (D141).
 - Either way the broker blocks `messages.send` and `drafts.send` without a grant, so drafts-only holds whatever the token allows.
+
+**Drive scopes:**
+- **Files Jess creates:** `drive.file`.
+- **Notes of Google Meet:** they appear in the Drive of whoever hosts the meeting, some time after it and in no folder one can count on. So Jess finds them by the file attached to the calendar event, never by a place: it looks again until it is there, for a day at most. `drive.meet.readonly` is tried first, on a real account. If it doesn't cover them, the permission is `drive.readonly`, and `secrets` lets through only files attached to an event of your calendars.
+- **Folders you pick, or all of it:** `drive.readonly`, or `drive` with writing, because Google has no permission for a folder ([google-setup.md](../../research/google-setup.md)). For folders, `secrets` applies the limit: it reads the file's parents itself and refuses a file, or leaves out a result, that isn't under a picked folder. The connect screen says that Google allows more than Jess uses.
+- **Nothing is copied or mirrored:** a search is Drive's own, and a file is read when needed (§2.9, `reference`). Its text goes through the same confined reader as a file you add (D152).
 
 **OAuth clients (guided setup, no app registration with Google):**
 - **Personal accounts:** a Personal app for each account, created while signed in as it (D69). Only that account can use it.
@@ -58,13 +64,24 @@ Built in, because the product depends on it [features §18b], and reached throug
 - **The broker limits where:** writes go only to the Jess calendar, which Jess creates at setup, and on the main calendar only to events Jess created. Any other event on a calendar you own is an effect: `secrets` sends it only with a grant or a trust rule for that exact change (D119). Google has no permission that narrow. An event others organise can't be changed. When an event has guests, the write says they are emailed, and so does the card. `secrets` finds out for itself which calendar and whose event it is (D80).
 
 ### 5.2 MCP connectors
-- Pydantic AI's MCP client over streamable HTTP. OAuth handled by the Connections screen; tokens in the vault; the broker injects them.
-- Tool picker with safe defaults: reads on, actions set to ask [features §18b].
+Any MCP server, with no code for any one of them (D179, D182).
+- **Transports:** streamable HTTP, the older SSE, and stdio, through Pydantic AI's MCP client in `jess`. For the web ones the broker adds the token.
+- **What you can give:** a name, an address, or the `mcpServers` configuration other assistants use, pasted as it is. Code parses it; keys found in it go to the vault and are removed before a model sees the text.
+- **Finding a service** is a skill (§4.6), not code: a researcher (§5.4) reads the service's own pages and returns a typed result: the address or command, how it signs in, the hosts it needs, the page that says so. Code then checks it:
+  - the address must be on that page, word for word;
+  - the card shows the address, its registrable domain and the page's. A warning when they differ, or when the domain was registered in the last 30 days (D151).
+  - Nothing is contacted with a key or a sign-in before your yes.
+- **Signing in**, in this order, whatever the server supports: the client registers itself (dynamic client registration), a key or token in the secure field, or an app you make at the service, its id and secret in the fields of a guide (§5.6). The newer way, a public page that describes the client, can't work for an instance that only your tailnet reaches. The redirect is Jess's `ts.net` address.
+- Tool picker with safe defaults: reads on, actions set to ask [features §18b]. A tool the server doesn't mark read-only counts as an action. The mark is the server's claim, and the picker says so.
 - **Tool descriptions are pinned at connect time.** If a server later changes a tool's description or adds tools, Jess asks before using them (tested in CI, §1.17; Hermes accepts changes silently).
 - **Trust level per connector:** *your own data* (results don't taint the run) or *mixed / outside content*, e.g. a shared workspace holding other people's text (results are untrusted and taint the run). Default untrusted; you choose when connecting.
-- **Stdio MCP servers** (the exception, §1.5) run in the sandbox with an allowlisted environment, never the full one.
-- **Composio** is available for services without a good official MCP; its card says traffic and tokens go through Composio.
-- **Source storage per connector** (§2.9): link or copy, chosen on the connect card. Meeting-note tools such as Granola default to copy.
+- **Servers that run locally (stdio)** run in the sandbox (§1.6), one process per run, isolated like a script:
+  - The package is installed once, at the version you confirmed, in a run that has no key. A new version is a change you confirm, like a changed description.
+  - Its environment is an allowlist: what its configuration names, keys as placeholders (§1.4), never the full one. It has a folder of its own, kept between runs, and none of Jess's tools.
+  - It reaches only the hosts on its card. One it asks for later is refused, and offered to you as a change to the connection.
+  - **What can't work is said, not worked around:** a server that needs your computer's files, apps or screen, or that uses its key otherwise than in a header or an address, since a placeholder is swapped only there.
+- **Source storage per connector** (§2.9): link or copy, chosen on the connect card. Meeting notes default to copy.
+- **A connection that ends** is marked broken, tells you once, and its tools leave every run until you sign in again.
 
 ### 5.3 Slack
 - **One Slack app per workspace, created by you from a manifest Jess provides** (paste manifest, install, paste two tokens into a secure field; about 2 minutes). Unavoidable for self-hosting; as far as we know Hermes works the same way.
@@ -74,27 +91,37 @@ Built in, because the product depends on it [features §18b], and reached throug
 - Workspaces you don't administer need an admin to approve the app.
 
 ### 5.4 Web search and fetch
-- **Provider interface; you choose at onboarding with your own key.** Suggested default: a provider that does search and clean page fetching in one API (Firecrawl or Tavily), since fetching pages ourselves from a datacenter IP is often blocked. Alternatives: Brave (own index), Exa (meaning-based search).
-- Calls go out from the sandbox through `egress`, under the researcher's external policy, with the provider key as a placeholder (§1.4); queries pass the confidentiality check (§1.5).
-- **Fetching through the home route (option):** the researcher can fetch pages itself through the home route (§5.5), so you can use a search-only provider (or a cheaper plan) and skip a paid fetch provider. Search itself still needs a search API. Set in Settings → Tools.
+- **Search is a role, like a model's (§4.3)** (D181). Filled by, as you choose:
+  - **Jess itself (default):** no key and no account. An open-source library in the sandbox asks several public search engines, as a browser would, and merges what they answer. It is a pinned dependency behind one function, so it can be replaced, and no engine is named elsewhere. It goes out by the route of pages, below.
+  - **A connection:** tools you pick from any (§5.2, §5.8), a search engine on your own server included. The researcher is given them as they are, so there is no code for any one of them.
+  - **The model provider's search**, paid with the key you have. Never chosen for you.
+  - **When every engine refuses,** the run says that it couldn't search. It never moves to something paid by itself, never solves a CAPTCHA, and waits longer before asking a refusing engine again.
+- **Who searches:** a researcher sub-run (§1.4), started by a chat, a task or a script's step with a question written by core. It loops in `jess`, on the `research` role, and returns a typed report: the answer, each claim with its page and the words it relies on, and what it couldn't read. Code drops a claim whose page the run didn't read.
+- **Searching never asks, and queries aren't checked** (D180).
+- **Only addresses it was given.** `open_page` opens an address that appears, word for word, in the question, in a search result or on a page read in this run. Any other is refused, in the executor (§1.4), and so is one in the arguments of a connection's tool. This is what stops a page from making a run write private words into an address. An address found in an email or a file is given only when you ask for it: opening one can confirm, unsubscribe or sign in.
+- **Reading a page:** fetched in the sandbox through `egress`, without cookies or keys, then turned into text there. Limits on size, time and redirects, each redirect checked like a new address. No script of the page runs.
+- **Route of pages and of Jess's own search** (D181): `home` when the home route is set up and its computer is on (§5.5), `direct` otherwise. A page never waits for your computer. A page refused on one route is tried once on the other. If a connection you picked can read pages, it is tried last.
+- **Suggesting the home route:** a step of the onboarding, and one Inbox card the first time a site or every engine refuses the server, never again after a no.
+- **Cost:** pages and Jess's own search are free, but for the model that reads them. A paid search is counted like a model call (§4.7) and stops at the same limits.
+- **Research before a task's slot** [user-c §3.7]: a task that needs finding out is researched the night before, on the `research` role, and the report is on the task when its time comes.
 
 ### 5.5 Browser (website actions only)
 - **Provider interface:**
   1. **Local Playwright in the sandbox:** default, free. Its traffic leaves through one of two routes (below).
-  2. **Cloud browser:** Browserbase, Browser Use, or through Composio if you already use it (simplest setup). Logins typed there pass through the provider's browser.
+  2. **Cloud browser:** any service that offers one through the same interface. Logins typed there pass through the provider's browser.
 - **Network routes for the local browser** (chosen in Settings → Tools, with per-site rules):
   - **Direct (default):** out through `egress` from the VPS. Free, but sites see a datacenter IP and some block or challenge it.
   - **Home, through a Tailscale exit node (fully supported, opt in):** the browser still runs in the VPS sandbox, with the same isolation and the same live view; only its traffic leaves from your home connection, so sites see your residential IP. Free, and no third party sees the session. Replaces the earlier \"machine at home, later\" option.
 - **How the home route works:**
-  - A **`home-exit` container** (official Tailscale image, userspace networking, its own tailnet node tagged `tag:jess-exit`) uses your home computer as its exit node and offers a local HTTP/SOCKS5 proxy (`--outbound-http-proxy-listen` / `--socks5-server`). Only `egress` can reach it.
-  - **Only runs on the home route use it.** `egress` forwards such a run's requests to `home-exit`; everything else (models, Google, MCP, backups, heartbeat) stays direct, so Jess never depends on your computer being on. The VPS itself never uses the exit node.
-  - **No path into your home network:** `egress` applies the run's policy and SSRF guard before forwarding, so private, tailnet and link-local addresses are refused; the Tailscale ACL gives `tag:jess-exit` only `autogroup:internet` and no other tailnet device; LAN access through the exit node stays off.
+  - A **`home-exit` container** (official Tailscale image, userspace networking, its own tailnet node tagged `tag:jess-exit`) uses your home computer as its exit node and offers a local HTTP/SOCKS5 proxy (`--outbound-http-proxy-listen` / `--socks5-server`). Only the home route's proxy can reach it: a second iron-proxy beside `egress`, with the same policy, since iron-proxy forwards all it gets or nothing ([sandbox-spikes.md](../../research/sandbox-spikes.md)).
+  - **Only runs on the home route use it.** Such a run is given the home route's proxy; everything else (models, Google, MCP, backups, heartbeat) stays direct, so Jess never depends on your computer being on. The VPS itself never uses the exit node.
+  - **No path into your home network:** the proxy applies the run's policy and SSRF guard before forwarding, so private, tailnet and link-local addresses are refused; the Tailscale ACL gives `tag:jess-exit` only `autogroup:internet` and no other tailnet device; LAN access through the exit node stays off.
   - **One route per browser session:** a session never switches route mid-way (an IP change mid-login can lock an account); a fallback starts a fresh session.
-  - **When the home computer is off** (setting): *wait* (default: the run parks with a \"home computer offline\" card and resumes when it's back), *fall back to direct*, or *fall back to the cloud browser*.
+  - **When the home computer is off** (setting, for the browser; pages go direct, §5.4): *wait* (default: the run parks with a \"home computer offline\" card and resumes when it's back), *fall back to direct*, or *fall back to the cloud browser*.
   - **Per-site rules:** host pattern → route (e.g. your bank and shops always home, everything else direct). Stored as rows; editable in Settings → Tools.
   - **Health:** a connection row showing exit node online, the public IP seen through the route (must differ from the VPS's; the last known home IP is shown), last used. A failed check follows the one-alert-per-incident rule (§3.1).
   - **Setup (one card):** turn on \"Run as exit node\" on your computer (Windows: Tailscale tray menu) and approve it in the Tailscale admin console; paste a single-use, tagged, pre-approved auth key for `home-exit` into a secure field; pick the exit node from a list; a test call shows the public IP. After joining, `home-exit` keeps only its node state in its own folder (`state/home-exit/`); the auth key is not kept.
-  - **Self-check** (§1.18): `home-exit` reachable only from `egress`; from it, another tailnet address is unreachable; the route's public IP isn't the VPS's.
+  - **Self-check** (§1.18): `home-exit` reachable only from the home route's proxy; from it, another tailnet address is unreachable; the route's public IP isn't the VPS's.
 - **No CAPTCHA solving** [features §18b]: providers' automatic solving is turned off. A CAPTCHA means a human must do the step; solving services break most sites' terms, and Jess logs in as you, so flagged bot behaviour could restrict your real accounts.
 - **Handoff to you:** Jess pauses and sends a "Needs you" notification ("Site X wants a human check, 1 step"). Tapping opens the **live view** of the paused session in the Jess app, streamed over the tailnet (or the provider's live-view link). You do the step and tap Done; Jess continues. **Fallback:** Jess prepares everything (link, filled details, what to click), you do the step on your own device and tap Done.
 - Website logins are filled by `secrets`, matched to the exact page origin, never seen by the model; the model only gets the page after entry, with the values masked [features §18].

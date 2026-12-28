@@ -18,14 +18,14 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 1. **Design before code.** Voice, design system and mockups of the core screens are done and signed off (gate D) before any UI issue is created; work with no UI doesn't wait for it. Screens that D doesn't cover get a mockup as the first task of the milestone that introduces them.
 2. **Full scope, no shadow mode.** Jess is built as the complete product, not as a migration of an existing Hermes setup. Shadow mode is removed from both specs: Jess always plans onto its own Jess calendar and task system, and every effect goes through the trust ladder with conservative defaults (ask), so there's nothing to shadow.
 3. **Onboarding is built early, as a framework.** M1 delivers the wizard (a conversation of cards, each step skippable) and its first steps. **Every later milestone that adds something needing setup ships its own onboarding step and its Settings page** in the same milestone. The owner sets up their own instance through it at first use.
-4. **Containers arrive when first needed:** `jess` and `postgres` in M0, `secrets` in M3, `brain` in M9, `sandbox` and `egress` in M11b, `home-exit` in M19 (optional), `claude-bridge` in M21. The Compose network layout of [tech §1.2] is designed in M0 so later containers slot in without rework.
+4. **Containers arrive when first needed:** `jess` and `postgres` in M0, `secrets` in M3, `brain` in M9, `sandbox` and `egress` in M11b, `home-exit` in M14 (optional), `claude-bridge` in M21. The Compose network layout of [tech §1.2] is designed in M0 so later containers slot in without rework.
 5. **Decision cards come first (M1)**, because onboarding, approvals and capture review all use them. Push notifications come later (M11); until then cards wait in the inbox.
 6. **No effect leaves Jess before M8.** Until then, Jess only writes its own database, its Jess calendar and travel blocks. M8's effects are on your own calendar events; mail drafts start in M10.
 7. **Provenance from the first model call.** `run_sources` is recorded from M6; the confidentiality check is enforced from M8 (items, projects, threads); brain links ("same person or organisation") extend it in M9.
 8. **The solver ships without AI (M5).** Items entered by hand can be planned before any model is wired. AI-filled fields (mode, estimate…) arrive with capture in M7.
 9. **Capacity starts conservative.** From M5 the solver plans to a fixed conservative capacity with a buffer (the "learning month" default [features §4b]); learned capacity replaces it in M16.
 10. **Time-zone modes from the start, trips later.** Every series, window and reminder stores its zone mode (follows me / fixed) from M2, resolving "follows me" to the home zone; trips change the current zone in M17. Out-of-office events mean "fully off" from M5; described time-off rules come in M17.
-11. **In the main plan (not stretch):** Slack, browser actions with live-view handoff, Composio, the Claude subscription bridge.
+11. **In the main plan (not stretch):** Slack, browser actions with live-view handoff, the Claude subscription bridge.
 12. **Stretch, after the end of this plan:** listed at the bottom; not designed for beyond keeping the interfaces in the spec open.
 13. **Placing the 15/12/26 additions** (each in the milestone that already owns its area):
     - **Security self-check** (`jess doctor --security`) starts in M0 with the checks that exist then, and every later milestone extends it with its own; **no insecure defaults** is part of the definition of done.
@@ -386,26 +386,26 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Onboarding and settings:** offered beside the brain dump [features §4b]. No Settings page.
 **Done when:** a real Hermes export (user C's), a Notion export and an Obsidian vault are brought in part by part, over more than one day; importing one again proposes only what changed; nothing imported runs before passing its tests.
 
-## M14 — Web research, MCP connectors and Composio
-**Goal:** Jess can research the web and use any of the user's apps through MCP.
+## M14 — The web, and any app you use
+**Goal:** Jess can research the web, use any of the user's apps, and work with their other agents.
 **Depends on:** M13.
 **Scope:**
-- **Search and fetch:** provider interface (Firecrawl or Tavily suggested; Brave, Exa) with your key as a placeholder; researcher runs in the sandbox under external policy with a core-written question; typed reports; queries pass the confidentiality check [tech §5.4, §1.3, §1.4].
-- Chat delegates web reading to researcher sub-runs [tech §1.3].
+- **Research:** Jess's own search without a key, or by a connection or the model provider if chosen; researcher sub-runs with a question written by core and a typed report; pages read in the sandbox, only at addresses the run was given [features §18b; tech §5.4, §1.3].
 - **Sub-runs:** delegation tools, with the fixed denylist (no further sub-runs, no messaging you or posting, no sign-in, no paying, no routines or schedules) on top of grants [tech §1.4].
-- Pre-shot research on investigative tasks before their slot [user-c §3.7; features §11].
-- **MCP:** streamable HTTP client through the broker; OAuth from the Connections screen; tool picker with safe defaults; tool descriptions pinned at connect time, with a CI test that a changed description gets the tool withheld; trust level per connector (own data vs mixed/outside, default untrusted); stdio servers in the sandbox with an allowlisted environment [tech §5.2, §1.17].
-- **Composio** as an ordinary connector option with the plain-language card [tech §1.5, §5.2].
-- Connections screen full: curated catalogue, add by address, connect flow (card → sign-in → tool picker → test call), "connect my Linear" from chat, connectors requested when a task needs them [features §18b].
-- Google Drive: files Jess creates and folders you share (files shared by others untrusted) [tech §5.1, §1.3].
-- Meeting-note tools (e.g. Granola) as snapshot sources; storage mode chosen on the connect card; "after every meeting" ingestion routine [tech §2.9, §5.2].
+- **Research before a task's slot** [user-c §3.7; features §11; tech §5.4].
+- **Watching the web and connected apps:** "tell me when", by a script with a saved state [features §22; tech §3.3].
+- **Home route:** first its spike; then `home-exit`, the second proxy, the route of pages, its setup guide, health row and self-check. The browser uses it in M19 [tech §5.5, §5.4, §1.18].
+- **MCP on the web:** the client through the broker, the ways of signing in, tool picker with safe defaults, descriptions pinned with a CI test that a changed one is withheld, trust level per connection [tech §5.2, §1.17].
+- **Connecting by asking:** the skill that finds how a service connects, the card with what was found and its warnings, a pasted configuration; connections proposed when a task needs one [features §18b; tech §5.2].
+- **Local MCP servers** in the sandbox [tech §5.2].
 - **Any API** as a connection, from its description and a key [features §18b; tech §5.8].
-- **Import from a connection:** Notion, Todoist or any connected app read as a dump, for the import skill of M13, and its cleanup task done by Jess with your yes [features §4b; tech §4.8].
-- **Drive access as you choose**, up to all of it [features §18b; tech §5.1].
-- **Keys for your other agents:** the MCP server and the API routes open to them, "working on it", the test that lists what a key can reach [features §18b; tech §1.20].
+- **Drive** as you choose, never copied; the folder limit in `secrets` [features §18b; tech §5.1].
+- **After every meeting:** the notes gone through from whichever connection has them, copied or linked as chosen on its card [tech §2.9, §5.2].
+- **Import from a connection:** any connected app read as a dump, for the import skill of M13, and its cleanup task done by Jess with your yes [features §4b; tech §4.8].
+- **Keys for your other agents:** the MCP server and the API routes open to them, "working on it", talking to Jess, the test that lists what a key can reach [features §18b; tech §1.20].
 
-**Onboarding and settings:** search provider key (secure field). Settings → Connections (catalogue, MCP, Composio). **Settings → Tools, first version:** search and fetch provider, health, monthly cost, failure behaviour (speech to text shown with a link to its model role) [features §18b].
-**Done when:** Jess connects Notion and Linear by MCP with reads on and actions set to ask; a research task returns a sourced report without the researcher ever seeing private data; a lunch transcript from a meeting-note tool is copied, split into topics and routed to existing projects after the meeting.
+**Onboarding and settings:** an onboarding step that suggests the home route, optional; search works without anything. Settings → Connections (add by name, address or configuration; keys of other agents). **Settings → Tools, first version:** what searches, the route of pages and its guide, health, monthly cost (speech to text shown with a link to its model role) [features §18b].
+**Done when:** Jess connects two services it has no code for, one on the web and one local, with reads on and actions set to ask; a research task returns a sourced report without the researcher ever seeing private data, and an address a page made up isn't opened; with the home route on, a site sees the home IP, and with the computer off the page is still read; the notes of a meeting are split into topics and routed to existing projects after it; another agent adds a task, asks Jess a question and can't send an email through it.
 
 ## M15 — Jess's own work: delegation, working sessions, slow burn
 **Goal:** Jess works its own queue between your slots and meets you in regular sessions, like a human assistant.
@@ -469,11 +469,10 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 ## M19 — Browser actions and purchases
 **Goal:** Jess can complete website actions and purchases end to end, within approved mandates.
 **Depends on:** M18, **and the payments spec**: payments are not fully specced yet [features §19]; they are specced before this milestone, starting from the research notes in [payments-notes.md](../spec/backlog/payments-notes.md). The purchase scope below is re-checked against that spec before issues are created.
-**Spikes first:** **home route spike**: Tailscale container in userspace mode with an exit node and outbound proxy, Playwright through `egress` → `home-exit`, Windows exit node across sleep and reboot [tech §5.5, Backlog].
+**Spikes first:** Playwright through the home route built in M14 [tech §5.5, Backlog].
 **Scope:**
-- **Browser provider interface:** local Playwright in the sandbox (default), cloud browser (Browserbase, Browser Use, or through Composio); provider CAPTCHA solving off [tech §5.5].
-- **Network routes for the local browser:** direct (default) and **home through a Tailscale exit node**: `home-exit` container (tagged node, ACL to `autogroup:internet` only, reached only by `egress`), `egress` forwarding after policy and SSRF checks, one route per session, per-site rules, offline behaviour (wait / direct / cloud), health row, setup card with a test call showing the public IP; the researcher's page fetch can use the same route [tech §5.5, §5.4, §1.4].
-- Security self-check extended: `home-exit` reachable only from `egress`, no other tailnet address reachable through it, route IP differs from the VPS's [tech §1.18].
+- **Browser provider interface:** local Playwright in the sandbox (default), cloud browser; provider CAPTCHA solving off [tech §5.5].
+- **Network routes for the local browser:** direct (default) and the home route of M14: one route per session, per-site rules, offline behaviour (wait / direct / cloud) [tech §5.5].
 - Website logins filled by `secrets`, matched to the exact page origin, never seen by the model (page returned with values masked); import of logins from Bitwarden [features §18; tech §6.1, §5.5].
 - **Handoff to you:** pause, "Needs you" notification, live view of the paused session streamed over the tailnet (or the provider's live-view link), Done to continue; fallback with prepared steps [tech §5.5].
 - LLM doer for website actions: approved arguments only, one tool, in the sandbox [tech §1.3].
@@ -481,7 +480,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - Providers in scope: (1) manual (Jess prepares the cart, you pay); (2) Jess buys with a card stored in the vault after approval, the doer typing it into checkout, local browser preferred [tech §6.4]. Configurable per working agreement.
 - **Purchase budgets:** attachable to anything with a period, strictest wins, spend tracked from receipts, purchases as exact records [features §21; tech §2.5].
 
-**Onboarding and settings:** home route step (optional). Settings → Purchases (mode, budgets, stored card in a secure field), Settings → Tools extended with the browser (provider, route, per-site rules, offline behaviour).
+**Onboarding and settings:** Settings → Purchases (mode, budgets, stored card in a secure field), Settings → Tools extended with the browser (provider, route, per-site rules, offline behaviour).
 **Done when:** a purchase within its mandate completes end to end after one approval; a CAPTCHA mid-flow hands over to the user and resumes; a site rule sends a login through the home route and the site sees the home IP; with the home computer off, the run parks and resumes when it's back; a run on the home route can't reach a home-LAN or tailnet address; plus the payment spec's own exit criteria.
 
 ## M20 — Slack, WhatsApp, LinkedIn and live voice
