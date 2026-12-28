@@ -4,22 +4,20 @@
 import { JESS_LABEL } from "@/lib/jess-calendar";
 import { Facts, Part } from "@/routes/inbox/beside";
 import type { Card } from "@/routes/inbox/data";
-import { besideOf } from "@/routes/inbox/time-words";
+import { besideOf, spokenDay } from "@/routes/inbox/time-words";
 import { useFormat } from "@/shell/format";
 
 export function ThreadAside({ card }: { card: Card }) {
   const format = useFormat();
   const thread = besideOf(card, "thread");
   if (!thread) return null;
-  const last = format.day(thread.last_at);
-  const until = /^\p{L}+$/u.test(last) ? last.toLowerCase() : last;
   return (
     <aside className="inbox-aside">
       <Part title="Who is in it">
         <Facts
           rows={[
             ["People", [...thread.people, "you"].join(", ")],
-            ["From", `${format.shortDay(thread.first_at)} to ${until}`],
+            ["From", `${format.shortDay(thread.first_at)} to ${spokenDay(format, thread.last_at)}`],
           ]}
         />
       </Part>

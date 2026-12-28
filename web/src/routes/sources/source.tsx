@@ -83,6 +83,7 @@ function Head({ source, writes }: { source: SourceText; writes: Writes }) {
   return (
     <div className="page-head">
       <div>
+        <p className="small muted">Sources</p>
         <h1 tabIndex={-1}>{source.name}</h1>
         <p className="small muted">{about.filter(Boolean).join(", ")}</p>
       </div>

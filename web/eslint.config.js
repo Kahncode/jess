@@ -51,7 +51,8 @@ export default defineConfig([
     },
   },
   {
-    files: ["src/lib/format.ts"],
+    // The second shows nothing: it compares the clocks of time zones
+    files: ["src/lib/format.ts", "src/lib/time-zones.ts"],
     rules: { "no-restricted-syntax": "off" },
   },
   {

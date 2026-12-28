@@ -5287,6 +5287,7 @@ export interface components {
              * @default 0
              */
             projects: number;
+            read?: components["schemas"]["ThreadRead"] | null;
             /** Said */
             said: string[];
             /** Source */
@@ -11107,6 +11108,24 @@ export interface components {
             last_at: string;
             /** People */
             people: string[];
+        };
+        /**
+         * ThreadRead
+         * @description A thread as the run that went through it read it, the emails Jess keeps no row of included.
+         */
+        ThreadRead: {
+            /** Emails */
+            emails: number;
+            /**
+             * First At
+             * Format: date-time
+             */
+            first_at: string;
+            /**
+             * Last At
+             * Format: date-time
+             */
+            last_at: string;
         };
         /**
          * TimePasses

@@ -2,9 +2,10 @@
 
 import type { IconName } from "@/components/actions";
 import type { Schemas } from "@/api/client";
+import type { Formatter } from "@/lib/format";
 import { type Card, isFound } from "@/routes/inbox/data";
 import { draftOf, isHandOff, isMailDraft, isWriteReply } from "@/routes/inbox/mail-data";
-import { besideOf } from "@/routes/inbox/time-words";
+import { besideOf, spokenDay } from "@/routes/inbox/time-words";
 import { count } from "@/shell/adding/words";
 
 /** One of an approval's facts, as code wrote it. */
@@ -44,6 +45,15 @@ export function mailGist(card: Card): string | undefined {
       : "Ready for you to send";
   if (isWriteReply(card) || draftOf(card)) return factOf(card, "Subject");
   return undefined;
+}
+
+/** Over what was found: "14 emails, 02/12 to today. Nothing is added until you say so."; of a file, only the second. */
+export function foundNote(format: Formatter, read: Schemas["ThreadRead"] | null | undefined) {
+  const until = "Nothing is added until you say so.";
+  if (!read) return until;
+  const day = (at: string) => spokenDay(format, at, (other) => format.monthDay(other));
+  const days = [...new Set([read.first_at, read.last_at].map(day))].join(" to ");
+  return `${count(read.emails, "email")}, ${days}. ${until}`;
 }
 
 export function mailIcon(card: Card): IconName | undefined {

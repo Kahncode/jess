@@ -17,6 +17,7 @@ from sqlalchemy.orm import aliased
 from jess.commands.calendars.days import zone_or_utc
 from jess.commands.captures.placing import Placed, Placing
 from jess.commands.captures.reading import Reading
+from jess.commands.captures.said_in import reading_of, source_of
 from jess.commands.captures.views import CaptureState, Outcome, Source, get_capture, undone
 from jess.commands.decisions.beside import CaptureBeside
 from jess.commands.decisions.effects import close
@@ -34,10 +35,8 @@ from jess.commands.decisions.views import DecisionState, DecisionView, database_
 from jess.commands.items.common import Preset
 from jess.commands.layer import Command, CommandError, Done, NotFoundError
 from jess.commands.planning.arriving import look_again
-from jess.commands.wording import name_in_title
 from jess.db.capture_models import Capture, CaptureThing
 from jess.db.models import Decision, Item
-from jess.db.source_models import SourceRow, SourceSegment
 
 QUESTION, PROPOSALS = "captures.question", "captures.proposals"
 _WHERE: dict[str, str] = {Source.MAIL: "this email", Source.FILE: "this file"}
@@ -145,24 +144,6 @@ async def projects_of_news(session: AsyncSession, readings: Collection[Reading])
     return {row[0]: row[1] for row in await session.execute(query)} if ids else {}
 
 
-async def _source_of(session: AsyncSession, things: Collection[CaptureThing]) -> tuple[str, bool] | None:
-    """
-    The name of the source gone through they were said in, someone else's words, and whether it is a thread.
-
-    None for a capture of its own words.
-    """
-    from jess.commands.sources.views import SourceKind  # noqa: PLC0415 - going through a source asks questions
-
-    said = [each.source.segment_id for each in map(_reading_of, things) if each.source is not None]
-    query = select(SourceRow.name, SourceRow.kind).join(SourceSegment, SourceSegment.source_id == SourceRow.id)
-    found = (await session.execute(query.where(SourceSegment.id.in_(said)).limit(1))).one_or_none()
-    return (name_in_title(found.name), found.kind == SourceKind.THREAD) if found and found.name.strip() else None
-
-
-def _reading_of(thing: CaptureThing) -> Reading:
-    return Reading.model_validate(thing.reading)
-
-
 async def ask_to_add(session: AsyncSession, capture: Capture) -> None:
     """The one card for what is proposed and not answered yet; none once nothing is."""
     proposed = await things_of(session, capture.id, Outcome.PROPOSED)
@@ -170,9 +151,13 @@ async def ask_to_add(session: AsyncSession, capture: Capture) -> None:
     if not count:
         await _close(session, Decision.matter_key == f"{_CAPTURE}{capture.id}")
         return
-    source = await _source_of(session, proposed)
+    said_in = await source_of(session, proposed)
     where = (
-        f'"{source[0]}"' if source else "this picture" if capture.media_type else _WHERE.get(capture.source, _SHARED)
+        f'"{said_in.name}"'
+        if said_in
+        else "this picture"
+        if capture.media_type
+        else _WHERE.get(capture.source, _SHARED)
     )
     title = f"Keep this one from {where}?" if count == 1 else f"Keep these {count} from {where}?"
     payload = ConfirmPayload(title=title, yes_label="Keep it" if count == 1 else "Keep them all", no_label="Skip all")
@@ -243,15 +228,16 @@ class _AboutACapture(DecisionKind):
         if not things:
             return None
         capture = await get_capture(session, things[0].capture_id)
-        readings = [_reading_of(each) for each in things]
-        name, thread = await _source_of(session, things) or (None, False)
+        readings = [reading_of(each) for each in things]
+        said_in = await source_of(session, things)
         there = await projects_of_news(session, readings)
         return CaptureBeside(
             capture_id=capture.id,
             outside=capture.outside,
             said=[each.said for each in readings],
-            source=name,
-            thread=thread,
+            source=said_in.name if said_in else None,
+            thread=said_in is not None and said_in.thread,
+            read=said_in.read if said_in else None,
             projects=len({each.project_id or there.get(each.same_as) for each in readings} - {None}),
         )
 

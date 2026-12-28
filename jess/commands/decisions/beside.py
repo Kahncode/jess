@@ -16,7 +16,7 @@ from jess.commands.decisions.message import AskedIn, MeetingChecked, MessageBesi
 from jess.commands.decisions.planned import MovesBeside, NoFitBeside, PutOffBeside
 from jess.commands.decisions.recipient import RecipientBeside
 from jess.commands.decisions.templates import Fact
-from jess.commands.decisions.thread import ThreadBeside
+from jess.commands.decisions.thread import ThreadBeside, ThreadRead
 from jess.commands.scheduling.kinds import Parameters
 from jess.commands.scheduling.scope import ScopeView
 from jess.providers.problems import Problem
@@ -118,6 +118,8 @@ class CaptureBeside(_Beside):
     source: str | None = None
     # That source is a thread of emails, not a file
     thread: bool = False
+    # That thread, as it was last gone through; None: it is a file, or no run has ended
+    read: ThreadRead | None = None
     # How many of your projects it is about
     projects: int = 0
 

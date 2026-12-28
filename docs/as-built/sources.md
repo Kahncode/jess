@@ -1,6 +1,6 @@
 # Sources
 
-The files you add and the threads of emails you ask about: kept or linked, gone through by topic, and found again by what they say ([features §5b](../spec/features/02-onboarding-and-capture.md), [tech §2.9](../spec/technical/02-data.md); D149, D152; migrations 0074 and 0076). `jess/commands/sources/`, `jess/commands/going_through/`, `jess/parsing/`, `/api/sources`, tables `sources`, `source_segments`, `source_reviews` and `source_links`. Part of the [backend](backend.md). Their screens: [frontend](frontend.md).
+The files you add and the threads of emails you ask about: kept or linked, gone through by topic, and found again by what they say ([features §5b](../spec/features/02-onboarding-and-capture.md), [tech §2.9](../spec/technical/02-data.md); D149, D152; migrations 0074, 0076 and 0081). `jess/commands/sources/`, `jess/commands/going_through/`, `jess/parsing/`, `/api/sources`, tables `sources`, `source_segments`, `source_reviews` and `source_links`. Part of the [backend](backend.md). Their screens: [frontend](frontend.md).
 
 ## Adding a file
 
@@ -48,6 +48,7 @@ One messy thread or document about several things becomes updates to what you ha
 - **Code checks the places** (`places.py`): an excerpt that isn't in the text, word for word, is dropped with its topic. An answer with a name that wasn't given is asked for once more, then refused.
 - **A document's passages are cut again** so that none holds words of two topics (`cutting.py`). Only a sentence about both stays whole, and it then belongs to neither project.
 - **One card for each source:** what is found goes on the card of the source's [capture](captures.md#from-outside), by the command `sources.propose` (`proposing.py`). A thread's is the one its emails' tasks were proposed on, so there is never a second card. `GET /api/captures/{id}/review` gives each thing with its project, its excerpt and the link to its passage; those with nothing to do are `nothing`.
+- **The thread on its card:** how many emails it has, and when the first and the last came. The run notes them in `source_reviews` from the thread as it read it, since the table `emails` may not hold its older ones, and the card gives them (`CaptureBeside.read`). A file has none.
 - **Part of it:** the yes of `captures.proposals` takes `left_out`, the things you skipped, and `POST /api/captures/{id}/accept` takes `skipped_ids`. Both are one change set with what is kept.
 - **Nothing is added before your yes,** but the kinds you allowed from that source ([adding without asking](captures.md#adding-without-asking)): news of a task and facts are kinds of their own (`update`, `fact`), files a source of their own. Work Jess offers always asks.
 - **What Keep does,** in one change set that one undo takes back:

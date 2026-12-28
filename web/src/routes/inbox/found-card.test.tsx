@@ -18,6 +18,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -95,6 +96,7 @@ it("keeps what you don't skip in one answer, with the way to each passage and to
   expect(within(region).getByRole("list", { name: "The flat" })).toHaveTextContent(
     "Sign the lease",
   );
+  expect(within(region).getByText("Nothing is added until you say so.")).toBeVisible();
   expect(within(region).getByText(/^A fact, Ada says so/)).toBeVisible();
   expect(
     within(region).getByRole("link", { name: "Page 2. Open where it was said: Sign the lease" }),
@@ -124,6 +126,18 @@ it("shows a thread in the list as emails, with how many of your projects it is a
   const row = await screen.findByRole("button", { name: /^2 things from "Next quarter"/ });
   expect(row).toHaveTextContent("For 3 of your projects");
   expect(row.querySelector("use")).toHaveAttribute("href", "#mail");
+});
+
+it.each([
+  ["2026-12-02T09:00:00Z", "2026-12-17T08:00:00Z", 14, "14 emails, 02/12 to today."],
+  ["2025-12-02T09:00:00Z", "2026-12-16T08:00:00Z", 3, "3 emails, 02/12/25 to yesterday."],
+  ["2026-12-17T08:00:00Z", "2026-12-17T08:00:00Z", 1, "1 email, today."],
+])("says how many emails it read, from %s to %s", async (first_at, last_at, emails, words) => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-17T12:00:00Z") });
+  vi.spyOn(navigator, "language", "get").mockReturnValue("en-GB");
+  inbox(true, { source: "Next quarter", thread: true, read: { emails, first_at, last_at } });
+  const until = "Nothing is added until you say so.";
+  expect(await screen.findByText(`${words} ${until}`)).toBeVisible();
 });
 
 it("asks the plain question while what was found can't be read", async () => {

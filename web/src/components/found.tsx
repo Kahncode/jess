@@ -68,7 +68,7 @@ export interface FoundCardProps {
   /** Those to add, and those left out. */
   onKeep: (kept: string[], skipped: string[]) => void;
   onDiscard: () => void;
-  /** Leaving all of it out: "Discard" when left out. */
+  /** Leaving all of it out: "Skip all", or "Discard" when left out. */
   discard?: string | undefined;
   busy?: boolean | undefined;
   /** The keys of Keep and of leaving all out. */
@@ -144,7 +144,7 @@ export function FoundCard(props: FoundCardProps) {
           {shortcuts[0] && <kbd>{shortcuts[0]}</kbd>}
         </Button>
         <Button
-          action="close"
+          action={props.discard ? "skip" : "close"}
           aria-disabled={busy}
           data-chosen={mark("discard")}
           onClick={onDiscard}

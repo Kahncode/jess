@@ -3,6 +3,8 @@
 // region. ESLint refuses `Intl` and `toLocale…String` anywhere else (eslint.config.js). The words around them ("Today",
 // "min ago") are Jess's, in English; the order of day and month, the clock and the currency's place follow the locale.
 
+import { clockMinutes } from "@/lib/time-zones";
+
 /** The locale formats follow: `en-<region>` with the override, else the browser's language. */
 export function formatLocale(regionOverride?: string | null): string {
   return regionOverride ? `en-${regionOverride}` : navigator.language;
@@ -11,32 +13,6 @@ export function formatLocale(regionOverride?: string | null): string {
 /** The device's time zone, as the app reports it to the server. */
 export function deviceTimeZone(): string {
   return new Intl.DateTimeFormat().resolvedOptions().timeZone;
-}
-
-/** Every time zone the browser knows, by its IANA name: "Europe/Paris". */
-export function timeZones(): string[] {
-  return Intl.supportedValuesOf("timeZone");
-}
-
-/** What the clocks of a zone show then, as if it were UTC, in minutes. */
-function clockMinutes(zone: string, at: Date): number {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: zone,
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-    hour: "numeric",
-    minute: "numeric",
-    hourCycle: "h23",
-  }).formatToParts(at);
-  const part = (type: string) => Number(parts.find((each) => each.type === type)?.value);
-  const [year, month, day] = [part("year"), part("month"), part("day")];
-  return Date.UTC(year, month - 1, day, part("hour"), part("minute")) / 60_000;
-}
-
-/** How many minutes the clocks of `zone` are ahead of those of `other` then; fewer than none when they are behind. */
-export function minutesAhead(zone: string, other: string, at: Date = new Date()): number {
-  return clockMinutes(zone, at) - clockMinutes(other, at);
 }
 
 const MINUTE = 60_000;
@@ -52,6 +28,7 @@ export class Formatter {
   private readonly dayKeys: Intl.DateTimeFormat;
   private readonly times: Intl.DateTimeFormat;
   private readonly dates: Intl.DateTimeFormat;
+  private readonly monthDays: Intl.DateTimeFormat;
   private readonly listDays: Intl.DateTimeFormat;
   private readonly weekdays: Intl.DateTimeFormat;
   private readonly longDays: Intl.DateTimeFormat;
@@ -76,6 +53,7 @@ export class Formatter {
       month: "2-digit",
       year: "2-digit",
     });
+    this.monthDays = new Intl.DateTimeFormat(locale, { ...zone, day: "2-digit", month: "2-digit" });
     this.listDays = new Intl.DateTimeFormat(locale, {
       ...zone,
       weekday: "short",
@@ -120,6 +98,12 @@ export class Formatter {
     if (days === 1) return "Tomorrow";
     if (days > 1 && days < 7) return this.weekdays.format(when);
     return this.year(when) === this.year(now) ? this.shortDay(when) : this.date(when);
+  }
+
+  /** A day as short as it goes: 02/12 within the year of `now`, 14/01/27 in another. */
+  monthDay(at: Date | string, now: Date = new Date()): string {
+    const when = new Date(at);
+    return this.year(when) === this.year(now) ? this.monthDays.format(when) : this.date(when);
   }
 
   /** A day in a list, with its weekday: Tue 22/12. */

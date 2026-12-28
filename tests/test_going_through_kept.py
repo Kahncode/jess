@@ -1,6 +1,7 @@
 """Keeping some of what a thread holds, and the way back from a task to its email (features §5b)."""
 
 from collections.abc import AsyncIterator
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -9,7 +10,7 @@ import pytest
 
 from jess.db.database import Database
 from jess.settings import JessSettings
-from tests.going_through_desk import CARD, Found, go, label
+from tests.going_through_desk import CARD, Found, add_file, go, label
 from tests.mail_sorting_desk import SortingMail, sorting_mail
 
 
@@ -63,3 +64,31 @@ async def test_a_task_leads_back_to_the_email_it_came_from(desk: SortingMail) ->
     source = (await desk.jess.api.get(f"/api/sources/{said['source_id']}")).json()
     assert source["link"] == said["link"]
     assert source["link"].startswith("https://mail.google.com/")
+
+
+async def test_the_card_counts_every_email_of_the_thread_as_it_was_read(desk: SortingMail) -> None:
+    first_at, last_at = desk.now - timedelta(days=9), desk.now - timedelta(days=2)
+    first = await desk.receive("The move", "The van must be booked.", thread="move", at=first_at)
+    await label(desk, await desk.receive("Re: The move", "Which day?", thread="move", at=last_at))
+    # Older than the emails Jess keeps
+    await desk.run("DELETE FROM emails WHERE external_id = :id", id=first)
+    await go(desk, Found("van must be booked", "Book the van"))
+    assert await read_of(desk) == (2, first_at, last_at)
+
+    last_at = desk.now - timedelta(hours=1)
+    await desk.receive("Re: The move", "Please measure the sofa too.", thread="move", at=last_at)
+    await go(desk, Found("measure the sofa", "Measure the sofa"))
+    assert await read_of(desk) == (3, first_at, last_at)
+
+
+async def test_the_card_of_a_file_counts_no_emails(desk: SortingMail) -> None:
+    await add_file(desk, "flat.txt", "The van must be booked.", Found("van must be booked", "Book the van"))
+    (card,) = await desk.cards(CARD)
+    assert (card["beside"]["source"], card["beside"]["read"]) == ("flat.txt", None)
+
+
+async def read_of(desk: SortingMail) -> tuple[int, datetime, datetime]:
+    """The thread, as its only card says it."""
+    (card,) = await desk.cards(CARD)
+    read = card["beside"]["read"]
+    return read["emails"], datetime.fromisoformat(read["first_at"]), datetime.fromisoformat(read["last_at"])

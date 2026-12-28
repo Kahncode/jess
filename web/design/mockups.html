@@ -1774,8 +1774,8 @@ DAILY.INBOX = (() => {
 
   /* A long thread: read by topic, then one review. */
   MOMENTS['A long thread'] = {
-    key: 'thread', group: 'This week', ic: 'mail', title: 'Go through "Next quarter"?', gist: '14 emails about 3 of your projects', right: 'Fri',
-    main: DAILY.question({ q: 'Go through "Next quarter" for you?', why: 'It has 14 emails about 3 of your projects. I would pull out what was decided and promised, and show you before adding anything.', facts: [['Costs', 'About $0.05']], options: [['Go through it', 'Suggested'], 'Leave it'], by: 'No rush' }),
+    key: 'thread', group: 'No rush', ic: 'mail', title: 'Go through "Next quarter" for you?', gist: '14 emails about several things', right: '',
+    main: DAILY.question({ q: 'Go through "Next quarter" for you?', why: 'It is about several things. I would pull out what was decided and promised, and show you before adding anything.', options: [['Go through it', 'Suggested'], 'Leave it'], by: 'No rush' }),
     context: part('Who is in it', facts([['People', 'Marta, Paul Berg, you'], ['From', 'Wed 02/12 to today']])) + '<p class="small muted" data-from="fixed">Label any thread "Jess" in Gmail and I go through it without asking.</p>',
   };
   const FOUND = [

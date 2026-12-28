@@ -11,8 +11,10 @@ import { useFoundGroups } from "@/routes/added/use-found";
 import { isProposed, type Thing } from "@/routes/added/words";
 import { type Answer, type Answering, useCardKeys } from "@/routes/inbox/answering";
 import type { Card } from "@/routes/inbox/data";
+import { foundNote } from "@/routes/inbox/mail-words";
 import { besideOf } from "@/routes/inbox/time-words";
 import { reviewQuery } from "@/shell/adding/queries";
+import { useFormat } from "@/shell/format";
 
 interface Given {
   answer: Answer;
@@ -27,7 +29,9 @@ export function FoundThings({
   ...on
 }: { card: Card; decideBy: DecideByProps; otherwise: ReactNode } & Answering) {
   const keys = useCardKeys();
-  const { data } = useQuery(reviewQuery(besideOf(card, "capture")?.capture_id ?? ""));
+  const format = useFormat();
+  const beside = besideOf(card, "capture");
+  const { data } = useQuery(reviewQuery(beside?.capture_id ?? ""));
   // What was answered stays drawn while its card steps out, whatever Jess has made of it by then
   const [answered, setAnswered] = useState<Thing[] | null>(null);
   const proposed = answered ?? data?.things.filter(isProposed) ?? [];
@@ -46,7 +50,7 @@ export function FoundThings({
     <FoundCard
       card={ref}
       title={card.payload.title}
-      note="Nothing is added until you say so."
+      note={foundNote(format, beside?.read)}
       groups={groups}
       discard="Skip all"
       shortcuts={keys.question}
