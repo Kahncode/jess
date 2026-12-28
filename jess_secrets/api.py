@@ -5,7 +5,8 @@ It opens secure fields, deletes a secret, sends requests with one (the broker), 
 nightly snapshot of what it keeps, copies the local backups to your bucket (`off_site`), deletes the old ones there after your yes
 (`cleanup`), pings the heartbeat service (`heartbeat`), checks the recovery kit's code, and writes the
 approval of going back to a time (`approvals`). It signs in to Google accounts and keeps their tokens (`google`), and asks
-what is publicly known of a domain (`domains`). It sends notifications to your devices (`push`).
+what is publicly known of a domain (`domains`). It sends notifications to your devices (`push`). It signs in to the MCP
+servers you connect, and is the only way to them (`mcp`).
 
 Every request but `GET /health` needs the service credential, `Authorization: Bearer <token>`, from the Compose secret
 `secrets_token` that only `jess` and `secrets` mount: any other caller is refused with 401, whatever the address. The
@@ -52,6 +53,8 @@ from jess_secrets.google.routes import add_send_probe, add_sign_ins
 from jess_secrets.google.sign_ins import SignIns
 from jess_secrets.heartbeat import FILE as HEARTBEAT_FILE
 from jess_secrets.heartbeat import Heartbeats
+from jess_secrets.mcp.routes import add_mcp
+from jess_secrets.mcp.sign_ins import McpSignIns, NewApp
 from jess_secrets.off_site import OffSite
 from jess_secrets.push.sending import Pushes, add_push
 from jess_secrets.refusals import add_refusals
@@ -128,7 +131,7 @@ def create_app(  # noqa: PLR0913 - what the service runs with
     tokens, fields = AccessTokens(vault, client), Fields(vault)
     page = str(google.sign_in) if google else oauth.ADDRESS
     sign_ins = SignIns(vault, tokens, origin, page)
-    _add_field_routes(app, fields, _Setups(client, sign_ins))
+    _add_field_routes(app, fields, _Setups(client, sign_ins, add_mcp(app, vault, client, fields, origin)))
     _add_setup_fields(app, fields)
     add_sign_ins(app, sign_ins, fields)
     add_send_probe(app, vault, tokens)
@@ -240,6 +243,7 @@ class _Setups:
 
     client: httpx2.AsyncClient
     sign_ins: SignIns
+    servers: McpSignIns
 
 
 def _add_field_routes(app: FastAPI, fields: Fields, setups: _Setups) -> None:
@@ -263,6 +267,8 @@ def _add_field_routes(app: FastAPI, fields: Fields, setups: _Setups) -> None:
         if isinstance(purpose, NewClient):
             save_client = setups.sign_ins.save_client
             return Saved(id=await run_in_threadpool(save_client, purpose.account, value, purpose.secret_id))
+        if isinstance(purpose, NewApp):
+            return Saved(id=await run_in_threadpool(setups.servers.save_app, purpose, value))
         if not isinstance(purpose, NewSetup):
             return Saved(id=await run_in_threadpool(fields.save, purpose, value))
         if purpose.kind is Kind.MAPS_KEY:

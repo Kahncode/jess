@@ -93,10 +93,10 @@ class Broker:
         if maps.is_maps(request.connection) or allowlist.is_google(request.connection):
             raise _refused(request, host)
         headers = await self._use(request, host, value)
-        with _no_answer(request):
+        with no_answer(request.connection):
             sent = self._client.build_request(request.method, url, headers=headers, content=request.body)
             answer = await self._client.send(sent, stream=True)
-        head = StreamHead(status=answer.status_code, headers=_masked_headers(answer, value))
+        head = StreamHead(status=answer.status_code, headers=masked_headers(answer, value))
         return StreamedAnswer(answer, head, value, connection=request.connection, limit=MAX_RESPONSE_BYTES)
 
     async def _secret_for(self, request: ForwardRequest) -> tuple[str, httpx2.URL, str]:
@@ -189,28 +189,28 @@ class Broker:
 
     async def _send(self, request: ForwardRequest, url: httpx2.URL, host: str, value: str) -> ForwardResponse:
         headers = await self._use(request, host, value)
-        with _no_answer(request):
+        with no_answer(request.connection):
             async with self._client.stream(request.method, url, headers=headers, content=request.body) as response:
                 body = await _body(response)
         content = body.replace(value.encode(), MASK.encode())
         return ForwardResponse.model_construct(
-            status=response.status_code, headers=_masked_headers(response, value), body=content
+            status=response.status_code, headers=masked_headers(response, value), body=content
         )
 
 
 @contextmanager
-def _no_answer(request: ForwardRequest) -> Iterator[None]:
+def no_answer(connection: str) -> Iterator[None]:
     try:
         yield
     except httpx2.HTTPError as error:
         # The error's name only: its words may quote a header, the secret's included
-        get_logger().warning("No answer to a request", connection=request.connection, error=type(error).__name__)
+        get_logger().warning("No answer to a request", connection=connection, error=type(error).__name__)
         raise (NotSentError if isinstance(error, _NOT_SENT) else NoAnswerError) from None
 
 
-def _masked_headers(response: httpx2.Response, value: str) -> list[tuple[str, str]]:
+def masked_headers(response: httpx2.Response, value: str | None) -> list[tuple[str, str]]:
     return [
-        (name, text.replace(value, MASK))
+        (name, text.replace(value, MASK) if value else text)
         for name, text in response.headers.multi_items()
         if name.lower() not in _STALE_HEADERS
     ]

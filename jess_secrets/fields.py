@@ -17,6 +17,7 @@ from uuid import UUID
 from pydantic import AwareDatetime
 
 from jess_secrets.errors import InvalidValueError, VaultError
+from jess_secrets.mcp.sign_ins import NewApp
 from jess_secrets.vault import Vault
 from shared.secrets_contract import MAX_VALUE_BYTES, Kind, OpenedField, SecretDetails
 from shared.sign_in_contract import AccountRef
@@ -64,10 +65,10 @@ class NewClient:
     secret_id: UUID | None = None
 
 
-type Purpose = NewSecret | NewValue | NewSetup | NewClient
+type Purpose = NewSecret | NewValue | NewSetup | NewClient | NewApp
 
 # Each saved by its own setup alone, once it passed its test (`jess_secrets.bucket`, `jess_secrets.google.maps`)
-# or by signing in (`jess_secrets.google.sign_ins`): never typed into another field
+# or by signing in (`jess_secrets.google.sign_ins`, `jess_secrets.mcp.sign_ins`): never typed into another field
 OWN_SETUP = frozenset({Kind.BUCKET_KEY, Kind.MAPS_KEY, Kind.OAUTH_CLIENT, Kind.OAUTH_TOKEN})
 
 
@@ -118,12 +119,10 @@ class Fields:
         return field.purpose, value
 
     def forget(self, connection: str) -> None:
-        """Close the fields open for a connection's app: the account was removed."""
+        """Close the fields open for a connection: it was removed."""
         with self._lock:
             self._open = {
-                key: field
-                for key, field in self._open.items()
-                if not isinstance(field.purpose, NewClient) or field.purpose.account.connection != connection
+                key: field for key, field in self._open.items() if _connection_of(field.purpose) != connection
             }
 
     def save(self, purpose: NewSecret | NewValue, value: str) -> UUID:
@@ -134,6 +133,12 @@ class Fields:
             )
         self.vault.replace(purpose.secret_id, value, user=purpose.user, expires_at=purpose.expires_at)
         return purpose.secret_id
+
+
+def _connection_of(purpose: Purpose) -> str | None:
+    if isinstance(purpose, NewSecret):
+        return purpose.details.connection
+    return purpose.account.connection if isinstance(purpose, NewClient | NewApp) else None
 
 
 def _text(content: bytes) -> str:
