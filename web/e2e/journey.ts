@@ -18,6 +18,7 @@ export const STEPS = [
   "windows",
   "brain-dump",
   "first-plan",
+  "routines",
   "trust",
   "backups",
   "feature:mail",

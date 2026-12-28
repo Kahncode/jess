@@ -1,18 +1,21 @@
 // Automations (features §9, jess-automations.js): everything Jess does by itself, in its groups, beside the one open.
-// On top, how many run, wait and failed, and Pause a space; while a space is paused, that, with Resume. On a phone the
+// On top, how many run, wait and failed, Add a ritual and Pause a space; while a space is paused, that, with Resume. On a phone the
 // open one replaces the list.
 
 import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
 import type { Formatter } from "@/lib/format";
+import { NewRitual } from "@/routes/rituals/adding";
+import { useRitualWrites } from "@/routes/rituals/writes";
 import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
 import { SpacePauseCard } from "./cards";
-import { type Automation, counts, idOf } from "./data";
+import { type Automation, counts, idOf, NEW_RITUAL } from "./data";
 import { AutomationList } from "./list";
 import { AutomationPane } from "./pane";
 import { useAutomations } from "./use-automations";
@@ -49,7 +52,15 @@ function PausedSpace({ space, writes }: { space: Space; writes: AutomationWrites
   );
 }
 
-function Top({ line, writes }: { line: string; writes: AutomationWrites }) {
+function Top({
+  line,
+  writes,
+  onAdd,
+}: {
+  line: string;
+  writes: AutomationWrites;
+  onAdd: () => void;
+}) {
   const [pausing, setPausing] = useState(false);
   return (
     <>
@@ -58,6 +69,9 @@ function Top({ line, writes }: { line: string; writes: AutomationWrites }) {
           <h1>Automations</h1>
           <p className="small muted">{line}</p>
         </div>
+        <Button action="add" onClick={onAdd}>
+          Add a ritual
+        </Button>
         <Button
           action="pause"
           aria-expanded={pausing}
@@ -82,11 +96,34 @@ function Top({ line, writes }: { line: string; writes: AutomationWrites }) {
   );
 }
 
+/** Adding a ritual, in the pane: once it is there it runs once, and opens. */
+function Adding({ writes }: { writes: AutomationWrites }) {
+  const navigate = useNavigate();
+  const rituals = useRitualWrites();
+  return (
+    <NewRitual
+      writes={rituals}
+      onAdded={(routine) => {
+        void navigate({
+          to: "/automations",
+          search: { open: `routine:${routine}` },
+          replace: true,
+          // All that was typed is saved
+          ignoreBlocker: true,
+        });
+        void writes.runNow(routine);
+      }}
+      onLeave={() => void navigate({ to: "/automations" })}
+    />
+  );
+}
+
 export function AutomationsScreen({ open }: { open?: string | undefined }) {
   const format = useFormat();
   const state = useAutomations(open);
   const writes = useAutomationWrites();
   const { data: spaces = [] } = useQuery(spacesQuery);
+  const navigate = useNavigate();
   const paused = spaces.filter((space) => space.paused);
   return (
     <div className="screen">
@@ -94,10 +131,14 @@ export function AutomationsScreen({ open }: { open?: string | undefined }) {
         {paused.length ? (
           paused.map((space) => <PausedSpace key={space.id} space={space} writes={writes} />)
         ) : (
-          <Top line={topLine(format, state.all)} writes={writes} />
+          <Top
+            line={topLine(format, state.all)}
+            writes={writes}
+            onAdd={() => void navigate({ to: "/automations", search: { open: NEW_RITUAL } })}
+          />
         )}
       </div>
-      <div className="panes" data-open={state.opened ? "entry" : "list"}>
+      <div className="panes" data-open={state.opened || state.adding ? "entry" : "list"}>
         <div className="pane-list">
           <AutomationList state={state} />
         </div>
@@ -112,6 +153,7 @@ export function AutomationsScreen({ open }: { open?: string | undefined }) {
             <Icon name="left" />
             Automations
           </button>
+          {state.adding && <Adding writes={writes} />}
           {state.pane && (
             <AutomationPane
               key={idOf(state.pane)}

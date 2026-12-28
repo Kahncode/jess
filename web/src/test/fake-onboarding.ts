@@ -30,6 +30,9 @@ export interface Jess {
   planned: boolean;
   runs: Schemas["PlanRunView"][];
   models: FakeModels;
+  /** The rituals this release has, and how each is seen in Automations. */
+  rituals: Schemas["RitualListed"][];
+  automations: Schemas["AutomationView"][];
   writes: [string, unknown][];
 }
 
@@ -181,6 +184,8 @@ export function fakeOnboarding(
     planned: false,
     runs: [],
     models: fakeModels(),
+    rituals: [],
+    automations: [],
     writes: [],
     ...held,
   };
@@ -214,6 +219,8 @@ export function fakeOnboarding(
     "GET /api/labels": () => Response.json(jess.labels),
     "GET /api/onboarding": () => Response.json(jess.progress),
     "GET /api/decisions": () => Response.json({ today: [], this_week: [], no_rush: [] }),
+    "GET /api/rituals": () => Response.json(jess.rituals),
+    "GET /api/automations": () => Response.json(jess.automations),
     ...writesOf(jess),
     ...kitAnswers(jess, (code) => jess.writes.push(["POST /api/recovery-kit/check", code])),
   });

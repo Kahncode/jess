@@ -1,11 +1,14 @@
 // One automation, open in the pane (jess-automations.js): its name, kind and space, its buttons by kind, what opens
-// under them, then what it does and its last runs beside its facts. The links of Uses to skills and scripts come with
+// under them, then what it does, what a ritual is made of and its last runs beside its facts. The links of Uses to skills and scripts come with
 // M12.
 
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 
 import { Button } from "@/components/button";
+import { isEmpty, isShipped, type Ritual, ritualsQuery } from "@/routes/rituals/data";
+import { RitualParts } from "@/routes/rituals/ritual";
+import { useRitualWrites } from "@/routes/rituals/writes";
 import { limitOn, limitsQuery } from "@/routes/costs/data";
 import { LimitField } from "@/routes/costs/limit-field";
 import { Said } from "@/routes/settings/parts";
@@ -13,7 +16,7 @@ import { useReconnect } from "@/routes/settings/use-reconnect";
 import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
 import { MoveCard, PauseCard } from "./cards";
-import { type Automation, KINDS } from "./data";
+import { type Automation, idOf, isRitual, KINDS } from "./data";
 import { SortedMail } from "./sorted-mail";
 import type { AutomationsState } from "./use-automations";
 import { runWhen, runWords, whatItDoes, whenWords } from "./words";
@@ -23,6 +26,8 @@ interface PaneProps {
   automation: Automation;
   state: AutomationsState;
   writes: AutomationWrites;
+  /** What it is made of, when it is a ritual. */
+  ritual?: Ritual | undefined;
 }
 
 function OpenTask({ automation }: { automation: Automation }) {
@@ -66,6 +71,23 @@ function ReconnectAccount({ account }: { account: NonNullable<Automation["accoun
       </Button>
       {said && <Said text={said} />}
     </>
+  );
+}
+
+/** A ritual you added can go again. Those Jess ships are paused, or have their parts turned off. */
+function DeleteRitual({ ritual, state, writes }: PaneProps) {
+  if (!ritual || isShipped(ritual)) return null;
+  return (
+    <Button
+      action="delete"
+      variant="delete"
+      onClick={() => {
+        void writes.removeRitual(ritual.id);
+        state.show(null);
+      }}
+    >
+      Delete
+    </Button>
   );
 }
 
@@ -118,7 +140,8 @@ function RoutineButtons({ automation, state, writes }: PaneProps) {
 }
 
 /** Its buttons, by kind and group, as the mockup shows them. */
-function Buttons({ automation, state, writes }: PaneProps) {
+function Buttons(props: PaneProps) {
+  const { automation, state, writes, ritual } = props;
   const { paused } = automation;
   if (automation.kind === "reminder")
     return (
@@ -137,22 +160,33 @@ function Buttons({ automation, state, writes }: PaneProps) {
     );
   if (paused?.by === "itself")
     return (
-      <Button action="run" variant="primary" onClick={() => void writes.resume(automation)}>
-        Resume
-      </Button>
+      <>
+        <Button action="run" variant="primary" onClick={() => void writes.resume(automation)}>
+          Resume
+        </Button>
+        <DeleteRitual {...props} />
+      </>
     );
   // Held by its space or its task: resumed there
   if (paused) return <OpenTask automation={automation} />;
   if (automation.group === "not_on_yet")
     return (
-      <Button
-        action="run"
-        variant="primary"
-        onClick={() => void writes.runNow(automation.routine ?? "")}
-      >
-        Try it now
-      </Button>
+      <>
+        {!(ritual && isEmpty(ritual)) && (
+          <Button
+            action="run"
+            variant="primary"
+            onClick={() => void writes.runNow(automation.routine ?? "")}
+          >
+            Try it now
+          </Button>
+        )}
+        <DeleteRitual {...props} />
+      </>
     );
+  // Nothing to run, skip or move while every part is off
+  if (ritual && isEmpty(ritual) && automation.group !== "running_now")
+    return <PauseButton state={state} />;
   // Stopped by its label, its task or its space
   if (automation.follow_id) return <OpenTask automation={automation} />;
   if (automation.kind === "routine")
@@ -197,10 +231,10 @@ function RoutineLimit({ routine, name }: { routine: string; name: string }) {
   );
 }
 
-function Facts({ automation }: { automation: Automation }) {
+function Facts({ automation, empty }: { automation: Automation; empty: boolean }) {
   const format = useFormat();
   const facts: [string, string][] = [
-    ["When", whenWords(format, automation)],
+    ["When", empty ? "Not while every part is off" : whenWords(format, automation)],
     ["Uses", "Built in"],
   ];
   // A reminder you set always comes; what the others may do alone is in Settings once that page exists
@@ -219,8 +253,11 @@ function Facts({ automation }: { automation: Automation }) {
   );
 }
 
-export function AutomationPane({ automation, state, writes }: PaneProps) {
+export function AutomationPane({ automation, state, writes }: Omit<PaneProps, "ritual">) {
   const format = useFormat();
+  const { data: rituals } = useQuery({ ...ritualsQuery, enabled: isRitual(automation) });
+  const ritual = rituals?.find(({ routine }) => routine === automation.routine);
+  const ritualWrites = useRitualWrites();
   const { data: spaces } = useQuery(spacesQuery);
   const space = automation.space_id
     ? spaces?.find((s) => s.id === automation.space_id)?.name
@@ -235,7 +272,7 @@ export function AutomationPane({ automation, state, writes }: PaneProps) {
         <p className="muted">{[KINDS[automation.kind].label, space].filter(Boolean).join(" · ")}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Buttons automation={automation} state={state} writes={writes} />
+        <Buttons automation={automation} state={state} writes={writes} ritual={ritual} />
       </div>
       {state.opening === "pausing" && (
         <PauseCard automation={automation} writes={writes} onClose={close} />
@@ -247,12 +284,21 @@ export function AutomationPane({ automation, state, writes }: PaneProps) {
         <div className="page">
           <p className="read">{whatItDoes(format, automation)}</p>
           {automation.routine === "mail.sort" && <SortedMail />}
+          {ritual && (
+            <RitualParts
+              ritual={ritual}
+              writes={ritualWrites}
+              onWriting={(on) => {
+                state.hold(on ? idOf(automation) : null);
+              }}
+            />
+          )}
           <section className="sec">
             <h2>What happened</h2>
             <Runs automation={automation} />
           </section>
         </div>
-        <Facts automation={automation} />
+        <Facts automation={automation} empty={ritual ? isEmpty(ritual) : false} />
       </div>
     </section>
   );

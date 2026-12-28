@@ -79,7 +79,7 @@ The navigation is built from `web/src/screens.ts`, so a screen is listed only on
 
 ## Adding a settings page
 
-A page is a `SettingsPage` (`web/src/shell/registry.ts`): its id (its address, `/settings/<id>`), its title, the line under it in the phone's list, and its component, which shows the page's content only: the frame gives the list, the title on a phone and Back. Add it to `SETTINGS_PAGES` in `web/src/screens.ts`, in the order of `setup-settings.js`. To ask before leaving a page with text not saved, use the router's `useBlocker`, as `AskBeforeLeaving` does in `web/src/routes/settings/how-you-write.tsx`. Settings joins Jess's menu with its first page. The pages are in `web/src/routes/settings/` (`pages.ts` lists them); a setting changes with `useChangeSettings()` (`data.ts`), which shows the change on the undo line and gives every screen the new settings at once.
+A page is a `SettingsPage` (`web/src/shell/registry.ts`): its id (its address, `/settings/<id>`), its title, the line under it in the phone's list, and its component, which shows the page's content only: the frame gives the list, the title on a phone and Back. Add it to `SETTINGS_PAGES` in `web/src/screens.ts`, in the order of `setup-settings.js`. To ask before leaving a page with text not saved, show `<AskBeforeLeaving unsaved={…} />` (`web/src/shell/ask-before-leaving.tsx`), which also asks before another `?open=` of the same screen; `<LeaveIt>` is the button that closes what is being written. Settings joins Jess's menu with its first page. The pages are in `web/src/routes/settings/` (`pages.ts` lists them); a setting changes with `useChangeSettings()` (`data.ts`), which shows the change on the undo line and gives every screen the new settings at once.
 
 ## Secrets
 
