@@ -8,12 +8,13 @@ Setting, changing and stopping how an item repeats (features §3, tech §3.2), e
 
 import uuid
 from datetime import date, datetime, time
+from itertools import islice
 from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import delete, func, insert, select, update
+from sqlalchemy import delete, func, insert, not_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.items.common import ItemClosedError, Status, get_item, quoted
@@ -28,16 +29,20 @@ from jess.commands.series.engine import (
     active_series,
     add_occurrence,
     home_zone,
+    open_after,
+    passed,
     top_up,
     zone_of,
 )
-from jess.commands.series.rules import Unit, after_done, check_rule
+from jess.commands.series.rules import Unit, after_done, check_rule, dates
 from jess.commands.series.views import Repeating, repeating
 from jess.commands.settings import TimeZone
 from jess.db.models import Item
 from jess.db.series_models import Occurrence, Series
 from jess.db.user import require_user
 
+# How many of its next dates a schedule says back before it is saved
+DATES_SAID = 2
 Rule = Annotated[str, AfterValidator(check_rule)]
 
 
@@ -129,6 +134,24 @@ async def _first_occurrences(session: AsyncSession, series: Series, now: datetim
         await add_occurrence(session, series, series.starts_on, await zone_of(session, series))
 
 
+async def dates_ahead(session: AsyncSession, item_id: UUID, repeat: OnSchedule) -> list[date]:
+    """The next dates the item would come on, said back before it is set to repeat so: none once the rule has ended."""
+    zone, now = await repeat.zone(session), clock.now()
+    gone: set[date] = set()
+    if (series := await active_series(session, item_id)) is not None:
+        # Kept when it is set again, so not created again: done or skipped early, or moved to before now
+        query = select(Occurrence.scheduled_on).where(
+            Occurrence.series_id == series.id,
+            not_(open_after(series.id, now)),
+            or_(Occurrence.status != OccurrenceStatus.OPEN, Occurrence.due_on != Occurrence.scheduled_on),
+        )
+        gone = set((await session.execute(query)).scalars())
+    coming = dates(repeat.rule, repeat.starts_on)
+    return list(
+        islice((day for day in coming if day not in gone and not passed(day, repeat.at, zone, now)), DATES_SAID)
+    )
+
+
 async def _repeatable(session: AsyncSession, item_id: UUID) -> Item:
     item = await get_item(session, item_id, lock=True)
     if item.status in {Status.DONE, Status.DROPPED}:
@@ -154,13 +177,7 @@ class SetRepeat(Command[Repeating]):
             summary = f"{quoted(item.title)} repeats"
         else:
             await session.execute(update(Series).where(Series.id == series.id).values(**columns))
-            await session.execute(
-                delete(Occurrence).where(
-                    Occurrence.series_id == series.id,
-                    Occurrence.status == OccurrenceStatus.OPEN,
-                    Occurrence.due_at > now,
-                )
-            )
+            await session.execute(delete(Occurrence).where(open_after(series.id, now)))
             summary = f"Changed how {quoted(item.title)} repeats"
         series = await active_series(session, item.id)
         assert series is not None  # noqa: S101 - written above

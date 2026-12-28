@@ -1965,6 +1965,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/{item_id}/repeat/dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Repeat Dates
+         * @description The next two dates the item would come on, on this schedule: fewer when it ends before. Nothing is written.
+         */
+        get: operations["read_repeat_dates_api_items__item_id__repeat_dates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items/{item_id}/set-aside": {
         parameters: {
             query?: never;
@@ -17746,6 +17766,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Written_Repeating_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_repeat_dates_api_items__item_id__repeat_dates_get: {
+        parameters: {
+            query: {
+                at?: string | null;
+                zone_mode?: components["schemas"]["ZoneMode"];
+                time_zone?: string | null;
+                kind?: "schedule";
+                rule: string;
+                starts_on: string;
+                if_missed?: components["schemas"]["IfMissed"];
+            };
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
                 };
             };
             /** @description No such item */
