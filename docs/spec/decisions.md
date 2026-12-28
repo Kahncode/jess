@@ -866,6 +866,13 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Later:* a cgroup for each run is the way to close it.
 *Became:* [tech §1.6].
 
+## Files of changes (28/12/26)
+
+**D186. PostgreSQL's file of changes is closed by each copy to the bucket, no longer every minute.** (28/12/26) An idle Jess made 1,440 files a day, each an upload kept for good. Now `jess` closes the file in use just before each copy, and Postgres does it by itself after 65 minutes at most. `backups`, a superuser, gives `jess` the right to, and to nothing else.
+*Accepted:* losing `db/` alone may lose about an hour, not a minute. The backups are on the same disk, so what loses one usually loses both, and that was an hour already. An idle Jess still makes one small file a copy.
+*Rejected:* keeping the minute and writing less: any committed write closes a file, one to an `UNLOGGED` table too (measured on Postgres 18), so every tick, heartbeat and poll would have to stop. Skipping a copy when only bookkeeping changed: a list of tables that don't count, and one wrong entry leaves changes out of the backups without a word.
+*Became:* [tech §2.8].
+
 ---
 
 ## Visual direction (06–13/12/26)

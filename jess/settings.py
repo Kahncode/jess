@@ -109,6 +109,12 @@ class WorkspacesSettings(Section):
     max_total_mb: int = Field(default=2048, ge=1)
 
 
+class ImportsSettings(Section):
+    # The folder of what you brought to be imported, until 30 days after your last answer (tech §4.8):
+    # `/srv/jess/imports` in the image. None: no folder, and Jess imports nothing
+    root: Path | None = None
+
+
 class BackupsSettings(Section):
     """The local backups' folders, in `backups/`, None as in development: Jess makes no backup; and the off-site copy (tech §2.8)."""
 
@@ -171,6 +177,7 @@ class JessSettings(Settings):
     captures: CapturesSettings = CapturesSettings()
     sources: SourcesSettings = SourcesSettings()
     workspaces: WorkspacesSettings = WorkspacesSettings()
+    imports: ImportsSettings = ImportsSettings()
     backups: BackupsSettings = BackupsSettings()
     secrets: SecretsSettings = SecretsSettings()
     brain: BrainSettings = BrainSettings()

@@ -5,6 +5,7 @@ import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from jess_backups.closing import let_jess_close
 from jess_backups.settings import BackupsSettings
 from shared.backups import KEPT, last_full_backup
 from shared.core.logging import get_logger
@@ -51,8 +52,14 @@ def _run(program: Path, *args: str) -> None:
 
 
 def run_nightly(settings: BackupsSettings) -> None:
-    """Back up every night, until stopped. A failure is logged and tried again: Jess says so when it lasts."""
+    """
+    Back up every night, until stopped, and first let Jess close PostgreSQL's file of changes.
+
+    A failure is logged and tried again: Jess says so when it lasts.
+    """
+    may_close = False
     while True:
+        may_close = may_close or let_jess_close()
         time.sleep(_look(settings))
 
 

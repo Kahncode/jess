@@ -31,3 +31,5 @@ sources:
 # The files of the tasks' runs
 workspaces:
   root: ".tmp/jess/workspaces"
+imports:
+  root: ".tmp/jess/imports"

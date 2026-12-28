@@ -65,3 +65,7 @@ sources:
 # The files of the tasks' runs (tech §1.7): no backup has them
 workspaces:
   root: "/srv/jess/workspaces"
+
+# What you brought to be imported, for a time and in no backup, mounted by deploy/compose.yaml (tech §4.8)
+imports:
+  root: "/srv/jess/imports"

@@ -21,7 +21,6 @@ from jess.commands.brain.known import Confidence, Fact
 from jess.commands.brain.loaded import Pages, pages_now
 from jess.commands.brain.read import PageName, named
 from jess.commands.costs.ledger import Purpose
-from jess.commands.keys import find_keys, without_keys
 from jess.commands.layer import CommandError
 from jess.commands.models.roles import Role
 from jess.commands.runs.leases import HeldRun, NewRun, RunKind, finish, hold, open_run
@@ -33,6 +32,7 @@ from jess.jobs import Work
 from jess.outside.gate import Gate
 from jess.outside.markers import cut
 from jess.outside.pages import tell_page
+from jess.parsing.keys import find_keys, without_keys
 from jess.settings import get_settings
 from jess.tools.loaded import Loaded, record_sources
 

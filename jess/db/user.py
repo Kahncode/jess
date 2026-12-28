@@ -84,6 +84,11 @@ BOOKKEEPING_TABLES = frozenset(
         "kept_files",
         "source_segments",
         "source_reviews",
+        # What was in a dump that is gone since (`jess.db.import_models`). Of a piece, only what was decided and what it
+        # became is recorded (migration 0091)
+        "imports",
+        "import_files",
+        "import_pieces",
         "cost_entries",
         "checked_texts",
         "mailboxes",

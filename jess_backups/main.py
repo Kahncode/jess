@@ -1,7 +1,8 @@
 """
 `python -m jess backups [run | now | install-wal-g]`: the commands of the `backups` container.
 
-- `run` (the default): the nightly full backup, and one at once when last night's is missing.
+- `run` (the default): the nightly full backup, and one at once when last night's is missing. First, Jess's right to
+  save the database's last changes before a copy.
 - `now`: one full backup now, such as before a change by hand. Exits 1 when it fails.
 - `install-wal-g`: the one-shot step before PostgreSQL starts: wal-g copied from the image to the volume PostgreSQL's
   container mounts, so its official image runs it as it is.
