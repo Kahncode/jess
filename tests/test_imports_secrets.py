@@ -19,7 +19,9 @@ pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="files are read 
 GITHUB = "ghp_" + "x7Kq" * 9
 PASSWORD = "corr3ct-horse"  # noqa: S105 - invented
 OPENROUTER = "sk-or-v1-" + "ab12" * 8
-SECRETS = (GITHUB, PASSWORD, OPENROUTER)
+# Of no known form, in a column that could be of ids
+NO_FORM = "9f8e7d6c5b4a39281706f5e4d3c2b1a0"
+SECRETS = (GITHUB, PASSWORD, OPENROUTER, NO_FORM)
 
 
 @pytest.fixture
@@ -42,6 +44,7 @@ async def test_a_key_in_a_dump_is_in_no_table_no_log_and_nothing_a_model_is_give
                     "notes.md": f"Deploy with {GITHUB}.\nThen rest.",
                     ".env": f"# The database\nDB_PASSWORD={PASSWORD}\nexport OPENROUTER='{OPENROUTER}'\n",
                     "accounts.csv": f"id,site,password\n1,bank.example,{PASSWORD}\n",
+                    "services.csv": f"service,key\nbank,{NO_FORM}\n",
                     "jobs.json": json.dumps({"jobs": [{"id": "a", "run": f"curl -H 'Bearer {OPENROUTER}'"}]}),
                     "config.yaml": f"url: postgres://jess:{PASSWORD}@db/jess\n",
                     "mail.eml": email,
@@ -77,6 +80,7 @@ async def test_a_key_in_a_dump_is_in_no_table_no_log_and_nothing_a_model_is_give
         (".env", None, "Password", "line 2"),
         (".env", None, "OpenRouter", "line 3"),
         ("accounts.csv", 1, "Password", "password"),
+        ("services.csv", 1, "Password", "key"),
         ("jobs.json", 1, "OpenRouter", "run"),
         ("config.yaml", None, "Password", "line 1"),
         ("mail.eml", None, "GitHub", "line 6"),

@@ -50,23 +50,44 @@ _RANDOM_BITS, _LONG, _FEWEST_DIGITS = 3.3, 32, 3
 
 # What a value is named by when it is a secret, right before its `:` or `=`: "DB_PASSWORD=…", "client_secret": "…"
 _NAMES_ONE = (
-    r"(?:pass(?:word|wd|phrase|code)|pwd|mot de passe|passwort|secret|token|credentials?"
-    r"|(?:api|access|private|secret|auth|encryption|signing)[ _-]?key)"
+    r"(?:pass(?:word|wd|phrase|code)s?|(?<!by)(?<!com)(?<!tres)(?<!sur)pass|pwd|mot de passe|passwort|secrets?|tokens?"
+    r"|credentials?|(?:api|access|private|secret|auth|encryption|signing)[ _-]?keys?)"
 )
+# A program that reads it from elsewhere, and nothing more: a second argument may be the secret itself
+_LOOKED_UP = (
+    r"(?:[a-z_]\w*\.)*(?:environ|getenv|env|config|settings|secrets|getpass|get_secret)(?:\.get)?"
+    r"""(?:\((?:"[a-z_][\w.-]*"|'[a-z_][\w.-]*')?\)|\[(?:"[a-z_][\w.-]*"|'[a-z_][\w.-]*')\])[ \t]*(?=[,;)\]}#\r\n]|\Z)"""
+)
+_AFTER_NAME = rf"""["']?[ \t]*(?>=>|:=|=|:)(?>[ \t]*)(?!{_LOOKED_UP})"""
 _NAMED = re.compile(
-    rf"""(?P<name>{_NAMES_ONE})["']?[ \t]*(?:=>|:=|=|:)[ \t]*"""
-    r"""(?:"(?P<double>(?:[^"\\\n]|\\.){4,})"|'(?P<single>(?:[^'\\\n]|\\.){4,})'|(?P<bare>[^\s"',;]{4,}))""",
+    rf"""(?P<name>{_NAMES_ONE}){_AFTER_NAME}"""
+    r"""(?:"(?P<double>(?:[^"\\\n]|\\.){4,})"(?=[\s,;:)\]}>&|"'`]|\Z)"""
+    r"""|'(?P<single>(?:[^'\\\n]|\\.){4,})'(?=[\s,;:)\]}>&|"'`]|\Z)"""
+    # What a program calls, with the rest of the line: the secret may be in it
+    r"""|(?P<call>[a-z_][\w.]*[(\[][^\n]{0,500})|(?P<bare>["'](?!["'])\S{4,}|[^\s"',;]\S{3,}))""",
     re.IGNORECASE,
 )
+# A line of settings, whose value is all that follows: "DB_PASSWORD=…", "export TOKEN=…", "# old_password = …"
+_SETTING = re.compile(
+    rf"""^[^=\n({{\[,;?&]*?(?P<name>{_NAMES_ONE})["']?[ \t]*(?::=|=(?![=>]))(?>[ \t]*)"""
+    rf"""(?!{_LOOKED_UP})(?P<value>\S[^\n]*)""",
+    re.IGNORECASE | re.MULTILINE,
+)
+_QUOTED = re.compile(r"""(["'])(?P<inside>(?:(?!\1)[^\\]|\\.)*)\1[ \t,;)\]}]*(?:(?:#|//)[^\n]*)?""")
 _IN_ADDRESS = re.compile(r"://[^\s/:@]{0,200}:(?P<value>[^\s/@]{1,500})@")
 _BEARER = re.compile(r"\b(?:Bearer|Basic)[ \t]+(?=[A-Za-z._~+/=-]*\d)(?P<value>[A-Za-z0-9._~+/=-]{16,})")
-_IS_SECRET_NAME = re.compile(rf"{_NAMES_ONE}\s*$", re.IGNORECASE)
+# "password (2)": the second column with that name
+_IS_SECRET_NAME = re.compile(rf"{_NAMES_ONE}[\s:*]*(?:\(\d+\)\s*)?$", re.IGNORECASE)
+# An id in some tools, a secret in others
+_MAY_BE_SECRET_NAME = re.compile(r"\s*keys?[\s:*]*(?:\(\d+\)\s*)?", re.IGNORECASE)
+# How many, as a model's: "max_tokens=4096"
+_COUNTED = re.compile(r"tokens[\s:*]*(?:\(\d+\)\s*)?$", re.IGNORECASE)
 # Where the secret is, or that there is none, rather than the secret itself
 _NO_VALUE = re.compile(
-    r"\$\{.*|\$\(.*|\$[A-Z_][A-Z0-9_]*|\{\{.*|<[^>]*>|%\w+%|\*+|\[[^\]]*\]|null|none|true|false|undefined",
+    r"\$\{[\w. ]*\}|\$?\{\{[\w. |-]*\}\}|\$\([^\n]*\)|\$[A-Z_][A-Z0-9_]*|<[^>]*>|%\w+%|\*+|\[[^\]]*\]"
+    r"|null|none|true|false|undefined",
     re.IGNORECASE,
 )
-_CODE = re.compile(r"[\w.]+[\[(].*")
 _WORDS_AFTER = re.compile(r"[,.]?[ \t]+\w")
 
 
@@ -122,9 +143,23 @@ def is_secret_name(name: str) -> bool:
     return _IS_SECRET_NAME.search(name) is not None
 
 
-def is_secret_value(value: str) -> bool:
-    """What a field with such a name holds, unless it only says where the secret is."""
-    return bool(value.strip()) and value != REMOVED and _NO_VALUE.fullmatch(value.strip()) is None
+def may_be_secret_name(name: str) -> bool:
+    """Of a field or a column, a bare "key": what it holds is a secret if it looks like one."""
+    return _MAY_BE_SECRET_NAME.fullmatch(name) is not None
+
+
+def is_secret_under(name: str, value: str) -> bool:
+    """Whether a value is a secret by the name of the field or the column that holds it."""
+    if may_be_secret_name(name):
+        return bool(looks_random(value))
+    return is_secret_name(name) and _is_secret_value(name, value)
+
+
+def _is_secret_value(name: str, value: str) -> bool:
+    """What is named so, unless it only says where the secret is, or how many there are."""
+    said = value.strip()
+    counted = said.isdecimal() and _COUNTED.search(name) is not None
+    return bool(said) and not counted and _NO_VALUE.fullmatch(said) is None
 
 
 def find_secrets(text: str) -> list[FoundKey]:
@@ -140,20 +175,34 @@ def find_secrets(text: str) -> list[FoundKey]:
 
 
 def _written_as_secrets(text: str) -> Iterator[FoundKey]:
+    for match in _SETTING.finditer(text):
+        value = match["value"].rstrip()
+        start = match.start("value")
+        if (quoted := _QUOTED.fullmatch(value)) is not None:
+            value, start = quoted["inside"], start + quoted.start("inside")
+        if _is_secret_value(match["name"], value.split(" #")[0].rstrip(" ,;")):
+            yield FoundKey(name=_said(match["name"]), start=start, end=start + len(value))
     for match in _NAMED.finditer(text):
-        group = match.lastgroup or "bare"
-        value = match.group(group)
-        if is_secret_value(value) and not (group == "bare" and _is_prose(text, value, match.end())):
-            name = " ".join(re.split(r"[ _-]+", match["name"])).capitalize()
-            yield FoundKey(name=name, start=match.start(group), end=match.end(group))
+        group = next(each for each in ("double", "single", "call", "bare") if match[each] is not None)
+        # What closes the words around it is not of it
+        whole = match[group].rstrip(" \t\r,;\"')") if group == "bare" else match[group].rstrip()
+        value = whole.rstrip(" \t\r,;\"')]}") if group == "bare" else whole
+        if all(_is_secret_value(match["name"], each) for each in (whole, value)) and not (
+            group == "bare" and _is_prose(text, match, value)
+        ):
+            start = match.start(group)
+            yield FoundKey(name=_said(match["name"]), start=start, end=start + len(value))
     for pattern in (_IN_ADDRESS, _BEARER):
         for match in pattern.finditer(text):
-            if is_secret_value(match["value"]):
+            if _is_secret_value("", match["value"]):
                 yield FoundKey(name="Password", start=match.start("value"), end=match.end("value"))
 
 
-def _is_prose(text: str, value: str, end: int) -> bool:
-    """`password: change it every month`, or a line of a program."""
-    return _CODE.fullmatch(value) is not None or (
-        value.isalpha() and value.islower() and _WORDS_AFTER.match(text, end) is not None
-    )
+def _said(name: str) -> str:
+    return " ".join(re.split(r"[ _-]+", name)).capitalize()
+
+
+def _is_prose(text: str, match: re.Match[str], value: str) -> bool:
+    """`password: change it every month`."""
+    after = match.start("bare") + len(value)
+    return value.isalpha() and value.islower() and _WORDS_AFTER.match(text, after) is not None

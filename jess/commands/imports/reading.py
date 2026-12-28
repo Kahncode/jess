@@ -15,11 +15,11 @@ from datetime import timedelta
 from pathlib import Path
 from uuid import UUID
 
-from sqlalchemy import insert, or_, select, text, update
+from sqlalchemy import insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.views import database_now
-from jess.commands.imports.comparing import NewPiece, compare
+from jess.commands.imports.comparing import NewPiece, compare, one_at_a_time
 from jess.commands.imports.content import is_csv
 from jess.commands.imports.folder import Dump, Dumps
 from jess.commands.imports.views import MISSING, SAY_MISSING, ImportState
@@ -183,9 +183,7 @@ async def _write(held: _Lease, pieces: list[NewPiece]) -> None:
     async with held.work.transaction() as session:
         await held.hold(session)
         source = (await session.execute(select(ImportRow.source).where(ImportRow.id == held.import_id))).scalar_one()
-        # Two dumps of one source are compared one after the other
-        lock = {"lock": f"import:{await require_user(session)}:{source.casefold()}"}
-        await session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:lock, 0))"), lock)
+        await one_at_a_time(session, source)
         shared = {"user_id": await require_user(session), "import_id": held.import_id}
         rows = [shared | each for each in await compare(session, source, pieces)]
         if rows:

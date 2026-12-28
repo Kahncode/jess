@@ -126,6 +126,31 @@ async def test_a_piece_refused_stays_so_until_it_changes(desk: Importing) -> Non
     assert (await desk.get(third))["undecided"] == 1
 
 
+async def test_an_answer_about_an_earlier_dump_holds_for_those_read_since(desk: Importing) -> None:
+    first = await desk.pieces(await desk.add({"a.md": b"A boat", "b.md": b"A plane", "c.md": b"A car"}))
+    second = await desk.add({"a.md": b"A boat", "b.md": b"A plane, red", "c.md": b"A car"})
+    async with desk.desk.desk.database.transaction(user_id=desk.desk.desk.user) as session:
+        plane = await example_item(session, "Buy a plane")
+    became = Became(kind="item", id=plane.id)
+    await decide(
+        desk,
+        Decided(piece_id=first["a.md"]["id"], decision=Decision.REFUSED),
+        Decided(piece_id=first["b.md"]["id"], decision=Decision.KEPT, became=became),
+        Decided(piece_id=first["c.md"]["id"], decision=Decision.KEPT),
+    )
+    # Another answer to the same thing takes the place of the one that was carried over
+    await decide(desk, Decided(piece_id=first["c.md"]["id"], decision=Decision.REFUSED))
+    third = await desk.pieces(await desk.add({"a.md": b"A boat", "b.md": b"A plane, red", "c.md": b"A car"}))
+    assert {at: (each["compared"], each["decision"]) for at, each in third.items()} == {
+        "a.md": ("refused", "refused"),
+        # It changed since, so it is asked about, but what it became is known
+        "b.md": ("same", None),
+        "c.md": ("refused", "refused"),
+    }
+    assert third["b.md"]["became"]["ref"] == str(plane.id)
+    assert (await desk.get(second))["undecided"] == 1
+
+
 async def test_a_changed_piece_says_whether_what_it_became_changed_in_jess(desk: Importing) -> None:
     pieces = await desk.pieces(await desk.add({"a.md": b"Buy a boat", "b.md": b"Buy a plane"}))
     async with desk.desk.desk.database.transaction(user_id=desk.desk.desk.user) as session:

@@ -12,12 +12,13 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from jess.commands.imports.views import Comparison, Decision
 from jess.db.import_models import ImportPiece, ImportRow
+from jess.db.user import require_user
 from jess.parsing.model import Thing
 
 type _Table = tuple[str, str | None]
@@ -43,6 +44,14 @@ class Earlier:
     external_id: str | None
     sha256: str
     decided: dict[str, Any]
+
+
+async def one_at_a_time(session: AsyncSession, *sources: str) -> None:
+    """Until the transaction ends: a dump is compared, or an answer given, one after the other for a source."""
+    user_id = await require_user(session)
+    for source in sorted({each.casefold() for each in sources}):
+        lock = {"lock": f"import:{user_id}:{source}"}
+        await session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:lock, 0))"), lock)
 
 
 async def compare(session: AsyncSession, source: str, pieces: Sequence[NewPiece]) -> list[dict[str, Any]]:

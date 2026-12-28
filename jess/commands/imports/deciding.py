@@ -5,15 +5,20 @@ from typing import Annotated, Self
 from uuid import UUID
 
 from pydantic import BaseModel, Field
-from sqlalchemy import insert, select, update
+from sqlalchemy import insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from jess.commands.decisions.views import database_now
+from jess.commands.imports.comparing import one_at_a_time
 from jess.commands.imports.versions import KINDS, versions_now
 from jess.commands.imports.views import Comparison, Decision, ImportState, PieceNotFoundError
 from jess.commands.layer import Command, CommandError, Done
 from jess.db.import_models import ImportPiece, ImportRow
 from jess.db.user import require_user
+
+# The columns it is written in
+type _Answer = dict[str, object]
 
 
 class Became(BaseModel):
@@ -69,6 +74,9 @@ class DecidePieces(Command[None]):
 async def decide(session: AsyncSession, decided: list[Decided]) -> None:
     """In the change set of the command that calls it: with what it made of the pieces, undone together."""
     ids = [each.piece_id for each in decided]
+    sources = select(ImportRow.source).join(ImportPiece, ImportPiece.import_id == ImportRow.id)
+    # Before the rows: a dump being read holds it as it refers to them
+    await one_at_a_time(session, *(await session.execute(sources.where(ImportPiece.id.in_(ids)).distinct())).scalars())
     query = select(ImportPiece.id).where(ImportPiece.id.in_(ids), ImportPiece.left_out.is_(False))
     if set((await session.execute(query.with_for_update())).scalars()) != set(ids):
         raise PieceNotFoundError
@@ -77,11 +85,45 @@ async def decide(session: AsyncSession, decided: list[Decided]) -> None:
     if any(kind not in KINDS for kind, _ in became):
         raise BecameNothingError
     versions = await versions_now(session, became)
+    answers: dict[UUID, _Answer] = {}
     for each in decided:
-        values: dict[str, object] = {"decision": each.decision, "decided_at": now}
+        values: _Answer = {"decision": each.decision, "decided_at": now}
         if each.became is not None:
             kind, ref = each.became.kind, str(each.became.id)
             if (version := versions.get((kind, ref))) is None:
                 raise BecameNothingError
             values |= {"became_kind": kind, "became_ref": ref, "became_version": version}
-        await session.execute(update(ImportPiece).where(ImportPiece.id == each.piece_id).values(**values))
+        answers[each.piece_id] = values
+    for piece_id, values in (await _in_later_dumps(session, answers) | answers).items():
+        await session.execute(update(ImportPiece).where(ImportPiece.id == piece_id).values(**values))
+
+
+async def _in_later_dumps(session: AsyncSession, answers: dict[UUID, _Answer]) -> dict[UUID, _Answer]:
+    """
+    The same things in the dumps read since, which the next one is compared with.
+
+    An answer goes on while the content is the same, and what it became always, until one has an answer of its own.
+    """
+    found: dict[UUID, _Answer] = {}
+    earlier, later = aliased(ImportPiece), ImportPiece
+    # One that was only carried over from the earlier one isn't its own
+    is_open = or_(later.decided_at.is_(None), later.decided_at == earlier.decided_at)
+    became_open = or_(later.became_ref.is_(None), later.became_ref == earlier.became_ref)
+    query = select(later.id, earlier.id, later.sha256 == earlier.sha256, is_open, became_open).join(
+        earlier, later.earlier_id == earlier.id
+    )
+    going = answers
+    while going:
+        rows = (await session.execute(query.where(earlier.id.in_(going)))).all()
+        next_ones: dict[UUID, _Answer] = {}
+        for later_id, earlier_id, same, answer_open, thing_open in rows:
+            carried = {
+                name: value
+                for name, value in going[earlier_id].items()
+                if (thing_open if name.startswith("became") else same and answer_open)
+            }
+            if carried and later_id not in answers:
+                next_ones[later_id] = carried
+        found |= next_ones
+        going = next_ones
+    return found

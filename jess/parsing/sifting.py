@@ -7,7 +7,6 @@ hashes included, is of its text once the secrets are out: they never leave this 
 
 import csv
 import hashlib
-import io
 import json
 import re
 from collections.abc import Callable, Iterator
@@ -16,8 +15,16 @@ from typing import Any
 
 from jess.parsing import kinds, mail
 from jess.parsing.budget import within
-from jess.parsing.keys import REMOVED, find_secrets, is_secret_name, is_secret_value, without_keys
-from jess.parsing.model import Asked, Limits, ParseError, Problem, Secret, Sifted, Thing, WantedRow
+from jess.parsing.keys import (
+    REMOVED,
+    find_secrets,
+    is_secret_name,
+    is_secret_under,
+    may_be_secret_name,
+    without_keys,
+)
+from jess.parsing.model import Asked, Limits, ParseError, Part, Problem, Secret, Sifted, Thing, WantedRow
+from jess.parsing.tables import csv_lines, csv_without_columns, lines_without_columns
 
 # Bytes that say how long what follows is, each way
 LENGTH = 8
@@ -25,6 +32,9 @@ LENGTH = 8
 _MOST_ROWS = 50_000
 _LONGEST_ID = 200
 _ID_NAMES = ("id", "_id", "uuid", "guid", "uid", "key", "identifier", "external_id")
+# The only ids a column "key" is trusted to hold, "HOME-12": it may as well hold secrets
+_KEY_OF_AN_ISSUE = re.compile(r"[A-Z][A-Z0-9_]{0,20}-\d{1,9}")
+_A_SHEET = re.compile(r"(?:^|, )Sheet ")
 # What a file of settings has beside its secrets: the names of what was taken out
 _NAME_ALONE = re.compile(r"(?:export )?[\"']?[\w.-]+(?: [\w.-]+)*[\"']?\s*[:=][\s\"',;]*")
 _COMMENT = ("#", "//", ";")
@@ -50,19 +60,22 @@ def sift(content: bytes, asked: Asked, limits: Limits) -> Sifted:
     media_type, tables, rest = _tables(decoded, is_csv=asked.is_csv)
     if asked.wanted is not None:
         return Sifted(media_type=media_type, readable=True, text=_row_text(tables, asked.wanted))
-    if tables:
+    if tables or rest is not None:
         rest_text = None if rest is None else _json(rest.value, indent=1)
         if asked.text:
             return Sifted(media_type=media_type, readable=True, text=rest_text or "")
         things = [thing for table in tables for thing in _rows(table)]
         if rest is not None and rest_text is not None:
-            things.append(Thing(sha256=_hash(rest_text), secrets=rest.secrets))
+            things.append(Thing(sha256=_hash(rest_text), secrets=rest.secrets, only_secrets=_only_secrets(rest)))
         return Sifted(media_type=media_type, readable=True, things=things)
+    # A table too long to go through its rows
+    decoded, columns = csv_without_columns(decoded) if asked.is_csv else (decoded, [])
     found = find_secrets(decoded)
     clean = without_keys(decoded, found)
     if asked.text:
         return Sifted(media_type=media_type, readable=True, text=clean)
     secrets = [Secret(name=key.name, place=place) for key, place in zip(found, _lines(decoded, found), strict=True)]
+    secrets += [Secret(name="Password", place=_label(each)) for each in columns]
     thing = Thing(sha256=_hash(clean), secrets=secrets, only_secrets=bool(found) and _is_only_secrets(clean))
     return Sifted(media_type=media_type, readable=True, things=[thing])
 
@@ -86,18 +99,26 @@ def _document(content: bytes, limits: Limits, *, text: bool) -> Sifted:
     secrets: list[Secret] = []
     said: list[str] = []
     for part in parsed.parts if parsed is not None else []:
-        found = find_secrets(part.text)
-        lines = _lines(part.text, found)
+        clean, columns = _without_columns(part)
+        secrets += [Secret(name="Password", place=within(_label(part.label), _label(each))) for each in columns]
+        found = find_secrets(clean)
+        lines = _lines(clean, found)
         secrets += [
             Secret(name=key.name, place=within(_label(part.label), place))
             for key, place in zip(found, lines, strict=True)
         ]
-        said.append("\n".join(each for each in (_label(part.label), without_keys(part.text, found)) if each))
+        said.append("\n".join(each for each in (_label(part.label), without_keys(clean, found)) if each))
     media_type = parsed.media_type if parsed is not None else kinds.UNKNOWN
     if text:
         return Sifted(media_type=media_type, readable=readable, text="\n\n".join(said) if readable else None)
     thing = Thing(sha256=hashlib.sha256(content).hexdigest(), secrets=secrets)
     return Sifted(media_type=media_type, readable=readable, things=[thing])
+
+
+def _without_columns(part: Part) -> tuple[str, list[str]]:
+    if part.label.casefold().endswith((".csv", ".tsv")):
+        return csv_without_columns(part.text)
+    return lines_without_columns(part.text, is_sheet=_A_SHEET.search(part.label) is not None)
 
 
 def _tables(text: str, *, is_csv: bool) -> tuple[str, list[_Table], _Cleaned | None]:
@@ -108,20 +129,21 @@ def _tables(text: str, *, is_csv: bool) -> tuple[str, list[_Table], _Cleaned | N
         except ValueError, RecursionError:
             return _json_lines(text)
         tables, rest = _of_json(value)
-        cleaned = None if rest is None else _cleaned(rest)
-        return "application/json", tables, cleaned
+        return "application/json", tables, None if rest is None else _cleaned(rest)
     if is_csv and (table := _of_csv(text)) is not None:
         return "text/csv", [table], None
     return "text/plain", [], None
 
 
-def _json_lines(text: str) -> tuple[str, list[_Table], None]:
+def _json_lines(text: str) -> tuple[str, list[_Table], _Cleaned | None]:
     """One object on each line."""
     try:
         rows = [json.loads(line) for line in text.splitlines() if line.strip()]
     except ValueError, RecursionError:
         return "text/plain", [], None
-    return "application/json", [_Table("", rows)] if _are_rows(rows) else [], None
+    return (
+        ("application/json", [_Table("", rows)], None) if _are_rows(rows) else ("application/json", [], _cleaned(rows))
+    )
 
 
 def _are_rows(value: Any) -> bool:  # noqa: ANN401 - of any JSON
@@ -129,6 +151,7 @@ def _are_rows(value: Any) -> bool:  # noqa: ANN401 - of any JSON
 
 
 def _of_json(value: Any) -> tuple[list[_Table], Any]:  # noqa: ANN401 - any JSON
+    """Its tables, and the rest: all of it when it has none."""
     if _are_rows(value):
         return [_Table("", value)], None
     if isinstance(value, dict):
@@ -136,15 +159,12 @@ def _of_json(value: Any) -> tuple[list[_Table], Any]:  # noqa: ANN401 - any JSON
         names = {table.name for table in tables}
         if tables:
             return tables, {name: each for name, each in value.items() if name not in names} or None
-    return [], None
+    return [], value
 
 
 def _of_csv(text: str) -> _Table | None:
-    first = text.lstrip().split("\n", 1)[0]
-    delimiter = max(",;\t|", key=first.count)
-    csv.field_size_limit(len(text) + 1)
     try:
-        lines = [row for row in csv.reader(io.StringIO(text), delimiter=delimiter) if any(row)]
+        lines = [row for row in csv_lines(text)[1] if any(row)]
     except csv.Error:
         return None
     if not 1 < len(lines) <= _MOST_ROWS + 1:
@@ -165,15 +185,18 @@ def _rows(table: _Table) -> Iterator[Thing]:
     ids = _ids([each.value for each in cleaned])
     name = _name(table.name) or None
     for number, (each, found_id) in enumerate(zip(cleaned, ids, strict=True), start=1):
-        left = [value for value in _values(each.value) if value.replace(REMOVED, "").strip()]
         yield Thing(
             table=name,
             row=number,
             external_id=found_id,
             sha256=_hash(_json(each.value)),
             secrets=each.secrets,
-            only_secrets=bool(each.secrets) and not left,
+            only_secrets=_only_secrets(each),
         )
+
+
+def _only_secrets(cleaned: _Cleaned) -> bool:
+    return bool(cleaned.secrets) and not any(each.replace(REMOVED, "").strip() for each in _values(cleaned.value))
 
 
 def _row_text(tables: list[_Table], wanted: WantedRow) -> str:
@@ -189,6 +212,8 @@ def _ids(rows: list[dict[str, Any]]) -> list[str] | list[None]:
     for name in _ID_NAMES:
         values = [row.get(names[name]) for row in rows] if name in names else []
         said = [str(each).strip() for each in values if isinstance(each, str | int) and not isinstance(each, bool)]
+        if name == "key" and not all(_KEY_OF_AN_ISSUE.fullmatch(each) for each in said):
+            continue
         if len(said) == len(rows) == len(set(said)) and all(0 < len(each) <= _LONGEST_ID for each in said):
             return said
     return [None] * len(rows)
@@ -197,29 +222,36 @@ def _ids(rows: list[dict[str, Any]]) -> list[str] | list[None]:
 def _cleaned(value: Any) -> _Cleaned:  # noqa: ANN401 - any JSON
     """What it holds without its secrets: by what they look like, and by the name of what holds them."""
     done = _Cleaned(None)
-    done.value = _without(value, "", done.secrets.append, secret=False)
+    done.value = _without(value, "", done.secrets.append, under="")
     return done
 
 
-def _without(value: Any, place: str, tell: Callable[[Secret], None], *, secret: bool) -> Any:  # noqa: ANN401 - any JSON
+def _without(value: Any, place: str, tell: Callable[[Secret], None], *, under: str) -> Any:  # noqa: ANN401 - any JSON
+    """`under`: the name that makes a secret of it, of what holds it."""
     if isinstance(value, dict):
         return {
-            _name(name): _without(each, within(place, _name(name)), tell, secret=secret or is_secret_name(name))
+            _name(name): _without(each, within(place, _name(name)), tell, under=_secret_name(name, under))
             for name, each in value.items()
         }
     if isinstance(value, list):
-        return [_without(each, place, tell, secret=secret) for each in value]
-    if isinstance(value, int) and not isinstance(value, bool) and secret:
-        value = str(value)
-    if not isinstance(value, str):
+        return [_without(each, place, tell, under=under) for each in value]
+    if isinstance(value, bool) or not isinstance(value, str | int):
         return value
-    if secret and is_secret_value(value):
+    if is_secret_under(under, str(value)):
         tell(Secret(name="Password", place=_label(place)))
         return REMOVED
+    if isinstance(value, int):
+        return value
     found = find_secrets(value)
     for key in found:
         tell(Secret(name=key.name, place=_label(place)))
     return without_keys(value, found).replace("\0", "")
+
+
+def _secret_name(name: str, under: str) -> str:
+    if is_secret_name(name):
+        return name
+    return under or (name if may_be_secret_name(name) else "")
 
 
 def _values(value: Any) -> Iterator[str]:  # noqa: ANN401 - any JSON
