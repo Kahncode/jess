@@ -3,7 +3,7 @@
   const { say, choice } = window.J_SETUP;
   const dump = {
     html: say("Tell me what's on your mind", 'Anything, in any order. I sort it and show you what I understood.')
-      + `<div class="card"><div class="row" style="gap:16px;flex-wrap:nowrap"><button class="btn j-mic" aria-label="Record">${icon('mic')}</button><span>Tap, and talk for as long as you like${J.note('Or type below, one thing after another')}</span></div><textarea class="j-area" aria-label="Type it" placeholder="Book the train, call the bank, something about the boiler"></textarea></div>`,
+      + `<div class="card"><div class="row" style="gap:16px;flex-wrap:nowrap"><button class="btn j-mic" aria-label="Record">${icon('mic')}</button><span>Tap, and talk for as long as you like${J.note('Or type below, one thing after another')}</span></div><textarea class="j-area" aria-label="Type it" placeholder="Book the train, call the bank, something about the boiler"></textarea></div><div class="card"><div class="row"><span class="grow">You have it somewhere else already?${J.note('Another assistant, a task app, a folder of notes. You go on here, and it comes to your Inbox in parts')}</span><button class="btn" data-go="chats:Bringing things over">${icon('file')}Bring it over</button></div></div>`,
     go: 'Sort it', to: 'What I understood',
   };
   /* Sorting needs a model: set up, it comes back here */

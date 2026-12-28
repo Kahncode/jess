@@ -15,6 +15,7 @@
   ];
   LIST.push({ state: 'Voice interview', title: 'How you write', word: 'Needs an answer', gist: 'Which of these would you send?', dot: 'soon', right: '09:05' });
   LIST.push({ state: 'Make this a script?', title: 'Invoices', word: 'Needs an answer', gist: 'Make this a script?', dot: 'soon', right: '08:58' });
+  LIST.push({ state: 'Bringing things over', title: 'Things from my old assistant', word: 'Working', gist: '3 parts wait in your Inbox', dot: 'active', right: '08:40' });
   const OLDER = [['What did the banker say about rates?', '3.1% for ten years', 'Mon 14/12'], ['Ideas for the workshop', 'Three openings, one kept', 'Fri 11/12']];
   const table = (heads, rows) => `<table><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td class="num">${c}</td>`).join('')}</tr>`).join('')}</table>`;
   const task = (name, rows) => `<section class="d-sec" data-from="setup"><div class="d-head"><h3>Task</h3><a class="d-link small" href="#item">Open it</a></div><p>${name}</p>${facts(rows)}</section>`;
@@ -45,6 +46,11 @@
     'Make this a script?': { makes: 'About',
       html: me('Rename the invoices in my downloads by date and client, like last month.') + says(`<p>Done, 9 files.</p>${work('read 9 invoices<br>renamed 9 files<br>21 seconds · $0.04')}`) + question({ q: 'Make this a script?', why: 'You asked for the same on 16/11. Then I do it the same way each time, and it costs nothing.', options: ['Yes', 'Not this one'], by: 'You can go on without answering.' }),
       panel: task('Sort the invoices', [['Space', 'Work'], ['When', 'Done today 08:57']]) },
+    'Bringing things over': { makes: 'The parts',
+      html: me('I want to bring over everything from my old assistant.') + says('<p>Paste this there. It makes one file with everything it has. Then add the file here.</p>') + `<div class="command-box"><pre class="command wrap">Export everything you have for me into one zip: tasks, notes, memory, rules, scheduled jobs, scripts and skills. Leave out passwords and keys. Add a README that says what each folder is.</pre><button class="copy" aria-label="Copy" title="Copy">${icon('copy')}</button></div>`
+        + me(`<span class="row">${icon('file')}assistant-export.zip</span>`) + says(`<p>460 files. I see tasks, a folder of notes, 26 jobs and about 80 skills. I make it 12 parts, for about $3.</p><p>I left out 2 things that look like keys. You can save them again when something needs them.</p><p>Each part waits in your Inbox when it is ready, 3 at a time. Tasks come first.</p>${work('listed 460 files<br>read the README and 31 samples<br>2 minutes · $0.08')}`)
+        + question({ q: 'Is there anything I should leave alone?', why: '14 skills are about a job search, last used in October.', options: [['Leave the job search out', 'Suggested'], 'Bring everything'], by: 'Or just type what to leave out.' }),
+      panel: `<section class="d-sec" data-from="setup"><h3>12 parts</h3><div class="d-list">${[['Tasks', 'Waiting for you', 'soon'], ['How to work with you', 'Waiting for you', 'soon'], ['Projects and people', 'Waiting for you', 'soon'], ['Daily notes', 'Next', ''], ['Weekly review', 'Later', ''], ['Price watch', 'Later', '']].map(([name, state, dot]) => `<div class="d-row d-plain"><span>${name}</span><span class="row small"><span class="dot ${dot}"></span>${state}</span></div>`).join('')}</div><button class="d-link small" style="justify-self:start">Show the 6 others</button></section><div class="row"><button class="btn" data-go="inbox:Tasks you bring over">Open the first</button><button class="btn">${icon('pause')}Pause</button></div><p class="small muted" data-from="fixed">I delete the file 30 days after your last answer. <button class="d-link">Delete it now</button></p>` },
     Stopped: { makes: 'About',
       html: me('Ask the ski hotel if we can check in at noon.') + says(`<p>I wrote a short email and asked for your yes.</p><p class="row small muted">${icon('close')}You said no to sending it, 09:48</p><p>Stopped because you declined the email. The draft is saved. I won't ask again unless you bring it up.</p>`),
       panel: quote('Draft to the ski hotel, not sent', 'Hello, could we check in at noon on 03/02? Our train arrives early.') + task('Arrive early at the hotel', [['Project', 'Ski week'], ['When', 'Not planned yet']]) },
@@ -80,7 +86,7 @@
   screen({
     id: 'chats', group: 'Every day', name: 'Chats', tab: null, desktop, phone: phoneView,
     note: 'The conversation in the middle, what it is making on the right. What comes out lives in its task, so a chat can be closed and forgotten.',
-    states: ['Approval', 'Question', 'Replying', 'Over the cap', 'Key caught', 'Working', 'Reported back', 'Stopped', 'Voice interview', 'Make this a script?', 'List'],
+    states: ['Approval', 'Question', 'Replying', 'Over the cap', 'Key caught', 'Working', 'Reported back', 'Stopped', 'Voice interview', 'Make this a script?', 'Bringing things over', 'List'],
     ready(root, state) {
       count(root, DAILY.INBOX.ITEMS.length);
       if (state === 'Over the cap') root.querySelectorAll('.d-spend').forEach(m => { m.classList.add('over'); m.querySelector('span').textContent = '$20.40 / $20'; m.querySelector('i').style.width = '100%'; });
