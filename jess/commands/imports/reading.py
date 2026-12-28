@@ -20,7 +20,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.views import database_now
 from jess.commands.imports.comparing import NewPiece, compare, one_at_a_time
-from jess.commands.imports.content import is_csv
 from jess.commands.imports.folder import Dump, Dumps
 from jess.commands.imports.views import MISSING, SAY_MISSING, ImportState
 from jess.db.import_models import ImportFile, ImportPiece, ImportRow
@@ -28,8 +27,8 @@ from jess.db.user import require_user
 from jess.jobs import Work, defer, long_job
 from jess.jobs.repeated import forget_ended, queued_values
 from jess.parsing.archives import Sifting, Unpacked, Unpacking
-from jess.parsing.keys import find_secrets, without_keys
 from jess.parsing.model import Asked, ParseError, Problem, Sifted, Thing
+from jess.parsing.secrets_in_text import clean_path
 from shared.core.logging import get_logger
 
 LEASE = timedelta(minutes=10)
@@ -154,7 +153,7 @@ async def _sift(dump: Dump, files: list[Unpacked], held: _Lease) -> list[NewPiec
             await held.beat()
             path = dump.file(each.number)
             try:
-                sifted = await sifting.ask(path, Asked(is_csv=is_csv(each.path)))
+                sifted = await sifting.ask(path, Asked(is_csv=_is_csv(each.path)))
             except ParseError as error:
                 if error.code == Problem.CANT_CONFINE:
                     raise
@@ -168,10 +167,13 @@ async def _sift(dump: Dump, files: list[Unpacked], held: _Lease) -> list[NewPiec
     return pieces
 
 
+def _is_csv(path: str) -> bool:
+    return path.casefold().endswith((".csv", ".tsv"))
+
+
 def _where(path: str) -> str:
     """As it is stored: someone may have a key in a name, or what no name should have."""
-    clean = without_keys(path, find_secrets(path))
-    return "".join(each if each.isprintable() else "�" for each in clean)[:_LONGEST_PATH]
+    return "".join(each if each.isprintable() else "�" for each in clean_path(path))[:_LONGEST_PATH]
 
 
 def _digest(path: Path) -> str:

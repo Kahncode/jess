@@ -21,8 +21,8 @@ from jess.db.chat_models import Chat
 from jess.db.database import in_thread_to_its_end
 from jess.db.import_models import ImportFile, ImportRow
 from jess.db.user import require_user
-from jess.parsing.keys import find_secrets, without_keys
 from jess.parsing.model import ParseError
+from jess.parsing.secrets_in_text import clean_name, clean_path
 from jess.parsing.unpacking import DumpLimits, safe_path
 
 _LIMITS = DumpLimits()
@@ -37,11 +37,7 @@ def _path_of(name: str) -> str:
     if not path:
         msg = "A file needs a name"
         raise ValueError(msg)
-    return _clean(path)
-
-
-def _clean(text: str) -> str:
-    return without_keys(text, find_secrets(text))
+    return clean_path(path)
 
 
 class NewDumpFile(BaseModel):
@@ -53,7 +49,7 @@ class NewImport(BaseModel):
     chat_id: UUID
     # Where it comes from, as you call it: "Notion". The next dump you name so is compared with this one
     source: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200), AfterValidator(_clean)
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200), AfterValidator(clean_name)
     ]
     files: Annotated[list[NewDumpFile], Field(min_length=1, max_length=_LIMITS.files)]
 

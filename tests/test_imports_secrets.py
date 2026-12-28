@@ -99,3 +99,20 @@ async def test_a_key_in_a_dump_is_in_no_table_no_log_and_nothing_a_model_is_give
     said = json.dumps([texts, places, pieces, await desk.get(import_id)])
     for secret in SECRETS:
         assert all(secret not in each for each in (*rows, out, errors, caplog.text, said))
+
+
+async def test_a_table_named_after_its_passwords_is_read_again_as_a_table(desk: Importing) -> None:
+    table = f"id,site,password\n1,bank.example,{PASSWORD}\n"
+    long = table + "".join(f"{n},shop.example,{PASSWORD}\n" for n in range(2, 50_003))
+    # One file alone, whose name is stored before it is read, and one in an archive
+    files = {"Passwords 2026.csv": table.encode(), "dump.zip": zipped({"Passwords 2025.csv": long})}
+    import_id = await desk.add(files)
+    pieces = await desk.pieces(import_id)
+    assert set(pieces) == {"Passwords 2026.csv:1", "Passwords 2025.csv"}
+    row, whole = [
+        (await desk.get(import_id, f"/pieces/{pieces[at]['id']}"))["text"]
+        for at in ("Passwords 2026.csv:1", "Passwords 2025.csv")
+    ]
+    assert json.loads(row) == {"id": "1", "site": "bank.example", "password": "[key removed]"}
+    assert "50002,shop.example,[key removed]" in whole
+    assert PASSWORD not in whole

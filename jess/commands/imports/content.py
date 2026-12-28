@@ -14,6 +14,7 @@ from jess.commands.layer import CommandError
 from jess.db.import_models import ImportPiece
 from jess.parsing.archives import Sifting
 from jess.parsing.model import Asked, ParseError, WantedRow
+from jess.parsing.sifting import CSV
 
 
 class PieceContent(BaseModel):
@@ -53,7 +54,7 @@ async def read_piece(session: AsyncSession, import_id: UUID, piece_id: UUID) -> 
     wanted = None if piece.row_number is None else WantedRow(table=piece.table_name, row=piece.row_number)
     try:
         async with Sifting() as sifting:
-            sifted = await sifting.ask(path, Asked(is_csv=is_csv(piece.path), text=True, wanted=wanted))
+            sifted = await sifting.ask(path, Asked(is_csv=piece.media_type == CSV, text=True, wanted=wanted))
     except ParseError as error:
         raise UnreadablePieceError(str(error)) from None
     return said.model_copy(update={"text": sifted.text})
@@ -78,7 +79,3 @@ async def _open(session: AsyncSession, import_id: UUID, piece_id: UUID) -> tuple
         deleted = (await get_import(session, import_id)).deleted_at is not None
         raise DumpDeletedError if deleted else DumpMissingError
     return piece, path
-
-
-def is_csv(path: str) -> bool:
-    return path.casefold().endswith((".csv", ".tsv"))
