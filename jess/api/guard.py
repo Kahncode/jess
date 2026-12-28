@@ -13,6 +13,8 @@ The guard of every route under `/api` (tech §1.9, §1.16).
 - **Size:** a signed-in write's body over the largest recording's or file's size answers 413.
 - **Relayed:** a write declared `@relayed` passes its body on unread, a secret's value to the vault. The guard doesn't
   read it, and it takes no idempotency key, which would store a hash of it: the route applies once by itself.
+- **Streamed:** an answer that `@streamed` declares passes as it comes, and nothing of it or of the request is stored. It
+  takes no idempotency key: such a route changes nothing of Jess's but what it costs.
 - **Unlogged:** the request log keeps neither the query nor the bodies of a route declared `@unlogged`, even when the
   guard refuses the request.
 
@@ -46,8 +48,11 @@ SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 # Keys of the request's state: the signed-in user, and the write's open transaction (jess.api.dependencies)
 USER_STATE = "user_id"
 WRITE_SESSION_STATE = "write_session"
+# The most of a body too large that is read all the same: the largest `sources.max_file_mb` there is, and some more
+_HEARD_OUT = 210 * MEGABYTE
 _PUBLIC = "__jess_public__"
 _RELAYED = "__jess_relayed__"
+_STREAMED = "__jess_streamed__"
 _UNLOGGED = "__jess_unlogged__"
 
 
@@ -64,6 +69,12 @@ def is_public(endpoint: Callable[..., Any] | None) -> bool:
 def relayed[F: Callable[..., Any]](endpoint: F) -> F:
     """Declare a write whose body the guard must not read, a secret's value. Put it below the route's decorator."""
     setattr(endpoint, _RELAYED, True)
+    return endpoint
+
+
+def streamed[F: Callable[..., Any]](endpoint: F) -> F:
+    """Declare a POST that changes nothing and whose answer must not be stored. Put it below the route's decorator."""
+    setattr(endpoint, _STREAMED, True)
     return endpoint
 
 
@@ -148,7 +159,7 @@ class ApiGuard:
         elif is_public(route.endpoint):
             await self.app(scope, receive, send)
             return
-        elif write and not getattr(route.endpoint, _RELAYED, False):
+        elif write and not (getattr(route.endpoint, _RELAYED, False) or getattr(route.endpoint, _STREAMED, False)):
             response = await self._write(request, scope, receive)
         else:
             response = await self._pass(request, scope, receive, send)
@@ -225,13 +236,22 @@ class ApiGuard:
 
 
 async def _read(request: Request, limit: int) -> bytes | None:
-    """The request's body; None when it is too large, which is known without holding it all."""
-    body = bytearray()
+    """
+    The request's body; None when it is too large, which is known without holding it all.
+
+    What is over is heard out and thrown away, as far as any file may go: a browser cut off while it sends sees a
+    network that failed, never the 413, and would send it again.
+    """
+    body, came = bytearray(), 0
     async for chunk in request.stream():
-        body += chunk
-        if len(body) > limit:
-            return None
-    return bytes(body)
+        came += len(chunk)
+        if came <= limit:
+            body += chunk
+        elif came > _HEARD_OUT:
+            break
+        else:
+            body.clear()
+    return bytes(body) if came <= limit else None
 
 
 def _replay(body: bytes, receive: Receive) -> Callable[[], Awaitable[Message]]:

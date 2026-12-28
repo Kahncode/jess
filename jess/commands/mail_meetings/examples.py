@@ -3,6 +3,7 @@
 import uuid
 from datetime import UTC, datetime
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,6 +25,6 @@ async def example_question(session: AsyncSession) -> UUID:
         id=uuid.uuid7(), user_id=await require_user(session), title="Budget", day=_AT.date(), unclear=["time"], **of
     )
     meeting = (await session.execute(new.returning(MailMeeting))).scalar_one()
-    raised = await execute(session, question(meeting, "time", _AT), actor=Actor.JESS)
+    raised = await execute(session, question(meeting, "time", _AT, ZoneInfo("UTC")), actor=Actor.JESS)
     assert raised.value is not None  # noqa: S101 - it is new
     return raised.value.id

@@ -36,6 +36,8 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 | `plan_runs` | each replan, each exception placed and the first plan as it was shown: its state, its result or why it was refused, and its change set (§3.6) |
 | `new_tasks` | the tasks planning hasn't looked at since they were added (§3.6) |
 | `seen_conflicts` | the blocks something else is on that were dealt with or asked about, so each is once (§3.6) |
+| `passed_times` | the times a task had that passed without it being done, and whether an event was there, so each is dealt with once and put off can be counted (§3.6, §3.13) |
+| `slow_burn` | how often an item was brought up and passed over, and whether you want it left alone (§3.13) |
 | `plan_exceptions`, `avoided_times` | your yes to one rule not holding for one task, until a time; where a task had a block you deleted in Google (§3.6) |
 | `captures` | what you add until it is sorted: its text or file, where it came from, whether it is outside material, its state, and what you said beside it (§1.16) |
 | `item_events` | update log, append-only: status changes, progress notes, comments; actor (you / Jess / system) and `run_id` |
@@ -69,7 +71,7 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 | `chats`, `messages`, `message_pictures`, `chat_items` | Transient chats, the pictures sent in them and the items they link to |
 | `change_sets`, `changes` | Undo and Activity |
 | `notifications` | What was pushed or held, its kind, why, devices and channels, and whether it counted against the daily limit (§3.12) |
-| `push_subscriptions` | Web Push endpoints per device |
+| `push_subscriptions`, `push_messages` | Web Push endpoints per device, gone with its session, and what waits to reach one |
 
 ### 2.5 Money
 - `cost_entries`: **reserve then settle** (a worst-case cost reserved before each call, the real cost settled after). Tagged with space, project, item, routine, run and model. `allowances`: global cap plus optional allowances per space, project or routine.
@@ -105,10 +107,10 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 | | Local (on the VPS disk) | Off-site (R2 bucket) |
 |---|---|---|
 | Purpose | Fast "roll back to an earlier time" | Survive losing the VPS |
-| Database | wal-g writes changes locally as they happen (cheap, no network) plus a nightly full backup | The local backup folder is copied up **hourly** (setting: 15 min to daily) |
+| Database | wal-g saves each file of changes as Postgres closes it (cheap, no network): when it is full, just before each off-site copy, and 65 minutes after the last one at most. Plus a nightly full backup | The local backup folder is copied up **hourly** (setting: 15 min to daily) |
 | Vault, data repo, source store | Nightly snapshot / git bundle; source files never change, so new ones are simply copied | Included in the copy |
 | Kept | Every full backup of the last 7 days, the last 7 nightly ones at least, and the changes between them, pruned automatically (wal-g's built-in retention) | Everything; **never deleted automatically** |
-| Worst-case data loss | None while Postgres still runs (its last changes are saved first); up to a minute if `db/` is lost | Up to the copy interval (default 1 hour) |
+| Worst-case data loss | None while Postgres still runs (its last changes are saved first); up to about an hour if `db/` alone is lost, by a damaged disk or a mistake | Up to the copy interval (default 1 hour) |
 
 **Off-site deletion rules (no code can wipe the backups):**
 - **Bucket lock:** you add it, following the guide: an R2 lock rule on the backup prefix (e.g. 30 days) makes R2 itself refuse to delete recent backups, whatever any code or a stolen key asks. Jess doesn't check it (D74).
@@ -119,7 +121,9 @@ An item can have **many blocks** (splittable and multi-session work), unlike Her
 Other rules:
 - **Who does what:** wal-g runs beside Postgres and writes only the local tier, with no network: Postgres archives its changes with it, and the `backups` container makes the full backups (D72). `jess` bundles the data repo, and `secrets` writes the vault's snapshots, the one folder of `backups/` it may write. The off-site copy runs in `secrets`, which holds the bucket key and is the only container that reaches the internet; it mounts `backups/` read-only. `jess` never holds the bucket key (D63).
 - **Backups use the S3 API only, never a provider's own API or SDK** (D65). Any S3-compatible bucket works; R2 and B2 differ only in the setup instructions written for you. A test fails on a provider-specific client or address in the backup code. Setup tests one thing, that the key can write an object to the bucket and read it back; a bucket that fails is refused. The copy never deletes anything there.
-- Nothing is uploaded when nothing changed.
+- **How many files (D186):** a file already sent is never sent again. With nobody using Jess, its own bookkeeping (the worker's tick, the queue's heartbeat, the copy's own run) still makes one small file of changes for each copy: 24 a day by default, or one about every hour with no bucket, beside those of the nightly full backup. Never one a minute.
+- **Every copy has every change made before it began:** `jess` closes the file in use and waits until it is saved, then asks for the copy. If it can't be saved, the rest is copied and the run fails.
+- **Going back doesn't depend on the files:** each change in them has its time, so any moment inside a file can be restored.
 - **Off-site target:** Cloudflare R2 by default (free tier covers a personal instance), Backblaze B2 as the alternative; at a different provider from the VPS. The data repo goes there as a git bundle, not to a code host.
 - The updater's pre-update `pg_dump` (§1.10) is part of the local tier.
 
@@ -131,7 +135,7 @@ Other rules:
 
 **Backup setup (during onboarding or later, Settings → Backups):**
 1. Follow the guide for R2, B2 or another provider (§5.6): create the bucket and an access key limited to it, add the lock rule on the backup prefix, and add no rule that deletes files.
-2. Enter the bucket's S3 address, name and key in a secure vault field and set the size threshold. Jess writes a test object and reads it back; a failed test names the step that fixes it.
+2. Enter the bucket's S3 address, name and key in a secure vault field and set the size threshold. Jess writes a test object and reads it back; a failed test names the step that fixes it and says that nothing was saved. The address is taken as the provider gives it: `https://` and a final `/` are left out, and a single name after it fills in the bucket's, or Jess asks which one when another was typed. Anything else after it is refused, and so is `http://`. A passed test saves the bucket, and the page says so.
 3. Optionally add the outside heartbeat checks (§1.15).
 4. Save the regenerated recovery kit, which now includes the bucket access.
 
@@ -139,7 +143,7 @@ Other rules:
 
 **Restore, four levels:**
 1. **A mistake in Jess:** undo (§2.7). No restore needed.
-2. **Roll Jess back to an earlier time** (Settings → Backups → Go back to an earlier time): pick a time, confirm with your passkey. **`secrets` checks the passkey**, never `jess`, so a compromised `jess` alone can't start it (D76). The host updater carries it out, as it does an update: it restores the database to that moment into a new database while Jess still runs, drains, reverts the data repo to its commit at that time, and swaps. A failure before the swap changes nothing; one after it returns to what was left. Points in the last 7 days come from the local tier (fast); older points from off-site (slower). The database you left stays on the VPS disk for 7 days, so the restore itself can be undone, with your passkey too. A full backup follows each one, so any later moment has its own to start from. Logged in Activity. The passkeys and sessions also stay as they are now: a passkey you removed must not sign in again. **The vault is not rolled back:** secrets stay as they are now, since a rolled-back vault could bring back a token you revoked. The secret inventory, which is in the database, is carried over at the swap and then follows the vault, so the two always agree.
+2. **Roll Jess back to an earlier time** (Settings → Backups → Go back to an earlier time): pick a time, confirm with any of your passkeys (§1.9). The risk accepted: a compromised `jess` can start it alone, and it can be undone for 7 days (D175). The host updater carries it out, as it does an update: it restores the database to that moment into a new database while Jess still runs, drains, reverts the data repo to its commit at that time, and swaps. A failure before the swap changes nothing; one after it returns to what was left. Points in the last 7 days come from the local tier (fast); older points from off-site (slower). The database you left stays on the VPS disk for 7 days, so the restore itself can be undone, with your passkey too. A full backup follows each one, so any later moment has its own to start from. Logged in Activity. The passkeys and sessions also stay as they are now: a passkey you removed must not sign in again. So do the devices that take notifications (§3.12), which follow their session. **The vault is not rolled back:** secrets stay as they are now, since a rolled-back vault could bring back a token you revoked. The secret inventory, which is in the database, is carried over at the swap and then follows the vault, so the two always agree.
 3. **The VPS is gone:** on a new machine, install Docker and Tailscale, then install the host tools and run `sudo jess restore` with the recovery kit (D64). It creates the `jess` host user and folder permissions (§1.14), pulls the same image version, restores the latest off-site copy of the database, vault, data repo and source store, rebuilds the brain index, and starts Jess. The bucket says which release made the backups: another release's host tools stop and name the command to run. Passkeys work at once when the new machine has the old one's name on the tailnet; otherwise a setup code makes a new one (§1.9). Expect to lose at most the copy interval (default 1 hour) and be back within an hour. Connections whose tokens can't be refreshed show "reconnect" on the Connections screen.
 4. **The vault can't be opened** (master key lost, vault file damaged): Jess starts anyway with everything else intact and opens the **reconnect checklist** built from the secret inventory (§6.1): one line per missing secret with what it was for and how to get it again. Nothing that needs a missing secret runs until it's back. New values need a new vault, which you start on the host with `sudo jess new-vault`, never Jess by itself (D73); the old one is kept beside it.
 
@@ -150,10 +154,10 @@ One messy piece of outside material (a meeting transcript, an email thread, a do
 |---|---|
 | `sources` | One row per ingested source: kind (email thread, meeting transcript, document, photo, pasted text), provider and connection, external id, storage mode (`reference` / `snapshot`), content hash and path in `sources/` (snapshots only), occurred at, participants (linked to brain people where matched), space, ingestion status, `tainted` (always true) |
 | `source_segments` | One row per topic: source, span (character offsets, or start and end time for transcripts), its text (of a `reference` source the excerpt alone, with the hash of the words there), short summary (tainted free text), classification, the project or person it belongs to |
-| `source_reviews` | The going through of a source: its state, the capture whose card shows what was found, and of a thread the emails gone through already, and whether it was asked for again meanwhile |
+| `source_reviews` | The going through of a source: its state, the capture whose card shows what was found, and of a thread the emails gone through already, how many it had and when the first and the last came, as its last run read it, and whether it was asked for again meanwhile |
 | `source_links` | Many-to-many between segments and items or brain pages, with a relation (`created`, `updated`, `evidence`) and the short excerpt the link relies on |
 
-- **Storage mode per connection**, chosen at connect time with a suggested default: `reference` for Gmail and Drive (attachments included); `snapshot` for meeting-note tools such as Granola, uploads, photos of paper documents, pasted text, and providers whose history expires (e.g. Slack on a free plan). Reference sources keep the external id, hash and the excerpts in `source_links`, so a linked item stays understandable if the original is deleted.
+- **Storage mode per connection**, chosen at connect time with a suggested default: `reference` for Gmail and Drive (attachments included); `snapshot` for note-taking apps, uploads, photos of paper documents, pasted text, and providers whose history expires (e.g. Slack on a free plan). Reference sources keep the external id, hash and the excerpts in `source_links`, so a linked item stays understandable if the original is deleted.
 - **Source store:** the `sources/` folder (§1.13). Files named by SHA-256: the original (PDF, image, transcript), as it was added. Its extracted text is in `source_segments`, in the database, where it is searched (D152). Written only by `jess`; no other container mounts it; never indexed by GBrain. **Kept forever for now:** Jess has no retention rule yet. The only data deleted by design is voice audio after transcription (§6.3) and temporary workspaces (§1.7).
 - **Pipeline**, each step on the lowest rung that works [features §2]:
   1. Fetch, snapshot if the storage mode says so, extract text (script; vision role for photos and scans, speech for recordings). A file is parsed in a process of its own, with no network, no secret, no database, and limits on time, memory and size (D149, D152); other kinds are read in the sandbox. The injection classifier runs over it (§4.4).

@@ -83,9 +83,9 @@ class PlanningDesk:
         assert ended is not None
         return ended
 
-    async def keep(self, *, daily: bool = False) -> bool:
-        """The job between two replans, or the daily check."""
-        return await keep_plan(self.work, self.client, lambda: self.now, daily=daily)
+    async def keep(self, *, daily: bool = False, slipped: bool = False) -> bool:
+        """The job between two replans, the daily check, or the end of the day's plan."""
+        return await keep_plan(self.work, self.client, lambda: self.now, daily=daily, slipped=slipped)
 
     async def cards(self) -> list[dict[str, Any]]:
         """The Inbox's cards about the plan."""

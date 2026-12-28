@@ -1,6 +1,6 @@
 """The tables of signing in (tech §1.9): passkeys, sign-in sessions, the setup code and passkey challenges."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import (
@@ -21,6 +21,9 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
 from jess.db.base import Base, created_at_column, user_id_column
+
+# A session unused for longer is refused
+MAX_IDLE = timedelta(days=90)
 
 
 class Passkey(Base):
@@ -77,6 +80,10 @@ class SignInSession(Base):
     model: Mapped[str | None] = mapped_column(Text)
     brave: Mapped[bool] = mapped_column(Boolean, server_default=false())
     installed: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    # A notification there says only that something needs you (tech §3.12)
+    hide_details: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    # The app is in front there until then, as it last said: a notification shows in it instead
+    in_front_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class SetupCode(Base):
@@ -110,7 +117,8 @@ class PasskeyChallenge(Base):
 
     __tablename__ = "passkey_challenges"
     __table_args__ = (
-        CheckConstraint("purpose IN ('sign_in', 'setup', 'add')", name="purpose"),
+        CheckConstraint("purpose IN ('sign_in', 'setup', 'add', 'confirm_add', 'going_back')", name="purpose"),
+        CheckConstraint("num_nonnulls(go_back_at, undoes) = (purpose = 'going_back')::integer", name="going_back"),
         Index("ix_passkey_challenges_expires_at", "expires_at"),
     )
 
@@ -118,3 +126,6 @@ class PasskeyChallenge(Base):
     purpose: Mapped[str] = mapped_column(Text)
     challenge: Mapped[bytes] = mapped_column(LargeBinary)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # What `going_back` asks to confirm: the time to go back to, or the going back to undo
+    go_back_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    undoes: Mapped[UUID | None] = mapped_column(Uuid)

@@ -1,11 +1,12 @@
 """The provider's lists of models: read whole or not at all, and kept in place of the last one."""
 
 import uuid
+from datetime import date
 from http import HTTPStatus
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, BeforeValidator, ValidationError
 from sqlalchemy import delete
 from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,8 +15,19 @@ from jess.commands.decisions.views import database_now
 from jess.commands.layer import CommandError
 from jess.commands.models.key import ask_provider
 from jess.commands.secrets.client import SecretsClient
-from jess.db.model_models import EmbeddingModel, ModelPrice, SpeechModel
+from jess.db.model_models import EmbeddingModel, ModelPrice, SpeechModel, VoiceModel
 from jess.db.user import require_user
+
+
+def _day_of(value: object) -> date | None:
+    try:
+        return date.fromisoformat(value[:10]) if isinstance(value, str) else None
+    except ValueError:
+        return None
+
+
+# As the list gives it: anything else is no date, never a reason to leave the model out
+type EndDate = Annotated[date | None, BeforeValidator(_day_of)]
 
 
 class PricesUnreadError(CommandError):
@@ -41,7 +53,9 @@ async def read_list(client: SecretsClient, user: UUID, secret_id: UUID, path: st
 
 
 async def keep_listed(
-    session: AsyncSession, table: type[ModelPrice | SpeechModel | EmbeddingModel], listed: list[dict[str, Any]]
+    session: AsyncSession,
+    table: type[ModelPrice | SpeechModel | EmbeddingModel | VoiceModel],
+    listed: list[dict[str, Any]],
 ) -> None:
     """The rows of a list, by their `model`: the ones it no longer has go."""
     user_id, now = await require_user(session), await database_now(session)

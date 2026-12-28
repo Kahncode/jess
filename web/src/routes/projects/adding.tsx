@@ -1,7 +1,7 @@
 // Adding by hand (plan-projects.js): a task, project or goal from its name alone. Enter adds it and leaves the field
 // empty and in focus for the next one; the project or space chosen stays.
 
-import { useQuery } from "@tanstack/react-query";
+import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type SubmitEvent, useState } from "react";
 
 import { Button } from "@/components/button";
@@ -101,47 +101,63 @@ function PlaceFields({
   );
 }
 
+/** Where an item goes when no space was chosen, waiting for the spaces while they load. */
+async function firstSpace(queryClient: QueryClient): Promise<string> {
+  const [first] = await queryClient.query({ ...spacesQuery, staleTime: "static" });
+  if (!first) throw new Error("There is no space to add to");
+  return first.id;
+}
+
 interface Draft {
+  name: string;
   kind: Kind;
   place: Place;
   due: string;
   takes: number | null;
 }
 
-/** What the form holds, and adding it: the name empties at once, and the write goes on without it. */
+/**
+ * What the form holds, and adding it: the name empties at once, and the write goes on without it, once the spaces are
+ * there. What fails comes back into the form, unless the next one is being written, and is named in `failed`.
+ */
 function useAdding(project: string | undefined, space: string | null) {
   const writes = useItemWrites();
-  const { data: spaces = [] } = useQuery(spacesQuery);
-  const [name, setName] = useState("");
+  const queryClient = useQueryClient();
   const [draft, setDraft] = useState<Draft>({
+    name: "",
     kind: "task",
     place: { project: project ?? null, space },
     due: "",
     takes: null,
   });
-  const [failed, setFailed] = useState<string | null>(null);
-  const add = (event: SubmitEvent) => {
-    event.preventDefault();
-    const title = name.trim();
-    const { kind, place, due, takes } = draft;
+  const [failed, setFailed] = useState<readonly string[]>([]);
+  const create = async (title: string, { kind, place, due, takes }: Draft) => {
     const inProject = kind === "task" ? place.project : null;
-    const spaceId = place.space ?? spaces[0]?.id ?? null;
-    if (!title || (!inProject && !spaceId)) return;
+    const where = inProject
+      ? { parent_id: inProject }
+      : { space_id: place.space ?? (await firstSpace(queryClient)) };
     const body: NewItem = {
       title,
       body: "",
       preset: kind,
-      ...(inProject ? { parent_id: inProject } : { space_id: spaceId }),
+      ...where,
       ...(due ? { due } : {}),
       ...(takes && kind === "task" ? { estimate_min: takes } : {}),
     };
-    setName("");
-    setDraft({ ...draft, due: "", takes: null });
-    writes.create(body).catch(() => {
-      setFailed(title);
+    await writes.create(body);
+  };
+  const add = (event: SubmitEvent) => {
+    event.preventDefault();
+    const title = draft.name.trim();
+    if (!title) return;
+    setDraft({ ...draft, name: "", due: "", takes: null });
+    setFailed((names) => names.filter((name) => name !== title));
+    create(title, draft).catch(() => {
+      setDraft((now) => (now.name ? now : draft));
+      setFailed((names) => [...names, title]);
     });
   };
-  return { name, setName, draft, setDraft, failed, add };
+  return { draft, setDraft, failed, add };
 }
 
 function Details({
@@ -193,7 +209,7 @@ function Details({
 }
 
 export function Adding({ items, project, space, onClose }: AddingProps) {
-  const { name, setName, draft, setDraft, failed, add } = useAdding(project, space);
+  const { draft, setDraft, failed, add } = useAdding(project, space);
   return (
     <form className="card p-adding" aria-label="Add" onSubmit={add}>
       <Segmented
@@ -208,10 +224,10 @@ export function Adding({ items, project, space, onClose }: AddingProps) {
         <input
           aria-label="Name"
           placeholder={EXAMPLES[draft.kind]}
-          value={name}
+          value={draft.name}
           autoFocus
           onChange={(event) => {
-            setName(event.target.value);
+            setDraft({ ...draft, name: event.target.value });
           }}
           onKeyDown={(event) => {
             if (event.key === "Escape") onClose();
@@ -219,7 +235,11 @@ export function Adding({ items, project, space, onClose }: AddingProps) {
         />
       </span>
       <Details draft={draft} setDraft={setDraft} items={items} />
-      {failed && <Warning>I couldn&apos;t add &quot;{failed}&quot;. Try again.</Warning>}
+      {failed.length > 0 && (
+        <Warning>
+          I couldn&apos;t add {failed.map((name) => `"${name}"`).join(", ")}. Try again.
+        </Warning>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" action="add">
           Add

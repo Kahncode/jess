@@ -105,6 +105,24 @@ export const GIFT: Question = {
   },
 };
 
+export const WHICH: Question = {
+  question: "Which is right?",
+  why: "Two lines on this page say different things.",
+  answers: {
+    kind: "choose",
+    options: [
+      { id: "0", label: "Prefers email over calls", line: "You said so, 03/11/26" },
+      {
+        id: "1",
+        label: "Prefers a call for anything urgent",
+        line: "Her email says so, 10/12/26",
+      },
+      { id: "both", label: "Both" },
+    ],
+  },
+  dismiss: { id: "leave", label: "Leave it" },
+};
+
 export const FAILED: Omit<FailureProps, "onAnswer" | "onDone"> = {
   title: "The invoice check failed twice",
   why: "I'll try again at 14:00. Until it works, new invoices aren't saved to Taxes 2026.",

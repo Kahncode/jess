@@ -1,9 +1,9 @@
 """
-The worker: procrastinate's worker on Jess's jobs, in one process with the tick and five loops.
+The worker: procrastinate's worker on Jess's jobs, in one process with the tick and six loops.
 
 One claims the wakes that come due; one records what happened to the secrets of the vault; one queues the sync of the
-calendars; one has the outside heartbeat say that Jess is running; one turns the nightly backups on, then ends. At its start,
-it puts back the files of sources that a restore left missing.
+calendars; one has the outside heartbeat say that Jess is running; one looks after the imports; one turns the nightly
+backups on, then ends. At its start, it puts back the files of sources that a restore left missing.
 """
 
 import asyncio
@@ -21,6 +21,7 @@ from jess.settings import JessSettings
 from jess.worker.calendars import watch_calendars
 from jess.worker.first_backup import turn_on_backups
 from jess.worker.heartbeat import keep_heartbeat
+from jess.worker.imports import watch_imports
 from jess.worker.secret_events import watch_secret_events
 from jess.worker.sources import bring_files_back
 from jess.worker.tick import WORKER_NAME, tick_forever
@@ -60,6 +61,8 @@ async def run_worker(settings: JessSettings, *, wait: bool = True, install_signa
         background.append(asyncio.create_task(turn_on_backups(database)))
     if wait and settings.backups.sources is not None:
         background.append(asyncio.create_task(bring_files_back(database)))
+    if wait and settings.imports.root is not None:
+        background.append(asyncio.create_task(watch_imports(database)))
     if wait:
         background.append(asyncio.create_task(watch_wakes(database, libpq_url(settings.database.app_url()), restart)))
     try:

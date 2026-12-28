@@ -67,11 +67,11 @@ export const ACTION_ICONS = {
   undo: "undo", // Undo, Back to, Go back to this time
   send: "plane", // Send it
   later: "clock", // Wait, Later, Not now
-  remind: "bell", // Remind me
+  remind: "bell", // Remind me, Allow notifications
   repeat: "repeat", // Ask me again, Keep telling me
   skip: "skip",
   pause: "pause",
-  run: "run", // Resume, Start, Run, Try it now, Test the bucket
+  run: "run", // Resume, Start, Run, Try it now, Test and save the bucket
   edit: "edit", // Change, Edit, Review, Write
   connect: "plug", // Connect, Reconnect, Sign in, Set up, Replace, Enter the key
   passkey: "key", // Create a passkey, Confirm with your passkey

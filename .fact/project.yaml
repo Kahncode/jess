@@ -19,6 +19,9 @@ planning:
   - '*.md'
 pools:
 - name: default
+# Benc's machine and accounts, used before the pool above
+- name: benc
+  priority: 10
 # The project's own sandbox, fact's stock image with PostgreSQL 18: .fact/sandboxes/jess/Dockerfile.
 default_sandbox: jess
 # `shell`: the time all of a check's commands have together (repo.yaml), 15 minutes by default. The tests took about 22

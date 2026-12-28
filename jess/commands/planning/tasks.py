@@ -1,6 +1,8 @@
 """
 What gets planned (features §7): every active, unfinished task, yours or together, that isn't waiting or blocked.
 
+Nor one put off three times, until you said what is in the way (`settled.asked_about`).
+
 A task is what has nothing under it. Something with tasks under it is planned only when it is an objective of the weeks
 planned: its tasks share that, and it gets blocks of its own for the time its length has beyond theirs (tech §3.5).
 """
@@ -19,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.items.common import DoneKind, Owner, Status
 from jess.commands.objectives.weeks import WEEK, earlier_week, same_week
+from jess.commands.planning.settled import asked_about
 from jess.commands.series.engine import OccurrenceStatus
 from jess.commands.series.rules import comes_at
 from jess.db.item_models import Item, ItemLink
@@ -64,6 +67,7 @@ class _Items:
     rows: dict[UUID, _Item]
     objectives: dict[UUID, Objective]
     blockers: dict[UUID, set[UUID]]
+    asked_about: frozenset[UUID]
     under: dict[UUID, list[UUID]] = field(default_factory=lambda: defaultdict(list))
 
     def __post_init__(self) -> None:
@@ -81,7 +85,7 @@ class _Items:
         row = self.rows[item_id]
         mine = row.state == "active" and row.status in _TO_DO and row.owner in (Owner.YOU, Owner.TOGETHER)
         held = any(self.rows[each].status in (Status.PAUSED, Status.WAITING) for each in self.above(item_id))
-        return mine and not held
+        return mine and not held and item_id not in self.asked_about
 
     def waits_for(self, item_id: UUID) -> frozenset[UUID]:
         """The unfinished items it, or something it is under, comes after."""
@@ -120,7 +124,7 @@ async def read_wanted(session: AsyncSession, first: date, weeks: int, zone: Zone
     # The dropped ones count for nothing; the finished ones took some of the time of what they are under
     query = select(*columns, *more).where(Item.status != Status.DROPPED).order_by(Item.id)
     rows = {row.id: row for row in await session.execute(query)}
-    items = _Items(rows, await _objectives(session, first, weeks), await _blockers(session))
+    items = _Items(rows, await _objectives(session, first, weeks), await _blockers(session), await asked_about(session))
     repeating = await _occurrences(session)
     planned = items.planned(repeating)
     return [

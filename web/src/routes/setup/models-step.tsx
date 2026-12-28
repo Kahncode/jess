@@ -1,5 +1,5 @@
 // Onboarding, Models (setup-onboarding-1.js; D71, D100): OpenRouter's key, then the main and the cheap model from its
-// live list, each with its price, the one for brain search if you want it, and the limit a month. The models can be picked once the key works.
+// live list, each with its price, those for brain search and reading aloud if you want them, and the limit a month. The models can be picked once the key works.
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -15,6 +15,7 @@ import { limitsQuery } from "@/routes/costs/data";
 import { LimitField } from "@/routes/costs/limit-field";
 import { BrainSearch } from "@/routes/models/brain-search";
 import { type Choices, choicesQuery, isPicked, modelsQuery } from "@/routes/models/data";
+import { ReadingAloud } from "@/routes/models/reading-aloud";
 import { TwoModels } from "@/routes/models/two-models";
 import { type ModelsKey, useModelsKey } from "@/routes/models/use-key";
 import { SLOTS } from "@/routes/models/words";
@@ -128,6 +129,7 @@ function PickPart({ choices, modelsKey }: { choices: Choices; modelsKey: ModelsK
         <Lines>
           <TwoModels choices={choices} />
           <BrainSearch choices={choices} explained />
+          <ReadingAloud choices={choices} explained />
           <LimitLine />
         </Lines>
       </Card>

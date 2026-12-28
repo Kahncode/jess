@@ -26,7 +26,7 @@ from jess.commands.mail_meetings.asking import fill_in, question
 from jess.commands.mail_meetings.closing import CloseMeetingCard
 from jess.commands.mail_meetings.matching import event_for, event_on
 from jess.commands.mail_meetings.reading import DETAILS, AgreedMeeting, letters_of, problem, told, unclear_in
-from jess.commands.mail_meetings.settling import When, clocks_of, moment_of, others_in, usual_minutes
+from jess.commands.mail_meetings.settling import AN_HOUR, When, clocks_of, moment_of, others_in, usual_minutes
 from jess.commands.mail_meetings.waiting import is_calendar_known, last_seen, to_look_at
 from jess.commands.own_events.finding import Found, find_main_calendar
 from jess.commands.own_events.inviting import MOST_INVITED, CreateEventWithGuests
@@ -167,7 +167,11 @@ async def _when(session: AsyncSession, meeting: MailMeeting, yours: ZoneInfo, no
     if starts_at is None:
         meeting.at_time, meeting.unclear = None, ["time", *meeting.unclear]
         return None
-    minutes = meeting.minutes or await usual_minutes(session, meeting.people, now)
+    minutes, meeting.length_from = meeting.minutes, "said"
+    if minutes is None:
+        minutes = await usual_minutes(session, meeting.people, now)
+        meeting.length_from = "default" if minutes is None else "usual"
+    minutes = minutes or AN_HOUR
     return When(starts_at, starts_at + timedelta(minutes=minutes))
 
 
@@ -188,7 +192,8 @@ def _is_over(meeting: MailMeeting, when: When | None, zone: ZoneInfo, now: datet
 
 
 async def _question(session: AsyncSession, meeting: MailMeeting, now: datetime) -> None:
-    raised = await execute(session, question(meeting, DETAILS[meeting.unclear[0]], now), actor=Actor.JESS)
+    zone = clocks_of(meeting, await zone_or_utc(session))
+    raised = await execute(session, question(meeting, DETAILS[meeting.unclear[0]], now, zone), actor=Actor.JESS)
     before, asked = meeting.decision_id, raised.value.id if raised.value else None
     if before is not None and before != asked:
         await _close(session, before, "The emails say something else now")

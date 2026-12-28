@@ -15,13 +15,14 @@ from pydantic import AwareDatetime, TypeAdapter
 from jess.commands.layer import NotForRunsError
 from jess.commands.secrets.calling import Sent
 from jess.commands.secrets.egress import EgressCalls
+from jess.commands.secrets.push import PushCalls
 from jess.commands.secrets.refusals import (
     SecretsLostError,
     SecretsUnavailableError,
 )
 from jess.commands.secrets.streaming import OpenedStream, opened
 from jess.settings import SecretsSettings
-from shared.approval_contract import AskApproval, NewPasskey, PasskeyAnswer, Question, Trusted
+from shared.approval_contract import Approve
 from shared.calendar_contract import UseCalendar
 from shared.domain_contract import LOOKUP_SECONDS, AskDomain, DomainFacts
 from shared.effect_contract import Claim, Grant, TrustRules
@@ -70,7 +71,7 @@ _HEARTBEAT: TypeAdapter[HeartbeatView | None] = TypeAdapter(HeartbeatView | None
 _EVENTS: TypeAdapter[list[SecretEvent]] = TypeAdapter(list[SecretEvent])
 
 
-class SecretsClient(EgressCalls):
+class SecretsClient(EgressCalls, PushCalls):
     def __init__(self, settings: SecretsSettings, transport: httpx2.AsyncBaseTransport | None = None) -> None:
         """`transport`: tests give the service itself."""
         super().__init__(settings, transport)
@@ -209,9 +210,13 @@ class SecretsClient(EgressCalls):
         """Your backup bucket, never its key. SecretNotFoundError: none is set up."""
         return BucketView.model_validate_json(await self._call("GET", f"/bucket?user={user}"))
 
-    async def copy_to_bucket(self, user: UUID) -> BucketView:
-        """Have `secrets` copy the local backups that changed. A long copy goes on after the answer."""
-        path = f"/bucket/copy?user={user}"
+    async def copy_to_bucket(self, user: UUID, saved_to: str | None = None) -> BucketView:
+        """
+        Have `secrets` copy the local backups that changed. A long copy goes on after the answer.
+
+        `saved_to`: the last file of the database's changes known to be whole, however new.
+        """
+        path = f"/bucket/copy?user={user}" + (f"&saved_to={saved_to}" if saved_to else "")
         return BucketView.model_validate_json(await self._call("POST", path, wait=_BUCKET_TIMEOUT_SECONDS))
 
     async def old_backups(self, asked: Cleanup) -> OldBackups:
@@ -280,15 +285,6 @@ class SecretsClient(EgressCalls):
         body = CheckCode(check_code=check_code).model_dump_json()
         return RecoveryKit.model_validate_json(await self._call("POST", "/recovery-kit/check", body=body))
 
-    async def trust_passkey(self, new: NewPasskey) -> bool:
-        """Report a passkey just created. Whether it may confirm going back: only one the server asked for (D76)."""
-        answer = await self._call("POST", "/passkeys", body=new.model_dump_json())
-        return Trusted.model_validate_json(answer).trusted
-
-    async def ask_approval(self, asked: AskApproval) -> Question:
-        return Question.model_validate_json(await self._call("POST", "/approvals", body=asked.model_dump_json()))
-
-    async def answer_approval(self, question_id: UUID, credential: dict[str, Any]) -> None:
-        """Pass the browser's answer on. Once `secrets` takes it, the host updater carries the change out."""
-        body = PasskeyAnswer(credential=credential).model_dump_json()
-        await self._call("POST", f"/approvals/{question_id}", body=body)
+    async def approve(self, approved: Approve) -> None:
+        """Have `secrets` write the approval a passkey gave. The host updater then carries the change out."""
+        await self._call("POST", "/approvals", body=approved.model_dump_json())

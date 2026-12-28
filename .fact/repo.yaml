@@ -11,9 +11,9 @@ lint:
   - [uv, run, pyright]
   - [uv, run, scripts/design_system.py, --check]
   - [uv, run, scripts/app_icons.py, --check]
-test:
-  # In one command: the time limit (`step_defaults` in project.yaml) is for all of these together, and each pytest
-  # command first spends over a minute of processor time on its processes, their PostgreSQL servers and the migrations
-  - [uv, run, pytest]
+  # Here, as in CI's `lint` job: the commands of a check share one time limit (project.yaml), and the app's tests need much
+  # of theirs on a busy machine
   - [uv, run, --with, pytest, --with, pillow, --with, numpy, pytest, scripts/tests]
+test:
+  - [uv, run, pytest]
 build: []

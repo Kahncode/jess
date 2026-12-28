@@ -19,6 +19,7 @@ import { Facts } from "./facts";
 import { PersonParts } from "./person";
 import { readable, splitDay } from "./text";
 import { type PageDraft, usePageDraft } from "./use-draft";
+import { WhichIsRight } from "./which";
 import { dateWord, folderOf, kindLine } from "./words";
 
 type Open = (path: string) => void;
@@ -206,6 +207,7 @@ function Shown({ page, onEdit, onOpen }: { page: Page; onEdit: () => void; onOpe
       />
       <div className="aside">
         <div className="page">
+          <WhichIsRight page={page} />
           {history && <Changes path={page.path} />}
           {face === "file" ? <Command>{page.text}</Command> : <Read page={page} />}
         </div>

@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from starlette.responses import Response
 
+from jess.api import guard
 from jess.api.guard import CSRF_HEADER, public
 from jess.api.main import create_app
 from jess.api.sessions import SESSION_COOKIE, set_session_cookie
@@ -91,6 +92,31 @@ async def test_a_write_without_an_idempotency_key_is_refused(app: FastAPI, token
         del headers["Idempotency-Key"]
         response = await api.post("/api/tests/private", headers=headers)
     assert (response.status_code, response.json()["error"]) == (400, "idempotency_key")
+
+
+@pytest.mark.parametrize(
+    ("sent", "taken"),
+    # In times the limit: up to four are heard out, so that a browser sees the answer; the fifth ends it
+    [(4, 4), (8, 5)],
+)
+async def test_a_body_too_large_is_heard_out_but_not_for_ever(
+    app: FastAPI, token: str, monkeypatch: pytest.MonkeyPatch, sent: int, taken: int
+) -> None:
+    limit = app.state.settings.sources.max_file_mb
+    monkeypatch.setattr(guard, "MEGABYTE", 1)
+    monkeypatch.setattr(guard, "MAX_RECORDING_BYTES", 1)
+    monkeypatch.setattr(guard, "_HEARD_OUT", 4 * limit)
+    came = 0
+
+    async def body() -> AsyncIterator[bytes]:
+        nonlocal came
+        for _ in range(sent):
+            came += 1
+            yield b"a" * limit
+
+    async with client(app, token) as api:
+        response = await api.post("/api/tests/private", headers=write_headers(), content=body())
+    assert (response.status_code, response.json()["error"], came) == (413, "too_large", taken)
 
 
 @pytest.mark.parametrize(("idle_days", "status"), [(89, 200), (90, 401)])

@@ -9,7 +9,7 @@ import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from fake_releases import PASSING, REPOSITORY, Image, key
+from fake_releases import REPOSITORY, Checked, Image, key, self_check
 from jess_host.update.ports import Answer, Disk, Health, LocalImage, Mode, Pause, PauseStatus, Release, UpdateError
 
 
@@ -30,7 +30,7 @@ class FakeInstance:
     tools: set[str] = field(default_factory=set)
     link: str = ""
     pulled: set[str] = field(default_factory=set)
-    brains: set[str] = field(default_factory=set)  # the brain's images here
+    parts: set[str] = field(default_factory=set)  # the brain's and the sandbox's images here
     failing_checks: set[str] = field(default_factory=set)  # failing before any update
     repairs: list[str] = field(default_factory=list)
     jobs_until: float = 0.0  # when the running jobs end
@@ -48,6 +48,7 @@ class FakeInstance:
     offered: list[str] = field(default_factory=list)  # images, in order
     answers: dict[str, Answer] = field(default_factory=dict)
     reported: dict[str, dict[str, str | None]] = field(default_factory=dict)  # by id
+    self_checks: list[object] = field(default_factory=list)  # the failures of each, as told
 
     def __post_init__(self) -> None:
         self.running = self.running or self.configured
@@ -95,7 +96,7 @@ class FakeInstance:
         self.step("stage")
         (self.root / "updates" / "releases" / target.version).mkdir(parents=True, exist_ok=True)
         self.tools.add(target.version)
-        self.brains |= {self.registry[target.version].brain or ""} - {""}
+        self.parts |= self.registry[target.version].parts
 
     def notes(self, target: Release) -> str:
         self.step("notes")
@@ -116,13 +117,10 @@ class FakeInstance:
         self.folders |= self.registry[version].layout
         return [f"Create {name}" for name, mode in self.folders.items() if before.get(name) != mode]
 
-    def doctor(self, version: str) -> dict[str, str]:
+    def doctor(self, version: str) -> dict[str, Checked]:
         self.step("doctor")
-        if version not in self.tools:
-            msg = f"no host tools {version}"
-            raise UpdateError(msg)
-        failing = self.failing_checks | set(self.registry[version].doctor_failures)
-        return {**PASSING, **dict.fromkeys(failing, "failure")}
+        assert version in self.tools
+        return self_check(self.failing_checks | set(self.registry[version].doctor_failures))
 
     # The pause
     def pause_status(self) -> PauseStatus:
@@ -175,6 +173,11 @@ class FakeInstance:
         self.step("report")
         self._api()
         self.reported.setdefault(str(result["id"]), result)
+
+    def report_self_check(self, result: dict[str, object]) -> None:
+        self.step("report_self_check")
+        self._api()
+        self.self_checks.append(result["failures"])
 
     # The snapshot
     def dump_database(self, path: Path) -> None:
@@ -243,14 +246,11 @@ class FakeInstance:
 
     def stop(self) -> None:
         self.step("stop")
-        self.running = None
-        self.database_up = False
+        self.running, self.database_up = None, False
 
     def health(self) -> Health:
-        if self.booting:
-            self.booting -= 1
-            return Health(None, ready=False, seconds_since_tick=None)
-        if self.running is None:
+        if self.booting or self.running is None:
+            self.booting = max(0, self.booting - 1)
             return Health(None, ready=False, seconds_since_tick=None)
         image = self.registry[self.running]
         ready = image.ready and image.layout.items() <= self.folders.items()
@@ -267,12 +267,12 @@ class FakeInstance:
             LocalImage(self.registry[version].digest, (f"{repository}:{version}",)) for version in sorted(self.pulled)
         ]
 
-    def unused_brain_images(self, kept: list[Release]) -> list[str]:
-        return sorted(self.brains - {self.registry[release.version].brain for release in kept})
+    def unused_part_images(self, kept: list[Release]) -> list[str]:
+        return sorted(self.parts.difference(*(self.registry[release.version].parts for release in kept)))
 
     def remove_image(self, reference: str) -> None:
         self.step("remove_image")
-        self.brains.discard(reference)
+        self.parts.discard(reference)
         self.pulled.discard(reference.rpartition(":")[2])
 
     def tool_versions(self) -> list[str]:

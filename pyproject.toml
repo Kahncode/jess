@@ -93,7 +93,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 "jess/migrations/versions/*" = ["D400", "D415", "INP001", "S608"] # revision files: their SQL is built from their own constants
 
 [tool.importlinter]
-root_packages = ["jess", "jess_backups", "jess_brain", "jess_secrets", "shared", "jess_host"]
+root_packages = ["jess", "jess_backups", "jess_brain", "jess_sandbox", "jess_secrets", "shared", "jess_host"]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
@@ -121,6 +121,12 @@ source_modules = ["jess_brain"]
 forbidden_modules = ["jess", "shared"]
 
 [[tool.importlinter.contracts]]
+name = "sandbox is its own image, of the standard library and the frames of its connection alone: it never imports the app (tech §1.6)"
+type = "forbidden"
+source_modules = ["jess_sandbox", "shared.sandbox_frames"]
+forbidden_modules = ["jess", "shared.core", "pydantic"]
+
+[[tool.importlinter.contracts]]
 name = "only the registry knows a provider's adapter: the rest uses Jess's own interfaces (tech §5.1, D67)"
 type = "protected"
 protected_modules = ["jess.providers.google"]
@@ -133,12 +139,18 @@ protected_modules = ["jess.ai.typed"]
 allowed_importers = ["jess.ai.client", "jess.ai.speech", "jess.chat.turn", "jess.commands.captures.transcribing"]
 
 [[tool.importlinter.contracts]]
+name = "only the notifications' own code sends one, through its gate: no model, routine or tool can (tech §3.12)"
+type = "protected"
+protected_modules = ["jess.commands.push.sending", "jess.commands.notifications.out", "jess.commands.notifications.candidates"]
+allowed_importers = ["jess.commands.push", "jess.commands.notifications", "jess.commands.runs.alerts"]
+
+[[tool.importlinter.contracts]]
 name = "reading a file knows nothing else of Jess: a file from a stranger may attack the program that opens it (tech §2.9, D149)"
 type = "forbidden"
 source_modules = ["jess.parsing"]
 forbidden_modules = [
     "jess.__main__", "jess.access", "jess.agents", "jess.ai", "jess.api", "jess.assistant", "jess.chat", "jess.commands", "jess.data_command", "jess.data_repo",
-    "jess.db", "jess.healthcheck", "jess.jobs", "jess.migrate", "jess.migrations", "jess.outside", "jess.providers", "jess.settings",
+    "jess.db", "jess.healthcheck", "jess.jobs", "jess.migrate", "jess.migrations", "jess.outside", "jess.providers", "jess.sandbox", "jess.settings",
     "jess.solver", "jess.theme", "jess.theme_json", "jess.tools", "jess.worker",
     "shared", "sqlalchemy", "psycopg", "fastapi", "httpx2", "procrastinate",
 ]
@@ -149,7 +161,7 @@ type = "forbidden"
 source_modules = ["jess.solver"]
 forbidden_modules = [
     "jess.__main__", "jess.access", "jess.agents", "jess.ai", "jess.api", "jess.assistant", "jess.chat", "jess.commands", "jess.data_command", "jess.data_repo",
-    "jess.db", "jess.healthcheck", "jess.jobs", "jess.migrate", "jess.migrations", "jess.outside", "jess.parsing", "jess.providers", "jess.settings",
+    "jess.db", "jess.healthcheck", "jess.jobs", "jess.migrate", "jess.migrations", "jess.outside", "jess.parsing", "jess.providers", "jess.sandbox", "jess.settings",
     "jess.theme", "jess.theme_json", "jess.tools", "jess.worker",
     "shared", "sqlalchemy", "psycopg", "fastapi", "httpx2", "procrastinate",
 ]
@@ -161,7 +173,7 @@ source_modules = ["jess_host"]
 forbidden_modules = ["jess", "shared"]
 
 [tool.pyright]
-include = ["jess", "jess_backups", "jess_brain", "jess_secrets", "shared", "host", "tests"]
+include = ["jess", "jess_backups", "jess_brain", "jess_sandbox", "jess_secrets", "shared", "host", "tests"]
 pythonVersion = "3.14"
 typeCheckingMode = "standard"
 # The host tools' tests import their fakes as pytest does, from their own folder
@@ -169,9 +181,9 @@ extraPaths = ["host/tests"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "host/tests"]
-# Four processes, each with its own PostgreSQL server: the tests mostly wait for it. `-n 0` runs them in one, for a debugger,
+# Six processes, each with its own PostgreSQL server: the tests mostly wait for it. `-n 0` runs them in one, for a debugger,
 # and always with JESS_TEST_DATABASE_URL
-addopts = "-n 4"
+addopts = "-n 6"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 # A deadlocked test fails with its stack instead of hanging the run

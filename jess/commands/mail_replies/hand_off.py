@@ -102,6 +102,7 @@ class HandOffKind(DecisionKind):
     name = HandOff.action
     template = Template.CONFIRM
     stays = True
+    undated = "The reply is yours to send, at your own time"
 
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:  # noqa: ARG002
         return None

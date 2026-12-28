@@ -144,3 +144,26 @@ it("opens the setup while there is no model", async () => {
     expect(router.state.location.href).toContain("/setup/models?then=");
   });
 });
+
+it("reads nothing aloud until you pick a model and its voice, then lets you hear it", async () => {
+  const { models } = show();
+  await screen.findByText(/Without it, there is no Listen/);
+  expect(screen.queryByRole("button", { name: /^Listen/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Pick: Reading aloud" }));
+  const picker = screen.getByRole("group", { name: "Reading aloud" });
+  fireEvent.click(
+    await within(picker).findByRole("button", { name: /Cedar Say.*\$0.02 for a brief/ }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Tom" }));
+  await screen.findByText("Cedar Say, Tom · About $0.02 for a brief");
+  expect(screen.getByRole("button", { name: "Listen to this voice" })).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Change: Reading aloud" }));
+  fireEvent.click(screen.getByRole("button", { name: "Read nothing aloud" }));
+  await screen.findByText(/Without it, there is no Listen/);
+  expect(models.writes).toEqual([
+    ["PUT /api/models/roles/text_to_speech", { model: "cedar/say" }],
+    ["PUT /api/models/roles/text_to_speech", { model: "cedar/say", voice: "tom" }],
+    ["PUT /api/models/roles/text_to_speech", { model: null }],
+  ]);
+});

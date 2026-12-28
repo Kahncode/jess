@@ -1,5 +1,7 @@
 """A fake host for the doctor: plain data, set up as a safe server until a test changes it."""
 
+import io
+import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -15,6 +17,7 @@ from jess_host.doctor.facts import (
     PublishedPort,
     SendProbe,
 )
+from jess_host.doctor.run import doctor
 
 ROOT = Path("/srv/jess é")
 UID, GID = 1001, 1002
@@ -44,9 +47,12 @@ class FakeHost:
     networks: dict[str, Network] = field(default_factory=dict)
     logged: dict[str, str] = field(default_factory=dict)
     rules: dict[str, bool] = field(default_factory=lambda: {"inviting a guest": True, "emailing guests": True})
+    settings: dict[str, str | None] = field(default_factory=lambda: {"seccomp": None, "apparmor": None})
+    apart: dict[str, bool] = field(default_factory=lambda: {"a run can't read another's files": True})
     mail: dict[str, bool] = field(default_factory=lambda: {"an email without your yes": True})
     parser: Confined = field(default_factory=lambda: Confined((), ("LC_CTYPE",)))
     ways_out: dict[str, bool] = field(default_factory=lambda: {"a stopped run is refused": True})
+    pushes: dict[str, bool] = field(default_factory=lambda: {"a redirect isn't followed": True})
     probes: list[SendProbe] = field(
         default_factory=lambda: [SendProbe("Google, work account", chosen=False, can_send="no")]
     )
@@ -97,9 +103,21 @@ class FakeHost:
         assert container == "jess-secrets-1"
         return self.ways_out
 
+    def push_rules(self, container: str) -> dict[str, bool]:
+        assert container == "jess-secrets-1"
+        return self.pushes
+
     def send_probes(self, container: str) -> list[SendProbe]:
         assert container == "jess-api-1"
         return self.probes
+
+    def sandbox_settings(self, container: str) -> dict[str, str | None]:
+        assert container == "jess-sandbox-1"
+        return self.settings
+
+    def sandbox_rules(self, container: str) -> dict[str, bool]:
+        assert container == "jess-api-1"
+        return self.apart
 
     def http_status(self, method: str, url: str, headers: dict[str, str], body: bytes | None) -> int:  # noqa: ARG002
         self.asked.append((method, url, headers))
@@ -111,7 +129,7 @@ def safe_host() -> FakeHost:
     folder = PathInfo(uid=UID, gid=GID, mode=0o42770, is_dir=True)
     return FakeHost(
         paths={
-            **{ROOT / name: folder for name in ("data", "backups", "captures", "sources", "workspaces")},
+            **{ROOT / name: folder for name in ("data", "backups", "captures", "sources", "imports", "workspaces")},
             VAULT: PathInfo(UID, GID, 0o40700, is_dir=True),
             KEY_FILE: PathInfo(UID, GID, 0o100400, is_dir=False),
         },
@@ -131,6 +149,7 @@ def safe_host() -> FakeHost:
                     ROOT / "data",
                     ROOT / "captures",
                     ROOT / "sources",
+                    ROOT / "imports",
                     ROOT / "backups" / "db",
                     ROOT / "config" / "secrets" / "db_app_password",
                 ),
@@ -154,14 +173,26 @@ def safe_host() -> FakeHost:
                 networks=("jess_brain",),
             ),
             Container(
+                "jess-sandbox-1",
+                mounts=(ROOT / "config" / "secrets" / "sandbox_token",),
+                networks=("jess_jess-sandbox", "jess_sandbox"),
+            ),
+            Container(
                 "jess-postgres-1", {"PGDATA": "/var/lib/postgresql/18/docker", "POSTGRES_HOST_AUTH_METHOD": "trust"}
             ),
         ],
         networks={
             "jess_brain": Network(internal=True, containers=("jess-api-1", "jess-brain-1", "jess-worker-1")),
-            "jess_sandbox": Network(internal=True, containers=("jess-egress-1",)),
+            "jess_jess-sandbox": Network(internal=True, containers=("jess-api-1", "jess-sandbox-1", "jess-worker-1")),
+            "jess_sandbox": Network(internal=True, containers=("jess-egress-1", "jess-sandbox-1")),
             "jess_egress-secrets": Network(internal=True, containers=("jess-egress-1", "jess-secrets-1")),
             "jess_egress-internet": Network(internal=False, containers=("jess-egress-1",)),
         },
         routes=list(ROUTES),
     )
+
+
+def run(host: FakeHost) -> tuple[int, dict[str, dict[str, str]]]:
+    out = io.StringIO()
+    code = doctor(root=ROOT, project="jess", host=host, as_json=True, out=out)
+    return code, {result["id"]: result for result in json.loads(out.getvalue())["results"]}

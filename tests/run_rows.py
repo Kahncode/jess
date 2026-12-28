@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 # Each tool, with the commands it runs
-READS = dict.fromkeys(
+READS: dict[str, frozenset[str]] = dict.fromkeys(
     (
         "brain_read",
         "brain_search",
@@ -100,6 +100,8 @@ AGENT_RUNS: dict[str, Tools | None] = {
     "chat": UNWATCHED | PLAN | OF_PEOPLE | CHANGE_RITUALS | MAIL | GO_THROUGH,
     # A part of your own in a ritual, by itself or as a chat
     "ritual": UNWATCHED | PLAN | OF_PEOPLE | KEEP_IN_RITUAL,
+    # A part tried before it is saved: it changes nothing
+    "ritual_try": READS,
     "wake": UNWATCHED,
     "test_fire": UNWATCHED,
     "background": UNWATCHED,
@@ -130,6 +132,12 @@ MODEL_RUNS = {
     ("agreement.read_strict", "yours"): ModelRun(frozenset({"decisions.raise"})),
     # A ritual's first lines, from its rows
     ("rituals.word_run", "yours"): ModelRun(frozenset()),
+    # The brain, a group of pages at a time: what it changes is Jess's own, and it asks on the page about the rest
+    ("brain.tidy_run", "yours"): ModelRun(frozenset({"brain.merge_pages", "brain.mend_link", "brain.ask_which"})),
+    # Someone else's claims among its facts: the same, and none of it makes a claim something you said
+    ("brain.tidy_run", "shared"): ModelRun(
+        frozenset({"brain.merge_pages", "brain.mend_link", "brain.ask_which"}), tainted=True
+    ),
     # Your sent emails: what it saw is for the interview, never for the page
     ("writing.read_sent", "yours"): ModelRun(frozenset()),
     # The reader again: what it files away is decided by the trust rules
@@ -164,5 +172,5 @@ OF_MAIL = {
 }
 # The two of a file, one after the other
 OF_SOURCES = {"sources.read_run", "sources.go_run"}
-# Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `ritual` row
-AGENT_JOBS = {"rituals.part_run"}
+# Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `ritual` and `ritual_try` rows
+AGENT_JOBS = {"rituals.part_run", "rituals.try_run"}

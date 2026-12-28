@@ -29,12 +29,13 @@ from jess.commands.decisions.templates import (
     Template,
 )
 from jess.commands.decisions.views import Answered, DecisionState, DecisionView, database_now, get_decision
-from jess.commands.keys import KeyInAnswerError, find_keys
+from jess.commands.keys import KeyInAnswerError
 from jess.commands.layer import Actor, Command, CommandError, Done, Executed, execute
 from jess.commands.runs.parking import UNDO_FOR, resume_run
 from jess.commands.secrets.client import SecretsClient
 from jess.db.models import Decision
 from jess.jobs import defer_at
+from jess.parsing.keys import find_keys
 
 
 class Asked(BaseModel):
@@ -78,6 +79,8 @@ def answered(card: Decision) -> Answer | None:
 
 
 class _Question(DecisionKind):
+    undated = "Its run says when it needs an answer, if at all, and waits until then"
+
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:  # noqa: ARG002
         return None
 

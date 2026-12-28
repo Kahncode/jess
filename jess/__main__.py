@@ -10,10 +10,12 @@
 - `brain-search QUERY`: the pages that answer it as JSON, as the app finds them (`jess.commands.brain.command`).
 - `send-probe`: whether each mailbox's sign-in could send mail, for `jess doctor --security` (`jess.send_probe`).
 - `confined [PATH…]`: tries to get out of the process that reads files, for CI and for you (`jess.parsing.probe`).
+- `sandbox-probe`: what a run in the `sandbox` container could reach, tried from inside runs, for `jess doctor --security`
+  and CI (`jess.sandbox.probe`).
 - `data save|go-back TIME|return-to COMMIT|restore BUNDLE`: the data repository while Jess is stopped, for the host tools
   (`jess.data_command`).
-- `secrets [serve|create-key|recovery-kit|rotate-key|new-vault|expect-passkey|fetch|write-rules|
-  mail-rules|create-egress-keys|egress-rules]`: the `secrets` container's process, which imports nothing of `jess` (`jess_secrets.main`).
+- `secrets [serve|create-key|recovery-kit|rotate-key|new-vault|fetch|write-rules|
+  mail-rules|create-egress-keys|egress-rules|push-rules]`: the `secrets` container's process, which imports nothing of `jess` (`jess_secrets.main`).
 - `backups [run|now|install-wal-g]`: the `backups` container's process, which imports nothing of `jess` either
   (`jess_backups.main`).
 """
@@ -36,12 +38,12 @@ SECRETS_ACTIONS = (
     "recovery-kit",
     "rotate-key",
     "new-vault",
-    "expect-passkey",
     "fetch",
     "write-rules",
     "mail-rules",
     "create-egress-keys",
     "egress-rules",
+    "push-rules",
 )
 
 
@@ -90,6 +92,7 @@ def _parser() -> argparse.ArgumentParser:
     commands.add_parser("send-probe", help="say whether each mailbox's sign-in could send mail; nothing is sent")
     confined = commands.add_parser("confined", help="try to get out of the process that reads the files you add")
     confined.add_argument("paths", nargs="*", help="files this process can read, for that one to try")
+    commands.add_parser("sandbox-probe", help="try to get out of a run in the sandbox, and say which rules hold")
     data = commands.add_parser("data", help="the data repository while Jess is stopped, for the host tools")
     data.add_argument("action", choices=["save", "go-back", "return-to", "restore"])
     data.add_argument("given", nargs="?", help="the time, the commit or the bundle")
@@ -149,6 +152,12 @@ def main(argv: Sequence[str] | None = None) -> None:
             from shared.core.event_loop import run  # noqa: PLC0415
 
             sys.exit(run(print_probe(args.paths, sys.stdout, sys.stderr)))
+        case "sandbox-probe":
+            from jess.sandbox.probe import print_probe  # noqa: PLC0415
+            from jess.settings import get_settings  # noqa: PLC0415
+            from shared.core.event_loop import run  # noqa: PLC0415
+
+            sys.exit(run(print_probe(get_settings().sandbox, sys.stdout, sys.stderr)))
         case "secrets":
             from jess_secrets.main import main as secrets_main  # noqa: PLC0415
 

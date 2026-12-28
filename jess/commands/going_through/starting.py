@@ -12,6 +12,7 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.decisions.thread import ThreadRead
 from jess.commands.decisions.views import database_now
 from jess.commands.effects.emails import ThreadRef
 from jess.commands.layer import CommandError, NotFoundError
@@ -172,10 +173,13 @@ async def cant_go_through(session: AsyncSession, source_id: UUID, failure: Failu
     await _note(session, source_id, **failed, next_try_at=next_try, run_id=None)
 
 
-async def gone_through(session: AsyncSession, review: SourceReview, emails: list[str]) -> None:
+async def gone_through(session: AsyncSession, review: SourceReview, emails: list[str], read: ThreadRead | None) -> None:
     """`review`: as it is now, locked. It goes again at once if it was asked for meanwhile."""
     again = review.again_labelled
-    await _note(session, review.source_id, state="done", emails=emails, run_id=None, **_FORGOTTEN)
+    done: dict[str, object] = {"state": "done", "emails": emails, "run_id": None} | _FORGOTTEN
+    if read is not None:
+        done |= {"thread_emails": read.emails, "thread_first_at": read.first_at, "thread_last_at": read.last_at}
+    await _note(session, review.source_id, **done)
     if again is not None:
         await _queue(session, review.source_id, labelled=again)
 

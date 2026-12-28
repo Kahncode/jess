@@ -1,7 +1,8 @@
 // When and where a person can be reached, in words (jess-brain-2-forms.js, plan-item-1-with.js).
 
 import type { Schemas } from "@/api/client";
-import { type Formatter, minutesAhead } from "@/lib/format";
+import type { Formatter } from "@/lib/format";
+import { minutesAhead } from "@/lib/time-zones";
 import { saidOn } from "@/routes/brain/words";
 import { openText, openTimesOf } from "@/routes/projects/when/opening";
 import { capital } from "@/routes/rules/words";

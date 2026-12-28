@@ -3,7 +3,7 @@
 
 import type { Status as DotStatus } from "@/components/surfaces";
 import type { Formatter } from "@/lib/format";
-import type { Detail, Item } from "./data";
+import type { Detail, Item, NextStep } from "./data";
 import { STATUSES, type Status } from "./search";
 
 const DOTS: Partial<Record<Status, DotStatus>> = {
@@ -77,6 +77,32 @@ export function progressOf(item: Pick<Item, "progress" | "done_kind">): Progress
   };
 }
 
+/** "Marta", "Marta and Paul", "Marta, Paul and 2 more". */
+function named(names: string[]): string {
+  const [first = "", second, ...more] = names;
+  if (second === undefined) return first;
+  return more.length
+    ? `${first}, ${second} and ${String(more.length)} more`
+    : `${first} and ${second}`;
+}
+
+/** What comes after "Next:": the step and when it is planned, or why there is none. */
+export function nextWords(format: Formatter, next: NextStep): { text: string; when: string } {
+  const { step } = next;
+  if (step) {
+    const at = step.starts_at ? format.when(step.starts_at) : "";
+    return { text: step.title, when: step.on_date ? dueDay(format, step.on_date) : at };
+  }
+  const why = {
+    step: "",
+    waiting: `waiting on ${named(next.waiting_on.map((wait) => wait.who))}`,
+    blocked: `after ${named(next.blocked_by.map((item) => `"${item.title}"`))}`,
+    set_aside: "all of it is set aside",
+    none: "nothing yet",
+  };
+  return { text: why[next.state], when: "" };
+}
+
 const plural = (count: number, one: string) => `${String(count)} ${count === 1 ? one : `${one}s`}`;
 
 /** On a project's page: "3 of 9 tasks done, 14 h left", and the backlog growing. */
@@ -95,3 +121,10 @@ export function progressLine(item: Pick<Item, "progress" | "done_kind">): {
 }
 
 export { plural };
+
+/** "2nd", "3rd", "21st". */
+export function ordinal(n: number): string {
+  const teen = n % 100 > 10 && n % 100 < 14;
+  const end = teen ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th");
+  return `${String(n)}${end}`;
+}

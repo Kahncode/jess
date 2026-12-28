@@ -23,6 +23,7 @@ Talking with Jess, in the API: the agent loop, chats and their turns, questions,
 - **Compaction** (`compaction.py`): once what was said fills half the model's context, or 300 KB, its start is distilled into notes on its items, tasks, facts for [the brain](brain.md#in-runs) and a summary, by the model for summaries, or the chat's own when that one fails. All are written in one transaction with its removal from the context. The model is given up to 20 pages the chat read or wrote, so as not to say again what they say; one with someone else's words is left out when the turn has read none, since it would taint it. When both fail, or the brain can't be written, the chat goes on whole. The messages you see stay.
 - **What it asks and changes** (`changed.py`, `views.py`): a chat gives the approvals its tool calls raised (`tool_calls.decision_id`), and those asked again since because their target changed, open and answered, and the tasks its replies added, changed or moved, with their planned time before and after, without what you undid. A reply names its change set until it is undone. In the list, a chat waiting for an approval is `needs_yes`.
 - **A no with a reason** to an [effect](effects.md)'s card is written in the chat that asked, as a message of yours, and its turn revises what it asked for. When no chat asked, a new one opens with it (`instead.py`). What you want changed in a [draft](mail-replies.md#the-draft) is written in the same way, in the chat that wrote it.
+- **What is in the way** of a task put off three times: your answer to [that card](scheduling.md#what-slipped) opens a chat on the task, named after it (`in_the_way.py`). Its first message, written by code, has your answer and the last five times that passed, with nothing in `own_words`, and its first turn starts at once.
 - **Over a limit** (D99) the turn answers, and its reply says which limit (`over_limit`).
 - **Others' words** reach it [checked and marked](outside-words.md): titles, tools' answers, and the summary a compaction leaves in a chat that read some. When something couldn't be checked, or the brain couldn't be searched, its reply ends by saying so.
 - **A chat that read others' words** stays tainted: its later turns start tainted, with the sources of those before.
@@ -38,7 +39,7 @@ The tool `ask_user` raises a card of kind `runs.choose`, `runs.confirm` or `runs
 
 ## Pasted keys
 
-`jess/commands/keys.py` (D96): a key of a known format is taken out of what you write before it is stored, logged or read by a model, and the answer says where it was in the text, so that the app can offer to save it. A string that only looks random is refused with 409 `might_be_a_key` and nothing is kept; the same text goes with `send_anyway`. An answer to a card that holds a key is refused (422 `key_in_answer`).
+`jess/parsing/keys.py` finds them, and `jess/commands/keys.py` has the refusals (D96): a key of a known format is taken out of what you write before it is stored, logged or read by a model, and the answer says where it was in the text, so that the app can offer to save it. A string that only looks random is refused with 409 `might_be_a_key` and nothing is kept; the same text goes with `send_anyway`. An answer to a card that holds a key is refused (422 `key_in_answer`).
 
 ## Tests
 

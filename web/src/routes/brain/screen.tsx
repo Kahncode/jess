@@ -1,8 +1,9 @@
-// The Brain's place in the app (src/screens.ts). `open`: a page, by its path, or `new`.
+// The Brain's place in the app (src/screens.ts), with the page of a source. `open`: a page, by its path, or `new`.
 
 import { createRoute } from "@tanstack/react-router";
 
 import { BrainScreen } from "@/routes/brain/brain";
+import { sourceRoute } from "@/routes/sources/route";
 import { frameRoute } from "@/shell/frame-route";
 import type { Screen } from "@/shell/registry";
 
@@ -19,4 +20,5 @@ const brainRoute = createRoute({
 export const brainScreen = {
   entry: { label: "Brain", to: "/brain", icon: "book", place: "menu", order: 30 },
   route: brainRoute,
+  more: [sourceRoute],
 } satisfies Screen;

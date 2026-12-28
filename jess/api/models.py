@@ -12,11 +12,13 @@ from jess.api.secrets import SecureField
 from jess.api.written import Written
 from jess.commands import Actor, execute
 from jess.commands.backups.first import try_first
+from jess.commands.models.daily import ROUTINE
 from jess.commands.models.embeddings import EmbeddingModelView, list_embedding_models
 from jess.commands.models.key import check_credit, open_key_field, try_key
-from jess.commands.models.prices import ROUTINE, ModelView, list_models, read_prices
+from jess.commands.models.prices import ModelView, list_models, read_prices
 from jess.commands.models.roles import ChoicesView, PickModels, Role, SetRoleModel, read_choices
 from jess.commands.models.speech import SpeechModelView, list_speech_models
+from jess.commands.models.voices import VoiceModelView, list_voice_models
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.inventory import SecretView
 
@@ -34,13 +36,17 @@ _KEY: dict[int | str, dict[str, Any]] = _VAULT | {
 }
 _UNLISTED: dict[int | str, dict[str, Any]] = {
     HTTPStatus.NOT_FOUND: {"description": "OpenRouter lists no such model with a price"},
-    HTTPStatus.UNPROCESSABLE_CONTENT: {"description": "`role_not_offered`: nothing uses this role yet"},
+    HTTPStatus.UNPROCESSABLE_CONTENT: {
+        "description": "`role_not_offered`: nothing uses this role yet; `no_voice`: only reading aloud has one"
+    },
 }
 
 
 class RoleModel(BaseModel):
-    # None: the one the role follows again; for the brain's search, no model
+    # None: the one the role follows again; for the brain's search and reading aloud, no model
     model: str | None
+    # To read aloud: one of the model's, its first when none is said
+    voice: str | None = None
 
 
 def _client(request: Request) -> SecretsClient:
@@ -63,6 +69,12 @@ async def get_speech_models(session: Session) -> list[SpeechModelView]:
 async def get_embedding_models(session: Session) -> list[EmbeddingModelView]:
     """The models that find pages of the brain by their meaning and keep nothing of it, the cheapest first."""
     return await list_embedding_models(session)
+
+
+@router.get("/voices")
+async def get_voice_models(session: Session) -> list[VoiceModelView]:
+    """The models that read aloud and keep nothing of it, with their voices, the cheapest first."""
+    return await list_voice_models(session)
 
 
 @router.post("/key/fields", responses=_VAULT)
@@ -95,4 +107,6 @@ async def pick_models(session: Session, body: PickModels) -> Written[ChoicesView
 
 @router.put("/roles/{role}", responses=_UNLISTED)
 async def set_role_model(session: Session, role: Role, body: RoleModel) -> Written[ChoicesView]:
-    return Written.of(await execute(session, SetRoleModel(role=role, model=body.model), actor=Actor.YOU))
+    return Written.of(
+        await execute(session, SetRoleModel(role=role, model=body.model, voice=body.voice), actor=Actor.YOU)
+    )

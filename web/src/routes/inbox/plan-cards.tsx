@@ -1,5 +1,5 @@
 // Beside the cards about the plan (daily-1-planning.js): the task that doesn't fit and why the days until then are
-// full, or what would move, from when to when.
+// full, what would move, from when to when, or the times a task had without being done.
 
 import { useQuery } from "@tanstack/react-query";
 
@@ -76,16 +76,34 @@ function Moves({ beside, format }: { beside: BesideOf<"moves">; format: Formatte
   );
 }
 
+function PutOff({ beside, format }: { beside: BesideOf<"put_off">; format: Formatter }) {
+  return (
+    <Part title="What happened">
+      <Lines>
+        {beside.times.map(({ starts_at: at, event_there: taken }) => (
+          <Line
+            key={at}
+            main={taken ? "Planned, something else was there" : "Planned, not done"}
+            end={<span className="small muted num">{format.when(at)}</span>}
+          />
+        ))}
+      </Lines>
+    </Part>
+  );
+}
+
 /** Beside the card open, when it is about the plan. */
 export function PlanAside({ card }: { card: Card }) {
   const format = useFormat();
   const noFit = besideOf(card, "no_fit");
   const moves = besideOf(card, "moves");
-  if (!noFit && !moves) return null;
+  const putOff = besideOf(card, "put_off");
+  if (!noFit && !moves && !putOff) return null;
   return (
     <aside className="inbox-aside">
       {noFit && <NoFit beside={noFit} format={format} />}
       {moves && <Moves beside={moves} format={format} />}
+      {putOff && <PutOff beside={putOff} format={format} />}
     </aside>
   );
 }

@@ -8,7 +8,7 @@
   const kit = J.section('Recovery kit', `<p data-from="setup">Version <span class="num">3</span>, from Sat 12/12. You checked its code the same day.</p>${command('sudo jess recovery-kit', 'Run this on your server to see it again. It never comes through this app: it holds the key to your vault.')}`);
 
   const working = () => `<div class="j-two"><div class="j-page">
-    ${J.section('Latest backups', facts([['On this server', '2 min ago. Every change, kept 7 days'], ['In your bucket', 'Today 14:00. Every hour, kept for good'], ['Size', '<span class="num">1.2 GB</span> of your <span class="num">5 GB</span> limit'], ['Last test', 'Tue 01/12: restored and checked']]), 'Nothing is sent when nothing changed.')}
+    ${J.section('Latest backups', facts([['On this server', '2 min ago. Every change, kept 7 days'], ['In your bucket', 'Today 14:00. Every hour, kept for good'], ['Size', '<span class="num">1.2 GB</span> of your <span class="num">5 GB</span> limit'], ['Last test', 'Tue 01/12: restored and checked']]), 'Each copy sends only what is new.')}
     ${J.section('Where they go', `${facts([['Bucket', 'jess-backups'], ['Address', 'storage.example.com']])}${secret('Bucket key', '12/12/26', 'Kept in your vault, and in your recovery kit.')}<p class="small muted">I never delete a backup there on my own.</p><div><button class="btn">Change the bucket</button></div>`)}
     ${J.section('Heartbeat', J.from('setup', `${J.lines([ok('I am running', 'Last sign 3 min ago<br>https://ping.example.com/first-check'), ok('Backups reach the bucket', 'Last sign today 14:00<br>https://ping.example.com/second-check')])}<div><button class="btn">Change the addresses</button></div>`), 'If either sign stops, the heartbeat service emails you, even when I am down.')}</div>
     <div class="j-page">
@@ -22,11 +22,11 @@
   const guide = () => `<div class="j-page"><div>${J.seg(['Cloudflare R2', 'Backblaze B2', 'Another'], 'Cloudflare R2')}</div>
     ${step(1, 'Make a private bucket', '', `Make it in ${J.out('Cloudflare, R2')}. Add a lock rule of 30 days, so nobody can delete a recent backup. Leave out any rule that deletes old files.`)}
     ${step(2, 'Make a key for this bucket only', '', `Make it in ${J.out('Cloudflare, R2 API tokens')}. It may read and write there, and nowhere else.`)}
-    ${step(3, 'Bring them here', `${field('Address', 'storage.example.com', '')}${field('Bucket', 'jess-backups', '')}${field('Key ID', 'K004a1b2c3', '')}${typed('Key secret', 'xxxxxxxxxxxxxxxx')}${field('Warn me at', '5 GB')}<div><button class="btn">Test the bucket</button></div>`)}
+    ${step(3, 'Bring them here', `${field('Address', 'storage.example.com', '')}${field('Bucket', 'jess-backups', '')}${field('Key ID', 'K004a1b2c3', '')}${typed('Key secret', 'xxxxxxxxxxxxxxxx')}${field('Warn me at', '5 GB')}<div><button class="btn">Test and save the bucket</button></div>`)}
     ${help()}</div>`;
   const setUp = () => `<div class="j-two"><div class="j-page">
     ${J.section('Where should backups go?', guide(), 'A storage bucket you own, at another company than your server.')}</div>
-    <div class="j-page">${J.section('The test', J.from('fixed', J.lines([ok('I can write and read it')])))}
+    <div class="j-page">${J.section('The test', J.from('fixed', `${J.lines([ok('I can write and read it')])}<p>The bucket is saved, and backups now go there. Your new recovery kit is still to be saved.</p>`))}
     ${J.section('Then save your new kit', `${command('sudo jess recovery-kit', 'It now holds the bucket key too. Run this on your server and keep it in your password manager.')}${J.field('Check code, from the last line', '', '6 letters')}<div><button class="btn primary">Check the code</button></div>`)}</div></div>`;
 
   const goBack = () => `<div class="j-page" style="max-width:640px">${J.back('Backups', 'settings:Backups')}

@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from jess_host.doctor.facts import parse_env_file
+from jess_host.install import apparmor
 from jess_host.install.actions import Action, File, Folder, Run, Secret
 from jess_host.install.machine import Machine, Owner
 
@@ -60,6 +61,8 @@ FOLDERS = (
     Spec(SOURCE_BACKUPS, USER, GROUP, 0o2770),
     Spec("captures", USER, GROUP, 0o2770),
     Spec("sources", USER, GROUP, 0o2770),
+    # In no backup and no snapshot: its dumps are deleted 30 days after the last answer (tech §4.8)
+    Spec("imports", USER, GROUP, 0o2770),
     Spec("workspaces", USER, GROUP, 0o2770),
     Spec("vault", USER, GROUP, 0o700),
     Spec(INDEX, USER, GROUP, 0o700),
@@ -75,13 +78,15 @@ FOLDERS = (
 # Compose mounts each secret file into the containers that need it, with the file's own owner and mode. PostgreSQL
 # reads both passwords as its own user, the migrations and the API as jess: the folder above closes them to everyone
 # else on the server. The updater token is read by the API alone; the service credential by the API, the worker and
-# `secrets`; the brain token by the API, the worker and `brain`; the proxy's credential by `secrets` and `egress`
+# `secrets`; the brain token by the API, the worker and `brain`; the sandbox's by the API, the worker and `sandbox`, which
+# has a user of its own; the proxy's credential by `secrets` and `egress`
 SECRETS = (
     Spec("config/secrets/db_owner_password", ROOT, ROOT, 0o444),
     Spec("config/secrets/db_app_password", ROOT, ROOT, 0o444),
     Spec("config/secrets/updater_token", USER, GROUP, 0o400),
     Spec("config/secrets/secrets_token", USER, GROUP, 0o400),
     Spec("config/secrets/brain_token", USER, GROUP, 0o400),
+    Spec("config/secrets/sandbox_token", ROOT, ROOT, 0o444),
     Spec("config/secrets/egress_token", USER, GROUP, 0o400),
 )
 ENV_FILE = "config/.env"
@@ -90,12 +95,17 @@ ENV_MODE = 0o640
 
 def changes(machine: Machine, root: Path) -> list[Action]:
     """
-    All that the instance's folder needs before the stack starts: the account, the folders and the secrets.
+    All that Jess needs before the stack starts: the account, the folders, the secrets and the sandbox's profile.
 
     The installer and the updater both apply this list, so what a release adds here reaches new and existing servers.
     """
     known = ids(machine)
-    return [*account(machine), *folders(machine, root, known), *secrets(machine, root, known)]
+    return [
+        *account(machine),
+        *folders(machine, root, known),
+        *secrets(machine, root, known),
+        *apparmor.actions(machine),
+    ]
 
 
 def account(machine: Machine) -> list[Action]:

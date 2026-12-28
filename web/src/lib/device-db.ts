@@ -8,7 +8,7 @@ export const SAVED = "saved";
 export const ANSWERS = "answers";
 /** What you added and Jess hasn't yet, by id. */
 export const CAPTURES = "captures";
-/** Recordings, in the pieces they came in: [capture id, number]. */
+/** Recordings, in the pieces they came in, and files, in one: [capture id, number]. */
 export const PIECES = "pieces";
 
 const STORES: [string, IDBObjectStoreParameters?][] = [

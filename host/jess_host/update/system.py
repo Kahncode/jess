@@ -10,14 +10,14 @@ from pathlib import Path
 from typing import TextIO
 
 from jess_host.image_signature import verify_image
-from jess_host.install import brain_image, host_tools, layout, release, release_note, stack
+from jess_host.install import host_tools, layout, part_images, release, release_note, stack
 from jess_host.install.actions import Action, apply_all
 from jess_host.install.machine import InstallError
 from jess_host.install.system import SystemMachine
 from jess_host.update import api, config_folder, database, folders, registry, vault_file
 from jess_host.update.context import updates_folder
-from jess_host.update.images import parse_images, unused_brains
-from jess_host.update.ports import Answer, Disk, Health, LocalImage, Mode, PauseStatus, Release, UpdateError
+from jess_host.update.images import parse_images, unused_parts
+from jess_host.update.ports import Answer, Checked, Disk, Health, LocalImage, Mode, PauseStatus, Release, UpdateError
 from jess_host.update.state import timestamp
 
 PROJECT = "jess"
@@ -95,7 +95,7 @@ class SystemInstance:
         try:
             with release.image_files(self.machine, target.image) as files:
                 compose = (files / "deploy" / "compose.yaml").read_text(encoding="utf-8")
-                brain_image.fetch(self.machine, compose, _signed)
+                part_images.fetch(self.machine, compose, _signed)
                 shutil.rmtree(staged, ignore_errors=True)
                 staged.mkdir(mode=0o700, parents=True)
                 shutil.copytree(files / "deploy", staged / "deploy")
@@ -127,12 +127,13 @@ class SystemInstance:
         command = host_tools.executable(version)
         return self._command(str(command), "layout", "--root", str(self._root)).splitlines()
 
-    def doctor(self, version: str) -> dict[str, str]:
+    def doctor(self, version: str) -> dict[str, Checked]:
         command = host_tools.executable(version)
         completed = self.machine.run([str(command), "doctor", "--security", "--json", "--root", str(self._root)])
         try:
             report = json.loads(completed.stdout)
-            return {str(result["id"]): str(result["status"]) for result in report["results"]}
+            found = report["results"]
+            return {str(each["id"]): Checked(str(each["status"]), str(each["message"])) for each in found}
         except (ValueError, KeyError, TypeError) as error:
             reason = (completed.stderr.strip().splitlines() or [f"exit code {completed.code}"])[-1]
             msg = f"`{command} doctor` gave no results: {reason}"
@@ -166,6 +167,9 @@ class SystemInstance:
 
     def report(self, result: dict[str, str | None]) -> None:
         self.updates_api.report(result)
+
+    def report_self_check(self, result: dict[str, object]) -> None:
+        self.admin.call("POST", "/self-check/results", result)
 
     # The snapshot
     def dump_database(self, path: Path) -> None:
@@ -235,9 +239,9 @@ class SystemInstance:
         listed = self._command("docker", "image", "ls", "--digests", "--no-trunc", "--format", "{{json .}}", repository)
         return parse_images(listed, repository)
 
-    def unused_brain_images(self, kept: list[Release]) -> list[str]:
+    def unused_part_images(self, kept: list[Release]) -> list[str]:
         try:
-            return unused_brains(self.machine, kept, self.images)
+            return unused_parts(self.machine, kept, self.images)
         except InstallError as error:
             raise UpdateError(str(error)) from error
 

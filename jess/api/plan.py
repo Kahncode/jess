@@ -17,6 +17,7 @@ from jess.commands.planning.days import PlanDay, read_days
 from jess.commands.planning.moving import UnpinBlock, move_block
 from jess.commands.planning.place import BlockPlace, read_place
 from jess.commands.planning.runs import PlanRunView, has_plan, read_run
+from jess.commands.planning.slipped_day import SlippedDay, read_slipped
 from jess.commands.planning.starting import allow_exception, keep_plan_shown, preview_plan, start_replan
 from jess.commands.planning.view import PlanView, read_plan
 from jess.commands.planning.ways_out import MoveToNextWeek, next_week
@@ -67,6 +68,12 @@ async def get_days(
     if not timedelta(0) <= last - first < LONGEST:
         raise HTTPException(HTTPStatus.UNPROCESSABLE_ENTITY, "The last day comes after the first, within 100 days")
     return await read_days(session, first, last, clock.now())
+
+
+@router.get("/plan/slipped/{day}")
+async def get_slipped(session: Session, day: date) -> SlippedDay:
+    """What was planned that day and wasn't done in its time, with when it is now, and what undoes that."""
+    return await read_slipped(session, day, clock.now())
 
 
 @router.get("/plan/runs/{run_id}", responses=REFUSED)

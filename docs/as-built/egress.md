@@ -1,6 +1,6 @@
 # The way out of the sandbox, as built
 
-What code Jess runs may reach, and with which keys (M11b). The target: [tech §1.4](../spec/technical/01-backbone.md), D169. The sandbox itself isn't built yet, so no run has a way out yet: the tests and CI stand in for one.
+What code Jess runs may reach, and with which keys (M11b). The target: [tech §1.4](../spec/technical/01-backbone.md), D169. [The sandbox](sandbox.md) is built, but gives no run a way out yet: the tests and CI stand in for one.
 
 ## Who does what
 
@@ -37,7 +37,7 @@ Whatever the policy, no private, loopback, link-local, carrier-grade, tailnet or
 What this doesn't do:
 
 - **An answer isn't masked.** A service that repeats its caller's key in what it answers tells it to the run. The run can send it to no other host than those that may get it, but it can hand it back in its result. The proxy's own answers, logs and errors never hold a key.
-- **A request in progress isn't cut** when its run is stopped; the next one is refused. It ends with the run's process, which the sandbox will kill. WebSockets are therefore off: the proxy removes `Upgrade`, or one would stay open for good.
+- **A request in progress isn't cut** when its run is stopped; the next one is refused. It ends with the run's process, which the sandbox kills. WebSockets are therefore off: the proxy removes `Upgrade`, or one would stay open for good.
 
 ## What was reached
 

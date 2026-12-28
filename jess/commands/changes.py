@@ -17,6 +17,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.db.models import Base, Change
 
+# Whose rows go for good, whatever is undone. What a change set wrote there is put back in those that are still there,
+# and never keeps the rest from being undone: migration 0089 records who a passage is about, when two people become one
+_GOES_FOR_GOOD = frozenset({"source_segments"})
+
 type ChangeKind = Literal["added", "changed", "removed"]
 
 
@@ -105,11 +109,14 @@ async def changed_since(
     """
     What changed since in the rows these changes wrote: empty while every value they wrote is current (D53).
 
+    But in the tables whose rows go for good.
+
     With `lock`, the rows are locked until the transaction ends, so no other write can change them before an undo.
     """
     by_table: dict[str, list[RecordedChange]] = defaultdict(list)
     for change in changes:
-        by_table[change.table_name].append(change)
+        if change.table_name not in _GOES_FOR_GOOD:
+            by_table[change.table_name].append(change)
     found: list[ChangedSince] = []
     for table_name in sorted(by_table):
         table_changes = by_table[table_name]

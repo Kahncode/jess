@@ -15,6 +15,7 @@ import { HelpBeside } from "@/routes/chats/guide-help";
 import { Calendars } from "@/routes/connect/calendars";
 import { aheadQuery, type Connection } from "@/routes/connect/data";
 import { type FoundLine, linesOf, titleOf } from "@/routes/connect/found";
+import { PeopleBack } from "@/routes/connect/people-back";
 import { useChecks } from "@/routes/connect/use-checks";
 import { useConnect } from "@/routes/connect/use-connect";
 import { Section } from "@/routes/settings/section";
@@ -157,6 +158,7 @@ export function AccountTest({ connection, warning, from, children }: AccountTest
         )}
       </FoundWithHelp>
       {asked.length > 0 && <WhichIsMine candidates={asked} onSay={say} />}
+      <PeopleBack account={connection} />
       <Calendars connection={connection} />
     </>
   );

@@ -7,6 +7,8 @@ at the first byte (`confine`), and which is killed past its limits. What comes b
 
 - `model`, `parent`: what is asked and answered, and starting the process.
 - `child`, `confine`, `probe`: the process, what it gives up, and the check that it did (`python -m jess confined`).
+- `archives`, `unpacking`, `sifting`, `keys`: a dump (tech §4.8), its archives unpacked and what is in each file, without
+  what looks like a secret. The first is the worker's side.
 - `kinds`: what a file is, by its content. `pdf`, `office`, `sheets`, `mail`, `words`: reading each. `budget`: the limits.
 """
 

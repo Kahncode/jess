@@ -14,8 +14,10 @@ from sqlalchemy.exc import IntegrityError
 
 from jess.commands import Actor, execute
 from jess.commands.agreement.working import SaveWorking
+from jess.commands.brain.paths import PageKind
 from jess.commands.effects import doing
 from jess.commands.runs.leases import HeldRun, RunKind
+from jess.commands.tidying import tidying_run
 from jess.db.database import Database
 from jess.db.time_models import RUN_KINDS, TRIGGERS
 from jess.jobs import AGENTS, Work, job_app
@@ -24,7 +26,7 @@ from jess.tools.grants import grants_for
 from jess.tools.registry import TOOLS
 from tests.brain_desk import data_folder
 from tests.capture_desk import Capturing
-from tests.conftest import write_headers
+from tests.conftest import ScratchDatabase, write_headers
 from tests.fake_openrouter import Reply, calls
 from tests.going_through_desk import Found, steps
 from tests.mail_follow_desk import FOLLOW_UP, Following
@@ -45,6 +47,7 @@ from tests.run_rows import (
 from tests.sorting_desk import add, there
 from tests.sorting_model import found, thing
 from tests.source_desk import source_desk
+from tests.tidying_desk import Tidying, same
 from tests.writing_desk import send
 
 
@@ -72,10 +75,16 @@ def test_an_agents_run_gets_the_tools_and_the_way_out_of_its_row(trigger: str) -
 
 
 @pytest.fixture
+def settings(migrated_database: ScratchDatabase, tmp_path: Path) -> JessSettings:
+    return migrated_database.settings().model_copy(update={"data": DataSettings(root=data_folder(tmp_path / "brain"))})
+
+
+@pytest.fixture
 async def desk(
     settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[Capturing]:
     async with source_desk(settings, database, user_id, tmp_path, monkeypatch) as capturing:
+        monkeypatch.setattr(tidying_run, "get_settings", lambda: capturing.settings)
         yield capturing
 
 
@@ -97,6 +106,8 @@ async def _start(desk: Capturing, job: str, words: str) -> None:
         path = f"/api/automations/routines/{made['routine']}/run-now"
         assert (await desk.api.post(path, headers=write_headers())).is_success
         await desk.work()
+    elif job == "brain.tidy_run":
+        await _tidy(desk, claimed=words == "shared")
     else:
         strict = {"line": 1, "rule": {"kind": "gap", "minutes": 15}}
         desk.desk.outside.answers = [calls("final_result", strict=[strict])]
@@ -104,6 +115,16 @@ async def _start(desk: Capturing, job: str, words: str) -> None:
             command = SaveWorking(together="", judging="Always 15 minutes after a meeting.", base_revision_id=None)
             await execute(session, command, actor=Actor.YOU)
         await desk.work()
+
+
+async def _tidy(desk: Capturing, *, claimed: bool) -> None:
+    root = desk.settings.data.root
+    assert root is not None
+    tidying = Tidying(desk, root)
+    how = "claimed:" if claimed else ""
+    await tidying.page(PageKind.PERSON, "Marta", f"{how}Opens at nine")
+    await tidying.page(PageKind.PERSON, "Marta Lind", "Opens at ten")
+    await tidying.sunday(same)
 
 
 def _steps() -> Reply:
@@ -169,8 +190,7 @@ async def replies(
 async def mail(
     settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[SortingMail]:
-    kept = settings.model_copy(update={"data": DataSettings(root=data_folder(tmp_path))})
-    async with sorting_mail(kept, database, user_id, tmp_path, monkeypatch, organize=True) as desk:
+    async with sorting_mail(settings, database, user_id, tmp_path, monkeypatch, organize=True) as desk:
         yield desk
 
 

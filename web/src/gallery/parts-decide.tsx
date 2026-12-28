@@ -11,11 +11,22 @@ import { Icon } from "@/components/icon";
 import { GuideResults, SetupGuide } from "@/components/guide";
 import { InjectionCard } from "@/components/injection";
 import { Markdown } from "@/components/markdown";
+import { OutsideLink } from "@/components/outside-link";
 import { Outside } from "@/components/surfaces";
 import { UndoLine } from "@/components/undo-line";
 import { BUCKET_GUIDES } from "@/guides/bucket";
 import { Answerable, Part } from "@/gallery/frame";
-import { DENTIST, EMAIL, FAILED, GIFT, INJECTION, LISBON, MOVE, WEEKLY } from "@/gallery/data";
+import {
+  DENTIST,
+  EMAIL,
+  FAILED,
+  GIFT,
+  INJECTION,
+  LISBON,
+  MOVE,
+  WEEKLY,
+  WHICH,
+} from "@/gallery/data";
 import { FIRST, IMITATED, UNKNOWN } from "@/gallery/data-warnings";
 
 const ignore = () => undefined;
@@ -141,6 +152,11 @@ export function Questions() {
           render={(onDone) => <DecisionCard {...LISBON} fold onAnswer={ignore} onDone={onDone} />}
         />
       </Part>
+      <Part name="Choose, with a quiet answer that changes nothing">
+        <Answerable
+          render={(onDone) => <DecisionCard {...WHICH} onAnswer={ignore} onDone={onDone} />}
+        />
+      </Part>
       <Part name="Confirm: buttons, marked by their fill">
         <Answerable
           render={(onDone) => <DecisionCard {...WEEKLY} onAnswer={ignore} onDone={onDone} />}
@@ -242,6 +258,9 @@ export function Around() {
         <Outside source="Email from Contoso, 14/12/26">
           &quot;Could you send the revised quote before Thursday?&quot;
         </Outside>
+        <p className="small">
+          <OutsideLink href="https://mail.example/quote">Open the email</OutsideLink>
+        </p>
       </Part>
       <Part name="How sure Jess is of a fact">
         <div className="card">

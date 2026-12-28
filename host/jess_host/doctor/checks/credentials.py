@@ -5,7 +5,8 @@ None is outside `secrets`: not in an environment, a setting, a file mounted in a
 known by the form their service gives them, so one is found under any name. The message says where, never what.
 
 In the files, only text is searched. Not in `vault/`, whose values are encrypted, nor in `db/`, `index/` and `backups/`,
-which are databases' own and compressed: what `index/` holds is in `data/` too.
+which are databases' own and compressed: what `index/` holds is in `data/` too. Nor in `imports/`: a dump may well hold
+keys, which code takes out before a model reads any of it, and it is deleted after a time (tech §4.8).
 """
 
 import re
@@ -16,7 +17,7 @@ from jess_host.doctor.core import Result, Status, check
 from jess_host.doctor.facts import Context
 
 _CONFIG = ("config", "config/secrets")
-_NOT_SEARCHED = ("vault", "db", "index", "backups")
+_NOT_SEARCHED = ("vault", "db", "index", "backups", "imports")
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,13 @@ _MODELS = _Credential(
     "Remove it there, delete the key at https://openrouter.ai/settings/keys, then give Jess a new one in Settings, "
     "Tools and models.",
 )
+# As `secrets` writes it in the vault (jess_secrets/push/key.py)
+_PUSH = _Credential(
+    "push-credentials",
+    "key that signs your notifications",
+    re.compile(r"\bjess-push-[\w-]{43}"),
+    "Remove it there, and report it: Jess never writes it outside the vault.",
+)
 
 
 @check(_GOOGLE.id, group="security")
@@ -53,6 +61,11 @@ def google_credentials(context: Context) -> list[Result]:
 @check(_MODELS.id, group="security")
 def model_credentials(context: Context) -> list[Result]:
     return _outside_the_vault(context, _MODELS)
+
+
+@check(_PUSH.id, group="security")
+def push_credentials(context: Context) -> list[Result]:
+    return _outside_the_vault(context, _PUSH)
 
 
 def _outside_the_vault(context: Context, credential: _Credential) -> list[Result]:

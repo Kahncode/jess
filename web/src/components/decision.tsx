@@ -62,6 +62,8 @@ export interface DecisionProps {
   answers: Answers;
   /** The decide-by time, already written; `soon` when it is close: amber, "look now". */
   decideBy?: DecideByProps | undefined;
+  /** A quiet answer under the others, for a question that needs none: "Leave it". */
+  dismiss?: Pick<Choice, "id" | "label"> | undefined;
   /** Runs on the press: the answer counts at once. A filled-in value is its text. */
   onAnswer: (answer: string) => void;
   /** Runs once the beat has played: the next question takes this one's place. */
@@ -112,7 +114,8 @@ export function Option({
   );
 }
 
-function DecideBy({ text, soon, onLater }: DecideByProps) {
+/** When it is needed, and Later. */
+export function DecideBy({ text, soon, onLater }: DecideByProps) {
   return (
     <p className={soon ? "small flex items-center gap-2" : "small muted"}>
       {soon && <Dot status="soon" />}
@@ -202,7 +205,7 @@ function Choices({
 }
 
 export function DecisionCard(props: DecisionProps) {
-  const { question, why, answers, decideBy, onAnswer, onDone, fold } = props;
+  const { question, why, answers, decideBy, dismiss, onAnswer, onDone, fold } = props;
   const title = useId();
   const { card, answer, beat, press } = useAnswer(onAnswer, onDone, fold);
   const state = { answer, beat, onPress: press };
@@ -218,6 +221,17 @@ export function DecisionCard(props: DecisionProps) {
       {answers.kind === "choose" && <Choices answers={answers} {...state} />}
       {answers.kind === "confirm" && <AnswerButtons answers={answers.buttons} {...state} />}
       {decideBy && <DecideBy {...decideBy} />}
+      {dismiss && (
+        <p className="small">
+          <LinkButton
+            onClick={() => {
+              press(dismiss.id);
+            }}
+          >
+            {dismiss.label}
+          </LinkButton>
+        </p>
+      )}
     </section>
   );
 }

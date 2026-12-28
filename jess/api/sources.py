@@ -1,6 +1,8 @@
 """`/api/sources`: the files you added, what Jess read in them, and the files themselves (features §5b, tech §2.9)."""
 
 from http import HTTPStatus
+from pathlib import Path
+from typing import Any
 from urllib.parse import quote
 from uuid import UUID
 
@@ -26,7 +28,10 @@ from jess.commands.sources.views import (
 )
 
 router = APIRouter(prefix="/sources", tags=["sources"])
-_ANY_TYPE = "application/octet-stream"
+ANY_TYPE = "application/octet-stream"
+FILE: dict[int | str, dict[str, Any]] = {
+    HTTPStatus.OK: {"content": {ANY_TYPE: {"schema": {"type": "string", "format": "binary"}}}}
+}
 # Someone else's file: saved, never opened as a page of Jess's own address, whatever is in it or its name says
 _FILE_HEADERS = {
     "Cache-Control": "private, no-store",
@@ -34,6 +39,11 @@ _FILE_HEADERS = {
     "Content-Security-Policy": "default-src 'none'; sandbox",
     "Cross-Origin-Resource-Policy": "same-origin",
 }
+
+
+def to_save(path: Path, name: str) -> FileResponse:
+    disposition = f"attachment; filename*=UTF-8''{quote(name, safe='')}"
+    return FileResponse(path, media_type=ANY_TYPE, headers=_FILE_HEADERS | {"Content-Disposition": disposition})
 
 
 class FileMissingError(CommandError):
@@ -61,7 +71,7 @@ async def get_one(session: Session, source_id: UUID, position: Position = 0) -> 
 @router.get(
     "/{source_id}/file",
     response_class=FileResponse,
-    responses=REFUSED | {HTTPStatus.OK: {"content": {_ANY_TYPE: {"schema": {"type": "string", "format": "binary"}}}}},
+    responses=REFUSED | FILE,
 )
 @unlogged
 async def download(session: Session, source_id: UUID) -> FileResponse:
@@ -70,8 +80,7 @@ async def download(session: Session, source_id: UUID) -> FileResponse:
     path = SourceFiles.configured().path(source.sha256 or "")
     if not path.is_file():
         raise FileMissingError
-    disposition = f"attachment; filename*=UTF-8''{quote(source.name, safe='')}"
-    return FileResponse(path, media_type=_ANY_TYPE, headers=_FILE_HEADERS | {"Content-Disposition": disposition})
+    return to_save(path, source.name)
 
 
 @router.post("/{source_id}/try", responses=REFUSED)

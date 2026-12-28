@@ -1,7 +1,8 @@
 """
 Where `secrets` sends the credentials it holds (tech §1.5, §1.18).
 
-Google's go to Google itself, and the model key to OpenRouter itself, not to the end-to-end tests' fake ones.
+Google's go to Google itself, the model key to OpenRouter itself and notifications to the browsers' push services, not to
+the end-to-end tests' fake ones.
 """
 
 import re
@@ -9,9 +10,9 @@ import re
 from jess_host.doctor.core import Result, Status, check
 from jess_host.doctor.facts import Context
 
-# What makes `secrets` take another address for Google or OpenRouter: the setting itself (jess_secrets.settings, whatever its case),
+# What makes `secrets` take another address for Google, OpenRouter or the push services: the setting itself (jess_secrets.settings, whatever its case),
 # the environment that allows it, or another config file than the image's
-_ELSEWHERE = re.compile(r"(google|openrouter)(__.*)?", re.IGNORECASE)
+_ELSEWHERE = re.compile(r"(google|openrouter|push)(__.*)?", re.IGNORECASE)
 _PRODUCTION = "prod"
 _IMAGE_CONFIG = re.compile(r"/app/\w+/config/config\.prod(\.\w+)?\.yaml")
 
@@ -35,8 +36,8 @@ def google_address(context: Context) -> list[Result]:
     ]
     if places:
         message = (
-            "Settings that can send your Google sign-ins or your OpenRouter key elsewhere than to Google and OpenRouter "
-            f"are on: {', '.join(places)}."
+            "Settings that can send your Google sign-ins, your OpenRouter key or your notifications elsewhere than to "
+            f"Google, OpenRouter and your browsers' push services are on: {', '.join(places)}."
         )
         fix = (
             "Remove them from config/compose.yaml, recreate the containers with `docker compose up --detach`, then "

@@ -1,20 +1,23 @@
 """The live stream (tech §1.16): changes from any writer arrive, a reconnect replays them, and it ends with its session."""
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, MutableMapping
 from contextlib import asynccontextmanager
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from httpx2 import ASGITransport, AsyncClient
 
-from jess.api.events import listening, stream_events
+from jess.api.events import LiveStream, listening, stream_events
 from jess.api.main import create_app
-from jess.api.sessions import end_session
+from jess.api.sessions import current_session, end_session
 from jess.commands import Actor, execute
 from jess.commands.costs.ledger import Purpose, Reserved, Used, reserve, settle
 from jess.commands.models.roles import Role
+from jess.commands.push.devices import say_in_front
 from jess.commands.spaces import CreateSpace
+from jess.db.access_tables import SignInSession
 from jess.db.database import Database, libpq_url
 from jess.settings import JessSettings
 from tests.conftest import ADDRESS, signed_in_token
@@ -102,3 +105,44 @@ async def test_the_stream_needs_a_session(settings: JessSettings) -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url=ADDRESS) as client:
         assert (await client.get("/api/events")).status_code == 401
     await app.state.database.close()
+
+
+async def test_the_app_is_not_in_front_once_its_last_stream_is_gone(database: Database, user_id: UUID) -> None:
+    """A browser that closes the page may not say it: what comes next would show nowhere."""
+    token = await new_token(database, user_id)
+    async with database.transaction(user_id=user_id) as session:
+        device = await current_session(session, token)
+        assert device is not None
+        await say_in_front(session, device, in_front=True)
+
+    async def in_front() -> bool:
+        async with database.transaction(user_id=user_id) as session:
+            return (await session.get_one(SignInSession, device)).in_front_until is not None
+
+    async def opened() -> asyncio.Task[None]:
+        started = asyncio.Event()
+
+        async def body() -> AsyncIterator[str]:
+            started.set()
+            await asyncio.Event().wait()
+            yield ""
+
+        async def receive() -> dict[str, str]:
+            await asyncio.Event().wait()
+            return {}
+
+        async def send(_: MutableMapping[str, Any]) -> None:
+            pass
+
+        live = LiveStream(body(), database, user_id, token)
+        task = asyncio.create_task(live({"type": "http"}, receive, send))
+        await asyncio.wait_for(started.wait(), WAIT)
+        return task
+
+    one, two = await opened(), await opened()
+    one.cancel()
+    await asyncio.wait([one])
+    assert await in_front()
+    two.cancel()
+    await asyncio.wait([two])
+    assert not await in_front()

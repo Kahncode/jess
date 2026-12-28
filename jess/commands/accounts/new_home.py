@@ -58,6 +58,7 @@ class MoveJessCalendar(Command[None]):
 class NewHome(DecisionKind):
     name = NEW_HOME
     template = Template.CHOOSE
+    undated = "The plan goes on without a Jess calendar until you choose"
 
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:  # noqa: ARG002
         if isinstance(answer, ChooseAnswer) and answer.option != WAIT:

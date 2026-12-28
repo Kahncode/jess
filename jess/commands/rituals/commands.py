@@ -76,6 +76,13 @@ def _said(was: RitualView, now: RitualView) -> str:
     before, after = {each.id: each for each in was.parts}, {each.id: each for each in now.parts}
     said = [f'took out "{before[each].name}"' for each in before if each not in after]
     said += [f'added "{after[each].name}"' for each in after if each not in before]
+    for each in (each for each in before if each in after):
+        if before[each].is_on != after[each].is_on:
+            said.append(f'turned {"on" if after[each].is_on else "off"} "{after[each].name}"')
+        if before[each].part != after[each].part:
+            said.append(f'changed "{after[each].name}"')
+    if [each for each in before if each in after] != [each for each in after if each in before]:
+        said.append("changed the order")
     if was.schedule != now.schedule:
         said.append("changed when it runs")
     if not said:

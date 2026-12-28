@@ -81,6 +81,8 @@ class SettleEffect(Command[None]):
 class UncertainKind(DecisionKind):
     name = "effects.uncertain"
     template = Template.CONFIRM
+    undated = "It happened or not already: waiting changes nothing"
+
     # Dismissed, it waits: only you can tell
     stays = True
 

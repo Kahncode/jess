@@ -1,11 +1,13 @@
 """Your windows as the rituals follow them, read from their rows."""
 
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.days import zone_or_utc
 from jess.commands.rituals.schedule import NamedHours, YourHours
+from jess.commands.rituals.spec import RitualView
 from jess.commands.scheduling.windows import list_windows
 
 
@@ -16,3 +18,8 @@ async def your_hours(session: AsyncSession) -> YourHours:
         for each in await list_windows(session)
     ]
     return YourHours(zone, tuple(windows))
+
+
+def next_run(hours: YourHours, ritual: RitualView, after: datetime) -> datetime | None:
+    """The first time it runs after this moment. None: its days have no time for it, or it has nothing on."""
+    return None if ritual.empty else hours.next_time(ritual.schedule, after)

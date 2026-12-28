@@ -1,11 +1,11 @@
 // What every journey starts from: a Jess just installed, a fake Google and a fake OpenRouter just started, a browser with a passkey device.
 // `page` is that browser before anything is set up; `jess` is one signed in, with the onboarding behind it.
 
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Locator, type Page } from "@playwright/test";
 
 import { Google } from "./google";
 import { Models } from "./models";
-import { emptyJess, setupCode } from "./stack";
+import { ADDRESS, emptyJess, setupCode } from "./stack";
 
 /** Every step of this release's onboarding, and each feature its Inbox suggests (web/src/routes/setup/steps.ts). */
 export const STEPS = [
@@ -18,6 +18,7 @@ export const STEPS = [
   "windows",
   "brain-dump",
   "first-plan",
+  "routines",
   "trust",
   "backups",
   "feature:mail",
@@ -47,6 +48,24 @@ export async function createPasskey(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "What should I call you?" })).toBeVisible();
 }
 
+/**
+ * Answer a card with this button of it, pressed again while the card stays. One that asks for a yes ignores presses for
+ * a moment when it takes the place of an answered one (ARMING_MS, web/src/routes/inbox/inbox.tsx), and the page shows it
+ * only by staying as it is. Find the button inside its card: the next card may have one with the same name.
+ */
+export async function answerCard(button: Locator): Promise<void> {
+  await button.click();
+  await expect(async () => {
+    try {
+      // Longer than an answered card takes to step out
+      await expect(button).toBeHidden({ timeout: 1000 });
+    } catch (stays) {
+      await button.click({ timeout: 1000 });
+      throw stays;
+    }
+  }).toPass({ timeout: 10_000 });
+}
+
 /** A write of the signed-in page to Jess's API, for what a journey needs there but isn't about. */
 export async function write<T = unknown>(
   page: Page,
@@ -68,6 +87,23 @@ export async function write<T = unknown>(
   );
   if (!answer.ok) throw new Error(`${method} ${path}: ${String(answer.status)} ${answer.text}`);
   return JSON.parse(answer.text) as T;
+}
+
+/** The same with the app closed, as from outside: the browser's session, and no page of Jess open. */
+export async function writeClosed(
+  page: Page,
+  method: "POST" | "PUT",
+  path: string,
+  data: object,
+): Promise<void> {
+  const headers = {
+    Origin: ADDRESS,
+    "X-Jess-CSRF": "1",
+    "Idempotency-Key": crypto.randomUUID(),
+  };
+  const answer = await page.context().request.fetch(ADDRESS + path, { method, headers, data });
+  if (!answer.ok())
+    throw new Error(`${method} ${path}: ${String(answer.status())} ${await answer.text()}`);
 }
 
 /** What Jess's API answers the signed-in page. */

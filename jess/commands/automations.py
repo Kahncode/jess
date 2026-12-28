@@ -157,7 +157,12 @@ async def _routines(session: AsyncSession, now: datetime, today_ends: datetime) 
     for name, routine in sorted((await every_routine(session)).items()):
         row, its_runs = rows.get(name), runs.get(name, [])
         view = AutomationView(
-            kind=Kind.ROUTINE, group=Group.LATER, name=await label(session, name), routine=name, runs=its_runs
+            kind=Kind.ROUTINE,
+            group=Group.LATER,
+            # A check-in by its title, as you named it
+            name=routine.check_in or await label(session, name),
+            routine=name,
+            runs=its_runs,
         )
         view.last_result, view.cost = _last_result(its_runs), costs.get(name, Decimal(0))
         if row is not None:

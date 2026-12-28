@@ -9,6 +9,7 @@ import {
 import { createElement } from "react";
 
 import { connectSearch, type ConnectSearch } from "@/routes/connect/search";
+import { personRoute } from "@/routes/people/route";
 import { onboardingQuery } from "@/routes/setup/progress";
 import { OpenStep, SetupPlace, WizardStep } from "@/routes/setup/wizard";
 import { SignInPage } from "@/routes/sign-in";
@@ -90,6 +91,7 @@ const screenRoutes = [
   homeRoute,
   ...SCREENS.map((screen) => screen.route),
   ...SCREENS.flatMap((screen): MoreRoute[] => ("more" in screen ? screen.more : [])),
+  personRoute,
   settingsRoute,
   settingsPageRoute,
   setupRoute,

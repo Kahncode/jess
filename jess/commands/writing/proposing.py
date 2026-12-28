@@ -112,6 +112,7 @@ class ApprovedWriting(Command[None]):
 
 class WritingKind(ApprovalKind):
     name = CHANGE_KIND
+    undated = "Nothing changes until you say yes, whenever that is"
 
     def describe(self, action: Command[Any]) -> ApprovePayload:
         if not isinstance(action, ApprovedWriting):

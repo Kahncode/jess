@@ -1,5 +1,6 @@
 """Rituals (features §10, tech §3.13): routines made of your parts, what a run of one shows, and when it is next."""
 
+import json
 from collections.abc import AsyncIterator
 from datetime import timedelta
 from pathlib import Path
@@ -54,6 +55,13 @@ async def test_a_ritual_shows_what_its_parts_gave_and_keeps_it(desk: RitualDesk)
     # It goes on by itself from the first run that worked
     assert (await desk.chats.read(f"/rituals/{made['id']}"))["is_on"]
     assert await desk.wake(made) is not None
+
+    # On, it is a check-in: you are told once it has something to show, not of the try
+    assert await desk.chats.read("/notifications") == []
+    desk.chats.outside.answers = [calls("final_result", text="Nothing"), calls("final_result", lines=["Quiet"])]
+    await desk.run(made)
+    (told,) = await desk.chats.read("/notifications")
+    assert (told["kind"], told["title"], told["reason"]) == ("check_in", "Morning", "no_device")
 
     await desk.chats.write("DELETE", f"/rituals/{made['id']}")
     assert await desk.wake(made) is None
@@ -121,6 +129,52 @@ async def test_a_part_that_couldnt_run_is_refused(desk: RitualDesk, parts: list[
     assert await desk.chats.read("/rituals") == []
 
 
+@pytest.mark.parametrize("moved", [False, True])
+async def test_a_ritual_with_every_part_off_doesnt_run(desk: RitualDesk, moved: bool) -> None:  # noqa: FBT001
+    made = await desk.add(built_in(EMPTY))
+    run_now = f"/automations/routines/{made['routine']}/run-now"
+    await desk.run(made)
+    due = await desk.wake(made)
+    assert due is not None
+    if moved:
+        due += timedelta(hours=1)
+        await desk.chats.write("POST", f"/automations/routines/{made['routine']}/move-next", {"to": due.isoformat()})
+        assert await desk.wake(made) == due
+
+    off = [{**each, "is_on": False} for each in [{key: made["parts"][0][key] for key in ("id", "part")}]]
+    changed = await desk.change(made, parts=off)
+    assert await desk.wake(made) is None
+    assert (await desk.chats.write("POST", run_now, status=409))["error"] == "nothing_in_it"
+
+    # Undo turns the part on again, and the ritual is next when it was
+    await desk.undo(changed)
+    assert await desk.wake(made) == due
+
+
+async def test_a_try_of_a_part_shows_what_it_gives_and_changes_nothing(desk: RitualDesk) -> None:
+    async def changes() -> list[dict[str, Any]]:
+        return await desk.rows("SELECT id FROM change_sets")
+
+    before = await changes()
+    words = "Ask me how the week felt.\nOne question at a time."
+    # What it tries to change is refused: it has no such tool
+    desk.chats.outside.answers = [
+        calls("items_create", title="Rest more"),
+        calls("final_result", text="How did the week feel?"),
+    ]
+    part = {"type": "own", "name": "Check-in", "words": words, "kept_on": None}
+    tried = await desk.chats.write("POST", "/rituals/parts/try", part)
+    assert tried["state"] == "working"
+    await desk.work()
+
+    now = await desk.chats.read(f"/rituals/parts/tries/{tried['run_id']}")
+    assert (now["state"], now["text"]) == ("shown", "How did the week feel?")
+    assert json.dumps(words)[1:-1] in desk.chats.outside.calls[0].content.decode()
+    assert await changes() == before
+    assert await desk.rows("SELECT id FROM items") == []
+    assert await desk.chats.read("/rituals") == []
+
+
 FOLLOWS = {"kind": "follows_hours", "follows": "first_window"}
 
 
@@ -146,6 +200,37 @@ async def test_changing_your_windows_moves_the_next_run_but_not_that_of_a_set_ti
     # No window left: no day has a first one
     await desk.chats.write("DELETE", path)
     assert await times() == (None, "08:00")
+
+
+async def test_saying_a_window_is_for_work_moves_the_wrap_to_its_end_and_nothing_else(desk: RitualDesk) -> None:
+    def window(name: str, ends: str, *, work: bool = False) -> dict[str, Any]:
+        week = [{"day": day, "starts": "09:00:00", "ends": ends} for day in range(7)]
+        return {"name": name, "zone_mode": "follows_me", "work": work, "hours": {"weekly": week, "dates": []}}
+
+    async def wrap_at() -> str:
+        due_at = await desk.wake(wrap)
+        assert due_at is not None
+        return f"{due_at:%H:%M}"
+
+    office = (await desk.chats.write("POST", "/windows", window("Office", "17:00:00")))["value"]
+    await desk.chats.write("POST", "/windows", window("Evening", "22:00:00"))
+    await desk.chats.write("PATCH", "/settings", {"home_time_zone": "UTC"})
+    space = (await desk.chats.write("POST", "/spaces", {"name": "Work"}))["value"]["id"]
+    item = {"title": "Call the bank", "space_id": space}
+    task = (await desk.chats.write("POST", "/items", item))["value"]["id"]
+    period = "starts_at=2027-01-04T00:00:00Z&ends_at=2027-01-11T00:00:00Z"
+    can_happen = f"/items/{task}/can-happen?{period}"
+    wrap = await desk.add(built_in(EMPTY), schedule={"kind": "follows_hours", "follows": "work_end"})
+    await desk.run(wrap)
+    windows, before = await desk.chats.read("/windows"), await desk.chats.read(can_happen)
+    assert (await wrap_at(), len(before["ranges"])) == ("22:00", 7)
+
+    changed = await desk.chats.write("PUT", f"/windows/{office['id']}", window("Office", "17:00:00", work=True))
+
+    assert await wrap_at() == "17:00"
+    assert await desk.chats.read(can_happen) == before
+    await desk.undo(changed)
+    assert (await wrap_at(), await desk.chats.read("/windows")) == ("22:00", windows)
 
 
 async def test_a_new_time_moves_the_next_run(desk: RitualDesk) -> None:

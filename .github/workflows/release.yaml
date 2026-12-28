@@ -4,10 +4,10 @@ name: Release
 #
 # 1. plan: on main only, for a commit whose CI passed, computes the version and the notes (scripts/release.py) and
 #    shows them in the run's summary.
-# 2. publish: waits for the owner's approval in the `release` environment, then builds two images for amd64 and arm64:
-#    the brain's, then Jess's, whose Compose file names the brain's by digest. It pushes each to GHCR, signs it
-#    keylessly with this workflow's identity, and last creates the version tag and the GitHub release, so a release
-#    always has its signed images.
+# 2. publish: waits for the owner's approval in the `release` environment, then builds three images for amd64 and arm64:
+#    the brain's and the sandbox's, then Jess's, whose Compose file names the other two by digest. It pushes each to
+#    GHCR, signs it keylessly with this workflow's identity, and last creates the version tag and the GitHub release,
+#    so a release always has its signed images.
 #
 # The images' signatures name this file on refs/heads/main: the host tools accept no other (jess_host.image_signature).
 # The tag is created with the workflow's own GITHUB_TOKEN, after the approval: servers never trust a tag, only the
@@ -37,6 +37,7 @@ concurrency:
 env:
   IMAGE: ghcr.io/kahncode/jess
   BRAIN_IMAGE: ghcr.io/kahncode/jess-brain
+  SANDBOX_IMAGE: ghcr.io/kahncode/jess-sandbox
 
 jobs:
   plan:
@@ -151,7 +152,7 @@ jobs:
         name: Image tags
         run: |
           {
-            for image in "$IMAGE" "$BRAIN_IMAGE"; do
+            for image in "$IMAGE" "$BRAIN_IMAGE" "$SANDBOX_IMAGE"; do
               echo "${image##*/}<<EOF"
               echo "$image:$VERSION"
               echo "$image:$SHA"
@@ -168,7 +169,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/release-notes"
           printf '%s\n' "$NOTES" > "$RUNNER_TEMP/release-notes/notes.md"
       # No cache: a release is built from its sources alone
-      # Before Jess's image, whose Compose file names it by digest: a server that verified the one knows the other
+      # The parts' before Jess's image, whose Compose file names them by digest: a server that verified the one knows
+      # the others
       - id: brain
         uses: docker/build-push-action@v7
         with:
@@ -179,6 +181,19 @@ jobs:
           no-cache: true
           pull: true
           tags: ${{ steps.tags.outputs.jess-brain }}
+          build-args: |
+            VERSION=${{ needs.plan.outputs.version }}
+            COMMIT=${{ needs.plan.outputs.sha }}
+      - id: sandbox
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: jess_sandbox/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          no-cache: true
+          pull: true
+          tags: ${{ steps.tags.outputs.jess-sandbox }}
           build-args: |
             VERSION=${{ needs.plan.outputs.version }}
             COMMIT=${{ needs.plan.outputs.sha }}
@@ -197,17 +212,19 @@ jobs:
             VERSION=${{ needs.plan.outputs.version }}
             COMMIT=${{ needs.plan.outputs.sha }}
             BRAIN_IMAGE=${{ env.BRAIN_IMAGE }}@${{ steps.brain.outputs.digest }}
+            SANDBOX_IMAGE=${{ env.SANDBOX_IMAGE }}@${{ steps.sandbox.outputs.digest }}
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: v3.1.7
-      - name: Sign both images, keylessly
+      - name: Sign the three images, keylessly
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
           BRAIN_DIGEST: ${{ steps.brain.outputs.digest }}
+          SANDBOX_DIGEST: ${{ steps.sandbox.outputs.digest }}
         run: |
-          # The brain's first: Jess's, which names it, is installed only once signed.
+          # The parts' first: Jess's, which names them, is installed only once signed.
           # The index and each platform's image, by digest: tags can move, digests can't
-          for image in "$BRAIN_IMAGE@$BRAIN_DIGEST" "$IMAGE@$DIGEST"; do
+          for image in "$BRAIN_IMAGE@$BRAIN_DIGEST" "$SANDBOX_IMAGE@$SANDBOX_DIGEST" "$IMAGE@$DIGEST"; do
             cosign sign --yes --recursive "$image"
             cosign verify "$image" \
               --certificate-oidc-issuer https://token.actions.githubusercontent.com \
@@ -222,6 +239,7 @@ jobs:
           NOTES: ${{ needs.plan.outputs.notes }}
           DIGEST: ${{ steps.build.outputs.digest }}
           BRAIN_DIGEST: ${{ steps.brain.outputs.digest }}
+          SANDBOX_DIGEST: ${{ steps.sandbox.outputs.digest }}
         run: |
           {
             printf '%s\n' "$NOTES"
@@ -229,7 +247,8 @@ jobs:
             echo
             echo "\`$IMAGE@$DIGEST\` for amd64 and arm64, also tagged \`$VERSION\` and \`$SHA\`."
             echo "The brain container's, which it names: \`$BRAIN_IMAGE@$BRAIN_DIGEST\`, with the same tags."
-            echo "Both are signed by this repository's release workflow: the host tools install only that signature."
+            echo "The sandbox container's: \`$SANDBOX_IMAGE@$SANDBOX_DIGEST\`, with the same tags."
+            echo "All three are signed by this repository's release workflow: the host tools install only that signature."
           } > "$RUNNER_TEMP/notes.md"
           args=(--repo "$GITHUB_REPOSITORY" --target "$SHA" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md")
           if [ "$PRERELEASE" = true ]; then args+=(--prerelease --latest=false); fi

@@ -1,6 +1,8 @@
-// What the forms of windows and rules share: days to press, and two times of a day.
+// What the forms of windows and rules share: days to press, two times of a day, and whether a window is for work.
 
 import { Field } from "@/components/field";
+import { Line, Lines } from "@/components/surfaces";
+import { Switch } from "@/components/switch";
 import { type Times, useDays } from "./typed";
 
 export function DayPicks({
@@ -67,5 +69,17 @@ export function TimeFields({
       {field("from", "From")}
       {field("to", "To")}
     </div>
+  );
+}
+
+export function WorkSwitch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <Lines>
+      <Line
+        main="This is work"
+        note="Your evening wrap and weekly review follow when work ends."
+        end={<Switch label="This is work" on={on} onChange={onChange} />}
+      />
+    </Lines>
   );
 }

@@ -8,6 +8,7 @@ from uuid import UUID
 from pydantic import AfterValidator, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.brain.conflicts import with_conflicts
 from jess.commands.brain.files import version_of
 from jess.commands.brain.identity import id_of, with_id
 from jess.commands.brain.in_runs import FactsOnlyError, refuse_unless_yours_to_change, run_at_work
@@ -100,7 +101,7 @@ async def read_content(session: AsyncSession, path: str) -> bytes | None:
 
 async def page_view(session: AsyncSession, path: str) -> PageView:
     files = brain_files(session)
-    return await in_files(lambda: read_page(files, path))
+    return await with_conflicts(session, await in_files(lambda: read_page(files, path)))
 
 
 class CreatePage(BrainCommand[PageView]):

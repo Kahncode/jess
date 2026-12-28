@@ -147,6 +147,7 @@ def _backups(count: int) -> str:
 class CleanupKind(ApprovalKind):
     name = "backups.delete_old"
     this_week = True
+    undated = "The backups go on, over the limit you set, until you say yes"
 
     def describe(self, action: Command[Any]) -> ApprovePayload:
         if not isinstance(action, DeleteOldBackups):

@@ -3,9 +3,9 @@ The service `jess` calls on the `secrets` network. A value goes in through a sec
 
 It opens secure fields, deletes a secret, sends requests with one (the broker), says what happened to each, writes the
 nightly snapshot of what it keeps, copies the local backups to your bucket (`off_site`), deletes the old ones there after your yes
-(`cleanup`), pings the heartbeat service (`heartbeat`), checks the recovery kit's code, and checks the passkey that
-confirms going back to a time (`approvals`). It signs in to Google accounts and keeps their tokens (`google`), and asks
-what is publicly known of a domain (`domains`).
+(`cleanup`), pings the heartbeat service (`heartbeat`), checks the recovery kit's code, and writes the
+approval of going back to a time (`approvals`). It signs in to Google accounts and keeps their tokens (`google`), and asks
+what is publicly known of a domain (`domains`). It sends notifications to your devices (`push`).
 
 Every request but `GET /health` needs the service credential, `Authorization: Bearer <token>`, from the Compose secret
 `secrets_token` that only `jess` and `secrets` mount: any other caller is refused with 401, whatever the address. The
@@ -31,7 +31,7 @@ from fastapi import FastAPI, Query, Request, status
 from pydantic import BaseModel, SecretStr
 from starlette.concurrency import run_in_threadpool
 
-from jess_secrets.approvals import Approvals, add_approvals
+from jess_secrets.approvals import add_approvals
 from jess_secrets.broker import Broker, new_client
 from jess_secrets.broker_routes import add_broker
 from jess_secrets.bucket import save_bucket
@@ -53,8 +53,9 @@ from jess_secrets.google.sign_ins import SignIns
 from jess_secrets.heartbeat import FILE as HEARTBEAT_FILE
 from jess_secrets.heartbeat import Heartbeats
 from jess_secrets.off_site import OffSite
+from jess_secrets.push.sending import Pushes, add_push
 from jess_secrets.refusals import add_refusals
-from jess_secrets.settings import GoogleSettings, OpenRouterSettings, RelyingParty
+from jess_secrets.settings import GoogleSettings, OpenRouterSettings, PushSettings
 from jess_secrets.vault import Vault
 from shared.backups import nightly_file
 from shared.core.logging import RequestIDLoggerMiddleware, get_logger
@@ -95,20 +96,21 @@ def create_app(  # noqa: PLR0913 - what the service runs with
     token: SecretStr,
     backups: Path,
     client: httpx2.AsyncClient | None = None,
-    rp: RelyingParty | None = None,
+    origin: str | None = None,
     *,
     google: GoogleSettings | None = None,
     openrouter: OpenRouterSettings | None = None,
+    push: PushSettings | None = None,
     proxy: Proxy | None = None,
 ) -> FastAPI:
     """
     The service.
 
-    `backups`: the local ones. `client` is what sends outside: tests give their own. `rp`: Jess's address, which passkeys
-    are bound to and Google sends the browser back to. `google`, `openrouter`: others than their own, in the end-to-end
-    tests' stack alone. `proxy`: None, and no run gets a way out of the sandbox.
+    `backups`: the local ones. `client` is what sends outside: tests give their own. `origin`: Jess's address, which
+    Google sends the browser back to. `google`, `openrouter`, `push`: others than their own, in the
+    end-to-end tests' stack alone. `proxy`: None, and no run gets a way out of the sandbox.
     """
-    client = client or new_client(mounts(google, openrouter))
+    client = client or new_client(mounts(google, openrouter, push))
     heartbeats = Heartbeats(vault, client)
     off_site = OffSite(vault, client, backups, copied=heartbeats.after_copy)
     cleaner = Cleaner(vault, client)
@@ -125,7 +127,7 @@ def create_app(  # noqa: PLR0913 - what the service runs with
     _add_backups(app, vault, backups / "vault")
     tokens, fields = AccessTokens(vault, client), Fields(vault)
     page = str(google.sign_in) if google else oauth.ADDRESS
-    sign_ins = SignIns(vault, tokens, rp.origin if rp else None, page)
+    sign_ins = SignIns(vault, tokens, origin, page)
     _add_field_routes(app, fields, _Setups(client, sign_ins))
     _add_setup_fields(app, fields)
     add_sign_ins(app, sign_ins, fields)
@@ -134,9 +136,10 @@ def create_app(  # noqa: PLR0913 - what the service runs with
     add_cleanup(app, cleaner)
     _add_heartbeat(app, heartbeats)
     _add_kit_routes(app, vault)
-    add_approvals(app, Approvals(vault, rp))
+    add_approvals(app, vault)
     add_broker(app, Broker(vault, client, tokens))
     add_domains(app, Domains(client))
+    add_push(app, Pushes(vault, client))
     runs = EgressRuns(vault, RunTokens(proxy.signing_key if proxy else None))
     add_egress(app, runs, EgressReports(vault, runs))
     add_refusals(app)
@@ -201,9 +204,13 @@ def _add_bucket(app: FastAPI, off_site: OffSite) -> None:
         return await off_site.view(user)
 
     @app.post("/bucket/copy")
-    async def copy(user: UUID) -> BucketView:
-        """Copy what changed to the bucket. The answer comes at the end of the copy, or sooner when it takes long."""
-        return await off_site.copy(user)
+    async def copy(user: UUID, saved_to: Annotated[str | None, Query(pattern=r"^[0-9A-F]{24}$")] = None) -> BucketView:
+        """
+        Copy what changed to the bucket. The answer comes at the end of the copy, or sooner when it takes long.
+
+        `saved_to`: the last file of the database's changes that PostgreSQL finished saving.
+        """
+        return await off_site.copy(user, saved_to)
 
 
 def _add_heartbeat(app: FastAPI, heartbeats: Heartbeats) -> None:

@@ -45,6 +45,8 @@ def docker(platform: Platform) -> list[Action]:
             "containerd.io",
             "docker-buildx-plugin",
             "docker-compose-plugin",
+            # Without its parser, Docker confines no container
+            "apparmor",
         ),
         Run("Start Docker, now and at every boot", ("systemctl", "enable", "--now", "docker")),
     ]

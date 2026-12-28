@@ -6,7 +6,7 @@ import { type DragEvent, useEffect, useEffectEvent, useRef } from "react";
 import { Button } from "@/components/button";
 import { usePhone } from "@/lib/phone";
 import { useAdding, type View } from "@/shell/adding/context";
-import { usePictures } from "@/shell/adding/pictures";
+import { useFiles } from "@/shell/adding/files";
 import { ReadingView } from "@/shell/adding/reading";
 import { BlockedView, HoldingView, RecordingView } from "@/shell/adding/recording";
 import { Typing } from "@/shell/adding/typing";
@@ -71,10 +71,10 @@ function useClosing(view: View, panel: { current: HTMLElement | null }) {
   }, []);
 }
 
-function Body({ view, pictures }: { view: View; pictures: ReturnType<typeof usePictures> }) {
+function Body({ view, files }: { view: View; files: ReturnType<typeof useFiles> }) {
   switch (view.name) {
     case "typing":
-      return <Typing pictures={pictures} />;
+      return <Typing files={files} />;
     case "recording":
       return <RecordingView />;
     case "holding":
@@ -92,14 +92,14 @@ function Panel({ view }: { view: View }) {
   const { show } = useAdding();
   const phone = usePhone();
   const ref = useAboveKeyboard(phone);
-  const pictures = usePictures();
+  const files = useFiles();
   useClosing(view, ref);
   const onDrop = (event: DragEvent) => {
     event.preventDefault();
-    const files = [...event.dataTransfer.files];
-    if (!files.length) return;
+    const dropped = [...event.dataTransfer.files];
+    if (!dropped.length) return;
     show({ name: "typing" });
-    pictures.take(files);
+    files.take(dropped);
   };
   return (
     <section
@@ -126,7 +126,7 @@ function Panel({ view }: { view: View }) {
           />
         </div>
       )}
-      <Body view={view} pictures={pictures} />
+      <Body view={view} files={files} />
     </section>
   );
 }
