@@ -19,6 +19,12 @@
 .menu a { display: flex; gap: 10px; align-items: center; min-height: 40px; padding: 0 10px; border-radius: var(--radius-mark); color: var(--ink); text-decoration: none; }
 .menu a:hover, .menu a[aria-current="page"] { background: var(--paper-sunken); }
 .menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; width: 100%; }
+/* A notification with the app in front: under the header, over the screen (daily.css, .d-push) */
+.notice-dock { position: fixed; z-index: var(--layer-dropdown); top: 104px; right: 16px; width: min(440px, calc(100% - 32px)); }
+.notification { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 8px 12px; padding: 12px; }
+.notification .logo { width: 40px; height: 40px; }
+.notification .told { min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.notification .row { grid-column: 2 / -1; }
 .undo-dock { position: fixed; z-index: var(--layer-dropdown); left: 50%; bottom: 24px; transform: translateX(-50%); width: min(520px, calc(100% - 32px)); }
 
 /* The month's model spend, always in sight (shell.css, .d-spend): amber once the limit is reached */
@@ -173,6 +179,7 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
 .inbox-row .text { display: grid; min-width: 0; }
 .inbox-row .text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inbox-pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.inbox-settled { margin: 24px 32px 0; }
 .inbox-scroll { flex: 1; min-height: 0; overflow-y: auto; }
 .inbox-item { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 40px; padding: 24px 32px; align-items: start; }
 .inbox-foot { display: flex; gap: 24px; align-items: center; min-height: 69px; padding: 10px 32px; border-top: 1px solid var(--line); }
@@ -239,6 +246,7 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
   .inbox-side { padding: 0; border: 0; overflow: visible; }
   .inbox[data-show="card"] .inbox-side, .inbox[data-show="list"] .inbox-scroll { display: none; }
   .inbox-scroll { overflow: visible; }
+  .inbox-settled { margin: 0 0 16px; }
   .inbox-item { grid-template-columns: minmax(0, 1fr); padding: 0; gap: 24px; }
   .inbox-foot { position: sticky; bottom: 0; z-index: 2; min-height: 0; margin-top: 16px; padding: 0; border: 0; }
   .inbox-foot .undo-line { box-shadow: var(--shadow-popover); }

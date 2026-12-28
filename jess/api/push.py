@@ -1,7 +1,8 @@
 """
 `/api/push`: notifications on the asking device (tech §3.12). It subscribes with its browser, then adds itself here.
 
-Only for itself: no route adds or removes another device. Signing one out does (`jess.api.access`).
+Only for itself: no route adds another device, as only its browser can. Any device of yours turns another off, or hides
+its details; signing one out takes it off too (`jess.api.access`).
 """
 
 from http import HTTPStatus
@@ -17,9 +18,11 @@ from jess.api.sessions import SESSION_COOKIE, current_session
 from jess.api.written import Written
 from jess.commands.layer import Actor, execute
 from jess.commands.push.devices import (
+    DevicePush,
     HideDetails,
     PushDevice,
     add_push_device,
+    list_push_devices,
     read_push_device,
     remove_push_device,
     say_in_front,
@@ -53,20 +56,26 @@ async def add_device(session: Session, request: Request, body: Subscription) -> 
     return Written.of(await add_push_device(session, request.app.state.secrets, device, body))
 
 
-@router.delete("/push/device")
-async def remove_device(session: Session, request: Request) -> Written[None]:
-    return Written.of(await remove_push_device(session, await _device(session, request)))
+@router.get("/push/devices")
+async def get_devices(session: Session) -> list[DevicePush]:
+    """Each signed-in device: whether it gets notifications, and whether it hides their details."""
+    return await list_push_devices(session)
+
+
+@router.delete("/push/devices/{device_id}")
+async def remove_device(session: Session, device_id: UUID) -> Written[None]:
+    """Send no more to a device, this one or another. Only that device adds itself again."""
+    return Written.of(await remove_push_device(session, device_id))
 
 
 class Details(BaseModel):
     hidden: bool
 
 
-@router.put("/push/details")
-async def hide_details(session: Session, request: Request, body: Details) -> Written[None]:
-    """Whether this device's notifications say what they are about, or only that something needs you."""
-    device = await _device(session, request)
-    done = await execute(session, HideDetails(session_id=device, hidden=body.hidden), actor=Actor.YOU)
+@router.put("/push/devices/{device_id}/details")
+async def hide_details(session: Session, device_id: UUID, body: Details) -> Written[None]:
+    """Whether a device's notifications say what they are about, or only that something needs you."""
+    done = await execute(session, HideDetails(session_id=device_id, hidden=body.hidden), actor=Actor.YOU)
     return Written.of(done)
 
 

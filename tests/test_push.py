@@ -45,7 +45,8 @@ async def test_each_device_added_gets_a_notification_that_it_alone_can_read(desk
 
         # The same again changes nothing, and the device can take itself off
         assert (await desk.add(phone, first)).json()["change_set_id"] is None
-        assert (await phone.delete("/api/push/device", headers=write_headers())).json()["change_set_id"] is not None
+        off = f"/api/push/devices/{(await phone.get('/api/session')).json()['id']}"
+        assert (await phone.delete(off, headers=write_headers())).json()["change_set_id"] is not None
         assert (await phone.get("/api/push")).json()["on"] is False
         assert len(await desk.notify()) == 1
 

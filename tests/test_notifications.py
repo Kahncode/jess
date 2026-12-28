@@ -1,6 +1,7 @@
 """What may interrupt you (tech §3.12), from a card to the phone: when, once, and why. The gate alone: test_notification_gate.py."""
 
 import asyncio
+import json
 from collections.abc import AsyncIterator
 from datetime import timedelta
 from pathlib import Path
@@ -21,7 +22,7 @@ from jess.db.database import Database
 from jess.settings import JessSettings
 from tests.conftest import write_headers
 from tests.fake_push import Device
-from tests.notification_desk import MONDAY, NotificationDesk
+from tests.notification_desk import MONDAY, QUESTION, NotificationDesk
 from tests.push_desk import push_desk
 from tests.test_events import next_message, stream
 
@@ -146,7 +147,10 @@ async def test_less_of_this_holds_from_the_next_one_until_undone(desk: Notificat
     await fail(desk, 0)
     assert await desk.later() == ["Backups failed"]
     told = (await desk.listed())["Backups failed"]
-    less = await desk.write("POST", f"notifications/{told['id']}/less")
+    assert desk.device.messages[-1]["less"] == [told["id"]]
+    less = await desk.write("POST", "notifications/less", {"notifications": [told["id"]]})
+    assert less["value"] == "From now on this waits in the Inbox."
+    assert (await desk.listed())["Backups failed"]["can_less"] is False
     (listed,) = await desk.read("notifications/less")
     assert (listed["sort"], listed["name"]) == ("routine:backups.off_site", "The copy of your backups to your bucket")
 
@@ -162,8 +166,22 @@ async def test_less_of_this_holds_from_the_next_one_until_undone(desk: Notificat
     await desk.later()
     reminder = (await desk.listed())["Call the bank"]
     assert reminder["can_less"] is False
-    refused = await desk.phone.post(f"/api/notifications/{reminder['id']}/less", headers=write_headers())
+    body = {"notifications": [reminder["id"]]}
+    refused = await desk.phone.post("/api/notifications/less", json=body, headers=write_headers())
     assert (refused.status_code, refused.json()["error"]) == (409, "less_not_offered")
+
+
+async def test_less_of_several_at_once_is_said_of_each_and_names_the_check_in(desk: NotificationDesk) -> None:
+    await desk.check_in(MONDAY + timedelta(hours=5))
+    await fail(desk, 0)
+    await desk.ask("Dentist?")
+    await desk.ask("Call the bank", kind=REMINDER, matter_key=f"{REMINDER}:{uuid7()}")
+    assert await desk.later() == ["3 things for you"]
+    (message,) = desk.device.messages
+    said = await desk.write("POST", "notifications/less", {"notifications": message["less"]})
+    assert said["value"] == "From now on these wait for your check-in, today at 17:00."
+    sorts = {each["sort"] for each in await desk.read("notifications/less")}
+    assert sorts == {"routine:backups.off_site", f"card:{QUESTION}"}
 
 
 async def test_the_last_one_of_your_daily_limit_says_what_waits_and_by_when(desk: NotificationDesk) -> None:
@@ -233,7 +251,8 @@ async def test_a_device_with_the_app_in_front_shows_it_there_and_no_other_is_pus
             seen = [await next_message(here) for _ in range(3)]
             elsewhere = [await next_message(there) for _ in range(2)]
     (notice,) = [each for each in seen if each["event"] == "notice"]
-    assert '"title": "Dentist?"' in notice["data"]
+    shown = json.loads(notice["data"])
+    assert (shown["title"], shown["less"]) == ("Dentist?", [(await desk.listed())["Dentist?"]["id"]])
     assert {each["event"] for each in elsewhere} == {"changed"}
     assert desk.push.push.requests == []
     assert len((await desk.listed())["Dentist?"]["shown_on"]) == 1
@@ -241,8 +260,9 @@ async def test_a_device_with_the_app_in_front_shows_it_there_and_no_other_is_pus
 
 async def test_with_details_hidden_nothing_of_yours_is_sent_to_the_push_service(desk: NotificationDesk) -> None:
     """Security: what is encrypted holds nothing to read, whoever opens it (D155)."""
-    await desk.write("PUT", "push/details", {"hidden": True})
-    assert (await desk.read("push"))["hide_details"] is True
+    device = (await desk.read("session"))["id"]
+    await desk.write("PUT", f"push/devices/{device}/details", {"hidden": True})
+    assert await desk.read("push/devices") == [{"id": device, "on": True, "hide_details": True}]
     await desk.run(ChangeSettings(notify_limit=1))
     async with desk.push.browser() as computer:
         shows: Device = await desk.push.subscribe(computer)
@@ -256,6 +276,7 @@ async def test_with_details_hidden_nothing_of_yours_is_sent_to_the_push_service(
         "title": "Jess",
         "body": "Something needs you. This is the last one today.",
         "opens": f"/inbox?open={card.id}",
+        "less": [(await desk.listed())["Clinic: move the biopsy?"]["id"]],
     }
 
 

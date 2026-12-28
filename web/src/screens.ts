@@ -13,6 +13,7 @@ import { backupsPage } from "@/routes/settings/backups-page";
 import { connectionsPage } from "@/routes/settings/connections-page";
 import { howToWorkPage } from "@/routes/settings/how-to-work-page";
 import { howYouWritePage } from "@/routes/settings/how-you-write-page";
+import { notificationsPage } from "@/routes/settings/notifications-page";
 import { devices, keys, spaces, you } from "@/routes/settings/pages";
 import { scheduleRulesPage } from "@/routes/settings/schedule-rules-page";
 import { themePage } from "@/routes/settings/theme-page";
@@ -46,6 +47,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
   scheduleRulesPage,
   alonePage,
   connectionsPage,
+  notificationsPage,
   keys,
   themePage,
   toolsAndModelsPage,

@@ -8,6 +8,7 @@ export function browserSays(hints: Record<string, unknown>) {
   vi.stubGlobal(
     "navigator",
     new Proxy(own, {
+      has: (_, name) => name in hints || name in own,
       get: (_, name) => {
         if (typeof name === "string" && name in hints) return hints[name];
         const value: unknown = Reflect.get(own, name, own);

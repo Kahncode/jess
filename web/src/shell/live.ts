@@ -5,6 +5,7 @@
 
 import { type QueryClient, queryOptions, type QueryKey } from "@tanstack/react-query";
 
+import { type Told, toldOf } from "@/lib/told";
 import { updatingEnded } from "@/lib/updating";
 
 declare module "@tanstack/react-query" {
@@ -45,10 +46,12 @@ function refetchChanged(client: QueryClient, changed: readonly string[]) {
 export interface LiveOptions {
   /** The stream was refused: the app checks whether it is still signed in. */
   onRefused: () => void;
+  /** A notification to show here, as the app is in front on this device. */
+  onNotice?: ((told: Told) => void) | undefined;
 }
 
 /** Open the stream and keep it open; returns what closes it. */
-export function connectLive(client: QueryClient, { onRefused }: LiveOptions): () => void {
+export function connectLive(client: QueryClient, { onRefused, onNotice }: LiveOptions): () => void {
   let source: EventSource | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
@@ -67,6 +70,10 @@ export function connectLive(client: QueryClient, { onRefused }: LiveOptions): ()
     stream.addEventListener("changed", (event) => {
       const { tables } = JSON.parse((event as MessageEvent<string>).data) as { tables: string[] };
       refetchChanged(client, tables);
+    });
+    stream.addEventListener("notice", (event) => {
+      const told = toldOf((event as MessageEvent<string>).data);
+      if (told) onNotice?.(told);
     });
     stream.addEventListener("error", () => {
       // The browser reconnects by itself, with the last id, unless the server refused the stream

@@ -45,6 +45,16 @@ def why(verdict: Verdict, decide_by: datetime | None, moment: Moment, zone: Zone
     return _REASONS[verdict.reason]
 
 
+def from_now_on(sorts: int, next_check_in: datetime | None, now: datetime, zone: ZoneInfo) -> str:
+    """Said back to "Less of this"."""
+    waits = "this waits" if sorts == 1 else "these wait"
+    if next_check_in is None:
+        return f"From now on {waits} in the Inbox."
+    at = max(next_check_in, now).astimezone(zone)
+    today = "today at " if at.date() == now.astimezone(zone).date() else ""
+    return f"From now on {waits} for your check-in, {today}{time_words(at, now, zone)}."
+
+
 def plain(line: str | None) -> str:
     """A card's Markdown line as a lock screen shows it: text on one line, cut short."""
     text = _MARKS.sub("", _LINK.sub(r"\1", line or "")).replace("&lt;", "<")

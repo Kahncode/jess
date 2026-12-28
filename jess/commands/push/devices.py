@@ -1,5 +1,5 @@
 """
-The devices that take notifications: each adds and removes itself, for the session it is signed in with.
+The devices that take notifications: each adds itself, for the session it is signed in with. Any of yours takes one off.
 
 Signing it out, or removing its passkey, removes it too, in the database (`jess.db.push_models`).
 """
@@ -45,6 +45,14 @@ class PushDevice(BaseModel):
     # What the browser subscribes with: `applicationServerKey`
     key: str
     # The asking device gets notifications, with that key
+    on: bool
+
+
+class DevicePush(BaseModel):
+    """What a signed-in device gets."""
+
+    # The device, as `GET /api/devices` lists it
+    id: UUID
     on: bool
     # Its notifications say only that something needs you
     hide_details: bool
@@ -148,8 +156,16 @@ async def read_push_device(session: AsyncSession, client: SecretsClient, session
     key = await client.push_key(await require_user(session))
     query = select(PushSubscription.id).where(PushSubscription.session_id == session_id, PushSubscription.key == key)
     on = (await session.execute(query)).scalar_one_or_none() is not None
-    hidden = select(SignInSession.hide_details).where(SignInSession.id == session_id)
-    return PushDevice(key=key, on=on, hide_details=bool((await session.execute(hidden)).scalar_one_or_none()))
+    return PushDevice(key=key, on=on)
+
+
+async def list_push_devices(session: AsyncSession) -> list[DevicePush]:
+    query = (
+        select(SignInSession.id, PushSubscription.id.is_not(None), SignInSession.hide_details)
+        .outerjoin(PushSubscription, PushSubscription.session_id == SignInSession.id)
+        .order_by(SignInSession.id)
+    )
+    return [DevicePush(id=each, on=on, hide_details=hidden) for each, on, hidden in await session.execute(query)]
 
 
 async def add_push_device(
@@ -160,7 +176,7 @@ async def add_push_device(
     return await execute(session, AddPushDevice(session_id=session_id, subscription=subscription), actor=Actor.YOU)
 
 
-async def remove_push_device(session: AsyncSession, session_id: UUID | None) -> Executed[None]:
+async def remove_push_device(session: AsyncSession, session_id: UUID) -> Executed[None]:
     """Nothing to do when it gets none."""
     query = select(PushSubscription.id).where(PushSubscription.session_id == session_id)
     if (found := (await session.execute(query)).scalar_one_or_none()) is None:

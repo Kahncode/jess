@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.assistant import assistant_name
 from jess.commands.decisions.views import DecisionState
 from jess.commands.layer import Actor, record_entry
+from jess.commands.notifications.less import MOST_TOGETHER
 from jess.commands.notifications.words import HIDDEN, last_of_today, title_and_body
 from jess.commands.push.devices import push_devices
 from jess.commands.push.sending import Notification, notify_device
@@ -44,12 +45,13 @@ async def send_out(
     title, body = title_and_body(rows)
     more = await _waiting(session, rows, now, zone) if last else ""
     opens = rows[0].opens if len(rows) == 1 else "/inbox"
-    shown = Notification(title=title, body=f"{body}\n{more}".strip()[:_BODY], opens=opens)
+    less = [row.id for row in rows if row.sort is not None][:MOST_TOGETHER]
+    shown = Notification(title=title, body=f"{body}\n{more}".strip()[:_BODY], opens=opens, less=less)
     for each in front:
         await _show(session, each, shown)
     if any(hidden for _, _, hidden in pushed):
         name = await assistant_name(session, data_root(session))
-        nothing_said = Notification(title=name, body=f"{HIDDEN} {more}".strip(), opens=opens)
+        nothing_said = Notification(title=name, body=f"{HIDDEN} {more}".strip(), opens=opens, less=less)
     else:
         nothing_said = shown
     for subscription_id, _, hidden in pushed:

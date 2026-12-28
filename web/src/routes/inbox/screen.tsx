@@ -1,7 +1,7 @@
 // The Inbox's place in the app: its address, and its tab, with how many cards wait (src/screens.ts);
 // and the page of what Jess made of something you added.
 
-import { createRoute } from "@tanstack/react-router";
+import { createRoute, useLocation } from "@tanstack/react-router";
 
 import { Review } from "@/routes/added/review";
 import { InboxScreen } from "@/routes/inbox/inbox";
@@ -14,7 +14,10 @@ const inboxRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): { open?: string } =>
     typeof search.open === "string" ? { open: search.open } : {},
   component: function Inbox() {
-    return <InboxScreen open={inboxRoute.useSearch().open} />;
+    const { open } = inboxRoute.useSearch();
+    // By another notification, or the same one again: the Inbox starts again from its card
+    const asked = useLocation({ select: ({ state }) => state.asked });
+    return <InboxScreen key={open ? `${open} ${asked ?? ""}` : ""} open={open} />;
   },
 });
 
