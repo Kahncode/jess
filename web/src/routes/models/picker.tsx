@@ -10,22 +10,24 @@ import { Field } from "@/components/field";
 import { Line, Warning } from "@/components/surfaces";
 import { refusalText } from "@/routes/settings/data";
 import { useFormat } from "@/shell/format";
-import { embeddingsQuery, modelsQuery, speechQuery } from "./data";
-import { hourWords, priceWords, readWords } from "./words";
+import { embeddingsQuery, modelsQuery, speechQuery, voicesQuery } from "./data";
+import { briefWords, hourWords, priceWords, readWords, voiceName } from "./words";
 
 const SHOWN = 20;
 
 interface Offered {
   model: string;
   name: string;
-  /** Its price, in words. */
-  price: string;
+  /** Its price, in words: a voice has none. */
+  price?: string;
   /** Whether it can call Jess's functions. */
   tools: boolean;
+  /** Of one that reads aloud: its voices. */
+  voices?: string[];
 }
 
-/** What a model gives: text, a recording's words, or what a text means. The provider lists each apart. */
-type Kind = "text" | "speech" | "embeddings";
+/** What a model gives: text, a recording's words, what a text means, or a voice. The provider lists each apart. */
+type Kind = "text" | "speech" | "embeddings" | "voice";
 
 /** The provider's list of a kind; undefined until it is here. */
 function useOffered(kind: Kind): Offered[] | undefined {
@@ -33,6 +35,7 @@ function useOffered(kind: Kind): Offered[] | undefined {
   const { data: models } = useQuery({ ...modelsQuery, enabled: kind === "text" });
   const { data: speaking } = useQuery({ ...speechQuery, enabled: kind === "speech" });
   const { data: finding } = useQuery({ ...embeddingsQuery, enabled: kind === "embeddings" });
+  const { data: reading } = useQuery({ ...voicesQuery, enabled: kind === "voice" });
   switch (kind) {
     case "text":
       return models?.map((each) => ({ ...each, price: priceWords(format, each) }));
@@ -40,6 +43,8 @@ function useOffered(kind: Kind): Offered[] | undefined {
       return speaking?.map((each) => ({ ...each, price: hourWords(format, each), tools: false }));
     case "embeddings":
       return finding?.map((each) => ({ ...each, price: readWords(format, each), tools: false }));
+    case "voice":
+      return reading?.map((each) => ({ ...each, price: briefWords(format, each), tools: false }));
   }
 }
 
@@ -55,6 +60,8 @@ function matching(models: readonly Offered[], typed: string): Offered[] {
 interface PickerProps {
   /** What it is for: "Main model". */
   title: string;
+  /** What is picked: a model, or a voice. */
+  noun?: string;
   models: readonly Offered[];
   chosen: string | null;
   onPick: (model: string) => void;
@@ -63,17 +70,17 @@ interface PickerProps {
   onClose: () => void;
 }
 
-function Picker({ title, models, chosen, onPick, end, onClose }: PickerProps) {
+function Picker({ title, noun = "model", models, chosen, onPick, end, onClose }: PickerProps) {
   const [typed, setTyped] = useState("");
   const found = matching(models, typed);
   const more = found.length - SHOWN;
   return (
     <div className="picker" role="group" aria-label={title}>
       <Field
-        label={`Find a model for: ${title}`}
+        label={`Find a ${noun} for: ${title}`}
         hideLabel
         type="search"
-        placeholder="Find a model"
+        placeholder={`Find a ${noun}`}
         autoFocus
         value={typed}
         onChange={(event) => {
@@ -97,7 +104,7 @@ function Picker({ title, models, chosen, onPick, end, onClose }: PickerProps) {
           />
         ))}
       </div>
-      {!found.length && <p className="small muted">No model has that name.</p>}
+      {!found.length && <p className="small muted">No {noun} has that name.</p>}
       {more > 0 && (
         <p className="small muted">
           And <span className="num">{more}</span> more: type a name to find one.
@@ -130,6 +137,10 @@ export interface ModelLineProps {
   onPick: (model: string) => Promise<void>;
   /** Back to the model it follows, with that button's words. */
   reset?: { label: string; onReset: () => Promise<void> } | undefined;
+  /** For a model with voices: the one in use, picked after its model. */
+  voice?: { picked: string | null; onPick: (model: string, voice: string) => Promise<void> };
+  /** Before the button: Listen, to try it. */
+  listen?: ReactNode;
 }
 
 /** What the line says: the model's name and its price, or what is missing. Its id alone until the list is here. */
@@ -137,10 +148,11 @@ function noteOf(
   models: readonly Offered[] | undefined,
   model: string | null,
   does: string | undefined,
+  voice: string | null | undefined,
 ): string {
   const used = models?.find((each) => each.model === model);
   const said = used
-    ? `${used.name} · ${used.price}`
+    ? `${used.name}${voice ? `, ${voiceName(voice)}` : ""} · ${used.price ?? ""}`
     : !model
       ? "Not picked yet"
       : models
@@ -150,18 +162,35 @@ function noteOf(
 }
 
 export function ModelLine(props: ModelLineProps) {
-  const { title, does, without, model, tools = false, kind = "text", cost, onPick, reset } = props;
+  const {
+    title,
+    does,
+    without,
+    model,
+    tools = false,
+    kind = "text",
+    cost,
+    onPick,
+    reset,
+    voice,
+    listen,
+  } = props;
   const offered = useOffered(kind);
   const models = offered ?? [];
-  const [open, setOpen] = useState(false);
+  // What is being picked: the model, then the voice of one that has several
+  const [open, setOpen] = useState<"model" | "voice" | null>(null);
   const [refused, setRefused] = useState("");
-  const note = !model && without ? without : noteOf(offered, model, does);
+  const note = !model && without ? without : noteOf(offered, model, does, voice?.picked);
+  const voices = models.find((each) => each.model === model)?.voices ?? [];
   const press = model ? "Change" : "Pick";
-  const send = (write: Promise<void>) => {
+  const close = () => {
+    setOpen(null);
+  };
+  const send = (write: Promise<void>, then: "voice" | null = null) => {
     setRefused("");
     write
       .then(() => {
-        setOpen(false);
+        setOpen(then);
       })
       .catch((error: unknown) => {
         setRefused(refusalText(error, { not_found: "OpenRouter no longer offers it." }));
@@ -176,13 +205,14 @@ export function ModelLine(props: ModelLineProps) {
         end={
           <>
             {cost}
+            {listen}
             <Button
               small
               action={model ? "edit" : "add"}
-              aria-expanded={open}
+              aria-expanded={open !== null}
               aria-label={`${press}: ${title}`}
               onClick={() => {
-                setOpen(!open);
+                setOpen(open ? null : "model");
               }}
             >
               {!model && without ? "Pick one" : press}
@@ -191,29 +221,52 @@ export function ModelLine(props: ModelLineProps) {
         }
       />
       {refused && <Warning>{refused}</Warning>}
-      {open && (
+      {open === "voice" && model && voice && (
+        <Picker
+          title="Voice"
+          noun="voice"
+          models={voices.map((each) => ({ model: each, name: voiceName(each), tools: false }))}
+          chosen={voice.picked}
+          onPick={(picked) => {
+            send(voice.onPick(model, picked));
+          }}
+          onClose={close}
+        />
+      )}
+      {open === "model" && (
         <Picker
           title={title}
           models={tools ? models.filter((each) => each.tools) : models}
           chosen={model}
           onPick={(picked) => {
-            send(onPick(picked));
+            const several = models.find((each) => each.model === picked)?.voices?.length ?? 0;
+            send(onPick(picked), several > 1 ? "voice" : null);
           }}
           end={
-            reset && (
-              <Button
-                action="undo"
-                onClick={() => {
-                  send(reset.onReset());
-                }}
-              >
-                {reset.label}
-              </Button>
-            )
+            <>
+              {voice && voices.length > 1 && (
+                <Button
+                  action="edit"
+                  onClick={() => {
+                    setOpen("voice");
+                  }}
+                >
+                  Change the voice
+                </Button>
+              )}
+              {reset && (
+                <Button
+                  action="undo"
+                  onClick={() => {
+                    send(reset.onReset());
+                  }}
+                >
+                  {reset.label}
+                </Button>
+              )}
+            </>
           }
-          onClose={() => {
-            setOpen(false);
-          }}
+          onClose={close}
         />
       )}
     </div>

@@ -1,7 +1,8 @@
 """
-Calls of a model that keeps nothing of what it is sent, which answer whole: speech and the brain's search.
+Calls of a model that keeps nothing of what it is sent: speech, the brain's search and reading aloud.
 
-A call is reserved at the most it can cost before it leaves, then settled from what OpenRouter says it cost. Each
+A call is reserved at the most it can cost before it leaves. One that answers whole (`ask`) is settled from what
+OpenRouter says it cost; one passed on as it comes (`open`), by who reads it. Each
 request asks for zero data retention. Every way it can fail is a `ModelCallError` (`jess.ai.failures`). Nothing is
 retried here.
 """
@@ -37,6 +38,7 @@ from jess.commands.models.private import PRIVATELY
 from jess.commands.models.roles import model_for
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.refusals import NoAnswerError
+from jess.commands.secrets.streaming import OpenedStream
 from jess.db.database import Database
 from shared.forward_contract import ForwardRequest
 from shared.models_contract import MODELS_CONNECTION
@@ -94,8 +96,30 @@ class PrivateCalls:
     async def ask[T: Answer](self, reserved: Reserved, path: str, asked: dict[str, Any], kind: type[T]) -> T:
         """Send it, settle it, and read the answer."""
         bill, most = reserved.bill, reserved.most
+        opened = await self.open(reserved, path, asked)
         try:
-            status, content = await self._send(reserved, path, asked)
+            content = b"".join([chunk async for chunk in opened.chunks()])
+            answer = kind.model_validate_json(content)
+        except NoAnswerError:
+            raise AnswerCutError from None
+        except ValidationError:
+            raise UnreadableAnswerError from None
+        else:
+            cost = cost_of(answer.usage)
+            await bill.settle(most if cost is None else Used(cost))
+            return answer
+        finally:
+            await opened.aclose()
+            # Unless it was: cut, unreadable or stopped, it may be billed
+            await bill.settle(most)
+
+    async def open(
+        self, reserved: Reserved, path: str, asked: dict[str, Any], accept: str = "application/json"
+    ) -> OpenedStream:
+        """Send it, and give the answer as it begins: whoever reads it settles it. One that fails is settled here."""
+        bill, most = reserved.bill, reserved.most
+        try:
+            opened = await self._send(reserved, path, asked, accept)
         except CommandError as error:
             await bill.settle(NOTHING if type(error) in NOT_SENT else most)
             raise FAILED.get(type(error), VaultUnreachableError) from None
@@ -103,37 +127,21 @@ class PrivateCalls:
             # Stopped while it was away: it may be billed
             await bill.settle(most)
             raise
-        if status >= HTTPStatus.BAD_REQUEST:
+        if opened.head.status >= HTTPStatus.BAD_REQUEST:
+            await opened.aclose()
             await bill.settle(NOTHING)
-            raise of_status(status)
-        if content is None:
-            await bill.settle(most)
-            raise AnswerCutError
-        try:
-            answer = kind.model_validate_json(content)
-        except ValidationError:
-            await bill.settle(most)
-            raise UnreadableAnswerError from None
-        cost = cost_of(answer.usage)
-        await bill.settle(most if cost is None else Used(cost))
-        return answer
+            raise of_status(opened.head.status)
+        return opened
 
-    async def _send(self, reserved: Reserved, path: str, asked: dict[str, Any]) -> tuple[int, bytes | None]:
-        """The answer's status and body, None when it was cut."""
+    async def _send(self, reserved: Reserved, path: str, asked: dict[str, Any], accept: str) -> OpenedStream:
         request = ForwardRequest(
             user=reserved.user_id,
             connection=MODELS_CONNECTION,
             secret_id=reserved.key,
             method="POST",
             url=f"{API}{path}",
-            headers={"accept": "application/json", "content-type": "application/json"},
+            headers={"accept": accept, "content-type": "application/json"},
             # Encoded: the contract's type decodes it
             body=base64.b64encode(json.dumps({"model": reserved.model, **asked, "provider": PRIVATELY}).encode()),
         )
-        opened = await self._secrets.stream(request)
-        try:
-            return opened.head.status, b"".join([chunk async for chunk in opened.chunks()])
-        except NoAnswerError:
-            return opened.head.status, None
-        finally:
-            await opened.aclose()
+        return await self._secrets.stream(request)

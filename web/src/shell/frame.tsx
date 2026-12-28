@@ -26,6 +26,7 @@ import { FormatContext } from "@/shell/format";
 import { resolveKeys } from "@/shell/keys";
 import { AskBar } from "@/shell/jess-bar";
 import { useInFront } from "@/shell/in-front";
+import { ReadingBar } from "@/shell/listen";
 import { connectLive } from "@/shell/live";
 import { JessMenu, MENU_ID } from "@/shell/menu";
 import { currentEntry } from "@/shell/navigation";
@@ -103,6 +104,7 @@ function Frame({ keysShown, live }: { keysShown: boolean; live: ReturnType<typeo
   if (pathname === "/setup" || pathname.startsWith("/setup/"))
     return (
       <>
+        <ReadingBar />
         <Outlet />
         <ThemePreview />
       </>
@@ -128,6 +130,7 @@ function Frame({ keysShown, live }: { keysShown: boolean; live: ReturnType<typeo
           <span>I&apos;m updating, back shortly. Until then, nothing can change.</span>
         </div>
       )}
+      <ReadingBar />
       <main className="frame-body">
         <Outlet />
       </main>

@@ -15,6 +15,7 @@ const USES: Record<Role, string> = {
   summaries: "Summaries",
   speech_to_text: "Speech",
   embeddings: "Brain search",
+  text_to_speech: "Reading aloud",
 };
 
 const GONE = {

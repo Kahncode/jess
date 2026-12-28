@@ -51,7 +51,7 @@ export default defineConfig([
     },
   },
   {
-    files: ["src/lib/format.ts"],
+    files: ["src/lib/format.ts", "src/lib/say-date.ts"],
     rules: { "no-restricted-syntax": "off" },
   },
   {
