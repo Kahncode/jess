@@ -46,8 +46,9 @@ export const weekdayOf = (day: string) => (new Date(`${day}T00:00:00Z`).getUTCDa
 /** The month of a day, 1 being January. */
 export const monthOf = (day: string) => partsOf(day)[1];
 
-/** The day a date falls on in its month: the 14th, or the second Monday. */
+/** The day a date falls on in its month: the 14th, or the second Monday. While there is no date, the first. */
 export function dayFrom(from: string, by: MonthDay["by"]): MonthDay {
+  if (!from) return by === "dates" ? { by, dates: [1] } : { by, nth: 1, weekday: 0 };
   const date = partsOf(from)[2];
   if (by === "dates") return { by, dates: [date] };
   const nth = Math.ceil(date / 7);

@@ -14,7 +14,7 @@ from jess.commands.items.create import example_item
 from jess.commands.items.lifecycle import Complete
 from jess.commands.runs.starting import Restart, claim_due_wakes
 from jess.commands.series import clock
-from jess.commands.series.commands import AfterDone, OnSchedule, SetRepeat
+from jess.commands.series.commands import AfterDone, OnSchedule, SetRepeat, dates_ahead
 from jess.commands.series.engine import IfMissed, NoTimeZoneError, ZoneMode
 from jess.commands.series.occurrences import MoveOccurrence, SkipOccurrence
 from jess.commands.series.rules import Unit
@@ -211,3 +211,19 @@ async def test_the_dates_said_back_are_those_then_created(  # noqa: PLR0913, PLR
     assert len(created) >= min(len(said), 1)
     # The same once it repeats so, and the form is opened again
     assert await ahead() == said
+
+
+async def test_a_date_whose_time_came_is_not_said_back_at_a_later_time(
+    database: Database, user_id: UUID, now: Clock
+) -> None:
+    daily = OnSchedule(rule="FREQ=DAILY", starts_on=date(2027, 1, 4), at=time(9))
+    now.at = datetime(2027, 1, 4, 7, tzinfo=UTC)
+    async with database.transaction(user_id=user_id) as session:
+        item_id = await repeating(session, "Water the plants", daily)
+        # 11:00 in Paris: today's, still open, stays at 09:00
+        now.at = datetime(2027, 1, 4, 10, tzinfo=UTC)
+        later = daily.model_copy(update={"at": time(18)})
+        said = await dates_ahead(session, item_id, later)
+        changed = await run(session, SetRepeat(item_id=item_id, repeat=later))
+        created = sorted(o.due_on for o in changed.occurrences if o.due_time == time(18))
+    assert said == created[:2] == [date(2027, 1, 5), date(2027, 1, 6)]

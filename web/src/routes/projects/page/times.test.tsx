@@ -151,6 +151,25 @@ describe("Repeat and remind on the item page", () => {
     });
   });
 
+  it.each([
+    { presses: ["A day of the week"], rule: "FREQ=MONTHLY;BYDAY=1MO" },
+    { presses: ["A day of the week", "Days of the month"], rule: "FREQ=MONTHLY;BYMONTHDAY=1" },
+  ])("sends $rule when the kind of day changed while From was empty", async (chosen) => {
+    const fake = new FakeItems([item("t1", { title: "Pay the rent" })]);
+    serve(fake.routes(GB));
+    renderAt("/projects/t1");
+    const form = await repeatForm();
+    fireEvent.change(form.getByRole("combobox", { name: "Unit" }), { target: { value: "months" } });
+    fireEvent.click(form.getByRole("button", { name: "Choose the days" }));
+    fireEvent.change(form.getByLabelText("From"), { target: { value: "" } });
+    for (const name of chosen.presses) fireEvent.click(form.getByRole("button", { name }));
+    fireEvent.change(form.getByLabelText("From"), { target: { value: "2026-12-17" } });
+    fireEvent.click(form.getByRole("button", { name: "Repeat" }));
+    await waitFor(() => {
+      expect(fake.sent.at(-1)?.body).toMatchObject({ repeat: { rule: chosen.rule } });
+    });
+  });
+
   it("has a time of day after it was last done too", async () => {
     const fake = new FakeItems([item("t1", { title: "Change the filter" })]);
     serve(fake.routes(GB));

@@ -139,11 +139,16 @@ async def dates_ahead(session: AsyncSession, item_id: UUID, repeat: OnSchedule) 
     zone, now = await repeat.zone(session), clock.now()
     gone: set[date] = set()
     if (series := await active_series(session, item_id)) is not None:
-        # Kept when it is set again, so not created again: done or skipped early, or moved to before now
+        # Kept when it is set again, so not created again at the new time: done or skipped early, moved to before now,
+        # or open and past its own time
         query = select(Occurrence.scheduled_on).where(
             Occurrence.series_id == series.id,
             not_(open_after(series.id, now)),
-            or_(Occurrence.status != OccurrenceStatus.OPEN, Occurrence.due_on != Occurrence.scheduled_on),
+            or_(
+                Occurrence.status != OccurrenceStatus.OPEN,
+                Occurrence.due_on != Occurrence.scheduled_on,
+                Occurrence.due_time.is_not(None),
+            ),
         )
         gone = set((await session.execute(query)).scalars())
     coming = dates(repeat.rule, repeat.starts_on)
