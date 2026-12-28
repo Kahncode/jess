@@ -2,8 +2,8 @@
 // and only ever queues it, as outside material. Any site can make a browser send such a form, so nothing here may do
 // more: it answers nothing, approves nothing and opens no chat.
 
-import { keep, type KeptCapture, newId } from "@/lib/captures-kept";
-import { pictureType } from "@/lib/pictures";
+import { keep, keepFile, type KeptFile, MOST_FILE_BYTES, newId } from "@/lib/captures-kept";
+import { isPicture, pictureType } from "@/lib/pictures";
 
 /** The manifest's share target (vite.config.ts). */
 export const SHARE_PATH = "/share";
@@ -23,17 +23,23 @@ function wordsOf(form: FormData): string {
   return lines.join("\n");
 }
 
-/** Queue what a share holds: its words as one capture, and each picture as one. */
+/** Queue what a share holds: its words as one capture, and each picture or file as one. */
 export async function queueShare(form: FormData): Promise<void> {
-  const captures: KeptCapture[] = [];
   const words = wordsOf(form);
-  if (words) captures.push({ kind: "text", source: "shared", text: words, ...newId() });
-  for (const file of form.getAll("pictures")) {
+  if (words) await keep({ kind: "text", source: "shared", text: words, ...newId() });
+  for (const file of form.getAll("files")) {
     if (typeof file === "string") continue;
-    const mediaType = pictureType(file);
-    if (!mediaType) continue;
+    const { name, size } = file;
+    const kept: KeptFile = { kind: "file", name, size, spaceId: null, ...newId() };
+    if (size > MOST_FILE_BYTES) {
+      // Nobody is there to tell: its line says why, with Delete, and what is in it is never read
+      await keep({ ...kept, refused: "too_large" });
+      continue;
+    }
     const content = await file.arrayBuffer();
-    captures.push({ kind: "picture", source: "shared", mediaType, content, ...newId() });
+    const mediaType = pictureType(file);
+    if (mediaType && isPicture(file))
+      await keep({ kind: "picture", source: "shared", mediaType, content, ...newId() });
+    else await keepFile(kept, content);
   }
-  if (captures.length) await keep(...captures);
 }

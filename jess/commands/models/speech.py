@@ -50,7 +50,9 @@ async def read_speech_models(session: AsyncSession, client: SecretsClient, secre
     """Read the list and keep it in place of the last one. How many models there are."""
     user = await require_user(session)
     found = await private_models(client, user, secret_id, offers, kind="transcription", price=a_second)
-    rows = [{"model": model, "name": name, "second_price": price} for model, name, price in found]
+    rows = [
+        {"model": each.model, "name": each.name, "second_price": each.price, "ends_on": each.ends_on} for each in found
+    ]
     await keep_listed(session, SpeechModel, rows)
     return len(rows)
 

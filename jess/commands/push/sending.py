@@ -42,6 +42,8 @@ class Notification(BaseModel):
     body: Annotated[str, StringConstraints(max_length=400)] = ""
     # The page of the app it opens
     opens: Annotated[str, StringConstraints(pattern=r"^/([\x21-\x5b\x5d-\x7e][\x21-\x7e]*)?$", max_length=300)] = "/"
+    # The notifications "Less of this" on it is said of. Empty: it isn't offered
+    less: list[UUID] = []
 
 
 class _Payload(Notification):

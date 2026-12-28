@@ -1,5 +1,5 @@
 // The service worker (tech §1.16): the app opens with no network, what another app shares is queued, and what waits is
-// sent once there is a network, the app closed too. Built by vite-plugin-pwa into /sw.js (vite.config.ts).
+// sent once there is a network, the app closed too; notifications are shown, and open their card. Built by vite-plugin-pwa into /sw.js (vite.config.ts).
 
 import { CacheableResponsePlugin } from "workbox-cacheable-response";
 import { clientsClaim } from "workbox-core";
@@ -14,6 +14,7 @@ import { NavigationRoute, registerRoute } from "workbox-routing";
 import { NetworkFirst } from "workbox-strategies";
 
 import { askForSync, sendKept, SYNC_TAG } from "@/lib/captures-send";
+import { pressed, type PushScope, showPushed } from "@/lib/pushed";
 import { queueShare, SHARE_PATH, SHARED_ADDRESS } from "@/lib/shared-in";
 
 interface Extendable extends Event {
@@ -23,13 +24,24 @@ interface Extendable extends Event {
 declare const self: {
   __WB_MANIFEST: Parameters<typeof precacheAndRoute>[0];
   registration: ServiceWorkerRegistration;
+  clients: PushScope["clients"];
   skipWaiting: () => Promise<void>;
   addEventListener: ((type: "fetch", listener: (event: Extendable & FetchParts) => void) => void) &
-    ((type: "sync", listener: (event: Extendable & { tag: string }) => void) => void);
+    ((type: "sync", listener: (event: Extendable & { tag: string }) => void) => void) &
+    ((type: "push", listener: (event: Extendable & PushParts) => void) => void) &
+    ((type: "notificationclick", listener: (event: Extendable & PressParts) => void) => void);
 };
 interface FetchParts {
   request: Request;
   respondWith: (answer: Promise<Response>) => void;
+}
+interface PushParts {
+  data: { text: () => string } | null;
+}
+interface PressParts {
+  notification: Notification;
+  /** The button pressed; empty: the notification itself. */
+  action: string;
 }
 /** The API's own addresses, from vite.config.ts. */
 declare const __API_PATHS__: string[];
@@ -60,6 +72,14 @@ self.addEventListener("sync", (event) => {
       if (why && why !== "signed-out") throw new Error(`Captures wait: ${why}`);
     }),
   );
+});
+
+self.addEventListener("push", (event) => {
+  event.waitUntil(showPushed(self, event.data?.text() ?? ""));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.waitUntil(pressed(self, event.notification, event.action));
 });
 
 // The app shell. No answer of the API is in it, and a navigation to an API address goes to the network

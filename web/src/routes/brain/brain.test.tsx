@@ -1,6 +1,6 @@
 // The Brain through the app: what a page says and how it is known, what you change in it, and what a search asks.
 
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { renderAt } from "@/test/app";
@@ -63,6 +63,68 @@ it("shows how each fact is known, and a confirmed one as yours at once, until Un
   await waitFor(() => {
     expect(screen.queryByText("Pays late")).toBeNull();
   });
+});
+
+const twoDisagree = () =>
+  page(CONTOSO, {
+    facts: [
+      fact("Opens at nine", "stated"),
+      fact("Opens at ten", "claimed", "an email from Marta"),
+    ],
+    conflicts: [
+      {
+        id: "c1",
+        facts: [
+          fact("Opens at nine", "stated"),
+          fact("Opens at ten", "claimed", "an email from Marta"),
+        ],
+      },
+    ],
+  });
+
+it("asks which of two facts is right at the top of their page, and keeps the one you choose", async () => {
+  fakeBrain([twoDisagree()]);
+  at(CONTOSO);
+  const card = await screen.findByRole("region", { name: "Which is right?" });
+  const facts = screen.getByRole("region", { name: "Facts" });
+  expect(card.compareDocumentPosition(facts)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  const names = within(card)
+    .getAllByRole("button")
+    .map((each) => each.textContent);
+  expect(names).toEqual([
+    expect.stringMatching(/^Opens at nineYou said so, /),
+    expect.stringMatching(/^Opens at tenAn email from Marta says so, /),
+    "Both",
+    "Leave it",
+  ]);
+
+  fireEvent.click(within(card).getByRole("button", { name: /^Opens at ten/ }));
+  await waitFor(() => {
+    expect(screen.queryByRole("region", { name: "Which is right?" })).toBeNull();
+  });
+  expect(screen.queryByText("Opens at nine")).toBeNull();
+  expect(factLine("Opens at ten")).toHaveTextContent("You said so,");
+  await screen.findByRole("button", { name: /^Undo/ });
+});
+
+it("leaves both facts as they are when you dismiss the question, and asks again when it was refused", async () => {
+  const brain = fakeBrain([twoDisagree()]);
+  at(CONTOSO);
+  await screen.findByRole("region", { name: "Which is right?" });
+  brain.pages.set(CONTOSO, { ...twoDisagree(), conflicts: [] });
+  press("Both");
+  await screen.findByText("This was answered already, or the page changed since.");
+  brain.pages.set(CONTOSO, twoDisagree());
+  cleanup();
+
+  at(CONTOSO);
+  await screen.findByRole("region", { name: "Which is right?" });
+  press("Leave it");
+  await waitFor(() => {
+    expect(screen.queryByRole("region", { name: "Which is right?" })).toBeNull();
+  });
+  expect(factLine("Opens at nine")).toHaveTextContent("You said so,");
+  expect(factLine("Opens at ten")).toHaveTextContent("An email from Marta says so,");
 });
 
 it("never makes HTML or a link that runs code of a page, a fact or a passage", async () => {

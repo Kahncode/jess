@@ -201,6 +201,8 @@ export class FakeItems {
     }
     if (method === "GET" && action === "reminders")
       return Response.json(this.times.remindersOf(id));
+    // The next dates of a repeat: a test that reads them answers them itself
+    if (method === "GET" && action === "repeat") return Response.json([]);
     // When it can happen: a test that shows it answers it itself
     if (action === "can-happen") return new Response(null, { status: 404 });
     if (path === "/api/items") return this.create(sent.body as Partial<Stored>);

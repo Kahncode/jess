@@ -1,0 +1,44 @@
+/*
+ * A source open, as a page of the Brain (jess-brain.js, A page): its text, with the passage asked for marked. In the
+ * components layer (index.css); only tokens (web/tests/rules.test.ts).
+ */
+.source {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-content: start;
+  min-height: 0;
+  padding: 24px;
+  overflow: auto;
+}
+.source .page-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: start;
+  justify-content: space-between;
+}
+.source h1 {
+  overflow-wrap: anywhere;
+}
+.source a.btn {
+  text-decoration: none;
+}
+.passage {
+  background: var(--accent-soft);
+  color: inherit;
+  border-radius: var(--radius-mark);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+@media (max-width: 760px) {
+  .source {
+    --control: var(--control-touch);
+    padding: 0;
+    overflow: visible;
+  }
+  .source h1 {
+    font: 600 var(--text-title-phone) var(--font-heading);
+  }
+}

@@ -4,6 +4,7 @@
 import { Button } from "@/components/button";
 import { Line, Lines } from "@/components/surfaces";
 import { changedSince, type Entry, touched } from "@/routes/activity/data";
+import { WhyNotified } from "@/routes/activity/why-notified";
 import { Why } from "@/routes/activity/why";
 import { useFormat } from "@/shell/format";
 import { useUndo } from "@/shell/undo-context";
@@ -42,6 +43,7 @@ export function EntryPane({ entry, now }: { entry: Entry; now: Date }) {
       <div className={entry.why ? "aside" : "contents"}>
         <div className="page">
           {entry.failure && <p className="read">{entry.failure}</p>}
+          <WhyNotified notified={entry.notified} />
           {lines.length > 0 && (
             <Lines>
               {lines.map((line) => (

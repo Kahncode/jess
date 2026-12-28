@@ -2,23 +2,18 @@
 
 from collections.abc import AsyncIterator
 from pathlib import Path
-from uuid import UUID, uuid7
+from uuid import UUID
 
 import pytest
-from sqlalchemy import insert
 
-from jess.commands import Actor
 from jess.commands.effects.emails import ThreadRef
-from jess.commands.going_through.starting import go_through, go_through_thread
+from jess.commands.going_through.starting import go_through_thread
 from jess.commands.items.common import Preset
-from jess.commands.layer import ChangeSetRow, recording
-from jess.db.capture_models import Capture
 from jess.db.database import Database
-from jess.db.source_models import SourceRow, SourceSegment
 from jess.settings import JessSettings
 from jess.tools.executor import call_tool
 from tests.agent_run import rows
-from tests.going_through_desk import CARD, Found, go
+from tests.going_through_desk import CARD, Found, add_file, go
 from tests.items import item
 from tests.mail_replies_desk import ADA, Replies, replies_desk
 
@@ -41,19 +36,7 @@ async def thread_of(desk: Replies, email_id: UUID) -> ThreadRef:
 
 async def shared_file(desk: Replies, *found: Found, added_to: UUID | None = None) -> UUID:
     """A file about two clients, gone through. `added_to`: the project you gave with it."""
-    source_id = uuid7()
-    async with desk.mail.session() as session:
-        row = {"id": source_id, "user_id": desk.mail.user, "sha256": "a" * 64, "name": "minutes.txt", "state": "ready"}
-        await session.execute(insert(SourceRow).values(**row, media_type="text/plain", size_bytes=len(MINUTES)))
-        passage = {"id": uuid7(), "user_id": desk.mail.user, "source_id": source_id, "position": 0, "label": ""}
-        await session.execute(insert(SourceSegment).values(**passage, start=0, end=len(MINUTES), text=MINUTES))
-        if added_to is not None:
-            capture = {"id": uuid7(), "user_id": desk.mail.user, "source": "file", "outside": True, "state": "sorted"}
-            async with recording(session, ChangeSetRow(actor=Actor.YOU, summary="Added")):
-                await session.execute(insert(Capture).values(**capture, source_id=source_id, project_id=added_to))
-        await go_through(session, source_id)
-    await go(desk.mail, *found)
-    return source_id
+    return await add_file(desk.mail, "minutes.txt", MINUTES, *found, added_to=added_to)
 
 
 @pytest.mark.parametrize(("words", "state"), [("kitchen", "done"), ("garden", "asked"), ("day", "asked")])

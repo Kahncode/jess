@@ -3,6 +3,7 @@
 // of a card is shown as text, or as Markdown made into elements: never as HTML.
 
 import { useRouter } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 
 import type { Action } from "@/components/actions";
 import { type Answers, type ButtonAnswer, DecisionCard } from "@/components/decision";
@@ -15,11 +16,13 @@ import { type Answer, type Answering, useCardKeys } from "@/routes/inbox/answeri
 import {
   type Card,
   isAccount,
+  isFound,
   isInjection,
   isKit,
   isRestoreTest,
   isUncertain,
 } from "@/routes/inbox/data";
+import { FoundThings } from "@/routes/inbox/found-card";
 import { InjectionWarning, Uncertain } from "@/routes/inbox/effect-cards";
 import { HandOff, MailDraft, WriteReply } from "@/routes/inbox/mail-cards";
 import { isHandOff, isMailDraft, isWriteReply } from "@/routes/inbox/mail-data";
@@ -191,6 +194,15 @@ function Account({ card, soon, ...on }: { card: Card; soon: boolean } & Answerin
   return <AccountCard card={card} decideBy={decideBy(card, soon, useFormat())} {...on} />;
 }
 
+function Found({
+  soon,
+  onLater,
+  ...rest
+}: { card: Card; otherwise: ReactNode } & Asking & Answering) {
+  const when = { ...decideBy(rest.card, soon, useFormat()), onLater };
+  return <FoundThings decideBy={when} {...rest} />;
+}
+
 /** A card about mail, or a message, which has its own look. */
 function mailCard(card: Card, on: Answering) {
   if (isWriteReply(card)) return <WriteReply card={card} {...on} />;
@@ -222,5 +234,10 @@ export function InboxCard({
   if (isKit(card)) return <KitCard card={card} />;
   if (isAccount(card)) return <Account card={card} soon={soon} {...on} />;
   if (card.kind === FAILED || isRestoreTest(card)) return <Failed card={card} {...on} />;
-  return <Question card={card} soon={soon} across={across} onLater={onLater} {...on} />;
+  const asked = <Question card={card} soon={soon} across={across} onLater={onLater} {...on} />;
+  return isFound(card) ? (
+    <Found card={card} soon={soon} onLater={onLater} otherwise={asked} {...on} />
+  ) : (
+    asked
+  );
 }

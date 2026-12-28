@@ -106,6 +106,10 @@
 /* Fields side by side line up on their boxes, whether or not each has a label */
 .p-fields { align-items: end; }
 .p-unit { line-height: var(--control); }
+/* The days of a month, in weeks of seven, the last day at their end */
+.p-dates { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; max-width: 360px; }
+.p-dates .btn { padding-inline: 0; }
+.p-dates .btn:last-child { grid-column: span 4; }
 
 /* The notes: Markdown in, a fixed set of elements out */
 .p-doc { display: grid; gap: 12px; max-width: 68ch; overflow-wrap: anywhere; }
@@ -228,7 +232,7 @@
 /* On a phone: the list, or the page, one at a time */
 @media (max-width: 760px) {
   .p-split, .p-full { display: block; height: auto; }
-  .btn.p-value { min-height: 44px; }
+  .btn.p-value, .p-dates .btn { min-height: 44px; }
   .p-split > *, .p-full > * { border: 0; }
   .p-scroller { padding: 0; overflow: visible; }
   .p-full > * + * { margin-top: 24px; }

@@ -14,7 +14,8 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from jess.commands.brain.page import Page, line_break
+from jess.commands.brain.entries import line_break
+from jess.commands.brain.page import Page
 from jess.commands.layer import CommandError
 
 _OPENS = re.compile(r"^\s*<!--\s*jess:\s*(\S.*?)\s*-->\s*$", re.IGNORECASE)

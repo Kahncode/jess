@@ -150,4 +150,6 @@ class AppNotice(Base):
     title: Mapped[str] = mapped_column(Text)
     body: Mapped[str] = mapped_column(Text)
     opens: Mapped[str] = mapped_column(Text)
+    # The notifications "Less of this" on it is said of
+    less: Mapped[list[UUID]] = mapped_column(ARRAY(Uuid), server_default=text("'{}'"))
     created_at: Mapped[datetime] = created_at_column()

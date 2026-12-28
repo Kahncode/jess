@@ -26,7 +26,7 @@ A ritual is a routine whose parts, order, days and time are yours ([features §1
 
 ## Trying a part
 
-`POST /api/rituals/parts/try` takes a part of your own that isn't saved, and `GET /api/rituals/parts/tries/{run_id}` says what it gives (`trying.py`, job `rituals.try_run`, trigger `ritual_try`, migration 0086). It is an agent's run with only the tools that read, named one by one in `jess/tools/grants.py`: it keeps, changes, asks and sends nothing. It is refused for its page as saving it would be. What it costs counts.
+`POST /api/rituals/parts/try` takes a part of your own that isn't saved, and `GET /api/rituals/parts/tries/{run_id}` says what it gives (`trying.py`, job `rituals.try_run`, trigger `ritual_try`, migration 0090). It is an agent's run with only the tools that read, named one by one in `jess/tools/grants.py`: it keeps, changes, asks and sends nothing. It is refused for its page as saving it would be. What it costs counts.
 
 ## What a part may do
 

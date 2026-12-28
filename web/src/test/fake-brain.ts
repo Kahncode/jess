@@ -23,6 +23,7 @@ export const page = (path: string, more: Partial<Page> = {}): Page => ({
   version: "v1",
   cap: null,
   facts: [],
+  conflicts: [],
   links: [],
   linked_from: [],
   history: [],
@@ -99,6 +100,21 @@ export function fakeBrain(pages: Page[], more: Record<string, Answer> = {}) {
     "POST /api/brain/page/facts/forget": facts((all, text) =>
       all.filter((each) => each.text !== text),
     ),
+    "POST /api/brain/page/facts/choose": write(({ conflict_id, right }: Schemas["ChooseFact"]) => {
+      const now = [...state.pages.values()].find(({ conflicts }) =>
+        conflicts.some(({ id }) => id === conflict_id),
+      );
+      if (!now) return refused(404, { error: "conflict_not_found" });
+      const asked = now.conflicts.find(({ id }) => id === conflict_id)?.facts ?? [];
+      const wrong = asked.filter(({ text }) => right.length && !right.includes(text));
+      return put({
+        ...now,
+        conflicts: now.conflicts.filter(({ id }) => id !== conflict_id),
+        facts: now.facts
+          .filter(({ text }) => !wrong.some((each) => each.text === text))
+          .map((each) => (right.includes(each.text) ? { ...each, confidence: "stated" } : each)),
+      });
+    }),
     "PUT /api/brain/page": write(({ path, text, base_version }: Schemas["SavePage"]) => {
       const now = state.pages.get(path) ?? page(path);
       if (base_version !== now.version) return refused(409, { error: "page_changed" });

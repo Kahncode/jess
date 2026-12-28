@@ -1,8 +1,8 @@
 """
 Trying a part of a ritual before it is saved: what starts such a run
 
-Revision ID: 0086
-Revises: 0085
+Revision ID: 0090
+Revises: 0089
 Create Date: 2026-12-28
 """
 
@@ -10,8 +10,8 @@ from collections.abc import Sequence
 
 from alembic import op
 
-revision: str = "0086"
-down_revision: str | None = "0085"
+revision: str = "0090"
+down_revision: str | None = "0089"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

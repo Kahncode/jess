@@ -132,6 +132,12 @@ MODEL_RUNS = {
     ("agreement.read_strict", "yours"): ModelRun(frozenset({"decisions.raise"})),
     # A ritual's first lines, from its rows
     ("rituals.word_run", "yours"): ModelRun(frozenset()),
+    # The brain, a group of pages at a time: what it changes is Jess's own, and it asks on the page about the rest
+    ("brain.tidy_run", "yours"): ModelRun(frozenset({"brain.merge_pages", "brain.mend_link", "brain.ask_which"})),
+    # Someone else's claims among its facts: the same, and none of it makes a claim something you said
+    ("brain.tidy_run", "shared"): ModelRun(
+        frozenset({"brain.merge_pages", "brain.mend_link", "brain.ask_which"}), tainted=True
+    ),
     # Your sent emails: what it saw is for the interview, never for the page
     ("writing.read_sent", "yours"): ModelRun(frozenset()),
     # The reader again: what it files away is decided by the trust rules

@@ -50,7 +50,7 @@ OFFERED = (
     Role.EMBEDDINGS,
     Role.TEXT_TO_SPEECH,
 )
-_WORDS = {
+WORDS = {
     Role.CHAT: "conversations",
     Role.PLANNING: "planning",
     Role.DRAFTING: "drafting",
@@ -112,13 +112,14 @@ def follows(role: Role) -> Slot | None:
     return "cheap" if role in _CHEAP else "main"
 
 
-async def _chosen(session: AsyncSession) -> dict[str, str]:
+async def chosen_models(session: AsyncSession) -> dict[str, str]:
+    """The picks: the main and the cheap model, and a role's own."""
     return dict((await session.execute(select(ModelChoice.slot, ModelChoice.model))).all())
 
 
 async def model_for(session: AsyncSession, role: Role) -> str | None:
     """The model the role uses, None while none was picked."""
-    chosen = await _chosen(session)
+    chosen = await chosen_models(session)
     if (own := chosen.get(role.value)) is not None:
         return own
     if role is Role.SPEECH_TO_TEXT:
@@ -138,7 +139,7 @@ def _role_view(role: Role, chosen: dict[str, str], voice: str | None) -> RoleVie
 
 
 async def read_choices(session: AsyncSession) -> ChoicesView:
-    chosen = await _chosen(session)
+    chosen = await chosen_models(session)
     known = union(*(select(table.model) for table in (ModelPrice, SpeechModel, EmbeddingModel, VoiceModel))).subquery()
     listed = set((await session.execute(select(known.c.model).where(known.c.model.in_(chosen.values())))).scalars())
     voice = await voice_picked(session)
@@ -221,7 +222,7 @@ class SetRoleModel(Command[ChoicesView]):
             voice = await voice_of(session, self.model, self.voice) if reads else None
             said = await _choose(session, self.role.value, self.model, voice)
             said = said if voice is None else f"{said}, {voice}"
-        return Done(f"Use {said} for {_WORDS[self.role]}", await read_choices(session))
+        return Done(f"Use {said} for {WORDS[self.role]}", await read_choices(session))
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:

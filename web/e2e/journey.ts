@@ -5,7 +5,7 @@ import { test as base, expect, type Locator, type Page } from "@playwright/test"
 
 import { Google } from "./google";
 import { Models } from "./models";
-import { emptyJess, setupCode } from "./stack";
+import { ADDRESS, emptyJess, setupCode } from "./stack";
 
 /** Every step of this release's onboarding, and each feature its Inbox suggests (web/src/routes/setup/steps.ts). */
 export const STEPS = [
@@ -87,6 +87,23 @@ export async function write<T = unknown>(
   );
   if (!answer.ok) throw new Error(`${method} ${path}: ${String(answer.status)} ${answer.text}`);
   return JSON.parse(answer.text) as T;
+}
+
+/** The same with the app closed, as from outside: the browser's session, and no page of Jess open. */
+export async function writeClosed(
+  page: Page,
+  method: "POST" | "PUT",
+  path: string,
+  data: object,
+): Promise<void> {
+  const headers = {
+    Origin: ADDRESS,
+    "X-Jess-CSRF": "1",
+    "Idempotency-Key": crypto.randomUUID(),
+  };
+  const answer = await page.context().request.fetch(ADDRESS + path, { method, headers, data });
+  if (!answer.ok())
+    throw new Error(`${method} ${path}: ${String(answer.status())} ${await answer.text()}`);
 }
 
 /** What Jess's API answers the signed-in page. */

@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from jess.commands.notifications.gate import AFTER_CHECK_IN, Candidate, Moment, judge
-from jess.commands.notifications.quiet import quiet_until
+from jess.commands.notifications.quiet import quiet_times, quiet_until
 from jess.commands.rituals.schedule import NamedHours, YourHours
 from jess.db.notification_models import NotificationKind, NotificationReason
 from tests.test_ritual_schedule import EVENINGS, NEW_YORK, OFF, ROME, WORK, at, hours
@@ -45,6 +45,21 @@ SUNDAYS = NamedHours(hours((6, "02:30", "12:00")), ROME, work=False)
 def test_it_is_quiet_outside_your_windows(windows: list[NamedHours], now: datetime, until: datetime | None) -> None:
     ends = quiet_until(YourHours(ROME, tuple(windows)), now.astimezone(UTC))
     assert ends == (until and until.astimezone(UTC))
+
+
+def test_the_quiet_hours_of_a_week_are_what_your_windows_leave() -> None:
+    def of(windows: list[NamedHours], now: datetime) -> list[tuple[datetime, datetime]]:
+        return [(each.starts_at, each.ends_at) for each in quiet_times(YourHours(ROME, tuple(windows)), now)]
+
+    # On a Friday night: the weekend it is in began that evening, and each weekday's ends the next morning
+    assert of([WORK], at(8, 20)) == [
+        (at(8, 18), at(11, 9)),
+        *((at(day, 18), at(day + 1, 9)) for day in range(11, 15)),
+        (at(15, 18), at(18, 9)),
+    ]
+    # A window past midnight is one
+    assert of([LATE], at(8, 23)) == [(at(9, 2), at(15, 20))]
+    assert of([], at(8, 20)) == []
 
 
 NOW = at(4, 12)

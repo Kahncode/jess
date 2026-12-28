@@ -136,6 +136,37 @@ describe("Activity", () => {
     expect(changed).toHaveTextContent(`"Office" changed since, so it can't be undone.`);
   });
 
+  it("says why a notification came, for each thing it told you of, with its card", async () => {
+    const told: Entry["notified"][number] = {
+      id: "n1",
+      kind: "decision",
+      state: "sent",
+      reason: "before_check_in",
+      why: "It had to be decided by 18:00, before your check-in at 19:00.",
+      title: "Dentist?",
+      opens: "/inbox?open=c1",
+      decision_id: "c1",
+      can_less: true,
+      devices: [],
+      shown_on: [],
+      created_at: "2026-12-17T11:00:00Z",
+      sent_at: "2026-12-17T11:00:00Z",
+    };
+    serve({
+      "GET /api/session": () => Response.json({ id: "s" }),
+      "GET /api/activity": () =>
+        page([
+          entry("e9", "Notified you: Dentist?", "2026-12-17T11:00:00Z", {
+            notified: [told, { ...told, id: "n2", title: "Your wrap", decision_id: null }],
+          }),
+        ]),
+    });
+    renderAt("/activity");
+    const why = await screen.findByRole("region", { name: "Why I notified you" });
+    expect(within(why).getAllByText(told.why)).toHaveLength(2);
+    expect(within(why).getByRole("link")).toHaveAttribute("href", "/inbox?open=c1");
+  });
+
   it("moves with j and k, and not while typing in the search", async () => {
     api();
     renderAt("/activity");
