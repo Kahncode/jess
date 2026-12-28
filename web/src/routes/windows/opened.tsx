@@ -1,5 +1,5 @@
-// The window open under the week: its name, its times that day and the days it has them, its exceptions, and removing
-// it. Everything a drag does can be typed here.
+// The window open under the week: its name, its times that day and the days it has them, whether it is for work, its
+// exceptions, and removing it. Everything a drag does can be typed here.
 
 import { type SubmitEvent, useState } from "react";
 
@@ -10,7 +10,7 @@ import { type Range, timeText } from "@/lib/hours";
 import { useFormat } from "@/shell/format";
 import type { Window } from "./data";
 import { Exceptions } from "./exceptions";
-import { DayPicks, TimeFields } from "./fields";
+import { DayPicks, TimeFields, WorkSwitch } from "./fields";
 import { BACKWARDS, typedRange } from "./typed";
 import { daysWith, rangesOn, type Spot, toggled, withoutSpot, withSpot } from "./week";
 
@@ -85,10 +85,48 @@ function When({ window, spot, range, onChange }: OpenedProps) {
   );
 }
 
-export function OpenedWindow(props: OpenedProps) {
-  const { window, spot, range, onChange, onRemove, onClose } = props;
-  const day = useFormat().weekdayName(spot.day, "long");
+function Actions({
+  window,
+  spot,
+  day,
+  onChange,
+  onRemove,
+  onClose,
+}: OpenedProps & { day: string }) {
   const isLast = window.hours.weekly.length === 1;
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button action="confirm" onClick={onClose}>
+        Done
+      </Button>
+      {!isLast && (
+        <Button
+          action="skip"
+          onClick={() => {
+            onChange(withoutSpot(window, spot));
+            onClose();
+          }}
+        >
+          Not on {day}
+        </Button>
+      )}
+      <Button
+        action="delete"
+        variant="delete"
+        onClick={() => {
+          onRemove(window.id);
+          onClose();
+        }}
+      >
+        Remove the window
+      </Button>
+    </div>
+  );
+}
+
+export function OpenedWindow(props: OpenedProps) {
+  const { window, spot, range, onChange } = props;
+  const day = useFormat().weekdayName(spot.day, "long");
   return (
     <Card label={`${window.name}, ${day}`}>
       <h3>
@@ -105,33 +143,14 @@ export function OpenedWindow(props: OpenedProps) {
           if (next.hours.weekly.length) onChange(next);
         }}
       />
+      <WorkSwitch
+        on={window.work}
+        onChange={(work) => {
+          onChange({ ...window, work });
+        }}
+      />
       <Exceptions window={window} onChange={onChange} />
-      <div className="flex flex-wrap gap-2">
-        <Button action="confirm" onClick={onClose}>
-          Done
-        </Button>
-        {!isLast && (
-          <Button
-            action="skip"
-            onClick={() => {
-              onChange(withoutSpot(window, spot));
-              onClose();
-            }}
-          >
-            Not on {day}
-          </Button>
-        )}
-        <Button
-          action="delete"
-          variant="delete"
-          onClick={() => {
-            onRemove(window.id);
-            onClose();
-          }}
-        >
-          Remove the window
-        </Button>
-      </div>
+      <Actions {...props} day={day} />
     </Card>
   );
 }

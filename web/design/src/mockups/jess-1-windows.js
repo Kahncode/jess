@@ -1,4 +1,4 @@
-// The windows editor: a week from 08:00 to 22:00. Used in onboarding and in Settings, Schedule rules.
+// The windows editor: a week from 08:00 to 22:00. Used in onboarding and in Settings, Schedule rules, which shows one open.
 (() => {
   const HOUR = 26, FROM = 8, DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const clock = h => `${String(Math.floor(h)).padStart(2, '0')}:${h % 1 ? '30' : '00'}`;
@@ -12,6 +12,13 @@
   const week = `<div class="j-week j-wide-only"><b></b>${DAYS.map(d => `<b>${d}</b>`).join('')}${hours}${DAYS.map((_, i) => `<div class="j-day">${dayOf(i)}</div>`).join('')}</div>`;
   const oneDay = `<div class="j-phone-only j-sec" style="gap:12px">${J.seg(DAYS, 'Mon')}<div class="j-week one">${hours}<div class="j-day">${dayOf(0)}</div></div></div>`;
   J.windowsWeek = () => week + oneDay;
+  /** The window open under the week. */
+  J.windowOpen = () => `<section class="card" aria-label="Work, Monday"><h3>Work, Monday</h3>${J.field('Name', 'Work')}
+    <div class="row">${J.field('From', '09:00')}${J.field('To', '18:00')}</div>
+    <div class="j-sec" style="gap:4px"><span class="label">At these times on</span>${J.picks(DAYS, DAYS.slice(0, 5))}</div>
+    ${J.lines([J.line('This is work', 'Your evening wrap and weekly review follow when work ends.', J.onOff(true, 'This is work'))])}
+    <div class="j-sec"><span class="label">On a date</span><div class="row"><button class="btn sm">${icon('plus')}Add an exception</button></div></div>
+    <div class="row"><button class="btn">Done</button><button class="btn">Not on Monday</button><button class="btn">Remove the window</button></div></section>`;
 
   /** Drag a window to move it, or its bottom edge to resize it, in steps of half an hour. */
   document.addEventListener('pointerdown', event => {

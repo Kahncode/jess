@@ -1,4 +1,4 @@
-// A new window: its name, its days and its times. It then shows on the week, open.
+// A new window: its name, its days, its times and whether it is for work. It then shows on the week, open.
 
 import { type SubmitEvent, useState } from "react";
 
@@ -6,7 +6,7 @@ import { Button } from "@/components/button";
 import { Field } from "@/components/field";
 import { Warning } from "@/components/surfaces";
 import type { NewWindow } from "./data";
-import { DayPicks, TimeFields } from "./fields";
+import { DayPicks, TimeFields, WorkSwitch } from "./fields";
 import { BACKWARDS, pressed, typedRange } from "./typed";
 import { hoursOf } from "./week";
 
@@ -22,6 +22,7 @@ export function AddWindow({
   const [name, setName] = useState("");
   const [days, setDays] = useState(WEEKDAYS);
   const [times, setTimes] = useState({ from: "09:00", to: "12:00" });
+  const [work, setWork] = useState(false);
   const [wrong, setWrong] = useState("");
   const add = (event: SubmitEvent) => {
     event.preventDefault();
@@ -33,7 +34,7 @@ export function AddWindow({
       setWrong("");
       const weekly = days.map((day) => ({ day, ...hoursOf(range) }));
       const hours = { weekly, dates: [] };
-      onAdd({ name: name.trim(), hours, zone_mode: "follows_me", work: false });
+      onAdd({ name: name.trim(), hours, zone_mode: "follows_me", work });
     }
   };
   return (
@@ -56,6 +57,7 @@ export function AddWindow({
         }}
       />
       <TimeFields times={times} onChange={setTimes} />
+      <WorkSwitch on={work} onChange={setWork} />
       {wrong && <Warning>{wrong}</Warning>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" action="add">
