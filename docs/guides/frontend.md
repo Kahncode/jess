@@ -25,7 +25,7 @@ CI runs the generated client's check (`uv run scripts/api_client.py --check`), l
 | `web/index.html` | The page. It loads `/mode.js` first, then the app |
 | `web/public/` | Copied to the build as it is: `mode.js` only |
 | `web/src/main.tsx` | Starts the app: the service worker, TanStack Query, the router |
-| `web/src/sw.ts` | The service worker: the app's shell offline, what other apps share, and Background Sync ([below](#installing-and-offline)) |
+| `web/src/sw.ts` | The service worker: the app's shell offline, what other apps share, Background Sync, and notifications ([below](#installing-and-offline)) |
 | `web/src/router.ts` | The route tree: the frame and its screens, Sign in, the gallery, the not-found screen |
 | `web/src/screens.ts` | The registry: every screen and settings page, which the router and the navigation read |
 | `web/src/routes/` | The screens: one file, or a folder (`activity/`), each; the settings pages in `settings/`; the onboarding's wizard and steps in `setup/`; what both show in a folder of its own: connecting an account in `connect/`, the windows editor in `windows/`, picking a model in `models/`, costs and the field of a limit in `costs/`, what Jess made of a note in `added/`, how you write in `writing/`. The scheduling rules are in `rules/`, whose words a project's page uses too |
@@ -197,6 +197,7 @@ Besley and Source Sans 3 are `@font-face` rules in `index.css` pointing at `web/
 - **Manifest:** Jess's own is `MANIFEST` in `vite.config.ts`, built into `web/dist/manifest.webmanifest`: the name, `standalone`, the light paper as its colors (read from `tokens.json`), and the 192 px, 512 px and maskable 512 px icons. The page links to `/api/manifest.webmanifest` (`crossorigin="use-credentials"`), which the API serves from it with the theme's name and icon for a signed-in session (`jess/api/manifest.py`), so `vite-plugin-pwa` writes none (`manifest: false`). In development, with no built app, that address is a 404.
 - **Service worker:** `web/src/sw.ts` (`strategies: "injectManifest"`: the build writes the list of files into it, and `/sw.js`). It is Jess's own rather than a generated one because it also takes what is shared and sends what waits. It precaches the app shell (the page, scripts, styles, fonts, logo), so the app opens with the server stopped after one visit. At runtime it keeps only the live theme's files and the manifest (`/api/theme/live/` and `/api/manifest.webmanifest`, network first, cache `jess-theme`); a navigation to an API address goes to the network. The data read offline is in IndexedDB, not in the service worker: see below.
 - **Shared by other apps:** the manifest's `share_target` posts to `/share`, which the service worker alone answers (`web/src/lib/shared-in.ts`): it keeps what came and goes to `/today?add=shared`. Any page can post there, so it must only ever queue, as outside material. The manifest's `shortcuts` open `/today?add=typing` and `?add=recording`.
+- **Notifications:** `web/src/lib/pushed.ts` shows what is pushed and answers a press. What came goes through `toldOf` (`web/src/lib/told.ts`), here and in the app's own notice: it checks its shape and that its address is in the app. Ask the browser for permission only through `allowHere` (`web/src/lib/push-device.ts`), from a press.
 - **Updates:** a new version's service worker takes over as soon as it is installed and reloads the page (`registerType: "autoUpdate"`); old caches are deleted. Nobody clears anything.
 
 ## Decision cards and offline answers
@@ -250,7 +251,7 @@ A journey that fails leaves its trace, its screenshot and the containers' logs i
 
 **The fake OpenRouter** (`tests/fake_openrouter_server.py`) serves the one of the app's own tests (`tests/fake_openrouter.py`): the key's test, the models with their prices, streamed replies, and what is said in recordings. `secrets` uses it under the same condition.
 
-**The fake push service** (`tests/fake_push_server.py`, at `JESS_E2E_PUSH`) stands for the browsers' own. `POST /control/devices` with the key of `GET /api/push` makes a device and gives the subscription to add; `GET /control/devices/{id}/messages` reads what reached it, decrypted; `DELETE /control/devices/{id}` makes it gone.
+**The fake push service** (`tests/fake_push_server.py`, at `JESS_E2E_PUSH`) stands for the browsers' own. `POST /control/devices` with the key of `GET /api/push` makes a device and gives the subscription to add; `GET /control/devices/{id}/messages` reads what reached it, decrypted; `DELETE /control/devices/{id}` makes it gone. A journey uses it through `Push` (`web/e2e/push.ts`): `Push.in` gives this browser one of its devices, `messages` what reached it, and `press` hands one to the service worker and presses it. It needs `test.use({ channel: "chromium" })`: the headless shell refuses notifications.
 
 ## Components
 

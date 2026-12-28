@@ -34,6 +34,13 @@ test("a reminder comes to your device, and pressing it opens its card", async ({
   await expect(jess.getByRole("link", { name: /^Inbox/ }).first()).toBeVisible();
   await push.press(message);
   await expect(jess).toHaveURL(/\/inbox\?open=/);
+  await expect(jess.getByRole("button", { name: /^Done/ }).first()).toBeVisible();
+
+  // Opened signed out: its card comes after signing in
+  await jess.context().clearCookies();
+  await jess.goto(message.opens);
+  await jess.getByRole("button", { name: "Use your passkey" }).click();
+  await expect(jess).toHaveURL(/\/inbox\?open=/);
   await answerCard(jess.getByRole("button", { name: /^Done/ }).first());
 
   // Pressed again once it is answered

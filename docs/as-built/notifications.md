@@ -1,6 +1,6 @@
 # Notifications, as built
 
-What may interrupt you, when, and why (features §22), and how it reaches a device (M11). The target: [tech §3.12](../spec/technical/03-time.md), D13, D154, D155, D157, D161, D162. The screens aren't built yet.
+What may interrupt you, when, and why (features §22), and how it reaches a device (M11). The target: [tech §3.12](../spec/technical/03-time.md), D13, D154, D155, D157, D161, D162. What shows them, and Settings, Notifications: [the front end](frontend.md).
 
 ## What notifies
 
@@ -33,16 +33,17 @@ All that passes together is one notification, with what is due within 5 minutes.
 
 ## "Less of this"
 
-`POST /api/notifications/{id}/less` on a decision or a failure: that kind of card, or that routine or connection, waits for your next check-in from then on. It is a command with undo. `GET /api/notifications/less` lists them and `DELETE /api/notifications/less/{id}` ends one. On a reminder or a check-in: `409 less_not_offered`.
+`POST /api/notifications/less`, with the ids of the notifications one message told you of (20 at most), decisions or failures: each one's kind of card, or its routine or connection, waits for your next check-in from then on. It is one command with undo, and answers in words what they now wait for. `GET /api/notifications/less` lists them and `DELETE /api/notifications/less/{id}` ends one. On a reminder or a check-in: `409 less_not_offered`. What is sent carries in `less` the ids that offer it, so the device can say it.
 
 ## Why it came
 
-`GET /api/notifications` lists each one, sent or not, with `why` in words. In Activity, the entry of a notification has it in `notified`, with the devices.
+`GET /api/notifications` lists each one, sent or not, with `why` in words; `?decision_id=` gives those of one card. In Activity, the entry of a notification has it in `notified`, with the devices.
 
 ## Settings
 
 - In `GET`/`PATCH /api/settings`: `notify_decisions`, `notify_failures`, `notify_asked`, `notify_check_ins` and `notify_sessions` (all on), and `notify_limit` (none). In a chat, Jess reads them and proposes a change on a card, as any other setting.
-- **Hidden details,** for each device: `PUT /api/push/details`. What is sent then has the assistant's name as its title and "Something needs you." as its text, before it is encrypted; the last one your daily limit allows also says how many wait and by when.
+- **Quiet hours** aren't a setting: `GET /api/notifications/quiet` gives those of the next days, as your windows leave them.
+- **Hidden details,** for each device: `PUT /api/push/devices/{id}/details`. What is sent then has the assistant's name as its title and "Something needs you." as its text, before it is encrypted; the last one your daily limit allows also says how many wait and by when.
 
 ## In the app instead
 
@@ -66,9 +67,11 @@ All that passes together is one notification, with what is due within 5 minutes.
 
 | Route | Does |
 | --- | --- |
-| `GET /api/push` | the key to subscribe with, whether this device gets notifications, and whether it hides their details |
+| `GET /api/push` | the key to subscribe with, and whether this device gets notifications |
 | `PUT /api/push/device` | adds the asking device, with what its browser's subscription says. `409 push_key_changed`, `422 not_a_push_service` |
-| `DELETE /api/push/device` | takes it off |
+| `GET /api/push/devices` | each signed-in device: whether it gets notifications, and whether it hides their details |
+| `DELETE /api/push/devices/{id}` | takes one off, this one or another |
+| `PUT /api/push/devices/{id}/details` | hides the details on one, or shows them |
 
 - One subscription for each signed-in device (`push_subscriptions`, migration 0081), tied to its session: signing it out or removing its passkey deletes it, in the database. One unused for 90 days is signed out, so gets nothing.
 - Going back to a time leaves the devices as they are now, as it does the sessions, and drops what was on its way to them then ([updater](updater.md#going-back-to-a-time)).
@@ -94,6 +97,6 @@ Past its `until`, it isn't sent, and Activity says so. Each message has an id, f
 ## Self-check and tests
 
 - `jess doctor --security` has `push-key` and `push-credentials` ([stack](stack.md#jess-doctor---security)).
-- [tests/fake_push.py](../../tests/fake_push.py) is a push service with its devices: it checks the signature, and decrypts what it gets. The end-to-end stack runs it as `fake-push`; no journey uses it yet.
+- [tests/fake_push.py](../../tests/fake_push.py) is a push service with its devices: it checks the signature, and decrypts what it gets. The end-to-end stack runs it as `fake-push`, for the journey of a reminder ([web/e2e/notification.spec.ts](../../web/e2e/notification.spec.ts)).
 - [tests/test_notification_gate.py](../../tests/test_notification_gate.py) is the gate and the quiet hours, on a midnight, a clock change and days without windows; [tests/test_notifications.py](../../tests/test_notifications.py) goes from a card to the phone, with the security test of hidden details; [tests/test_run_invariants.py](../../tests/test_run_invariants.py) what no run can do.
 - [tests/test_push.py](../../tests/test_push.py) is the sending, with the security tests; [tests/test_secrets_push.py](../../tests/test_secrets_push.py) the key in the vault, and the encryption against the standard's own example.
