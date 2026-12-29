@@ -9,7 +9,7 @@ from enum import StrEnum
 from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, TypeAdapter, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter, model_validator
 
 from jess.commands.scheduling.hours import TimeOfDay, Weekday, in_order, refuse
 
@@ -35,6 +35,8 @@ class Kind(StrEnum):
     PREFERRED = "preferred"
     LONGEST_WITHOUT_BREAK = "longest_without_break"
     BREAK_PER_HOUR = "break_per_hour"
+    # What no other kind says: a script of the library does (`OwnWordsRule`)
+    OWN_WORDS = "own_words"
 
 
 def _once_in_order[T: (int, UUID)](values: tuple[T, ...]) -> tuple[T, ...]:
@@ -168,18 +170,35 @@ Parameters = Annotated[
     | BreakPerHourRule,
     Field(discriminator="kind"),
 ]
-_ADAPTER: TypeAdapter[Parameters] = TypeAdapter(Parameters)
+
+
+class OwnWordsRule(_Parameters):
+    """
+    One no other kind says (tech §3.6): your words, and the script that says so, at the version you said yes to.
+
+    It isn't among `Parameters`, which anyone who adds a rule gives: only a yes on its card makes one.
+    """
+
+    kind: Literal[Kind.OWN_WORDS] = Kind.OWN_WORDS
+    words: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    script: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,59}$")]
+    version: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{40}$")]
+
+
+# What a rule there is may say
+type AnyParameters = Annotated[Parameters | OwnWordsRule, Field(discriminator="kind")]
+_ADAPTER: TypeAdapter[Parameters | OwnWordsRule] = TypeAdapter(AnyParameters)
 # The columns of `rules` that hold parameters: a kind's own are filled, the others stay empty
-COLUMNS = ("minutes", "tasks", "break_minutes", "days", "starts", "ends")
+COLUMNS = ("minutes", "tasks", "break_minutes", "days", "starts", "ends", "words", "script", "version")
 
 
-def to_columns(parameters: Parameters) -> dict[str, Any]:
+def to_columns(parameters: Parameters | OwnWordsRule) -> dict[str, Any]:
     """Every column's value; the windows are rows of their own."""
     values = {name: getattr(parameters, name, None) for name in COLUMNS}
     return values | {"days": None if values["days"] is None else list(values["days"])}
 
 
-def from_columns(kind: str, values: dict[str, Any], windows: list[UUID]) -> Parameters:
+def from_columns(kind: str, values: dict[str, Any], windows: list[UUID]) -> Parameters | OwnWordsRule:
     given = {name: value for name, value in values.items() if value is not None}
     return _ADAPTER.validate_python({"kind": Kind(kind), **given} | ({"windows": windows} if windows else {}))
 
@@ -189,7 +208,7 @@ def _long(minutes: int) -> str:
     return " ".join(part for part in (f"{hours} h" if hours else "", f"{rest} min" if rest else "") if part)
 
 
-def words(parameters: Parameters) -> str:  # noqa: PLR0911 - one line for each kind
+def words(parameters: Parameters | OwnWordsRule) -> str:  # noqa: C901, PLR0911 - one line for each kind
     """What the rule says, for Activity."""
     match parameters:
         case HoursRule():
@@ -211,3 +230,5 @@ def words(parameters: Parameters) -> str:  # noqa: PLR0911 - one line for each k
             return f"a break of {_long(parameters.break_minutes)} after {_long(parameters.minutes)} at most"
         case BreakPerHourRule():
             return f"{_long(parameters.break_minutes)} of break for each hour of work"
+        case OwnWordsRule():
+            return f'"{parameters.words}"'

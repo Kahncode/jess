@@ -7,7 +7,7 @@ nothing relaxes is where a task is `allowed`: in some window of yours, whichever
 
 import uuid
 from collections import defaultdict
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from uuid import UUID
@@ -16,6 +16,8 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.calendars.busy import BusyRange
+from jess.commands.planning.own_words import OwnRule, answers_to, applies, as_rules, read_given
 from jess.commands.scheduling import spans
 from jess.commands.scheduling.can_happen import Book, read_book
 from jess.commands.scheduling.inheritance import Placed, read_hours_rules, read_placed
@@ -28,6 +30,7 @@ from jess.commands.scheduling.kinds import (
     LongestTaskRule,
     LongestWithoutBreakRule,
     NoGoRule,
+    OwnWordsRule,
     PreferredRule,
 )
 from jess.commands.scheduling.opening import list_opening_hours
@@ -36,6 +39,7 @@ from jess.commands.scheduling.rules import RuleView, list_rules
 from jess.commands.scheduling.scope import ScopeView
 from jess.commands.series.rules import comes_at
 from jess.db.planning_models import PlanException
+from jess.library.planning import Times
 from jess.providers.events import Period
 from jess.solver.types import (
     BreakPerHour,
@@ -105,13 +109,9 @@ class _Translation:
 
     def tasks_of(self, scope: ScopeView) -> frozenset[UUID] | None:
         """None: everything."""
-        if scope.space_id is not None:
-            return frozenset(each.id for each in self.items if each.space_id == scope.space_id)
-        if scope.item_id is not None:
-            return frozenset(each.id for each in self.items if scope.item_id in (each.id, *each.above))
-        if scope.mode is not None:
-            return frozenset(each.id for each in self.items if each.mode == scope.mode)
-        return None
+        if (scope.space_id, scope.item_id, scope.mode) == (None, None, None):
+            return None
+        return frozenset(each.id for each in self.items if applies(scope, each))
 
     def add(self, rule: RuleView) -> None:  # noqa: C901 - one case for each kind
         tasks = self.tasks_of(rule.applies_to)
@@ -139,8 +139,17 @@ class _Translation:
                 self.rules.append(LongestWithoutBreak(**said, minutes=minutes, break_minutes=least))
             case BreakPerHourRule(break_minutes=minutes):
                 self.rules.append(BreakPerHour(**said, break_minutes=minutes))
-            case HoursRule():
-                pass  # `add_hours`: which one holds for an item is inherited
+            case HoursRule() | OwnWordsRule():
+                pass  # `add_hours`: which one holds for an item is inherited. `add_own`: what it answered
+
+    def own(self, rule: RuleView, said: OwnWordsRule) -> OwnRule:
+        tasks = frozenset(each.id for each in self.items if applies(rule.applies_to, each))
+        return OwnRule(rule.id, said, Strength(rule.strength.value), tasks)
+
+    def add_own(self, rule: OwnRule, answers: Mapping[UUID, Times]) -> None:
+        for made in as_rules(rule, answers, self.zone):
+            self.origins[made.id] = rule.id
+            self.rules.append(made)
 
     def add_hours(self, book: Book) -> None:
         """
@@ -184,11 +193,14 @@ async def read_hours(  # noqa: PLR0913, PLR0917 - the items, and the times
     until: datetime,
     now: datetime,
     zone: ZoneInfo,
+    busy: Sequence[BusyRange],
     *,
     also: Sequence[Placed] = (),
 ) -> Hours:
     """
     For these items, on the days planned; where each is allowed goes on until `until`, for due dates further out.
+
+    `busy`: your calendars, for your rules in your own words: `UnansweredError` when one wasn't asked about them yet.
 
     `also`: what is to be placed and is no item, such as a meeting that isn't agreed yet.
     """
@@ -196,9 +208,16 @@ async def read_hours(  # noqa: PLR0913, PLR0917 - the items, and the times
     book = await read_book(session, period, await read_hours_rules(session), await list_opening_hours(session))
     items = [*await read_placed(session, item_ids), *also]
     made = _Translation(zone, days, items)
-    for rule in await list_rules(session):
+    rules = await list_rules(session)
+    for rule in rules:
         made.add(rule)
     made.add_hours(book)
+    if own := [
+        made.own(each, each.parameters) for each in rules if isinstance(each.parameters, OwnWordsRule) and each.is_on
+    ]:
+        given = await read_given(session, days, zone, book.windows.values(), busy, items)
+        for rule, answers in (await answers_to(session, given, own)).items():
+            made.add_own(next(each for each in own if each.id == rule), answers)
     yes = select(PlanException.rule_id, PlanException.item_id).where(PlanException.until > now)
     given = {(rule_id, item_id) for rule_id, item_id in await session.execute(yes)}
     exceptions = frozenset(
