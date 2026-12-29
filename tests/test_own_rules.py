@@ -50,7 +50,9 @@ FRIDAYS = "return Answer(refused=[between(each, time(12), time(0)) for each in g
 BROKEN = {
     "never ends": ("while True:\n        pass", "in time"),
     "memory": ("held = []\n    while True:\n        held.append(bytearray(10_000_000))", "memory"),
-    "not times": ('return "Fridays"', "Answer"),
+    "not times": ('return "Fridays"', "ValidationError"),
+    # An event's title may be someone else's words: no error repeats them
+    "quotes": ("raise ValueError(given.model_dump_json())", "ValueError, line 17"),
 }
 
 
@@ -240,6 +242,7 @@ async def test_a_rule_that_does_not_answer_stops_nothing_but_its_replan(desk: Ru
     said = refused["refusal"]
     assert (said["why"], said["rule"]["words"]) == ("rule_unanswered", SAID)
     assert why in said["detail"]
+    assert "Marta" not in said["detail"]
     assert await desk.plan.blocks() == before
     # Without it, the next plan is made
     await desk.change(rule, is_on=False)

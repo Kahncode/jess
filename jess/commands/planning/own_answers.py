@@ -6,6 +6,7 @@ strength: the current one stays, and it says which rule (D171). Nothing of it re
 """
 
 import json
+import re
 from collections.abc import Awaitable, Callable, Sequence
 from contextlib import AbstractAsyncContextManager, nullcontext
 from datetime import timedelta
@@ -38,8 +39,16 @@ LIMITS = Limits(memory_mb=768, output_kb=64, files_mb=64)
 _TRIES = 4
 # Weeks go by, and calendars change: an answer nobody asks for any more goes
 _KEPT = timedelta(days=30)
-_WHY = {"time": "It didn't answer in time", "memory": "It needed too much memory"}
-_WHY_LENGTH = 500
+_WHY = {
+    "time": "It didn't answer in time",
+    "memory": "It needed too much memory",
+    "limit": "It met a limit",
+    "run": "It couldn't be run",
+    "other": "It said something else than times",
+    "tasks": "It didn't answer for every task",
+}
+# An error's type and line. Nothing else a run says of one is repeated: it may be an event's, in someone else's words
+_ERROR = re.compile(r"[A-Za-z_]{1,60}(, line \d{1,5})?")
 
 
 class _Said(BaseModel):
@@ -77,12 +86,16 @@ async def ask(work: Work | AsyncSession, asked: Sequence[Asked], *, for_chat: bo
         for each, times in zip(asked, said.answers, strict=False):
             await _keep(session, each, times)
     if len(said.answers) < len(asked):
-        raise _refused(asked[len(said.answers)], _WHY.get(said.why, said.why))
+        raise _refused(asked[len(said.answers)], _why(said.why))
+
+
+def _why(code: str) -> str:
+    return _WHY.get(code) or (code if _ERROR.fullmatch(code) else "It failed")
 
 
 def _refused(asked: Asked, why: str) -> RefusedError:
     rule = UnansweredRule(rule_id=asked.rule.id, words=asked.rule.said.words)
-    return RefusedError(Refusal(why=WhyRefused.RULE_UNANSWERED, rule=rule, detail=why[-_WHY_LENGTH:]))
+    return RefusedError(Refusal(why=WhyRefused.RULE_UNANSWERED, rule=rule, detail=why))
 
 
 async def _files(session: AsyncSession, asked: Sequence[Asked]) -> dict[str, bytes]:
@@ -113,16 +126,16 @@ def _name(asked: Asked) -> str:
 def _read(asked: Sequence[Asked], ended: Ended) -> _Said:
     """Written by code nobody believes: read as times, or not at all."""
     if ended.reason is not Reason.FINISHED:
-        return _Said(answers=[], why=f"It met a limit: {ended.reason}")
+        return _Said(answers=[], why="limit")
     if ended.exit_code != 0:
-        return _Said(answers=[], why=ended.err.decode(errors="replace").strip() or "It couldn't be run")
+        return _Said(answers=[], why="run")
     try:
         said = _Said.model_validate_json(ended.files.get("answers.json", b""))
     except ValidationError:
-        return _Said(answers=[], why="It said something else than times")
+        return _Said(answers=[], why="other")
     for index, (each, times) in enumerate(zip(asked, said.answers, strict=False)):
         if len(times) != len(each.tasks):
-            return _Said(answers=said.answers[:index], why="It didn't answer for every task")
+            return _Said(answers=said.answers[:index], why="tasks")
     return said
 
 
