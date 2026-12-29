@@ -21,7 +21,7 @@ export const PLANNED = { timeout: 45_000 };
 
 const two = (value: number) => String(value).padStart(2, "0");
 /** A day as the app's addresses have it: YYYY-MM-DD. */
-const dayOf = (at: Date) =>
+export const dayOf = (at: Date) =>
   `${String(at.getFullYear())}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
 /** The clock then: "09:30". */
 export const clock = (at: Date) => `${two(at.getHours())}:${two(at.getMinutes())}`;
@@ -59,22 +59,43 @@ async function planNextWeek(jess: Page): Promise<void> {
     await write(jess, "PUT", `/api/windows/${id}`, { name, zone_mode, hours: { ...hours, dates } });
 }
 
-/**
- * The daily check of the plan, tried now, while there is nothing to check, then paused. The worker tries it once by itself
- * within seconds of the first plan: it would then move blocks while a journey changes Google.
- */
-async function pauseDailyCheck(jess: Page): Promise<void> {
-  const routine = "/api/automations/routines/plan.check";
-  await write(jess, "POST", `${routine}/run-now`);
+const routineAt = (name: string) => `/api/automations/routines/${encodeURIComponent(name)}`;
+
+/** Run a routine now. One that was never on is only tried, which turns it on. */
+export const runNow = (jess: Page, name: string) =>
+  write(jess, "POST", `${routineAt(name)}/run-now`);
+
+/** Wait until a routine is on, with its next time. */
+export async function untilOn(jess: Page, name: string): Promise<void> {
   const isOn = async () => {
     const all = await read<{ routine: string | null; next_at: string | null }[]>(
       jess,
       "/api/automations",
     );
-    return all.some((each) => each.routine === "plan.check" && each.next_at !== null);
+    return all.some((each) => each.routine === name && each.next_at !== null);
   };
   await expect.poll(isOn, PLANNED).toBe(true);
-  await write(jess, "POST", `${routine}/pause`);
+}
+
+/** The routine of a ritual Jess came with. */
+export async function routineOf(
+  jess: Page,
+  shipped: "brief" | "wrap" | "weekly_review",
+): Promise<string> {
+  const all = await read<{ shipped: string | null; routine: string }[]>(jess, "/api/rituals");
+  const found = all.find((each) => each.shipped === shipped);
+  if (!found) throw new Error(`No ${shipped}`);
+  return found.routine;
+}
+
+/**
+ * The daily check of the plan, tried now, while there is nothing to check, then paused. The worker tries it once by itself
+ * within seconds of the first plan: it would then move blocks while a journey changes Google.
+ */
+async function pauseDailyCheck(jess: Page): Promise<void> {
+  await runNow(jess, "plan.check");
+  await untilOn(jess, "plan.check");
+  await write(jess, "POST", `${routineAt("plan.check")}/pause`);
 }
 
 export interface Desk {

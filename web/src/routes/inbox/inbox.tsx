@@ -24,6 +24,7 @@ import { TimeAside } from "@/routes/inbox/beside";
 import { ShownCard } from "@/routes/inbox/shown-card";
 import { UpdateAside } from "@/routes/inbox/update-card";
 import { type AnswerValue, useAnswerCard } from "@/routes/inbox/use-answer-card";
+import { ReviewAside } from "@/routes/review/aside";
 import type { ShortcutAction } from "@/shell/keys";
 import { KeysContext, useShortcut } from "@/shell/shortcut-registry";
 import { useUndoSlot } from "@/shell/undo-context";
@@ -178,6 +179,7 @@ function Pane({ flow, shown }: { flow: ReturnType<typeof useFlow>; shown: Shown 
       {!closed && <KitAside card={card} />}
       {!closed && <TimeAside card={card} />}
       {!closed && <PlanAside card={card} />}
+      {!closed && <ReviewAside card={card} />}
       {!closed && <ModelAside card={card} />}
       {!closed && <LearningAside card={card} />}
       {!closed && <OwnRuleAside card={card} />}

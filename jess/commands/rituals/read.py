@@ -8,9 +8,11 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.decisions.views import DecisionState
 from jess.commands.layer import NotFoundError
 from jess.commands.rituals.kinds import PartRow
 from jess.db.brain_models import BrainPage
+from jess.db.models import Decision
 from jess.db.ritual_models import RitualRun, RitualRunPart
 from jess.db.time_models import Run
 
@@ -36,6 +38,8 @@ class ShownPart(BaseModel):
     problem: str | None
     # Its chat, once you started it
     chat_id: UUID | None
+    # The open card with what it asked you, while it waits
+    decision_id: UUID | None
     # The page it was kept on, while it is there
     page: str | None
 
@@ -73,9 +77,11 @@ async def _views(session: AsyncSession, runs: list[RitualRun]) -> list[RitualRun
         .order_by(RitualRunPart.position)
         .execution_options(populate_existing=True)
     )
+    found = (await session.execute(query)).all()
+    asked = await _asked(session, [run.id for _part, run, _page in found if run is not None])
     parts: dict[UUID, list[ShownPart]] = {}
-    for part, run, page in (await session.execute(query)).all():
-        parts.setdefault(part.run_id, []).append(_shown(part, run, page))
+    for part, run, page in found:
+        parts.setdefault(part.run_id, []).append(_shown(part, run, page, asked.get(run.id) if run else None))
     return [
         RitualRunView(
             run_id=each.run_id,
@@ -89,7 +95,17 @@ async def _views(session: AsyncSession, runs: list[RitualRun]) -> list[RitualRun
     ]
 
 
-def _shown(part: RitualRunPart, run: Run | None, page: str | None) -> ShownPart:
+async def _asked(session: AsyncSession, run_ids: list[UUID]) -> dict[UUID, UUID]:
+    """The open card of each run that waits for an answer."""
+    by_run = Decision.about["run_id"].astext
+    query = select(by_run, Decision.id).where(
+        Decision.state == DecisionState.OPEN, by_run.in_([str(each) for each in run_ids])
+    )
+    rows = await session.execute(query.order_by(Decision.id.desc()))
+    return {UUID(run_id): decision_id for run_id, decision_id in rows}
+
+
+def _shown(part: RitualRunPart, run: Run | None, page: str | None, asked: UUID | None) -> ShownPart:
     state = PART_STATES[part.state] if part.state != "yours" else "chat" if run is None else of_run(run)
     said = run.output if run is not None and state in {"shown", "failed"} else None
     return ShownPart(
@@ -101,6 +117,7 @@ def _shown(part: RitualRunPart, run: Run | None, page: str | None) -> ShownPart:
         text=said if state == "shown" else None,
         problem=part.problem or (said if state == "failed" else None),
         chat_id=part.chat_id,
+        decision_id=asked if state == "waiting" else None,
         page=page,
     )
 

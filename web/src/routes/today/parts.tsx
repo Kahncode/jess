@@ -28,29 +28,67 @@ export interface RowProps {
   right?: string | undefined;
 }
 
-function RowText({ title, note, right }: RowProps) {
+function RowWords({ title, note }: RowProps) {
+  return (
+    <>
+      <span>{title}</span>
+      {note && <span className="small muted">{note}</span>}
+    </>
+  );
+}
+
+function RowText({ right, ...words }: RowProps) {
   return (
     <>
       <span className="text">
-        <span>{title}</span>
-        {note && <span className="small muted">{note}</span>}
+        <RowWords {...words} />
       </span>
       <span className="small muted num">{right}</span>
     </>
   );
 }
 
-/** A row that opens what it says; without an address, it only says it. */
-export function LinkRow({ href, icon, ...text }: RowProps & { href?: string; icon: IconName }) {
+/** An address of another site opens beside the app. */
+const outside = (href: string) =>
+  href.startsWith("/") ? {} : { target: "_blank", rel: "noopener noreferrer" };
+
+/** A row that opens what it says; without an address, it only says it. `end`: its buttons, which open nothing. */
+export function LinkRow({
+  href,
+  icon,
+  end,
+  ...text
+}: RowProps & { href?: string | undefined; icon?: IconName | undefined; end?: ReactNode }) {
+  const className = icon ? "today-row" : "today-row plain";
+  const mark = icon && <Icon name={icon} />;
+  if (end) {
+    const said = <RowWords {...text} />;
+    return (
+      <div className={className}>
+        {mark}
+        {href ? (
+          <a className="text" href={href} {...outside(href)}>
+            {said}
+          </a>
+        ) : (
+          <span className="text">{said}</span>
+        )}
+        <span className="flex flex-wrap items-center gap-2">
+          {text.right && <span className="small muted num">{text.right}</span>}
+          {end}
+        </span>
+      </div>
+    );
+  }
   const content = (
     <>
-      <Icon name={icon} />
+      {mark}
       <RowText {...text} />
     </>
   );
-  if (!href) return <div className="today-row">{content}</div>;
+  if (!href) return <div className={className}>{content}</div>;
   return (
-    <a className="today-row" href={href}>
+    <a className={className} href={href} {...outside(href)}>
       {content}
     </a>
   );
@@ -132,15 +170,15 @@ export function Motion({ today }: { today: string }) {
   );
 }
 
-/** Tomorrow, once today is done: what is planned and your events, with their times. */
-export function Tomorrow({ view }: { view: DayView }) {
+/** Tomorrow, once today is done: what is planned and your events, with their times, then what else there is to say. */
+export function Tomorrow({ view, children }: { view: DayView; children?: ReactNode }) {
   const format = useFormat();
   const rows = arrangeDay(view, format).flatMap((row) => {
     if (row.kind === "trip") return [];
     const name = row.kind === "task" ? row.task.title : row.name;
     return [{ id: row.id, name, note: row.note, time: row.time, length: row.length }];
   });
-  if (!rows.length) return null;
+  if (!rows.length && !children) return null;
   return (
     <Section title="Tomorrow">
       {rows.map(({ id, name, note, time, length }) => (
@@ -148,6 +186,7 @@ export function Tomorrow({ view }: { view: DayView }) {
           <RowText title={name} note={note} right={length ? `${time}, ${length}` : time} />
         </div>
       ))}
+      {children}
     </Section>
   );
 }

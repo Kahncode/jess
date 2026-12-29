@@ -11,6 +11,7 @@ import {
   isInjection,
   isRestoreTest,
   isUncertain,
+  isWeeklyReview,
 } from "@/routes/inbox/data";
 import { inFound } from "@/routes/inbox/effect-words";
 
@@ -122,7 +123,7 @@ export function gistOf(card: Card, format: Formatter): string | undefined {
 export function iconOf(card: Card): IconName | undefined {
   if (card.kind === REMINDER) return "bell";
   if (card.kind === MISSED) return "history";
-  if (PLAN.includes(card.kind) || besideOf(card, "rule")) return "cal";
+  if (PLAN.includes(card.kind) || besideOf(card, "rule") || isWeeklyReview(card)) return "cal";
   if (besideOf(card, "model")) return "sliders";
   if (besideOf(card, "label") ?? besideOf(card, "allow")) return "plus";
   if (card.kind === FAILED || isRestoreTest(card) || isEnded(card)) return "warn";
