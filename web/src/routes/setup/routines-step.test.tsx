@@ -41,7 +41,25 @@ it("shows the rituals this release has, with their times, and keeps them", async
   await waitFor(() => {
     expect(router.state.location.pathname).toBe("/setup/trust");
   });
-  expect(jess.writes).toEqual([["POST /api/onboarding/confirm", { key: "routines" }]]);
+  expect(jess.writes).toEqual([["POST /api/rituals/keep-shipped", { off: [] }]]);
+});
+
+it("shows those that never were on as on, and keeps them but for the ones turned off", async () => {
+  const brief = review({ id: "brief", name: "Morning brief", shipped: "brief", is_on: false });
+  const wrap = review({ id: "wrap", name: "Evening wrap", shipped: "wrap", is_on: false });
+  const jess = fakeOnboarding({
+    rituals: [brief, wrap],
+    automations: [automationOf(brief), automationOf(wrap)],
+  });
+  renderAt("/setup/routines");
+
+  expect(await screen.findByRole("switch", { name: "Morning brief" })).toBeChecked();
+  fireEvent.click(screen.getByRole("switch", { name: "Evening wrap" }));
+  expect(screen.getByRole("switch", { name: "Evening wrap" })).not.toBeChecked();
+  press("Keep these");
+  await waitFor(() => {
+    expect(jess.writes).toEqual([["POST /api/rituals/keep-shipped", { off: ["wrap"] }]]);
+  });
 });
 
 it("asks the browser for this device's notifications from the button alone", async () => {
@@ -68,5 +86,5 @@ it("says how to allow them once the browser refused, and the step still goes on"
   await waitFor(() => {
     expect(router.state.location.pathname).toBe("/setup/trust");
   });
-  expect(jess.writes).toEqual([["POST /api/onboarding/confirm", { key: "routines" }]]);
+  expect(jess.writes).toEqual([["POST /api/rituals/keep-shipped", { off: [] }]]);
 });

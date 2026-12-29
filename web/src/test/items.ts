@@ -29,6 +29,7 @@ export function item(id: string, more: Partial<Stored> = {}): Stored {
     done_kind: "finite",
     due: null,
     estimate_min: null,
+    took: null,
     mode: null,
     reach_people: false,
     place_id: null,

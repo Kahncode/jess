@@ -130,7 +130,7 @@ export const SETUP_STEPS: SetupStep[] = [
     id: "routines",
     order: 90,
     title: "Routines",
-    // On from the start, so only you can say they fit
+    // Keeping them turns them on, and only you can say they fit
     done: doneWhen(onboardingQuery, (progress) => progress.marks.routines === "confirmed"),
     when: doneWhen(ritualsQuery, (rituals) => rituals.some(isShipped)),
     skip: {},

@@ -1,4 +1,4 @@
-"""The worker's loop over the calendars: it queues the sync of each account and the read of each mailbox that is due, the reading of what you sent before, the check of writes cut short, and turns on the daily check of the plan, the look for what slipped, the sorting of new mail, following up on emails, the notes before meetings, keeping in touch and the tidying of the brain (`jess.commands.calendars`)."""
+"""The worker's loop over the calendars: it queues the sync of each account and the read of each mailbox that is due, the reading of what you sent before, the check of writes cut short, and turns on the daily check of the plan, the look for what slipped, the sorting of new mail, following up on emails, the notes before meetings, keeping in touch and the tidying of the brain, and adds the brief and the wrap to an instance set up before them (`jess.commands.calendars`)."""
 
 import asyncio
 from datetime import UTC, datetime
@@ -13,6 +13,7 @@ from jess.commands.people.looking_back import queue_looking_back
 from jess.commands.people.touch_routine import turn_on as keep_in_touch
 from jess.commands.planning.checking import turn_on
 from jess.commands.planning.end_of_day import turn_on as look_for_slipped
+from jess.commands.rituals.shipped import ship
 from jess.commands.tidying.routine import turn_on as tidy_the_brain
 from jess.db.database import Database
 from jess.db.pause import is_read_only
@@ -37,6 +38,7 @@ async def poll_pass(database: Database, now: datetime) -> None:
             await make_notes(session, now)
             await keep_in_touch(session, now)
             await tidy_the_brain(session, now)
+            await ship(session)
 
 
 async def watch_calendars(database: Database) -> None:

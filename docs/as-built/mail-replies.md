@@ -54,7 +54,7 @@ A reply ready when someone expects one, in Gmail and on its card, sent only as y
 
 ## A message Jess can't send
 
-`hand_off.py`, kind `messages.hand_off`: the text on a card, with a link that opens WhatsApp with it filled in. The link is there only when you confirmed a number of theirs, written in the international form. Nothing leaves from Jess.
+`hand_off.py`, kind `messages.hand_off`: the text on a card, with a link that opens WhatsApp with it filled in. It is on [the send list](brief-and-wrap.md#the-send-list) until you open or skip it. The link is there only when you confirmed a number of theirs, written in the international form. Nothing leaves from Jess.
 
 The card keeps whom it is for, and the run and chat that wrote it. `POST /api/mail/messages/{decision_id}/change` with what to change opens the chat that writes it again (`message_hand_off` with `decision_id`): the same card says the new text, while it is open, and the new run takes on what the one before had read, and its taint.
 

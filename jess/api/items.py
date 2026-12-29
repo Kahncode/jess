@@ -12,9 +12,10 @@ from jess.api.dependencies import Session
 from jess.api.guard import unlogged
 from jess.api.written import Written
 from jess.commands import Actor, Command, CommandError, execute
+from jess.commands.briefing.asking import SayHowLong
 from jess.commands.items.body import SaveBody
 from jess.commands.items.change import ChangeItem, ItemChanges
-from jess.commands.items.common import Body, ItemView, Owner, Status
+from jess.commands.items.common import Body, ItemView, Owner, Status, Took
 from jess.commands.items.create import CreateItem, NewItem
 from jess.commands.items.lifecycle import BringBack, Complete, Drop
 from jess.commands.items.lists import ItemFilter, ItemSummary, Sort, list_items
@@ -211,6 +212,16 @@ async def set_aside(session: Session, item_id: UUID) -> Written[ItemView]:
 @router.post("/{item_id}/wait", responses=REFUSED)
 async def wait(session: Session, item_id: UUID, body: Wait) -> Written[ItemView]:
     return await run(session, SetWaiting(item_id=item_id, who=body.who, what=body.what, chase_on=body.chase_on))
+
+
+class HowLong(BaseModel):
+    took: Took
+
+
+@router.post("/{item_id}/took", responses=REFUSED)
+async def say_how_long(session: Session, item_id: UUID, body: HowLong) -> Written[ItemView]:
+    """How long a task that is done took, next to its estimate. Refused with 409 `not_done`."""
+    return await run(session, SayHowLong(item_id=item_id, took=body.took))
 
 
 class SplitStarted(BaseModel):
