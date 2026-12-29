@@ -1,6 +1,6 @@
 /*
  * Today, from the mockups' daily.css (.d-three, .d-stack, .d-row, .d-event, .d-ask): what to decide, your day, and what
- * is under way, side by side; one column on a phone. Plain CSS in readable classes, in the components layer
+ * is under way, side by side; one column on a phone; the morning brief over it, and the evening wrap in its place. Plain CSS in readable classes, in the components layer
  * (index.css); only tokens (web/tests/rules.test.ts).
  */
 
@@ -25,9 +25,6 @@
 .today-body > *,
 .today-three > * {
   min-width: 0;
-}
-.today h1:focus {
-  outline: none;
 }
 .today-three {
   display: grid;
@@ -106,7 +103,74 @@ a.today-row:hover .text > :first-child {
   color: var(--ink-muted);
 }
 
+/* The screen's title, with what is at its end */
+.today-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.today-head > :first-child {
+  min-width: 0;
+}
+
+/* The morning brief, over Today */
+.brief {
+  display: grid;
+  gap: 20px;
+}
+.brief-lines {
+  max-width: 72ch;
+}
+.brief-parts {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 24px 40px;
+}
+.brief-parts > * {
+  min-width: 0;
+}
+.today-body :is(h1, h2):focus {
+  outline: none;
+}
+.own-part {
+  overflow-wrap: anywhere;
+}
+.today-row > .text {
+  overflow-wrap: anywhere;
+}
+
+/* What slipped, in the evening wrap: its row, then its buttons */
+.slip {
+  display: grid;
+  padding-bottom: 12px;
+  border-top: 1px solid var(--line);
+}
+.slip:first-child,
+.slip > .today-row {
+  border-top-color: transparent;
+}
+
+/* A part of your own that is a chat, in its place */
+.part-chat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.part-chat .composer {
+  padding: 0;
+  border: 0;
+}
+.part-chat .composer :is(.field, .queued, .under) {
+  max-width: none;
+}
+
 @media (max-width: 760px) {
+  .brief-parts {
+    grid-auto-flow: row;
+  }
   .today {
     display: block;
     height: auto;

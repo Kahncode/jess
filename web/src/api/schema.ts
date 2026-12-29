@@ -12623,6 +12623,8 @@ export interface components {
         ShownPart: {
             /** Chat Id */
             chat_id: string | null;
+            /** Decision Id */
+            decision_id: string | null;
             /**
              * Id
              * Format: uuid
