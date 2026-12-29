@@ -15,6 +15,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.chat.pictures import Unread, pictures_of
+from jess.chat.scripts_asked import still_kept
 from jess.commands.layer import NotFoundError
 from jess.commands.runs.events import add_event
 from jess.commands.runs.leases import NewRun, RunKind, open_run
@@ -183,4 +184,6 @@ async def close_lost(session: AsyncSession, chat_id: UUID, *, nothing_runs: bool
         ending: Ending = "stopped" if status == "stopped" else "interrupted"
         steps = (run.state or {}).get("history", [])
         await add_reply(session, chat_id, run.id, ended=ending, text=await text_so_far(session, run.id), steps=steps)
-        await session.execute(update(Run).where(Run.id == run.id).values(state=None))
+        # Stop ends the script that asked too; cut, it goes on in the next turn
+        left = still_kept(run.state or {}) if ending == "interrupted" else None
+        await session.execute(update(Run).where(Run.id == run.id).values(state=left))

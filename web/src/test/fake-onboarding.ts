@@ -30,6 +30,11 @@ export interface Jess {
   planned: boolean;
   runs: Schemas["PlanRunView"][];
   models: FakeModels;
+  /** The rituals this release has, and how each is seen in Automations. */
+  rituals: Schemas["RitualListed"][];
+  automations: Schemas["AutomationView"][];
+  /** Whether this device gets notifications. */
+  notified: boolean;
   writes: [string, unknown][];
 }
 
@@ -83,6 +88,12 @@ function writesOf(jess: Jess) {
       record("POST /api/onboarding/confirm", sent.body);
       const { key } = sent.body as { key: string };
       jess.progress = { ...jess.progress, marks: { ...jess.progress.marks, [key]: "confirmed" } };
+      return written(jess.progress);
+    },
+    "POST /api/rituals/keep-shipped": (_: URL, sent: { body: unknown }) => {
+      record("POST /api/rituals/keep-shipped", sent.body);
+      const marks = { ...jess.progress.marks, routines: "confirmed" as const };
+      jess.progress = { ...jess.progress, marks };
       return written(jess.progress);
     },
     "POST /api/onboarding/finish": (_: URL, sent: { body: unknown }) => {
@@ -181,6 +192,9 @@ export function fakeOnboarding(
     planned: false,
     runs: [],
     models: fakeModels(),
+    rituals: [],
+    automations: [],
+    notified: false,
     writes: [],
     ...held,
   };
@@ -214,6 +228,14 @@ export function fakeOnboarding(
     "GET /api/labels": () => Response.json(jess.labels),
     "GET /api/onboarding": () => Response.json(jess.progress),
     "GET /api/decisions": () => Response.json({ today: [], this_week: [], no_rush: [] }),
+    "GET /api/rituals": () => Response.json(jess.rituals),
+    "GET /api/automations": () => Response.json(jess.automations),
+    "GET /api/push": () => Response.json({ key: "BA".padEnd(87, "A"), on: jess.notified }),
+    "PUT /api/push/device": () => {
+      jess.writes.push(["PUT /api/push/device", null]);
+      jess.notified = true;
+      return written();
+    },
     ...writesOf(jess),
     ...kitAnswers(jess, (code) => jess.writes.push(["POST /api/recovery-kit/check", code])),
   });

@@ -9,6 +9,8 @@ import type { EventRow, Row } from "./arrange";
 const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
 const NOON = 12;
 
+const inWords = (count: number) => NUMBERS[count] ?? String(count);
+
 /** "Tuesday 15/12/26", for a day given as YYYY-MM-DD. */
 export function dateLine(format: Formatter, day: string): string {
   const at = `${day}T12:00:00`;
@@ -18,7 +20,7 @@ export function dateLine(format: Formatter, day: string): string {
 /** "Two answers before 18:00", when all are needed by one time still to come; "Two answers today" otherwise. */
 export function answersLine(format: Formatter, cards: readonly Shown[], now: Date): string {
   const count = cards.length;
-  const said = `${NUMBERS[count] ?? String(count)} ${count === 1 ? "answer" : "answers"}`;
+  const said = `${inWords(count)} ${count === 1 ? "answer" : "answers"}`;
   const by = new Set(cards.map(({ card }) => card.decide_by));
   const [at] = by;
   const together = by.size === 1 && at && Date.parse(at) > now.getTime();
@@ -96,4 +98,12 @@ export function headOf(format: Formatter, standing: Standing): Head {
     note,
     phoneNote: date,
   };
+}
+
+/** "Two done, three slipped"; undefined for a day with neither. */
+export function wrapTitle({ done, slipped }: { done: number; slipped: number }) {
+  const both = [done && `${inWords(done)} done`, slipped && `${inWords(slipped)} slipped`]
+    .filter(Boolean)
+    .join(", ");
+  return both ? both.charAt(0) + both.slice(1).toLowerCase() : undefined;
 }

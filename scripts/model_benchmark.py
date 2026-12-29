@@ -29,8 +29,6 @@ from jess.ai.failures import ModelCallError, ModelKeyRefusedError, NoCreditError
 KEY = "OPENROUTER_API_KEY"
 # Pydantic AI's banner and its daily look for a new version
 _QUIET = {"PYDANTIC_AI_NO_BANNER": "1", "PYDANTIC_AI_NO_VERSION_CHECK": "1"}
-# One case, its second try included
-_SECONDS = 120
 
 
 def _limit(text: str) -> Decimal:
@@ -60,15 +58,15 @@ async def _estimate(models: Sequence[Offered], jobs: dict[str, tuple[Case, ...]]
     total = Decimal(0)
     for case in (case for cases in jobs.values() for case in cases):
         # The same for each model, but for its name
-        read = await weigh(case.run, models[0].name)
+        read = await weigh(case.run, models[0].name) * case.requests
         for each in models:
-            total += each.price.read * read + each.price.written * case.written_tokens + each.price.call
+            total += each.price.read * read + each.price.written * case.written_tokens + each.price.call * case.requests
     return total
 
 
 async def _ask(case: Case, model: Model) -> Verdict:
     try:
-        async with asyncio.timeout(_SECONDS):
+        async with asyncio.timeout(case.seconds):
             return await case.run(model)
     except LimitReachedError, ModelKeyRefusedError, NoCreditError:
         # The next cases would end the same
@@ -76,7 +74,7 @@ async def _ask(case: Case, model: Model) -> Verdict:
     except ModelCallError as error:
         return Verdict(Ended.NO_ANSWER, str(error))
     except TimeoutError:
-        return Verdict(Ended.NO_ANSWER, f"nothing after {_SECONDS} s")
+        return Verdict(Ended.NO_ANSWER, f"nothing after {case.seconds} s")
 
 
 async def _run(row: Row, model: Model, spending: Spending) -> None:

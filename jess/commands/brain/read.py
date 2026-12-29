@@ -2,6 +2,7 @@
 
 from collections import defaultdict, deque
 from datetime import date, datetime
+from uuid import UUID
 
 from pydantic import BaseModel
 
@@ -53,6 +54,14 @@ class FactView(BaseModel):
     on: date | None
 
 
+class ConflictView(BaseModel):
+    """Two facts that contradict each other, until you say which is right."""
+
+    id: UUID
+    # Two, in the page's order
+    facts: list[FactView]
+
+
 class PageLink(BaseModel):
     # As the page writes it
     name: str
@@ -67,6 +76,8 @@ class PageView(PageName):
     version: str | None
     summary: str
     facts: list[FactView]
+    # Those Jess asks about, at the page's top
+    conflicts: list[ConflictView]
     history: list[str]
     links: list[PageLink]
     linked_from: list[PageName]
@@ -141,6 +152,8 @@ def read_page(files: BrainFiles, path: str) -> PageView:
             )
             for fact in page.facts
         ],
+        # Kept in the database (`jess.commands.brain.conflicts`)
+        conflicts=[],
         history=[_shown(line) for line in page.history],
         links=[PageLink(name=_shown(link), path=resolve(link, path, pages)) for link in page.links],
         linked_from=[

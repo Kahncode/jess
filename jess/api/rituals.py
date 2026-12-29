@@ -5,6 +5,7 @@ A ritual runs, is skipped, moved, paused and resumed as the routine it is, by th
 `/api/automations/routines/{name}`: a new one goes on once its first run there worked.
 """
 
+from datetime import datetime
 from http import HTTPStatus
 from typing import Annotated, Any
 from uuid import UUID
@@ -18,11 +19,16 @@ from jess.api.written import Written
 from jess.chat.rituals import PartChat, open_part
 from jess.chat.turns import Turns
 from jess.commands import Actor, execute
+from jess.commands.onboarding.progress import OnboardingView
 from jess.commands.rituals.commands import AddRitual, ChangeRitual, RemoveRitual
+from jess.commands.rituals.hours import your_hours
 from jess.commands.rituals.kinds import PART_KINDS
 from jess.commands.rituals.read import RitualRunView, ritual_run, ritual_runs
 from jess.commands.rituals.rows import get_ritual, list_rituals
-from jess.commands.rituals.spec import RitualSpec, RitualView
+from jess.commands.rituals.shipped import KeepShipped
+from jess.commands.rituals.spec import OwnPart, RitualSpec, RitualView
+from jess.commands.rituals.trying import TriedPart, tried_part, try_part
+from jess.commands.series import clock
 
 router = APIRouter(prefix="/rituals", tags=["rituals"])
 _MISSING: dict[int | str, dict[str, Any]] = {HTTPStatus.NOT_FOUND: {"description": "No such ritual, part, run or page"}}
@@ -39,13 +45,29 @@ class BuiltInPartView(BaseModel):
 
     kind: str
     label: str
+    # What it shows, in a few words; empty: its label says it
+    about: str
     settings: dict[str, Any]
 
 
+class ShippedKept(BaseModel):
+    # Those you turned off on the card
+    off: tuple[UUID, ...] = ()
+
+
+class RitualListed(RitualView):
+    # The next time its schedule gives by itself, whether it is on, paused, skipped or moved. None: your week has none
+    usual_at: datetime | None
+
+
 @router.get("")
-async def get_rituals(session: Session) -> list[RitualView]:
+async def get_rituals(session: Session) -> list[RitualListed]:
     """The oldest first."""
-    return await list_rituals(session)
+    hours, now = await your_hours(session), clock.now()
+    return [
+        RitualListed(**each.model_dump(), usual_at=hours.next_time(each.schedule, now))
+        for each in await list_rituals(session)
+    ]
 
 
 @router.post("", responses=_REFUSED)
@@ -56,9 +78,22 @@ async def add_ritual(session: Session, body: RitualSpec) -> Written[RitualView]:
 @router.get("/parts")
 async def get_built_in_parts() -> list[BuiltInPartView]:
     return [
-        BuiltInPartView(kind=each.name, label=each.label, settings=each.settings.model_json_schema())
+        BuiltInPartView(kind=each.name, label=each.label, about=each.about, settings=each.settings.model_json_schema())
         for each in PART_KINDS.values()
     ]
+
+
+@router.post("/parts/try", responses=_REFUSED)
+async def try_own_part(session: Session, body: OwnPart) -> TriedPart:
+    """Try a part of your own before you save it. It only reads: nothing is kept, changed or sent."""
+    return await try_part(session, body)
+
+
+@router.get("/parts/tries/{run_id}", responses=_MISSING)
+@unlogged
+async def get_tried_part(session: Session, run_id: UUID) -> TriedPart:
+    """What the try gives, once it ended."""
+    return await tried_part(session, run_id)
 
 
 @router.get("/runs/{run_id}", responses=_MISSING)
@@ -79,6 +114,12 @@ async def open_part_chat(request: Request, session: Session, run_id: UUID, part_
     opened = await open_part(session, run_id, part_id)
     await turns.start_after(session, opened.run_id)
     return opened
+
+
+@router.post("/keep-shipped", responses={HTTPStatus.CONFLICT: {"description": "`not_shipped`: not one Jess came with"}})
+async def keep_shipped(session: Session, body: ShippedKept) -> Written[OnboardingView]:
+    """The onboarding's card, kept: the morning brief and the evening wrap go on, but for those you turned off."""
+    return Written.of(await execute(session, KeepShipped(off=body.off), actor=Actor.YOU))
 
 
 @router.get("/{ritual_id}", responses=_MISSING)

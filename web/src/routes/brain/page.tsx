@@ -16,8 +16,10 @@ import { useFormat } from "@/shell/format";
 import { historyQuery, type Page, pageQuery } from "./data";
 import { Editing, Gone } from "./editing";
 import { Facts } from "./facts";
+import { PersonOfPage } from "./person";
 import { readable, splitDay } from "./text";
 import { type PageDraft, usePageDraft } from "./use-draft";
+import { WhichIsRight } from "./which";
 import { dateWord, folderOf, kindLine } from "./words";
 
 type Open = (path: string) => void;
@@ -133,6 +135,7 @@ function Read({ page }: { page: Page }) {
     <div className="page">
       {text && <Markdown text={text} />}
       {empty && <p className="muted">Nothing is written here yet.</p>}
+      {page.kind === "person" && <PersonOfPage path={page.path} />}
       <Facts page={page} />
       <Before page={page} />
       {page.cap !== null && <Fullness text={page.text} cap={page.cap} />}
@@ -204,6 +207,7 @@ function Shown({ page, onEdit, onOpen }: { page: Page; onEdit: () => void; onOpe
       />
       <div className="aside">
         <div className="page">
+          <WhichIsRight page={page} />
           {history && <Changes path={page.path} />}
           {face === "file" ? <Command>{page.text}</Command> : <Read page={page} />}
         </div>

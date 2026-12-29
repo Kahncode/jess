@@ -21,7 +21,7 @@
     <div class="row"><button class="btn primary">Use this rule</button><button class="btn">Change it</button><button class="btn">Drop it</button></div></div>`;
   const KINDS = ['Hours', 'Gap', 'No-go time', 'Limit a day', 'Limit a week', 'Longest task', 'Preferred time'];
   J.pages['Schedule rules'] = () => `<div class="j-page">
-    ${J.section('Your windows', J.from('setup', J.windowsWeek()), 'Drag a window to move it, or its lower edge to make it longer.')}
+    ${J.section('Your windows', J.from('setup', J.windowsWeek()) + J.from('fixed', J.windowOpen()), 'Drag a window to move it, or its lower edge to make it longer.')}
     <div class="j-two">${J.section('How full a day gets', J.from('setup', pace), 'Where I start. Change them, or tell me when a day is different.')}${J.section('Getting around', J.from('setup', travel), 'I add the way there and back around anything with a place. You can change one trip in the week.')}</div>
     <div class="j-two">${J.section('Rules', `${J.from('setup', known)}<div class="row" data-from="fixed"><span class="small muted">Add</span>${KINDS.map(k => `<button class="btn sm">${k}</button>`).join('')}</div><p class="small muted">Meetings and time off are never planned over.</p>`, 'Kinds I know. You set the value and how strict it is.')}
     <div class="j-page">${J.section('In your own words', `${J.from('setup', own)}${made}<div class="add"><div class="field"><input aria-label="Say a rule" placeholder="Say any other rule">${icon('mic')}</div><button class="btn">Add</button></div>`, 'For anything the kinds don\'t cover. I say it back and try it before it counts.')}</div></div></div>`;

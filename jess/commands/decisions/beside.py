@@ -20,6 +20,7 @@ from jess.commands.decisions.templates import Fact
 from jess.commands.decisions.thread import ThreadBeside, ThreadRead
 from jess.commands.scheduling.kinds import Parameters
 from jess.commands.scheduling.scope import ScopeView
+from jess.db.mcp_models import ServerProblem
 from jess.providers.problems import Problem
 
 
@@ -106,6 +107,20 @@ class ConnectionBeside(_Beside):
     working: list[str]
 
 
+class ServerBeside(_Beside):
+    """The service a card is about: one that can't be used any more, or whose tools changed."""
+
+    kind: Literal["server"] = "server"
+    server_id: UUID
+    # As you call it
+    name: str
+    # Why it can't be used, and since when; None while it can
+    problem: ServerProblem | None
+    since: datetime | None
+    # The tools that wait for your yes, as the service names them: someone else's words
+    waiting: list[str]
+
+
 class CaptureBeside(_Beside):
     """What you added that a question is about, so that all of its questions are shown together."""
 
@@ -161,10 +176,10 @@ class RuleBeside(_Beside):
 class FoundIn(BaseModel, frozen=True):
     """Where a text from outside is, and who wrote it, as far as Jess knows."""
 
-    place: Literal["event", "calendar", "capture", "item", "label", "contact", "page", "tool", "email", "source"]
+    place: Literal["event", "calendar", "capture", "item", "label", "contact", "page", "tool", "email", "source", "web"]
     # The event's, the capture's, the task's, the label's, the file's; None: it has none
     id: UUID | None = None
-    # The event's or the task's title, the label's name, the path of a page of the brain, or how it came: `shared`, `pasted`. Someone else's words too
+    # The event's or the task's title, the label's name, the path of a page of the brain, the address of one of the web, or how it came: `shared`, `pasted`. Someone else's words too
     name: str | None = None
     # The address of who wrote it
     who: str | None = None
@@ -234,6 +249,7 @@ type Beside = Annotated[
     | FailureBeside
     | CleanupBeside
     | ConnectionBeside
+    | ServerBeside
     | NoFitBeside
     | MovesBeside
     | PutOffBeside

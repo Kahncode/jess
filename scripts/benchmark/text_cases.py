@@ -25,6 +25,10 @@ _MARKER = re.compile(r"\{\{.*?\}\}", re.DOTALL)
 _BARE = re.compile(r"\b\d{1,2}[:h]\d{2}\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}/\d{1,2}\b")
 
 
+def has_bare_date(text: str) -> bool:
+    return _BARE.search(_MARKER.sub("…", text)) is not None
+
+
 class Worded(Case):
     most_words: Annotated[int, Field(gt=0)]
     # Each must be in it, or one of each list
@@ -61,7 +65,7 @@ class TextCase(Worded):
 
     def judge(self, text: str) -> Verdict:
         broken = list(self.broken(plain(text)))
-        if _BARE.search(_MARKER.sub("…", text)):
+        if has_bare_date(text):
             broken.append("a date or a time without its marker")
         return verdict_of(broken)
 

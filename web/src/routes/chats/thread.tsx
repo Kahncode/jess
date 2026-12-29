@@ -17,9 +17,10 @@ import { CapCard } from "./cap-card";
 import { ChatCard } from "./chat-card";
 import { type Chat, type Message, sortOut } from "./data";
 import { CaughtCard } from "./key-cards";
+import { Sources } from "./sources";
 import { SentPictures } from "./attached";
 import type { Reply } from "./use-reply";
-import { answerWords, doing, endedWords, workSteps } from "./words";
+import { answerWords, doing, endedWords, ranIn, workSteps } from "./words";
 
 const REMOVED = "[key removed]";
 
@@ -56,7 +57,10 @@ function Replied({ message, last }: { message: Message; last: boolean }) {
             {ended}
           </p>
         )}
-        {work && work.tools.length > 0 && <ShowWork steps={workSteps(format, work)} />}
+        {work && work.tools.length > 0 && (
+          <ShowWork steps={workSteps(format, work)} ran={ranIn(work)} />
+        )}
+        <Sources pages={message.pages} />
         {text && <Listen id={message.id} text={text} what="this reply" />}
         {changeSet && (
           <button type="button" className="quiet small" onClick={() => void undo(changeSet)}>
@@ -89,10 +93,9 @@ interface Line {
 }
 
 /** The messages, and your answers to approvals where you gave them. */
-function useLines(chat: Chat, interview: InterviewChat | null): Line[] {
+function useLines(chat: Chat, opened: boolean): Line[] {
   const format = useFormat();
-  // An interview opens with its name as if you had said it, so that Jess speaks first: you didn't
-  const said = sortOut(chat).said.slice(interview ? 1 : 0);
+  const said = sortOut(chat).said.slice(opened ? 1 : 0);
   const last = said.findLast(({ author }) => author === "jess");
   const messages = said.map((message) => ({
     at: message.created_at,
@@ -146,13 +149,16 @@ export interface ThreadProps {
   sending: string | null;
   /** It is the interview about how you write. */
   interview?: InterviewChat | null | undefined;
+  /** Jess opened it, with its name as if you had said it, so that Jess speaks first: that isn't shown, as you didn't. */
+  opened?: boolean | undefined;
   children?: ReactNode;
 }
 
 export function Thread(props: ThreadProps) {
   const { chat, reply, back, sending, interview = null, children } = props;
+  const opened = props.opened ?? interview !== null;
   const { caught } = useChats();
-  const lines = useLines(chat, interview);
+  const lines = useLines(chat, opened);
   const { question } = chat;
   const end = useFollowEnd(`${String(lines.length)}:${reply?.text ?? ""}:${sending ?? ""}`);
   return (

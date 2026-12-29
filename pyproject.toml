@@ -19,7 +19,7 @@ dependencies = [
     "ortools>=9.15.6755,<9.16",
     "procrastinate>=3.12.0",
     "psycopg[binary,pool]>=3.3.10",
-    "pydantic-ai-slim[openai]>=2.84.0",
+    "pydantic-ai-slim[mcp,openai]>=2.84.0",
     "pydantic-settings[yaml]>=2.16.3",
     "pynacl>=1.6",
     "pypdf>=7.4.2",
@@ -51,6 +51,8 @@ jess-host = { workspace = true }
 # link-mode = "copy"
 
 [dependency-groups]
+# What programs of the sandbox use beside the standard library, in its image alone (jess_sandbox/Dockerfile): the search
+sandbox = ["ddgs>=9.16.1"]
 dev = [
     "actionlint-py>=1.7.12.25",
     "hypothesis>=6.177.3",
@@ -66,6 +68,7 @@ dev = [
     "pytest-xdist>=3.9.0",
     "ruff>=0.17.6",
     "shellcheck-py>=0.11.0.1", # used by actionlint on the scripts in workflows
+    { include-group = "sandbox" },
 ]
 
 [tool.ruff]
@@ -90,10 +93,11 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 "host/tests/*" = ["S101", "PLR2004", "INP001"] # the host tools' tests, a folder of modules beside the package
 "scripts/*" = ["T201", "INP001", "PLR2004"] # standalone development scripts, which print
 "scripts/tests/*" = ["S101", "S603", "E402", "INP001", "PLR2004"]
+"jess/library/programs/*" = ["S603", "T201"] # they run in the sandbox, start its tools and print
 "jess/migrations/versions/*" = ["D400", "D415", "INP001", "S608"] # revision files: their SQL is built from their own constants
 
 [tool.importlinter]
-root_packages = ["jess", "jess_backups", "jess_brain", "jess_secrets", "shared", "jess_host"]
+root_packages = ["jess", "jess_backups", "jess_brain", "jess_sandbox", "jess_secrets", "shared", "jess_host"]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
@@ -121,6 +125,12 @@ source_modules = ["jess_brain"]
 forbidden_modules = ["jess", "shared"]
 
 [[tool.importlinter.contracts]]
+name = "sandbox is its own image, of the standard library and the frames of its connection alone: it never imports the app (tech §1.6)"
+type = "forbidden"
+source_modules = ["jess_sandbox", "shared.sandbox_frames"]
+forbidden_modules = ["jess", "shared.core", "pydantic"]
+
+[[tool.importlinter.contracts]]
 name = "only the registry knows a provider's adapter: the rest uses Jess's own interfaces (tech §5.1, D67)"
 type = "protected"
 protected_modules = ["jess.providers.google"]
@@ -144,8 +154,8 @@ type = "forbidden"
 source_modules = ["jess.parsing"]
 forbidden_modules = [
     "jess.__main__", "jess.access", "jess.agents", "jess.ai", "jess.api", "jess.assistant", "jess.chat", "jess.commands", "jess.data_command", "jess.data_repo",
-    "jess.db", "jess.healthcheck", "jess.jobs", "jess.migrate", "jess.migrations", "jess.outside", "jess.providers", "jess.settings",
-    "jess.solver", "jess.theme", "jess.theme_json", "jess.tools", "jess.worker",
+    "jess.db", "jess.healthcheck", "jess.jobs", "jess.migrate", "jess.migrations", "jess.outside", "jess.providers", "jess.sandbox", "jess.settings",
+    "jess.solver", "jess.theme", "jess.theme_json", "jess.tools", "jess.web", "jess.worker",
     "shared", "sqlalchemy", "psycopg", "fastapi", "httpx2", "procrastinate",
 ]
 
@@ -155,8 +165,8 @@ type = "forbidden"
 source_modules = ["jess.solver"]
 forbidden_modules = [
     "jess.__main__", "jess.access", "jess.agents", "jess.ai", "jess.api", "jess.assistant", "jess.chat", "jess.commands", "jess.data_command", "jess.data_repo",
-    "jess.db", "jess.healthcheck", "jess.jobs", "jess.migrate", "jess.migrations", "jess.outside", "jess.parsing", "jess.providers", "jess.settings",
-    "jess.theme", "jess.theme_json", "jess.tools", "jess.worker",
+    "jess.db", "jess.healthcheck", "jess.jobs", "jess.migrate", "jess.migrations", "jess.outside", "jess.parsing", "jess.providers", "jess.sandbox", "jess.settings",
+    "jess.theme", "jess.theme_json", "jess.tools", "jess.web", "jess.worker",
     "shared", "sqlalchemy", "psycopg", "fastapi", "httpx2", "procrastinate",
 ]
 
@@ -167,7 +177,9 @@ source_modules = ["jess_host"]
 forbidden_modules = ["jess", "shared"]
 
 [tool.pyright]
-include = ["jess", "jess_backups", "jess_brain", "jess_secrets", "shared", "host", "tests"]
+include = ["jess", "jess_backups", "jess_brain", "jess_sandbox", "jess_secrets", "shared", "host", "tests"]
+# The script library a new instance starts with: a project of its own, checked by its own settings (tests/test_library_checks.py)
+exclude = ["**/__pycache__", "jess/library/seed"]
 pythonVersion = "3.14"
 typeCheckingMode = "standard"
 # The host tools' tests import their fakes as pytest does, from their own folder

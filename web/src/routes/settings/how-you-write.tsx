@@ -2,11 +2,9 @@
 // place and audience, a line learned from your drafts to add, and the interview. Without any, only what starts it.
 
 import { useQuery } from "@tanstack/react-query";
-import { useBlocker } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 
 import { Button } from "@/components/button";
-import { ConfirmDialog } from "@/components/confirm";
 import { Working } from "@/components/progress";
 import { Card, Warning } from "@/components/surfaces";
 import { connectionsQuery } from "@/routes/connect/data";
@@ -29,6 +27,7 @@ import { GonePart, PartField } from "@/routes/writing/part";
 import { useDrafts } from "@/routes/writing/use-drafts";
 import { useInterview } from "@/routes/writing/use-interview";
 import { usePartWrites } from "@/routes/writing/writes";
+import { AskBeforeLeaving } from "@/shell/ask-before-leaving";
 import { useFormat } from "@/shell/format";
 
 const PURPOSE = "For what I write in your name.";
@@ -119,26 +118,6 @@ function ReadFrom({ interview }: { interview: Interview | null }) {
   const all =
     from.length > 1 ? `${from.slice(0, -1).join(", ")}, and ${from.at(-1) ?? ""}` : from[0];
   return <p className="small muted">Read from {all}. It holds how you write, never what about.</p>;
-}
-
-/** Going to another page, or closing the app, asks first while something typed isn't saved. */
-function AskBeforeLeaving({ unsaved }: { unsaved: boolean }) {
-  const { status, proceed, reset } = useBlocker({
-    shouldBlockFn: ({ current, next }) => unsaved && current.pathname !== next.pathname,
-    enableBeforeUnload: () => unsaved,
-    withResolver: true,
-  });
-  return (
-    <ConfirmDialog
-      open={status === "blocked"}
-      title="Leave without saving?"
-      text="What you typed on this page isn't saved, and would be lost."
-      confirm="Leave it unsaved"
-      keep="Stay here"
-      onConfirm={() => proceed?.()}
-      onClose={() => reset?.()}
-    />
-  );
 }
 
 const REMOVING = {

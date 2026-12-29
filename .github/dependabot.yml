@@ -3,7 +3,8 @@
 version: 2
 updates:
   - package-ecosystem: "uv"
-    directory: "/"
+    # And the script library a new instance starts with, whose tools are those of the sandbox's image
+    directories: ["/", "/jess/library/seed"]
     schedule:
       interval: "weekly"
     groups:
@@ -22,7 +23,7 @@ updates:
         patterns:
           - "*"
   - package-ecosystem: "docker"
-    directories: ["/jess", "/jess_brain"]
+    directories: ["/jess", "/jess_brain", "/jess_sandbox"]
     schedule:
       interval: "weekly"
     # Python stays on 3.14 (D91). Remove once a stable OR-Tools has 3.15 wheels for amd64 and arm64

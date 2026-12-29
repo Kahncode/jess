@@ -31,10 +31,14 @@ from jess.api.events import router as events_router
 from jess.api.going_back import router as going_back_router
 from jess.api.guard import ApiGuard
 from jess.api.health import router as health_router
+from jess.api.imports import router as imports_router
 from jess.api.items import router as items_router
 from jess.api.labels import router as labels_router
+from jess.api.library_drafts import router as library_drafts_router
+from jess.api.library_services import router as library_services_router
 from jess.api.mail import router as mail_router
 from jess.api.manifest import router as manifest_router
+from jess.api.mcp import router as mcp_router
 from jess.api.models import router as models_router
 from jess.api.notifications import router as notifications_router
 from jess.api.oauth import router as oauth_router
@@ -47,11 +51,13 @@ from jess.api.push import router as push_router
 from jess.api.reading import router as reading_router
 from jess.api.recovery_kit import router as recovery_kit_router
 from jess.api.reminders import router as reminders_router
+from jess.api.reviews import router as reviews_router
 from jess.api.rituals import router as rituals_router
 from jess.api.run_events import router as run_events_router
 from jess.api.runs import router as runs_router
 from jess.api.scheduling import router as scheduling_router
 from jess.api.secrets import router as secrets_router
+from jess.api.send_list import router as send_list_router
 from jess.api.series import router as series_router
 from jess.api.slow_burn import router as slow_burn_router
 from jess.api.sources import router as sources_router
@@ -117,7 +123,10 @@ def _all_routes() -> APIRouter:
         sources_router,
         capture_review_router,
         items_router,
+        imports_router,
         labels_router,
+        library_drafts_router,
+        library_services_router,
         decisions_router,
         onboarding_router,
         theme_router,
@@ -130,6 +139,8 @@ def _all_routes() -> APIRouter:
         slow_burn_router,
         automations_router,
         rituals_router,
+        reviews_router,
+        send_list_router,
         runs_router,
         run_events_router,
         chats_router,
@@ -142,6 +153,7 @@ def _all_routes() -> APIRouter:
         brain_router,
         connections_router,
         mail_router,
+        mcp_router,
         people_router,
         places_router,
         plan_router,

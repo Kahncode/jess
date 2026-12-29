@@ -1,5 +1,5 @@
 // The times of day a schedule comes at, "HH:MM", in order: one by one, or every so many hours between two of them. Only
-// the times are kept (D177): four or more the same whole hours apart are read, and said, as every so many hours.
+// the times are kept (D188): four or more the same whole hours apart are read, and said, as every so many hours.
 
 import type { Formatter } from "@/lib/format";
 import { minutesOf, timeText } from "@/lib/hours";

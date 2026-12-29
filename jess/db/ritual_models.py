@@ -34,6 +34,7 @@ NAME_LENGTH, WORDS_LENGTH = 100, 4000
 FOLLOWS = "('first_window', 'work_end', 'work_week_end')"
 NEW_PAGES = "('each_time', 'each_week')"
 RITUAL_CHECKS = {
+    "shipped": "shipped IN ('brief', 'wrap', 'send_list', 'weekly_review')",
     "name": f"name = btrim(name) AND length(name) BETWEEN 1 AND {NAME_LENGTH}",
     "follows": f"follows IN {FOLLOWS}",
     "time": "(follows IS NULL) = (at IS NOT NULL) AND (at IS NULL) = (days IS NULL) AND (at IS NOT NULL OR NOT monthly)",
@@ -59,11 +60,13 @@ def _checks(checks: dict[str, str]) -> tuple[CheckConstraint, ...]:
 
 class Ritual(Base):
     __tablename__ = "rituals"
-    __table_args__ = _checks(RITUAL_CHECKS)
+    __table_args__ = (*_checks(RITUAL_CHECKS), UniqueConstraint("user_id", "shipped"))
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
     user_id: Mapped[UUID] = user_id_column()
     name: Mapped[str] = mapped_column(Text)
+    # Which of those Jess ships (`jess.commands.rituals.shipped`); None: your own
+    shipped: Mapped[str | None] = mapped_column(Text)
     # You answer it: a part of your own is a chat. Otherwise it ends in a few lines
     answered: Mapped[bool] = mapped_column(Boolean, server_default=false())
     # What of your hours it follows; None: a time you set, on days (0 is Monday)
@@ -114,6 +117,8 @@ class RitualRun(Base):
     lines: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
     # The run that writes them, when there are rows
     wording_run_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("runs.id"))
+    # In one you answer, the part you stopped at (`ritual_run_parts.id`). None: you didn't start
+    at_part_id: Mapped[UUID | None] = mapped_column(Uuid)
     created_at: Mapped[datetime] = created_at_column()
 
 
@@ -134,6 +139,8 @@ class RitualRunPart(Base):
     run_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("ritual_runs.run_id"))
     part_id: Mapped[UUID] = mapped_column(Uuid)
     position: Mapped[int] = mapped_column(Integer)
+    # The built-in one it was; None: your own
+    kind: Mapped[str | None] = mapped_column(Text)
     name: Mapped[str] = mapped_column(Text)
     # `yours`: a part of your own, whose run or chat says the rest
     state: Mapped[str] = mapped_column(Text)
@@ -149,4 +156,17 @@ class RitualRunPart(Base):
     # What does it: the last of its runs, or its chat until you delete it
     part_run_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("runs.id"))
     chat_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("chats.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class SendListLeft(Base):
+    """A message you opened to send, or skipped: it is never on the send list again. Written by commands."""
+
+    __tablename__ = "send_list_left"
+    __table_args__ = (UniqueConstraint("decision_id"), CheckConstraint("how IN ('opened', 'skipped')", name="how"))
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    decision_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("decisions.id"))
+    how: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = created_at_column()

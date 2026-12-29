@@ -1,6 +1,6 @@
 # What you never get to
 
-The tasks and projects of yours that nothing happened to for 4 weeks ([features §11](../spec/features/05-rituals-and-daily-work.md), [tech §3.13](../spec/technical/03-time.md), D158; `jess/commands/slow_burn/`, `jess/api/slow_burn.py`; migration 0084). In the API; on screen, only what you left alone, on its page.
+The tasks and projects of yours that nothing happened to for 4 weeks ([features §11](../spec/features/05-rituals-and-daily-work.md), [tech §3.13](../spec/technical/03-time.md), D158; `jess/commands/slow_burn/`, `jess/api/slow_burn.py`; migration 0084). On screen: what you left alone, on its page, and the settings, on the weekly review's page in Automations.
 
 ## What is found
 
@@ -23,4 +23,6 @@ The tasks and projects of yours that nothing happened to for 4 weeks ([features 
 
 `tests/test_slow_burn.py`; `web/src/routes/projects/next-step.test.tsx`.
 
-**Not yet:** the weekly review that suggests one, keeps to how many, counts it as passed over and asks after three, and the settings on the review's page (M11); Jess working on them between your slots (M15).
+The [weekly review](weekly-review.md#what-is-in-it) brings one up, keeps to how many, counts it as passed over, and asks what is in the way after three.
+
+**Not yet:** Jess working on them between your slots (M15).

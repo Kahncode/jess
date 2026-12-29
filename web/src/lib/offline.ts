@@ -1,5 +1,5 @@
-// What the device keeps for when Jess can't be reached (tech §1.16), in IndexedDB: the last Inbox and the last day seen,
-// read only, the names of your projects and labels, and the answers given since that haven't gone yet, in the order they
+// What the device keeps for when Jess can't be reached (tech §1.16), in IndexedDB: the last Inbox, the last day seen
+// and the last brief and wrap, read only, the names of your projects and labels, and the answers given since that haven't gone yet, in the order they
 // were given. All go when the session ends (`clearOffline`). What you added and Jess hasn't yet stays until it is sent:
 // it is nowhere else (captures-kept.ts).
 
@@ -54,6 +54,16 @@ export async function saveDay(saved: SavedDay): Promise<void> {
 export async function loadDay(): Promise<SavedDay | undefined> {
   return (await run([SAVED], "readonly", (t) => t.objectStore(SAVED).get(DAY))) as
     SavedDay | undefined;
+}
+
+/** The last run of the brief or the wrap; null once there is none. */
+export async function saveShown(which: string, last: Schemas["RitualRunView"] | null) {
+  await run([SAVED], "readwrite", (t) => t.objectStore(SAVED).put(last, which));
+}
+
+export async function loadShown(which: string) {
+  return (await run([SAVED], "readonly", (t) => t.objectStore(SAVED).get(which))) as
+    Schemas["RitualRunView"] | null | undefined;
 }
 
 /** Your projects and labels, for the suggestions while you type. */

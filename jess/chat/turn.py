@@ -40,7 +40,9 @@ from jess.chat.context import (
     stable_part,
     true_now,
 )
+from jess.chat.missing import missing
 from jess.chat.pictures import Unread, can_see
+from jess.chat.scripts_asked import NO_ANSWER, go_on_with_scripts, kept
 from jess.chat.store import Ending, add_reply, lock_chat, open_turn, read_unread, touch
 from jess.commands.brain.files import BrainUnavailableError
 from jess.commands.costs.ledger import Purpose, limit_reached
@@ -53,19 +55,16 @@ from jess.commands.runs.registry import Outcome, RunResult
 from jess.db.chat_models import Chat
 from jess.db.fencing import check_fence
 from jess.db.model_models import ModelPrice
+from jess.db.plain import plain
 from jess.db.time_models import Run
 from jess.outside.gate import Gate
 from jess.outside.markers import unmarked
-from jess.tools.executor import plain
 from shared.core.logging import get_logger
 
 # Words are written together when they come faster than this
 _FLUSH_SECONDS = 0.1
 # How long a turn waits for your answer before it looks by itself: it is woken at once otherwise
 _LOOK_SECONDS = 15
-_UNREAD = "I couldn't check some text from outside for orders to me, so I didn't read it. I'll try again next time."
-_UNSEARCHED = "I couldn't search what I know in the Brain, so something may be missing here."
-_NO_ANSWER = {"answer": None, "detail": "They closed the question, or wrote something else instead"}
 
 
 @dataclass
@@ -83,6 +82,7 @@ class Turn(Watcher):
     _writing: str = field(default="", init=False)
     _unsent: str = field(default="", init=False)
     _sent_at: float = field(default=0, init=False)
+    _gate: Gate = field(init=False)
     # What this turn exchanged
     _new: list[ModelMessage] = field(default_factory=list, init=False)
 
@@ -106,7 +106,7 @@ class Turn(Watcher):
 
     async def _answer(self) -> None:
         chat, model, context_tokens = await self._model()
-        gate = Gate(self.held, partial(self._call, Role.CLASSIFIER))
+        gate = self._gate = Gate(self.held, partial(self._call, Role.CLASSIFIER))
         await self._compact(chat, model, context_tokens, gate)
         items = await items_now(self.held.work(), gate, chat.id)
         page = await page_now(self.held.work(), gate, chat.page)
@@ -126,13 +126,10 @@ class Turn(Watcher):
         loop = AgentLoop(self.held, model, stable, str, watcher=self, clock=self.clock, gate=gate)
         ended = await loop.run(prompt, history)
         while isinstance(ended, Waiting):
-            results = ended.results(await self._wait(ended.decision_id))
-            ended = await loop.run(None, loop.messages, results)
-        for missed, words in ((self.held.unchecked, _UNREAD), (self.held.unsearched, _UNSEARCHED)):
-            if missed:
-                # Said by code: the model may not
-                await self.said(words)
-                await self.wrote()
+            ended = await loop.go_on(ended, await self._wait(ended), loop.messages)
+        for words in missing(self.held):
+            await self.said(words)
+            await self.wrote()
 
     async def _model(self) -> tuple[Chat, Model, int | None]:
         async with self._transaction() as session:
@@ -169,22 +166,27 @@ class Turn(Watcher):
             else:
                 return
 
-    async def _wait(self, decision_id: UUID) -> dict[str, Any]:
+    async def _wait(self, asked: Waiting) -> dict[str, Any]:
         """Your answer, once you gave one: from then on it can't be taken back."""
         async with self._transaction() as session:
             await touch(session, self.chat_id)
-            await self._note(session, "question", {"decision_id": str(decision_id)})
+            await self._note(session, "question", {"decision_id": str(asked.decision_id)})
+            # Cut here, the next turn goes on with the script that asked
+            await self._keep(session, self._new, kept(asked))
         while True:
             self.woken.clear()
             async with self._transaction() as session:
                 await check_fence(session)
             async with self.held.record.transaction() as session:
-                card = await get_decision(session, decision_id, lock=True)
+                card = await get_decision(session, asked.decision_id, lock=True)
                 if (answer := answered(card)) is not None:
-                    await use_answer(session, decision_id, self.held.id)
+                    await use_answer(session, asked.decision_id, self.held.id)
                     return answer.content
-                if card.state != DecisionState.OPEN:
-                    return _NO_ANSWER
+                closed = card.state != DecisionState.OPEN
+            if closed:
+                async with self._transaction() as session:
+                    await self._keep(session, self._new)
+                return NO_ANSWER
             with suppress(TimeoutError):
                 await asyncio.wait_for(self.woken.wait(), _LOOK_SECONDS)
 
@@ -197,7 +199,11 @@ class Turn(Watcher):
                 await self._note(session, "read", {"message_ids": [str(each.id) for each in unread]})
                 await self._keep(session, [*self._new, *self._written(unread)])
                 await touch(session, self.chat_id)
-        return self._read(unread)
+        read = self._read(unread)
+        if gave := await go_on_with_scripts(self.held, self.clock, self._gate, self._wait):
+            async with self._transaction() as session:
+                await self._keep(session, [*self._new, ModelRequest(parts=[UserPromptPart(content=gave)])])
+        return [*read, *gave]
 
     @override
     async def said(self, words: str) -> None:
@@ -224,11 +230,13 @@ class Turn(Watcher):
         async with self._transaction() as session:
             await self._keep(session, messages)
 
-    async def _keep(self, session: AsyncSession, exchanged: list[ModelMessage]) -> None:
-        """What this turn exchanged so far: the next one has it, whatever ends this one."""
+    async def _keep(
+        self, session: AsyncSession, exchanged: list[ModelMessage], waiting: dict[str, Any] | None = None
+    ) -> None:
+        """What it exchanged so far, for the next one, whatever ends this one. `waiting`: the script that asked."""
         await check_fence(session, hold=True)
         self._new = exchanged
-        state = {"history": stored(exchanged)}
+        state = {"history": stored(exchanged), **(waiting or {})}
         await session.execute(update(Run).where(Run.id == self.held.id).values(state=state))
 
     async def _send(self) -> None:

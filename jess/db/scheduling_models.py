@@ -163,6 +163,8 @@ class OpeningHours(Base):
     mode: Mapped[str | None] = mapped_column(Text)
     person_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("people.id"))
     claimed_by: Mapped[str | None] = mapped_column(Text)
+    # A person's: the day you gave or confirmed them, or their source claimed them
+    said_on: Mapped[date | None] = mapped_column(Date)
     time_zone: Mapped[str] = mapped_column(Text)
     revision: Mapped[int] = _revision_column()
     created_at: Mapped[datetime] = created_at_column()

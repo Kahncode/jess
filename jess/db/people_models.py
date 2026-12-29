@@ -8,9 +8,10 @@ The people and companies around you, as code acts on them (tech §2.2; features 
 - `item_people`: who an item is with. When a person can be reached is in `opening_hours`.
 """
 
+from datetime import date
 from uuid import UUID
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Text, UniqueConstraint, Uuid, false, text
+from sqlalchemy import Boolean, CheckConstraint, Date, ForeignKey, Index, Text, UniqueConstraint, Uuid, false, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from jess.db.base import Base, user_id_column
@@ -79,6 +80,8 @@ class ContactAddress(Base):
     claimed_by: Mapped[str | None] = mapped_column(Text)
     # You wrote to it, and that alone made it known: you never confirmed it
     by_mail: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    # The day you confirmed it, or its source claimed it. None for one known only by mail
+    said_on: Mapped[date | None] = mapped_column(Date)
 
 
 class ItemPerson(Base):

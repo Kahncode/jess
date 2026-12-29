@@ -561,6 +561,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brain/page/facts/choose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose Fact
+         * @description Which of two facts that contradict each other is right, or both. None: the question goes, and nothing changes.
+         */
+        post: operations["choose_fact_api_brain_page_facts_choose_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brain/page/facts/confirm": {
         parameters: {
             query?: never;
@@ -1605,6 +1625,193 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Imports
+         * @description The newest first, 200 at most. `chat_id`: those of this chat.
+         */
+        get: operations["get_imports_api_imports_get"];
+        put?: never;
+        /**
+         * Start
+         * @description Say what you add to which chat: an archive, or loose files, in the order they are numbered, from 1.
+         *
+         *     Then send each with `PUT …/files/{number}`. Refused with 413 `too_large` over 1 GB in all.
+         */
+        post: operations["start_api_imports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/{import_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get One */
+        get: operations["get_one_api_imports__import_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/{import_id}/dump": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Dump
+         * @description The files at once, for good. What became of each piece stays.
+         */
+        delete: operations["delete_dump_api_imports__import_id__dump_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/{import_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Files
+         * @description The files you add, and how much of each is there: an upload that was cut goes on from it.
+         */
+        get: operations["get_files_api_imports__import_id__files_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/{import_id}/files/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Send Piece
+         * @description The next bytes of a file, from `offset`, as the body: 64 MB at most. With the last ones, Jess reads it all.
+         *
+         *     Refused with 409 `wrong_offset` when the file stops elsewhere: go on from `received`.
+         */
+        put: operations["send_piece_api_imports__import_id__files__number__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/{import_id}/pieces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Pieces
+         * @description Each thing in it, 200 at a time: those `after` this one.
+         */
+        get: operations["get_pieces_api_imports__import_id__pieces_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/{import_id}/pieces/{piece_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Piece
+         * @description What it says, without its keys and passwords.
+         *
+         *     Refused with 409 `only_secrets`, and once the dump is gone with 404 `dump_deleted` or `file_missing`.
+         */
+        get: operations["get_piece_api_imports__import_id__pieces__piece_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/{import_id}/pieces/{piece_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download
+         * @description The file as you added it, to save. Refused as its text is, and with 409 `text_only` when it holds a key.
+         */
+        get: operations["download_api_imports__import_id__pieces__piece_id__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/{import_id}/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Secrets
+         * @description Where a key or a password was taken out, never the value.
+         */
+        get: operations["get_secrets_api_imports__import_id__secrets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items": {
         parameters: {
             query?: never;
@@ -2082,6 +2289,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/{item_id}/took": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say How Long
+         * @description How long a task that is done took, next to its estimate. Refused with 409 `not_done`.
+         */
+        post: operations["say_how_long_api_items__item_id__took_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items/{item_id}/wait": {
         parameters: {
             query?: never;
@@ -2155,6 +2382,85 @@ export interface paths {
         put?: never;
         /** Merge Labels */
         post: operations["merge_labels_api_labels__label_id__merge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Drafts
+         * @description Oldest first, each with why, what would be different, and an example of before and after.
+         */
+        get: operations["get_drafts_api_library_drafts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/drafts/{draft_id}/drop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Drop */
+        post: operations["drop_api_library_drafts__draft_id__drop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/drafts/{draft_id}/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use
+         * @description Use it, on the version in use now.
+         *
+         *     It is checked, then written in a transaction of its own: the request's would hold the library locked meanwhile.
+         */
+        post: operations["use_api_library_drafts__draft_id__use_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/services/take-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take Back
+         * @description Its value is the scripts that stop, as they need it.
+         */
+        post: operations["take_back_api_library_services_take_back_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2331,6 +2637,194 @@ export interface paths {
          */
         get: operations["get_manifest_api_manifest_webmanifest_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/look": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look At
+         * @description What a server asks for, before it is added: the ways to sign in, the best first.
+         */
+        post: operations["look_at_api_mcp_look_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/servers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Servers
+         * @description Every server, the oldest first, with its health and its tools.
+         */
+        get: operations["get_servers_api_mcp_servers_get"];
+        put?: never;
+        /**
+         * Add Server
+         * @description Add one to connect. Then its key or its sign-in, and a try, which lists its tools.
+         */
+        post: operations["add_server_api_mcp_servers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/servers/{server_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Server
+         * @description Remove it, with its secrets and what you allowed of it. It can't be undone.
+         */
+        delete: operations["delete_server_api_mcp_servers__server_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change Server
+         * @description Its name, its space, or whether only you write in it.
+         */
+        patch: operations["change_server_api_mcp_servers__server_id__patch"];
+        trace?: never;
+    };
+    "/api/mcp/servers/{server_id}/fields/{what}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Field
+         * @description A secure field: for its key, or for the client ID and secret of an app you made at the service.
+         */
+        post: operations["open_field_api_mcp_servers__server_id__fields__what__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/servers/{server_id}/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign In
+         * @description The service's address to open in this window. Also to sign in again.
+         */
+        post: operations["sign_in_api_mcp_servers__server_id__sign_in_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/servers/{server_id}/tools/{tool_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Pick Tool
+         * @description Let Jess use a tool, or not.
+         */
+        put: operations["pick_tool_api_mcp_servers__server_id__tools__tool_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/servers/{server_id}/tools/{tool_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Tool
+         * @description Your yes to a tool that is new or that changed, as `offered` names what you saw.
+         */
+        post: operations["accept_tool_api_mcp_servers__server_id__tools__tool_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/servers/{server_id}/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try One
+         * @description Have it list its tools now. Its `problem` says what is wrong, if anything lasting is.
+         */
+        post: operations["try_one_api_mcp_servers__server_id__try_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/servers/{server_id}/way": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Use Way
+         * @description Sign in another way, until it worked once.
+         */
+        put: operations["use_way_api_mcp_servers__server_id__way_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3652,6 +4146,180 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reviews/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Latest Review
+         * @description The one that is open, or else the last. None before the first.
+         */
+        get: operations["get_latest_review_api_reviews_latest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviews/{review_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Review */
+        get: operations["get_review_api_reviews__review_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviews/{review_id}/at": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Where You Are
+         * @description The part you are at, to go on from on any device.
+         */
+        put: operations["put_where_you_are_api_reviews__review_id__at_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviews/{review_id}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finish Review */
+        post: operations["finish_review_api_reviews__review_id__done_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviews/{review_id}/last-week/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Correct Last Week
+         * @description What you say came of an objective. A task you say is done is finished, and one you say isn't is open again.
+         */
+        put: operations["correct_last_week_api_reviews__review_id__last_week__item_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviews/{review_id}/objectives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep Objectives
+         * @description Those kept are chosen for the week; those left aren't, nor suggested at the next review.
+         */
+        post: operations["keep_objectives_api_reviews__review_id__objectives_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviews/{review_id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan My Week
+         * @description Plan its week, or give the run under way. Its end is told as `plan_runs` in the live stream.
+         */
+        post: operations["plan_my_week_api_reviews__review_id__plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviews/{review_id}/questions/{question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Question
+         * @description One of its `answers`. `step`, the title of a task to add, goes with `step` and `first_step`.
+         */
+        post: operations["answer_question_api_reviews__review_id__questions__question_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviews/{review_id}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Skip Review
+         * @description No review for that week. The next one comes at its own time.
+         */
+        post: operations["skip_review_api_reviews__review_id__skip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rituals": {
         parameters: {
             query?: never;
@@ -3673,6 +4341,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rituals/keep-shipped": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep Shipped
+         * @description The onboarding's card, kept: the morning brief and the evening wrap go on, but for those you turned off.
+         */
+        post: operations["keep_shipped_api_rituals_keep_shipped_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rituals/parts": {
         parameters: {
             query?: never;
@@ -3684,6 +4372,46 @@ export interface paths {
         get: operations["get_built_in_parts_api_rituals_parts_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rituals/parts/tries/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tried Part
+         * @description What the try gives, once it ended.
+         */
+        get: operations["get_tried_part_api_rituals_parts_tries__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rituals/parts/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try Own Part
+         * @description Try a part of your own before you save it. It only reads: nothing is kept, changed or sent.
+         */
+        post: operations["try_own_part_api_rituals_parts_try_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3971,6 +4699,60 @@ export interface paths {
          * @description Save the value typed into a secure field: the body, as it is. The answer says what was saved, not the value.
          */
         post: operations["save_value_api_secure_fields__token__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/send-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Send List */
+        get: operations["get_send_list_api_send_list_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/send-list/time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Send List Time */
+        put: operations["set_send_list_time_api_send_list_time_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/send-list/{decision_id}/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leave Send List
+         * @description You opened it to send it, or skipped it: it isn't shown again.
+         */
+        post: operations["leave_send_list_api_send_list__decision_id__leave_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4998,6 +5780,12 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * About
+         * @description Stored: never rename one.
+         * @enum {string}
+         */
+        About: "no_step" | "never" | "in_the_way";
+        /**
          * Above
          * @description What it would have if it said nothing itself.
          */
@@ -5014,6 +5802,11 @@ export interface components {
             skipped_ids: string[];
             /** Thing Ids */
             thing_ids?: string[] | null;
+        };
+        /** AcceptedTool */
+        AcceptedTool: {
+            /** Offered */
+            offered: string;
         };
         /**
          * AccountKind
@@ -5061,10 +5854,41 @@ export interface components {
              */
             space_id: string;
         };
+        /**
+         * AddServer
+         * @description A server to connect, in a space. No run gets a tool of it before it was listed.
+         */
+        AddServer: {
+            /** Address */
+            address: string;
+            /**
+             * Key Header
+             * @default Authorization
+             */
+            key_header: string;
+            /**
+             * Key Prefix
+             * @default Bearer
+             */
+            key_prefix: string;
+            /** Name */
+            name: string;
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
+            way: components["schemas"]["Way-Input"];
+        };
         /** AddressView */
         AddressView: {
             /** Address */
             address: string;
+            /**
+             * By Mail
+             * @default false
+             */
+            by_mail: boolean;
             channel: components["schemas"]["Channel"];
             /** Claimed By */
             claimed_by: string | null;
@@ -5073,6 +5897,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Said On */
+            said_on?: string | null;
         };
         /**
          * AfterDone
@@ -5318,6 +6144,15 @@ export interface components {
             /** Vault Answers */
             vault_answers: boolean;
         };
+        /** Became */
+        Became: {
+            /** Changed Since */
+            changed_since: boolean;
+            /** Kind */
+            kind: string;
+            /** Ref */
+            ref: string;
+        };
         /**
          * BeforeDue
          * @description Some days before it's due, at a local time: "a day before it's due". Follows the open occurrence's date.
@@ -5340,7 +6175,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["ModelBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["ModelBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -5516,6 +6351,8 @@ export interface components {
          * @description A part Jess builds in. `settings`: what it takes, as JSON Schema.
          */
         BuiltInPartView: {
+            /** About */
+            about: string;
             /** Kind */
             kind: string;
             /** Label */
@@ -5901,6 +6738,8 @@ export interface components {
             theme_enabled: boolean;
             /** @default auto */
             update_mode: components["schemas"]["UpdateMode"];
+            /** @default jess */
+            web_search: components["schemas"]["WebSearch"];
         };
         /**
          * ChangeTravelRules
@@ -6126,6 +6965,21 @@ export interface components {
             template: "choose";
         };
         /**
+         * ChooseFact
+         * @description Your answer: the facts that are right, one or both, which you said from now on; the one left out goes.
+         *
+         *     None is right: the question is dismissed, and the page stays as it is.
+         */
+        ChooseFact: {
+            /**
+             * Conflict Id
+             * Format: uuid
+             */
+            conflict_id: string;
+            /** Right */
+            right: string[];
+        };
+        /**
          * ChooseHelp
          * @description Your spaces and labels as chosen: at least one space.
          */
@@ -6161,6 +7015,20 @@ export interface components {
             parent: components["schemas"]["ItemRef"] | null;
             /** Weeks Chosen */
             weeks_chosen: number;
+        };
+        /** ChosenWay */
+        ChosenWay: {
+            /**
+             * Key Header
+             * @default Authorization
+             */
+            key_header: string;
+            /**
+             * Key Prefix
+             * @default Bearer
+             */
+            key_prefix: string;
+            way: components["schemas"]["Way-Input"];
         };
         /**
          * Claim
@@ -6261,6 +7129,12 @@ export interface components {
             /** Value */
             value: components["schemas"]["Piece"][];
         };
+        /**
+         * Comparison
+         * @description Beside the same thing in the earlier dumps of the source.
+         * @enum {string}
+         */
+        Comparison: "same" | "changed" | "new" | "refused";
         ConditionSpec: components["schemas"]["ItemStatusIs"] | components["schemas"]["TimePasses"] | components["schemas"]["EventEnds"] | components["schemas"]["EventChanges"] | components["schemas"]["ReplyArrives"];
         /** ConditionView */
         ConditionView: {
@@ -6329,6 +7203,19 @@ export interface components {
             title: string;
             /** Yes Label */
             yes_label: string;
+        };
+        /**
+         * ConflictView
+         * @description Two facts that contradict each other, until you say which is right.
+         */
+        ConflictView: {
+            /** Facts */
+            facts: components["schemas"]["FactView"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
         };
         /**
          * ConnectionActions
@@ -6671,6 +7558,11 @@ export interface components {
             strength: components["schemas"]["Strength"];
         };
         /**
+         * Decision
+         * @enum {string}
+         */
+        Decision: "kept" | "refused";
+        /**
          * DecisionState
          * @enum {string}
          */
@@ -6826,6 +7718,17 @@ export interface components {
             why: components["schemas"]["WhyNot"];
         };
         /**
+         * Difference
+         * @description One part of a tool that isn't as you accepted it. `before`: None for a new tool.
+         */
+        Difference: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string | null;
+            part: components["schemas"]["Part-Output"];
+        };
+        /**
          * Direction
          * @enum {string}
          */
@@ -6877,6 +7780,42 @@ export interface components {
          * @enum {string}
          */
         DoneKind: "finite" | "ongoing";
+        /**
+         * DraftKind
+         * @description Stored: never rename one.
+         * @enum {string}
+         */
+        DraftKind: "script" | "skill";
+        /** DraftView */
+        DraftView: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Different */
+            different: string;
+            /** From Outside */
+            from_outside: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["DraftKind"];
+            /** Paths */
+            paths: string[];
+            /** Space Id */
+            space_id: string | null;
+            /** Why */
+            why: string;
+        };
+        /** @enum {string} */
+        DumpState: "there" | "deleted" | "missing";
         /**
          * EffectBeside
          * @description What an approval comes from; None: no message of yours, such as a routine's.
@@ -7262,6 +8201,17 @@ export interface components {
             /** Work */
             work: string | null;
         };
+        /** FileView */
+        FileView: {
+            /** Name */
+            name: string;
+            /** Number */
+            number: number;
+            /** Received */
+            received: number;
+            /** Size Bytes */
+            size_bytes: number;
+        };
         /**
          * FillInAnswer
          * @description The value, as text: a number in decimal digits, a date as YYYY-MM-DD.
@@ -7366,7 +8316,7 @@ export interface components {
              * Place
              * @enum {string}
              */
-            place: "event" | "calendar" | "capture" | "item" | "label" | "contact" | "page" | "tool" | "email" | "source";
+            place: "event" | "calendar" | "capture" | "item" | "label" | "contact" | "page" | "tool" | "email" | "source" | "web";
             /** Who */
             who?: string | null;
         };
@@ -7651,6 +8601,11 @@ export interface components {
              */
             source: "home";
         };
+        /** HostTaken */
+        HostTaken: {
+            /** Host */
+            host: string;
+        };
         /** HourRange */
         HourRange: {
             /**
@@ -7697,9 +8652,27 @@ export interface components {
              */
             windows: string[];
         };
+        /**
+         * How
+         * @description Stored: never rename one.
+         * @enum {string}
+         */
+        How: "done" | "partly_done" | "not_touched";
         /** HowFarBack */
         HowFarBack: {
             back: components["schemas"]["Back"];
+        };
+        /** HowItLeaves */
+        HowItLeaves: {
+            /**
+             * How
+             * @enum {string}
+             */
+            how: "opened" | "skipped";
+        };
+        /** HowLong */
+        HowLong: {
+            took: components["schemas"]["Took"];
         };
         /**
          * IfItSaid
@@ -7723,6 +8696,46 @@ export interface components {
          * @enum {string}
          */
         IfMissed: "still_needed" | "skip";
+        /**
+         * ImportState
+         * @enum {string}
+         */
+        ImportState: "uploading" | "reading" | "ready" | "failed";
+        /** ImportView */
+        ImportView: {
+            /** Chat Id */
+            chat_id: string | null;
+            /** Compared */
+            compared: {
+                [key: string]: number;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Deleted At */
+            deleted_at: string | null;
+            dump: components["schemas"]["DumpState"];
+            /** Failure */
+            failure: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Left Out */
+            left_out: number;
+            /** Read At */
+            read_at: string | null;
+            /** Source */
+            source: string;
+            state: components["schemas"]["ImportState"];
+            /** Undecided */
+            undecided: number;
+            /** Why */
+            why: string | null;
+        };
         /** InFront */
         InFront: {
             /** In Front */
@@ -7941,6 +8954,7 @@ export interface components {
             time_box_start: string | null;
             /** Title */
             title: string;
+            took: components["schemas"]["Took"] | null;
             wait: components["schemas"]["WaitView"] | null;
             /** Waits */
             waits: components["schemas"]["WaitView"][];
@@ -8090,6 +9104,7 @@ export interface components {
             time_box_start: string | null;
             /** Title */
             title: string;
+            took: components["schemas"]["Took"] | null;
             wait: components["schemas"]["OpenWait"] | null;
         };
         /** ItemView */
@@ -8155,6 +9170,7 @@ export interface components {
             time_box_start: string | null;
             /** Title */
             title: string;
+            took: components["schemas"]["Took"] | null;
         };
         /**
          * JessCalendarSetup
@@ -8184,6 +9200,19 @@ export interface components {
             months: number;
             /** Version */
             version: number;
+        };
+        /** Kept */
+        Kept: {
+            /**
+             * Kept
+             * @default []
+             */
+            kept: string[];
+            /**
+             * Left
+             * @default []
+             */
+            left: string[];
         };
         /**
          * KeptOn
@@ -8313,6 +9342,25 @@ export interface components {
             link: string | null;
         };
         LastResult: components["schemas"]["RunResult"] | ("interrupted" | "skipped" | "blocked" | "missed" | "stopped");
+        /** LastWeekObjective */
+        LastWeekObjective: {
+            /** Done */
+            done: components["schemas"]["ItemRef"][];
+            found: components["schemas"]["How"];
+            how: components["schemas"]["How"];
+            item: components["schemas"]["ItemSummary"];
+            /** Left */
+            left: components["schemas"]["ItemRef"][];
+            parent: components["schemas"]["ItemRef"] | null;
+            /** Planned */
+            planned: components["schemas"]["PlannedTime"][];
+            /** Times Done */
+            times_done: number;
+            /** Weeks Chosen */
+            weeks_chosen: number;
+            /** Worked On */
+            worked_on: string | null;
+        };
         /**
          * Learned
          * @description A correction of yours. Its sender's name is someone else's words.
@@ -8550,6 +9598,11 @@ export interface components {
          * @enum {string}
          */
         LookState: "looking" | "done";
+        /** LookedAt */
+        LookedAt: {
+            /** Address */
+            address: string;
+        };
         /** LookingBack */
         LookingBack: {
             back: components["schemas"]["Back"];
@@ -8572,6 +9625,18 @@ export interface components {
             /** Until */
             until: string | null;
         };
+        /** LooseEndAnswer */
+        LooseEndAnswer: {
+            answer: components["schemas"]["LooseEndSaid"];
+            /** Step */
+            step?: string | null;
+        };
+        /**
+         * LooseEndSaid
+         * @description Stored: never rename one.
+         * @enum {string}
+         */
+        LooseEndSaid: "wait" | "step" | "done" | "next_week" | "not_next_week" | "leave_alone" | "first_step" | "avoiding" | "something_else";
         /**
          * MailChoice
          * @description What Jess may do in an account's mailbox (D141): nothing, or read and write drafts, and only then the rest.
@@ -8666,6 +9731,14 @@ export interface components {
          * @enum {string}
          */
         MarkState: "met" | "skipped" | "confirmed";
+        /**
+         * McpLook
+         * @description What a server asks for: nothing (`open`), or a sign-in, in the ways it leaves.
+         */
+        McpLook: {
+            /** Ways */
+            ways: components["schemas"]["shared__mcp_contract__Way"][];
+        };
         /**
          * MeetingChecked
          * @description What code looked at for a meeting agreed by email, whose event an approval creates.
@@ -8778,6 +9851,8 @@ export interface components {
              */
             id: string;
             over_limit: components["schemas"]["OverLimit"] | null;
+            /** Pages */
+            pages: components["schemas"]["PageFrom"][];
             /** Pictures */
             pictures: components["schemas"]["PictureRef"][];
             reason: components["schemas"]["EndReason"] | null;
@@ -9037,6 +10112,25 @@ export interface components {
             /** Text */
             text?: string | null;
         };
+        /** NewDumpFile */
+        NewDumpFile: {
+            /** Name */
+            name: string;
+            /** Size Bytes */
+            size_bytes: number;
+        };
+        /** NewImport */
+        NewImport: {
+            /**
+             * Chat Id
+             * Format: uuid
+             */
+            chat_id: string;
+            /** Files */
+            files: components["schemas"]["NewDumpFile"][];
+            /** Source */
+            source: string;
+        };
         /**
          * NewItem
          * @description A new item in a space, or under a parent, in the parent's space.
@@ -9228,6 +10322,24 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** NextWeek */
+        NextWeek: {
+            /** Free Min */
+            free_min: number | null;
+            /** Kept Min */
+            kept_min: number;
+            /** Objectives */
+            objectives: components["schemas"]["Objective"][];
+            /** Suggested Min */
+            suggested_min: number;
+            /** Suggestions */
+            suggestions: components["schemas"]["Suggested"][];
+            /**
+             * Week
+             * Format: date
+             */
+            week: string;
+        };
         /**
          * NoFitBeside
          * @description A task that doesn't fit before its due date: the task, and what each day until then has left.
@@ -9359,6 +10471,10 @@ export interface components {
             state: components["schemas"]["ObjectiveState"];
             /** Weeks Chosen */
             weeks_chosen: number;
+        };
+        /** ObjectiveCorrected */
+        ObjectiveCorrected: {
+            how: components["schemas"]["How"];
         };
         /**
          * ObjectiveState
@@ -9574,6 +10690,21 @@ export interface components {
             summary: string;
         };
         /**
+         * PageFrom
+         * @description A page of the web a reply is from, linked under it.
+         */
+        PageFrom: {
+            /** Address */
+            address: string;
+            /**
+             * Read At
+             * Format: date-time
+             */
+            read_at: string;
+            /** Title */
+            title: string;
+        };
+        /**
          * PageKind
          * @enum {string}
          */
@@ -9597,6 +10728,8 @@ export interface components {
         PageView: {
             /** Cap */
             cap: number | null;
+            /** Conflicts */
+            conflicts: components["schemas"]["ConflictView"][];
             /** Facts */
             facts: components["schemas"]["FactView"][];
             /** History */
@@ -9626,10 +10759,12 @@ export interface components {
          * Part
          * @description What to say, in at most this many characters: a longer text is asked for in parts.
          */
-        Part: {
+        "Part-Input": {
             /** Text */
             text: string;
         };
+        /** @enum {string} */
+        "Part-Output": "title" | "description" | "input" | "acts" | "deletes";
         /** PartChat */
         PartChat: {
             /**
@@ -9645,11 +10780,23 @@ export interface components {
          * @description One thing a part shows, whole without any model.
          */
         PartRow: {
+            /** Asks */
+            asks?: "took" | null;
             /** At */
             at?: string | null;
+            /** Due */
+            due?: string | null;
+            /** Ends At */
+            ends_at?: string | null;
             link?: components["schemas"]["RowLink"] | null;
+            /** Note */
+            note?: string | null;
+            /** On */
+            on?: string | null;
             /** Text */
             text: string;
+            /** Undo */
+            undo?: string | null;
             /** Untrusted */
             untrusted: boolean;
         };
@@ -9855,6 +11002,8 @@ export interface components {
             claimed_hours: components["schemas"]["ClaimedHours"] | null;
             company: components["schemas"]["NamedCompany"] | null;
             hours: components["schemas"]["PersonHours"] | null;
+            /** Hours Said On */
+            hours_said_on: string | null;
             /**
              * Id
              * Format: uuid
@@ -9900,6 +11049,47 @@ export interface components {
             differs: boolean;
             /** Text */
             text: string;
+        };
+        /**
+         * PieceContent
+         * @description Without its secrets: all that a model may ever be given of a dump.
+         */
+        PieceContent: {
+            /** Media Type */
+            media_type: string;
+            /** Path */
+            path: string;
+            /** Text */
+            text: string | null;
+        };
+        /** PieceView */
+        PieceView: {
+            became: components["schemas"]["Became"] | null;
+            compared: components["schemas"]["Comparison"] | null;
+            decision: components["schemas"]["Decision"] | null;
+            /** External Id */
+            external_id: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Left Out */
+            left_out: boolean;
+            /** Media Type */
+            media_type: string;
+            /** Moved From */
+            moved_from: string | null;
+            /** Part */
+            part: string | null;
+            /** Path */
+            path: string;
+            /** Readable */
+            readable: boolean;
+            /** Row */
+            row: number | null;
+            /** Table */
+            table: string | null;
         };
         /**
          * PingProblem
@@ -10068,6 +11258,8 @@ export interface components {
             status: components["schemas"]["PlanRunStatus"];
             /** Undone */
             undone: boolean;
+            /** Week */
+            week: string | null;
         };
         /** PlanView */
         PlanView: {
@@ -10253,6 +11445,22 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** QuestionView */
+        QuestionView: {
+            about: components["schemas"]["About"];
+            answer: components["schemas"]["LooseEndSaid"] | null;
+            /** Answers */
+            answers: components["schemas"]["LooseEndSaid"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            item: components["schemas"]["ItemRef"];
+            never: components["schemas"]["NeverGotTo"] | null;
+            parent: components["schemas"]["ItemRef"] | null;
+            step: components["schemas"]["ItemRef"] | null;
+        };
         /** QuietTime */
         QuietTime: {
             /**
@@ -10401,6 +11609,15 @@ export interface components {
          * @enum {string}
          */
         Reason: "changed" | "refused" | "not_as_written" | "account" | "not_recorded";
+        /**
+         * Received
+         * @description How much of the file is there now, and whether that was the last of the dump.
+         */
+        Received: {
+            /** Received */
+            received: number;
+            state: components["schemas"]["ImportState"];
+        };
         /**
          * RecipientBeside
          * @description What was checked of the address an approval is about. None: not known, or it couldn't be checked.
@@ -10675,11 +11892,27 @@ export interface components {
              */
             outcome: "passed" | "failed";
         };
+        /** ReviewPlan */
+        ReviewPlan: {
+            /** Did Not Fit */
+            did_not_fit: components["schemas"]["DidNotFit"][];
+            run: components["schemas"]["PlanRunView"] | null;
+            /** Titles */
+            titles: {
+                [key: string]: string;
+            };
+        };
         /**
          * ReviewRhythm
          * @enum {string}
          */
         ReviewRhythm: "weekly" | "monthly" | "quarterly" | "yearly";
+        /**
+         * ReviewState
+         * @description Stored: never rename one.
+         * @enum {string}
+         */
+        ReviewState: "open" | "done" | "skipped" | "replaced";
         /** ReviewView */
         ReviewView: {
             capture: components["schemas"]["CaptureView"];
@@ -10701,6 +11934,28 @@ export interface components {
             path: string;
             /** Text */
             text: string;
+        };
+        /** RitualListed */
+        RitualListed: {
+            /** Answered */
+            answered: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is On */
+            is_on: boolean;
+            /** Name */
+            name: string;
+            /** Parts */
+            parts: components["schemas"]["RitualPartView"][];
+            /** Routine */
+            routine: string;
+            schedule: components["schemas"]["Schedule"];
+            shipped: components["schemas"]["Shipped"] | null;
+            /** Usual At */
+            usual_at: string | null;
         };
         /** RitualPartSpec */
         RitualPartSpec: {
@@ -10789,6 +12044,7 @@ export interface components {
             /** Routine */
             routine: string;
             schedule: components["schemas"]["Schedule"];
+            shipped: components["schemas"]["Shipped"] | null;
         };
         /**
          * Role
@@ -10822,7 +12078,7 @@ export interface components {
              * To
              * @enum {string}
              */
-            to: "item" | "event" | "decision" | "chat" | "page";
+            to: "item" | "event" | "decision" | "email" | "chat" | "page";
         };
         /**
          * RuleBeside
@@ -11043,6 +12299,22 @@ export interface components {
             /** Standalone */
             standalone: boolean;
         };
+        /**
+         * SecretPlace
+         * @description Where a secret was taken out, to enter it through a secure field instead. Never the secret.
+         */
+        SecretPlace: {
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
+            /** Place */
+            place: string;
+            /** Row */
+            row: number | null;
+            /** Table */
+            table: string | null;
+        };
         /** SecretView */
         SecretView: {
             /** Allowed Hosts */
@@ -11096,6 +12368,16 @@ export interface components {
             /** Seconds */
             seconds: number;
         };
+        /** SendList */
+        SendList: {
+            /** Messages */
+            messages: components["schemas"]["PartRow"][];
+            ritual: components["schemas"]["RitualView"] | null;
+        };
+        /** SendListTime */
+        SendListTime: {
+            at: components["schemas"]["AtTime"] | null;
+        };
         /** Sent */
         Sent: {
             /**
@@ -11147,6 +12429,83 @@ export interface components {
             times: string[];
             unit: components["schemas"]["Unit"] | null;
             zone_mode: components["schemas"]["ZoneMode"];
+        };
+        /**
+         * ServerBeside
+         * @description The service a card is about: one that can't be used any more, or whose tools changed.
+         */
+        ServerBeside: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "server";
+            /** Name */
+            name: string;
+            problem: components["schemas"]["ServerProblem"] | null;
+            /**
+             * Server Id
+             * Format: uuid
+             */
+            server_id: string;
+            /** Since */
+            since: string | null;
+            /** Waiting */
+            waiting: string[];
+        };
+        /**
+         * ServerChange
+         * @description What to change. None: as it is.
+         */
+        ServerChange: {
+            /** Name */
+            name?: string | null;
+            /** Only You Write */
+            only_you_write?: boolean | null;
+            /** Space Id */
+            space_id?: string | null;
+        };
+        /**
+         * ServerProblem
+         * @description Why a server can't be used. Stored: never rename one.
+         * @enum {string}
+         */
+        ServerProblem: "not_signed_in" | "sign_in_ended" | "client_refused" | "key_refused";
+        /** ServerView */
+        ServerView: {
+            /** Address */
+            address: string;
+            /** Broken Since */
+            broken_since: string | null;
+            /** Ends At */
+            ends_at: string | null;
+            health: components["schemas"]["Health"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Key Header */
+            key_header: string;
+            /** Key Prefix */
+            key_prefix: string;
+            /** Name */
+            name: string;
+            /** Only You Write */
+            only_you_write: boolean;
+            problem: components["schemas"]["ServerProblem"] | null;
+            /** Secrets */
+            secrets: components["schemas"]["SecretView"][];
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
+            /** Tools */
+            tools: components["schemas"]["ToolView"][];
+            /** Transport */
+            transport: ("http" | "sse") | null;
+            way: components["schemas"]["shared__mcp_contract__Way"];
         };
         /**
          * SetLimit
@@ -11256,6 +12615,8 @@ export interface components {
             time_zone?: string | null;
             /** @default auto */
             update_mode: components["schemas"]["UpdateMode"];
+            /** @default jess */
+            web_search: components["schemas"]["WebSearch"];
         };
         /** Settled */
         Settled: {
@@ -11283,15 +12644,33 @@ export interface components {
             /** Fresh */
             fresh: boolean;
         };
+        /**
+         * Shipped
+         * @description Stored: never rename one.
+         * @enum {string}
+         */
+        Shipped: "brief" | "wrap" | "weekly_review" | "send_list";
+        /** ShippedKept */
+        ShippedKept: {
+            /**
+             * Off
+             * @default []
+             */
+            off: string[];
+        };
         /** ShownPart */
         ShownPart: {
             /** Chat Id */
             chat_id: string | null;
+            /** Decision Id */
+            decision_id: string | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
+            /** Kind */
+            kind: string | null;
             /** Name */
             name: string;
             /** Page */
@@ -11633,6 +13012,16 @@ export interface components {
             run_id: string;
         };
         /**
+         * StartedMcpSignIn
+         * @description The service's address to open: good once, within `seconds`.
+         */
+        StartedMcpSignIn: {
+            /** Address */
+            address: string;
+            /** Seconds */
+            seconds: number;
+        };
+        /**
          * Status
          * @enum {string}
          */
@@ -11668,6 +13057,14 @@ export interface components {
             item_id: string;
             /** Who */
             who: string;
+        };
+        /** StoppedAt */
+        StoppedAt: {
+            /**
+             * Part Id
+             * Format: uuid
+             */
+            part_id: string;
         };
         /** StoppedRun */
         StoppedRun: {
@@ -11727,6 +13124,16 @@ export interface components {
             key: string;
             /** P256Dh */
             p256dh: string;
+        };
+        /** Suggested */
+        Suggested: {
+            item: components["schemas"]["ItemSummary"];
+            /** Left Min */
+            left_min: number | null;
+            parent: components["schemas"]["ItemRef"] | null;
+            /** Weeks Chosen */
+            weeks_chosen: number;
+            why: components["schemas"]["WhySuggested"];
         };
         /** SuggestedPlace */
         SuggestedPlace: {
@@ -11919,8 +13326,28 @@ export interface components {
              */
             kind: "time.passed";
         };
+        /**
+         * Took
+         * @description How long a task took beside its estimate.
+         * @enum {string}
+         */
+        Took: "quicker" | "about_right" | "longer";
+        /** ToolChoice */
+        ToolChoice: {
+            /** On */
+            on: boolean;
+        };
+        /**
+         * ToolState
+         * @enum {string}
+         */
+        ToolState: "accepted" | "changed" | "new" | "gone";
         /** ToolUsed */
         ToolUsed: {
+            /** Code */
+            code: string | null;
+            /** Output */
+            output: string | null;
             /** Said */
             said: string | null;
             /**
@@ -11930,6 +13357,31 @@ export interface components {
             status: "running" | "done" | "refused" | "failed";
             /** Tool */
             tool: string;
+        };
+        /** ToolView */
+        ToolView: {
+            /** Acts */
+            acts: boolean;
+            /** Deletes */
+            deletes: boolean;
+            /** Description */
+            description: string;
+            /** Differences */
+            differences: components["schemas"]["Difference"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Offered */
+            offered: string | null;
+            /** On */
+            on: boolean;
+            state: components["schemas"]["ToolState"];
+            /** Title */
+            title: string;
         };
         /**
          * Touch
@@ -11981,6 +13433,19 @@ export interface components {
             mail: components["schemas"]["MailTest"] | null;
             problem: components["schemas"]["ProblemView"] | null;
         };
+        /** TriedPart */
+        TriedPart: {
+            /** Problem */
+            problem: string | null;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            state: components["schemas"]["PartState"];
+            /** Text */
+            text: string | null;
+        };
         /** TripView */
         TripView: {
             asked_mode: components["schemas"]["TravelMode"] | null;
@@ -12015,7 +13480,7 @@ export interface components {
             reason: components["schemas"]["ModeReason"] | null;
             /** Starts At */
             starts_at: string | null;
-            way: components["schemas"]["Way"];
+            way: components["schemas"]["jess__commands__travel__between__Way"];
             why: components["schemas"]["WhyUnknown"] | null;
             /** Yours */
             yours: boolean;
@@ -12292,15 +13757,21 @@ export interface components {
         };
         /**
          * Way
-         * @description Stored with each trip: never rename one.
+         * @description How Jess signs in to a server, in the order they are offered. Stored: never rename one.
          * @enum {string}
          */
-        Way: "there" | "back";
+        "Way-Input": "open" | "registration" | "key" | "app";
         /**
          * WayOutKind
          * @enum {string}
          */
         WayOutKind: "next_week" | "drop" | "allow_exception" | "give_length";
+        /**
+         * WebSearch
+         * @description What searches the web (tech §5.4): Jess itself, for free, or the model provider, paid with your key there.
+         * @enum {string}
+         */
+        WebSearch: "jess" | "provider";
         /** WeekView */
         WeekView: {
             /** Objectives */
@@ -12327,6 +13798,47 @@ export interface components {
              * Format: time
              */
             starts: string;
+        };
+        /** WeeklyReviewView */
+        WeeklyReviewView: {
+            /** At Part Id */
+            at_part_id: string | null;
+            /** Ended At */
+            ended_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Last Week
+             * Format: date
+             */
+            last_week: string;
+            /** Loose Ends */
+            loose_ends: components["schemas"]["QuestionView"][];
+            next_week: components["schemas"]["NextWeek"];
+            /** Objectives */
+            objectives: components["schemas"]["LastWeekObjective"][];
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /** Parts */
+            parts: components["schemas"]["ShownPart"][];
+            plan: components["schemas"]["ReviewPlan"];
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            state: components["schemas"]["ReviewState"];
+            /**
+             * Week
+             * Format: date
+             */
+            week: string;
         };
         /**
          * What
@@ -12389,6 +13901,11 @@ export interface components {
          * @enum {string}
          */
         WhyRefused: "calendar_unread" | "no_time_zone" | "no_jess_calendar" | "write_failed" | "kept_changing" | "no_longer_free" | "failed";
+        /**
+         * WhySuggested
+         * @enum {string}
+         */
+        WhySuggested: "not_done" | "you_said" | "due" | "goal" | "project";
         /**
          * WhyUnknown
          * @description Why a trip has no time. Stored with it (`travel_blocks`): never rename one.
@@ -12582,6 +14099,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["EventView"];
         };
+        /** Written[ImportView] */
+        Written_ImportView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["ImportView"];
+        };
         /** Written[ItemPeople] */
         Written_ItemPeople_: {
             /** Change Set Id */
@@ -12679,6 +14204,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["Question"];
         };
+        /** Written[Received] */
+        Written_Received_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["Received"];
+        };
         /** Written[RecoveryKit] */
         Written_RecoveryKit_: {
             /** Change Set Id */
@@ -12742,6 +14275,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["SecretView"];
+        };
+        /** Written[ServerView] */
+        Written_ServerView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["ServerView"];
         };
         /** Written[SettingsView] */
         Written_SettingsView_: {
@@ -12852,6 +14393,22 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["DecisionView"] | null;
         };
+        /** Written[Union[RitualView, NoneType]] */
+        Written_Union_RitualView__NoneType__: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["RitualView"] | null;
+        };
+        /** Written[WeeklyReviewView] */
+        Written_WeeklyReviewView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["WeeklyReviewView"];
+        };
         /** Written[WindowView] */
         Written_WindowView_: {
             /** Change Set Id */
@@ -12910,6 +14467,15 @@ export interface components {
             summary?: string | null;
             /** Value */
             value: components["schemas"]["RuleView"][];
+        };
+        /** Written[list[str]] */
+        Written_list_str__: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Value */
+            value: string[];
         };
         /** Written[str] */
         Written_str_: {
@@ -12986,6 +14552,12 @@ export interface components {
          * @enum {string}
          */
         jess__commands__series__engine__Kind: "schedule" | "after_done";
+        /**
+         * Way
+         * @description Stored with each trip: never rename one.
+         * @enum {string}
+         */
+        jess__commands__travel__between__Way: "there" | "back";
         /** @enum {string} */
         jess__commands__updates__results__Outcome: "updated" | "rolled_back" | "rollback_failed" | "stopped" | "failed";
         /**
@@ -13000,6 +14572,12 @@ export interface components {
          * @enum {string}
          */
         shared__effect_contract__Level: "ask" | "tell" | "silent";
+        /**
+         * Way
+         * @description How Jess signs in to a server, in the order they are offered. Stored: never rename one.
+         * @enum {string}
+         */
+        shared__mcp_contract__Way: "open" | "registration" | "key" | "app";
         /**
          * Kind
          * @description What a secret is (tech §6.1). Part of its associated data: never rename one.
@@ -14147,7 +15725,7 @@ export interface operations {
                     "application/json": components["schemas"]["PageView"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14185,7 +15763,7 @@ export interface operations {
                     "application/json": components["schemas"]["Written_PageView_"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14229,7 +15807,7 @@ export interface operations {
                     "application/json": components["schemas"]["Written_NoneType_"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14267,7 +15845,45 @@ export interface operations {
                     "application/json": components["schemas"]["Written_PageView_"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `page_path`: not a page's path; `too_long`: over the core facts' cap, with `length` and `cap` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    choose_fact_api_brain_page_facts_choose_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChooseFact"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_PageView_"];
+                };
+            };
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14305,7 +15921,7 @@ export interface operations {
                     "application/json": components["schemas"]["Written_PageView_"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14343,7 +15959,7 @@ export interface operations {
                     "application/json": components["schemas"]["Written_PageView_"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14381,7 +15997,7 @@ export interface operations {
                     "application/json": components["schemas"]["Written_PageView_"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14418,7 +16034,7 @@ export interface operations {
                     "application/json": components["schemas"]["PageCommit"][];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14456,7 +16072,7 @@ export interface operations {
                     "application/json": components["schemas"]["Written_PageView_"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -14494,7 +16110,7 @@ export interface operations {
                     "application/json": components["schemas"]["Written_PageView_"];
                 };
             };
-            /** @description `page_not_found` or `fact_not_found` */
+            /** @description `page_not_found`, `fact_not_found` or `conflict_not_found` */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -16817,6 +18433,455 @@ export interface operations {
             };
         };
     };
+    get_imports_api_imports_get: {
+        parameters: {
+            query?: {
+                chat_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_api_imports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewImport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ImportView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_one_api_imports__import_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportView"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_dump_api_imports__import_id__dump_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ImportView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_files_api_imports__import_id__files_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileView"][];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_piece_api_imports__import_id__files__number__put: {
+        parameters: {
+            query: {
+                offset: number;
+            };
+            header?: never;
+            path: {
+                import_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_Received_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_pieces_api_imports__import_id__pieces_get: {
+        parameters: {
+            query?: {
+                after?: string | null;
+            };
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceView"][];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_piece_api_imports__import_id__pieces__piece_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+                piece_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PieceContent"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_api_imports__import_id__pieces__piece_id__file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+                piece_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_secrets_api_imports__import_id__secrets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretPlace"][];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_items_api_items_get: {
         parameters: {
             query?: {
@@ -18186,6 +20251,55 @@ export interface operations {
             };
         };
     };
+    say_how_long_api_items__item_id__took_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HowLong"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ItemView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     wait_api_items__item_id__wait_post: {
         parameters: {
             query?: never;
@@ -18428,6 +20542,161 @@ export interface operations {
                 content?: never;
             };
             /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_drafts_api_library_drafts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftView"][];
+                };
+            };
+        };
+    };
+    drop_api_library_drafts__draft_id__drop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such change waits */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_api_library_drafts__draft_id__use_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such change waits */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description What it changes was changed since, in the same place: it goes on waiting */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Its checks failed, with the `problems`: it goes on waiting */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No program can be run now */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    take_back_api_library_services_take_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostTaken"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_list_str__"];
+                };
+            };
+            /** @description Scripts aren't allowed to reach it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A saved key is for it, which allows it: delete the key */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -18820,6 +21089,709 @@ export interface operations {
             };
         };
     };
+    look_at_api_mcp_look_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookedAt"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpLook"];
+                };
+            };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such server, tool or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mcp_refused`: `refusal` says why, and `ways` which ways to sign in are left */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description It doesn't answer, or not as such a server does */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_servers_api_mcp_servers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerView"][];
+                };
+            };
+        };
+    };
+    add_server_api_mcp_servers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddServer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ServerView_"];
+                };
+            };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such server, tool or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mcp_refused`: `refusal` says why, and `ways` which ways to sign in are left */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description It doesn't answer, or not as such a server does */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_server_api_mcp_servers__server_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such server, tool or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mcp_refused`: `refusal` says why, and `ways` which ways to sign in are left */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description It doesn't answer, or not as such a server does */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    change_server_api_mcp_servers__server_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServerChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ServerView_"];
+                };
+            };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such server, tool or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mcp_refused`: `refusal` says why, and `ways` which ways to sign in are left */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description It doesn't answer, or not as such a server does */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    open_field_api_mcp_servers__server_id__fields__what__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+                what: "key" | "app";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecureField"];
+                };
+            };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such server, tool or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mcp_refused`: `refusal` says why, and `ways` which ways to sign in are left */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description It doesn't answer, or not as such a server does */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sign_in_api_mcp_servers__server_id__sign_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartedMcpSignIn"];
+                };
+            };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such server, tool or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mcp_refused`: `refusal` says why, and `ways` which ways to sign in are left */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description It doesn't answer, or not as such a server does */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    pick_tool_api_mcp_servers__server_id__tools__tool_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+                tool_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ToolChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ServerView_"];
+                };
+            };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such server, tool or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mcp_refused`: `refusal` says why, and `ways` which ways to sign in are left */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description It doesn't answer, or not as such a server does */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    accept_tool_api_mcp_servers__server_id__tools__tool_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+                tool_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptedTool"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ServerView_"];
+                };
+            };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such server, tool or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mcp_refused`: `refusal` says why, and `ways` which ways to sign in are left */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description It doesn't answer, or not as such a server does */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    try_one_api_mcp_servers__server_id__try_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ServerView_"];
+                };
+            };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such server, tool or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mcp_refused`: `refusal` says why, and `ways` which ways to sign in are left */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description It doesn't answer, or not as such a server does */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    use_way_api_mcp_servers__server_id__way_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChosenWay"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ServerView_"];
+                };
+            };
+            /** @description `address_not_allowed`: not an HTTPS address on the web */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such server, tool or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mcp_refused`: `refusal` says why, and `ways` which ways to sign in are left */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description It doesn't answer, or not as such a server does */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_models_api_models_get: {
         parameters: {
             query?: never;
@@ -18984,7 +21956,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `role_not_offered`: nothing uses this role yet; `no_voice`: only reading aloud has one */
+            /** @description `no_voice`: only reading aloud has one */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -19024,7 +21996,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `role_not_offered`: nothing uses this role yet; `no_voice`: only reading aloud has one */
+            /** @description `no_voice`: only reading aloud has one */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -21347,7 +24319,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Part"];
+                "application/json": components["schemas"]["Part-Input"];
             };
         };
         responses: {
@@ -21544,6 +24516,402 @@ export interface operations {
             };
         };
     };
+    get_latest_review_api_reviews_latest_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyReviewView"] | null;
+                };
+            };
+        };
+    };
+    get_review_api_reviews__review_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyReviewView"];
+                };
+            };
+            /** @description No such review, or nothing such in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `review_over`, `answered_already`, `closed`, `open_items` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_where_you_are_api_reviews__review_id__at_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoppedAt"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such review, or nothing such in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `review_over`, `answered_already`, `closed`, `open_items` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finish_review_api_reviews__review_id__done_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_WeeklyReviewView_"];
+                };
+            };
+            /** @description No such review, or nothing such in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `review_over`, `answered_already`, `closed`, `open_items` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_last_week_api_reviews__review_id__last_week__item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ObjectiveCorrected"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_WeeklyReviewView_"];
+                };
+            };
+            /** @description No such review, or nothing such in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `review_over`, `answered_already`, `closed`, `open_items` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_objectives_api_reviews__review_id__objectives_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Kept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_WeeklyReviewView_"];
+                };
+            };
+            /** @description No such review, or nothing such in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `review_over`, `answered_already`, `closed`, `open_items` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plan_my_week_api_reviews__review_id__plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanRunView"];
+                };
+            };
+            /** @description No such review, or nothing such in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `review_over`, `answered_already`, `closed`, `open_items` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_question_api_reviews__review_id__questions__question_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LooseEndAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_WeeklyReviewView_"];
+                };
+            };
+            /** @description No such review, or nothing such in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `review_over`, `answered_already`, `closed`, `open_items` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skip_review_api_reviews__review_id__skip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_WeeklyReviewView_"];
+                };
+            };
+            /** @description No such review, or nothing such in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `review_over`, `answered_already`, `closed`, `open_items` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_rituals_api_rituals_get: {
         parameters: {
             query?: never;
@@ -21559,7 +24927,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RitualView"][];
+                    "application/json": components["schemas"]["RitualListed"][];
                 };
             };
         };
@@ -21602,6 +24970,46 @@ export interface operations {
             };
         };
     };
+    keep_shipped_api_rituals_keep_shipped_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShippedKept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_OnboardingView_"];
+                };
+            };
+            /** @description `not_shipped`: not one Jess came with */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_built_in_parts_api_rituals_parts_get: {
         parameters: {
             query?: never;
@@ -21619,6 +25027,82 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BuiltInPartView"][];
                 };
+            };
+        };
+    };
+    get_tried_part_api_rituals_parts_tries__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TriedPart"];
+                };
+            };
+            /** @description No such ritual, part, run or page */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    try_own_part_api_rituals_parts_try_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnPart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TriedPart"];
+                };
+            };
+            /** @description No such ritual, part, run or page */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `unknown_part`, `part_settings`, or `no_place_marked`: the template has no part marked for Jess */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -22365,6 +25849,108 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_send_list_api_send_list_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SendList"];
+                };
+            };
+        };
+    };
+    set_send_list_time_api_send_list_time_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendListTime"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_Union_RitualView__NoneType__"];
+                };
+            };
+            /** @description `no_wrap`: you removed the wrap */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leave_send_list_api_send_list__decision_id__leave_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HowItLeaves"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description Not on the list, or no longer */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

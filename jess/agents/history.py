@@ -16,7 +16,7 @@ from pydantic_ai.messages import (
     repair_messages,
 )
 
-from jess.tools.executor import plain
+from jess.db.plain import plain
 
 _MARK = re.compile(r"\[picture ([0-9a-f-]{36})\]")
 

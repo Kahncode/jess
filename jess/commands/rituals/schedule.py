@@ -72,6 +72,8 @@ class YourHours:
 
     zone: ZoneInfo
     windows: tuple[NamedHours, ...]
+    # The day your weeks start on, 0 for Monday
+    first_weekday: int = 0
 
     def on(self, day: date) -> list[tuple[Span, bool]]:
         """The windows that start on this day where you are, in order, and whether each is for work."""
@@ -95,8 +97,12 @@ class YourHours:
         """The end of the day, or of the week, that a run stands for: moved hours never bring a second one in it."""
         day = ran_at.astimezone(self.zone).date()
         weekly = isinstance(schedule, FollowsHours) and schedule.follows is Follows.WORK_WEEK_END
-        last = _monday(day) + 6 * _DAY if weekly else day
+        last = self._first_day(day) + 6 * _DAY if weekly else day
         return comes_at(last + _DAY, None, self.zone) - timedelta(microseconds=1)
+
+    def _first_day(self, day: date) -> date:
+        """The first day of its week."""
+        return day - (day.weekday() - self.first_weekday) % 7 * _DAY
 
     def _days(self, after: datetime) -> Iterator[date]:
         # From the day before: work that ends past midnight belongs to the day it started
@@ -110,9 +116,9 @@ class YourHours:
 
     def _followed(self, schedule: FollowsHours, after: datetime) -> Iterator[datetime]:
         if schedule.follows is Follows.WORK_WEEK_END:
-            monday = _monday(after.astimezone(self.zone).date()) - 7 * _DAY
+            first = self._first_day(after.astimezone(self.zone).date()) - 7 * _DAY
             for week in range(_LOOKS_AHEAD // 7):
-                days = [self.on(monday + (7 * week + day) * _DAY) for day in range(7)]
+                days = [self.on(first + (7 * week + day) * _DAY) for day in range(7)]
                 if (ends_at := _work_ends([each for day in days for each in day])) is not None:
                     yield ends_at - BEFORE_THE_WEEK_ENDS
             return
@@ -128,10 +134,6 @@ def _work_ends(windows: Sequence[tuple[Span, bool]]) -> datetime | None:
     """When the last work window ends, or the last of any when none is for work."""
     work = [span.ends_at for span, is_work in windows if is_work]
     return max(work or [span.ends_at for span, _ in windows], default=None)
-
-
-def _monday(day: date) -> date:
-    return day - day.weekday() * _DAY
 
 
 def _earlier_in_month(day: date, days: Days) -> bool:

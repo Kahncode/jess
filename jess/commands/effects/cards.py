@@ -28,11 +28,12 @@ from jess.commands.effects.recipients.saying import (
     noted,
     yes_label,
 )
-from jess.commands.keys import KeyInAnswerError, find_keys
+from jess.commands.keys import KeyInAnswerError
 from jess.commands.layer import Command, Done, Executed
 from jess.commands.secrets.client import SecretsClient
 from jess.db.mail_models import MailDraftRow
 from jess.db.models import Decision, Space
+from jess.parsing.keys import find_keys
 
 # An approval nobody answers is a no after a week
 _OPEN_FOR = timedelta(days=7)
@@ -50,9 +51,8 @@ class EffectKind(ApprovalKind):
             msg = f"{self.name} approves an effect"
             raise TypeError(msg)
         effect = action.effect.build()
-        told = effect.told(action.target)
         return ApprovePayload(
-            quoted=told.text if told else None,
+            quoted=effect.quoted(action.target),
             title=effect.title(),
             facts=[
                 *action.changed[:_MOST_CHANGES],

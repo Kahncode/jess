@@ -1,24 +1,19 @@
-// What Settings, Backups reads, its words, and its two setups, the bucket's and the heartbeat's: a test, which saves what
-// was typed once it passed.
+// What Settings, Backups reads, its words, and the heartbeat's setup: a test, which saves what was typed once it passed.
+// The bucket's is in bucket-setup-data.ts.
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, ApiError, dataOf, send, type Schemas } from "@/api/client";
-import type { BucketField } from "@/guides/bucket";
 import type { Results } from "@/guides/guide";
 import { type HeartbeatField, type HeartbeatProblem, signTimes } from "@/guides/heartbeat";
 import type { Formatter } from "@/lib/format";
-import { saveValue } from "@/lib/secure-field";
-import { refusalText, useChangeSettings } from "@/routes/settings/data";
+import { refusalText } from "@/routes/settings/data";
 import { inSentence } from "@/routes/settings/device-names";
-import { kitQuery } from "@/routes/settings/recovery-kit";
 import { liveQuery } from "@/shell/live";
-import { settingsQuery } from "@/shell/queries";
 
 export type Backups = Schemas["BackupsView"];
 export type Bucket = Schemas["BucketView"];
-export type BucketTest = Schemas["BucketTest"];
 export type Heartbeat = Schemas["HeartbeatView"];
 export type HeartbeatResults = Results<HeartbeatField, HeartbeatProblem>;
 
@@ -90,70 +85,11 @@ export function signSeen(
   return { text: `${late ? "No sign since" : "Last sign"} ${inSentence(when)}`, late };
 }
 
-const REFUSED = {
-  invalid_value:
-    "I can't read that. The address is a name such as storage.example.com, with no path.",
+const HEARTBEAT_REFUSED = {
+  invalid_value: "I can't read that. Each address starts with https://, copied whole.",
   secrets_unavailable: "My vault doesn't answer, so nothing was saved. Try again.",
   vault_cannot_open: "I can't open my vault, so nothing was saved.",
   updating: "I'm updating, back shortly. Nothing was saved.",
-};
-
-function failedTest(error: unknown): BucketTest | null {
-  if (!(error instanceof ApiError) || error.code !== "bucket_refused") return null;
-  return (error.body as { test: BucketTest }).test;
-}
-
-/** The address as it is pasted, down to its host. */
-const hostOf = (address: string) => address.replace(/^https:\/\//i, "").replace(/\/+$/, "");
-
-/**
- * Test what was typed, and save it once it passed. The four values of the bucket go through one secure field, as one
- * value (shared/secrets_contract.py, Bucket).
- */
-export function useBucketSetup() {
-  const queryClient = useQueryClient();
-  const change = useChangeSettings();
-  const [test, setTest] = useState<BucketTest | null>(null);
-  const [refused, setRefused] = useState("");
-  const [busy, setBusy] = useState(false);
-  const setLimit = async (gb: number) => {
-    const held = await queryClient.query({ ...settingsQuery, staleTime: "static" });
-    if (gb !== held.backup_limit_gb) await change({ backup_limit_gb: gb });
-  };
-  const run = async (typed: Record<BucketField, string>, clear: () => void) => {
-    setBusy(true);
-    setRefused("");
-    setTest(null);
-    try {
-      await saveValue(
-        (init) => api.POST("/api/backups/bucket/fields", init),
-        JSON.stringify({
-          address: hostOf(typed.address),
-          name: typed.name,
-          key_id: typed.keyId,
-          key: typed.key,
-        }),
-      );
-      clear();
-      setTest({ write_read: null });
-      await setLimit(parseInt(typed.limit, 10));
-    } catch (error) {
-      const failed = failedTest(error);
-      if (failed) setTest(failed);
-      else setRefused(refusalText(error, REFUSED));
-    } finally {
-      // Saved or not: the vault may have it though its answer was lost
-      for (const { queryKey } of [backupsQuery, kitQuery])
-        await queryClient.invalidateQueries({ queryKey });
-      setBusy(false);
-    }
-  };
-  return { test, refused, busy, run };
-}
-
-const HEARTBEAT_REFUSED = {
-  ...REFUSED,
-  invalid_value: "I can't read that. Each address starts with https://, copied whole.",
 };
 
 function heartbeatResults(error: unknown): HeartbeatResults | null {

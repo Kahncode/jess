@@ -16,7 +16,17 @@ import { Outside } from "@/components/surfaces";
 import { UndoLine } from "@/components/undo-line";
 import { BUCKET_GUIDES } from "@/guides/bucket";
 import { Answerable, Part } from "@/gallery/frame";
-import { DENTIST, EMAIL, FAILED, GIFT, INJECTION, LISBON, MOVE, WEEKLY } from "@/gallery/data";
+import {
+  DENTIST,
+  EMAIL,
+  FAILED,
+  GIFT,
+  INJECTION,
+  LISBON,
+  MOVE,
+  WEEKLY,
+  WHICH,
+} from "@/gallery/data";
 import { FIRST, IMITATED, UNKNOWN } from "@/gallery/data-warnings";
 
 const ignore = () => undefined;
@@ -140,6 +150,11 @@ export function Questions() {
       <Part name="Choose, across: answered in a list of cards, it is ticked and folds">
         <Answerable
           render={(onDone) => <DecisionCard {...LISBON} fold onAnswer={ignore} onDone={onDone} />}
+        />
+      </Part>
+      <Part name="Choose, with a quiet answer that changes nothing">
+        <Answerable
+          render={(onDone) => <DecisionCard {...WHICH} onAnswer={ignore} onDone={onDone} />}
         />
       </Part>
       <Part name="Confirm: buttons, marked by their fill">

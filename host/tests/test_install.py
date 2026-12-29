@@ -12,7 +12,15 @@ from jess_host.install.run import Options, Session, install
 
 ROOT = Path("/srv/jess é")
 VERSION = "0.2.0"
-SECRETS = ("db_owner_password", "db_app_password", "updater_token", "secrets_token", "brain_token", "egress_token")
+SECRETS = (
+    "db_owner_password",
+    "db_app_password",
+    "updater_token",
+    "secrets_token",
+    "brain_token",
+    "sandbox_token",
+    "egress_token",
+)
 
 
 @dataclass
@@ -92,6 +100,7 @@ def test_installs_jess_with_the_owners_and_modes_of_the_spec() -> None:
             "backups/sources",
             "captures",
             "sources",
+            "imports",
             "workspaces",
             "index",
             "vault",
@@ -111,6 +120,7 @@ def test_installs_jess_with_the_owners_and_modes_of_the_spec() -> None:
         "backups/sources": (jess, jess, 0o2770),
         "captures": (jess, jess, 0o2770),
         "sources": (jess, jess, 0o2770),
+        "imports": (jess, jess, 0o2770),
         "workspaces": (jess, jess, 0o2770),
         "index": (jess, jess, 0o700),
         "vault": (jess, jess, 0o700),
@@ -127,6 +137,7 @@ def test_installs_jess_with_the_owners_and_modes_of_the_spec() -> None:
         "updater_token": (jess, 0o400),
         "secrets_token": (jess, 0o400),
         "brain_token": (jess, 0o400),
+        "sandbox_token": (0, 0o444),
         "egress_token": (jess, 0o400),
     }
     assert all(len(file.content) >= 16 for file in secrets.values())

@@ -1,0 +1,88 @@
+"""
+Using a change that waited (tech §4.6): put on the version in use now, checked again, then written, on your word.
+
+A change made on an older version is made again on the new one by code: what the draft changed is added to what changed
+since. Where both changed the same lines, it is said and the draft goes on waiting. No transaction is open meanwhile.
+"""
+
+import asyncio
+from collections.abc import Mapping, Sequence
+from uuid import UUID
+
+from jess.commands.layer import Actor, CommandError, Executed, execute
+from jess.commands.library import changing
+from jess.commands.library.drafts import DraftKind, SkillDraftError, UseDraft, read_draft
+from jess.commands.library.recorded import NotCheckedError
+from jess.data_repo import DataRepo, blob_id
+from jess.db.database import data_root
+from jess.db.library_models import LibraryDraftFile
+from jess.library.bench import Bench
+from jess.library.merging import merged
+from jess.library.tree import Tree
+
+
+class DraftOutdatedError(CommandError):
+    """What it changes was changed since, in the same place: the draft stays, and nothing changed."""
+
+    code = "draft_outdated"
+
+    def __init__(self, path: str) -> None:
+        super().__init__(f"{path} changed since, where this change does: it has to be written again")
+        self.path = path
+
+    def details(self) -> dict[str, str]:
+        return {"path": self.path}
+
+
+async def use_draft(bench: Bench, draft_id: UUID) -> Executed[None]:
+    """
+    Raises `ChecksFailedError` when it doesn't pass on what is in use now, and `DraftOutdatedError` when it can't be put there.
+
+    The draft then waits as before, and what is in use stays.
+    """
+    for left in reversed(range(changing.TRIES)):
+        command = await _checked(bench, draft_id)
+        try:
+            async with bench.record.transaction() as session:
+                used = await execute(session, command, actor=Actor.YOU)
+                await changing.ask_for_changed(session, command.files)
+                return used
+        except NotCheckedError:
+            if not left:
+                raise
+    raise AssertionError  # the last try returns, or raises
+
+
+async def _checked(bench: Bench, draft_id: UUID) -> UseDraft:
+    async with bench.record.transaction() as session:
+        view, files = await read_draft(session, draft_id)
+        root = data_root(session)
+    if view.kind is DraftKind.SKILL:
+        raise SkillDraftError
+    library = await changing.look_over(bench)
+    assert root is not None  # noqa: S101 - `look_over` read the library there
+    wanted = await asyncio.to_thread(_on_what_is_in_use, DataRepo(root), files, library.in_use)
+    passed = await changing.checked(bench, library, wanted, tidy=True)
+    if not passed.passed:
+        raise changing.ChecksFailedError(passed.problems)
+    # The packages it needs change files of the project too
+    differ = changing.differences(library, passed.tree)
+    texts = {path: None if content is None else content.decode() for path, content in differ.items()}
+    return UseDraft(draft_id=draft_id, files=texts, scripts=passed.scripts)
+
+
+def _on_what_is_in_use(repo: DataRepo, files: Sequence[LibraryDraftFile], in_use: Tree) -> Mapping[str, bytes | None]:
+    made_on = repo.contents([each.made_on for each in files if each.made_on is not None])
+    return {each.path: _put(each, in_use.get(each.path), made_on) for each in files}
+
+
+def _put(file: LibraryDraftFile, now: bytes | None, made_on: Mapping[str, bytes]) -> bytes | None:
+    wanted = None if file.content is None else file.content.encode()
+    if wanted == now or file.made_on == (None if now is None else blob_id(now)):
+        return wanted
+    # Without all three, there is nothing to put together: one side made it, or took it away
+    base = None if file.made_on is None else made_on.get(file.made_on)
+    both = None if base is None or now is None or wanted is None else merged(base, now, wanted)
+    if both is None:
+        raise DraftOutdatedError(file.path)
+    return both

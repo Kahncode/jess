@@ -26,6 +26,11 @@ export class Models {
   next = (...replies: Reply[]) => this.tell("replies", replies);
   /** What is said in the next recordings, in order. One with nothing left to hear fails. */
   hears = (...said: string[]) => this.tell("said", said);
+  /** Whether a model was given these words to read, by any call so far. */
+  wasTold = async (words: string): Promise<boolean> => {
+    const answer = await this.request.get(`${MODELS}/control/asked`);
+    return ((await answer.json()) as string[]).some((call) => call.includes(words));
+  };
   /** The replies held end. */
   release = () => this.tell("release");
   /** The key saved and tested, then the main and the cheap model picked. */

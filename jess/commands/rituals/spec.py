@@ -1,5 +1,6 @@
 """What a ritual is, as you give it and as it is read: its name, when it runs, and its parts in their order."""
 
+from enum import StrEnum
 from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
@@ -18,6 +19,16 @@ PartWords = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=WORDS_LENGTH, pattern=_NO_NUL)
 ]
 _MOST_PARTS = 20
+
+
+class Shipped(StrEnum):
+    """Stored: never rename one."""
+
+    BRIEF = "brief"
+    WRAP = "wrap"
+    WEEKLY_REVIEW = "weekly_review"
+    # The send list, once you gave it a time of its own
+    SEND_LIST = "send_list"
 
 
 class _Spec(BaseModel):
@@ -95,9 +106,16 @@ class RitualView(_Spec):
     # False: it runs by itself only once it was tried, and worked
     is_on: bool
     name: str
+    # Which of those Jess ships; None: your own
+    shipped: Shipped | None
     schedule: Schedule
     answered: bool
     parts: tuple[RitualPartView, ...]
+
+    @property
+    def empty(self) -> bool:
+        """Every part is off, or there is none: it doesn't run."""
+        return not any(each.is_on for each in self.parts)
 
     @property
     def spec(self) -> RitualSpec:

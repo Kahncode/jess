@@ -56,6 +56,8 @@ BOOKKEEPING_TABLES = frozenset(
         "tool_calls",
         "run_sources",
         "run_reached",
+        # Its files are no part of any undo
+        "workspaces",
         "chats",
         "messages",
         "message_pictures",
@@ -74,11 +76,22 @@ BOOKKEEPING_TABLES = frozenset(
         "speech_models",
         "embedding_models",
         "voice_models",
+        "tidied_pages",
         "captures",
-        # A file you deleted can't come back, and its text comes from the file (`jess.db.source_models`)
+        # A file you deleted can't come back, and its text comes from the file (`jess.db.source_models`). Of a segment, only
+        # that its person became another is recorded (migration 0089)
         "sources",
+        "kept_files",
+        # The checks of the script library, and what runs read of it
+        "library_checks",
+        "library_reads",
         "source_segments",
         "source_reviews",
+        # What was in a dump that is gone since (`jess.db.import_models`). Of a piece, only what was decided and what it
+        # became is recorded (migration 0091)
+        "imports",
+        "import_files",
+        "import_pieces",
         "cost_entries",
         "checked_texts",
         "mailboxes",

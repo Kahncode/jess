@@ -7,8 +7,8 @@ An agent's job outside a chat (tech §1.8): a routine's, or Jess's own work.
         return await in_background(held, task)
 
 When it asks you something it ends, so it holds no worker, and your answer starts a run of the same job, which goes on
-from there, with the same stable part: what the task says, how to work with you, then the core
-facts. Its calls are never typed ones: at a limit, it stops (D99).
+from there, with the same stable part: what the task says, how to work with you, the index of the scripts,
+then the core facts. Its calls are never typed ones: at a limit, it stops (D99).
 """
 
 from collections.abc import Callable
@@ -26,10 +26,12 @@ from jess.commands.agreement.texts import how_to_work
 from jess.commands.brain.core import core_facts
 from jess.commands.costs.ledger import Purpose
 from jess.commands.decisions.views import item_space
+from jess.commands.library.listing import script_index, spaces_of
 from jess.commands.models.roles import Role
 from jess.commands.runs.leases import HeldRun
 from jess.commands.runs.parking import Parked
 from jess.commands.runs.registry import Outcome, RunResult
+from jess.db.plain import plain
 from jess.tools.loaded import CORE_LOADED, Loaded, record_sources
 
 
@@ -63,11 +65,12 @@ async def _run[T: BaseModel](held: HeldRun, task: AgentTask[T], user_id: UUID) -
     if held.state is None:
         ended = await loop.run(task.text)
     else:
-        asked = Waiting(held.state["call_id"], held.id, "", held.state["others"])
-        ended = await loop.run(None, restored(held.state["history"]), asked.results(held.state["answer"]))
+        asked = Waiting(held.state["call_id"], held.id, "", held.state["others"], held.state["script"])
+        ended = await loop.go_on(asked, held.state["answer"], restored(held.state["history"]))
     if not isinstance(ended, Waiting):
         return ended
     state = {"stable": stable, "history": stored(loop.messages), "call_id": ended.call_id, "others": ended.others}
+    state["script"] = plain(ended.script)
     return Parked(ended.title, state)
 
 
@@ -76,4 +79,8 @@ async def _stable(held: HeldRun, told: str) -> str:
         working = await how_to_work(session, await item_space(session, held.item_id))
         if core := await core_facts(session):
             await record_sources(session, held.id, Loaded(pages=CORE_LOADED))
-    return "\n\n".join(each for each in (told, working, core) if each)
+        scripts = None
+        if "scripts_run" in held.grants:
+            spaces = await spaces_of(session, item_id=held.item_id, chat_id=held.chat_id)
+            scripts = await script_index(session, spaces)
+    return "\n\n".join(each for each in (told, working, scripts, core) if each)

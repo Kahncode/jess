@@ -11,6 +11,7 @@ import { firstPlanQuery } from "@/routes/setup/first-plan/data";
 import { HelpStep } from "@/routes/setup/help-step";
 import { KitStep } from "@/routes/setup/kit-step";
 import { ModelsStep } from "@/routes/setup/models-step";
+import { RoutinesStep } from "@/routes/setup/routines-step";
 import { SignInStep } from "@/routes/setup/sign-in-step";
 import { onboardingQuery } from "@/routes/setup/progress";
 import { doneWhen, type Feature, type SetupStep } from "@/routes/setup/step";
@@ -20,6 +21,7 @@ import { connectionsQuery, isConnected } from "@/routes/connect/data";
 import { choicesQuery, isPicked } from "@/routes/models/data";
 import { backupsQuery } from "@/routes/settings/backups-data";
 import { kitQuery } from "@/routes/settings/recovery-kit";
+import { isShipped, ritualsQuery } from "@/routes/rituals/data";
 import { settingsQuery, spacesQuery } from "@/shell/queries";
 
 export const SETUP_STEPS: SetupStep[] = [
@@ -122,6 +124,20 @@ export const SETUP_STEPS: SetupStep[] = [
     news: {
       title: "Shall I plan the rest of your week?",
       line: "You see it before anything goes in your calendar.",
+    },
+  },
+  {
+    id: "routines",
+    order: 90,
+    title: "Routines",
+    // Keeping them turns them on, and only you can say they fit
+    done: doneWhen(onboardingQuery, (progress) => progress.marks.routines === "confirmed"),
+    when: doneWhen(ritualsQuery, (rituals) => rituals.some(isShipped)),
+    skip: {},
+    screen: RoutinesStep,
+    news: {
+      title: "When shall I check in with you?",
+      line: "At times that follow your hours. Between them I stay quiet unless something can't wait.",
     },
   },
   {

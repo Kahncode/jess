@@ -61,8 +61,7 @@ def test_an_api_route_open_without_a_session_fails(route: ApiRoute, answer: int 
 
 def test_a_jess_port_on_all_interfaces_fails() -> None:
     host = safe_host()
-    api = host.running[0]
-    host.running[0] = replace(api, ports=(PublishedPort("0.0.0.0", 8080, "8080/tcp"),))  # noqa: S104
+    host.running[0] = replace(host.running[0], ports=(PublishedPort("0.0.0.0", 8080, "8080/tcp"),))  # noqa: S104
     host.sockets.append(Listener("0.0.0.0", 8080, "docker-proxy"))  # noqa: S104
     code, results = run(host)
     assert code == 1
@@ -267,6 +266,7 @@ def test_what_cant_be_read_fails_and_the_other_checks_still_run() -> None:
         "push-credentials": "failure",
         "push-key": "failure",
         "brain": "failure",
+        "sandbox": "failure",
         "egress": "failure",
         "calendar-writes": "failure",
         "mail-sending": "failure",

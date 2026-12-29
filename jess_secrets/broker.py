@@ -29,6 +29,7 @@ from jess_secrets.google.writes import Ask, WriteRules, write_of
 from jess_secrets.runs import RevokedRuns
 from jess_secrets.streaming import MASK, StreamedAnswer
 from jess_secrets.vault import Vault
+from shared.addresses import https_address
 from shared.calendar_contract import UseCalendar
 from shared.core.logging import get_logger
 from shared.effect_contract import Grant, TrustRules
@@ -38,7 +39,6 @@ from shared.stream_contract import StreamHead
 
 MAX_RESPONSE_BYTES = 10 * 1024 * 1024
 _TIMEOUT_SECONDS = 60
-_HTTPS_PORT = 443
 # No connection was made, so nothing left. After any other error, the service may have got the request
 _NOT_SENT = (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout)
 # Set by the broker or its connection: `Host` could name another site behind the allowed one's address
@@ -93,10 +93,10 @@ class Broker:
         if maps.is_maps(request.connection) or allowlist.is_google(request.connection):
             raise _refused(request, host)
         headers = await self._use(request, host, value)
-        with _no_answer(request):
+        with no_answer(request.connection):
             sent = self._client.build_request(request.method, url, headers=headers, content=request.body)
             answer = await self._client.send(sent, stream=True)
-        head = StreamHead(status=answer.status_code, headers=_masked_headers(answer, value))
+        head = StreamHead(status=answer.status_code, headers=masked_headers(answer, value))
         return StreamedAnswer(answer, head, value, connection=request.connection, limit=MAX_RESPONSE_BYTES)
 
     async def _secret_for(self, request: ForwardRequest) -> tuple[str, httpx2.URL, str]:
@@ -189,28 +189,28 @@ class Broker:
 
     async def _send(self, request: ForwardRequest, url: httpx2.URL, host: str, value: str) -> ForwardResponse:
         headers = await self._use(request, host, value)
-        with _no_answer(request):
+        with no_answer(request.connection):
             async with self._client.stream(request.method, url, headers=headers, content=request.body) as response:
                 body = await _body(response)
         content = body.replace(value.encode(), MASK.encode())
         return ForwardResponse.model_construct(
-            status=response.status_code, headers=_masked_headers(response, value), body=content
+            status=response.status_code, headers=masked_headers(response, value), body=content
         )
 
 
 @contextmanager
-def _no_answer(request: ForwardRequest) -> Iterator[None]:
+def no_answer(connection: str) -> Iterator[None]:
     try:
         yield
     except httpx2.HTTPError as error:
         # The error's name only: its words may quote a header, the secret's included
-        get_logger().warning("No answer to a request", connection=request.connection, error=type(error).__name__)
+        get_logger().warning("No answer to a request", connection=connection, error=type(error).__name__)
         raise (NotSentError if isinstance(error, _NOT_SENT) else NoAnswerError) from None
 
 
-def _masked_headers(response: httpx2.Response, value: str) -> list[tuple[str, str]]:
+def masked_headers(response: httpx2.Response, value: str | None) -> list[tuple[str, str]]:
     return [
-        (name, text.replace(value, MASK))
+        (name, text.replace(value, MASK) if value else text)
         for name, text in response.headers.multi_items()
         if name.lower() not in _STALE_HEADERS
     ]
@@ -234,12 +234,9 @@ def _check_granted(needs: Permission | None, sign_in: str) -> None:
 def address_of(text: str) -> tuple[httpx2.URL, str]:
     """The address as it will be called, and its host as an allowed one is written."""
     try:
-        url = httpx2.URL(text)
-    except httpx2.InvalidURL, ValueError:
+        return https_address(text)
+    except ValueError:
         raise RefusedAddressError from None
-    if url.scheme != "https" or not url.host or url.userinfo:
-        raise RefusedAddressError
-    return url, url.host if url.port in (None, _HTTPS_PORT) else f"{url.host}:{url.port}"
 
 
 def _headers(given: Mapping[str, str], secret_header: str) -> dict[str, bytes]:

@@ -14,12 +14,15 @@ from jess.db.calendar_models import CalendarEventRow
 from jess.db.calendar_write_models import CalendarWrite
 from jess.db.connection_models import CalendarRow
 from jess.db.planning_models import AvoidedTime, TravelBlock
+from jess.db.review_models import ReviewTime
 from jess.providers.events import Period
 
 
 async def taken_time(session: AsyncSession, starts_at: datetime, ends_at: datetime) -> list[BusyRange]:
     """
     Your busy time without the events Jess wrote in its own calendar: their blocks say when they are.
+
+    The time kept for the weekly review is yours, though: no block says it.
 
     Nor its travel, which follows the plan (`trips`), but for the trips you moved: they are where you left them.
     """
@@ -33,10 +36,12 @@ async def taken_time(session: AsyncSession, starts_at: datetime, ends_at: dateti
     written = exists().where(
         write.calendar_id == calendar.external_id, write.event_id == event.external_id, write.state == "done"
     )
+    review = ReviewTime
+    for_review = exists().where(review.calendar_id == CalendarRow.external_id, review.event_id == event.external_id)
     query = (
         select(event.id)
         .join(CalendarRow, CalendarRow.id == event.calendar_id)
-        .where(CalendarRow.external_id == calendar.external_id, written)
+        .where(CalendarRow.external_id == calendar.external_id, written, ~for_review)
     )
     own = set((await session.execute(query)).scalars())
     trip = TravelBlock
