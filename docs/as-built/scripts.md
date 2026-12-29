@@ -31,7 +31,7 @@ You may edit the files on the server. At the next use of the library, the change
 1. **Format, lint and types,** of the whole library. No code of the library runs here, so none can speak for the result. What Jess writes is formatted first, and what the lint can mend is mended.
 2. **The tests** of what changed and of all that uses it, found from the imports (`graph.py`). They also give what each script takes and gives, as JSON Schemas.
 
-Before either, code reads the shape of each module without running it (`described.py`): its docstring, `Given`, `Answer` and `run`, its tests' file, what it declares and what it imports. The tools are in the sandbox's image, from the seed's lock.
+Before either, code reads the shape of each module without running it (`described.py`): its docstring, `Given`, `Answer` and `run`, its tests' file, what it declares and what it imports, and, of a [planning rule](scheduling.md#rules-in-your-own-words), what it may not use (`ruling.py`). The tools are in the sandbox's image, from the seed's lock.
 
 ## Packages
 
@@ -72,7 +72,7 @@ Each is a row of `runs` once it ended, of kind `script`, with its name (`script`
 - **`library/jess.py`** is generated from the tools' own types ([toolbox.py](../../jess/library/toolbox.py)), always this release's, and is no file of the library: it goes beside it in each check and each run, when a module names it. So pyright checks scripts against it. What runs it is [programs/toolbox.py](../../jess/library/programs/toolbox.py).
 - **The way back:** each call is a line of JSON on the connection Jess opened to run the program. The script holds no address, token or credential of Jess.
 - **The same executor:** a call goes through [the one of the run that started it](runs.md), with its grants, fence, trust ladder and change set, and is recorded in `tool_calls`. So undoing the turn takes back what its scripts changed in Jess, and an email raises [the card a chat's does](mail-replies.md).
-- **What it may call:** what it declares (`not_declared`), and the run that started it has (`not_granted`). `in_scripts.py` leaves out the tools that run programs or work on the task's files, and those of [the web](web-research.md). [The table of runs](runs.md#the-table-of-runs) has a row of the others.
+- **What it may call:** what it declares (`not_declared`), and the run that started it has (`not_granted`). `in_scripts.py` leaves out the tools that run programs or work on the task's files, those of [the web](web-research.md), and the one that proposes a planning rule in your own words. [The table of runs](runs.md#the-table-of-runs) has a row of the others.
 - **Other people's words:** a script that reads some taints its run, and what the run creates is marked so. One that has a way out, or whose task's files hold such words, taints it before its first call, as nobody can tell what it writes in Jess from what it reads there. The script itself gets the words without their marks; what it gives back is marked for the model.
 - **`jess.decide`** (`deciding.py`) is one typed answer of the `classifier` model, or of `research` when `careful`. The question must be written out in the script's code (`texts_in`), and what it is about is [checked and marked](outside-words.md) once the run read someone else's words. It is metered as the run's, and stops at the spending limit, in a chat too.
 

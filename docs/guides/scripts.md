@@ -124,7 +124,7 @@ def run(given: Given) -> Answer:
     return Answer(refused=[between(day, time(12), time(0)) for day in fridays])
 ```
 
-- **The same input gets the same answer.** It has no tool, shared module, network, clock or chance, and the checks refuse one that imports any.
+- **The same input gets the same answer.** It has no tool, shared module, network, clock or chance. The checks refuse an import beyond `library.planning`, Pydantic and a short list of the standard library, and any use of the clock (`now`, `today`), `open`, `getattr`, `eval` or a name that starts with `__` (`jess/library/ruling.py`).
 - **It has 10 seconds and 256 MB** for all the tasks it is asked about.
 - **It is followed only once the user said yes** on its card, and at that version.
 
