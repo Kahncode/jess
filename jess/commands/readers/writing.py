@@ -35,7 +35,6 @@ from jess.library.bench import Bench
 from jess.library.described import misshapen
 from jess.library.tree import SHARED, Tree, is_test, script_path, test_of
 from jess.parsing.shapes import Shape
-from jess.sandbox.running import NoSandboxError
 
 TRIES = 3
 _COMMANDS = frozenset({"library.keep"})
@@ -120,6 +119,7 @@ async def _in_tries(held: HeldRun, library: Library, file: _File, told: str) -> 
 
 async def _try(held: HeldRun, library: Library, file: _File, told: str) -> WrittenReader | _Failed:
     from jess.ai.failures import AnswerCutError, InvalidOutputError  # noqa: PLC0415 - `jess.ai` uses the commands
+    from jess.sandbox.running import NoSandboxError  # noqa: PLC0415 - and so does the sandbox's
 
     path = script_path(file.kind.reader)
     try:
