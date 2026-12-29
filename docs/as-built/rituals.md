@@ -60,4 +60,6 @@ A ritual is a check-in: its next time is what [a decision waits for](notificatio
 
 `tests/test_rituals.py` (a run, without a model, undo, every part off, a try, the next wake, the card), `tests/test_ritual_schedule.py` (when it is next), `tests/test_ritual_pages.py` (the marked parts, the copies, a chat after a restart), `tests/test_ritual_security.py` (someone else's words in a part), `tests/test_run_grants.py` and `tests/test_run_table.py` (no run changes a ritual).
 
-**Not yet:** skills and scripts as parts (M12).
+What the brief, the wrap and the weekly review showed has [its screens](frontend.md).
+
+**Not yet:** the screen of what any other ritual showed; skills and scripts as parts (M12).
