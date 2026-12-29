@@ -26,6 +26,7 @@ class Shipped(StrEnum):
 
     BRIEF = "brief"
     WRAP = "wrap"
+    WEEKLY_REVIEW = "weekly_review"
     # The send list, once you gave it a time of its own
     SEND_LIST = "send_list"
 

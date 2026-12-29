@@ -41,7 +41,7 @@ async def read_plan(session: AsyncSession, now: datetime) -> PlanView:
     last = await find_run(session, ended.order_by(PlanRun.id.desc()).limit(1))
     planned = ended.where(PlanRun.status == PlanRunStatus.PLANNED).order_by(PlanRun.id.desc()).limit(1)
     plan = await find_run(session, planned)
-    left = await _still_left(session, plan.result, now) if plan and plan.result else []
+    left = await still_left(session, plan.result, now) if plan and plan.result else []
     since = plan.finished_at if plan else None
     return PlanView(
         running=await running(session),
@@ -67,7 +67,7 @@ async def _to_plan(session: AsyncSession, now: datetime) -> int:
     return sum(length is not None and each not in planned for each, length in minutes.items())
 
 
-async def _still_left(session: AsyncSession, result: PlanResult, now: datetime) -> list[DidNotFit]:
+async def still_left(session: AsyncSession, result: PlanResult, now: datetime) -> list[DidNotFit]:
     """Without what was finished, dropped, moved to a later week, given a length or allowed its exception since."""
     ids = [each.item_id for each in result.did_not_fit]
     query = select(Item.id, Item.status, Item.plan_from, Item.estimate_min).where(Item.id.in_(ids))

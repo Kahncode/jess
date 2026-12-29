@@ -50,6 +50,7 @@ from jess.api.push import router as push_router
 from jess.api.reading import router as reading_router
 from jess.api.recovery_kit import router as recovery_kit_router
 from jess.api.reminders import router as reminders_router
+from jess.api.reviews import router as reviews_router
 from jess.api.rituals import router as rituals_router
 from jess.api.run_events import router as run_events_router
 from jess.api.runs import router as runs_router
@@ -136,6 +137,7 @@ def _all_routes() -> APIRouter:
         slow_burn_router,
         automations_router,
         rituals_router,
+        reviews_router,
         send_list_router,
         runs_router,
         run_events_router,

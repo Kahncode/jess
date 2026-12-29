@@ -88,6 +88,8 @@ FILLING = [
     "people.ask_in_touch",
     "people.claim_address",
     "plan.write",
+    "reviews.keep",
+    "reviews.keep_time",
     "rituals.keep",
     "routines.turn_on",
     "send_list.leave",

@@ -1,6 +1,6 @@
 """The planner's runs (`plan_runs`): one at a time, each kept with its result. History: no command writes them."""
 
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Any, Literal
 from uuid import UUID
@@ -47,6 +47,8 @@ class PlanRunView(BaseModel):
     place_at: datetime | None
     # The plan shown that it is to write
     keeps: UUID | None
+    # The week it was asked for, by its first day, as the weekly review does. None: the weeks your settings say
+    week: date | None
     # What it wrote, for its one undo; None when nothing changed
     change_set_id: UUID | None
     result: PlanResult | None

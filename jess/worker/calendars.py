@@ -1,4 +1,4 @@
-"""The worker's loop over the calendars: it queues the sync of each account and the read of each mailbox that is due, the reading of what you sent before, the check of writes cut short, and turns on the daily check of the plan, the look for what slipped, the sorting of new mail, following up on emails, the notes before meetings, keeping in touch and the tidying of the brain, and adds the brief and the wrap to an instance set up before them (`jess.commands.calendars`)."""
+"""The worker's loop over the calendars: it queues the sync of each account and the read of each mailbox that is due, the reading of what you sent before, the check of writes cut short, and turns on the daily check of the plan, the look for what slipped, the sorting of new mail, following up on emails, the notes before meetings, keeping in touch and the tidying of the brain, and adds the rituals Jess ships to an instance set up before them (`jess.commands.calendars`)."""
 
 import asyncio
 from datetime import UTC, datetime

@@ -60,6 +60,11 @@ async def _keep(session: AsyncSession, item_id: UUID, first: dict[str, Any], the
     await session.execute(new.on_conflict_do_update(index_elements=["item_id"], set_=then))
 
 
+async def start_again(session: AsyncSession, item_id: UUID) -> None:
+    """In the command that keeps what you said is in the way: it was never passed over since."""
+    await _keep(session, item_id, {"passed_over": 0}, {"passed_over": 0})
+
+
 class PassOver(Command[None]):
     """It was brought up, and you didn't take it on: counted, for when to ask what is in the way."""
 

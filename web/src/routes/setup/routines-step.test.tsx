@@ -20,7 +20,12 @@ const press = (name: string) => {
 };
 
 it("shows the rituals this release has, with their times, and keeps them", async () => {
-  const mine = review({ id: "mine", name: "Money", parts: [own("a", "Spending", "Look")] });
+  const mine = review({
+    id: "mine",
+    shipped: null,
+    name: "Money",
+    parts: [own("a", "Spending", "Look")],
+  });
   const jess = fakeOnboarding({
     settings: { shortcuts: {}, region_override: "GB" },
     rituals: [review(), mine],

@@ -51,7 +51,8 @@ register_part(PartKind("mail.to_answer", "Mail to answer", Mails, to_answer))  #
 - **Give no row when there is nothing to say.** Let an error through: the run shows that part as failed, and the others go on.
 - **`untrusted` is true** for a row with any word someone else may have written, such as a subject or an event's title. It has no default.
 - **`only_new=True`** leaves out a row that opens what an earlier part of the same run showed. `counted` gives the words, for one and for more, that count its rows with a `link` in the notification of [a ritual Jess ships](../as-built/brief-and-wrap.md#what-they-say); `apart=True` counts them in a sentence of their own.
-- **A tool for a part of the user's own** is given to `GivenTo.RITUAL`: `CHATS` for one a chat has too, `CHAT_ONLY` for one that changes what runs by itself.
+- **A tool for a part of the user's own** is given to `GivenTo.RITUAL`: `CHATS` for one a chat has too, `CHAT_ONLY` for one that changes what runs by itself, or that settles what only the user can, as the weekly review's.
+- **A ritual Jess ships** is one of `SHIPS` in `jess/commands/rituals/shipped.py` ([as built](../as-built/rituals.md#those-jess-ships)); `runs_by` gives its run a script of its own. Its name, in `Shipped`, is stored too, and `ck_rituals_shipped` lists it.
 - **A write on a page** goes through `write_page`, which refuses a run anything outside the parts marked for Jess.
 
 ## Writing in the user's name

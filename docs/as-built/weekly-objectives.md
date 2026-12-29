@@ -21,5 +21,5 @@ Items chosen for a week, apart from their due date (features §7, tech §3.5, D8
 - **Do it this week**, in the More menu of an open task or project, or Not this week when it is chosen (`this-week.ts`).
 - **Offline** or when Jess doesn't answer, it says the objectives can't be read; what was read before stays, with its time.
 - **What didn't fit** says why and offers its ways out on the objective's pane, as in [the calendar](frontend.md).
-- **Not yet:** the weekly review (M11).
+- **At the [weekly review](weekly-review.md),** last week's are looked back on and the next ones settled.
 - **Tests:** `objectives.test.tsx`, `words.test.ts`.
