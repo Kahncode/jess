@@ -67,7 +67,7 @@ Places tasks in time ([features §7](../spec/features/03-planning-and-time.md), 
 
 A rule no kind says ("no calls on Friday afternoons") is a script of [the library](scripts.md), and a row of `rules` like the others, of the kind `own_words` (migration 0099): your words, the script and the version of it you said yes to. [How to write one](../guides/scripts.md#a-planning-rule).
 
-- **A rule there is comes first.** The chat's tools say so: `rules_propose_add` for what a kind says ("nothing before 9" is `no_go`), `rules_propose_own_words` only for the rest. The second is given to chats alone, refuses words you didn't write in that chat, and a script that isn't a planning rule.
+- **A rule there is comes first.** The chat's tools say so: `rules_propose_add` for what a kind says ("nothing before 9" is `no_go`), `rules_propose_own_words` only for the rest. The second is given to chats and to your own parts of rituals alone, refuses words you didn't write in its chat, and a script that isn't a planning rule.
 - **What a script may be** (`jess/library/ruling.py`, checked with every change to it): one file on `library.planning`, Pydantic and plain Python, with no tool, shared module, network, clock or chance.
 - **What it takes and gives** (`jess/library/planning.py`, shipped beside it, no file of the library): whole weeks with your windows and calendars in local time, and one task; then the times allowed, refused, or rather not.
 - **The card** (`proposals.own_rule`) has your words, how strict it is, and seven days of yours with what the rule changes, worked out by running it (`own_week.py`) and kept with the card. No card is raised for a rule that doesn't answer. Only the yes writes the rule (`rules.keep_own_words`, refused to any run).
