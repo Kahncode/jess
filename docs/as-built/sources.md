@@ -49,7 +49,8 @@ The job `sources.read` (`queueing.py`) copies the file to the backups, then star
 - **Three tries.** Each is one script with its tests, which goes through [the library's checks](scripts.md#the-checks), then reads the file. Only one that does is kept. The next try gets what the checks said, or of a failure on the file the limit it met, or the kind of the error and the line of the script (`running.py`): never the error's words, which may be the file's. After three, the file is `unreadable`.
 - **It may use a package,** and declares nothing else: one with a tool, a host or a key isn't run.
 - **A run of a reader** is in the sandbox, without network, with the file and the library alone: 60 seconds, 640 MB of memory, 200 MB of files beside what it is given (512 MB in all), 2 million characters, 10,000 parts. It is a row of `runs`, as [any script's](scripts.md#a-run-of-a-script), without the file's words. What it gives goes on as any text: in passages, checked for orders, gone through.
-- **A file its own reader fails on** says so (`reader_failed`, or the limit it met), and waits for `POST /api/sources/{id}/try`. The reader stays as it is, since the file may be damaged, or made for that. So does a file whose reader you changed by hand into one that isn't in use, or limited to another space: Jess never writes over it.
+- **A file its own reader fails on** says so (`reader_failed`, or the limit it met), and waits for `POST /api/sources/{id}/try`. The reader stays as it is, since the file may be damaged, or made for that.
+- **A reader Jess never writes over:** one you wrote by hand that never passed its checks, or one limited to another space. A file of its kind fails with `reader_failed` too.
 - **One is written at a time,** so two files of a new kind have one written.
 - **Not for** what is attached to an email or in [an import](imports.md): those say that the file can't be read.
 
