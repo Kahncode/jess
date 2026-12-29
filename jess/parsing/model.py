@@ -6,6 +6,8 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
+from jess.parsing.shapes import Shape
+
 MEGABYTE = 1024 * 1024
 
 
@@ -94,6 +96,8 @@ class Parsed(_Answer):
     # False: a kind that can't be read yet
     readable: bool
     parts: list[Part] = []
+    # Of a kind that can't: how it is built
+    shape: Shape | None = None
 
 
 class Reply(_Answer):

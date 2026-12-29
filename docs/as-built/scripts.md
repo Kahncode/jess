@@ -13,7 +13,7 @@ The code Jess writes for you, kept in one Python project where nothing is used b
 
 - **Each file has two versions** in `library_files`, by the ids git gives their contents: the one in use, and the one in the folder. They differ only after a change by hand that isn't in use.
 - **Nothing is in use that didn't pass.** `library_checks` has each whole version of the library that was checked, by a hash of all its files. The function that writes the files refuses any other (`not_checked`), whoever calls it.
-- **A change is one commit,** `script: …`, with its rows, in the change set of the turn that made it. A transaction that fails takes the files back.
+- **A change is one commit,** `script: …`, with its rows, in the change set of the turn that made it. [Readers of files](sources.md#any-other-kind) are written by a run of their own. A transaction that fails takes the files back.
 - **It starts at its first use,** with the seed. Files that were there already stay, as changes of yours.
 
 ## Changes by hand
@@ -63,7 +63,7 @@ A library that needs nothing but Pydantic installs nothing: the image has it.
 
 The version in use runs in the sandbox, in the folder of [the task's files](workspaces.md), without network unless it [declares hosts](#services). The library goes beside them, under `.library/`, and never comes back into them. What the script answers is someone else's words in the same cases as [any program's](workspaces.md#whose-words).
 
-Each is a row of `runs` once it ended, of kind `script`, with its name (`script`), the version of its file (`script_version`), its result, and what it gave or why it failed. Its parent is the run that asked. "Ran 214 times, failed twice" is a query on them, and `scripts_find` gives both. A script given something else than what it takes didn't run, and has no row.
+Each is a row of `runs` once it ended, of kind `script`, with its name (`script`), the version of its file (`script_version`), its result, and what it gave or why it failed. Its parent is the run that asked, or the one that reads the file for [a reader](sources.md#any-other-kind). "Ran 214 times, failed twice" is a query on them, and `scripts_find` gives both. A script given something else than what it takes didn't run, and has no row.
 
 ## Jess's tools in a script
 
