@@ -16,6 +16,8 @@ _BY_TRIGGER = {
     # No trigger of its own: a chat's turn
     "interview": GivenTo.INTERVIEW,
     "run": GivenTo.SUB_RUN,
+    # No trigger of its own either: a sub-run
+    "researcher": GivenTo.RESEARCHER,
 }
 
 # A try of a part changes nothing (features §10): only what reads. Named one by one, so that a new tool isn't given, and

@@ -26,6 +26,10 @@ _NEVER = frozenset(
         "scripts_run",
         "scripts_write",
         "web_download",
+        # A question for the web is the run's own to ask, and its two tools are the researcher's alone
+        "web_open",
+        "web_research",
+        "web_search",
         # For a model that looks for a tool: a script names its own
         "services_find",
         # Those of the interview, which runs no script

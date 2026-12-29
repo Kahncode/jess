@@ -40,6 +40,7 @@ from jess.chat.context import (
     stable_part,
     true_now,
 )
+from jess.chat.missing import missing
 from jess.chat.pictures import Unread, can_see
 from jess.chat.scripts_asked import NO_ANSWER, go_on_with_scripts, kept
 from jess.chat.store import Ending, add_reply, lock_chat, open_turn, read_unread, touch
@@ -64,8 +65,6 @@ from shared.core.logging import get_logger
 _FLUSH_SECONDS = 0.1
 # How long a turn waits for your answer before it looks by itself: it is woken at once otherwise
 _LOOK_SECONDS = 15
-_UNREAD = "I couldn't check some text from outside for orders to me, so I didn't read it. I'll try again next time."
-_UNSEARCHED = "I couldn't search what I know in the Brain, so something may be missing here."
 
 
 @dataclass
@@ -128,11 +127,9 @@ class Turn(Watcher):
         ended = await loop.run(prompt, history)
         while isinstance(ended, Waiting):
             ended = await loop.go_on(ended, await self._wait(ended), loop.messages)
-        for missed, words in ((self.held.unchecked, _UNREAD), (self.held.unsearched, _UNSEARCHED)):
-            if missed:
-                # Said by code: the model may not
-                await self.said(words)
-                await self.wrote()
+        for words in missing(self.held):
+            await self.said(words)
+            await self.wrote()
 
     async def _model(self) -> tuple[Chat, Model, int | None]:
         async with self._transaction() as session:

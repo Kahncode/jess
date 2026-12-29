@@ -9,7 +9,7 @@ const USES: Record<Role, string> = {
   chat: "Conversations",
   planning: "Planning",
   drafting: "Drafting",
-  research: "Research",
+  research: "Research on the web",
   vision: "Pictures",
   classifier: "Sorting",
   summaries: "Summaries",

@@ -38,11 +38,11 @@ from tests.ritual_desk import EVERY_DAY, GREETING, built_in
 from tests.run_rows import (
     AGENT_JOBS,
     AGENT_RUNS,
-    CHATS_OF_THEIR_OWN,
     IN_SCRIPTS,
     MODEL_RUNS,
     OF_MAIL,
     OF_SOURCES,
+    OF_THEIR_OWN,
     WAY_OUT,
     ModelRun,
 )
@@ -66,9 +66,9 @@ def test_each_kind_of_run_has_a_row() -> None:
     assert {tool.name: tool.commands for tool in for_scripts()} == IN_SCRIPTS
 
 
-@pytest.mark.parametrize("trigger", [*(name for name, tools in AGENT_RUNS.items() if tools is not None), "interview"])
+@pytest.mark.parametrize("trigger", [*(name for name, tools in AGENT_RUNS.items() if tools is not None), *OF_THEIR_OWN])
 def test_an_agents_run_gets_the_tools_and_the_way_out_of_its_row(trigger: str) -> None:
-    row = (AGENT_RUNS | CHATS_OF_THEIR_OWN)[trigger]
+    row = (AGENT_RUNS | OF_THEIR_OWN)[trigger]
     assert row is not None
     commands = {name: each.commands for name, each in TOOLS.items()} | SERVICE_COMMANDS
     given = {name: commands[name] for name in grants_for(RunKind.AGENT, trigger)}

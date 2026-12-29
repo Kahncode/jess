@@ -104,12 +104,16 @@ class GivenTo(StrEnum):
     INTERVIEW = "interview"
     # A run another run started
     SUB_RUN = "sub_run"
+    # One that searches and reads the web: it has nothing of yours but its question
+    RESEARCHER = "researcher"
 
 
 IN_INTERVIEWS = frozenset({GivenTo.INTERVIEW})
-EVERY_RUN = frozenset(GivenTo) - IN_INTERVIEWS
+RESEARCHERS = frozenset({GivenTo.RESEARCHER})
+EVERY_RUN = frozenset(GivenTo) - IN_INTERVIEWS - RESEARCHERS
 # A sub-run never asks you anything: only the run that started it does (tech §1.4)
 NOT_SUB_RUNS = EVERY_RUN - {GivenTo.SUB_RUN}
+SUB_RUNS = RESEARCHERS | {GivenTo.SUB_RUN}
 # Only you start a replan or move a block, by saying so
 CHAT_ONLY = frozenset({GivenTo.CHAT})
 # A part of a ritual has the tools of a chat, as its words are yours (tech §3.13). Not those that change a ritual

@@ -6738,6 +6738,8 @@ export interface components {
             theme_enabled: boolean;
             /** @default auto */
             update_mode: components["schemas"]["UpdateMode"];
+            /** @default jess */
+            web_search: components["schemas"]["WebSearch"];
         };
         /**
          * ChangeTravelRules
@@ -8301,7 +8303,7 @@ export interface components {
              * Place
              * @enum {string}
              */
-            place: "event" | "calendar" | "capture" | "item" | "label" | "contact" | "page" | "tool" | "email" | "source";
+            place: "event" | "calendar" | "capture" | "item" | "label" | "contact" | "page" | "tool" | "email" | "source" | "web";
             /** Who */
             who?: string | null;
         };
@@ -9836,6 +9838,8 @@ export interface components {
              */
             id: string;
             over_limit: components["schemas"]["OverLimit"] | null;
+            /** Pages */
+            pages: components["schemas"]["PageFrom"][];
             /** Pictures */
             pictures: components["schemas"]["PictureRef"][];
             reason: components["schemas"]["EndReason"] | null;
@@ -10666,6 +10670,21 @@ export interface components {
             id: string;
             /** Summary */
             summary: string;
+        };
+        /**
+         * PageFrom
+         * @description A page of the web a reply is from, linked under it.
+         */
+        PageFrom: {
+            /** Address */
+            address: string;
+            /**
+             * Read At
+             * Format: date-time
+             */
+            read_at: string;
+            /** Title */
+            title: string;
         };
         /**
          * PageKind
@@ -12578,6 +12597,8 @@ export interface components {
             time_zone?: string | null;
             /** @default auto */
             update_mode: components["schemas"]["UpdateMode"];
+            /** @default jess */
+            web_search: components["schemas"]["WebSearch"];
         };
         /** Settled */
         Settled: {
@@ -13725,6 +13746,12 @@ export interface components {
          * @enum {string}
          */
         WayOutKind: "next_week" | "drop" | "allow_exception" | "give_length";
+        /**
+         * WebSearch
+         * @description What searches the web (tech §5.4): Jess itself, for free, or the model provider, paid with your key there.
+         * @enum {string}
+         */
+        WebSearch: "jess" | "provider";
         /** WeekView */
         WeekView: {
             /** Objectives */
@@ -21909,7 +21936,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `role_not_offered`: nothing uses this role yet; `no_voice`: only reading aloud has one */
+            /** @description `no_voice`: only reading aloud has one */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -21949,7 +21976,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `role_not_offered`: nothing uses this role yet; `no_voice`: only reading aloud has one */
+            /** @description `no_voice`: only reading aloud has one */
             422: {
                 headers: {
                     [name: string]: unknown;

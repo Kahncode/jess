@@ -6,12 +6,14 @@ from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel
-from sqlalchemy import Row, select
+from sqlalchemy import Row, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from jess.chat.changed import ChangedTask, needs_yes, not_undone, read_approvals, read_changed
 from jess.chat.pictures import PictureRef, picture_refs
 from jess.chat.sending import GuideContext
+from jess.chat.started import PageFrom, Started, read_started
 from jess.chat.store import ChatNotFoundError, turn_at_work
 from jess.commands.brain.read import PageName, named
 from jess.commands.costs.limits import Target
@@ -42,8 +44,9 @@ class ReplyWork(BaseModel):
     """What a reply took, behind "Show work"."""
 
     run_id: UUID
+    # Those of the runs it started, too
     tools: list[ToolUsed]
-    # In US dollars
+    # In US dollars, with theirs
     cost: Decimal
     seconds: float | None
     # What undoes all it changed (`POST /api/activity/{id}/undo`); None: it changed nothing, or you undid it
@@ -78,6 +81,8 @@ class MessageView(BaseModel):
     reason: EndReason | None
     over_limit: OverLimit | None
     work: ReplyWork | None
+    # Of a reply: the pages of the web it is from, linked under it
+    pages: list[PageFrom]
 
 
 class ChatView(BaseModel):
@@ -168,20 +173,37 @@ async def _messages(session: AsyncSession, chat_id: UUID) -> list[MessageView]:
     changed = not_undone().label("changed")
     query = select(Message, Run, changed).outerjoin(Run, Run.id == Message.run_id).where(Message.chat_id == chat_id)
     rows = (await session.execute(query.order_by(Message.id))).all()
+    started = await read_started(session, chat_id)
+    pictures = await picture_refs(session, chat_id)
+    tools = await _tools(session, chat_id)
+    return [_message(row, tools, pictures, started) for row in rows]
+
+
+async def _tools(session: AsyncSession, chat_id: UUID) -> dict[UUID, list[ToolUsed]]:
+    """By the turn: what it called, and what the runs it started did, in order."""
+    turn = aliased(Run)
+    calls = (
+        select(turn.id, ToolCall)
+        .join(Run, Run.id == ToolCall.run_id)
+        .join(turn, turn.id == func.coalesce(Run.parent_run_id, Run.id))
+        .where(turn.chat_id == chat_id)
+        .order_by(ToolCall.id)
+    )
     tools: dict[UUID, list[ToolUsed]] = {}
-    calls = select(ToolCall).join(Run, Run.id == ToolCall.run_id).where(Run.chat_id == chat_id).order_by(ToolCall.id)
-    for call in (await session.execute(calls)).scalars():
+    for turn_id, call in (await session.execute(calls)).all():
         used = ToolUsed.model_validate(
             {"tool": call.tool, "status": call.status, "said": call.result or call.refusal}
             | {"code": code_of(call.tool, call.arguments), "output": call.output and unmarked(call.output)}
         )
-        tools.setdefault(call.run_id, []).append(used)
-    pictures = await picture_refs(session, chat_id)
-    return [_message(row, tools, pictures) for row in rows]
+        tools.setdefault(turn_id, []).append(used)
+    return tools
 
 
 def _message(
-    row: Row[Message, Run, bool], tools: dict[UUID, list[ToolUsed]], pictures: dict[UUID, list[PictureRef]]
+    row: Row[Message, Run, bool],
+    tools: dict[UUID, list[ToolUsed]],
+    pictures: dict[UUID, list[PictureRef]],
+    started: dict[UUID, Started],
 ) -> MessageView:
     message, run, changed = row
     said: dict[str, Any] = {
@@ -190,13 +212,16 @@ def _message(
     # The marks around someone else's words are for models alone
     said["text"] = unmarked(message.text)
     said["pictures"] = pictures.get(message.id, [])
-    work = None
+    work, pages = None, []
     if message.author == "jess":
+        theirs = started.get(run.id, Started())
+        pages = theirs.pages
         work = ReplyWork(
             run_id=run.id,
             tools=tools.get(run.id, []),
-            cost=run.cost,
+            cost=run.cost + theirs.cost,
             seconds=(run.finished_at - run.started_at).total_seconds() if run.finished_at else None,
             change_set_id=run.change_set_id if changed else None,
         )
-    return MessageView(**said, waits=message.author == "you" and message.run_id is None, work=work)
+    waits = message.author == "you" and message.run_id is None
+    return MessageView(**said, waits=waits, work=work, pages=pages)

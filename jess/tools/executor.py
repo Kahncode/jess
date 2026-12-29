@@ -30,7 +30,7 @@ from jess.outside.gate import Gate
 from jess.outside.markers import unmarked
 from jess.outside.sources import Quoted
 from jess.tools.loaded import Loaded, loaded_in, loaded_in_refusal, record_sources
-from jess.tools.registry import TOOLS, Call, Result, Stopped, Tool
+from jess.tools.registry import SUB_RUNS, TOOLS, Call, Result, Stopped, Tool
 from jess.tools.services import service_tool
 
 _NAME_LENGTH, _SAID_LENGTH = 100, 500
@@ -97,7 +97,8 @@ async def call_tool(  # noqa: PLR0913 - a call's parts
 async def _run(call: Call, name: str, arguments: dict[str, Any]) -> _Ended:
     held, gate = call.held, call.gate or Gate(call.held)
     tool = TOOLS.get(name) if name in held.grants else await service_tool(held, name)
-    if tool is None:
+    if tool is None or (held.is_sub_run and name in TOOLS and not tool.given_to & SUB_RUNS):
+        # On top of its grant: what is for no sub-run stays so, whatever it was granted (tech §1.4)
         return _stopped("refused", "not_granted", "This run has no such tool")
     try:
         given = tool.arguments.model_validate(arguments)

@@ -51,7 +51,7 @@ export const JOBS: Record<JobModel["role"], string> = {
   chat: "Conversation",
   planning: "Planning",
   drafting: "Drafting",
-  research: "Research",
+  research: "Research on the web",
   vision: "Pictures",
   classifier: "Sorting",
   summaries: "Summaries",
@@ -62,4 +62,4 @@ export const JOBS: Record<JobModel["role"], string> = {
 
 /** Whether the job calls Jess's own functions, which not every model can do. */
 export const needsTools = (job: Slot | JobModel["role"]) =>
-  job === "main" || job === "chat" || job === "planning";
+  job === "main" || job === "chat" || job === "planning" || job === "research";

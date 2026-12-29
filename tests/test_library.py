@@ -72,13 +72,14 @@ async def desk(
         yield desk
 
 
+# By the tools themselves: the real checks take longer on a busy machine than a chat's reply is waited for
 @pytest.mark.parametrize("desk", ["real"], indirect=True)
 async def test_a_script_that_passes_the_real_checks_is_kept_and_runs(desk: LibraryDesk) -> None:
-    # Not in a chat: the checks take as long as the machine is busy, and a chat's reply is waited for a short time
     async with desk.code.run() as held:
         wrote = await desk.write(held, FILES)
-        assert wrote.status == "done", wrote.content
+        assert wrote.status == "done", wrote
         assert (await desk.run(held, amounts=["1.234,50 €", "0,50"])).content["answer"] == {"total": "1235.00"}
+    assert desk.checked == []
     assert desk.path(TOTAL).read_text() == SCRIPT
 
 

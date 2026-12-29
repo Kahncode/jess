@@ -111,7 +111,8 @@ jobs:
       - run: uv run ruff check --no-fix .
       - run: uv run ruff format --check .
       - run: uv run lint-imports
-      - run: uv run pyright
+      # In threads, each with its own heap: one process outgrows the 2 GB Node.js gives it
+      - run: uv run pyright --threads 4
       - run: uv run actionlint
       - run: uv run scripts/file_lengths.py
       # The design tokens' CSS, the mockups page, the app icons and the pencil masks match their sources

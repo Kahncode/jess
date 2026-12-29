@@ -20,6 +20,7 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
   its typed questions to a model.
 - `services`: the tools of the servers you connected.
 - `sources`: the files you added, searched and read.
+- `web`: a question for a researcher, and that one's two tools, to search and open a page.
 - `writing`: the two tools of the interview about how you write.
 """
 
@@ -54,6 +55,7 @@ from jess.tools import (
     services,
     sources,
     ways_out,
+    web,
     writing,
 )
 
@@ -88,5 +90,6 @@ __all__ = [
     "services",
     "sources",
     "ways_out",
+    "web",
     "writing",
 ]

@@ -24,6 +24,7 @@ const DOING: [RegExp, string][] = [
   [/^(plan|blocks)_/, "Looking at your plan"],
   [/^(calendar|day)/, "Reading your calendar"],
   [/^(settings|rules)_/, "Reading your rules"],
+  [/^web_(research|search|open)$/, "Reading the web"],
   [/^(code|files|web)_/, "Working it out with code"],
   [/^(items|labels|spaces)_/, "Going through your tasks"],
 ];
@@ -45,10 +46,20 @@ function lasted(seconds: number): string {
   return whole === 1 ? "1 second" : `${String(whole)} seconds`;
 }
 
+/** What became of a call that was refused or failed, by its tool and its code. */
+const NOT_DONE: Record<string, string> = {
+  "web_search no_search": "No search engine answered",
+  "web_open address_not_given": "Refused to open a page nobody gave me the address of",
+  "web_open address_refused": "Refused to open an address outside the public web",
+  "web_open page_unread": "Couldn't read a page",
+};
+
 /** Behind Show work: each step, then how long it took and its cost. */
 export function workSteps(format: Formatter, { tools, seconds, cost }: Work): string[] {
   const steps = tools.map(({ tool, status, said }) =>
-    status === "done" ? (said ?? tool) : `${tool}: ${said ?? status}`,
+    status === "done"
+      ? (said ?? tool)
+      : (NOT_DONE[`${tool} ${said ?? ""}`] ?? `${tool}: ${said ?? status}`),
   );
   const time = seconds === null ? [] : [lasted(seconds)];
   return [...steps, ...time, format.dollars(Number(cost))];

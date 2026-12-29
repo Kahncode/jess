@@ -26,6 +26,11 @@ COPY jess/library/seed/pyproject.toml jess/library/seed/uv.lock /tmp/library/
 RUN uv export --project /tmp/library --frozen --quiet --no-emit-project --output-file /tmp/library/requirements.txt \
     && uv pip install --system --no-cache --no-build --require-hashes --compile-bytecode --requirement /tmp/library/requirements.txt \
     && rm -rf /tmp/library
+# What the programs Jess sends here use (`sandbox` in pyproject.toml), as uv.lock pins it, by its hashes
+COPY pyproject.toml uv.lock /tmp/locked/
+RUN uv export --project /tmp/locked --frozen --only-group sandbox --output-file /tmp/locked/requirements.txt \
+    && uv pip install --system --no-cache --require-hashes --only-binary :all: --compile-bytecode -r /tmp/locked/requirements.txt \
+    && rm -rf /tmp/locked
 # Python's image leaves its library uncompiled, and nothing can write here at run time: each run would compile it again
 RUN python -m compileall -q -j 0 -x "/(test|idlelib|site-packages)/" /usr/local/lib/python3.14
 
