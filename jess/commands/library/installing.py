@@ -31,10 +31,11 @@ from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.workspaces import packages
 from jess.commands.workspaces.way_out import way_out
 from jess.db.user import require_user
+from jess.library import toolbox
 from jess.library.bench import Bench
 from jess.library.checks import command
 from jess.library.described import packages_of
-from jess.library.tree import LOCK, PROJECT, Tree
+from jess.library.tree import LOCK, PROJECT, Tree, is_module
 from jess.sandbox.client import Ended, Limits, Program
 from shared.egress_contract import Reach, StartEgress
 from shared.forward_contract import RevokeRun
@@ -61,7 +62,16 @@ async def vet(bench: Bench, tree: Tree) -> None:
 
 
 async def installed(bench: Bench, tree: Tree) -> dict[str, bytes]:
-    """The files of `packages/`, as the lock has them. None is needed beside what the sandbox's image has: empty."""
+    """What goes beside the library: the files of `packages/`, as the lock has them, and Jess's tools as functions."""
+    beside = await _packages(bench, tree)
+    # Its types take seconds to read, so only for a library whose modules name it: `needs.py`, Jess's own, always does
+    if any(b"jess" in content for path, content in tree.items() if is_module(path)):
+        beside = {**beside, toolbox.PATH: toolbox.toolbox()}
+    return beside
+
+
+async def _packages(bench: Bench, tree: Tree) -> dict[str, bytes]:
+    """None is needed beside what the sandbox's image has: empty."""
     if not beyond_base(required(tree)):
         return {}
     if (there := await asyncio.to_thread(packages.kept, tree)) is not None:

@@ -38,6 +38,8 @@ class ScriptFound(BaseModel):
     gives: dict[str, Any] | None = None
     # Of a shared module: what it offers, as "read_date(text: str) -> date"
     offers: list[str] = []
+    # Of a script: the user's hosts it waits for, on a card or as they said no. It isn't in use until they allow them
+    waits_for: list[str] = []
     # The one space it is for
     space_id: UUID | None = None
     ran: int = 0

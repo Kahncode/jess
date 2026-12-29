@@ -44,7 +44,9 @@ async def use_draft(bench: Bench, draft_id: UUID) -> Executed[None]:
         command = await _checked(bench, draft_id)
         try:
             async with bench.record.transaction() as session:
-                return await execute(session, command, actor=Actor.YOU)
+                used = await execute(session, command, actor=Actor.YOU)
+                await changing.ask_for_changed(session, command.files)
+                return used
         except NotCheckedError:
             if not left:
                 raise

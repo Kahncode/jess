@@ -7,7 +7,7 @@ stopped raises `RunStoppedError` at whatever it does next.
 """
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
@@ -39,6 +39,7 @@ from jess.tools.executor import call_tool
 
 # Requests to the model in one run: one that goes round in circles ends
 MOST_REQUESTS = 50
+SCRIPTS_RUN = "scripts_run"
 # The boundary of the cache (tech §4.5): after the tools and the stable part; and again after what was said so far
 _CACHED = OpenRouterModelSettings(
     openrouter_cache_tool_definitions=True, openrouter_cache_instructions=True, openrouter_cache_messages=True
@@ -73,6 +74,8 @@ class Waiting:
     decision_id: UUID
     title: str
     others: dict[str, Any]
+    # A script of the library asked it: what it was run with, and where it was, to go on from there
+    script: dict[str, Any] | None = None
 
     def results(self, answer: dict[str, Any]) -> DeferredToolResults:
         return DeferredToolResults(calls={**self.others, self.call_id: answer})
@@ -93,6 +96,7 @@ class AgentLoop[T]:
     messages: list[ModelMessage] = field(default_factory=list, init=False)
     # Of these, what its passes added. Never found by the history's length: Pydantic AI joins requests in a row
     _new: list[ModelMessage] = field(default_factory=list, init=False)
+    _tools: RunTools = field(init=False)
     # One count for all its passes, or each question would start it again
     _usage: RunUsage = field(default_factory=RunUsage, init=False)
 
@@ -119,19 +123,34 @@ class AgentLoop[T]:
         except UnexpectedModelBehavior:
             raise InvalidOutputError from None
 
+    async def go_on(self, asked: Waiting, answer: dict[str, Any], history: Sequence[ModelMessage]) -> T | Waiting:
+        """
+        Its output once you answered, or what it asks next. `history`: all that was exchanged before.
+
+        A script that asked goes on first, and what it gives is the result of the call that ran it.
+        """
+        self.messages = list(history)
+        if asked.script is not None:
+            ended = await script_goes_on(self.held, asked, answer, self.clock, self.gate)
+            if isinstance(ended, Waiting):
+                return ended
+            answer = ended
+        return await self.run(None, self.messages, asked.results(answer))
+
     async def _pass(
         self,
         prompt: str | Sequence[UserContent] | None,
         history: list[ModelMessage],
         results: DeferredToolResults | None,
     ) -> T | DeferredToolRequests:
+        self._tools = RunTools(self.held, self.clock, self.gate)
         # Its deps are none: the tools' own hold the run
         agent: Agent[None, Any] = Agent(
             self.model,
             deps_type=type(None),
             output_type=[self.output, DeferredToolRequests],
             instructions=self.stable,
-            toolsets=[RunTools(self.held, self.clock, self.gate)],
+            toolsets=[self._tools],
             retries={"tools": 1, "output": 1},
             model_settings=_CACHED,
         )
@@ -170,9 +189,14 @@ class AgentLoop[T]:
 
     async def _ask(self, calls: list[ToolCallPart]) -> Waiting | dict[str, Any]:
         """Raise the card of the first call that can be: one question at a time."""
-        waiting: tuple[str, UUID, str] | None = None
+        waiting: Waiting | None = None
         results: dict[str, Any] = {}
-        for call in calls:
+        # The scripts first: theirs is raised already
+        for call in sorted(calls, key=lambda each: each.tool_call_id not in self._tools.stopped):
+            if waiting is None and (stopped := self._tools.stopped.get(call.tool_call_id)) is not None:
+                script = {"arguments": call.args_as_dict(), "state": stopped.state}
+                waiting = Waiting(call.tool_call_id, stopped.decision_id, stopped.title, results, script)
+                continue
             if waiting is not None:
                 results[call.tool_call_id] = {"error": "one_at_a_time", "detail": "Ask one question at a time"}
                 continue
@@ -180,10 +204,23 @@ class AgentLoop[T]:
             answered = await call_tool(self.held, call.tool_name, arguments, self.clock, self.gate)
             if answered.status == "done":
                 title = str(arguments.get("card", {}).get("title", ""))
-                waiting = call.tool_call_id, UUID(answered.content["decision_id"]), title
+                waiting = Waiting(call.tool_call_id, UUID(answered.content["decision_id"]), title, results)
             else:
                 results[call.tool_call_id] = answered.content
-        return results if waiting is None else Waiting(*waiting, results)
+        return results if waiting is None else waiting
+
+
+async def script_goes_on(
+    held: HeldRun, asked: Waiting, answer: dict[str, Any], clock: Callable[[], datetime], gate: Gate | None
+) -> Waiting | dict[str, Any]:
+    """Run the script that asked, from where it was, with your answer: what it gives, or what it asks next."""
+    assert asked.script is not None  # noqa: S101 - whoever calls looked
+    state = {**asked.script["state"], "answer": answer}
+    ran = await call_tool(held, SCRIPTS_RUN, asked.script["arguments"], clock, gate, goes_on=state)
+    if (again := ran.stopped) is None:
+        return ran.content
+    script = {**asked.script, "state": again.state}
+    return replace(asked, decision_id=again.decision_id, title=again.title, script=script)
 
 
 def _words(event: object) -> str:

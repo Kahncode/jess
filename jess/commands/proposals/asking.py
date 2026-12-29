@@ -23,13 +23,17 @@ class ChangedSinceAskedError(CommandError):
         super().__init__("This changed since I asked, so I left it as it is")
 
 
-async def propose(session: AsyncSession, kind: ApprovalKind, action: Command[Any], about: str) -> DecisionView | None:
+async def propose(
+    session: AsyncSession, kind: ApprovalKind, action: Command[Any], about: str, why: dict[str, Any] | None = None
+) -> DecisionView | None:
     """
     The card, still open. None when you said no to this very proposal, or let it expire: it isn't asked again.
+
+    `why`: what the card says beside the action (`ApprovalKind.describe_for`).
 
     One you said yes to is, so call this only for a change that isn't so now: you changed it back since.
     """
     expires_at = await database_now(session) + _OPEN_FOR
     matter_key = f"{kind.name}:{about}"
-    raised = approval(kind, action, matter_key=matter_key, expires_at=expires_at, again_after_yes=True)
+    raised = approval(kind, action, matter_key=matter_key, expires_at=expires_at, again_after_yes=True, about=why)
     return (await execute(session, raised, actor=Actor.JESS)).value
