@@ -1,10 +1,11 @@
 // The Inbox's place in the app: its address, and its tab, with how many cards wait (src/screens.ts);
-// and the page of what Jess made of something you added.
+// the page of what Jess made of something you added, and the weekly review, opened from its card.
 
 import { createRoute, useLocation } from "@tanstack/react-router";
 
 import { Review } from "@/routes/added/review";
 import { InboxScreen } from "@/routes/inbox/inbox";
+import { reviewRoute } from "@/routes/review/route";
 import { frameRoute } from "@/shell/frame-route";
 import type { Screen } from "@/shell/registry";
 
@@ -38,5 +39,5 @@ const addedRoute = createRoute({
 export const inboxScreen = {
   entry: { label: "Inbox", to: "/inbox", icon: "inbox", place: "tab", order: 20 },
   route: inboxRoute,
-  more: [addedRoute],
+  more: [addedRoute, reviewRoute],
 } satisfies Screen;

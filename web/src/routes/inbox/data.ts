@@ -73,6 +73,11 @@ export function isFound(card: Card): boolean {
   return card.kind === "captures.proposals" && card.beside?.kind === "capture";
 }
 
+/** The weekly review, from its time until it is done or skipped (jess/commands/reviews/card.py). */
+export function isWeeklyReview(card: Card): boolean {
+  return card.kind === "reviews.weekly";
+}
+
 export const GROUPS: readonly { id: Group; label: string }[] = [
   { id: "today", label: "Today" },
   { id: "this_week", label: "This week" },
