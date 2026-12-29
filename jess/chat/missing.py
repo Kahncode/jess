@@ -4,7 +4,7 @@ from jess.commands.runs.leases import HeldRun
 
 _UNREAD = "I couldn't check some text from outside for orders to me, so I didn't read it. I'll try again next time."
 _UNSEARCHED = "I couldn't search what I know in the Brain, so something may be missing here."
-_UNSEARCHED_WEB = "I couldn't search the web: every search engine refused me just now."
+_UNSEARCHED_WEB = "I couldn't search the web just now, so something may be missing here."
 
 
 def missing(held: HeldRun) -> list[str]:

@@ -143,7 +143,7 @@ class HeldRun:
     # addresses whose words were kept from its models
     giving_orders: set[str] = field(default_factory=set)
     kept_out: set[str] = field(default_factory=set)
-    # No search engine took what it looked for on the web
+    # The web could not be searched
     unsearched_web: bool = False
 
     def work(self, commands: frozenset[str] = frozenset()) -> Work:

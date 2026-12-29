@@ -9,12 +9,14 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 
+from jess.ai.failures import NoCreditError
 from jess.commands import Actor, Command, execute
 from jess.commands.agreement.working import SaveWorking
 from jess.commands.costs.limits import SetLimit
 from jess.commands.settings import ChangeSettings, WebSearch
 from jess.db.database import Database
 from jess.outside.gate import PAGE_HELD_BACK
+from jess.sandbox.client import Sandbox, SandboxUnavailableError
 from jess.settings import JessSettings
 from jess.tools.executor import call_tool
 from jess.web import searching
@@ -149,6 +151,41 @@ async def test_a_tainted_chat_has_only_addresses_that_you_wrote_or_it_read_opene
     assert "only the user can have it opened" in json.dumps(desk.chat.asked())
 
 
+async def test_only_an_address_is_given_as_unread_never_a_name_nor_a_page_read_since(desk: WebDesk) -> None:
+    chat = await desk.ask(QUESTION, reports("Nothing"), then=says("Nothing."))
+    site = "http://rail.example/"
+    desk.web.results, desk.web.pages[site] = [(site, "Rail", "Trains")], Page("<p>Trains</p>")
+    desk.chat.outside.answers = [
+        calls(
+            "web_research", question="Is Node.js on Booking.com, http://rail.example or http://evil.example/made-up?"
+        ),
+        calls("web_search", query="trains"),
+        calls("web_open", address=site),
+        reports("Yes", ("Yes", site, "Trains")),
+        says("Yes."),
+    ]
+    await desk.chat.talk("Where is it?", chat["id"])
+    assert desk.web.opened == [site]
+    told = json.dumps(desk.chat.asked())
+    assert told.count("only the user can have it opened") == 1
+    assert "https://Node.js" not in told
+    assert "https://Booking.com" not in told
+
+
+async def test_when_the_sandbox_is_down_the_answer_says_so(desk: WebDesk, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def down(*_: object, **__: object) -> None:
+        raise SandboxUnavailableError
+
+    monkeypatch.setattr(Sandbox, "run", down)
+    steps = (calls("web_search", query="trains"), calls("web_open", address=TRAINS), reports("I couldn't"))
+    chat = await desk.ask(f"What does {TRAINS} say?", *steps, then=says("I don't know."))
+    reply = chat["messages"][-1]
+    assert "I couldn't search the web" in reply["text"]
+    assert [each[1:] for each in _tools(reply)[1:]] == [("refused", "no_web")] * 2
+    # Its page is unread, with why
+    assert "The web can't be reached now" in json.dumps(desk.chat.asked())
+
+
 @pytest.mark.parametrize(
     "location",
     ["http://169.254.169.254/latest/meta-data", "http://postgres/", "http://jess.tail1.ts.net/", "file:///etc/passwd"],
@@ -212,18 +249,19 @@ async def test_a_page_that_gives_orders_is_left_out_and_raises_no_card(desk: Web
     assert await _run(desk, "SELECT kind FROM decisions") == []
 
 
-async def test_the_providers_search_is_used_only_once_you_chose_it(
+async def test_the_providers_search_is_used_only_once_you_chose_it_and_its_failure_is_said(
     desk: WebDesk, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     asked: list[str] = []
 
     async def paid(*given: object) -> list[object]:
         asked.append(str(given[-1]))
-        return []
+        raise NoCreditError
 
     monkeypatch.setattr(searching, "provider_search", paid)
     await _change(desk, ChangeSettings(web_search=WebSearch.PROVIDER))
-    await desk.ask(QUESTION, calls("web_search", query="trains"), reports("Nothing"), then=says("Nothing."))
+    chat = await desk.ask(QUESTION, calls("web_search", query="trains"), reports("Nothing"), then=says("Nothing."))
+    assert "I couldn't search the web" in chat["messages"][-1]["text"]
     assert (asked, desk.web.searched) == (["trains"], [])
 
 

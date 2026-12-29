@@ -21,7 +21,7 @@ How Jess looks something up, with a link for each thing it says, and why a hosti
 
 An address is opened only when it was given word for word: in the question, in a result, or on a page read in this run (`web.given`). Any other is refused (`address_not_given`), so a page can't have your words written into one.
 
-- **An address in the question** counts for a run that read nothing of anyone else's. For a tainted one, whose question may have been dictated, it counts only if you wrote it in that chat or in the task, or if a page there was already opened at it. So an address from an email or a file is opened once you paste it.
+- **An address in the question** counts for a run that read nothing of anyone else's. For a tainted one, whose question may have been dictated, it counts only if you wrote it in that chat or in the task, or if a page there was already opened at it. So an address from an email or a file is opened once you paste it. The report gives the others as unread, but not a bare name: Node.js is written as a site is.
 - **Where it may lead** (`addresses.py`): `http` or `https`, a public name or IPv4 address, on any port, without a user name in it. Anything else is refused (`address_refused`). A redirect is checked as a new address, 5 at most. The [proxy](egress.md) then checks the address each name resolves to.
 - **Each page and each search has its own way out,** to its own hosts alone, with no key.
 
@@ -29,7 +29,8 @@ An address is opened only when it was given word for word: in the question, in a
 
 - **By itself, the default:** `engines.py` is the only place that names engines. [ddgs](https://github.com/deedy5/ddgs), an open-source library (MIT) in the sandbox's image, asks five at once, and code merges what they answer. Its version and hashes are in `uv.lock`, group `sandbox`.
 - **An engine that refuses** is left alone for 10 minutes, then three times longer at each refusal, up to a day (table `engine_rests`). One that gives nothing while another finds something counts as refusing. An answer clears it.
-- **When all refuse,** the search is refused (`no_search`), code adds to the chat's reply that Jess couldn't search, and nothing paid is asked.
+- **When all refuse,** the search is refused (`no_search`), and nothing paid is asked.
+- **When no search of a run worked,** whatever stopped them (the engines, the sandbox, the provider), the report says so and code adds it to the chat's reply. A page that couldn't be reached is in the report as unread, with why.
 - **The model provider's search** is the other choice, in Settings, Tools and models (`settings.web_search`). It is [a model call](models.md), counted and stopped at the same limits.
 
 Tried on 28/12/26 through the real proxy with its certificate, once, from one connection: two engines gave ten results each, one gave none and two refused.

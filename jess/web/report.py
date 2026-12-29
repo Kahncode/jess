@@ -45,7 +45,7 @@ class Report(BaseModel):
     # Those the claims are from
     pages: list[PageUsed]
     unread: list[PageUnread]
-    # Every search engine refused, so nothing was looked for
+    # Every search failed, whatever stopped it, so nothing was looked for
     could_not_search: bool
     # Whatever is left in it: even an address it couldn't read may be a page's own choice
     untrusted: Literal[True] = True

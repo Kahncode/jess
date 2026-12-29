@@ -17,7 +17,7 @@ from jess.tools.registry import NOT_SUB_RUNS, RESEARCHERS, Call, Result, tool
 from jess.web.addresses import NotGivenError, OutsideRulesError, addresses_in, checked, same, spellings
 from jess.web.reading import PageUnreadError, read_page
 from jess.web.report import Report
-from jess.web.searching import NoSearchError, search
+from jess.web.searching import search
 
 # What a model reads of a page at once
 _PART = 30_000
@@ -87,7 +87,8 @@ async def web_search(call: Call, wanted: Query) -> Result:
     web = _web(call.held)
     try:
         found = await search(call.held, wanted.query, call.clock())
-    except NoSearchError:
+    except CommandError:
+        # Whatever stopped it, the report says so: what the researcher writes about it may be dropped
         web.refused += 1
         raise
     web.searched += 1
@@ -129,7 +130,7 @@ async def _read(held: HeldRun, web: OnTheWeb, address: str) -> PageRead:
         return web.read[asked]
     try:
         page = await read_page(held, asked)
-    except (PageUnreadError, OutsideRulesError) as error:
+    except CommandError as error:
         web.unread[asked] = error.why if isinstance(error, PageUnreadError) else str(error)
         raise
     web.read |= {asked: page, page.address: page}

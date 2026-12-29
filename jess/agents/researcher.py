@@ -8,6 +8,7 @@ have been told to write one, with your words in it.
 
 from collections.abc import Callable
 from datetime import datetime
+from urllib.parse import urlsplit
 
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,7 +25,7 @@ from jess.db.item_models import Item
 from jess.db.run_models import ToolCall
 from jess.db.time_models import Run
 from jess.tools.grants import grants_for
-from jess.web.addresses import addresses_in, same
+from jess.web.addresses import OutsideRulesError, addresses_in, checked, same
 from jess.web.report import Findings, Report, report_of
 
 _NOT_YOURS = "It came from something someone else wrote: only the user can have it opened, by writing it here"
@@ -36,7 +37,7 @@ async def research(held: HeldRun, question: str, clock: Callable[[], datetime]) 
         given = await _yours(session, held, asked) if asked else asked
 
     def prepare(researcher: HeldRun) -> None:
-        researcher.web = OnTheWeb(given=set(given), unread=dict.fromkeys(sorted(asked - given), _NOT_YOURS))
+        researcher.web = OnTheWeb(given=set(given), unread=_unread(question, asked - given))
 
     task = SubTask(
         Role.RESEARCH,
@@ -50,6 +51,19 @@ async def research(held: HeldRun, question: str, clock: Callable[[], datetime]) 
         clock=clock,
     )
     return await in_sub_run(held, task)
+
+
+def _unread(question: str, refused: set[str]) -> dict[str, str]:
+    """Why, by address as `web_open` notes it. Not a bare name: Node.js is written as a site is, and is none."""
+    whole, unread = addresses_in(question), dict[str, str]()
+    for each in sorted(refused):
+        if each not in whole and not urlsplit(each).path.strip("/"):
+            continue
+        try:
+            unread[checked(each).address] = _NOT_YOURS
+        except OutsideRulesError as error:
+            unread[each] = str(error)
+    return unread
 
 
 async def _yours(session: AsyncSession, held: HeldRun, asked: set[str]) -> set[str]:

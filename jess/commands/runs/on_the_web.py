@@ -19,6 +19,6 @@ class OnTheWeb:
     read: dict[str, PageRead] = field(default_factory=dict)
     # What couldn't be read, with why
     unread: dict[str, str] = field(default_factory=dict)
-    # Searches that were answered, and those no engine took
+    # Searches that were answered, and those that failed
     searched: int = 0
     refused: int = 0
