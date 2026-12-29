@@ -36,7 +36,9 @@ from jess.db.notification_models import NotificationKind
 FAILED = "runs.failed"
 BLOCKED = "runs.blocked"
 NEEDS_YOU = "runs.needs_you"
-type CardKind = Literal["runs.failed", "runs.blocked", "runs.needs_you"]
+# Raised by `jess.commands.skills.asking`
+SKILL_FAILING = "skills.failing"
+type CardKind = Literal["runs.failed", "runs.blocked", "runs.needs_you", "skills.failing"]
 
 TRY_NOW = "try_now"
 STOP = "stop"

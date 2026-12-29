@@ -77,6 +77,7 @@ FILLING = [
     "items.split",
     "library.keep",
     "library.keep_draft",
+    "skills.write",
     "mail.close_meeting",
     "mail.correct",
     "mail.record_move",
@@ -109,6 +110,11 @@ _READ: LiteralString = (
     "INSERT INTO library_reads (run_id, path, user_id, version)"
     " SELECT id, 'library/shared/dates.py', user_id, repeat('a', 40) FROM runs LIMIT 1"
 )
+# And of the skills: a use, and an example that was checked
+_SKILLS: list[LiteralString] = [
+    "INSERT INTO skill_uses (run_id, skill, user_id) SELECT id, 'theme', user_id FROM runs LIMIT 1",
+    "INSERT INTO skill_checks (id, user_id, digest, passed) VALUES (uuidv7(), jess_user_id(), repeat('a', 64), true)",
+]
 PLANNING_ROWS: list[LiteralString] = [
     "INSERT INTO measures (id, user_id, item_id, name, method) VALUES (uuidv7(), jess_user_id(), :item, 'km', 'asked')",
     (
@@ -144,7 +150,8 @@ async def fill(session: AsyncSession) -> None:
     await fill_imports(session)
     await fill_planning_tables(session, item.id)
     await fill_run_tables(session, item.id)
-    await session.execute(text(_READ))
+    for statement in (_READ, *_SKILLS):
+        await session.execute(text(statement))
     await fill_writing(session)
     await fill_push(session)
     await start_replan(session)

@@ -16,7 +16,7 @@ data/skills/
 │   └── scripts/            one module for each script
 │       ├── total.py
 │       └── total_test.py
-└── prose/<name>/           prose skills. Not in use yet
+└── prose/<name>/           a skill: SKILL.md and example.json (as-built/skills.md)
 ```
 
 - **Only `shared/` and `scripts/` are written in.** A module's name is in lower case, with digits and underscores, 60 characters at most. `library/needs.py` and the `__init__.py` files are Jess's own.

@@ -25,6 +25,7 @@ from jess.commands.effects.checking import Answers, Questions, questions_of, sai
 from jess.commands.effects.deciding import Wanted, asker_of, decide, is_declined, rules_of
 from jess.commands.effects.journal import begin
 from jess.commands.layer import Command, CommandError, Done
+from jess.commands.skills.relying import refuse_unchecked
 from jess.db.effect_models import EffectRow
 from jess.db.user import require_user
 from shared.effect_contract import Claim
@@ -68,6 +69,7 @@ class RequestEffect(Command[Requested]):
     opinion: Opinion | None = None
 
     async def apply(self, session: AsyncSession) -> Done[Requested]:
+        await refuse_unchecked(session)
         wanted = Wanted.by(await asker_of(session), self.effect.build(), self.target)
         declared, claim, title = wanted.declared, wanted.claim, wanted.effect.title()
         # Two runs that want the same take turns

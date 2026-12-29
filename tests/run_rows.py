@@ -114,6 +114,14 @@ SCRIPTS = {
 }
 # Kept once it passed, or waits for you after someone else's words (`library.keep` refuses it then)
 WRITES_SCRIPTS = {"scripts_write": frozenset({"library.keep", "library.keep_draft"})}
+# Ways of doing what needs judgment: reading one gives a run no other tool than these rows
+SKILLS = {"skills_find": frozenset[str](), "skills_read": frozenset[str]()}
+# In use at once, or waiting for you after someone else's words (`skills.write` refuses it then)
+WRITES_SKILLS = {"skills_write": frozenset({"skills.write", "library.keep_draft"})}
+# You said what a skill gave is wrong, in your own words
+CORRECTS_SKILLS = {"skills_corrected": frozenset[str]()}
+# The draft of your look alone, when you ask in a chat
+THEME = {"theme_read": frozenset[str](), "theme_write": frozenset[str]()}
 KEEP_IN_RITUAL = {"ritual_keep": {"rituals.keep"}}
 
 # The interview about how you write: a question, and a card with the page's changes. Nothing else, not even to read
@@ -127,13 +135,15 @@ SERVICE_READS = {"services.read": frozenset[str](), "services_find": frozenset[s
 SERVICE_ACTIONS = {"services.act": frozenset({"effects.request"})}
 
 type Tools = Mapping[str, set[str] | frozenset[str]]
-SUB_RUN: Tools = READS | ITEMS | CODE | SCRIPTS | SERVICE_READS
-UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT | OFFERS | REACHES | WRITES_SCRIPTS | SERVICE_ACTIONS
+SUB_RUN: Tools = READS | ITEMS | CODE | SCRIPTS | SKILLS | SERVICE_READS
+UNWATCHED: Tools = (
+    SUB_RUN | ASKS | BRAIN | WAY_OUT | OFFERS | REACHES | WRITES_SCRIPTS | WRITES_SKILLS | SERVICE_ACTIONS
+)
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
-    "chat": UNWATCHED | PLAN | OF_PEOPLE | CHANGE_RITUALS | REVIEW | MAIL | GO_THROUGH,
+    "chat": UNWATCHED | PLAN | OF_PEOPLE | CHANGE_RITUALS | REVIEW | MAIL | GO_THROUGH | CORRECTS_SKILLS | THEME,
     # A part of your own in a ritual, by itself or as a chat
-    "ritual": UNWATCHED | PLAN | OF_PEOPLE | KEEP_IN_RITUAL,
+    "ritual": UNWATCHED | PLAN | OF_PEOPLE | KEEP_IN_RITUAL | CORRECTS_SKILLS,
     # A part tried before it is saved: it changes nothing
     "ritual_try": READS,
     "wake": UNWATCHED,
@@ -166,6 +176,10 @@ MODEL_RUNS = {
     ("agreement.read_strict", "yours"): ModelRun(frozenset({"decisions.raise"})),
     # A ritual's first lines, from its rows
     ("rituals.word_run", "yours"): ModelRun(frozenset()),
+    # A fix for a skill that went wrong twice: a draft, which waits for you
+    ("skills.fix_run", "yours"): ModelRun(frozenset({"library.keep_draft"})),
+    # The same, from what a run gave after reading someone else's words
+    ("skills.fix_run", "shared"): ModelRun(frozenset({"library.keep_draft"}), tainted=True),
     # The brain, a group of pages at a time: what it changes is Jess's own, and it asks on the page about the rest
     ("brain.tidy_run", "yours"): ModelRun(frozenset({"brain.merge_pages", "brain.mend_link", "brain.ask_which"})),
     # Someone else's claims among its facts: the same, and none of it makes a claim something you said
@@ -204,6 +218,8 @@ OF_MAIL = {
     "writing.read_sent",
     "calendar.notes_run",
 }
+# Those of a skill: tests/test_skills_in_routines.py
+OF_SKILLS = {"skills.fix_run"}
 # The two of a file, one after the other
 OF_SOURCES = {"sources.read_run", "sources.go_run"}
 # Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `ritual` and `ritual_try` rows

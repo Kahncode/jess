@@ -1,0 +1,8 @@
+{
+  "given": "I'd like everything darker, please. I use the light mode by day and the dark one at night.",
+  "answer": {
+    "changes_live": {"asks": "Does what you do change what the user sees at once, before they preview and keep it", "is": false},
+    "modes": {"asks": "In how many modes you set the colors", "is": 2},
+    "by": {"asks": "What you change first", "is": "tokens", "one_of": ["tokens", "classes", "images"]}
+  }
+}

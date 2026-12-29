@@ -55,6 +55,7 @@ async def resume_run(session: AsyncSession, decision_id: str, answered_at: str) 
     from jess.commands.runs.agents import queue_run  # noqa: PLC0415 - which parks runs with this module
     from jess.commands.runs.leases import NewRun, RunKind  # noqa: PLC0415
     from jess.commands.runs.questions import answered, use_answer  # noqa: PLC0415
+    from jess.commands.skills.uses import carry_uses  # noqa: PLC0415
 
     query = select(Decision).where(Decision.id == UUID(decision_id)).with_for_update()
     card = (await session.execute(query)).scalar_one_or_none()
@@ -77,5 +78,6 @@ async def resume_run(session: AsyncSession, decision_id: str, answered_at: str) 
     )
     run_id = await queue_run(session, job_app.tasks[asked.state["job"]], new)
     await carry_sources(session, asked.id, run_id)
+    await carry_uses(session, asked.id, run_id)
     await session.execute(update(Run).where(Run.id == asked.id).values(state=None))
     await use_answer(session, card.id, run_id)

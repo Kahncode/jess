@@ -2447,6 +2447,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/library/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Skills
+         * @description By name, those parked too.
+         */
+        get: operations["get_skills_api_library_skills_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/skills/{name}/pinned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Pin
+         * @description A pinned one is never parked.
+         */
+        put: operations["pin_api_library_skills__name__pinned_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/links": {
         parameters: {
             query?: never;
@@ -7772,6 +7812,8 @@ export interface components {
              */
             id: string;
             kind: components["schemas"]["DraftKind"];
+            /** Of Release */
+            of_release: boolean;
             /** Paths */
             paths: string[];
             /** Space Id */
@@ -11035,6 +11077,11 @@ export interface components {
          * @enum {string}
          */
         PingProblem: "no_answer" | "no_check" | "same";
+        /** Pinned */
+        Pinned: {
+            /** Pinned */
+            pinned: boolean;
+        };
         /**
          * PinnedOnSomething
          * @description A block you pinned that is on a meeting, or on another pinned block: it isn't moved.
@@ -12640,6 +12687,29 @@ export interface components {
              * @default false
              */
             other_device: boolean;
+        };
+        /** SkillFound */
+        SkillFound: {
+            /** Description */
+            description: string;
+            /** Failing */
+            failing: boolean;
+            /** Last Used */
+            last_used: string | null;
+            /** Name */
+            name: string;
+            /** Parked */
+            parked: boolean;
+            /** Pinned */
+            pinned: boolean;
+            /** Problem */
+            problem: string | null;
+            /** Routines */
+            routines: string[];
+            /** Scripts */
+            scripts: string[];
+            /** Space Id */
+            space_id: string | null;
         };
         /** SlippedDay */
         SlippedDay: {
@@ -20583,6 +20653,68 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_skills_api_library_skills_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillFound"][];
+                };
+            };
+        };
+    };
+    pin_api_library_skills__name__pinned_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Pinned"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such skill */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

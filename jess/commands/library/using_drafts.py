@@ -11,7 +11,7 @@ from uuid import UUID
 
 from jess.commands.layer import Actor, CommandError, Executed, execute
 from jess.commands.library import changing
-from jess.commands.library.drafts import DraftKind, SkillDraftError, UseDraft, read_draft
+from jess.commands.library.drafts import DraftKind, UseDraft, read_draft
 from jess.commands.library.recorded import NotCheckedError
 from jess.data_repo import DataRepo, blob_id
 from jess.db.database import data_root
@@ -38,8 +38,13 @@ async def use_draft(bench: Bench, draft_id: UUID) -> Executed[None]:
     """
     Raises `ChecksFailedError` when it doesn't pass on what is in use now, and `DraftOutdatedError` when it can't be put there.
 
-    The draft then waits as before, and what is in use stays.
+    The draft then waits as before, and what is in use stays. A skill has no code to check: it is held to its limits.
     """
+    if await _is_skill(bench, draft_id):
+        from jess.commands.skills.writing import UseSkillDraft  # noqa: PLC0415 - skills use these drafts
+
+        async with bench.record.transaction() as session:
+            return await execute(session, UseSkillDraft(draft_id=draft_id), actor=Actor.YOU)
     for left in reversed(range(changing.TRIES)):
         command = await _checked(bench, draft_id)
         try:
@@ -51,15 +56,18 @@ async def use_draft(bench: Bench, draft_id: UUID) -> Executed[None]:
     raise AssertionError  # the last try returns, or raises
 
 
+async def _is_skill(bench: Bench, draft_id: UUID) -> bool:
+    async with bench.record.transaction() as session:
+        return (await read_draft(session, draft_id))[0].kind is DraftKind.SKILL
+
+
 async def _checked(bench: Bench, draft_id: UUID) -> UseDraft:
     async with bench.record.transaction() as session:
-        view, files = await read_draft(session, draft_id)
+        _, files = await read_draft(session, draft_id)
         root = data_root(session)
-    if view.kind is DraftKind.SKILL:
-        raise SkillDraftError
     library = await changing.look_over(bench)
     assert root is not None  # noqa: S101 - `look_over` read the library there
-    wanted = await asyncio.to_thread(_on_what_is_in_use, DataRepo(root), files, library.in_use)
+    wanted = await asyncio.to_thread(on_what_is_in_use, DataRepo(root), files, library.in_use)
     passed = await changing.checked(bench, library, wanted, tidy=True)
     if not passed.passed:
         raise changing.ChecksFailedError(passed.problems)
@@ -69,7 +77,8 @@ async def _checked(bench: Bench, draft_id: UUID) -> UseDraft:
     return UseDraft(draft_id=draft_id, files=texts, scripts=passed.scripts)
 
 
-def _on_what_is_in_use(repo: DataRepo, files: Sequence[LibraryDraftFile], in_use: Tree) -> Mapping[str, bytes | None]:
+def on_what_is_in_use(repo: DataRepo, files: Sequence[LibraryDraftFile], in_use: Tree) -> Mapping[str, bytes | None]:
+    """What each file would hold: the draft's, put on what is in use now. `DraftOutdatedError` when it can't be. Blocking."""
     made_on = repo.contents([each.made_on for each in files if each.made_on is not None])
     return {each.path: _put(each, in_use.get(each.path), made_on) for each in files}
 

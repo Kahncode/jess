@@ -1,0 +1,165 @@
+"""Skills (tech §4.6): their limits, how they are written, found, parked and put together with a release's."""
+
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from uuid import UUID
+
+import pytest
+
+from jess.commands import Actor, undo
+from jess.commands.skills.listing import skill_index
+from jess.db.database import Database
+from jess.settings import DataSettings, JessSettings
+from jess.skills import written
+from jess.skills.written import BadSkillError, Content, read_skill
+from tests.brain_desk import data_folder
+from tests.conftest import ScratchDatabase
+from tests.fake_openrouter import calls, says
+from tests.skill_desk import EXAMPLE, SkillDesk, skill, skill_desk
+
+
+@pytest.fixture
+def settings(migrated_database: ScratchDatabase, tmp_path: Path) -> JessSettings:
+    return migrated_database.settings().model_copy(update={"data": DataSettings(root=data_folder(tmp_path))})
+
+
+@pytest.fixture
+async def desk(
+    settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[SkillDesk]:
+    async with skill_desk(settings, database, user_id, tmp_path, monkeypatch) as desk:
+        yield desk
+
+
+def ships(monkeypatch: pytest.MonkeyPatch, text: str) -> None:
+    monkeypatch.setattr(written, "shipped", lambda: {"minutes": Content(text, EXAMPLE)})
+
+
+async def index(desk: SkillDesk, after: timedelta = timedelta()) -> str:
+    async with desk.rituals.chats.work.transaction() as session:
+        return await skill_index(session, [], datetime.now(UTC) + after) or ""
+
+
+@pytest.mark.parametrize(
+    ("text", "example", "why"),
+    [
+        ("Write them short.\n", None, "between two lines of ---"),
+        (skill(description="é" * 81), None, "160 bytes at most: this is 162"),
+        (skill("a" * 12_000), EXAMPLE * 4, "over the 12288"),
+        (skill("Never guess.\nIMPORTANT: be short.\nYou MUST ask."), None, "this belongs in code"),
+        (skill(name="notes"), None, "its folder's"),
+        (skill(tools=["mail_send"]), None, "tools"),
+        (skill(), '{"given": "x", "answer": {}}', "example"),
+    ],
+)
+def test_a_skill_over_a_limit_is_refused_with_why(text: str, example: str | None, why: str) -> None:
+    with pytest.raises(BadSkillError) as refused:
+        read_skill("minutes", Content(text, example))
+    assert why in str(refused.value)
+
+
+def test_the_skills_that_come_with_jess_are_within_the_limits() -> None:
+    for name, content in written.shipped().items():
+        assert content.example
+        read_skill(name, content)
+
+
+async def test_what_you_change_by_hand_is_yours_and_in_use_once_it_can_be(desk: SkillDesk) -> None:
+    made = await desk.write(skill())
+    assert (desk.path().read_text(encoding="utf-8"), "minutes" in await index(desk)) == (skill(), True)
+
+    desk.path().write_text("No header\n", encoding="utf-8")
+    listed = await desk.listed()
+    assert listed is not None
+    assert "between two lines" in listed["problem"]
+    assert (await desk.settle())["minutes"].text == skill()
+
+    desk.path().write_text(skill("Mine."), encoding="utf-8")
+    row = (await desk.settle())["minutes"]
+    assert (row.text, row.problem) == (skill("Mine."), None)
+    by_hand = await desk.rituals.rows("SELECT DISTINCT actor::text FROM change_sets WHERE summary LIKE '%by hand%'")
+    assert by_hand == [{"actor": "you"}]
+    before = desk.commits()
+    await desk.settle()
+    assert desk.commits() == before
+
+    # Yours isn't written over by undoing what came before it
+    async with desk.rituals.chats.work.transaction() as session:
+        with pytest.raises(Exception, match="since"):
+            await undo(session, made, actor=Actor.YOU)
+    last = await desk.write(skill("Theirs."))
+    async with desk.rituals.chats.work.transaction() as session:
+        await undo(session, last, actor=Actor.YOU)
+    assert desk.path().read_text(encoding="utf-8") == skill("Mine.")
+
+
+async def test_one_nothing_used_for_90_days_is_parked_until_it_is_used(desk: SkillDesk) -> None:
+    await desk.write(skill())
+    assert "minutes" not in await index(desk, timedelta(days=91))
+    assert "minutes" in await index(desk, timedelta(days=89))
+
+    chats = desk.rituals.chats
+    chats.outside.answers = [
+        calls("skills_find", words="minutes of a meeting"),
+        calls("skills_read", name="minutes"),
+        says("OK"),
+    ]
+    await chats.talk("Write my minutes")
+    assert "Turning notes into minutes" in str(chats.asked(1)["messages"][-1])
+    async with chats.work.transaction() as session:
+        assert "minutes" in (await skill_index(session, [], datetime.now(UTC) + timedelta(days=89)) or "")
+
+    await chats.write("PUT", "/library/skills/minutes/pinned", {"pinned": True})
+    assert "minutes" in await index(desk, timedelta(days=900))
+
+
+FIRST = skill("One.\n\nTwo.\n\nThree.\n\nFour.")
+YOURS = skill("One.\n\nTwo, my way.\n\nThree.\n\nFour.\n\nAnd mine.")
+# It changes the line you changed, and another
+RELEASE = skill("One, better.\n\nTwo, their way.\n\nThree.\n\nFour.")
+
+
+async def test_a_release_updates_one_you_left_alone(desk: SkillDesk, monkeypatch: pytest.MonkeyPatch) -> None:
+    ships(monkeypatch, FIRST)
+    await desk.settle()
+    ships(monkeypatch, RELEASE)
+    await desk.settle()
+    assert desk.path().read_text(encoding="utf-8") == RELEASE
+    assert await desk.drafts() == []
+
+    # One you removed stays away
+    await desk.write(None)
+    ships(monkeypatch, FIRST)
+    assert (await desk.settle())["minutes"].text is None
+    assert not desk.path().exists()
+
+
+async def test_a_release_never_takes_a_line_of_yours(desk: SkillDesk, monkeypatch: pytest.MonkeyPatch) -> None:
+    ships(monkeypatch, FIRST)
+    await desk.settle()
+    await desk.write(YOURS)
+    ships(monkeypatch, RELEASE)
+    await desk.settle()
+
+    # It waits, once however often it is looked at, and says what is new and what stays
+    assert (await desk.settle())["minutes"].text == YOURS
+    (draft,) = await desk.drafts()
+    assert draft["of_release"] is True
+    assert "New in this release: One, better." in draft["different"]
+    assert "Stays as you wrote it: Two, my way.; And mine." in draft["different"]
+
+    await desk.use(draft)
+    now = desk.path().read_text(encoding="utf-8")
+    assert now == skill("One, better.\n\nTwo, my way.\n\nThree.\n\nFour.\n\nAnd mine.")
+    await desk.settle()
+    assert await desk.drafts() == []
+
+
+async def test_a_skill_of_yours_with_the_name_of_one_of_jesss_stays(
+    desk: SkillDesk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await desk.write(YOURS)
+    ships(monkeypatch, RELEASE)
+    assert (await desk.settle())["minutes"].text == YOURS
+    assert await desk.drafts() == []

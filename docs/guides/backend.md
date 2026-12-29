@@ -171,7 +171,7 @@ The app keeps one stream open, `GET /api/events` (tech §1.16): every change set
 
 ## The data repository
 
-The data folder is one git repository (§1.13), and `jess.data_repo` alone runs git in it. Only the commands of `jess/commands/brain/` write the pages of `brain/` ([as built](../as-built/brain.md)), only those of `jess/commands/writing/` the page of `writing/` ([as built](../as-built/writing.md)), and only those of `jess/commands/library/` the script library in `skills/` ([as built](../as-built/scripts.md)). Code that writes other files under `skills/`, `files/` or `theme/` then commits them, in a thread, as every call here blocks:
+The data folder is one git repository (§1.13), and `jess.data_repo` alone runs git in it. Only the commands of `jess/commands/brain/` write the pages of `brain/` ([as built](../as-built/brain.md)), those of `jess/commands/writing/` the page of `writing/` ([as built](../as-built/writing.md)), those of `jess/commands/library/` the script library in `skills/` ([as built](../as-built/scripts.md)), and those of `jess/commands/skills/` the skills in `skills/prose/` ([as built](../as-built/skills.md)). Code that writes other files under `skills/`, `files/` or `theme/` then commits them, in a thread, as every call here blocks:
 
 ```python
 await asyncio.to_thread(DataRepo(root).commit, Area.SKILL, "add triage")  # "skill: add triage"

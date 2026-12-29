@@ -56,6 +56,8 @@ BOOKKEEPING_TABLES = frozenset(
         "tool_calls",
         "run_sources",
         "run_reached",
+        "skill_uses",
+        "skill_checks",
         # Its files are no part of any undo
         "workspaces",
         "chats",

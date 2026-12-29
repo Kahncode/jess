@@ -17,6 +17,8 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
   `files`: the files of the task they work on.
 - `scripts`: the script library: found and read. `scripts_writing`: changed, once checked. `scripts_running`:
   one of its scripts, run.
+- `skills`: the skills: found, read to be followed, and corrected. `skills_writing`: one written. `theme`: the draft of
+  the user's own look.
 - `services`: the tools of the servers you connected.
 - `sources`: the files you added, searched and read.
 - `writing`: the two tools of the interview about how you write.
@@ -48,7 +50,10 @@ from jess.tools import (
     scripts_running,
     scripts_writing,
     services,
+    skills,
+    skills_writing,
     sources,
+    theme,
     ways_out,
     writing,
 )
@@ -79,7 +84,10 @@ __all__ = [
     "scripts_running",
     "scripts_writing",
     "services",
+    "skills",
+    "skills_writing",
     "sources",
+    "theme",
     "ways_out",
     "writing",
 ]

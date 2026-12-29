@@ -239,6 +239,10 @@ async def finish_in(
     if (await session.execute(ended)).first() is None:
         raise RunStoppedError
     await add_event(session, held.id, "status", {"status": "finished", "result": outcome.result.value})
+    if failed:
+        from jess.commands.skills.fixing import after_failed_run  # noqa: PLC0415 - it queues runs
+
+        await after_failed_run(session, held.id)
 
 
 async def add_cost(session: AsyncSession, run_id: UUID, dollars: Decimal) -> None:

@@ -9,6 +9,7 @@ together under another. A file's name is one plain segment, looked up in its fol
 Every function here is blocking; the API runs them in a thread, one at a time.
 """
 
+import asyncio
 import re
 import shutil
 import uuid
@@ -26,6 +27,10 @@ from jess.theme_json import THEME_JSON, ThemeJson
 FILE_LIMIT = 5 * 1024 * 1024
 TOTAL_LIMIT = 20 * 1024 * 1024
 ENTRY = "theme.css"
+
+# One change to the theme's folder at a time: a file never lands in the middle of a Keep's copy. Held by the API, and by a
+# chat's turn, which works in the same process
+CHANGING = asyncio.Lock()
 
 type Folder = Literal["draft", "live"]
 

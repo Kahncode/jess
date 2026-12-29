@@ -103,8 +103,8 @@ def offered(content: bytes) -> list[str]:
 
 def nearest(modules: Iterable[ScriptFound], words: str, limit: int) -> list[ScriptFound]:
     """Those that share the most words with these, in what they are named, do, take and give."""
-    asked = _words(words)
-    scored = [(len(asked & _words(_about(each))), each) for each in modules]
+    asked = words_in(words)
+    scored = [(len(asked & words_in(_about(each))), each) for each in modules]
     ranked = sorted((pair for pair in scored if pair[0]), key=lambda pair: (-pair[0], pair[1].path))
     return [each for _, each in ranked[:limit]]
 
@@ -114,7 +114,7 @@ def _about(module: ScriptFound) -> str:
     return " ".join([module.path.rpartition("/")[2], module.description, *fields, *module.offers])
 
 
-def _words(text: str) -> set[str]:
+def words_in(text: str) -> set[str]:
     """Without the end of a plural, which is all that sets two of them apart most often."""
     return {each.lower().removesuffix("s") for each in _WORD.findall(text.replace("_", " "))}
 

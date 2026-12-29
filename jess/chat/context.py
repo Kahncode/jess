@@ -2,7 +2,7 @@
 What a chat's model reads (tech §4.5), in one order, so that the provider's cache holds.
 
 1. The stable part: the prompt, an interview's its own, how to work with you, yours then that of the space of the
-   chat's item, your soul file, the index of the scripts, the core facts, then the tools. Kept with the chat until it is compacted, so it is byte for byte the same in every
+   chat's item, your soul file, the indexes of the scripts and the skills, the core facts, then the tools. Kept with the chat until it is compacted, so it is byte for byte the same in every
    turn: what you save meanwhile is read from then on.
 2. The boundary of the cache (`jess.agents.loop`).
 3. What was said, then what is true now: the time, the chat's items or page of the brain, your scheduling rules, how the
@@ -12,7 +12,7 @@ What a chat's model reads (tech §4.5), in one order, so that the provider's cac
 
 import json
 from collections.abc import Iterable, Sequence
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -39,6 +39,7 @@ from jess.commands.items.read import read_item
 from jess.commands.library.listing import script_index, spaces_of
 from jess.commands.scheduling.rules import list_rules
 from jess.commands.settings import read_settings
+from jess.commands.skills.listing import skill_index
 from jess.commands.writing.interviews import interview_of, interview_so_far
 from jess.db.chat_models import Chat, Message
 from jess.jobs import Work
@@ -67,6 +68,8 @@ async def stable_part(session: AsyncSession, chat: Chat, data: Path | None, core
     # An interview has no tool to run one
     if not interview and (scripts := await script_index(session, spaces)):
         stable += f"\n\n{scripts}"
+    if not interview and (skills := await skill_index(session, spaces, datetime.now(UTC))):
+        stable += f"\n\n{skills}"
     if core_facts:
         stable += f"\n\n{core_facts}"
     await touch(session, chat.id, stable=stable)

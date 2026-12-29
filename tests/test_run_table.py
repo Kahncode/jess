@@ -40,6 +40,7 @@ from tests.run_rows import (
     CHATS_OF_THEIR_OWN,
     MODEL_RUNS,
     OF_MAIL,
+    OF_SKILLS,
     OF_SOURCES,
     WAY_OUT,
     ModelRun,
@@ -156,7 +157,9 @@ async def _held_to(row: ModelRun, desk: Capturing | SortingMail, asked: list[fro
         assert _offered(request.content) == ["final_result"]
 
 
-@pytest.mark.parametrize(("job", "words"), [each for each in MODEL_RUNS if each[0] not in OF_MAIL | OF_SOURCES])
+@pytest.mark.parametrize(
+    ("job", "words"), [each for each in MODEL_RUNS if each[0] not in OF_MAIL | OF_SOURCES | OF_SKILLS]
+)
 async def test_a_models_run_has_no_tool_and_only_the_commands_of_its_row(
     desk: Capturing, asked: list[frozenset[str]], job: str, words: str
 ) -> None:
