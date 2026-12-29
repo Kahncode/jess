@@ -70,7 +70,7 @@ export function PartRows({ part, readOnly, endOf }: RowsProps) {
 }
 
 /** Of your own: what came of it. */
-function OwnPart({
+export function OwnPart({
   runId,
   part,
   cards,

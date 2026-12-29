@@ -2,14 +2,14 @@
 // what is ready and under way. On a phone, one column: the questions, your day, then the rest. The morning brief is over
 // it until you close it, and the evening wrap takes its place. Offline, it is the last copy seen, and says from when.
 
-import { useRouter } from "@tanstack/react-router";
-import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Empty } from "@/components/nav";
 import { usePhone } from "@/lib/phone";
 import { Band } from "@/routes/inbox/parts";
 import { UnreadNotice } from "@/routes/week/notices";
 import { useFormat } from "@/shell/format";
+import { useFollow } from "@/shell/use-follow";
 import { Answers, CanWait } from "./answers";
 import { firstOf } from "./arrange";
 import { Brief } from "./brief";
@@ -19,17 +19,6 @@ import { type TodayState, useToday } from "./use-today";
 import { type Head, headOf } from "./words";
 import { Wrap } from "./wrap";
 import { YourDay } from "./your-day";
-
-/** The screen's own links: the router follows them without loading the page again. */
-function useFollow() {
-  const router = useRouter();
-  return (event: MouseEvent) => {
-    const href = (event.target as Element).closest("a")?.getAttribute("href");
-    if (!href?.startsWith("/") || event.metaKey || event.ctrlKey || event.shiftKey) return;
-    event.preventDefault();
-    void router.navigate({ href });
-  };
-}
 
 interface TopProps {
   head: Head;

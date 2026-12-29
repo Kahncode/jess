@@ -17,8 +17,13 @@ import type { Objectives } from "./use-objectives";
 
 const NEW = "new";
 
+/** The week added to; the weekly review has its own. */
+export interface AddingTo extends Pick<Objectives, "first" | "called" | "writes"> {
+  moves: Pick<Objectives["moves"], "open">;
+}
+
 /** What the field holds and finds, and choosing one or adding it: the field empties at once, ready for the next. */
-function useAdding(week: Objectives) {
+function useAdding(week: AddingTo) {
   const [typed, setTyped] = useState("");
   const [shut, setShut] = useState(false);
   const [marked, setMarked] = useState<string | null>(null);
@@ -123,7 +128,7 @@ function Matches({ id, adding }: { id: string; adding: Adding }) {
   );
 }
 
-export function AddObjective({ week }: { week: Objectives }) {
+export function AddObjective({ week }: { week: AddingTo }) {
   const adding = useAdding(week);
   const id = useId();
   const { typed, type, open, marked, setShut, failed, take } = adding;
