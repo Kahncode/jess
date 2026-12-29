@@ -1,6 +1,6 @@
 """What a planning rule's script may be, and what the solver does with any answer it gives (tech §3.6)."""
 
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from uuid import uuid5
 from zoneinfo import ZoneInfo
 
@@ -8,7 +8,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from jess.commands.planning.own_words import OwnRule, as_rules
+from jess.commands.planning.own_words import OwnRule, as_rules, moments
 from jess.commands.scheduling.kinds import OwnWordsRule
 from jess.library.planning import Time, Times
 from jess.library.ruling import contract, wrong_rule
@@ -18,6 +18,9 @@ from tests.solver_weeks import PERIOD, broken, named, task, week
 
 RULE = "from library.planning import Times, Week\n"
 ZONE = ZoneInfo("Europe/Brussels")
+DAYS = [PERIOD.starts_at.astimezone(ZONE).date() + timedelta(days=each) for each in range(7)]
+# As a script says "from then on"
+END = "9999-12-31T23:59:59.999999"
 _NAMES = ("one", "two", "three")
 SAID = OwnWordsRule(words="Not then", script="not_then", version="a" * 40)
 
@@ -51,6 +54,15 @@ def test_the_contract_is_the_file_jess_itself_uses() -> None:
     assert b"class Week(BaseModel)" in contract()
 
 
+@pytest.mark.parametrize("zone", ["Europe/Brussels", "America/New_York"])
+def test_times_without_end_are_those_of_the_days_planned(zone: str) -> None:
+    there = ZoneInfo(zone)
+    [all_of_it] = moments([Time.model_validate({"starts": "0001-01-01T00:00", "ends": END})], DAYS, there)
+    first, last = (datetime.combine(each, time(), there) for each in (DAYS[0], DAYS[-1] + timedelta(days=1)))
+    assert (all_of_it.starts_at, all_of_it.ends_at) == (first, last)
+    assert moments([Time.model_validate({"starts": last.replace(tzinfo=None), "ends": END})], DAYS, there) == ()
+
+
 @st.composite
 def _times(draw: st.DrawFn) -> list[Time]:
     first = PERIOD.starts_at.astimezone(ZONE).replace(tzinfo=None)
@@ -74,6 +86,6 @@ def test_no_plan_breaks_a_rule_in_your_own_words(said: list[tuple[Strength, list
     for index, (strength, answers) in enumerate(said):
         by_task = dict(zip(map(named, _NAMES), answers, strict=True))
         rule = OwnRule(uuid5(named("rule"), str(index)), SAID, strength, frozenset(by_task))
-        rules += as_rules(rule, by_task, ZONE)
+        rules += as_rules(rule, by_task, DAYS, ZONE)
     asked = week(*(task(name) for name in _NAMES), rules=tuple(rules))
     assert broken(asked, solve(asked)) == []

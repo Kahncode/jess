@@ -107,10 +107,20 @@ async def plan(work: Work, client: SecretsClient, run_id: UUID, clock: Callable[
         return
     await _refuse(work, run, refusal)
     if refusal.why is WhyRefused.NO_LONGER_FREE and run.item_id is not None:
+        await _offer_what_is_free(work, client, run.item_id, clock())
+
+
+async def _offer_what_is_free(work: Work, client: SecretsClient, item_id: UUID, now: datetime) -> None:
+    async def read() -> Gathered:
         async with work.transaction() as session:
-            around = await answered(session, lambda: gather(session, clock()))
-            gathered = await get_around(session, client, around)
-            await offer_again(session, run.item_id, gathered)
+            return await gather(session, now)
+
+    try:
+        gathered = await answered(work, read)
+    except RefusedError:
+        return  # The run said why it ended. The open card stays, and is checked again when answered
+    async with work.transaction() as session:
+        await offer_again(session, item_id, await get_around(session, client, gathered))
 
 
 async def _refuse(work: Work, run: PlanRunView, refusal: Refusal) -> None:

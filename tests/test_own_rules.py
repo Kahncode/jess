@@ -1,8 +1,7 @@
 """Planning rules in your own words (features §7, tech §3.6): asked in the sandbox, kept, and never followed before a yes."""
 
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -12,41 +11,20 @@ import pytest
 from sqlalchemy import text
 
 from jess.commands.planning import own_answers
-from jess.commands.proposals.own_words import KeepOwnWords
-from jess.commands.runs.leases import HeldRun
-from jess.commands.scheduling.kinds import OwnWordsRule
-from jess.commands.scheduling.rules import list_rules
+from jess.commands.planning.result import WhyRefused
+from jess.commands.scheduling.kinds import NoGoRule, Strength
+from jess.commands.scheduling.rules import AddRule
 from jess.db.database import Database
 from jess.sandbox.client import Ended, Program
 from jess.settings import DataSettings, JessSettings
-from jess.tools.executor import Answered, call_tool
-from tests.agent_run import agent_run
+from jess.tools.executor import call_tool
 from tests.brain_desk import data_folder
 from tests.code_desk import code_desk
-from tests.conftest import ScratchDatabase, write_headers
-from tests.library_desk import LibraryDesk, library_desk
+from tests.conftest import ScratchDatabase
+from tests.library_desk import library_desk
 from tests.planning_desk import PlanningDesk, at, planning_desk
+from tests.rules_desk import SAID, RulesDesk
 
-SAID = "No calls on Friday afternoons"
-SCRIPT = '''"""{about}."""
-
-from datetime import time
-
-from library.planning import Times, Week, between
-
-
-class Given(Week):
-    pass
-
-
-class Answer(Times):
-    pass
-
-
-def run(given: Given) -> Answer:
-    {body}
-'''
-FRIDAYS = "return Answer(refused=[between(each, time(12), time(0)) for each in given.days if each.weekday() == 4])"
 BROKEN = {
     "never ends": ("while True:\n        pass", "in time"),
     "memory": ("held = []\n    while True:\n        held.append(bytearray(10_000_000))", "memory"),
@@ -54,86 +32,6 @@ BROKEN = {
     # An event's title may be someone else's words: no error repeats them
     "quotes": ("raise ValueError(given.model_dump_json())", "ValueError, line 17"),
 }
-
-
-def its_tests(name: str) -> str:
-    return f"from library.scripts.{name} import run\n\n\ndef test_it() -> None:\n    assert run\n"
-
-
-@dataclass
-class RulesDesk:
-    plan: PlanningDesk
-    library: LibraryDesk
-    # Each run of the sandbox that asked rules: how many
-    ran: list[int] = field(default_factory=list)
-
-    @asynccontextmanager
-    async def chat(self, said: str = SAID) -> AsyncIterator[HeldRun]:
-        async with agent_run(self.plan.work, self.plan.client) as held:
-            async with self.plan.work.transaction() as session:
-                chat = (
-                    "INSERT INTO chats (id, user_id, title) SELECT uuidv7(), user_id, 'Rules' FROM runs WHERE id = :run"
-                )
-                values = {"run": held.id, "said": said}
-                chat_id = (await session.execute(text(f"{chat} RETURNING id"), values)).scalar_one()
-                values |= {"chat": chat_id}
-                await session.execute(text("UPDATE runs SET chat_id = :chat WHERE id = :run"), values)
-                message = (
-                    "INSERT INTO messages (id, user_id, chat_id, author, text, run_id)"
-                    " SELECT uuidv7(), user_id, :chat, 'you', :said, :run FROM runs WHERE id = :run"
-                )
-                await session.execute(text(message), values)
-            yield held
-
-    async def write(self, held: HeldRun, name: str, body: str, about: str = "When not to call") -> Answered:
-        script = SCRIPT.format(body=body, about=about)
-        files = [
-            {"path": f"library/scripts/{name}.py", "text": script},
-            {"path": f"library/scripts/{name}_test.py", "text": its_tests(name)},
-        ]
-        return await self.library.write(held, files)
-
-    async def propose(self, body: str = FRIDAYS, name: str = "friday_calls", **more: Any) -> Answered:  # noqa: ANN401
-        """In a chat where you said it: the script, then the card."""
-        async with self.chat() as held:
-            written = await self.write(held, name, body)
-            assert written.status == "done", written.content
-            asked = {"words": SAID, "script": name, "strength": "always", "applies_to": {"mode": "call"}, **more}
-            return await call_tool(held, "rules_propose_own_words", asked, lambda: self.plan.now)
-
-    async def card(self) -> dict[str, Any]:
-        inbox = (await self.plan.api.api.get("/api/decisions")).json()
-        every = [*inbox["today"], *inbox["this_week"], *inbox["no_rush"]]
-        [card] = [each for each in every if each["kind"].startswith("proposals.")]
-        return card
-
-    async def say_yes(self) -> dict[str, Any]:
-        """The rule there is then."""
-        card = await self.card()
-        body = {"version": card["version"], "answer": {"template": "approve", "approved": True}}
-        said = await self.plan.api.write(f"/api/decisions/{card['id']}/answer", body)
-        assert said.status_code == 200, said.text
-        [rule] = await self.rules()
-        return rule
-
-    async def rules(self) -> list[dict[str, Any]]:
-        every = (await self.plan.api.api.get("/api/rules")).json()
-        return [each for each in every if each["parameters"]["kind"] == "own_words"]
-
-    async def change(self, rule: dict[str, Any], **changes: Any) -> None:  # noqa: ANN401
-        path = f"/api/rules/{rule['id']}"
-        assert (await self.plan.api.api.patch(path, headers=write_headers(), json=changes)).status_code == 200
-
-    async def swap(self, body: str) -> None:
-        """As if a yes had been given to a script that does this: a card for it is never raised."""
-        async with self.chat() as held:
-            await self.write(held, "bad_rule", body, "It doesn't answer")
-        async with self.plan.work.transaction() as session:
-            there = "SELECT in_use FROM library_files WHERE path = 'library/scripts/bad_rule.py'"
-            version = (await session.execute(text(there))).scalar_one()
-            [was] = [each for each in await list_rules(session) if isinstance(each.parameters, OwnWordsRule)]
-        said = OwnWordsRule(words=SAID, script="bad_rule", version=version)
-        await self.plan.run(KeepOwnWords(parameters=said, strength=was.strength, was=was))
 
 
 @pytest.fixture
@@ -161,7 +59,6 @@ async def desk(
             return await run_program(program, **more)
 
         monkeypatch.setattr(own_answers, "run_program", counted)
-        monkeypatch.setattr(own_answers, "SECONDS", 2)
         # As the checks' (`library_desk`): without a user namespace, it counts all that this machine's user runs
         monkeypatch.setattr(own_answers, "LIMITS", replace(own_answers.LIMITS, processes=5000))
         yield made
@@ -225,7 +122,9 @@ async def test_a_replan_with_nothing_new_for_the_rules_starts_no_run(desk: Rules
 
 
 @pytest.mark.parametrize("broken", BROKEN)
-async def test_a_rule_that_does_not_answer_stops_nothing_but_its_replan(desk: RulesDesk, broken: str) -> None:
+async def test_a_rule_that_does_not_answer_stops_nothing_but_its_replan(
+    desk: RulesDesk, broken: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     await desk.plan.task("Call Marta", 60, mode="call")
     await desk.propose()
     rule = await desk.say_yes()
@@ -236,6 +135,8 @@ async def test_a_rule_that_does_not_answer_stops_nothing_but_its_replan(desk: Ru
     await desk.swap(body)
     await desk.change(rule, strength="when_possible")
     await desk.plan.task("Outline", 60, mode="deep")
+    if broken == "never ends":
+        monkeypatch.setattr(own_answers, "SECONDS", 1)
 
     refused = (await desk.plan.replan()).model_dump(mode="json")
 
@@ -248,6 +149,24 @@ async def test_a_rule_that_does_not_answer_stops_nothing_but_its_replan(desk: Ru
     await desk.change(rule, is_on=False)
     await desk.plan.replan()
     assert "Outline" in await desk.plan.blocks()
+
+
+async def test_an_exception_too_late_ends_well_when_a_rule_does_not_answer_for_another_task(desk: RulesDesk) -> None:
+    for title in ("Call Marta", "Call Bruno"):
+        await desk.plan.task(title, 60, mode="call")
+    await desk.propose()
+    await desk.say_yes()
+    all_day = NoGoRule.model_validate({"starts": "09:00", "ends": "18:00"})
+    rule_id = (await desk.plan.run(AddRule(parameters=all_day, strength=Strength.ASK_FIRST))).id
+    # The exception asks about Marta's alone, the new offer about both
+    await desk.swap('return [Answer()][given.task.title == "Call Bruno"]')
+    desk.plan.busy("Meeting", at(25, 9), at(25, 10))
+    body = {"item_id": str(desk.plan.ids["Call Marta"]), "rule_id": str(rule_id), "starts_at": at(25, 9).isoformat()}
+    started = await desk.plan.api.write("/api/plan/exceptions", body)
+
+    ended = await desk.plan.carry_out(UUID(started.json()["id"]))
+
+    assert (ended.refusal and ended.refusal.why, len(desk.ran)) == (WhyRefused.NO_LONGER_FREE, 3)
 
 
 async def test_no_card_for_a_rule_that_does_not_answer_nor_for_words_you_did_not_say(desk: RulesDesk) -> None:

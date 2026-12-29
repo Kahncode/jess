@@ -24,7 +24,7 @@ from jess.commands.series.rules import comes_at
 from jess.db.models import Item, Space
 from jess.db.planning_models import PlannedBlock
 from jess.jobs import Work
-from jess.library.planning import Task, Times
+from jess.library.planning import Task, Time, Times
 from jess.solver.types import Strength
 
 _WEEK, _DAY = 7, timedelta(days=1)
@@ -71,10 +71,12 @@ class _Seen:
         return said is not None and bool(spans.meeting((block.at,), self._never(said, block.at)))
 
     def _never(self, said: Times, within: spans.Span) -> tuple[spans.Span, ...]:
-        zone = self.given.zone
-        refused = moments(said.refused, zone)
-        beyond = () if said.allowed is None else spans.without((within,), moments(said.allowed, zone))
+        refused = self._moments(said.refused)
+        beyond = () if said.allowed is None else spans.without((within,), self._moments(said.allowed))
         return spans.meeting(spans.merged([*refused, *beyond]), (within,))
+
+    def _moments(self, times: Iterable[Time]) -> tuple[spans.Span, ...]:
+        return moments(times, self.given.days, self.given.zone)
 
     def _ruled_out(self, within: spans.Span) -> Iterator[RuledOut]:
         """What it says of every mode alike is said once, without them."""
@@ -82,9 +84,7 @@ class _Seen:
             modes: dict[tuple[spans.Span, ...], list[Mode | None]] = {}
             for mode, said in self.by_mode.items():
                 found = (
-                    spans.meeting(moments(said.penalised, self.given.zone), (within,))
-                    if rather_not
-                    else self._never(said, within)
+                    spans.meeting(self._moments(said.penalised), (within,)) if rather_not else self._never(said, within)
                 )
                 modes.setdefault(found, []).append(mode)
             for found, those in modes.items():

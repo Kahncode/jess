@@ -147,7 +147,7 @@ class _Translation:
         return OwnRule(rule.id, said, Strength(rule.strength.value), tasks)
 
     def add_own(self, rule: OwnRule, answers: Mapping[UUID, Times]) -> None:
-        for made in as_rules(rule, answers, self.zone):
+        for made in as_rules(rule, answers, self.days, self.zone):
             self.origins[made.id] = rule.id
             self.rules.append(made)
 

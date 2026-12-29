@@ -11,7 +11,7 @@ import json
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo
@@ -192,12 +192,14 @@ def _digest(value: object) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
-def moments(times: Iterable[Time], zone: ZoneInfo) -> tuple[spans.Span, ...]:
+def moments(times: Iterable[Time], days: Sequence[date], zone: ZoneInfo) -> tuple[spans.Span, ...]:
+    """On the days planned alone: "from then on" may end in the year 9999, which no other time zone can say."""
+    first, last = datetime.combine(days[0], time()), datetime.combine(days[-1] + _DAY, time())
+    within = ((max(each.starts, first), min(each.ends, last)) for each in times)
     found = [
-        spans.Span(
-            comes_at(each.starts.date(), each.starts.time(), zone), comes_at(each.ends.date(), each.ends.time(), zone)
-        )
-        for each in times
+        spans.Span(comes_at(starts.date(), starts.time(), zone), comes_at(ends.date(), ends.time(), zone))
+        for starts, ends in within
+        if starts < ends
     ]
     # Empty when a clock change skips all of it
     return spans.merged(each for each in found if each.starts_at < each.ends_at)
@@ -211,7 +213,7 @@ class _Same:
     tasks: set[UUID] = field(default_factory=set)
 
 
-def as_rules(rule: OwnRule, answers: Mapping[UUID, Times], zone: ZoneInfo) -> Iterator[Rule]:
+def as_rules(rule: OwnRule, answers: Mapping[UUID, Times], days: Sequence[date], zone: ZoneInfo) -> Iterator[Rule]:
     """
     One rule of the solver for the times allowed and refused together, so one exception to it is enough.
 
@@ -223,15 +225,15 @@ def as_rules(rule: OwnRule, answers: Mapping[UUID, Times], zone: ZoneInfo) -> It
         groups.setdefault(said.model_dump_json(), _Same(said)).tasks.add(task_id)
     for name, same in sorted(groups.items()):
         tasks = frozenset(same.tasks)
-        refused = moments(same.times.refused, zone)
+        refused = moments(same.times.refused, days, zone)
         if same.times.allowed is not None:
-            left = spans.without(moments(same.times.allowed, zone), refused)
+            left = spans.without(moments(same.times.allowed, days, zone), refused)
             yield Within(id=uuid5(rule.id, f"holds-{name}"), strength=rule.strength, spans=_spans(left), tasks=tasks)
         elif refused:
             yield Outside(
                 id=uuid5(rule.id, f"holds-{name}"), strength=rule.strength, spans=_spans(refused), tasks=tasks
             )
-        if rather_not := moments(same.times.penalised, zone):
+        if rather_not := moments(same.times.penalised, days, zone):
             made = uuid5(rule.id, f"rather-{name}")
             yield Outside(id=made, strength=Strength.WHEN_POSSIBLE, spans=_spans(rather_not), tasks=tasks)
 
