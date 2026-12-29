@@ -81,7 +81,8 @@ function UndoAll({ tasks }: { tasks: readonly Slipped[] }) {
   const undo = useUndo();
   const [busy, setBusy] = useState(false);
   const moved = tasks.filter((task) => task.change_set_id);
-  if (!moved.length) return null;
+  const [first] = moved;
+  if (!first) return null;
   const all = async () => {
     setBusy(true);
     // Two of them may have been moved by one change
@@ -90,7 +91,14 @@ function UndoAll({ tasks }: { tasks: readonly Slipped[] }) {
     setBusy(false);
   };
   return (
-    <Button small action="undo" disabled={busy} aria-busy={busy} onClick={() => void all()}>
+    <Button
+      small
+      action="undo"
+      disabled={busy}
+      aria-busy={busy}
+      aria-label={moved.length === 1 ? `Undo the new time of ${first.title}` : undefined}
+      onClick={() => void all()}
+    >
       {UNDO[moved.length] ?? `Undo all ${String(moved.length)}`}
     </Button>
   );

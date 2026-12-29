@@ -1,7 +1,7 @@
 /*
  * Today, from the mockups' daily.css (.d-three, .d-stack, .d-row, .d-event, .d-ask): what to decide, your day, and what
- * is under way, side by side; one column on a phone; the morning brief over it, and the evening wrap in its place. Plain CSS in readable classes, in the components layer
- * (index.css); only tokens (web/tests/rules.test.ts).
+ * is under way, side by side; one column on a phone; the morning brief over it, and the evening wrap in its place.
+ * Plain CSS in readable classes, in the components layer (index.css); only tokens (web/tests/rules.test.ts).
  */
 
 .today {

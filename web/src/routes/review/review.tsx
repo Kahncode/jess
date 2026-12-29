@@ -260,29 +260,31 @@ export function ReviewScreen() {
   const { data: review, isError, refetch } = useQuery(reviewQuery);
   const [ended, setEnded] = useState(false);
   return (
-    <div className="today-body" onClick={follow}>
-      {review === undefined && isError && (
-        <>
-          <Warning>I can&apos;t show your review just now.</Warning>
-          <div>
-            <Button action="run" onClick={() => void refetch()}>
-              Try again
-            </Button>
-          </div>
-        </>
-      )}
-      {review !== undefined &&
-        (review?.state === "open" ? (
-          <Open
-            key={review.id}
-            review={review}
-            onFinished={() => {
-              setEnded(true);
-            }}
-          />
-        ) : (
-          <Over review={review} ended={ended} />
-        ))}
+    <div className="today" onClick={follow}>
+      <div className="today-body">
+        {review === undefined && isError && (
+          <>
+            <Warning>I can&apos;t show your review just now.</Warning>
+            <div>
+              <Button action="run" onClick={() => void refetch()}>
+                Try again
+              </Button>
+            </div>
+          </>
+        )}
+        {review !== undefined &&
+          (review?.state === "open" ? (
+            <Open
+              key={review.id}
+              review={review}
+              onFinished={() => {
+                setEnded(true);
+              }}
+            />
+          ) : (
+            <Over review={review} ended={ended} />
+          ))}
+      </div>
     </div>
   );
 }
