@@ -59,7 +59,9 @@ it("sends each file attached with how far it is, then follows Jess reading it", 
     FakeEventSource.latest().emit("changed", { tables: ["sources"] });
   });
   await waitFor(() => {
-    expect(lines().getAllByText(/I can't read this kind of file/)).toHaveLength(2);
+    expect(lines().getAllByText(/I couldn't work out how to read this kind of file/)).toHaveLength(
+      2,
+    );
   });
   expect(lines().getByRole("button", { name: "Open tools.zip" })).toBeVisible();
 });
