@@ -4146,6 +4146,180 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reviews/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Latest Review
+         * @description The one that is open, or else the last. None before the first.
+         */
+        get: operations["get_latest_review_api_reviews_latest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviews/{review_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Review */
+        get: operations["get_review_api_reviews__review_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviews/{review_id}/at": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Where You Are
+         * @description The part you are at, to go on from on any device.
+         */
+        put: operations["put_where_you_are_api_reviews__review_id__at_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviews/{review_id}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finish Review */
+        post: operations["finish_review_api_reviews__review_id__done_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviews/{review_id}/last-week/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Correct Last Week
+         * @description What you say came of an objective. A task you say is done is finished, and one you say isn't is open again.
+         */
+        put: operations["correct_last_week_api_reviews__review_id__last_week__item_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviews/{review_id}/objectives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep Objectives
+         * @description Those kept are chosen for the week; those left aren't, nor suggested at the next review.
+         */
+        post: operations["keep_objectives_api_reviews__review_id__objectives_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviews/{review_id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan My Week
+         * @description Plan its week, or give the run under way. Its end is told as `plan_runs` in the live stream.
+         */
+        post: operations["plan_my_week_api_reviews__review_id__plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviews/{review_id}/questions/{question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Question
+         * @description One of its `answers`. `step`, the title of a task to add, goes with `step` and `first_step`.
+         */
+        post: operations["answer_question_api_reviews__review_id__questions__question_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviews/{review_id}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Skip Review
+         * @description No review for that week. The next one comes at its own time.
+         */
+        post: operations["skip_review_api_reviews__review_id__skip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rituals": {
         parameters: {
             query?: never;
@@ -5605,6 +5779,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * About
+         * @description Stored: never rename one.
+         * @enum {string}
+         */
+        About: "no_step" | "never" | "in_the_way";
         /**
          * Above
          * @description What it would have if it said nothing itself.
@@ -8457,6 +8637,12 @@ export interface components {
              */
             windows: string[];
         };
+        /**
+         * How
+         * @description Stored: never rename one.
+         * @enum {string}
+         */
+        How: "done" | "partly_done" | "not_touched";
         /** HowFarBack */
         HowFarBack: {
             back: components["schemas"]["Back"];
@@ -9000,6 +9186,19 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** Kept */
+        Kept: {
+            /**
+             * Kept
+             * @default []
+             */
+            kept: string[];
+            /**
+             * Left
+             * @default []
+             */
+            left: string[];
+        };
         /**
          * KeptOn
          * @description The brain page a part of your own keeps what came out of it on.
@@ -9128,6 +9327,25 @@ export interface components {
             link: string | null;
         };
         LastResult: components["schemas"]["RunResult"] | ("interrupted" | "skipped" | "blocked" | "missed" | "stopped");
+        /** LastWeekObjective */
+        LastWeekObjective: {
+            /** Done */
+            done: components["schemas"]["ItemRef"][];
+            found: components["schemas"]["How"];
+            how: components["schemas"]["How"];
+            item: components["schemas"]["ItemSummary"];
+            /** Left */
+            left: components["schemas"]["ItemRef"][];
+            parent: components["schemas"]["ItemRef"] | null;
+            /** Planned */
+            planned: components["schemas"]["PlannedTime"][];
+            /** Times Done */
+            times_done: number;
+            /** Weeks Chosen */
+            weeks_chosen: number;
+            /** Worked On */
+            worked_on: string | null;
+        };
         /**
          * Learned
          * @description A correction of yours. Its sender's name is someone else's words.
@@ -9392,6 +9610,18 @@ export interface components {
             /** Until */
             until: string | null;
         };
+        /** LooseEndAnswer */
+        LooseEndAnswer: {
+            answer: components["schemas"]["LooseEndSaid"];
+            /** Step */
+            step?: string | null;
+        };
+        /**
+         * LooseEndSaid
+         * @description Stored: never rename one.
+         * @enum {string}
+         */
+        LooseEndSaid: "wait" | "step" | "done" | "next_week" | "not_next_week" | "leave_alone" | "first_step" | "avoiding" | "something_else";
         /**
          * MailChoice
          * @description What Jess may do in an account's mailbox (D141): nothing, or read and write drafts, and only then the rest.
@@ -10075,6 +10305,24 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** NextWeek */
+        NextWeek: {
+            /** Free Min */
+            free_min: number | null;
+            /** Kept Min */
+            kept_min: number;
+            /** Objectives */
+            objectives: components["schemas"]["Objective"][];
+            /** Suggested Min */
+            suggested_min: number;
+            /** Suggestions */
+            suggestions: components["schemas"]["Suggested"][];
+            /**
+             * Week
+             * Format: date
+             */
+            week: string;
+        };
         /**
          * NoFitBeside
          * @description A task that doesn't fit before its due date: the task, and what each day until then has left.
@@ -10206,6 +10454,10 @@ export interface components {
             state: components["schemas"]["ObjectiveState"];
             /** Weeks Chosen */
             weeks_chosen: number;
+        };
+        /** ObjectiveCorrected */
+        ObjectiveCorrected: {
+            how: components["schemas"]["How"];
         };
         /**
          * ObjectiveState
@@ -10969,6 +11221,8 @@ export interface components {
             status: components["schemas"]["PlanRunStatus"];
             /** Undone */
             undone: boolean;
+            /** Week */
+            week: string | null;
         };
         /** PlanView */
         PlanView: {
@@ -11153,6 +11407,22 @@ export interface components {
             credential: {
                 [key: string]: unknown;
             };
+        };
+        /** QuestionView */
+        QuestionView: {
+            about: components["schemas"]["About"];
+            answer: components["schemas"]["LooseEndSaid"] | null;
+            /** Answers */
+            answers: components["schemas"]["LooseEndSaid"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            item: components["schemas"]["ItemRef"];
+            never: components["schemas"]["NeverGotTo"] | null;
+            parent: components["schemas"]["ItemRef"] | null;
+            step: components["schemas"]["ItemRef"] | null;
         };
         /** QuietTime */
         QuietTime: {
@@ -11585,11 +11855,27 @@ export interface components {
              */
             outcome: "passed" | "failed";
         };
+        /** ReviewPlan */
+        ReviewPlan: {
+            /** Did Not Fit */
+            did_not_fit: components["schemas"]["DidNotFit"][];
+            run: components["schemas"]["PlanRunView"] | null;
+            /** Titles */
+            titles: {
+                [key: string]: string;
+            };
+        };
         /**
          * ReviewRhythm
          * @enum {string}
          */
         ReviewRhythm: "weekly" | "monthly" | "quarterly" | "yearly";
+        /**
+         * ReviewState
+         * @description Stored: never rename one.
+         * @enum {string}
+         */
+        ReviewState: "open" | "done" | "skipped" | "replaced";
         /** ReviewView */
         ReviewView: {
             capture: components["schemas"]["CaptureView"];
@@ -12324,7 +12610,7 @@ export interface components {
          * @description Stored: never rename one.
          * @enum {string}
          */
-        Shipped: "brief" | "wrap" | "send_list";
+        Shipped: "brief" | "wrap" | "weekly_review" | "send_list";
         /** ShippedKept */
         ShippedKept: {
             /**
@@ -12342,6 +12628,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Kind */
+            kind: string | null;
             /** Name */
             name: string;
             /** Page */
@@ -12729,6 +13017,14 @@ export interface components {
             /** Who */
             who: string;
         };
+        /** StoppedAt */
+        StoppedAt: {
+            /**
+             * Part Id
+             * Format: uuid
+             */
+            part_id: string;
+        };
         /** StoppedRun */
         StoppedRun: {
             /**
@@ -12787,6 +13083,16 @@ export interface components {
             key: string;
             /** P256Dh */
             p256dh: string;
+        };
+        /** Suggested */
+        Suggested: {
+            item: components["schemas"]["ItemSummary"];
+            /** Left Min */
+            left_min: number | null;
+            parent: components["schemas"]["ItemRef"] | null;
+            /** Weeks Chosen */
+            weeks_chosen: number;
+            why: components["schemas"]["WhySuggested"];
         };
         /** SuggestedPlace */
         SuggestedPlace: {
@@ -13446,6 +13752,47 @@ export interface components {
              */
             starts: string;
         };
+        /** WeeklyReviewView */
+        WeeklyReviewView: {
+            /** At Part Id */
+            at_part_id: string | null;
+            /** Ended At */
+            ended_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Last Week
+             * Format: date
+             */
+            last_week: string;
+            /** Loose Ends */
+            loose_ends: components["schemas"]["QuestionView"][];
+            next_week: components["schemas"]["NextWeek"];
+            /** Objectives */
+            objectives: components["schemas"]["LastWeekObjective"][];
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /** Parts */
+            parts: components["schemas"]["ShownPart"][];
+            plan: components["schemas"]["ReviewPlan"];
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            state: components["schemas"]["ReviewState"];
+            /**
+             * Week
+             * Format: date
+             */
+            week: string;
+        };
         /**
          * What
          * @enum {string}
@@ -13507,6 +13854,11 @@ export interface components {
          * @enum {string}
          */
         WhyRefused: "calendar_unread" | "no_time_zone" | "no_jess_calendar" | "write_failed" | "kept_changing" | "no_longer_free" | "failed";
+        /**
+         * WhySuggested
+         * @enum {string}
+         */
+        WhySuggested: "not_done" | "you_said" | "due" | "goal" | "project";
         /**
          * WhyUnknown
          * @description Why a trip has no time. Stored with it (`travel_blocks`): never rename one.
@@ -14001,6 +14353,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["RitualView"] | null;
+        };
+        /** Written[WeeklyReviewView] */
+        Written_WeeklyReviewView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["WeeklyReviewView"];
         };
         /** Written[WindowView] */
         Written_WindowView_: {
@@ -24092,6 +24452,402 @@ export interface operations {
                 content?: never;
             };
             /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_latest_review_api_reviews_latest_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyReviewView"] | null;
+                };
+            };
+        };
+    };
+    get_review_api_reviews__review_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyReviewView"];
+                };
+            };
+            /** @description No such review, or nothing such in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `review_over`, `answered_already`, `closed`, `open_items` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_where_you_are_api_reviews__review_id__at_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoppedAt"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such review, or nothing such in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `review_over`, `answered_already`, `closed`, `open_items` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finish_review_api_reviews__review_id__done_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_WeeklyReviewView_"];
+                };
+            };
+            /** @description No such review, or nothing such in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `review_over`, `answered_already`, `closed`, `open_items` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_last_week_api_reviews__review_id__last_week__item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ObjectiveCorrected"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_WeeklyReviewView_"];
+                };
+            };
+            /** @description No such review, or nothing such in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `review_over`, `answered_already`, `closed`, `open_items` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_objectives_api_reviews__review_id__objectives_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Kept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_WeeklyReviewView_"];
+                };
+            };
+            /** @description No such review, or nothing such in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `review_over`, `answered_already`, `closed`, `open_items` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plan_my_week_api_reviews__review_id__plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanRunView"];
+                };
+            };
+            /** @description No such review, or nothing such in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `review_over`, `answered_already`, `closed`, `open_items` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_question_api_reviews__review_id__questions__question_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LooseEndAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_WeeklyReviewView_"];
+                };
+            };
+            /** @description No such review, or nothing such in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `review_over`, `answered_already`, `closed`, `open_items` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skip_review_api_reviews__review_id__skip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_WeeklyReviewView_"];
+                };
+            };
+            /** @description No such review, or nothing such in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `review_over`, `answered_already`, `closed`, `open_items` */
             409: {
                 headers: {
                     [name: string]: unknown;

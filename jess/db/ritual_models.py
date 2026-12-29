@@ -34,7 +34,7 @@ NAME_LENGTH, WORDS_LENGTH = 100, 4000
 FOLLOWS = "('first_window', 'work_end', 'work_week_end')"
 NEW_PAGES = "('each_time', 'each_week')"
 RITUAL_CHECKS = {
-    "shipped": "shipped IN ('brief', 'wrap', 'send_list')",
+    "shipped": "shipped IN ('brief', 'wrap', 'send_list', 'weekly_review')",
     "name": f"name = btrim(name) AND length(name) BETWEEN 1 AND {NAME_LENGTH}",
     "follows": f"follows IN {FOLLOWS}",
     "time": "(follows IS NULL) = (at IS NOT NULL) AND (at IS NULL) = (days IS NULL) AND (at IS NOT NULL OR NOT monthly)",
@@ -117,6 +117,8 @@ class RitualRun(Base):
     lines: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
     # The run that writes them, when there are rows
     wording_run_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("runs.id"))
+    # In one you answer, the part you stopped at (`ritual_run_parts.id`). None: you didn't start
+    at_part_id: Mapped[UUID | None] = mapped_column(Uuid)
     created_at: Mapped[datetime] = created_at_column()
 
 
@@ -137,6 +139,8 @@ class RitualRunPart(Base):
     run_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("ritual_runs.run_id"))
     part_id: Mapped[UUID] = mapped_column(Uuid)
     position: Mapped[int] = mapped_column(Integer)
+    # The built-in one it was; None: your own
+    kind: Mapped[str | None] = mapped_column(Text)
     name: Mapped[str] = mapped_column(Text)
     # `yours`: a part of your own, whose run or chat says the rest
     state: Mapped[str] = mapped_column(Text)

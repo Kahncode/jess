@@ -46,12 +46,10 @@ export const slowBurnQuery = liveQuery({
 /** Every part is off, or there is none: it doesn't run. */
 export const isEmpty = (ritual: Ritual) => !ritual.parts.some((part) => part.is_on);
 
-/** One Jess ships: it has parts built in. Those you add have only parts of your own. */
-export const isShipped = (ritual: Ritual) =>
-  ritual.parts.some(({ part }) => part.type === "built_in");
+/** One Jess ships, whatever you changed in it. */
+export const isShipped = (ritual: Ritual) => ritual.shipped !== null;
 
-/** The weekly review: of those Jess ships, the one you answer. */
-export const isReview = (ritual: Ritual) => isShipped(ritual) && ritual.answered;
+export const isReview = (ritual: Ritual) => ritual.shipped === "weekly_review";
 
 /** The ritual as the API takes it. */
 export const specOf = ({ name, schedule, answered, parts }: Ritual): RitualSpec => ({

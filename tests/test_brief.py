@@ -73,18 +73,23 @@ async def test_a_long_appointment_conflicts_with_each_it_overlaps(desk: Briefing
 
 async def test_the_card_kept_turns_them_on_but_for_those_turned_off(desk: BriefingDesk) -> None:
     ships = await desk.ship()
-    assert {key: each["is_on"] for key, each in ships.items()} == {"brief": False, "wrap": False}
+    assert {key: each["is_on"] for key, each in ships.items()} == {
+        "brief": False,
+        "wrap": False,
+        "weekly_review": False,
+    }
     assert await desk.ship() == ships
 
     kept = await desk.keep(ships["wrap"]["id"])
     assert kept["value"]["marks"]["routines"] == "confirmed"
-    assert {key: each["is_on"] for key, each in (await desk.shipped()).items()} == {"brief": True, "wrap": False}
+    is_on = {key: each["is_on"] for key, each in (await desk.shipped()).items()}
+    assert is_on == {"brief": True, "wrap": False, "weekly_review": False}
 
     await desk.write("POST", f"/activity/{kept['change_set_id']}/undo")
     assert not (await desk.shipped())["brief"]["is_on"]
     # One you removed is yours to be without
     await desk.write("DELETE", f"/rituals/{ships['brief']['id']}")
-    assert (await desk.ship()).keys() == {"wrap"}
+    assert (await desk.ship()).keys() == {"wrap", "weekly_review"}
 
 
 @pytest.mark.parametrize(

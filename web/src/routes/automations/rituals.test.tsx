@@ -129,6 +129,7 @@ it("shows what a part gives before it is saved, keeps its lines, and names what 
 
 it("asks before words not saved are lost", async () => {
   const money = review({
+    shipped: null,
     id: "money",
     routine: "rituals.rmoney",
     name: "Money",
@@ -154,7 +155,7 @@ it("asks before words not saved are lost", async () => {
 
 it("can't delete a ritual while a part of it is being written", async () => {
   const parts = [own("spent", "Spending", "Go through it with me")];
-  jess({ rituals: [review({ is_on: false, parts })] });
+  jess({ rituals: [review({ shipped: null, is_on: false, parts })] });
   renderAt("/automations");
   fireEvent.click(await screen.findByRole("button", { name: "Add a part" }));
   expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();

@@ -45,7 +45,9 @@ class BriefingDesk:
         return {each["shipped"]: each for each in await self.read("/rituals")}
 
     async def keep(self, *off: str) -> dict[str, Any]:
-        return await self.write("POST", "/rituals/keep-shipped", {"off": list(off)})
+        """The card kept, but for these and the weekly review, which would come beside them."""
+        review = (await self.shipped())["weekly_review"]["id"]
+        return await self.write("POST", "/rituals/keep-shipped", {"off": [*off, review]})
 
     async def rows(self, part: str) -> list[PartRow]:
         async with self.plan.work.transaction() as session:
