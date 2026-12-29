@@ -81,11 +81,13 @@ async def share(desk: Capturing, title: str, **read: Any) -> dict[str, Any]:  # 
 
 
 async def shared(desk: Capturing, *titles: str) -> None:
-    """Shared and accepted, one after the other."""
-    for title in titles:
-        seen = await share(desk, title)
-        await write(desk, "POST", f"/captures/{seen['capture']['id']}/accept", {})
-        await desk.work()
+    """Shared and accepted. The worker runs once for all of them: starting it for each is most of what a test costs."""
+    desk.desk.outside.answers = [found(thing(each)) for each in titles]
+    added = [await desk.line(f"About {each}", source="shared") for each in titles]
+    await desk.work()
+    for each in added:
+        await write(desk, "POST", f"/captures/{each.json()['value']['id']}/accept", {})
+    await desk.work()
 
 
 async def answer(desk: Capturing, kind: str, *, yes: bool) -> None:

@@ -18,6 +18,8 @@ Starting runs (tech §3.1): claiming due wakes, test-firing a routine, and findi
   model start only once the worker has been up `model_wakes_after_start_seconds`. A run that ends moves its wake on,
   which wakes the loop, so a catch-up held back starts as soon as one ends.
 
+- A routine that tells what another job is working out waits for it, a few minutes at most (`Routine.holds_back`).
+
 The worker's loop (`jess.worker.wakes`) calls them, in a transaction under the update pause.
 """
 
@@ -48,6 +50,8 @@ from jess.settings import WorkerSettings
 
 # The most wakes one pass claims: the loop claims again at once when it took that many
 CLAIM_BATCH = 50
+# Less than what makes a wake late (`jess.commands.runs.late`)
+MOST_HELD_BACK = timedelta(minutes=3)
 
 # Runs still running whose job ended, or whose worker is gone (procrastinate deletes a stalled worker's row, and its
 # jobs keep `doing` with no worker), and those whose lease expired: their token is void. The job of a script still
@@ -156,11 +160,19 @@ async def _move_on(session: AsyncSession, wake_id: UUID, routine: str, now: date
         await session.execute(update(Wake).where(Wake.id == wake_id).values(due_at=due_at))
 
 
+async def _held_back(session: AsyncSession, now: datetime, name: str, since: datetime) -> bool:
+    """Whether the routine waits for what it tells (`Routine.holds_back`), never for long: `since` it could start."""
+    if now > since + MOST_HELD_BACK or (routine := await routine_named(session, name)) is None:
+        return False
+    return routine.holds_back is not None and await routine.holds_back(session, now)
+
+
 async def _catch_up(
     session: AsyncSession,
     now: datetime,
     late: Sequence[Row[UUID, datetime, str, bool, timedelta | None]],
     slots: int,
+    up_since: datetime,
 ) -> int:
     """Run the late wakes within their limit, as many as there are slots, and miss the others. Return how many."""
     zone = await home_zone(session)
@@ -174,7 +186,8 @@ async def _catch_up(
         if deadline is not None and now > deadline:
             await _move_on(session, wake_id, name, now)
             missed.append(Missed(wake_id=wake_id, routine=name, late_for=latest))
-        elif claimed < slots:  # otherwise held back until a catch-up ends
+        # Otherwise held back until a catch-up ends
+        elif claimed < slots and not await _held_back(session, now, name, max(due_at, up_since)):
             await _claim(session, wake_id, name, late_for=latest)
             claimed += 1
     if missed:
@@ -201,12 +214,14 @@ async def claim_due_wakes(session: AsyncSession, now: datetime, restart: Restart
         held = [name for name, routine in (await every_routine(session)).items() if routine.calls_model]
     before = late_before(now, restart.up_since)
     on_time = (await session.execute(_due_routines(now, held).where(Wake.due_at >= before))).all()
-    for wake_id, _, name, _, _ in on_time:
-        await _claim(session, wake_id, name)
-    taken = len(on_time)
+    taken = 0
+    for wake_id, due_at, name, _, _ in on_time:
+        if not await _held_back(session, now, name, due_at):
+            await _claim(session, wake_id, name)
+            taken += 1
     if late := (await session.execute(_due_routines(now, held).where(Wake.due_at < before))).all():
         slots = restart.catch_ups_at_once - await _catch_ups_running(session)
-        taken += await _catch_up(session, now, late, slots)
+        taken += await _catch_up(session, now, late, slots, restart.up_since)
     taken += await _claim_occurrences(session, now, CLAIM_BATCH)
     taken += await claim_reminders(session, now, CLAIM_BATCH)
     return taken + await claim_conditions(session, now, CLAIM_BATCH)

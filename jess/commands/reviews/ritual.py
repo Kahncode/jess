@@ -1,4 +1,4 @@
-"""What Jess ships as the weekly review: a ritual you answer, two hours before your work week ends, and its parts."""
+"""The parts of the weekly review Jess ships (`jess.commands.rituals.shipped`): what each gives, as a run keeps it."""
 
 from collections.abc import Sequence
 from datetime import datetime
@@ -12,13 +12,9 @@ from jess.commands.reviews.asking import About
 from jess.commands.reviews.last_week import How, read_last_week
 from jess.commands.reviews.loose_ends import find_questions
 from jess.commands.reviews.next_week import read_next_week
-from jess.commands.reviews.opening import NAME, run_review
 from jess.commands.reviews.rows import open_one
 from jess.commands.reviews.weeks import nearest_week
 from jess.commands.rituals.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
-from jess.commands.rituals.schedule import Follows, FollowsHours
-from jess.commands.rituals.shipping import Shipped, register_shipped
-from jess.commands.rituals.spec import BuiltInPart, RitualPartSpec, RitualSpec
 from jess.db.item_models import Item
 from jess.db.review_models import ReviewQuestion, WeeklyReview
 
@@ -78,30 +74,15 @@ async def _rows(session: AsyncSession, said: Sequence[tuple[UUID, str | None]]) 
     ]
 
 
-LAST_WEEK = register_part(
+register_part(
     PartKind("review.last_week", "Last week", NoSettings, _last_week, "Your objectives, and what came of each")
 )
-LOOSE_ENDS = register_part(
+register_part(
     PartKind(
         "review.loose_ends", "Loose ends", NoSettings, _loose_ends, "Projects with no next step, what you never get to"
     )
 )
-OBJECTIVES = register_part(
+register_part(
     PartKind("review.objectives", "Next week's objectives", NoSettings, _objectives, "Those not done, and new ones")
 )
-PLAN = register_part(PartKind("review.plan", "Plan my week", NoSettings, _plan, "Your objectives, in your calendar"))
-
-WEEKLY_REVIEW = register_shipped(
-    Shipped(
-        NAME,
-        RitualSpec(
-            name="Weekly review",
-            schedule=FollowsHours(follows=Follows.WORK_WEEK_END),
-            answered=True,
-            parts=tuple(
-                RitualPartSpec(part=BuiltInPart(kind=each.name)) for each in (LAST_WEEK, LOOSE_ENDS, OBJECTIVES, PLAN)
-            ),
-        ),
-        run_review,
-    )
-)
+register_part(PartKind("review.plan", "Plan my week", NoSettings, _plan, "Your objectives, in your calendar"))

@@ -35,7 +35,7 @@ from jess.api.sessions import (
 )
 from jess.api.written import Written
 from jess.commands import Actor, execute
-from jess.commands.rituals.shipping import ship
+from jess.commands.rituals.shipped import ship
 from jess.commands.scheduling.starting import StartScheduling
 from jess.db.user import create_user, set_user
 

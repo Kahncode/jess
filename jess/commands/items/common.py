@@ -81,6 +81,14 @@ class OriginKind(StrEnum):
     IMPORT = "import"
 
 
+class Took(StrEnum):
+    """How long a task took beside its estimate."""
+
+    QUICKER = "quicker"
+    ABOUT_RIGHT = "about_right"
+    LONGER = "longer"
+
+
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 Body = Annotated[str, StringConstraints(max_length=100_000)]
 # Expected effort, in minutes
@@ -120,6 +128,8 @@ class ItemFields(BaseModel):
     done_kind: DoneKind
     due: date | None
     estimate_min: int | None
+    # As you said once it was done, in the evening wrap
+    took: Took | None
     mode: Mode | None
     place_id: UUID | None
     splittable: bool

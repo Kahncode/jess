@@ -2289,6 +2289,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/{item_id}/took": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say How Long
+         * @description How long a task that is done took, next to its estimate. Refused with 409 `not_done`.
+         */
+        post: operations["say_how_long_api_items__item_id__took_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items/{item_id}/wait": {
         parameters: {
             query?: never;
@@ -3140,8 +3160,6 @@ export interface paths {
         /**
          * Confirm Step
          * @description Pass a step whose data was there already, such as your windows: it is done.
-         *
-         *     That of the routines turns on those Jess ships that never ran, but for `without`: each by its first run.
          */
         post: operations["confirm_step_api_onboarding_confirm_post"];
         delete?: never;
@@ -4303,6 +4321,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rituals/keep-shipped": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep Shipped
+         * @description The onboarding's card, kept: the morning brief and the evening wrap go on, but for those you turned off.
+         */
+        post: operations["keep_shipped_api_rituals_keep_shipped_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rituals/parts": {
         parameters: {
             query?: never;
@@ -4641,6 +4679,60 @@ export interface paths {
          * @description Save the value typed into a secure field: the body, as it is. The answer says what was saved, not the value.
          */
         post: operations["save_value_api_secure_fields__token__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/send-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Send List */
+        get: operations["get_send_list_api_send_list_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/send-list/time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Send List Time */
+        put: operations["set_send_list_time_api_send_list_time_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/send-list/{decision_id}/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leave Send List
+         * @description You opened it to send it, or skipped it: it isn't shown again.
+         */
+        post: operations["leave_send_list_api_send_list__decision_id__leave_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7077,13 +7169,6 @@ export interface components {
             /** Yes Label */
             yes_label: string;
         };
-        /** Confirmed */
-        Confirmed: {
-            /** Key */
-            key: string;
-            /** Without */
-            without?: string[] | null;
-        };
         /**
          * ConflictView
          * @description Two facts that contradict each other, until you say which is right.
@@ -8537,6 +8622,18 @@ export interface components {
         HowFarBack: {
             back: components["schemas"]["Back"];
         };
+        /** HowItLeaves */
+        HowItLeaves: {
+            /**
+             * How
+             * @enum {string}
+             */
+            how: "opened" | "skipped";
+        };
+        /** HowLong */
+        HowLong: {
+            took: components["schemas"]["Took"];
+        };
         /**
          * IfItSaid
          * @description What the item would say, and the period to look at.
@@ -8817,6 +8914,7 @@ export interface components {
             time_box_start: string | null;
             /** Title */
             title: string;
+            took: components["schemas"]["Took"] | null;
             wait: components["schemas"]["WaitView"] | null;
             /** Waits */
             waits: components["schemas"]["WaitView"][];
@@ -8966,6 +9064,7 @@ export interface components {
             time_box_start: string | null;
             /** Title */
             title: string;
+            took: components["schemas"]["Took"] | null;
             wait: components["schemas"]["OpenWait"] | null;
         };
         /** ItemView */
@@ -9031,6 +9130,7 @@ export interface components {
             time_box_start: string | null;
             /** Title */
             title: string;
+            took: components["schemas"]["Took"] | null;
         };
         /**
          * JessCalendarSetup
@@ -10618,11 +10718,23 @@ export interface components {
          * @description One thing a part shows, whole without any model.
          */
         PartRow: {
+            /** Asks */
+            asks?: "took" | null;
             /** At */
             at?: string | null;
+            /** Due */
+            due?: string | null;
+            /** Ends At */
+            ends_at?: string | null;
             link?: components["schemas"]["RowLink"] | null;
+            /** Note */
+            note?: string | null;
+            /** On */
+            on?: string | null;
             /** Text */
             text: string;
+            /** Undo */
+            undo?: string | null;
             /** Untrusted */
             untrusted: boolean;
         };
@@ -11779,8 +11891,7 @@ export interface components {
             /** Routine */
             routine: string;
             schedule: components["schemas"]["Schedule"];
-            /** Shipped */
-            shipped: string | null;
+            shipped: components["schemas"]["Shipped"] | null;
             /** Usual At */
             usual_at: string | null;
         };
@@ -11871,8 +11982,7 @@ export interface components {
             /** Routine */
             routine: string;
             schedule: components["schemas"]["Schedule"];
-            /** Shipped */
-            shipped: string | null;
+            shipped: components["schemas"]["Shipped"] | null;
         };
         /**
          * Role
@@ -11906,7 +12016,7 @@ export interface components {
              * To
              * @enum {string}
              */
-            to: "item" | "event" | "decision" | "chat" | "page";
+            to: "item" | "event" | "decision" | "email" | "chat" | "page";
         };
         /**
          * RuleBeside
@@ -12196,6 +12306,16 @@ export interface components {
             /** Seconds */
             seconds: number;
         };
+        /** SendList */
+        SendList: {
+            /** Messages */
+            messages: components["schemas"]["PartRow"][];
+            ritual: components["schemas"]["RitualView"] | null;
+        };
+        /** SendListTime */
+        SendListTime: {
+            at: components["schemas"]["AtTime"] | null;
+        };
         /** Sent */
         Sent: {
             /**
@@ -12459,6 +12579,20 @@ export interface components {
         SetupState: {
             /** Fresh */
             fresh: boolean;
+        };
+        /**
+         * Shipped
+         * @description Stored: never rename one.
+         * @enum {string}
+         */
+        Shipped: "brief" | "wrap" | "weekly_review" | "send_list";
+        /** ShippedKept */
+        ShippedKept: {
+            /**
+             * Off
+             * @default []
+             */
+            off: string[];
         };
         /** ShownPart */
         ShownPart: {
@@ -13126,6 +13260,12 @@ export interface components {
              */
             kind: "time.passed";
         };
+        /**
+         * Took
+         * @description How long a task took beside its estimate.
+         * @enum {string}
+         */
+        Took: "quicker" | "about_right" | "longer";
         /** ToolChoice */
         ToolChoice: {
             /** On */
@@ -14180,6 +14320,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["DecisionView"] | null;
+        };
+        /** Written[Union[RitualView, NoneType]] */
+        Written_Union_RitualView__NoneType__: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["RitualView"] | null;
         };
         /** Written[WeeklyReviewView] */
         Written_WeeklyReviewView_: {
@@ -20022,6 +20170,55 @@ export interface operations {
             };
         };
     };
+    say_how_long_api_items__item_id__took_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HowLong"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ItemView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     wait_api_items__item_id__wait_post: {
         parameters: {
             query?: never;
@@ -22144,7 +22341,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Confirmed"];
+                "application/json": components["schemas"]["Step-Input"];
             };
         };
         responses: {
@@ -24645,6 +24842,46 @@ export interface operations {
             };
         };
     };
+    keep_shipped_api_rituals_keep_shipped_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShippedKept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_OnboardingView_"];
+                };
+            };
+            /** @description `not_shipped`: not one Jess came with */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_built_in_parts_api_rituals_parts_get: {
         parameters: {
             query?: never;
@@ -25484,6 +25721,108 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_send_list_api_send_list_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SendList"];
+                };
+            };
+        };
+    };
+    set_send_list_time_api_send_list_time_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendListTime"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_Union_RitualView__NoneType__"];
+                };
+            };
+            /** @description `no_wrap`: you removed the wrap */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leave_send_list_api_send_list__decision_id__leave_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HowItLeaves"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description Not on the list, or no longer */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

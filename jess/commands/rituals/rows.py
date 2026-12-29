@@ -25,6 +25,7 @@ from jess.commands.rituals.spec import (
     RitualPartView,
     RitualSpec,
     RitualView,
+    Shipped,
 )
 from jess.db.brain_models import BrainPage
 from jess.db.ritual_models import Ritual, RitualPart
@@ -90,8 +91,8 @@ async def list_rituals(session: AsyncSession) -> list[RitualView]:
             id=row.id,
             routine=routine_of(row.id),
             is_on=routine_of(row.id) in on,
-            shipped=row.shipped,
             name=row.name,
+            shipped=Shipped(row.shipped) if row.shipped else None,
             schedule=schedule_of(row),
             answered=row.answered,
             parts=tuple(_part(each, paths) for each in parts if each.ritual_id == row.id),
@@ -125,9 +126,9 @@ def _part(row: RitualPart, paths: dict[UUID, str]) -> RitualPartView:
 
 
 async def write_ritual(
-    session: AsyncSession, spec: RitualSpec, was: RitualView | None, *, shipped: str | None = None
+    session: AsyncSession, spec: RitualSpec, was: RitualView | None, shipped: Shipped | None = None
 ) -> UUID:
-    """The ritual's rows as the spec says. A part that stays keeps its row; one left out goes. `shipped`: of a new one."""
+    """The ritual's rows as the spec says. A part that stays keeps its row; one left out goes."""
     user_id = await require_user(session)
     ritual_id = was.id if was else uuid.uuid7()
     values = {"name": spec.name, "answered": spec.answered, **_time_values(spec.schedule)}

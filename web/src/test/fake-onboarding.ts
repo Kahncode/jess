@@ -90,6 +90,12 @@ function writesOf(jess: Jess) {
       jess.progress = { ...jess.progress, marks: { ...jess.progress.marks, [key]: "confirmed" } };
       return written(jess.progress);
     },
+    "POST /api/rituals/keep-shipped": (_: URL, sent: { body: unknown }) => {
+      record("POST /api/rituals/keep-shipped", sent.body);
+      const marks = { ...jess.progress.marks, routines: "confirmed" as const };
+      jess.progress = { ...jess.progress, marks };
+      return written(jess.progress);
+    },
     "POST /api/onboarding/finish": (_: URL, sent: { body: unknown }) => {
       record("POST /api/onboarding/finish", sent.body);
       const { keys } = sent.body as { keys: string[] };

@@ -19,11 +19,13 @@ from jess.api.written import Written
 from jess.chat.rituals import PartChat, open_part
 from jess.chat.turns import Turns
 from jess.commands import Actor, execute
+from jess.commands.onboarding.progress import OnboardingView
 from jess.commands.rituals.commands import AddRitual, ChangeRitual, RemoveRitual
 from jess.commands.rituals.hours import your_hours
 from jess.commands.rituals.kinds import PART_KINDS
 from jess.commands.rituals.read import RitualRunView, ritual_run, ritual_runs
 from jess.commands.rituals.rows import get_ritual, list_rituals
+from jess.commands.rituals.shipped import KeepShipped
 from jess.commands.rituals.spec import OwnPart, RitualSpec, RitualView
 from jess.commands.rituals.trying import TriedPart, tried_part, try_part
 from jess.commands.series import clock
@@ -46,6 +48,11 @@ class BuiltInPartView(BaseModel):
     # What it shows, in a few words; empty: its label says it
     about: str
     settings: dict[str, Any]
+
+
+class ShippedKept(BaseModel):
+    # Those you turned off on the card
+    off: tuple[UUID, ...] = ()
 
 
 class RitualListed(RitualView):
@@ -107,6 +114,12 @@ async def open_part_chat(request: Request, session: Session, run_id: UUID, part_
     opened = await open_part(session, run_id, part_id)
     await turns.start_after(session, opened.run_id)
     return opened
+
+
+@router.post("/keep-shipped", responses={HTTPStatus.CONFLICT: {"description": "`not_shipped`: not one Jess came with"}})
+async def keep_shipped(session: Session, body: ShippedKept) -> Written[OnboardingView]:
+    """The onboarding's card, kept: the morning brief and the evening wrap go on, but for those you turned off."""
+    return Written.of(await execute(session, KeepShipped(off=body.off), actor=Actor.YOU))
 
 
 @router.get("/{ritual_id}", responses=_MISSING)

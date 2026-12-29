@@ -25,7 +25,7 @@ from jess.commands.layer import Actor, execute
 from jess.commands.planning.following import as_noted
 from jess.commands.reviews.opening import NAME
 from jess.commands.reviews.time_commands import LENGTH, FollowReviewTime, FreeReviewTime, KeepReviewTime
-from jess.commands.rituals.shipping import shipped_ritual
+from jess.commands.rituals.shipped import shipped_ritual
 from jess.commands.runs.holds import holds_of
 from jess.commands.runs.pausing import MoveRefusedError
 from jess.commands.runs.registry import routine_named

@@ -1,4 +1,4 @@
-"""The model benchmark's cases for email and follow-ups: how code judges their answers, and that Jess's own calls run."""
+"""The model benchmark's cases for email, follow-ups and briefings: how code judges their answers, and that Jess's own calls run."""
 
 import sys
 from pathlib import Path
@@ -9,12 +9,14 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 
+from benchmark.briefing_cases import BriefingCase
 from benchmark.thread_cases import MeetingCase, NotesCase
 from benchmark.writing_cases import EditCase, HabitsCase
 from model_benchmark import KEY, main
 
 from jess.commands.mail_meetings.reading import AgreedMeeting
 from jess.commands.meeting_notes.reading import NotesRead
+from jess.commands.rituals.word_run import Worded
 from jess.commands.writing.corrections import Changes
 from jess.commands.writing.seen import HabitsRead
 from tests.fake_openrouter import KEY as ACCEPTED
@@ -97,7 +99,36 @@ def test_how_an_edit_is_judged(expected: dict[str, object], change: dict[str, ob
     assert case.judge(Changes.model_validate({"changes": [change]})).why == why
 
 
+@pytest.mark.parametrize(
+    ("line", "why"),
+    [
+        ("Call the bank at {{time:2027-01-04T14:30}}. Then the note to Ada.", ""),
+        ("The bank is at {{time:2027-01-04T15:30}}.", 'makes up "{{time:2027-01-04T15:30}}"'),
+        ("Call the bank for the 42 tiles.", 'makes up "42"'),
+        ("Call the bank with Nora.", 'names "Nora"'),
+        ("Call the bank at 14:30.", 'makes up "14:30"; a date or a time without its marker'),
+        ("Appelez la banque, puis le mot pour Ada est à écrire.", "not in en"),
+    ],
+)
+def test_how_first_lines_are_judged(line: str, why: str) -> None:
+    rows = [
+        {"text": "Call the bank", "untrusted": False, "at": "2027-01-04T14:30:00"},
+        {"text": "Ada: a note", "untrusted": True},
+    ]
+    given = {"ritual": "Morning brief", "now": "2027-01-04T08:00:00", "parts": [{"part": "Your day", "rows": rows}]}
+    case = BriefingCase.model_validate(NAMED | given | {"most_words": 20})
+
+    assert case.judge(Worded(lines=[line])).why == why
+
+
 ASKED = {
+    "briefings": (
+        {"lines": ["Ada waits for the note."]},
+        (
+            "ritual: Brief, now: 2027-01-04T08:00:00, most_words: 9, "
+            "parts: [{part: Messages to answer, rows: [{text: 'Ada: the note', untrusted: true}]}]"
+        ),
+    ),
     "meetings": ({"settled": False}, "now: 2027-01-04T10:00:00Z, emails: [LETTER], agreed: null"),
     "follow-ups": (
         {"emails": [{"number": 0, "waits_for_answer": True}]},

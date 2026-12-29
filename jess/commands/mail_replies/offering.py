@@ -45,7 +45,7 @@ from jess.providers.registry import mail_page
 from shared.mail_contract import SEND_MAIL
 from shared.sign_in_contract import Permission, Provider
 
-_MATTER = "mail.draft:"
+MATTER = "mail.draft:"
 _TITLE = 120
 
 
@@ -99,7 +99,7 @@ async def show_draft(work: Work, client: SecretsClient, effect: SendEmail, asker
     )
     about = {"draft_id": str(effect.draft_id), "effect": EffectRef.of(effect).model_dump(mode="json")}
     raised = RaiseDecision(
-        kind=KIND.name, matter_key=f"{_MATTER}{effect.draft_id}", material=material, payload=payload, about=about
+        kind=KIND.name, matter_key=f"{MATTER}{effect.draft_id}", material=material, payload=payload, about=about
     )
     async with work.transaction() as session:
         return (await execute(session, raised, actor=Actor.JESS)).value
@@ -134,7 +134,7 @@ class DraftKind(DecisionKind):
         return int(UNDO_FOR.total_seconds())
 
     async def beside(self, session: AsyncSession, card: DecisionView) -> MessageBeside | None:
-        row = await draft_row(session, UUID(card.matter_key.removeprefix(_MATTER)))
+        row = await draft_row(session, UUID(card.matter_key.removeprefix(MATTER)))
         if row is None or row.shown is None:
             return None
         told = EmailTold.model_validate(row.shown)
@@ -185,19 +185,19 @@ class CloseCards(Command[None]):
 
 async def answered(session: AsyncSession, draft_id: UUID) -> UUID | None:
     """The card on which you said what to do with it, once Undo is no longer offered."""
-    query = select(Decision).where(Decision.matter_key == f"{_MATTER}{draft_id}").order_by(Decision.id.desc()).limit(1)
+    query = select(Decision).where(Decision.matter_key == f"{MATTER}{draft_id}").order_by(Decision.id.desc()).limit(1)
     card, now = (await session.execute(query)).scalar_one_or_none(), await database_now(session)
     if card is None or card.state != DecisionState.ANSWERED or card.answered_at is None:
         return None
     return card.id if card.answered_at + UNDO_FOR <= now else None
 
 
-async def cards_of(session: AsyncSession, row: MailDraftRow) -> list[Decision]:
+async def cards_of(session: AsyncSession, row: MailDraftRow, *, lock: bool = True) -> list[Decision]:
     """Its open cards."""
     connection = vault_name(await read_row(session, row.connection_id))
-    matters = [f"{_MATTER}{row.id}", matter_named(connection, SEND_MAIL, f"draft:{row.id}")]
+    matters = [f"{MATTER}{row.id}", matter_named(connection, SEND_MAIL, f"draft:{row.id}")]
     query = select(Decision).where(Decision.matter_key.in_(matters), Decision.state == DecisionState.OPEN)
-    return list((await session.execute(query.with_for_update())).scalars())
+    return list((await session.execute(query.with_for_update() if lock else query)).scalars())
 
 
 async def close_cards(session: AsyncSession, row: MailDraftRow) -> None:

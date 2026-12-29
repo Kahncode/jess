@@ -18,8 +18,8 @@ from jess.commands.reviews.loose_ends import ask, find_questions
 from jess.commands.reviews.rows import ReviewState, open_one, review_of
 from jess.commands.reviews.weeks import nearest_week, week_of
 from jess.commands.rituals.routine import outcome_of, show_parts
-from jess.commands.rituals.shipping import shipped_ritual
-from jess.commands.rituals.spec import RitualView
+from jess.commands.rituals.shipped import runs_by, shipped_ritual
+from jess.commands.rituals.spec import RitualView, Shipped
 from jess.commands.runs.holds import holds_of
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.series import clock
@@ -27,7 +27,7 @@ from jess.db.review_models import WeeklyReview
 from jess.db.time_models import Routine, Run, Wake
 from jess.db.user import require_user
 
-NAME = "weekly_review"
+NAME = Shipped.WEEKLY_REVIEW
 _LOCK = text("SELECT pg_advisory_xact_lock(hashtextextended('weekly-review:' || jess_user_id(), 0))")
 
 
@@ -66,7 +66,7 @@ class OpenReview(Command[UUID]):
 
 
 async def run_review(session: AsyncSession, ritual: RitualView, run_id: UUID) -> Outcome:
-    """The script of the ritual's run. Tried, which turns it on, it only shows its parts."""
+    """The script of the ritual's run. Tried, it only shows its parts."""
     run = (await session.execute(select(Run).where(Run.id == run_id))).scalar_one()
     if run.trigger != "wake":
         return outcome_of(await show_parts(session, ritual, run_id))
@@ -84,6 +84,9 @@ async def run_review(session: AsyncSession, ritual: RitualView, run_id: UUID) ->
         return Outcome(result=RunResult.SILENT, output="That week has its review already")
     await _open(session, ritual, week, run_id)
     return Outcome(result=RunResult.DELIVER, output="Your weekly review is ready")
+
+
+runs_by(NAME, run_review)
 
 
 async def _time_of(session: AsyncSession, run: Run) -> datetime | None:

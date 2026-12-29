@@ -1,8 +1,8 @@
 """
 The weekly review: one for each week, what you settled in it, and the time kept for it
 
-Revision ID: 0096
-Revises: 0095
+Revision ID: 0097
+Revises: 0096
 Create Date: 2026-12-28
 """
 
@@ -21,8 +21,8 @@ from jess.migrations.user_data import (
     user_id_column,
 )
 
-revision: str = "0096"
-down_revision: str | None = "0095"
+revision: str = "0097"
+down_revision: str | None = "0096"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -44,7 +44,6 @@ TIME_CHECKS = {
     "event": "(event_id IS NULL) = (calendar_id IS NULL)",
 }
 ADDED = {
-    "rituals": sa.Column("shipped", sa.Text(), nullable=True),
     "ritual_runs": sa.Column("at_part_id", sa.Uuid(), nullable=True),
     "ritual_run_parts": sa.Column("kind", sa.Text(), nullable=True),
     "plan_runs": sa.Column("week", sa.Date(), nullable=True),
@@ -135,6 +134,11 @@ def _add_times() -> None:
     )
 
 
+def _ship(names: str) -> None:
+    op.drop_constraint(op.f("ck_rituals_shipped"), "rituals", type_="check")
+    op.create_check_constraint(op.f("ck_rituals_shipped"), "rituals", f"shipped IN ({names})")
+
+
 def upgrade() -> None:
     _add_reviews()
     _add_what_you_settle()
@@ -144,12 +148,17 @@ def upgrade() -> None:
     )
     for table, column in ADDED.items():
         op.add_column(table, column)
-    op.create_unique_constraint(op.f("uq_rituals_user_id_shipped"), "rituals", ["user_id", "shipped"])
+    _ship("'brief', 'wrap', 'send_list', 'weekly_review'")
     said = "said IN ('done', 'partly_done', 'not_touched')"
     op.create_check_constraint(op.f("ck_week_objectives_said"), "week_objectives", said)
 
 
 def downgrade() -> None:
+    # The release before doesn't know it: it stays, as one of yours
+    op.execute("ALTER TABLE rituals DISABLE TRIGGER record_change")
+    op.execute("UPDATE rituals SET shipped = NULL WHERE shipped = 'weekly_review'")
+    op.execute("ALTER TABLE rituals ENABLE TRIGGER record_change")
+    _ship("'brief', 'wrap', 'send_list'")
     for table, column in ADDED.items():
         op.drop_column(table, column.name)
     for table in (TIMES, LEFT_OUT, QUESTIONS, REVIEWS):

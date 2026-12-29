@@ -1,12 +1,12 @@
 # The weekly review
 
-Once a week, Jess has everything ready, you answer what only you can, and the next week is planned ([features §10](../spec/features/05-rituals-and-daily-work.md), [tech §3.13](../spec/technical/03-time.md), D125; `jess/commands/reviews/`, `jess/api/reviews.py`, `jess/tools/reviews.py`; migration 0096). It is a [ritual Jess ships](rituals.md#those-jess-ships), which you answer: its time, its parts and your own parts among them are changed on its page in Automations.
+Once a week, Jess has everything ready, you answer what only you can, and the next week is planned ([features §10](../spec/features/05-rituals-and-daily-work.md), [tech §3.13](../spec/technical/03-time.md), D125; `jess/commands/reviews/`, `jess/api/reviews.py`, `jess/tools/reviews.py`; migration 0097). It is a [ritual Jess ships](rituals.md#those-jess-ships), which you answer: its time, its parts and your own parts among them are changed on its page in Automations.
 
 ## Which week, and when
 
 - **It comes** two hours before your last work window of the week ends, until you set a time.
 - **The week it plans** is settled as it opens (`weeks.py`), so doing it days later changes nothing. One that follows your work week plans the week after it. One at a time you set, or opened by you, plans the nearest: from the middle of a week on, the next one. Weeks start on the day your formats say, a Sunday too.
-- **One for each week** (`weekly_reviews`): `open`, `done`, `skipped`, or `replaced`. The next one replaces one still open only when its own time comes: running the routine yourself, or opening it in a chat, gives the open one. Trying the ritual, which turns it on, only shows its parts.
+- **One for each week** (`weekly_reviews`): `open`, `done`, `skipped`, or `replaced`. The next one replaces one still open only when its own time comes: running the routine yourself, or opening it in a chat, gives the open one. Trying the ritual only shows its parts.
 
 ## The card
 

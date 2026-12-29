@@ -11,7 +11,7 @@ from sqlalchemy import text
 
 from jess.commands.reviews.keeping_time import keep_time
 from jess.commands.reviews.opening import NAME
-from jess.commands.rituals.shipping import ship, shipped_ritual
+from jess.commands.rituals.shipped import ship, shipped_ritual
 from jess.commands.runs.running import run_routine
 from jess.commands.runs.starting import claim_due_wakes, try_routine
 from jess.commands.series import clock

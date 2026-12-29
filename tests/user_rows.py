@@ -92,6 +92,7 @@ FILLING = [
     "reviews.keep_time",
     "rituals.keep",
     "routines.turn_on",
+    "send_list.leave",
     "series.advance",
     "settings.change",
     "slow_burn.leave_alone",
