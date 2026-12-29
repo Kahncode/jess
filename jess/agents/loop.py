@@ -130,13 +130,11 @@ class AgentLoop[T]:
         A script that asked goes on first, and what it gives is the result of the call that ran it.
         """
         self.messages = list(history)
-        if (script := asked.script) is not None:
-            state = {**script["state"], "answer": answer}
-            ran = await call_tool(self.held, SCRIPTS_RUN, script["arguments"], self.clock, self.gate, goes_on=state)
-            if (again := ran.stopped) is not None:
-                script = {**script, "state": again.state}
-                return replace(asked, decision_id=again.decision_id, title=again.title, script=script)
-            answer = ran.content
+        if asked.script is not None:
+            ended = await script_goes_on(self.held, asked, answer, self.clock, self.gate)
+            if isinstance(ended, Waiting):
+                return ended
+            answer = ended
         return await self.run(None, self.messages, asked.results(answer))
 
     async def _pass(
@@ -210,6 +208,19 @@ class AgentLoop[T]:
             else:
                 results[call.tool_call_id] = answered.content
         return results if waiting is None else waiting
+
+
+async def script_goes_on(
+    held: HeldRun, asked: Waiting, answer: dict[str, Any], clock: Callable[[], datetime], gate: Gate | None
+) -> Waiting | dict[str, Any]:
+    """Run the script that asked, from where it was, with your answer: what it gives, or what it asks next."""
+    assert asked.script is not None  # noqa: S101 - whoever calls looked
+    state = {**asked.script["state"], "answer": answer}
+    ran = await call_tool(held, SCRIPTS_RUN, asked.script["arguments"], clock, gate, goes_on=state)
+    if (again := ran.stopped) is None:
+        return ran.content
+    script = {**asked.script, "state": again.state}
+    return replace(asked, decision_id=again.decision_id, title=again.title, script=script)
 
 
 def _words(event: object) -> str:

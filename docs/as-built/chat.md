@@ -34,7 +34,7 @@ Talking with Jess, in the API: the agent loop, chats and their turns, questions,
 
 The tool `ask_user` raises a card of kind `runs.choose`, `runs.confirm` or `runs.fill_in` (`jess/commands/runs/questions.py`).
 
-- **In a chat** the card is in the chat and in the Inbox, and the turn waits for it, holding no transaction. Writing something else dismisses the card. If the turn was cut meanwhile, the answer starts a new one.
+- **In a chat** the card is in the chat and in the Inbox, and the turn waits for it, holding no transaction. Writing something else dismisses the card. If the turn was cut meanwhile, the answer starts a new one, which first goes on with [the script that asked](scripts.md#jesss-tools-in-a-script), if one did.
 - **In any other run** (`parking.py`) the run keeps its state and ends with `needs_you`, so it holds no worker. Ten seconds after your answer, while it can be undone, a new run goes on from that state, once (`runs.resumes_run_id` is unique), with the same tools and sources. From then on the answer can't be undone.
 - **In a script** the program ends at the question, and [starts again with your answer](scripts.md#jesss-tools-in-a-script), doing nothing twice.
 

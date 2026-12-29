@@ -39,7 +39,7 @@ from jess.library.tree import script_path
 from jess.outside.sources import Whose, declare
 from jess.tools.registry import TOOLS, Call, Nothing, Result, tool
 from jess.tools.sandboxed import ASKS_FOR_ROOM, BESIDE, Job, Ran, Worked, run_beside
-from jess.tools.script_calls import AskedYou, ScriptCalls, WentAnotherWayError, with_answer
+from jess.tools.script_calls import AskedYou, ScriptCalls, with_answer
 from jess.tools.scripts import NoSuchScriptError
 from jess.tools.ways_out import for_script
 from shared.sandbox_frames import Reason
@@ -119,6 +119,20 @@ class _Did:
     commands=ASKS_FOR_ROOM,
 )
 async def run(call: Call, wanted: RunWanted) -> Result:
+    if (before := call.goes_on) is None:
+        return await _run(call, wanted)
+    # Whatever comes of it now, it no longer waits
+    call.held.asked = False
+    try:
+        return await _run(call, wanted)
+    except CommandError as error:
+        # It had started before the question: that it ended here is history
+        started = datetime.fromisoformat(before["started"])
+        await _record(call, _Did(wanted.name, before["version"], started, RunResult.FAILED, str(error)))
+        raise
+
+
+async def _run(call: Call, wanted: RunWanted) -> Result:
     bench = Bench.of(call.held)
     library = await look_over(bench)
     version = await _version(call, library, wanted.name)
@@ -152,22 +166,20 @@ async def run(call: Call, wanted: RunWanted) -> Result:
             done = await run_beside(call, job)
         except AskedYou as asked:
             call.held.asked = True
-            state = {**asked.stopped.state, "started": started.isoformat()}
+            state = {**asked.stopped.state, "started": started.isoformat(), "version": version}
             stopped = replace(asked.stopped, state=state)
             return Result(f"Asked: {stopped.title}", Nothing(), stopped.decision_id, stopped=stopped)
         except asyncio.CancelledError:
             # Stopped: that it ran is history all the same
             await asyncio.shield(asyncio.create_task(_record(call, did)))
             raise
-        except WentAnotherWayError as error:
-            await _record(call, replace(did, outcome=RunResult.FAILED, said=str(error)))
-            raise
     return await _ended(call, did, done)
 
 
 async def _ended(call: Call, did: _Did, done: Worked) -> Result:
     answer = _answer(done)
-    if done.ran.exit_code != _BAD_INPUT:
+    # One that goes on had run, whatever it takes now
+    if call.goes_on is not None or done.ran.exit_code != _BAD_INPUT:
         worked = done.ran.ended is Reason.FINISHED and done.ran.exit_code == 0
         said = json.dumps(answer, ensure_ascii=False) if worked else done.ran.errors or done.said
         await _record(call, replace(did, outcome=RunResult.DELIVER if worked else RunResult.FAILED, said=said))
@@ -182,9 +194,7 @@ async def _one_that_asks(call: Call, needs: Needs) -> AsyncIterator[None]:
         yield
         return
     async with call.held.asking:
-        if call.goes_on is not None:
-            call.held.asked = False
-        elif call.held.asked:
+        if call.held.asked:
             raise OneAtATimeError
         yield
 

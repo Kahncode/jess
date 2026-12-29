@@ -12,7 +12,7 @@ from typing import Annotated, Any
 from uuid import UUID, uuid7
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.chat.pictures import MOST_PICTURES, CheckedPicture, NewPicture, add_pictures, checked_picture
@@ -25,6 +25,7 @@ from jess.commands.layer import CommandError, NotFoundError
 from jess.commands.models.prices import price_of
 from jess.commands.runs.questions import drop_questions
 from jess.db.chat_models import Chat, Message
+from jess.db.time_models import Run
 from jess.db.user import require_user
 from jess.parsing.keys import FoundKey, find_keys, looks_random, without_keys
 
@@ -208,4 +209,6 @@ async def delete_chat(session: AsyncSession, chat_id: UUID) -> None:
     """Its words go, those its runs' events hold too. What it changed and cost stays. Stop its turn first."""
     await lock_chat(session, chat_id)
     await drop_questions(session, chat_id=chat_id)
+    # A cut turn's run may hold where its script was
+    await session.execute(update(Run).where(Run.chat_id == chat_id, Run.state.is_not(None)).values(state=None))
     await session.execute(delete(Chat).where(Chat.id == chat_id))

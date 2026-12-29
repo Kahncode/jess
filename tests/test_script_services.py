@@ -20,6 +20,7 @@ from tests.conftest import ScratchDatabase
 from tests.library_desk import LibraryDesk, library_desk
 from tests.model_desk import model_desk
 from tests.script_desk import HOST, allow, answer, answered, cards, keep, save_key, you
+from tests.test_chat_steering import WHICH
 
 STANDS_FOR_IT = f"jess-placeholder-{'0' * 32}"
 
@@ -99,6 +100,28 @@ async def test_a_script_with_a_tool_waits_for_each_host_until_you_allow_it(
     assert await you(desk, TakeBackHost(host=HOST)) == ["compare", "file_invoices"]
     async with desk.code.run() as held:
         assert (await desk.run(held, "file_invoices")).content["error"] == "waits_for_host"
+
+
+async def test_a_script_whose_host_was_taken_back_while_it_asked_ends_and_another_may_ask(
+    desk: LibraryDesk, asked: list[StartEgress]
+) -> None:
+    await allow(desk)
+    ask = f"jess.ask_user(card={WHICH!r})"
+    await keep(desk, "sends", ask, tools=["ask_user"], hosts=[HOST])
+    await keep(desk, "asks", ask, tools=["ask_user"])
+    async with desk.code.run() as held:
+        stopped = (await desk.run(held, "sends")).stopped
+        assert stopped is not None
+        assert (await desk.run(held, "asks")).content["error"] == "one_at_a_time"
+        await you(desk, TakeBackHost(host=HOST))
+        goes_on = {**stopped.state, "answer": {"answer": "Friday"}}
+        refused = await call_tool(held, "scripts_run", {"name": "sends", "given": {}}, goes_on=goes_on)
+        assert refused.content["error"] == "waits_for_host"
+        assert (await desk.run(held, "asks")).stopped is not None
+    assert (await desk.rows("SELECT script, result FROM runs WHERE script IS NOT NULL"), len(asked)) == (
+        [{"script": "sends", "result": "failed"}],
+        1,
+    )
 
 
 async def test_a_no_to_a_host_is_final_for_every_script(desk: LibraryDesk) -> None:

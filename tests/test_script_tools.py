@@ -1,5 +1,6 @@
 """What a script may do with Jess's tools (tech §1.4, §4.6; D166): what the run that started it may, and what it declares."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from pathlib import Path
 from uuid import UUID
@@ -16,7 +17,7 @@ from jess.library.toolbox import toolbox
 from jess.settings import DataSettings, JessSettings
 from jess.tools.in_scripts import for_scripts
 from tests.brain_desk import data_folder
-from tests.chat_desk import ChatDesk, chat_desk
+from tests.chat_desk import ChatDesk, chat_desk, until
 from tests.code_desk import code_desk
 from tests.conftest import ScratchDatabase
 from tests.fake_openrouter import calls, calls_all, says
@@ -255,6 +256,40 @@ async def test_a_script_stopped_by_a_question_goes_on_with_the_answer_and_does_n
     assert ended["result"] == "deliver"
     # The other question waits for its turn
     assert "one_at_a_time" in str(chats.asked()["messages"])
+
+
+async def test_a_script_whose_turn_was_cut_at_each_question_goes_on_in_the_next_with_nothing_done_twice(
+    desk: LibraryDesk, chats: ChatDesk
+) -> None:
+    ask = f"said.append(str(jess.ask_user(card={WHICH!r}).answer))\n"
+    make = 'jess.items_create(title="{} " + (said[-1] if said else "none"), space_id=given.text)\n'
+    body = f"{make.format('Paint')}{ask}{make.format('Sand')}{ask}{make.format('Varnish')}"
+    await keep(desk, "asks", body, tools=["items_create", "ask_user"])
+    chats.outside.answers = [calls("scripts_run", name="asks", given={"text": await home(desk)}), says("Done")]
+    sent = await chats.say("Ask me")
+    run_id = sent["run_id"]
+    for option in ("fri", "thu"):
+        async with chats.follow(run_id) as events:
+            await until(events, "question")
+        await asyncio.wait_for(chats.turns.close(), 10)
+        assert await desk.rows("SELECT id FROM runs WHERE script = 'asks'") == []
+        (card,) = await desk.rows("SELECT id, version FROM decisions WHERE state = 'open'")
+        given = {"version": card["version"], "answer": {"template": "choose", "option": option}}
+        await chats.write("POST", f"/decisions/{card['id']}/answer", given)
+        (last,) = await desk.rows("SELECT id FROM runs WHERE chat_id IS NOT NULL ORDER BY id DESC LIMIT 1")
+        run_id = str(last["id"])
+    await chats.replied()
+    # The model was asked twice in all: to run it, then with what it gave
+    assert (len(chats.outside.calls), chats.outside.answers) == (2, [])
+    assert "Friday" in str(chats.asked()["messages"][-1])
+
+    # The turn after has nothing to go on from
+    chats.outside.answers = [says("You're welcome")]
+    await chats.talk("Thanks", sent["chat_id"])
+    items = await desk.rows("SELECT title FROM items ORDER BY id")
+    assert [each["title"] for each in items] == ["Paint none", "Sand Friday", "Varnish Thursday"]
+    (ended,) = await desk.rows("SELECT result, parent_run_id FROM runs WHERE script = 'asks'")
+    assert (ended["result"], str(ended["parent_run_id"])) == ("deliver", run_id)
 
 
 def test_the_functions_of_the_tools_can_be_written_for_every_one() -> None:
