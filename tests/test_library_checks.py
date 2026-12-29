@@ -9,6 +9,7 @@ from typing import Any, cast
 
 import pytest
 
+from jess.commands.library.installing import installed
 from jess.library import checks
 from jess.library import tree as files
 from jess.library.bench import Bench
@@ -151,3 +152,10 @@ async def test_a_library_of_many_modules_is_checked_whole(bench: Bench) -> None:
     test = b"def test_is_there() -> None:\n    assert True\n"
     tree = TREE | modules | {files.test_of(path): test for path in modules}
     assert (await check(bench, tree, set(tree), {})).problems == ()
+
+
+async def test_jess_s_functions_go_only_beside_a_library_that_uses_them() -> None:
+    # Reading their types would hold every check up
+    nowhere = Bench(cast("Any", None), cast("Any", None))
+    assert await installed(nowhere, TREE) == {}
+    assert [*await installed(nowhere, TREE | {SCRIPT: b"import library.jess"})] == ["library/jess.py"]

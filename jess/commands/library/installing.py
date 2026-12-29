@@ -35,7 +35,7 @@ from jess.library import toolbox
 from jess.library.bench import Bench
 from jess.library.checks import command
 from jess.library.described import packages_of
-from jess.library.tree import LOCK, PROJECT, Tree
+from jess.library.tree import LOCK, PROJECT, Tree, is_module
 from jess.sandbox.client import Ended, Limits, Program
 from shared.egress_contract import Reach, StartEgress
 from shared.forward_contract import RevokeRun
@@ -64,8 +64,8 @@ async def vet(bench: Bench, tree: Tree) -> None:
 async def installed(bench: Bench, tree: Tree) -> dict[str, bytes]:
     """What goes beside the library: the files of `packages/`, as the lock has them, and Jess's tools as functions."""
     beside = await _packages(bench, tree)
-    # Its types take seconds to read, so only for a library that names it
-    if any(b"jess" in content for path, content in tree.items() if path.endswith(".py")):
+    # Its types take seconds to read, so only for a library whose modules name it: `needs.py`, Jess's own, always does
+    if any(b"jess" in content for path, content in tree.items() if is_module(path)):
         beside = {**beside, toolbox.PATH: toolbox.toolbox()}
     return beside
 
