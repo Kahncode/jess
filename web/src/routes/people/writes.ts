@@ -1,4 +1,5 @@
-// What you change of a person: when they can be reached, their addresses, and someone new. Each shows on the undo line.
+// What you change of a person: when they can be reached, their addresses, how often to keep in touch, and someone new.
+// Each shows on the undo line.
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -25,6 +26,15 @@ export function usePeopleWrites() {
       send((init) => api.PUT("/api/people/{person_id}/hours", { ...person(id), body, ...init })),
     anyTime: (id: string) =>
       send((init) => api.DELETE("/api/people/{person_id}/hours", { ...person(id), ...init })),
+    /** Null: no longer. */
+    keepInTouch: (id: string, every_days: number | null) =>
+      send((init) =>
+        api.PUT("/api/people/{person_id}/keep-in-touch", {
+          ...person(id),
+          body: { every_days },
+          ...init,
+        }),
+      ),
     confirmAddress: (id: string) =>
       send((init) => api.POST("/api/addresses/{address_id}/confirm", { ...address(id), ...init })),
     removeAddress: (id: string) =>

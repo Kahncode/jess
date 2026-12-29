@@ -1,4 +1,4 @@
-// The address of a person's page: /people/<id>. It is opened from where they are named, such as a meeting's notes.
+// The address of a person: /people/<id>. It is opened from where they are named, such as a meeting's notes.
 
 import { createRoute } from "@tanstack/react-router";
 
