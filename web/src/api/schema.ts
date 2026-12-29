@@ -2447,6 +2447,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/library/services/take-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take Back
+         * @description Its value is the scripts that stop, as they need it.
+         */
+        post: operations["take_back_api_library_services_take_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/links": {
         parameters: {
             query?: never;
@@ -8386,6 +8406,11 @@ export interface components {
              */
             source: "home";
         };
+        /** HostTaken */
+        HostTaken: {
+            /** Host */
+            host: string;
+        };
         /** HourRange */
         HourRange: {
             /**
@@ -14035,6 +14060,15 @@ export interface components {
             summary?: string | null;
             /** Value */
             value: components["schemas"]["RuleView"][];
+        };
+        /** Written[list[str]] */
+        Written_list_str__: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Value */
+            value: string[];
         };
         /** Written[str] */
         Written_str_: {
@@ -20223,6 +20257,53 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    take_back_api_library_services_take_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostTaken"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_list_str__"];
+                };
+            };
+            /** @description Scripts aren't allowed to reach it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A saved key is for it, which allows it: delete the key */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
