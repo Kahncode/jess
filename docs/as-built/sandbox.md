@@ -70,7 +70,7 @@ The service looks at what the kernel says it has (`jess_sandbox/checks.py`), and
 - **AppArmor:** Docker's default profile, but for bubblewrap's mounts, each allowed only where bubblewrap makes it, and for a process that writes in another, which is refused. A folder added to a run's command is added there, and so may be a mount of a new bubblewrap: with `audit mount,` in place of the mounts, the kernel's log lists what it makes.
 - **`systempaths=unconfined`:** Docker covers parts of `/proc`, and the kernel then refuses a run its own `/proc`. The AppArmor profile closes those parts instead.
 - **Each night at 05:00 UTC**, or as soon after as no run is going on, the service ends and Docker starts it again, clean.
-- **The image has the script library's tools:** ruff, pyright with its Node.js, pytest and Pydantic, installed by hash from [the library's own lock](../guides/scripts.md#changing-what-a-new-instance-starts-with). Any program may use them.
+- **The image has the script library's tools:** ruff, pyright with its Node.js, pytest and Pydantic, installed by hash from [the library's own lock](../guides/scripts.md#changing-what-a-new-instance-starts-with). Any program may use them, and the library that [searches the web](web-research.md#searching), installed by hash from the `sandbox` group of `uv.lock`.
 - **The image is pinned:** Python and uv by digest, which Dependabot moves, and Debian's packages by a day of its archive, `DEBIAN_DAY` in the [Dockerfile](../../jess_sandbox/Dockerfile), which nothing moves by itself.
 
 ## Tests

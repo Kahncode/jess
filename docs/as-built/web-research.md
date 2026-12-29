@@ -14,7 +14,7 @@ How Jess looks something up, with a link for each thing it says, and why a hosti
 
 - **It knows nothing of yours but its question:** no chat, item, space, name, time zone or way of working. It has two tools and no command. Its first message is today's date and the question.
 - **A sub-run** has a run's lease and is stopped with the run that waits for it. Whatever it was granted, it is refused a tool that isn't for sub-runs, any question or card to you, any effect, and a sub-run of its own (`NEVER_IN_A_SUB_RUN`, and the executor). It gets 25 requests and 10 minutes.
-- **The report** is typed: the answer, each claim with its page and that page's words, the pages used, and what couldn't be read with why. Code drops a claim whose page wasn't read in this run, and then the answer is only what the claims left say, or nothing. It doesn't check that a page says what the claim quotes.
+- **The report** is typed: the answer, each claim with its page and that page's words, the pages used, and what couldn't be read with why. Code drops a claim whose page wasn't read in this run, and then the answer is only what the claims left say. With no claim left, or none made, the answer is empty. It doesn't check that a page says what the claim quotes.
 - **It taints** the run and the chat that read it, even when it is empty.
 
 ## Which addresses
@@ -22,15 +22,15 @@ How Jess looks something up, with a link for each thing it says, and why a hosti
 An address is opened only when it was given word for word: in the question, in a result, or on a page read in this run (`web.given`). Any other is refused (`address_not_given`), so a page can't have your words written into one.
 
 - **An address in the question** counts for a run that read nothing of anyone else's. For a tainted one, whose question may have been dictated, it counts only if you wrote it in that chat or in the task, or if a page there was already opened at it. So an address from an email or a file is opened once you paste it.
-- **Where it may lead** (`addresses.py`): `http` or `https`, a public name, the usual port, no user name. Anything else is refused (`address_refused`). A redirect is checked as a new address, 5 at most. The [proxy](egress.md) then checks the address each name resolves to.
+- **Where it may lead** (`addresses.py`): `http` or `https`, a public name or IPv4 address, on any port, without a user name in it. Anything else is refused (`address_refused`). A redirect is checked as a new address, 5 at most. The [proxy](egress.md) then checks the address each name resolves to.
 - **Each page and each search has its own way out,** to its own hosts alone, with no key.
 
 ## Searching
 
 - **By itself, the default:** `engines.py` is the only place that names engines. [ddgs](https://github.com/deedy5/ddgs), an open-source library (MIT) in the sandbox's image, asks five at once, and code merges what they answer. Its version and hashes are in `uv.lock`, group `sandbox`.
-- **An engine that refuses** is left alone for 10 minutes, then three times longer at each refusal, up to a day (table `engine_rests`). An answer clears it.
+- **An engine that refuses** is left alone for 10 minutes, then three times longer at each refusal, up to a day (table `engine_rests`). One that gives nothing while another finds something counts as refusing. An answer clears it.
 - **When all refuse,** the search is refused (`no_search`), code adds to the chat's reply that Jess couldn't search, and nothing paid is asked.
-- **The model provider's search** is the other choice, in Settings, Tools and models (`user_settings.web_search`). It is [a model call](models.md), counted and stopped at the same limits.
+- **The model provider's search** is the other choice, in Settings, Tools and models (`settings.web_search`). It is [a model call](models.md), counted and stopped at the same limits.
 
 Tried on 28/12/26 through the real proxy with its certificate, once, from one connection: two engines gave ten results each, one gave none and two refused.
 
