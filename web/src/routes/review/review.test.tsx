@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { renderAt } from "@/test/app";
 import { card, fakeJess } from "@/test/fake-jess";
-import { fakeReview, scored, weeklyReview } from "@/test/fake-weekly-review";
+import { fakeReview, planRun, scored, weeklyReview } from "@/test/fake-weekly-review";
 import { inboxTests, tap } from "@/test/inbox";
 
 inboxTests();
@@ -92,6 +92,77 @@ it("shows the part you left, with what you answered and unticked, when you come 
   tap(/^Loose ends/);
   const said = await screen.findByRole("group", { name: "What comes next for Home repairs?" });
   expect(said).toHaveTextContent("I'll wait");
+});
+
+it("keeps the focus on the plan's title while it runs, and once it is written", async () => {
+  let answer: (() => void) | undefined;
+  const asked = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const { state } = fakeReview(weeklyReview({ at_part_id: "next" }), {
+    "POST /api/reviews/r1/plan": async () => {
+      await asked;
+      const run = planRun({ status: "running" });
+      if (state.review) state.review = { ...state.review, plan: { ...state.review.plan, run } };
+      return Response.json(run, { status: 202 });
+    },
+  });
+  const { queryClient } = renderAt("/review");
+  await part("Next week's objectives");
+  const [, forward] = screen.getAllByRole("button", { name: /^Plan my week/ });
+  if (forward) fireEvent.click(forward);
+  await waitFor(async () => {
+    expect(await part("Plan my week")).toHaveFocus();
+  });
+  answer?.();
+  await screen.findByText("Planning next week");
+  expect(await part("Plan my week")).toHaveFocus();
+
+  if (state.review)
+    state.review = { ...state.review, plan: { ...state.review.plan, run: planRun() } };
+  await queryClient.invalidateQueries();
+  expect(await part("Next week is planned")).toHaveFocus();
+});
+
+it.each([
+  { from: "next", sent: ["objectives", "plan"] },
+  // Never shown, so not chosen
+  { from: "last", sent: ["plan"] },
+])("settles what $from showed before planning from the list of parts", async ({ from, sent }) => {
+  const posts: string[] = [];
+  const { state, chats } = fakeReview(weeklyReview({ at_part_id: from }), {
+    "POST /api/reviews/r1/plan": () => {
+      posts.push(...chats.writes.map(([write]) => write.split("/").at(-1) ?? ""), "plan");
+      if (state.review)
+        state.review = { ...state.review, plan: { ...state.review.plan, run: planRun() } };
+      return Response.json(planRun(), { status: 202 });
+    },
+  });
+  renderAt("/review");
+  fireEvent.click(
+    within(await screen.findByRole("navigation", { name: "Parts of the review" })).getByRole(
+      "button",
+      { name: /^Plan my week/ },
+    ),
+  );
+  fireEvent.click(await button("Plan next week"));
+  await part("Next week is planned");
+  expect(posts).toEqual(sent);
+});
+
+it("stays on the part you went to when Jess couldn't note it", async () => {
+  const { state } = fakeReview(weeklyReview(), {
+    "PUT /api/reviews/r1/at": () => Response.json({ detail: "" }, { status: 409 }),
+  });
+  const { queryClient } = renderAt("/review");
+  await part("1 of 2 done");
+  tap("Go on to loose ends");
+  await part("Loose ends");
+  if (state.review) state.review = { ...state.review, objectives: [scored("Quote", "done")] };
+  await queryClient.invalidateQueries();
+  // Read again, and still there
+  await screen.findByText("1 of 1 done");
+  expect(await part("Loose ends")).toBeInTheDocument();
 });
 
 it("leaves out a part with nothing to say, and says why a change was refused", async () => {

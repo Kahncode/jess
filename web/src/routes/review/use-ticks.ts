@@ -1,42 +1,54 @@
-// Which of the suggested objectives you unticked, until you go on: kept on the device, so leaving the review and coming
-// back shows them as you left them.
+// Which of the suggested objectives you were shown and which you unticked, until they are settled: kept on the device, so
+// leaving the review and coming back shows them as you left them.
 
 import { useState } from "react";
 
-const keyOf = (reviewId: string) => `jess-review-left:${reviewId}`;
+const leftKey = (reviewId: string) => `jess-review-left:${reviewId}`;
+const shownKey = (reviewId: string) => `jess-review-shown:${reviewId}`;
 
-function read(reviewId: string): string[] {
+function read(key: string): string[] {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(keyOf(reviewId)) ?? "[]");
+    const value: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
     return Array.isArray(value) ? value.filter((id) => typeof id === "string") : [];
   } catch {
     return [];
   }
 }
 
-function keep(reviewId: string, left: readonly string[]) {
+function keep(key: string, ids: readonly string[]) {
   try {
-    if (left.length) localStorage.setItem(keyOf(reviewId), JSON.stringify(left));
-    else localStorage.removeItem(keyOf(reviewId));
+    if (ids.length) localStorage.setItem(key, JSON.stringify(ids));
+    else localStorage.removeItem(key);
   } catch {
     // They then last as long as the page
   }
 }
 
-export function useSuggestionTicks(reviewId: string) {
-  const [left, setLeft] = useState(() => read(reviewId));
+/** Ids kept on the device under `key`. */
+function useKeptIds(key: string) {
+  const [ids, setIds] = useState(() => read(key));
   const set = (next: string[]) => {
-    keep(reviewId, next);
-    setLeft(next);
+    keep(key, next);
+    setIds(next);
   };
+  return [ids, set] as const;
+}
+
+export function useSuggestionTicks(reviewId: string) {
+  const [left, setLeft] = useKeptIds(leftKey(reviewId));
+  const [shown, setShown] = useKeptIds(shownKey(reviewId));
   return {
     isOn: (id: string) => !left.includes(id),
     toggle: (id: string) => {
-      set(left.includes(id) ? left.filter((each) => each !== id) : [...left, id]);
+      setLeft(left.includes(id) ? left.filter((each) => each !== id) : [...left, id]);
     },
+    wasShown: (id: string) => shown.includes(id),
+    /** You left them for another part, not settled yet. */
+    show: setShown,
     /** They were settled. */
     clear: () => {
-      set([]);
+      setLeft([]);
+      setShown([]);
     },
   };
 }

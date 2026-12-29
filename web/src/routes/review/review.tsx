@@ -29,7 +29,7 @@ import { type ReviewState, useReview } from "./use-review";
 import { isPlanned, nameInside, readOf, subOf } from "./words";
 
 function Steps({ review, state }: { review: Review; state: ReviewState }) {
-  const { parts, at, goTo } = state;
+  const { parts, at, open } = state;
   return (
     <nav className="review-steps" aria-label="Parts of the review">
       {parts.map((part, n) => {
@@ -41,7 +41,7 @@ function Steps({ review, state }: { review: Review; state: ReviewState }) {
             className="list-row ic"
             aria-current={n === at ? "step" : undefined}
             onClick={() => {
-              goTo(part.id);
+              open(part.id);
             }}
           >
             {n < at ? <Icon name="check" /> : <Dot status="idle" />}
@@ -157,7 +157,7 @@ function ChangeParts() {
 
 function Top({ review, state, phone }: { review: Review; state: ReviewState; phone: boolean }) {
   const format = useFormat();
-  const { part, parts, at, goTo } = state;
+  const { part, parts, at, open } = state;
   const before = parts[at - 1];
   const opened = `${dateLine(format, format.dayKey(review.opened_at))}, ${format.time(review.opened_at)}`;
   const listen = part && (
@@ -175,7 +175,7 @@ function Top({ review, state, phone }: { review: Review; state: ReviewState; pho
             type="button"
             className="link back"
             onClick={() => {
-              goTo(before.id);
+              open(before.id);
             }}
           >
             <Icon name="left" />

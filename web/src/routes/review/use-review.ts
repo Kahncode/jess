@@ -36,10 +36,13 @@ export function useReview(review: Review, onFinished: () => void) {
   const writes = useReviewWrites(review.id);
   const ticks = useSuggestionTicks(review.id);
   const parts = review.parts.filter((part) => isShown(review, part));
+  // Once you went to a part here, no refetch moves you off it, even if Jess couldn't note it
+  const [here, setHere] = useState<string | null>(null);
+  const place = here ?? review.at_part_id;
   // One that has nothing to say any more isn't there: the first is
   const at = Math.max(
     0,
-    parts.findIndex(({ id }) => id === review.at_part_id),
+    parts.findIndex(({ id }) => id === place),
   );
   const part = parts[at];
   const next = parts[at + 1];
@@ -47,10 +50,14 @@ export function useReview(review: Review, onFinished: () => void) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
 
+  const suggested = review.next_week.suggestions.map(({ item }) => item.id);
+  const onObjectives = part?.kind === OBJECTIVES;
+
   const goTo = (id: string) => {
     setFailed(null);
     if (id !== part?.id) onGo();
-    // Kept on this device at once: a place Jess couldn't note is only lost to your other devices
+    setHere(id);
+    // A place Jess couldn't note is only lost to your other devices
     writes.stopAt(id).catch(() => undefined);
   };
   /** Whether it went through; why it didn't is said. */
@@ -67,25 +74,32 @@ export function useReview(review: Review, onFinished: () => void) {
       setBusy(false);
     }
   };
+  /** Keep the ticked suggestions and leave the others, of those you were shown: nothing is chosen unseen. */
   const settle = async () => {
-    const ids = review.next_week.suggestions.map(({ item }) => item.id);
-    if (part?.kind !== OBJECTIVES || !ids.length) return;
+    const ids = onObjectives ? suggested : suggested.filter(ticks.wasShown);
+    if (!ids.length) return;
     await writes.keep(
       ids.filter(ticks.isOn),
       ids.filter((id) => !ticks.isOn(id)),
     );
     ticks.clear();
   };
-  const plan = () => tried(writes.plan);
+  const plan = () =>
+    tried(async () => {
+      await settle();
+      await writes.plan();
+    });
   const goOn = async () => {
-    if (!(await tried(settle))) return;
+    // Past the objectives, or to what counts on them: the plan and the end
+    const settles = onObjectives || !next || next.kind === PLAN;
+    if (settles && !(await tried(settle))) return;
     if (!next) {
       if (await tried(writes.finish)) onFinished();
       return;
     }
     goTo(next.id);
     // Coming back to it isn't asking for it again: this is
-    if (next.kind === PLAN) await plan();
+    if (next.kind === PLAN) await tried(writes.plan);
   };
   return {
     called: calledOf(format, review, now),
@@ -98,7 +112,11 @@ export function useReview(review: Review, onFinished: () => void) {
     page,
     busy,
     failed,
-    goTo,
+    /** Any part, from the list: the suggestions shown wait for the plan or the end. */
+    open: (id: string) => {
+      if (onObjectives && id !== part.id) ticks.show(suggested);
+      goTo(id);
+    },
     goOn,
     plan,
     plansNext: next?.kind === PLAN,
