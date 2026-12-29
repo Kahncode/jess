@@ -1,6 +1,6 @@
 # Searching and reading the web
 
-How Jess looks something up, with a link for each thing it says, and why a hostile page can't make it send anything out (M14). The target: [tech §1.3, §1.4](../spec/technical/01-backbone.md), [§5.4](../spec/technical/05-connectors.md), [D180 and D181](../spec/decisions.md). Migration 0096.
+How Jess looks something up, with a link for each thing it says, and why a hostile page can't make it send anything out (M14). The target: [tech §1.3, §1.4](../spec/technical/01-backbone.md), [§5.4](../spec/technical/05-connectors.md), [D180 and D181](../spec/decisions.md). Migration 0098.
 
 | Where | What |
 | --- | --- |
@@ -44,7 +44,7 @@ Tried on 28/12/26 through the real proxy with its certificate, once, from one co
 
 Under an answer, the pages its claims are from. In Show work, each search and page, and what was refused. No search and no page ever raises a card.
 
-**Not built yet:** the home route, the tools of a connection as a search, and research before a task's slot.
+**Not built yet:** a script's step that asks a researcher, the home route, the tools of a connection as a search, and research before a task's slot.
 
 ## Tests
 

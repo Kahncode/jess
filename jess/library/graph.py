@@ -32,6 +32,13 @@ def imported(path: str, tree: Tree) -> frozenset[str]:
     return frozenset(each for each in paths if is_module(each) or each in tree)
 
 
+def texts_in(content: bytes) -> frozenset[str]:
+    """The texts written out in its code, each as it is when it runs."""
+    code = parsed(content)
+    nodes = ast.walk(code) if code is not None else ()
+    return frozenset(each.value for each in nodes if isinstance(each, ast.Constant) and isinstance(each.value, str))
+
+
 def users_of(changed: Collection[str], tree: Tree) -> frozenset[str]:
     """What changed, and every file that depends on it, however far."""
     uses = {path: imported(path, tree) for path in tree if path.endswith(".py")}

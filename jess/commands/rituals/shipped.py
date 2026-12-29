@@ -1,5 +1,5 @@
 """
-The rituals Jess ships (features §10): the morning brief and the evening wrap, with the parts each starts with.
+The rituals Jess ships (features §10): the brief, the wrap and the weekly review, with the parts each starts with.
 
 - **There from the start, and off**: you see them with their times on the onboarding's card, or on the card for something
   new when the instance was set up before. Keeping that card turns them on, but for those you turned off on it.
@@ -24,6 +24,7 @@ from jess.commands.rituals.rows import get_ritual, list_rituals, write_ritual
 from jess.commands.rituals.schedule import Follows, FollowsHours, Schedule
 from jess.commands.rituals.spec import BuiltInPart, RitualPartSpec, RitualSpec, RitualView, Shipped
 from jess.commands.runs.late import ALWAYS, LateLimit
+from jess.commands.runs.registry import Outcome
 from jess.commands.series import clock
 from jess.db.models import Change
 from jess.db.time_models import Routine, Wake
@@ -38,11 +39,12 @@ class _Ships:
     name: str
     schedule: Schedule
     parts: tuple[str, ...]
+    answered: bool = False
 
     @property
     def spec(self) -> RitualSpec:
         parts = tuple(RitualPartSpec(part=BuiltInPart(kind=each)) for each in self.parts)
-        return RitualSpec(name=self.name, schedule=self.schedule, parts=parts)
+        return RitualSpec(name=self.name, schedule=self.schedule, answered=self.answered, parts=parts)
 
 
 SHIPS = {
@@ -64,12 +66,21 @@ SHIPS = {
         FollowsHours(follows=Follows.WORK_END),
         ("wrap.done", "wrap.slipped", "wrap.questions", "wrap.send_list", "wrap.tomorrow"),
     ),
+    Shipped.WEEKLY_REVIEW: _Ships(
+        "Weekly review",
+        FollowsHours(follows=Follows.WORK_WEEK_END),
+        ("review.last_week", "review.loose_ends", "review.objectives", "review.plan"),
+        answered=True,
+    ),
 }
 # A brief is for the morning, and a wrap for its day (tech §3.4)
 _USEFUL = {Shipped.BRIEF: LateLimit(until=time(12)), Shipped.WRAP: LateLimit(until=time())}
 
 type Quiet = Callable[[AsyncSession, datetime], Awaitable[str | None]]
 _QUIET: dict[Shipped, Quiet] = {}
+# In place of only showing its parts: the ritual, and the run it is in
+type Script = Callable[[AsyncSession, RitualView, UUID], Awaitable[Outcome]]
+_SCRIPTS: dict[Shipped, Script] = {}
 
 
 def late_limit(shipped: Shipped | None) -> LateLimit:
@@ -90,6 +101,20 @@ def quiet_when(shipped: Shipped, quiet: Quiet) -> None:
 async def quiet_line(session: AsyncSession, ritual: RitualView, now: datetime) -> str | None:
     quiet = _QUIET.get(ritual.shipped) if ritual.shipped else None
     return None if quiet is None else await quiet(session, now)
+
+
+def runs_by(shipped: Shipped, script: Script) -> None:
+    """What its run does, when that is more than to show its parts."""
+    _SCRIPTS[shipped] = script
+
+
+def own_script(ritual: RitualView) -> Script | None:
+    return _SCRIPTS.get(ritual.shipped) if ritual.shipped else None
+
+
+async def shipped_ritual(session: AsyncSession, shipped: Shipped) -> RitualView | None:
+    """As it is now. None: you removed it, or it isn't added yet."""
+    return next((each for each in await list_rituals(session) if each.shipped is shipped), None)
 
 
 class ShipRituals(Command[None]):

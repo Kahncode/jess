@@ -30,6 +30,7 @@ export function planRun(more: Partial<Schemas["PlanRunView"]> = {}): Schemas["Pl
     result: planResult(),
     refusal: null,
     undone: false,
+    week: null,
     created_at: "2026-12-16T09:00:00Z",
     finished_at: "2026-12-16T09:00:05Z",
     ...more,

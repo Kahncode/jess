@@ -76,6 +76,15 @@ PLAN = {
 OF_PEOPLE = {"people_keep_in_touch": {"people.keep_in_touch"}, "people_propose_hours": {"decisions.raise_approval"}}
 # What runs by itself changes on your yes. Only a chat asks, and never one that is a part of a ritual
 CHANGE_RITUALS = {"rituals_propose": {"decisions.raise_approval"}}
+# The weekly review is yours to settle: only in a chat, as you say there
+REVIEW = {
+    "review_answer": {"reviews.answer"},
+    "review_correct": {"reviews.correct"},
+    "review_end": {"reviews.finish", "reviews.skip"},
+    "review_keep_objectives": {"reviews.keep"},
+    "review_open": {"reviews.open"},
+    "review_plan": {"decisions.raise", "plan.close_cards", "plan.write"},
+}
 # Your mail, only in a chat: found, and written for you to approve. A message Jess can't send is a card
 MAIL = {
     "mail_find": set[str](),
@@ -97,14 +106,15 @@ REACHES = {
     "files_keep": frozenset[str](),
     "web_download": frozenset({"decisions.raise_approval"}),
 }
-# The scripts Jess wrote. One runs without network, and what runs passed its checks
+# The scripts Jess wrote, and what runs passed its checks. One reaches the hosts you allowed, or without a tool any it
+# declares, and its card is for a host you didn't allow yet
 SCRIPTS = {
     "scripts_find": frozenset[str](),
     "scripts_read": frozenset[str](),
     "scripts_run": frozenset({"decisions.raise_approval"}),
 }
 # Kept once it passed, or waits for you after someone else's words (`library.keep` refuses it then)
-WRITES_SCRIPTS = {"scripts_write": frozenset({"library.keep", "library.keep_draft"})}
+WRITES_SCRIPTS = {"scripts_write": frozenset({"decisions.raise_approval", "library.keep", "library.keep_draft"})}
 KEEP_IN_RITUAL = {"ritual_keep": {"rituals.keep"}}
 
 # The interview about how you write: a question, and a card with the page's changes. Nothing else, not even to read
@@ -125,9 +135,26 @@ RESEARCHER: Tools = dict.fromkeys(("web_open", "web_search"), frozenset[str]())
 type Tools = Mapping[str, set[str] | frozenset[str]]
 SUB_RUN: Tools = READS | ITEMS | CODE | SCRIPTS | SERVICE_READS
 UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT | OFFERS | REACHES | WRITES_SCRIPTS | SERVICE_ACTIONS | LOOKS_UP
+# A script's own calls: these alone, of those it declares and the run that started it has. No program, and no file of
+# the task: its hosts are declared, never asked for by it
+IN_SCRIPTS: Tools = (
+    READS
+    | ITEMS
+    | ASKS
+    | BRAIN
+    | WAY_OUT
+    | OFFERS
+    | PLAN
+    | OF_PEOPLE
+    | CHANGE_RITUALS
+    | REVIEW
+    | KEEP_IN_RITUAL
+    | MAIL
+    | GO_THROUGH
+)
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
-    "chat": UNWATCHED | PLAN | OF_PEOPLE | CHANGE_RITUALS | MAIL | GO_THROUGH,
+    "chat": UNWATCHED | PLAN | OF_PEOPLE | CHANGE_RITUALS | REVIEW | MAIL | GO_THROUGH,
     # A part of your own in a ritual, by itself or as a chat
     "ritual": UNWATCHED | PLAN | OF_PEOPLE | KEEP_IN_RITUAL,
     # A part tried before it is saved: it changes nothing

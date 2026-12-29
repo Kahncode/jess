@@ -9,6 +9,7 @@ from typing import Any, cast
 
 import pytest
 
+from jess.commands.library.installing import installed
 from jess.library import checks
 from jess.library import tree as files
 from jess.library.bench import Bench
@@ -120,7 +121,7 @@ async def test_a_change_that_fails_a_check_does_not_pass(
         ({files.test_of(SCRIPT): None}, "has no tests"),
         ({SCRIPT: "def run(:"}, "isn't valid Python"),
         ({HELPER: None, files.test_of(HELPER): None}, "imports library/shared/doubling.py, which isn't there"),
-        ({SCRIPT: '"""Says."""\n\nNEEDS = Needs(hosts=("api.example.com",))\n'}, "can't use tools, hosts or keys"),
+        ({SCRIPT: '"""Says."""\n\nNEEDS = Needs(tools=("code_run",))\n'}, "no script can have the tool code_run"),
         ({SCRIPT: '"""Says."""\n\nNEEDS = Needs(packages=tuple(found))\n'}, "written out"),
         (
             {SCRIPT: '"""Says."""\n\nfrom library.scripts import other\n', files.script_path("other"): '"""Is."""'},
@@ -151,3 +152,10 @@ async def test_a_library_of_many_modules_is_checked_whole(bench: Bench) -> None:
     test = b"def test_is_there() -> None:\n    assert True\n"
     tree = TREE | modules | {files.test_of(path): test for path in modules}
     assert (await check(bench, tree, set(tree), {})).problems == ()
+
+
+async def test_jess_s_functions_go_only_beside_a_library_that_uses_them() -> None:
+    # Reading their types would hold every check up
+    nowhere = Bench(cast("Any", None), cast("Any", None))
+    assert await installed(nowhere, TREE) == {}
+    assert [*await installed(nowhere, TREE | {SCRIPT: b"import library.jess"})] == ["library/jess.py"]

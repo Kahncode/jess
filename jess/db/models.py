@@ -5,7 +5,7 @@ Change sets are in `jess.db.change_models`, what you add in `jess.db.capture_mod
 `jess.db.decision_models`, the onboarding's progress in `jess.db.onboarding_models`, planning's in `jess.db.planning_models` and `jess.db.passed_models`,
 your windows and scheduling rules in `jess.db.scheduling_models`, models and what they cost in `jess.db.model_models`, the
 soul file in `jess.db.agreement_models`, repeating series in `jess.db.series_models`, conditions and reminders in
-`jess.db.reminder_models`, rituals in `jess.db.ritual_models`, runs in `jess.db.time_models`, what each did in `jess.db.run_models`, updates in
+`jess.db.reminder_models`, rituals in `jess.db.ritual_models`, the weekly review in `jess.db.review_models`, runs in `jess.db.time_models`, what each did in `jess.db.run_models`, updates in
 `jess.db.update_models`, going back in `jess.db.go_back_models`, the secret inventory in `jess.db.secret_models`, connected accounts in
 `jess.db.connection_models`, MCP servers in `jess.db.mcp_models`, what Jess keeps of your mail in `jess.db.mail_models`, what Jess writes in their calendars in `jess.db.calendar_write_models`,
 what Jess does outside and what you allow in `jess.db.effect_models`, what it learns from in `jess.db.learning_models`,
@@ -51,6 +51,7 @@ from jess.db import (  # noqa: F401 - so `Base.metadata` holds every table
     offered_time_models,
     passed_models,
     push_models,
+    review_models,
     slow_burn_models,
     web_models,
     writing_models,

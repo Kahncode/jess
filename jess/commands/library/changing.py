@@ -7,7 +7,7 @@ Changing the library, with its checks (tech §4.6): in the sandbox, with no tran
 The commands themselves refuse what no check passed (`recorded.write_files`), whoever calls them.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Self
 from uuid import UUID
@@ -249,6 +249,15 @@ async def _take_in(bench: Bench, library: Library) -> Library:
     return await _take_in(bench, now) if now.edits and now.in_use != library.in_use else now
 
 
+async def ask_for_changed(session: AsyncSession, files: Collection[str]) -> None:
+    """A card for each host that what you put in use yourself waits for, by hand or from a draft."""
+    from jess.commands.library.services import ask_for_hosts, hosts_waited_for  # noqa: PLC0415 - which settles it too
+
+    library = await settle(session)
+    if waits := await hosts_waited_for(session, library, files):
+        await ask_for_hosts(session, library.in_use, waits)
+
+
 async def _settled(bench: Bench) -> Library:
     async with bench.record.transaction() as session:
         return await settle(session)
@@ -266,4 +275,5 @@ async def _took(bench: Bench, library: Library, edits: Mapping[str, bytes | None
             async with recording(session, row):
                 files = differences(library, result.tree) | dict(edits)
                 await write_files(session, files, result.scripts, "use what was changed by hand")
+            await ask_for_changed(session, files)
     return None

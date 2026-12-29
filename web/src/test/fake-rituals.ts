@@ -29,8 +29,8 @@ export const review = (more: Partial<Ritual> = {}): Ritual => ({
   id: "review",
   routine: "rituals.review",
   is_on: true,
+  shipped: "weekly_review",
   name: "Weekly review",
-  shipped: null,
   schedule: { kind: "follows_hours", follows: "work_week_end" },
   answered: true,
   usual_at: new Date(2026, 11, 18, 16).toISOString(),
@@ -78,8 +78,8 @@ function viewOf(spec: Schemas["RitualSpec"], was: Ritual | undefined): Ritual {
   const added = {
     id: "added",
     routine: "rituals.radded",
-    shipped: null,
     is_on: false,
+    shipped: null,
     usual_at: null,
   };
   return { ...(was ?? added), ...spec, parts };

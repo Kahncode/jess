@@ -6,7 +6,7 @@ one that fails says so, and the others go on. Then, in the same transaction, it 
 part of your own, unless you answer the ritual, and one that words the rows. Whatever comes of those, the rows are there.
 
 Those Jess ships say what they found as their run's output, for their notification (`result`), and wait for the new
-times of what slipped. On a day with nothing to tell, the wrap is one line.
+times of what slipped. On a day with nothing to tell, the wrap is one line. The weekly review has a script of its own.
 """
 
 import uuid
@@ -24,7 +24,7 @@ from jess.commands.rituals.hours import next_run, your_hours
 from jess.commands.rituals.kinds import PartKind, PartRow, part_kind
 from jess.commands.rituals.result import result_line
 from jess.commands.rituals.rows import PREFIX, list_rituals
-from jess.commands.rituals.shipped import late_limit, quiet_line, title_of
+from jess.commands.rituals.shipped import late_limit, own_script, quiet_line, title_of
 from jess.commands.rituals.spec import BuiltInPart, OwnPart, RitualPartView, RitualView
 from jess.commands.runs.leases import NewRun, RunKind
 from jess.commands.runs.registry import Kept, Outcome, Routine, RunResult, register_kept
@@ -45,22 +45,28 @@ async def read_routines(session: AsyncSession) -> dict[str, Routine]:
             label=f'the ritual "{each.name}"',
             script=partial(run_ritual, ritual=each),
             next_time=partial(next_run, hours, each),
-            calls_model=True,
+            # One you answer is read part by part: no model words it
+            calls_model=not each.answered,
             late_limit=late_limit(each.shipped),
             check_in=title_of(each),
-            tells_output=each.shipped is not None,
-            holds_back=is_looking if each.shipped is not None else None,
+            tells_output=_tells(each),
+            holds_back=is_looking if _tells(each) else None,
             empty=each.empty,
         )
         for each in rituals
     }
 
 
+def _tells(ritual: RitualView) -> bool:
+    """Whether its notification says what it found: one that Jess ships, without a script of its own."""
+    return ritual.shipped is not None and own_script(ritual) is None
+
+
 register_kept(Kept(prefix=PREFIX, read=read_routines, gone="a ritual that is gone"))
 
 
 @dataclass
-class _Told:
+class Told:
     """What the parts gave so far."""
 
     states: list[str] = field(default_factory=list)
@@ -77,31 +83,41 @@ class _Told:
 async def run_ritual(session: AsyncSession, ritual: RitualView) -> Outcome:
     fence = fence_of(session)
     assert fence is not None  # noqa: S101 - a script works for its run
-    run_id, user_id, now = fence.run_id, await require_user(session), clock.now()
-    quiet = await quiet_line(session, ritual, now)
-    kept = {"run_id": run_id, "user_id": user_id, "ritual_id": ritual.id, "name": ritual.name}
-    await session.execute(insert(RitualRun).values(**kept, lines=None if quiet is None else [quiet]))
-    told = _Told()
-    for position, part in enumerate(each for each in ritual.parts if each.is_on):
-        if isinstance(part.part, OwnPart):
-            shown = await _yours(session, part, answered=ritual.answered)
-        elif quiet is not None:
-            shown = {"state": "nothing", "rows": []}
-        else:
-            shown = await _built_in(session, part, part.part, now, told)
-        told.states.append(shown["state"])
-        ids = {"id": uuid.uuid7(), "user_id": user_id, "run_id": run_id, "part_id": part.id}
-        await session.execute(insert(RitualRunPart).values(**ids, position=position, name=part.name, **shown))
-    if "shown" in told.states:
-        wording = await _word(session, tainted=told.untrusted)
-        await session.execute(update(RitualRun).where(RitualRun.run_id == run_id).values(wording_run_id=wording))
-    outcome = _outcome(told.states)
+    if (script := own_script(ritual)) is not None:
+        return await script(session, ritual, fence.run_id)
+    told = await show_parts(session, ritual, fence.run_id)
+    outcome = outcome_of(told)
     if ritual.shipped is None or outcome.result is not RunResult.DELIVER:
         return outcome
     return Outcome(result=outcome.result, output=result_line(told.rows, told.states.count("failed")))
 
 
-def _outcome(states: list[str]) -> Outcome:
+async def show_parts(session: AsyncSession, ritual: RitualView, run_id: UUID) -> Told:
+    """What each part shows, kept with the run."""
+    user_id, now = await require_user(session), clock.now()
+    quiet = await quiet_line(session, ritual, now)
+    kept = {"run_id": run_id, "user_id": user_id, "ritual_id": ritual.id, "name": ritual.name}
+    await session.execute(insert(RitualRun).values(**kept, lines=None if quiet is None else [quiet]))
+    told = Told()
+    for position, part in enumerate(each for each in ritual.parts if each.is_on):
+        if isinstance(part.part, OwnPart):
+            shown = await _yours(session, part, answered=ritual.answered)
+        elif quiet is not None:
+            shown = {"kind": part.part.kind, "state": "nothing", "rows": []}
+        else:
+            shown = {"kind": part.part.kind, **await _built_in(session, part, part.part, now, told)}
+        told.states.append(shown["state"])
+        ids = {"id": uuid.uuid7(), "user_id": user_id, "run_id": run_id, "part_id": part.id}
+        await session.execute(insert(RitualRunPart).values(**ids, position=position, name=part.name, **shown))
+    # One you answer is read part by part: a model words those that are only read
+    if "shown" in told.states and not ritual.answered:
+        wording = await _word(session, tainted=told.untrusted)
+        await session.execute(update(RitualRun).where(RitualRun.run_id == run_id).values(wording_run_id=wording))
+    return told
+
+
+def outcome_of(told: Told) -> Outcome:
+    states = told.states
     if states and set(states) == {"failed"}:
         return Outcome(result=RunResult.FAILED, output="None of its parts could be read")
     if not {"shown", "yours", "failed"} & set(states):
@@ -113,7 +129,7 @@ def _outcome(states: list[str]) -> Outcome:
 
 
 async def _built_in(
-    session: AsyncSession, view: RitualPartView, part: BuiltInPart, now: datetime, told: _Told
+    session: AsyncSession, view: RitualPartView, part: BuiltInPart, now: datetime, told: Told
 ) -> dict[str, Any]:
     try:
         async with session.begin_nested():

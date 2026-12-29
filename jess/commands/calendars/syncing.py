@@ -102,6 +102,7 @@ async def sync_accounts(
     if changed:
         await session.execute(text("SELECT jess_calendar_changed()"))
     await _follow_travel(session, now)
+    await _follow_review(session, now)
     await _note_meetings(session, now)
     await _close_agreed(session)
     await _follow_offers(session, now)
@@ -180,6 +181,12 @@ async def _follow(session: AsyncSession, external_id: str, now: datetime) -> Non
     from jess.commands.planning.following import queue_following  # noqa: PLC0415 - it uses the syncs
 
     await queue_following(session, external_id, now)
+
+
+async def _follow_review(session: AsyncSession, now: datetime) -> None:
+    from jess.commands.reviews.keeping_time import queue_time_after_sync  # noqa: PLC0415 - it uses the syncs
+
+    await queue_time_after_sync(session, now)
 
 
 async def _follow_travel(session: AsyncSession, now: datetime) -> None:

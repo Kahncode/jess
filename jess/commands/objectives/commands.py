@@ -39,7 +39,7 @@ class NotSuggestedError(NotFoundError):
         super().__init__(f"{quoted(title)} isn't suggested for that week")
 
 
-async def _choose(session: AsyncSession, item_ids: list[UUID], week: date) -> None:
+async def choose(session: AsyncSession, item_ids: list[UUID], week: date) -> None:
     """Each item chosen for the week, once: one that is already stays, and a dismissal of that choice ends."""
     user_id = await require_user(session)
     rows = [{"id": uuid.uuid7(), "user_id": user_id, "item_id": item_id, "week": week} for item_id in item_ids]
@@ -50,7 +50,17 @@ async def _choose(session: AsyncSession, item_ids: list[UUID], week: date) -> No
     await session.execute(dismissed.values(dismissed=False))
 
 
-async def _dismiss(session: AsyncSession, item_ids: Collection[UUID], week: date) -> int:
+async def open_items(session: AsyncSession, item_ids: Collection[UUID]) -> list[Item]:
+    """All of them, still to do; refused otherwise."""
+    items = list(await session.scalars(select(Item).where(Item.id.in_(item_ids))))
+    if len(items) != len(item_ids):
+        raise ItemNotFoundError
+    if closed := next((item for item in items if item.status not in OPEN_STATUSES), None):
+        raise ItemClosedError(closed)
+    return items
+
+
+async def dismiss(session: AsyncSession, item_ids: Collection[UUID], week: date) -> int:
     """Stop suggesting these for the week, on each one's last choice; how many were suggested."""
     last = (
         select(WeekObjective.id)
@@ -73,12 +83,8 @@ class ChooseForWeek(Command[None]):
 
     async def apply(self, session: AsyncSession) -> Done[None]:
         ids, week = list(dict.fromkeys(self.item_ids)), await in_formats(session, self.week)
-        items = list(await session.scalars(select(Item).where(Item.id.in_(ids))))
-        if len(items) != len(ids):
-            raise ItemNotFoundError
-        if closed := next((item for item in items if item.status not in OPEN_STATUSES), None):
-            raise ItemClosedError(closed)
-        await _choose(session, ids, week)
+        items = await open_items(session, ids)
+        await choose(session, ids, week)
         from jess.commands.planning.arriving import look_again  # noqa: PLC0415 - planning reads the objectives
 
         for each in ids:
@@ -117,7 +123,7 @@ class KeepSuggestions(Command[None]):
         if self.kept:
             await ChooseForWeek(item_ids=self.kept, week=self.week).apply(session)
         if left:
-            await _dismiss(session, left, week)
+            await dismiss(session, left, week)
         return Done(f"Kept {len(set(self.kept))} and left {len(left)} for the week of {week.isoformat()}", None)
 
     @classmethod
@@ -138,7 +144,7 @@ class AddObjective(Command[ItemView], NewItem):
         week = await in_formats(session, self.week)
         new = CreateItem(**self.model_dump(exclude={"week"}, exclude_unset=True))
         item = (await new.apply(session)).value
-        await _choose(session, [item.id], week)
+        await choose(session, [item.id], week)
         return Done(f"Added {quoted(item.title)} for the week of {week.isoformat()}", item, space_id=item.space_id)
 
     @classmethod
@@ -179,7 +185,7 @@ class DismissSuggestion(Command[None]):
 
     async def apply(self, session: AsyncSession) -> Done[None]:
         item, week = await get_item(session, self.item_id), await in_formats(session, self.week)
-        if not await _dismiss(session, [item.id], week):
+        if not await dismiss(session, [item.id], week):
             raise NotSuggestedError(item.title)
         return Done(f"Stopped suggesting {quoted(item.title)}", None, space_id=item.space_id)
 
