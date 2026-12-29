@@ -10,7 +10,8 @@ import { liveQuery } from "@/shell/live";
 import { useWrite } from "@/shell/undo-context";
 
 export type Rule = Schemas["RuleView"];
-export type Parameters = Rule["parameters"];
+/** What a rule may be made to say here: one in your own words says so only through its card. */
+export type Parameters = Exclude<Rule["parameters"], { kind: "own_words" }>;
 export type Kind = Parameters["kind"];
 export type Strength = Schemas["Strength"];
 export type Scope = Schemas["Scope"];
@@ -52,7 +53,10 @@ export function useRules() {
   return {
     rules: data,
     refused,
-    change: (rule: Rule, changes: { parameters?: Parameters; strength?: Strength }) => {
+    change: (
+      rule: Rule,
+      changes: { parameters?: Parameters; strength?: Strength; is_on?: boolean },
+    ) => {
       const path = { rule_id: rule.id };
       show((rules) => rules.map((each) => (each.id === rule.id ? { ...each, ...changes } : each)));
       return save(() =>

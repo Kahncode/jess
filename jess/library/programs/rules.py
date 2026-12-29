@@ -60,7 +60,9 @@ def _answers(asked: dict[str, Any], seconds: float) -> tuple[list[Any] | None, s
             return None, "time"
     if code != 0:
         why = Path("errors.txt").read_text(encoding="utf-8", errors="replace").strip()
-        return None, "memory" if why.endswith("MemoryError") else why[-_ERROR_LENGTH:] or f"exit code {code}"
+        # Its last line, or, when even that took too much, what Python says of the one it couldn't write
+        out_of_memory = why.endswith("MemoryError") or "object type name: MemoryError" in why
+        return None, "memory" if out_of_memory else why[-_ERROR_LENGTH:] or f"exit code {code}"
     if not said.is_file() or said.stat().st_size > _MOST_SAID:
         return None, "too much, or nothing"
     return json.loads(said.read_text(encoding="utf-8")), ""

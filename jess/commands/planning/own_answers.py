@@ -33,7 +33,7 @@ from shared.sandbox_frames import Reason
 
 # What one rule has for all of its tasks, and what starting the run may take
 SECONDS, _START = 10, 20
-_LIMITS = Limits(memory_mb=768, output_kb=64, files_mb=64)
+LIMITS = Limits(memory_mb=768, output_kb=64, files_mb=64)
 # How often it asks again when something changes meanwhile
 _TRIES = 4
 # Weeks go by, and calendars change: an answer nobody asks for any more goes
@@ -67,7 +67,7 @@ async def ask(work: Work | AsyncSession, asked: Sequence[Asked], *, for_chat: bo
 
     async with step() as session:
         files = await _files(session, asked)
-    limits = Limits(**(vars(_LIMITS) | {"seconds": SECONDS * len(asked) + _START}))
+    limits = Limits(**(vars(LIMITS) | {"seconds": SECONDS * len(asked) + _START}))
     try:
         ended = await run_program(Program(command("rules"), files, limits=limits), for_chat=for_chat)
     except CommandError as error:
@@ -114,6 +114,8 @@ def _read(asked: Sequence[Asked], ended: Ended) -> _Said:
     """Written by code nobody believes: read as times, or not at all."""
     if ended.reason is not Reason.FINISHED:
         return _Said(answers=[], why=f"It met a limit: {ended.reason}")
+    if ended.exit_code != 0:
+        return _Said(answers=[], why=ended.err.decode(errors="replace").strip() or "It couldn't be run")
     try:
         said = _Said.model_validate_json(ended.files.get("answers.json", b""))
     except ValidationError:

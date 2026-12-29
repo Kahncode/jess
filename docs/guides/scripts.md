@@ -97,6 +97,37 @@ NEEDS = Needs(hosts=("api.ledgerly.example",), keys=("ledgerly",))
 - **A host the user didn't allow yet** is asked for once, for all scripts, when the script is kept. Until then it is kept, tested and not in use.
 - **`keys`** has the name of one saved key at most, which must be for every host named. The script finds a placeholder in `JESS_KEY`, never the key, and it goes to that key's own hosts alone. A script for the keys of two services is two scripts.
 
+## A planning rule
+
+A rule for planning in the user's own words is a script too, on `library.planning`, which Jess puts beside it. It says of one task, on the days planned, at which local times it is `allowed`, `refused` or `penalised` (rather not). Nothing given: it says nothing of it.
+
+```python
+"""No calls on Friday afternoons."""
+
+from datetime import time
+
+from library.planning import Times, Week, between
+
+
+class Given(Week):
+    pass
+
+
+class Answer(Times):
+    pass
+
+
+def run(given: Given) -> Answer:
+    if given.task.mode != "call":
+        return Answer()
+    fridays = [day for day in given.days if day.weekday() == 4]
+    return Answer(refused=[between(day, time(12), time(0)) for day in fridays])
+```
+
+- **The same input gets the same answer.** It has no tool, shared module, network, clock or chance, and the checks refuse one that imports any.
+- **It has 10 seconds and 256 MB** for all the tasks it is asked about.
+- **It is followed only once the user said yes** on its card, and at that version.
+
 ## In tests
 
 A test has no network, and nothing answers the tools. Give stand-ins, with pytest's `monkeypatch`:

@@ -88,8 +88,9 @@ class _Seen:
                 )
                 modes.setdefault(found, []).append(mode)
             for found, those in modes.items():
-                names = [] if len(those) == len(self.by_mode) else [each.value for each in those if each]
-                for each in found if names or None in those else ():
+                alike = len(those) == len(self.by_mode)
+                names = [] if alike else [each.value for each in those if each]
+                for each in found if alike or names else ():
                     yield RuledOut(starts_at=each.starts_at, ends_at=each.ends_at, modes=names, rather_not=rather_not)
 
 
