@@ -30,7 +30,7 @@ What a run does with code (M11b): it writes a program, runs it in [the sandbox](
 ## What code may reach
 
 - **Nothing,** unless the call names hosts in `hosts`. The program then has no network at all.
-- **Hosts you allowed** (`hosts.py`): by a card, asked once for all code (`proposals.code_host`), or by giving a key that is for them. Any other is refused before the program starts (`host_not_allowed`). `secrets` checks the run again, and never gives the open web to one with any of Jess's tools.
+- **Hosts you allowed** (`hosts.py`): by a card, asked once for all code (`proposals.code_host`), or by giving a key that is for them. A yes covers [scripts](scripts.md#services) too, and one of theirs covers all code. Any other is refused before the program starts (`host_not_allowed`). `secrets` checks the run again, and never gives the open web to one with any of Jess's tools.
 - **One key,** `key_id`: the program finds a placeholder in `JESS_KEY`, which [the proxy](egress.md#keys) replaces on the way to that key's own hosts. Every host of the call must be one of them (D174). Never a key Jess itself uses.
 - **A sub-run reaches nothing.** It isn't given `web_download`, which is what opens the way out.
 - The way out opens for one program and is renewed with the run's lease (`jess/commands/workspaces/way_out.py`). Stop closes it.

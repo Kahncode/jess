@@ -23,6 +23,7 @@ from jess.db.time_models import RUN_KINDS, TRIGGERS
 from jess.jobs import AGENTS, Work, job_app
 from jess.settings import DataSettings, JessSettings
 from jess.tools.grants import grants_for
+from jess.tools.in_scripts import for_scripts
 from jess.tools.registry import SERVICE_ACTIONS, SERVICE_COMMANDS, TOOLS
 from tests.brain_desk import data_folder
 from tests.capture_desk import Capturing
@@ -38,6 +39,7 @@ from tests.run_rows import (
     AGENT_JOBS,
     AGENT_RUNS,
     CHATS_OF_THEIR_OWN,
+    IN_SCRIPTS,
     MODEL_RUNS,
     OF_MAIL,
     OF_SOURCES,
@@ -57,10 +59,11 @@ def _values(listed: str) -> set[str]:
 
 def test_each_kind_of_run_has_a_row() -> None:
     assert _values(TRIGGERS) == AGENT_RUNS.keys()
-    # A script's run has no tools, which the database holds
+    # A script's run has no tools of its own, which the database holds: it calls those of the run that started it
     assert _values(RUN_KINDS) == {"script", "model", "agent"} == set(RunKind)
     jobs = {name for name, job in job_app.tasks.items() if job.queue == AGENTS and not name.startswith("tests.")}
     assert jobs == {name for name, _ in MODEL_RUNS} | AGENT_JOBS
+    assert {tool.name: tool.commands for tool in for_scripts()} == IN_SCRIPTS
 
 
 @pytest.mark.parametrize("trigger", [*(name for name, tools in AGENT_RUNS.items() if tools is not None), "interview"])

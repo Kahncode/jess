@@ -1,6 +1,6 @@
 # The script library
 
-The code Jess writes for you, kept in one Python project where nothing is used before it passed its checks (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D22, D163, D170, D171, D187](../spec/decisions.md). How a script is written: [the guide](../guides/scripts.md). `jess/library/`, `jess/commands/library/`, `jess/tools/scripts.py`, `scripts_writing.py` and `scripts_running.py`; migration 0095; tables `library_files`, `library_checks`, `library_reads`, `library_drafts` and `library_draft_files`.
+The code Jess writes for you, kept in one Python project where nothing is used before it passed its checks (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D22, D161, D163, D166, D167, D170, D171, D187](../spec/decisions.md). How a script is written: [the guide](../guides/scripts.md). `jess/library/`, `jess/commands/library/`, `jess/tools/scripts.py`, `scripts_writing.py`, `scripts_running.py`, `script_calls.py`, `in_scripts.py` and `deciding.py`; migration 0095; tables `library_files`, `library_checks`, `library_reads`, `library_drafts` and `library_draft_files`.
 
 | Where | What |
 | --- | --- |
@@ -61,9 +61,32 @@ A library that needs nothing but Pydantic installs nothing: the image has it.
 
 ## A run of a script
 
-The version in use runs in the sandbox, without network, in the folder of [the task's files](workspaces.md). The library goes beside them, under `.library/`, and never comes back into them. What the script answers is someone else's words in the same cases as [any program's](workspaces.md#whose-words).
+The version in use runs in the sandbox, in the folder of [the task's files](workspaces.md), without network unless it [declares hosts](#services). The library goes beside them, under `.library/`, and never comes back into them. What the script answers is someone else's words in the same cases as [any program's](workspaces.md#whose-words).
 
 Each is a row of `runs` once it ended, of kind `script`, with its name (`script`), the version of its file (`script_version`), its result, and what it gave or why it failed. Its parent is the run that asked. "Ran 214 times, failed twice" is a query on them, and `scripts_find` gives both. A script given something else than what it takes didn't run, and has no row.
+
+## Jess's tools in a script
+
+`script_calls.py`. A script declares the tools it uses, and calls them by the functions of `library/jess.py`.
+
+- **`library/jess.py`** is generated from the tools' own types ([toolbox.py](../../jess/library/toolbox.py)) and kept with the library, so pyright checks scripts against it. What runs it is [programs/toolbox.py](../../jess/library/programs/toolbox.py).
+- **The way back:** each call is a line of JSON on the connection Jess opened to run the program. The script holds no address, token or credential of Jess.
+- **The same executor:** a call goes through [the one of the run that started it](runs.md), with its grants, fence, trust ladder and change set, and is recorded in `tool_calls`. So undoing the turn takes back what its scripts changed in Jess, and an email raises [the card a chat's does](mail-replies.md).
+- **What it may call:** what it declares (`not_declared`), and the run that started it has (`not_granted`). `in_scripts.py` leaves out the tools that run programs or work on the task's files. [The table of runs](runs.md#the-table-of-runs) has a row of the others.
+- **Other people's words:** a script that reads some taints its run, and what the run creates is marked so. The script itself gets the words without their marks; what it gives back is marked for the model.
+- **`jess.decide`** (`deciding.py`) is one typed answer of the `classifier` model, or of `research` when `careful`. The question must be written out in the script's code (`texts_in`), and what it is about is [checked and marked](outside-words.md). It is metered as the run's, and stops at the spending limit, in a chat too.
+
+**A question** (`ask_user`) ends the program, so a script that waits holds no place in the sandbox. The run then waits [as for any question](chat.md#questions), with the journal of what the script had done: each call and its answer. After your answer the script starts again from the beginning, and each call that is in the journal gets its answer from there, without being done. One that asks for something else than the journal has is stopped (`WentAnotherWayError`). A question after the script reached a service is refused (`ask_first`). It has its row in `runs` once it ended, one in all.
+
+## Services
+
+`jess/commands/library/services.py`, `jess/tools/ways_out.py`. The way out is [the proxy's](egress.md), opened for one run of the script.
+
+- **With any of Jess's tools,** a script reaches only the hosts it declares, and only if you allowed each. **Without,** it reaches any public address it declares, or any at all with `"*"`, and gets none of the task's files. A run that read someone else's words can't start one with `"*"`.
+- **The card,** the only one: "A service a script wants" (`proposals.code_host`), once for each host you haven't allowed, for all scripts. Code writes it: the host, the script, what its tools read, and its key. It is raised when the script is kept, by `scripts_write` or by using a draft, and again when it is run without a card.
+- **Until your yes** the script is kept but not in use: `scripts_run` refuses it (`waits_for_host`), and `scripts_find` says what it waits for. This is worked out from what scripts declare and what you allow now, so nothing has to be put back in use. Saving a key for the host is a yes too. A no is final.
+- **Taking one back:** `POST /api/library/services/take-back` answers with the scripts that stop. It is yours alone. A host that a saved key is for is refused (409 `key_for_host`): delete the key. Undo allows it again.
+- **A sub-run** starts no script that declares hosts.
 
 ## Changes that wait
 
@@ -81,7 +104,7 @@ Each is a row of `runs` once it ended, of kind `script`, with its name (`script`
 
 ## Not yet
 
-A script can't use Jess's tools, a host or a key. Offering to keep how something was done, repairing a script that breaks, the weekly curator and the screens aren't built.
+The list of the services you allowed has no screen yet. Offering to keep how something was done, repairing a script that breaks, the weekly curator and the screens aren't built.
 
 ## Tests
 
@@ -90,5 +113,6 @@ A script can't use Jess's tools, a host or a key. Offering to keep how something
 - `tests/test_library_checks.py`: the real checks, on the seed and on a library that fails each of them.
 - `tests/test_library_packages.py`: an invented index. What is refused, and what the installing run holds and reaches, [with the real proxy](egress.md#tests) too.
 - `tests/test_library_needs.py`: what a module may declare as a package, and the locks that are refused.
+- `tests/test_script_tools.py`: the tools in a script, what is refused, the taint, a question in a chat, and undo, with the real checks once. `tests/test_script_questions.py`: a question that ends a job's run, and `jess.decide`. `tests/test_script_services.py`: the card, waiting, a no, a key, and taking back. `tests/test_script_mail.py`: an email from a script waits on the card a chat gets.
 - `tests/test_library_drafts.py`: drafts used, merged, refused and undone.
 - CI's `stack` job runs the checks on the seed in the real container.

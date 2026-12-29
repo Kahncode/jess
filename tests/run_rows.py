@@ -97,14 +97,15 @@ REACHES = {
     "files_keep": frozenset[str](),
     "web_download": frozenset({"decisions.raise_approval"}),
 }
-# The scripts Jess wrote. One runs without network, and what runs passed its checks
+# The scripts Jess wrote, and what runs passed its checks. One reaches the hosts you allowed, or without a tool any it
+# declares, and its card is for a host you didn't allow yet
 SCRIPTS = {
     "scripts_find": frozenset[str](),
     "scripts_read": frozenset[str](),
     "scripts_run": frozenset({"decisions.raise_approval"}),
 }
 # Kept once it passed, or waits for you after someone else's words (`library.keep` refuses it then)
-WRITES_SCRIPTS = {"scripts_write": frozenset({"library.keep", "library.keep_draft"})}
+WRITES_SCRIPTS = {"scripts_write": frozenset({"decisions.raise_approval", "library.keep", "library.keep_draft"})}
 KEEP_IN_RITUAL = {"ritual_keep": {"rituals.keep"}}
 
 # The interview about how you write: a question, and a card with the page's changes. Nothing else, not even to read
@@ -120,6 +121,22 @@ SERVICE_ACTIONS = {"services.act": frozenset({"effects.request"})}
 type Tools = Mapping[str, set[str] | frozenset[str]]
 SUB_RUN: Tools = READS | ITEMS | CODE | SCRIPTS | SERVICE_READS
 UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT | OFFERS | REACHES | WRITES_SCRIPTS | SERVICE_ACTIONS
+# A script's own calls: these alone, of those it declares and the run that started it has. No program, and no file of
+# the task: its hosts are declared, never asked for by it
+IN_SCRIPTS: Tools = (
+    READS
+    | ITEMS
+    | ASKS
+    | BRAIN
+    | WAY_OUT
+    | OFFERS
+    | PLAN
+    | OF_PEOPLE
+    | CHANGE_RITUALS
+    | KEEP_IN_RITUAL
+    | MAIL
+    | GO_THROUGH
+)
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
     "chat": UNWATCHED | PLAN | OF_PEOPLE | CHANGE_RITUALS | MAIL | GO_THROUGH,

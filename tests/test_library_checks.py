@@ -120,7 +120,7 @@ async def test_a_change_that_fails_a_check_does_not_pass(
         ({files.test_of(SCRIPT): None}, "has no tests"),
         ({SCRIPT: "def run(:"}, "isn't valid Python"),
         ({HELPER: None, files.test_of(HELPER): None}, "imports library/shared/doubling.py, which isn't there"),
-        ({SCRIPT: '"""Says."""\n\nNEEDS = Needs(hosts=("api.example.com",))\n'}, "can't use tools, hosts or keys"),
+        ({SCRIPT: '"""Says."""\n\nNEEDS = Needs(tools=("code_run",))\n'}, "no script can have the tool code_run"),
         ({SCRIPT: '"""Says."""\n\nNEEDS = Needs(packages=tuple(found))\n'}, "written out"),
         (
             {SCRIPT: '"""Says."""\n\nfrom library.scripts import other\n', files.script_path("other"): '"""Is."""'},

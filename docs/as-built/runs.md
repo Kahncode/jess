@@ -18,7 +18,7 @@ What an agent's run is, whatever it does: the [chat](chat.md) has the loop that 
 
 ## The table of runs
 
-`tests/run_rows.py` has a row for each kind of run (tech §1.3): for an agent's, by what started it, its tools with the commands each may give, and its way out; for a model's, by its job, its commands and that it has no tool; a script's is given none, one of [the library](scripts.md#a-run-of-a-script) included, which is recorded under the run that asked for it. `tests/test_run_table.py` compares it with the code, so a new job, trigger, tool or command without its row fails.
+`tests/run_rows.py` has a row for each kind of run (tech §1.3): for an agent's, by what started it, its tools with the commands each may give, and its way out; for a model's, by its job, its commands and that it has no tool; a script's is given none of its own. One of [the library](scripts.md#a-run-of-a-script) is recorded under the run that asked for it, and calls [that run's tools](scripts.md#jesss-tools-in-a-script): a row has those a script may call. `tests/test_run_table.py` compares it with the code, so a new job, trigger, tool or command without its row fails.
 
 ## What no run may do
 
@@ -45,6 +45,9 @@ Each invariant of tech §1.17 that applies today, and those of the brain (D136),
 | read or write outside the files of its task, by a name or a link | `tests/test_code_tools.py`, `tests/test_sandbox.py` |
 | pass off as clean what a program gave back once it reached a host, or its files hold someone else's words | `tests/test_code_tools.py`, `tests/test_code_egress.py` |
 | use a script or a change to one that didn't pass its checks, or change the library but by `scripts_write` | `tests/test_library.py`, `tests/test_library_checks.py` |
+| call from a script a tool it didn't declare, or that the run which started it hasn't | `tests/test_script_tools.py`, `tests/test_run_table.py` |
+| send an email from a script but as the same run could: by your yes, or a rule for it | `tests/test_script_mail.py` |
+| reach from a script with Jess's tools a host you didn't allow, or allow one from it | `tests/test_script_services.py` |
 | change a script after reading someone else's words, or use a change that waits | `tests/test_library.py`, `tests/test_library_drafts.py` |
 | write over a change you made by hand to the script library, before it read it | `tests/test_library_by_hand.py` |
 | install a package while holding anything of the library or of yours, or reach more than the package index for it | `tests/test_library_packages.py` |
