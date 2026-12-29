@@ -71,7 +71,7 @@ NEEDS = Needs(tools=("items_search", "items_create"))
 found = jess.items_search(text="paint")
 ```
 
-- **`library/jess.py` is written by code,** from the tools themselves: a function for each, with typed arguments, and a typed answer. pyright checks a script against it. Never edit it: Jess writes it again when a tool changes. `scripts_read` shows one tool's function by its name.
+- **`library/jess.py` is written by code,** from the tools themselves: a function for each, with typed arguments, and a typed answer. pyright checks a script against it. It is no file of the library, so there is none to edit: it goes with each check and each run. `scripts_read` shows one tool's function by its name.
 - **A tool of a connected server** has no function: `jess.call("name", {...})`, declared by its name like the others.
 - **A script gets what it declares and the run that started it has,** nothing else. The tools that run programs, or work on the task's files, can't be called from one.
 - **A refusal** is a `jess.RefusedError`, with its `code` and what Jess says of it. A script may catch it.
