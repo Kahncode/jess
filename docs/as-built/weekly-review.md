@@ -43,4 +43,6 @@ An event in the Jess calendar at the review's next time (`keeping_time.py`, job 
 
 `tests/test_weekly_review.py`, `tests/test_shipped_review.py` and `tests/test_review_time.py`, at the times a test says (`tests/review_desk.py`).
 
-**Not yet:** its page (M11); your measures in it, and the quarterly review (M16).
+Its page is [the web app's](frontend.md), at `/review`.
+
+**Not yet:** your measures in it, and the quarterly review (M16).
