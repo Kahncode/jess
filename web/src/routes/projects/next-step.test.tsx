@@ -58,6 +58,22 @@ describe("What comes next, and what is left alone", () => {
     ]);
   });
 
+  it.each([
+    ["until its time", 60_000, true],
+    ["no longer once it is past", -60_000, false],
+  ])("says that another agent is on it, %s", async (_, ahead, shown) => {
+    const until = new Date(Date.now() + ahead).toISOString();
+    const link = "https://example.com/work/1";
+    const working = { key_id: "k1", name: "Claude Code", link, until };
+    serve(new FakeItems([item("t1", { agent_at_work: working })]).routes());
+    renderAt("/projects/t1");
+
+    await screen.findByRole("heading", { name: "Log" });
+    expect(screen.queryAllByText(/^Claude Code is working on it/)).toHaveLength(shown ? 1 : 0);
+    const links = screen.queryAllByRole("link").map((each) => each.getAttribute("href"));
+    expect(links.includes(link)).toBe(shown);
+  });
+
   it("says what you asked to be left alone, and takes it back on its page", async () => {
     const fake = new FakeItems([item("t1", { title: "Learn the cello", left_alone: true })]);
     serve(fake.routes());

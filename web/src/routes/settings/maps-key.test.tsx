@@ -27,6 +27,7 @@ function setUp(...answers: (Schemas["MapsKeyTest"] | null)[]) {
     "GET /api/settings": () => Response.json({ shortcuts: {}, locale: navigator.language }),
     "GET /api/vault": () => Response.json({ state: "open" }),
     "GET /api/secrets": () => Response.json(secrets),
+    "GET /api/agents": () => Response.json([]),
     "GET /api/connections": () => Response.json([]),
     "POST /api/places/maps-key/fields": () =>
       Response.json({ path: "/api/secure-fields/once", seconds: 600 }),
