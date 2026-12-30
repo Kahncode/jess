@@ -10,7 +10,7 @@ from typing import Any, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select, update
+from sqlalchemy import ColumnElement, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.answering import AnswerDecision, DismissDecision
@@ -142,7 +142,15 @@ async def drop_questions(session: AsyncSession, *, run_id: UUID | None = None, c
 
 
 async def open_question(session: AsyncSession, chat_id: UUID) -> UUID | None:
-    asked = Decision.about["chat_id"].astext == str(chat_id)
+    """What the chat's turn asks."""
+    return await _open(session, Decision.about["chat_id"].astext == str(chat_id))
+
+
+async def open_question_of(session: AsyncSession, run_id: UUID) -> UUID | None:
+    return await _open(session, Decision.about["run_id"].astext == str(run_id))
+
+
+async def _open(session: AsyncSession, asked: ColumnElement[bool]) -> UUID | None:
     query = select(Decision.id).where(Decision.kind.in_(_NAMES), Decision.state == DecisionState.OPEN, asked)
     return (await session.execute(query.order_by(Decision.id.desc()).limit(1))).scalar_one_or_none()
 

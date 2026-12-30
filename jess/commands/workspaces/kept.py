@@ -84,8 +84,8 @@ class PutBack:
 
 
 async def _about(session: AsyncSession, held: HeldRun) -> dict[str, UUID]:
-    if held.chat_id is not None:
-        return await _of_chat(session, held.chat_id)
+    if held.about_chat_id is not None:
+        return await _of_chat(session, held.about_chat_id)
     if held.item_id is not None:
         return {"item_id": held.item_id}
     return {"run_id": await _first(session, held.id)}

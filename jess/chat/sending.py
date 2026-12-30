@@ -16,6 +16,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.chat.pictures import MOST_PICTURES, CheckedPicture, NewPicture, add_pictures, checked_picture
+from jess.chat.runs_of import of_chat
 from jess.chat.store import add_message, close_lost, link_items, lock_chat, open_turn, touch, turn_at_work
 from jess.commands.brain.pages import PagePath, read_content
 from jess.commands.brain.paths import name_of
@@ -206,9 +207,9 @@ async def change_chat(session: AsyncSession, chat_id: UUID, change: ChangeChat) 
 
 
 async def delete_chat(session: AsyncSession, chat_id: UUID) -> None:
-    """Its words go, those its runs' events hold too. What it changed and cost stays. Stop its turn first."""
+    """Its words go, those its runs' events hold too. What it changed and cost stays. Stop its turn and its work first."""
     await lock_chat(session, chat_id)
     await drop_questions(session, chat_id=chat_id)
     # A cut turn's run may hold where its script was
-    await session.execute(update(Run).where(Run.chat_id == chat_id, Run.state.is_not(None)).values(state=None))
+    await session.execute(update(Run).where(of_chat(chat_id), Run.state.is_not(None)).values(state=None))
     await session.execute(delete(Chat).where(Chat.id == chat_id))

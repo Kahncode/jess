@@ -10,7 +10,7 @@ from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel
-from sqlalchemy import and_, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.effects.actions import OWN, allowable
@@ -57,7 +57,12 @@ async def why_of(session: AsyncSession, entry: ChangeSet, effect: EffectRow | No
 
 
 async def _of_run(session: AsyncSession, entry: ChangeSet) -> WhyCould:
-    query = select(Run.chat_id, Run.routine).where(Run.change_set_id == entry.id).order_by(Run.id).limit(1)
+    query = (
+        select(func.coalesce(Run.chat_id, Run.works_for_id).label("chat_id"), Run.routine)
+        .where(Run.change_set_id == entry.id)
+        .order_by(Run.id)
+        .limit(1)
+    )
     run = (await session.execute(query)).first()
     if run is not None and run.chat_id is not None:
         return WhyCould(by="message", chat_id=run.chat_id)
