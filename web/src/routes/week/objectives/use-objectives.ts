@@ -9,6 +9,7 @@ import { usePhone } from "@/lib/phone";
 import { useOnline } from "@/routes/inbox/data";
 import { useFinish } from "@/routes/projects/use-finish";
 import { useFormat } from "@/shell/format";
+import { readAgain } from "@/shell/live";
 import { useShortcut } from "@/shell/shortcut-registry";
 import { addDays } from "../data";
 import type { WeekSearch } from "../search";
@@ -68,7 +69,7 @@ function useTicking(week: string, onAsk: (id: string) => void) {
     await finish.toggle(item, () => {
       onAsk(item.id);
     });
-    await queryClient.invalidateQueries({ queryKey: ["objectives"] });
+    await readAgain(queryClient, ["objectives"]);
     setTicking((was) => new Map([...was].filter(([id]) => id !== item.id)));
   };
   return { finish, kept, isDone, toggle };

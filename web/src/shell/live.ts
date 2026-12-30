@@ -3,7 +3,12 @@
 // everything: when the server says `reset` (its log no longer reaches back to where the app was), and when the app
 // opens a new stream itself after the old one stopped. A stream refused (signed out) sends the app to sign in.
 
-import { type QueryClient, queryOptions, type QueryKey } from "@tanstack/react-query";
+import {
+  notifyManager,
+  type QueryClient,
+  queryOptions,
+  type QueryKey,
+} from "@tanstack/react-query";
 
 import { type Told, toldOf } from "@/lib/told";
 import { updatingEnded } from "@/lib/updating";
@@ -31,6 +36,18 @@ export function liveQuery<T, K extends QueryKey>(options: {
     queryKey: options.queryKey,
     queryFn: options.queryFn,
     meta: { tables: options.tables },
+  });
+}
+
+/**
+ * Read these again, and wait until the screens have what came. A query's promise is done before its components are told,
+ * a turn later: what a press shows in the meantime, dropped right then, would show the old data for a moment.
+ */
+export async function readAgain(client: QueryClient, ...keys: QueryKey[]): Promise<void> {
+  await Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })));
+  // In the same line as what tells the components, so after them
+  await new Promise<void>((told) => {
+    notifyManager.schedule(told);
   });
 }
 
