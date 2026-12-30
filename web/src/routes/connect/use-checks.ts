@@ -7,6 +7,7 @@ import { useState } from "react";
 import { api, send, type Schemas } from "@/api/client";
 import type { GoogleCheck, GoogleProblem } from "@/guides/google-test";
 import { connectionsQuery, connectRefusal } from "@/routes/connect/data";
+import { driveQuery } from "@/routes/connect/drive-data";
 
 type Answer = Schemas["YourAnswer"];
 type ProblemView = Schemas["ProblemView"];
@@ -91,8 +92,10 @@ function mailFound({ mail, connection }: Tried): Checked["found"] {
 }
 
 /** Drive's part: each permission of your choice, then the folders you picked. */
-export function driveFound({ drive, connection }: Pick<Tried, "drive" | "connection">) {
-  if (!drive) return {};
+export function driveFound({
+  drive,
+  connection,
+}: Pick<Tried, "connection"> & { drive: Schemas["DriveTest"] }) {
   const { sees, write } = connection.drive;
   const left = new Set(connection.missing);
   if (drive.problem?.permission) left.add(drive.problem.permission);
@@ -121,6 +124,12 @@ function sendingOf({ mail, connection }: Tried): Checked["sending"] {
   return { could: mail.can_send, chosen: connection.mail.choice.send, granted };
 }
 
+const OF_THE_SIGN_IN = new Set<CheckFound>(["sign_in_ended", "app_refused", "organization"]);
+
+async function testDrive(connection: Tried["connection"]): Promise<Checked["found"]> {
+  return driveFound({ drive: await driveQuery(connection).queryFn(), connection });
+}
+
 async function runChecks(id: string, answer: Answer): Promise<Checked> {
   const at = { params: { path: { connection_id: id } } };
   const { value } = await send((init) =>
@@ -129,7 +138,8 @@ async function runChecks(id: string, answer: Answer): Promise<Checked> {
   const calendars = problemOf(value.problem);
   const contacts = problemOf(value.contacts);
   const mail = mailFound(value);
-  const drive = driveFound(value);
+  // The whole sign-in is at fault: Drive has nothing of its own to say
+  const drive = OF_THE_SIGN_IN.has(calendars) ? {} : await testDrive(value.connection);
   const sending = sendingOf(value);
   // Nothing more can work, and the rest fails for the same reason unless it is its own
   if (calendars) {

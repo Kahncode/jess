@@ -9,6 +9,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
 from jess.api.dependencies import Session
+from jess.api.guard import USER_STATE
 from jess.api.secrets import SecureField
 from jess.api.written import Written
 from jess.commands import Actor, execute
@@ -58,8 +59,6 @@ class TriedConnection(BaseModel):
     contacts: ProblemView | None
     # What its mail's test found, None when mail is off. The connection works without it
     mail: MailTest | None
-    # What its Drive's test found, None when the whole sign-in is at fault. The connection works without it
-    drive: DriveTest | None
 
 
 class ChangedAccount(BaseModel):
@@ -126,9 +125,14 @@ async def choose_drive(
 
 
 @router.get("/{connection_id}/drive", responses=_REFUSED)
-async def read_drive(request: Request, session: Session, connection_id: UUID) -> DriveTest:
-    """The folders you picked, by the names they have now, and what stops Drive, if anything does."""
-    return await try_drive(session, _client(request), connection_id)
+async def read_drive(request: Request, connection_id: UUID) -> DriveTest:
+    """
+    Drive's test: what stops it, if anything does, and the folders you picked, by the names they have now.
+
+    Apart from the account's test, whose transaction would keep you from choosing less while Google is asked.
+    """
+    user_id: UUID = request.scope["state"][USER_STATE]
+    return await try_drive(request.app.state.database, user_id, _client(request), connection_id)
 
 
 @router.put(
@@ -165,9 +169,8 @@ async def try_now(request: Request, session: Session, connection_id: UUID) -> Wr
     whole = problem is not None and problem.problem in OF_THE_SIGN_IN
     contacts = problem if whole else await try_contacts(session, _client(request), connection_id)
     mail = await try_mail(session, _client(request), connection_id, drafts=True)
-    drive = None if whole else await try_drive(session, _client(request), connection_id)
     view = await read_connection(session, connection_id)
-    tried = TriedConnection(connection=view, problem=problem, contacts=contacts, mail=mail, drive=drive)
+    tried = TriedConnection(connection=view, problem=problem, contacts=contacts, mail=mail)
     return Written(change_set_id=None, value=tried)
 
 

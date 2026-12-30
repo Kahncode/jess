@@ -14,8 +14,8 @@ What Jess sees in an account's Drive, as you choose it, and what it does there (
 
 - **Folders** are kept by Google's ids, at most 50, given by their links: a list of all your folders is what the vault keeps from Jess (D192). Their names are read at Google each time, by `GET /api/connections/{id}/drive`, with how many files are in each, and stored nowhere.
 - **More** works once you signed in for it: what isn't allowed yet is in the connection's `missing`. A wider permission stands for those within it (`lacking` in [`shared/sign_in_contract.py`](../../shared/sign_in_contract.py)).
-- **Less** is so at once, whatever Google still allows: `secrets` is told before the choice is committed, and when it doesn't answer, nothing changes. It is told again each time a Drive is opened (`opening.py`), with the account's row locked, so an undo or going back to a time reaches it too.
-- **The setup's test** (`POST /api/connections/{id}/test`) checks each permission of the choice, asks Drive once, and looks for each folder. What it finds never breaks the connection. The Google guide has you turn on the Drive API for every account, as the files Jess makes are always asked for; one switched off is said, with its link.
+- **Less** is so at once, whatever Google still allows: `secrets` is told before the choice is committed, and when it doesn't answer, nothing changes. It is told again each time a Drive is opened (`opening.py`), with the account's row locked, so an undo or going back to a time reaches it too. That transaction ends before Google is asked for the folders' names and counts, so a choice never waits for them.
+- **The setup's test** (`GET /api/connections/{id}/drive`, after the account's own test) checks each permission of the choice, asks Drive once, and looks for each folder. What it finds never breaks the connection. The Google guide has you turn on the Drive API for every account, as the files Jess makes are always asked for; one switched off is said, with its link.
 
 ## What the vault lets through
 

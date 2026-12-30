@@ -221,8 +221,7 @@ export function connectionAnswers(fake: FakeConnections): Record<string, Answer>
     ),
     "POST /api/connections/*/test": recorded((id) => {
       const account = fake.connections.find((each) => each.id === id);
-      const drive = account ? triedDrive(fake, account) : null;
-      return written({ connection: account, drive, ...fake.test });
+      return written({ connection: account, ...fake.test });
     }),
     "POST /api/connections/*/jess-calendar": recorded((_, body) => {
       const { use, make_new } = body as Schemas["YourAnswer"];

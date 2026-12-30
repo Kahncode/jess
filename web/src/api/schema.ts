@@ -1345,7 +1345,9 @@ export interface paths {
         };
         /**
          * Read Drive
-         * @description The folders you picked, by the names they have now, and what stops Drive, if anything does.
+         * @description Drive's test: what stops it, if anything does, and the folders you picked, by the names they have now.
+         *
+         *     Apart from the account's test, whose transaction would keep you from choosing less while Google is asked.
          */
         get: operations["read_drive_api_connections__connection_id__drive_get"];
         /**
@@ -14437,7 +14439,6 @@ export interface components {
         TriedConnection: {
             connection: components["schemas"]["ConnectionView"];
             contacts: components["schemas"]["ProblemView"] | null;
-            drive: components["schemas"]["DriveTest"] | null;
             mail: components["schemas"]["MailTest"] | null;
             problem: components["schemas"]["ProblemView"] | null;
         };
