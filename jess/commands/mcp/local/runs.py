@@ -2,7 +2,7 @@
 The run a local server has (tech §1.4, §1.6, §5.2): one of its own, that holds none of Jess's tools and nothing of yours.
 
 It gets its package, its folder, the variables its configuration names, a placeholder for each key, and a way out to the
-hosts on its card alone. Every start gives `secrets` the hosts anew, so what you allowed on a card counts at once.
+hosts on its card alone. Every start gives `secrets` the hosts anew, so what you allowed on a card counts from the next.
 """
 
 import asyncio
@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import CommandError
 from jess.commands.library.at_the_index import run_of_its_own
-from jess.commands.mcp.local.folders import folder_of
+from jess.commands.mcp.local.folders import folder_of, turn_of
 from jess.commands.mcp.local.packages import Wanted, installed, program
 from jess.commands.mcp.local.process import LocalSession, SandboxTransport, at_work
 from jess.commands.mcp.telling import held_keys, tell_secrets
@@ -42,6 +42,8 @@ LIMITS = Limits(seconds=1800, memory_mb=1024, processes=200, files_mb=512)
 MOST_KEPT_BYTES = 32 * 1024 * 1024
 # What its run is about, in `runs.state`: how what it reached is known as its own (`reached`)
 SERVER = "mcp_server"
+# The hosts it was started with, whatever you allowed since
+HOSTS = "mcp_hosts"
 _HOME = "home/"
 # In the place of a key that may go nowhere yet: the server starts, and is refused where it asks
 _NO_KEY = "jess-placeholder-of-a-key-that-goes-nowhere"
@@ -81,8 +83,14 @@ async def started(bench: Bench, server_id: UUID) -> AsyncIterator[LocalSession]:
     """
     The server, in a run of its own, until the block ends: then its process does, and its folder is kept.
 
-    NotAcceptedError: you accepted no version. ServerRefusedError: it has no key yet.
+    NotAcceptedError: you accepted no version. ServerRefusedError: it has no key yet. ServerBusyError: another run has it.
     """
+    async with turn_of(bench.record.database, server_id), _started(bench, server_id) as session:
+        yield session
+
+
+@asynccontextmanager
+async def _started(bench: Bench, server_id: UUID) -> AsyncIterator[LocalSession]:
     async with bench.record.transaction() as session:
         client = bench.client.outside_run()
         its = await _read(session, client, server_id)
@@ -91,8 +99,9 @@ async def started(bench: Bench, server_id: UUID) -> AsyncIterator[LocalSession]:
     folder = folder_of(server_id)
     before = await asyncio.to_thread(folder.read)
     files = packages | {f"{_HOME}{name}": content for name, content in before.files.items()}
+    about = {SERVER: str(server_id), HOSTS: its.hosts}
     try:
-        async with run_of_its_own(bench, f"Ran {its.name}", {SERVER: str(server_id)}) as held:
+        async with run_of_its_own(bench, f"Ran {its.name}", about) as held:
             async with way_out(held, its.egress(held, mcp_connection(server_id))) as out:
                 names = {variable: f"JESS_KEY_{number}" for number, variable in enumerate(its.keys)}
                 files["start.json"] = json.dumps(its.start | {"keys": names}).encode()

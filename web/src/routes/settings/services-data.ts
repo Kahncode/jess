@@ -25,7 +25,8 @@ export const CANNOT_RUN: Record<Schemas["CannotRun"], string> = {
   your_files: "It needs files, apps or a program of your computer, which I can't reach.",
   docker: "It needs Docker, which I never give to what I run.",
   unknown_command: "I don't know how it starts. I run packages of Python and Node, by uvx or npx.",
-  key_in_command: "Its key is in its command, where I can't keep it from the program.",
+  key_in_command:
+    "Its key is in its command or inside a longer setting, where I can't keep it from the program.",
   too_many: "It has more options than I take.",
 };
 
@@ -47,6 +48,7 @@ export const REFUSALS = {
   server_stopped:
     "Its program stopped before it answered. It may need something it can't have here.",
   server_silent: "Its program didn't answer in time, so I stopped it.",
+  server_busy: "Something else I do is using it, one at a time. Try again in a minute.",
   server_failed: "Its program answered in a way I can't use.",
   no_sandbox: "I can't run programs now. Try again later.",
 };

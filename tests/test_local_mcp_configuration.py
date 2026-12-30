@@ -55,18 +55,63 @@ def test_what_can_not_run_here_is_said(server: dict[str, Any], why: str) -> None
     assert read(server) == Refused("Ledger", why)  # type: ignore[arg-type]
 
 
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        ["--api-key=abc123def456"],
+        ["--api-key", "abc123def456ghi789"],
+        ["--verbose", "--password", "hunter2pw", "--fast"],
+        ["LEDGER_TOKEN=abc123"],
+        ["postgresql://me:hunter2pw@db.example.com/ledger"],
+        ["--url=https://api.example.com/v1?access_token=abc123"],
+        ["--header", "Authorization: Bearer abc123"],
+        ["--header", "X-Api-Key:abc123"],
+        ["--config", '{\\"apiKey\\": \\"abc123\\"}'],
+    ],
+)
+def test_a_key_in_an_argument_is_refused(arguments: list[str]) -> None:
+    assert read({"command": "npx", "args": ["ledger", *arguments]}) == Refused("Ledger", "key_in_command")  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        '{"Authorization": "Bearer ntn_abc123"}',
+        '{"X-Api-Key": "abc123"}',
+        "https://api.example.com/v1?token=abc123def456",
+        f"https://api.example.com/{KEY}/v1",
+        "Server=db.example.com;Password=hunter2pw",
+        "ledger at postgresql://me:hunter2pw@db.example.com/ledger",
+    ],
+)
+def test_a_key_inside_a_longer_variable_is_refused(value: str) -> None:
+    """A placeholder for the whole would leave the server nothing it can use."""
+    found = read({"command": "npx", "args": ["ledger"], "env": {"LEDGER_SETTINGS": value}})
+    assert found == Refused("Ledger", "key_in_command")  # type: ignore[arg-type]
+
+
+def test_what_only_looks_a_little_like_a_key_is_kept() -> None:
+    arguments = ["--api-key", "--max-tokens", "4000", "--enable-experimental-ledger-v2-support", "--token="]
+    environment = {"SITE": "https://skyline-tools.example.com:8443/v1?author=me&page=2", "DEBUG": "ledger:auth:*"}
+    environment |= {"PATH": "/usr/bin"}
+    found = read({"command": "npx", "args": ["ledger", *arguments], "env": environment})
+    assert isinstance(found, Found)
+    assert (list(found.arguments), found.variables, found.keys) == (arguments, environment, {})
+
+
 def test_keys_are_told_from_the_rest_and_its_hosts_are_those_it_names() -> None:
     environment = {
         "LEDGER_API_KEY": KEY,
         "LEDGER_TOKEN": "<your token here>",
         "PLAIN": KEY,
+        "HEADER": "Bearer abc123",
         "LEDGER_URL": "https://api.example.com/v1",
         "LANGUAGE": "en",
     }
     found = read({"command": "uvx", "args": ["ledger", "--api=https://eu.example.com"], "env": environment})
     assert isinstance(found, Found)
     # An example's value is none: you type it in
-    assert found.keys == {"LEDGER_API_KEY": KEY, "LEDGER_TOKEN": "", "PLAIN": KEY}
+    assert found.keys == {"LEDGER_API_KEY": KEY, "LEDGER_TOKEN": "", "PLAIN": KEY, "HEADER": "Bearer abc123"}
     assert found.variables == {"LEDGER_URL": "https://api.example.com/v1", "LANGUAGE": "en"}
     assert set(found.hosts) == {"eu.example.com", "api.example.com"}
     assert KEY not in repr(found)

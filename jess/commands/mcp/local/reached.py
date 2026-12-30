@@ -14,7 +14,7 @@ from jess.commands.decisions.kinds import ApprovalKind, register_kind
 from jess.commands.decisions.templates import ApprovePayload, Fact
 from jess.commands.layer import Actor, Command, execute
 from jess.commands.mcp.local.commands import AllowServerHost, NoteKeyMissed
-from jess.commands.mcp.local.runs import SERVER
+from jess.commands.mcp.local.runs import HOSTS, SERVER
 from jess.commands.mcp.views import ServerNotFoundError, read_package_row, read_server_row
 from jess.commands.proposals.asking import propose
 from jess.commands.secrets.reached import follow_reached
@@ -49,25 +49,25 @@ HOST = register_kind(ServerHostKind())
 
 @follow_reached
 async def follow(session: AsyncSession, recorded: set[UUID]) -> None:
-    server = Run.state[SERVER].as_string()
     query = (
-        select(server, RunReached.host)
+        select(Run.state, RunReached.host)
         .join(Run, Run.id == RunReached.run_id)
-        .where(RunReached.id.in_(recorded), RunReached.result == "refused", server.is_not(None))
-        .distinct()
-        .order_by(server, RunReached.host)
+        .where(RunReached.id.in_(recorded), RunReached.result == "refused", Run.state[SERVER].as_string().is_not(None))
     )
-    for server_id, host in (await session.execute(query)).all():
-        await _refused(session, UUID(server_id), host)
+    rows = (await session.execute(query)).all()
+    refused = {(state[SERVER], host, host in state[HOSTS]) for state, host in rows if state is not None}
+    for server_id, host, had in sorted(refused):
+        await _refused(session, UUID(server_id), host, had=had)
 
 
-async def _refused(session: AsyncSession, server_id: UUID, host: str) -> None:
+async def _refused(session: AsyncSession, server_id: UUID, host: str, *, had: bool) -> None:
+    """`had`: its run was started with this host. One that you allowed, or took away, since then says nothing."""
     try:
         row, server = await read_package_row(session, server_id), await read_server_row(session, server_id)
     except ServerNotFoundError:
         return  # removed meanwhile
-    if host in row.hosts:
-        if row.keys and not row.key_missed:
+    if had or host in row.hosts:
+        if had and host in row.hosts and row.keys and not row.key_missed:
             await execute(session, NoteKeyMissed(server_id=server_id), actor=Actor.JESS)
     elif is_public(host) and len(row.hosts) < MOST_HOSTS:
         action = AllowServerHost(server_id=server_id, host=host)

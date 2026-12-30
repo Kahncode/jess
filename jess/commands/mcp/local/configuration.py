@@ -10,12 +10,12 @@ import re
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Literal
-from urllib.parse import urlsplit
 
 from pydantic import TypeAdapter, ValidationError
 
 from jess.commands.layer import CommandError
 from jess.commands.library.published import BadRequirementError, name_of
+from jess.commands.mcp.local.keys import holds_key, is_key, key_in_command
 from jess.commands.mcp.pins import one_line
 from shared.addresses import https_address
 from shared.mcp_contract import MOST_HOSTS, MOST_KEYS, Variable
@@ -27,14 +27,10 @@ _MOST_SERVERS, _MOST_ARGUMENTS, _LONGEST_VALUE, _LONGEST_NAME = 20, 50, 4000, 21
 _WITH_VALUE = {"--python", "-p", "--from", "--package", "--spec"}
 _NPM = re.compile(r"(@[a-z0-9~-][a-z0-9._~-]*/)?[a-z0-9~-][a-z0-9._~-]*", re.ASCII)
 _NPM_VERSION = re.compile(r"[\^~]?[0-9][A-Za-z0-9.+-]{0,60}|latest", re.ASCII)
-_KEY_NAME = re.compile(
-    r"(KEY|TOKEN|SECRET|PASSWORD|PASSWD|PAT|CREDENTIALS?|AUTH|BEARER|COOKIE)(_?[0-9]+|_ID)?$", re.IGNORECASE
-)
+# Of your computer: the server gets the sandbox's own in their place
+_NOT_USED = {"PATH", "HOME"}
 # What a page writes where yours goes
 _EXAMPLE = re.compile(r"\s*|<.*>|\$?\{.*\}|.*\byour?\b.*|.*your[-_ ].*|[xX*.]+", re.IGNORECASE)
-_KEY_VALUE = re.compile(
-    r"(sk|pk|rk|gh[pousr]|github_pat|xox[a-z]|glpat|AKIA|ya29|eyJ)[-_A-Za-z0-9.]{12,}|(?=[^0-9]*[0-9])(?=[^A-Za-z]*[A-Za-z])[A-Za-z0-9_-]{32,}"
-)
 # A file or a folder of the computer it was made for
 _A_PATH = re.compile(r"~|/(?!/)|\.{1,2}([/\\]|$)|[A-Za-z]:[/\\]|\\\\|file:|\$\{?(HOME|USERPROFILE)")
 _VARIABLE, _HOST = TypeAdapter(Variable), TypeAdapter(Host)
@@ -51,7 +47,7 @@ class CannotRun(StrEnum):
     DOCKER = "docker"
     # Not a package of Python's index or Node's, started in a way Jess knows
     UNKNOWN_COMMAND = "unknown_command"
-    # A key in its command, where no placeholder is swapped
+    # A key in its command, or inside a longer variable, where no placeholder can stand for it
     KEY_IN_COMMAND = "key_in_command"
     TOO_MANY = "too_many"
 
@@ -140,7 +136,7 @@ def _found(name: str, server: dict[str, Any]) -> Found:
     package = _package_of([str(server["command"]), *_texts(server.get("args"))])
     if any(_is_path(each) for each in package.arguments):
         raise _CannotRunError(CannotRun.YOUR_FILES)
-    if any(_KEY_VALUE.fullmatch(each.rpartition("=")[2]) for each in package.arguments):
+    if key_in_command(package.arguments):
         raise _CannotRunError(CannotRun.KEY_IN_COMMAND)
     variables, keys = _environment(server.get("env"))
     return Found(
@@ -242,10 +238,12 @@ def _environment(said: object) -> tuple[dict[str, str], dict[str, str]]:
             raise _CannotRunError(CannotRun.UNKNOWN_COMMAND) from None
         if not _is_plain(value):
             raise _CannotRunError(CannotRun.TOO_MANY)
-        if _KEY_NAME.search(name) or _KEY_VALUE.fullmatch(value) or _has_password(value):
+        if is_key(name, value):
             keys[name] = "" if _EXAMPLE.fullmatch(value) else value
-        elif _is_path(value) and name not in {"PATH", "HOME"}:
+        elif name not in _NOT_USED and _is_path(value):
             raise _CannotRunError(CannotRun.YOUR_FILES)
+        elif name not in _NOT_USED and holds_key(value):
+            raise _CannotRunError(CannotRun.KEY_IN_COMMAND)
         else:
             variables[name] = value
     if len(variables) > _MOST_ARGUMENTS or len(keys) > MOST_KEYS:
@@ -270,10 +268,3 @@ def _is_path(text: str) -> bool:
 
 def _is_plain(text: str) -> bool:
     return len(text) <= _LONGEST_VALUE and "\0" not in text
-
-
-def _has_password(value: str) -> bool:
-    try:
-        return "://" in value and urlsplit(value).password is not None
-    except ValueError:
-        return False

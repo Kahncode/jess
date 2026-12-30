@@ -10,9 +10,10 @@ from uuid import UUID
 import pytest
 
 from jess.commands.decisions.views import read_decision
-from jess.commands.mcp.local import kept, process
+from jess.commands.mcp.local import folders, kept, process
 from jess.commands.mcp.local.folders import folder_of
 from jess.commands.runs.leases import HeldRun
+from jess.commands.secrets.reached import record_reached
 from jess.db.database import Database
 from jess.settings import JessSettings
 from jess.tools.executor import call_tool
@@ -38,6 +39,18 @@ async def said(held: HeldRun, tool: str, words: str = "", of: str = "") -> Any: 
     assert answered.status == "done", answered.content
     text = re.sub(r"<<(end )?outside \w+>>", "", answered.content["text"])
     return json.loads(text) if text.startswith("{") else text
+
+
+async def allow(desk: LocalDesk, card: dict[str, Any]) -> None:
+    body = {"version": card["version"], "answer": {"template": "approve", "approved": True}}
+    done = await desk.mcp.jess.write(f"/api/decisions/{card['id']}/answer", body)
+    assert done.status_code == 200, done.text
+
+
+async def record(desk: LocalDesk) -> None:
+    """What was reached, as the worker does while a run goes on."""
+    async with desk.mcp.work.transaction() as session:
+        await record_reached(session, desk.mcp.jess.secrets)
 
 
 async def test_a_python_server_is_connected_from_a_configuration_and_its_key_goes_to_its_host_alone(
@@ -110,13 +123,55 @@ async def test_a_host_that_was_not_accepted_is_refused_and_offered_once(desk: Lo
     [card] = [each for each in await desk.mcp.cards() if each["kind"] == "mcp.host"]
     assert {each["label"]: each["value"] for each in card["payload"]["facts"]}["Site"] == OTHER
 
-    body = {"version": card["version"], "answer": {"template": "approve", "approved": True}}
-    done = await desk.mcp.jess.write(f"/api/decisions/{card['id']}/answer", body)
-    assert done.status_code == 200, done.text
+    await allow(desk, card)
     assert (await desk.mcp.read(server["id"]))["local"]["hosts"] == [API, OTHER]
     async with desk.mcp.effects.run() as held:
         assert await said(held, "ask", f"http://{OTHER}/v1") == "served"
     assert [each.headers["authorization"] for each in desk.sent_to(OTHER)] == [f"Bearer {KEY}"]
+
+
+async def test_a_host_allowed_while_it_runs_is_no_key_missed(desk: LocalDesk) -> None:
+    """Its process keeps the hosts it was started with, so it is still refused there."""
+    server = await desk.connect()
+    async with desk.mcp.effects.run() as held:
+        assert "refused 403" in await said(held, "ask", f"http://{OTHER}/v1")
+        await record(desk)
+        [card] = [each for each in await desk.mcp.cards() if each["kind"] == "mcp.host"]
+        await allow(desk, card)
+        assert "refused 403" in await said(held, "ask", f"http://{OTHER}/v1")
+        await record(desk)
+    local = (await desk.mcp.read(server["id"]))["local"]
+    assert (local["hosts"], local["key_missed"]) == ([API, OTHER], False)
+
+
+async def test_a_request_without_its_key_to_an_accepted_host_is_a_key_missed(desk: LocalDesk) -> None:
+    server = await desk.connect(server=LEDGER | {"env": {"LEDGER_URL": f"https://{API}", "UNUSED_KEY": KEY}})
+    async with desk.mcp.effects.run() as held:
+        assert "refused" in await said(held, "ask", f"http://{API}/v1")
+    assert (await desk.mcp.read(server["id"]))["local"]["key_missed"] is True
+
+
+async def test_two_runs_take_turns_with_a_server_and_lose_nothing_of_each_other(
+    desk: LocalDesk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(kept, "LOOKS_EVERY_SECONDS", 0.05)
+    server = await desk.connect()
+    async with desk.mcp.effects.run() as one:
+        assert await said(one, "keep", "one ") == ""
+        async with desk.mcp.effects.run() as two:
+            assert await said(two, "keep", "two ") == "one "
+        assert await said(one, "keep", "three") == "one two "
+    assert folder_of(UUID(server["id"])).read().files == {"notes.txt": b"one two three"}
+
+
+async def test_a_server_another_keeps_busy_is_said(desk: LocalDesk, monkeypatch: pytest.MonkeyPatch) -> None:
+    server = await desk.connect()
+    monkeypatch.setattr(folders, "TURN_SECONDS", 0.2)
+    async with desk.mcp.effects.run() as held:
+        async with folders.turn_of(desk.mcp.work.database, UUID(server["id"])):
+            refused = await use(held, "keep", words="one")
+        assert (refused.status, refused.content["error"]) == ("refused", "server_busy")
+        assert await said(held, "keep", "two") == ""
 
 
 async def test_an_action_of_it_waits_for_a_yes_and_is_then_done_once(desk: LocalDesk) -> None:

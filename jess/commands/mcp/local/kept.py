@@ -2,7 +2,8 @@
 One process of a local server for a run (tech §5.2): started at its first use, ended with the run.
 
 It ends before that when it isn't used for a minute, and starts again at its next use: it holds one of the sandbox's few
-places, which another program of this very run may wait for.
+places, which another program of this very run may wait for. It ends within seconds when another run waits for the same
+server, whose folder one process has at a time.
 """
 
 import asyncio
@@ -15,8 +16,10 @@ from uuid import UUID
 
 from mcp_types import CallToolResult
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 
 from jess.commands.mcp.client import Server, Session
+from jess.commands.mcp.local.folders import is_waited_for
 from jess.commands.mcp.local.process import LocalSession
 from jess.commands.mcp.local.runs import started
 from jess.commands.mcp.pins import ListedTool
@@ -29,6 +32,8 @@ from shared.core.logging import get_logger
 from shared.mcp_contract import McpUse
 
 IDLE_SECONDS = 60
+# How often one that isn't used looks whether another run waits for it
+LOOKS_EVERY_SECONDS = 2
 
 
 @dataclass
@@ -48,11 +53,26 @@ class _Kept:
             async with started(self.bench, self.server_id) as session:
                 if not self.ready.done():
                     self.ready.set_result(session)
-                await self.over.wait()
+                await self._until_over()
         except Exception as error:
             if self.ready.done():
                 raise
             self.ready.set_exception(error)
+
+    async def _until_over(self) -> None:
+        while not self.over.is_set():
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout(LOOKS_EVERY_SECONDS):
+                    await self.over.wait()
+            # Asked again after the look: a call may have come meanwhile
+            if self.users == 0 and await self._is_waited_for() and self.users == 0:
+                self.over.set()
+
+    async def _is_waited_for(self) -> bool:
+        try:
+            return await is_waited_for(self.bench.record.database, self.server_id)
+        except SQLAlchemyError:
+            return False  # it goes on, and what it wrote is kept at its end
 
     @property
     def is_good(self) -> bool:
