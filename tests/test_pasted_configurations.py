@@ -16,6 +16,7 @@ from tests.fake_mcp import ADDRESS, KEY
 from tests.fake_openrouter import says
 from tests.finding_desk import FindingDesk, finding_desk
 from tests.mcp_desk import everything_kept
+from tests.test_chat_pictures import WHAT_I_SEE
 
 # Neither looks like a key: only its place says that it is one
 PACKAGE_KEY = "correct horse battery"
@@ -71,10 +72,53 @@ async def test_one_that_can_not_be_read_is_refused_and_nothing_is_kept(desk: Fin
     assert desk.web.chat.outside.calls == []
 
 
-@pytest.mark.parametrize("text", ['{"link": "see below"}', "What is mcpServers?", "a {b} c"])
+async def test_a_message_refused_for_its_picture_leaves_no_key_in_the_vault(desk: FindingDesk, user_id: UUID) -> None:
+    chat = desk.web.chat
+    before = await chat.models.secrets.held(user_id)
+    body = {"text": json.dumps(PASTED), "pictures": [WHAT_I_SEE], "model": "cedar/small"}
+    assert (await chat.write("POST", "/chats", body, 409))["error"] == "no_vision"
+    assert await chat.models.secrets.held(user_id) == before
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"link": "see below"}',
+        "What is mcpServers?",
+        "a {b} c",
+        'Why does this fail? {"id": 7, "url": "https://api.shop.example/orders/7", "total": 12}',
+        '[{"title": "One", "url": "https://news.example/1"}, {"title": "Two", "url": "https://news.example/2"}]',
+        '{"name": "shop", "repository": {"type": "git", "url": "https://git.example/shop"}}',
+        '{"method": "POST", "url": "https://api.shop.example/orders", "headers": {"Accept": "text/html"}}',
+        '{"tasks": [{"label": "build", "command": "tsc", "args": ["-p", "."]}]}',
+        "fetch(u, {method:'POST', headers: {'Accept': 'text/html'}})",
+        '{"root": true, "env": {"browser": true}, "rules": {}}',
+        "module.exports = {'env': {'browser': true}, rules: {}}",
+    ],
+)
 def test_other_text_is_left_as_it_is(text: str) -> None:
     pasted = take_configurations(text)
     assert (pasted.text, pasted.servers) == (text, [])
+
+
+@pytest.mark.parametrize(
+    "server",
+    [
+        {"type": "http", "url": ADDRESS},
+        {"url": ADDRESS, "headers": {"X-Notes": PACKAGE_KEY}},
+        {"command": "cmd", "args": ["/c", "npx", "-y", "notes-mcp"]},
+        {"command": "/home/me/notes", "env": {"NOTES_TOKEN": PACKAGE_KEY}},
+        {"command": "notes", "args": ["--api-key", PACKAGE_KEY]},
+    ],
+)
+def test_a_server_without_the_name_of_its_list_is_taken_too(server: dict[str, object]) -> None:
+    for said in (server, {"Notes": server}, {"kept": [{"Notes": server}]}):
+        pasted = take_configurations(f"This: {json.dumps(said)}")
+        assert len(pasted.servers) == 1
+        assert PACKAGE_KEY not in pasted.text
+    if PACKAGE_KEY in (whole := json.dumps({"Notes": server})):
+        with pytest.raises(CommandError):
+            take_configurations(whole[: whole.index(PACKAGE_KEY) + 9])
 
 
 def test_a_configuration_beside_one_that_is_cut_is_refused() -> None:

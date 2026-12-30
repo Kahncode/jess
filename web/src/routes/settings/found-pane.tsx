@@ -53,8 +53,8 @@ function Again({ label, onAgain }: { label: string; onAgain: () => void }) {
 
 /** What your yes starts, in its button's words. */
 function yesWords(found: Found, way: Way | undefined): string {
-  if (signsInThere(way)) return `Sign in at ${found.name}`;
-  return hasWarning(found) ? "Connect anyway" : "Connect";
+  if (hasWarning(found)) return "Connect anyway";
+  return signsInThere(way) ? `Sign in at ${found.name}` : "Connect";
 }
 
 function WaysIn({

@@ -19,12 +19,14 @@ from jess.commands.mcp.views import ToolNotFoundError, tool_rows
 from jess.commands.runs.on_the_web import OnTheWeb
 from jess.commands.settings import ChangeSettings, WebSearch, read_settings
 from jess.db.mcp_models import McpToolRow
-from jess.web.addresses import NotGivenError, addresses_in, same, spellings
+from jess.web.addresses import NotGivenError, addresses_in, bare_in, same, spellings
 
 _SCHEME = re.compile(r"[a-z][a-z0-9+.-]*:(?=//)", re.IGNORECASE)
 # An address and nothing else, however it is written: with or without its scheme, a port, a name and a password
 _ONLY_AN_ADDRESS = re.compile(
-    r"(?:[a-z][a-z0-9+.-]*:)?(?://)?(?:[^\s/@]*@)?(?:[\w-]+\.)+[a-z][\w-]*\.?(?::\d+)?(?:[/?#]\S*)?", re.IGNORECASE
+    r"(?:[a-z][a-z0-9+.-]*:)?(?://)?(?:[^\s/@]*@)?(?:(?:[\w-]+\.)+[a-z][\w-]*\.?|\d+(?:\.\d+){3})(?::\d+)?"
+    r"(?:[/?#]\S*)?",
+    re.IGNORECASE,
 )
 
 
@@ -68,7 +70,7 @@ class SearchWith(Command[WebSearch]):
 
 
 async def search_by_itself_again(session: AsyncSession) -> None:
-    """When the last tool that searched is gone with its server: nothing else takes over by itself but what is free."""
+    """When the last tool that searched is gone, or acts now: nothing else takes over by itself but what is free."""
     if (await read_settings(session)).web_search is not WebSearch.CONNECTION:
         return
     left = select(McpToolRow.id).where(McpToolRow.searches).limit(1)
@@ -89,7 +91,7 @@ def check_given(web: OnTheWeb, arguments: object) -> None:
 
 
 def _addresses(said: str) -> set[str]:
-    found = {each for each in addresses_in(said, bare=True) if each in addresses_in(said) or _leads_somewhere(each)}
+    found = addresses_in(said) | {same(each) for each in bare_in(said) if _leads_somewhere(each)}
     whole = said.strip()
     if _ONLY_AN_ADDRESS.fullmatch(whole):
         found.add(same(whole if _SCHEME.match(whole) else f"https://{whole.removeprefix('//')}"))
@@ -98,7 +100,7 @@ def _addresses(said: str) -> set[str]:
 
 def _leads_somewhere(address: str) -> bool:
     """More than the name of a site."""
-    return address.partition("://")[2].rstrip("/").count("/") > 0
+    return re.search(r"[/?#]", address.partition("://")[2].rstrip("/?#")) is not None
 
 
 def _texts(value: object) -> Iterator[str]:

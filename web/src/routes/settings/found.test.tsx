@@ -137,7 +137,7 @@ it.each([
   ["unchecked_domains", { unchecked_domains: ["ledger.example"] }, /couldn't check how old/],
   ["gateway", { gateway: true }, /sees everything that goes through/],
 ])("warns of %s before the yes, which is then never the main button", async (_, more, says) => {
-  finding(foundView({ found: found({ ways: ["open"], ...more }) }));
+  finding(foundView({ found: found({ ways: ["registration"], ...more }) }));
   renderAt("/settings/connections?found=f");
 
   const pane = await screen.findByRole("region", { name: "Ledger" });

@@ -187,9 +187,6 @@ async def send(session: AsyncSession, client: SecretsClient, chat_id: UUID, new:
 
 async def _send(session: AsyncSession, client: SecretsClient, chat_id: UUID, checked: _Checked) -> Sent:
     chat = await lock_chat(session, chat_id)
-    if checked.servers:
-        # Before the message: a vault that doesn't answer keeps nothing of it
-        await connect_pasted(session, client, chat_id, await _space_for(session, chat_id), checked.servers)
     await close_lost(session, chat_id)
     first = select(Message.id).where(Message.chat_id == chat_id).limit(1)
     untitled = chat.title == "New chat" and (await session.execute(first)).first() is None
@@ -199,6 +196,9 @@ async def _send(session: AsyncSession, client: SecretsClient, chat_id: UUID, che
     at_work = await turn_at_work(session, chat_id)
     run_id = at_work or await open_turn(session, chat)
     await touch(session, chat_id, **({"title": _title(checked.text)} if untitled else {}))
+    if checked.servers:
+        # Last: a message refused for another reason leaves no key in the vault, and a vault that doesn't answer no message
+        await connect_pasted(session, client, chat_id, await _space_for(session, chat_id), checked.servers)
     waits = at_work is not None
     return Sent(chat_id=chat_id, message_id=message_id, run_id=run_id, waits=waits, keys=checked.keys)
 
