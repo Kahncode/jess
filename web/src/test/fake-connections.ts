@@ -131,6 +131,7 @@ export function connectionAnswers(fake: FakeConnections): Record<string, Answer>
   };
   return {
     "GET /api/connections": () => Response.json(fake.connections),
+    "GET /api/mcp/servers": () => Response.json([]),
     "GET /api/calendar/ahead": () =>
       Response.json(fake.connections.map(({ id }) => ({ connection_id: id, events: 212 }))),
     "POST /api/connections": recorded((_, body) => {

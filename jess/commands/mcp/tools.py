@@ -36,7 +36,8 @@ class SaveTools(Command[int]):
     final = True
     server_id: UUID
     tools: tuple[ListedTool, ...]
-    transport: Literal["http", "sse"]
+    # None: it runs in the sandbox
+    transport: Literal["http", "sse"] | None
 
     async def apply(self, session: AsyncSession) -> Done[int]:
         row = await read_server_row(session, self.server_id, lock=True)

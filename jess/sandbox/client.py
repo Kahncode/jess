@@ -9,7 +9,7 @@ import asyncio
 import contextlib
 import json
 from asyncio import StreamReader, StreamWriter
-from collections.abc import Awaitable, Callable, Iterator, Mapping
+from collections.abc import AsyncIterable, Awaitable, Callable, Iterator, Mapping
 from dataclasses import asdict, dataclass, field
 
 from pydantic import BaseModel, ValidationError
@@ -82,16 +82,25 @@ class Sandbox:
     def __init__(self, settings: SandboxSettings) -> None:
         self._settings = settings
 
-    async def run(self, program: Program, *, for_chat: bool, on_message: OnMessage | None = None) -> Ended:
+    async def run(
+        self,
+        program: Program,
+        *,
+        for_chat: bool,
+        on_message: OnMessage | None = None,
+        says: AsyncIterable[bytes] | None = None,
+    ) -> Ended:
         """
         Waits for a place, runs the program to its end, and says how it ended.
+
+        `says`: lines for the program that answer none of its own, sent as they come.
 
         Chats go before background work, which never takes the last places. What it writes, its messages included, is
         only as trusted as what it read.
         """
         packed = pack(program.files)
         reader, writer = await self._connected()
-        beating = asyncio.create_task(_beat(writer))
+        beside = [asyncio.create_task(_beat(writer))]
         try:
             asked = {
                 "program": list(program.command),
@@ -107,9 +116,12 @@ class Sandbox:
                     writer.write(frame(Kind.FILES, packed[start : start + MOST_BYTES]))
                     await writer.drain()
                 writer.write(frame(Kind.FILES))
+            if says is not None:
+                beside.append(asyncio.create_task(_say(writer, says)))
             return await _to_its_end(reader, writer, on_message, program.limits.files_mb * 1024 * 1024)
         finally:
-            beating.cancel()
+            for each in beside:
+                each.cancel()
             # At once, whatever waits to be sent
             writer.transport.abort()
 
@@ -170,6 +182,14 @@ async def _beat(writer: StreamWriter) -> None:
         while True:
             await asyncio.sleep(ALIVE_SECONDS)
             writer.write(frame(Kind.ALIVE))
+            await writer.drain()
+
+
+async def _say(writer: StreamWriter, lines: AsyncIterable[bytes]) -> None:
+    """Until the run ended: what is said after that is for nobody."""
+    with contextlib.suppress(ConnectionError):
+        async for line in lines:
+            writer.write(frame(Kind.MESSAGE, line))
             await writer.drain()
 
 

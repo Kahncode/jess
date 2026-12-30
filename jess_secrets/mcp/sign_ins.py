@@ -24,7 +24,7 @@ from jess_secrets.mcp.access import McpAccess
 from jess_secrets.mcp.discovery import SignInPlace, find_sign_in
 from jess_secrets.mcp.errors import McpRefusedError
 from jess_secrets.mcp.oauth import Client, Code, Tokens
-from jess_secrets.mcp.servers import McpServers
+from jess_secrets.mcp.servers import McpServers, on_the_web
 from shared.mcp_contract import (
     MCP_REDIRECT_PATH,
     AppTyped,
@@ -80,7 +80,7 @@ class McpSignIns:
 
     async def app_field(self, account: AccountRef) -> NewApp:
         server = await run_in_threadpool(self._servers.of, account.user, account.connection)
-        return NewApp(account, await find_sign_in(self._access.http, server.address))
+        return NewApp(account, await find_sign_in(self._access.http, on_the_web(server)))
 
     def save_app(self, purpose: NewApp, value: str) -> UUID:
         """Save the client ID and secret you typed, in place of the ones there were."""
@@ -99,7 +99,7 @@ class McpSignIns:
         server = await run_in_threadpool(self._servers.of, account.user, connection)
         redirect = self._origin(connection)
         try:
-            place = await find_sign_in(self._access.http, server.address)
+            place = await find_sign_in(self._access.http, on_the_web(server))
             secret_id, client = await self._client(account, server, place, redirect)
         except McpRefusedError as error:
             raise error.about(connection) from None
@@ -187,7 +187,7 @@ class McpSignIns:
             # Removed while the service exchanged the code
             if self._was_removed(started):
                 raise McpRefusedError(McpRefusal.STATE_REFUSED)
-            hosts = [address_of(each)[1] for each in (started.server.address, started.client.token)]
+            hosts = [address_of(each)[1] for each in (on_the_web(started.server), started.client.token)]
             ends = tokens.expires_at if tokens.refresh_token is None else None
             told = ends if ends is not None and ends - self._access.clock() >= _WORTH_SAYING else None
             purpose = "To use this service's tools"

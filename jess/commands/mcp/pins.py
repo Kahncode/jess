@@ -59,7 +59,7 @@ def listed_tools(tools: Iterable[Any]) -> tuple[ListedTool, ...]:
         name, hints = str(tool.name), tool.annotations
         acts = hints is None or hints.read_only_hint is not True
         pin = Pin(
-            title=_one_line(tool.title or (hints and hints.title) or name)[:_TITLE_LENGTH] or "No title",
+            title=one_line(tool.title or (hints and hints.title) or name)[:_TITLE_LENGTH] or "No title",
             description=plain((tool.description or "").strip()),
             input=plain(tool.input_schema),
             acts=acts,
@@ -92,5 +92,5 @@ def _parts(pin: Pin) -> dict[Part, str]:
     }
 
 
-def _one_line(text: str) -> str:
+def one_line(text: str) -> str:
     return " ".join("".join(each if each.isprintable() else " " for each in plain(text)).split())

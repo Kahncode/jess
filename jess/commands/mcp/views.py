@@ -1,5 +1,6 @@
 """An MCP server as Settings shows it (features §18b): never a key or a token."""
 
+import hashlib
 from datetime import datetime
 from enum import StrEnum
 from typing import Literal
@@ -15,7 +16,7 @@ from jess.commands.layer import NotFoundError
 from jess.commands.mcp.pins import Difference, Pin, differences
 from jess.commands.secrets.expiring import WARN_BEFORE
 from jess.commands.secrets.inventory import SecretView, list_secrets
-from jess.db.mcp_models import McpServerRow, McpToolRow, ServerProblem
+from jess.db.mcp_models import McpPackageRow, McpServerRow, McpToolRow, ServerProblem
 from shared.mcp_contract import Way, mcp_connection
 from shared.secrets_contract import Kind
 
@@ -49,7 +50,9 @@ class ServerView(BaseModel):
     id: UUID
     space_id: UUID
     name: str
-    address: str
+    # None: it runs on your server, in the sandbox, as `local` says
+    address: str | None
+    local: LocalView | None
     transport: Literal["http", "sse"] | None
     way: Way
     key_header: str
@@ -63,6 +66,35 @@ class ServerView(BaseModel):
     ends_at: datetime | None
     tools: list[ToolView]
     secrets: list[SecretView]
+
+
+class OfferedVersion(BaseModel):
+    version: str
+    # What to say yes to: this version, with exactly the packages it was found with
+    digest: str
+
+
+class KeyView(BaseModel):
+    # The variable it is in
+    name: str
+    # None: not given yet, or lost with the vault
+    secret_id: UUID | None
+
+
+class LocalView(BaseModel):
+    """What Jess runs for it, apart from everything else, and all it reaches."""
+
+    ecosystem: Literal["python", "node"]
+    package: str
+    # The one you accepted. None: nothing runs yet
+    version: str | None
+    offered: OfferedVersion | None
+    hosts: list[str]
+    keys: list[KeyView]
+    # The names of its other variables
+    variables: list[str]
+    # It asked a host for something without its key in a header or in the address: such a server can't work here
+    key_missed: bool
 
 
 class ServerNotFoundError(NotFoundError):
@@ -83,6 +115,15 @@ async def read_server_row(session: AsyncSession, server_id: UUID, *, lock: bool 
     return row
 
 
+async def read_package_row(session: AsyncSession, server_id: UUID, *, lock: bool = False) -> McpPackageRow:
+    """What is run for a server in the sandbox. ServerNotFoundError: it is none."""
+    query = select(McpPackageRow).where(McpPackageRow.server_id == server_id).execution_options(populate_existing=True)
+    row = (await session.execute(query.with_for_update() if lock else query)).scalar_one_or_none()
+    if row is None:
+        raise ServerNotFoundError
+    return row
+
+
 async def tool_rows(session: AsyncSession, server_id: UUID | None = None) -> list[McpToolRow]:
     """Of one server, or of all, by their names."""
     query = select(McpToolRow).order_by(McpToolRow.server_id, McpToolRow.name)
@@ -96,15 +137,13 @@ async def list_servers(session: AsyncSession) -> list[ServerView]:
     query = select(McpServerRow).order_by(McpServerRow.created_at, McpServerRow.id)
     rows = (await session.execute(query.execution_options(populate_existing=True))).scalars().all()
     now, secrets, tools = await database_now(session), await list_secrets(session), await tool_rows(session)
-    return [
-        _view(
-            row,
-            [each for each in tools if each.server_id == row.id],
-            [each for each in secrets if each.connection == mcp_connection(row.id)],
-            now,
-        )
-        for row in rows
-    ]
+    held = (await session.execute(select(McpPackageRow).execution_options(populate_existing=True))).scalars()
+    packages, views = {each.server_id: each for each in held}, []
+    for row in rows:
+        its = [each for each in secrets if each.connection == mcp_connection(row.id)]
+        local = _local(packages[row.id], its) if row.id in packages else None
+        views.append(_view(row, local, [each for each in tools if each.server_id == row.id], its, now))
+    return views
 
 
 async def read_server(session: AsyncSession, server_id: UUID) -> ServerView:
@@ -119,14 +158,46 @@ def is_usable(tool: McpToolRow) -> bool:
     return tool.is_on and tool.pin is not None and tool.offered is None and not tool.gone
 
 
-def _view(row: McpServerRow, tools: list[McpToolRow], secrets: list[SecretView], now: datetime) -> ServerView:
+def _local(row: McpPackageRow, secrets: list[SecretView]) -> LocalView:
+    offered = None
+    if row.offered_version is not None and row.offered_lock is not None:
+        offered = OfferedVersion(
+            version=row.offered_version, digest=release_digest(row.offered_version, row.offered_lock)
+        )
+    held = {each.scopes[0]: each.id for each in secrets if each.scopes and not each.waiting}
+    return LocalView(
+        ecosystem="node" if row.ecosystem == "node" else "python",
+        package=row.name,
+        version=row.version,
+        offered=offered,
+        hosts=row.hosts,
+        keys=[KeyView(name=each, secret_id=held.get(each)) for each in row.keys],
+        variables=sorted(row.variables),
+        key_missed=row.key_missed,
+    )
+
+
+def release_digest(version: str, lock: str) -> str:
+    """What your yes to a version names: it, with exactly these packages."""
+    return hashlib.sha256(f"{version}\n{lock}".encode()).hexdigest()
+
+
+def _view(
+    row: McpServerRow, local: LocalView | None, tools: list[McpToolRow], secrets: list[SecretView], now: datetime
+) -> ServerView:
     ends_at = next((each.expires_at for each in secrets if each.kind is not Kind.OAUTH_CLIENT), None)
     health = Health.WORKING if row.problem is None else Health.BROKEN
     if health is Health.WORKING and ends_at is not None and ends_at - WARN_BEFORE <= now:
         health = Health.EXPIRING
     return ServerView.model_validate(
         {name: getattr(row, name) for name in _COPIED}
-        | {"health": health, "ends_at": ends_at, "tools": [_tool(each) for each in tools], "secrets": secrets}
+        | {
+            "local": local,
+            "health": health,
+            "ends_at": ends_at,
+            "tools": [_tool(each) for each in tools],
+            "secrets": secrets,
+        }
     )
 
 

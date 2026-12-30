@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from jess_secrets.errors import EffectNotAllowedError, RefusedAddressError, RefusedHeaderError
-from shared.mcp_contract import McpRequest, McpServer
+from shared.mcp_contract import McpRequest, McpServer, McpUse
 from shared.tool_use import ToolUse, tool_action
 
 _METHODS = frozenset({"initialize", "server/discover", "ping", "tools/list"})
@@ -46,6 +46,11 @@ def checked(request: McpRequest, server: McpServer) -> Checked:
     return Checked(headers, json.dumps(message).encode(), acts)
 
 
+def checked_use(use: McpUse, server: McpServer) -> bool:
+    """The same, for a server in the sandbox, which `jess` calls itself. Whether it is an action."""
+    return _acts({"method": _CALL, "params": {"name": use.name, "arguments": use.arguments}}, use, server)
+
+
 def _message(body: bytes) -> dict[str, Any]:
     try:
         message = json.loads(body)
@@ -57,7 +62,7 @@ def _message(body: bytes) -> dict[str, Any]:
     return message
 
 
-def _acts(message: dict[str, Any], request: McpRequest, server: McpServer) -> bool:
+def _acts(message: dict[str, Any], request: McpRequest | McpUse, server: McpServer) -> bool:
     method = message.get("method")
     if method != _CALL:
         known = method is None or method in _METHODS or method.startswith("notifications/")
@@ -79,7 +84,7 @@ def _acts(message: dict[str, Any], request: McpRequest, server: McpServer) -> bo
     return True
 
 
-def _check_claim(request: McpRequest, use: ToolUse) -> None:
+def _check_claim(request: McpRequest | McpUse, use: ToolUse) -> None:
     """That what is allowed is this call. A server's action may reach anyone, and nothing undoes it."""
     claim = request.effect
     if (
