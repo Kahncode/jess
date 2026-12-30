@@ -7,6 +7,7 @@ import { useState } from "react";
 import { api, ApiError, dataOf, type Schemas } from "@/api/client";
 import type { Card } from "@/routes/inbox/data";
 import { besideOf } from "@/routes/inbox/time-words";
+import { readAgain } from "@/shell/live";
 import { useSay, useWrite } from "@/shell/undo-context";
 
 export type Message = Schemas["MessageShown"];
@@ -71,7 +72,7 @@ function refusal(error: unknown): string {
 }
 
 /** What an email's correction, or reading it anyway, changes on a screen. */
-const READS = ["inbox", "sorted-mail"];
+const READS = [["inbox"], ["sorted-mail"]];
 
 /**
  * Your word on emails: `said` holds it from the press until what Jess keeps is read again, so it shows at once and goes
@@ -89,7 +90,7 @@ export function useSortedWrites() {
     setSaid((was) => ({ ...was, [id]: value }));
     try {
       await write(call);
-      await Promise.all(READS.map((key) => client.invalidateQueries({ queryKey: [key] })));
+      await readAgain(client, ...READS);
     } catch (error) {
       say(refusal(error));
     }
