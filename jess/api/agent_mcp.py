@@ -7,7 +7,7 @@ key sees only those its rights open. Each call runs in a transaction that is the
 
 import json
 
-from fastapi import APIRouter
+from fastapi import APIRouter, FastAPI
 from mcp.server.context import ServerRequestContext
 from mcp.server.lowlevel.server import Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
@@ -28,7 +28,7 @@ from starlette.routing import Route
 from starlette.types import Receive, Scope, Send
 
 from jess.api.agent_guard import no_key, token_of
-from jess.api.agent_tools import TOOLS, AgentTool, call
+from jess.api.agent_tools import TOOLS, TURN, AgentTool, call
 from jess.api.idempotency import KeyReusedError
 from jess.commands.agent_keys.doing import WhoAmI, who_am_i
 from jess.commands.agent_keys.letting_in import let_in
@@ -66,7 +66,7 @@ class McpEndpoint:
         # The names Jess answers to are `TrustedHostMiddleware`'s to check
         security = TransportSecuritySettings(allowed_origins=[origin], validate_host=False)
         manager = StreamableHTTPSessionManager(
-            _server(database, token, *known, app.version),
+            _server(app, token, *known),
             json_response=True,
             stateless=True,
             security_settings=security,
@@ -76,7 +76,8 @@ class McpEndpoint:
             await manager.handle_request(scope, receive, send)
 
 
-def _server(database: Database, token: str, agent: Agent, about: WhoAmI, version: str) -> Server:
+def _server(app: FastAPI, token: str, agent: Agent, about: WhoAmI) -> Server:
+    database: Database = app.state.database
     tools = {tool.name: tool for tool in TOOLS if tool.is_open_to(agent)}
 
     async def list_tools(_: ServerRequestContext, __: PaginatedRequestParams | None) -> ListToolsResult:
@@ -92,6 +93,9 @@ def _server(database: Database, token: str, agent: Agent, about: WhoAmI, version
                 if (found := await let_in(session, token)) is None or not tool.is_open_to(found[1]):
                     return _refused("This key no longer opens this")
                 answer = await call(session, found[1], tool, given)
+                await app.state.turns.start_after(session, session.info.pop(TURN, None))
+            if tool.later is not None:
+                answer = (await tool.later(app, *found, answer)).model_dump(mode="json")
         except ValidationError as error:
             wrong = (f"{'.'.join(map(str, each['loc'])) or 'arguments'}: {each['msg']}" for each in error.errors())
             return _refused("; ".join(wrong))
@@ -102,7 +106,7 @@ def _server(database: Database, token: str, agent: Agent, about: WhoAmI, version
         return CallToolResult(content=[TextContent(type="text", text=json.dumps(answer))], structured_content=answer)
 
     return Server(
-        "jess", version=version, instructions=_instructions(about), on_list_tools=list_tools, on_call_tool=call_tool
+        "jess", version=app.version, instructions=_instructions(about), on_list_tools=list_tools, on_call_tool=call_tool
     )
 
 
@@ -111,7 +115,11 @@ def _instructions(about: WhoAmI) -> str:
     return (
         "The user's tasks, projects and goals, in their assistant Jess."
         f" This key opens these spaces: {', '.join(about.spaces) or 'none'}.{waits}"
-        " Say what you are working on before you start, and mark it done when it is."
+        + (
+            " You can ask Jess itself with talk_to_jess: it never takes what you say for the user's word."
+            * about.can_talk
+        )
+        + " Say what you are working on before you start, and mark it done when it is."
     )
 
 

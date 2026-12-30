@@ -7,7 +7,7 @@ import { type SubmitEvent, useState } from "react";
 import { Button } from "@/components/button";
 import { Field } from "@/components/field";
 import { Card } from "@/components/surfaces";
-import { limitFor, limitsQuery, useSetLimit } from "@/routes/costs/data";
+import { limitFor, limitsQuery, onEverything, useSetLimit } from "@/routes/costs/data";
 import { useFormat } from "@/shell/format";
 import { useSay } from "@/shell/undo-context";
 import type { Message } from "./data";
@@ -35,7 +35,7 @@ export function CapCard({ over }: { over: Over }) {
   const [typed, setTyped] = useState("");
   if (!limit) return null;
   const { target } = limit;
-  const everything = !target.space_id && !target.project_id && !target.routine;
+  const everything = onEverything(target);
   // Half more, as the Inbox's card offers
   const more = Math.ceil(Math.max(limit.amount * 1.5, limit.amount + 1));
   const raise = (amount: number) =>

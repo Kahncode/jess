@@ -45,6 +45,8 @@ class WhoAmI(BaseModel):
     can_read: bool
     can_add: bool
     can_update: bool
+    # It may write to Jess, and get its answer
+    can_talk: bool
     # Without it, what it adds waits for the user's yes
     trusted: bool
     # The names of the spaces it opens
@@ -62,6 +64,7 @@ class _RefusedError(CommandError):
 async def who_am_i(session: AsyncSession, agent: Agent) -> WhoAmI:
     names = list((await spaces_of(session, agent)).values())
     rights = {"can_read": agent.can_read, "can_add": agent.can_add, "can_update": agent.can_update}
+    rights["can_talk"] = agent.can_talk
     return WhoAmI(name=agent.name, **rights, trusted=agent.trusted, spaces=names)
 
 

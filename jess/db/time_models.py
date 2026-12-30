@@ -227,6 +227,8 @@ class Run(Base):
     chat_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("chats.id", ondelete="SET NULL"))
     # The chat that handed it its work, until the chat is deleted: it reports there (`jess.chat.work`)
     works_for_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("chats.id", ondelete="SET NULL"))
+    # The agent of yours that asked for it, by its key: nothing in it counts as asked for by you (tech §1.20)
+    agent_key_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("agent_keys.id"))
     # Where it was (`jess.commands.runs.parking`): of a run that asked you, or of a chat's turn at work
     # JSON, as it holds what is sent to a model again, byte for byte
     state: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))

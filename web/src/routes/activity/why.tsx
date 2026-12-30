@@ -1,5 +1,5 @@
 // "Why I could" (features §9, jess-activity.js): what allowed an entry of Jess, as Jess worked it out
-// (jess/commands/activity_why.py), with the way to the rule that did, or to the chat you asked in.
+// (jess/commands/activity_why.py), with the way to the rule that did, or to the chat where you or an agent asked.
 
 import { Link } from "@tanstack/react-router";
 
@@ -19,6 +19,7 @@ function byRule({ does, space, recipient, rule_id }: Reason): string {
 
 const WORDS: Record<Reason["by"], (why: Reason, format: Formatter, now: Date) => string> = {
   message: () => "You asked me to in a chat.",
+  agent: ({ agent }) => `${agent ?? "An agent of yours"} asked me to in a chat, with its own key.`,
   rule: byRule,
   approval: ({ at }, format, now) =>
     at ? `You said yes, ${format.when(at, now)}.` : "You said yes.",

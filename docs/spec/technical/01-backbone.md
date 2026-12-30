@@ -47,6 +47,7 @@ Optional, started only once you set up the home route: `home-exit`, a Tailscale 
 | Code doer | yes | no: approved arguments only | one action | `jess`, one call through `secrets` |
 | LLM doer (e.g. browser checkout) | yes | no: approved arguments only | one tool | `sandbox` |
 | Script (§4.6) | through Jess's tools, under its grants | when what it reads has some: no text can change what it does | only services you allowed; any public address when it has none of Jess's tools (D167) | `sandbox`, its calls in `jess` |
+| Another agent's chat (§1.20) | yes, of its key's spaces | yes, unless its key is trusted | through Jess's tools; a card for each effect no rule allows, as nothing in it is your word | loop in `jess` API |
 | Chat | yes | no, unless you bring outside content in | through Jess's tools under trust rules; once tainted, unseen only to recipients you allowed by name | loop in `jess` API |
 
 - **Readers return typed schemas.** Enums, dates, amounts, validated addresses and IDs can be acted on by code. Free-text fields are tainted and shown to you or stored as "claimed by source X" [features §16].

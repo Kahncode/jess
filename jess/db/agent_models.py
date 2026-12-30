@@ -20,6 +20,7 @@ class AgentKeyRow(Base):
     __table_args__ = (
         CheckConstraint("name = btrim(name) AND length(name) BETWEEN 1 AND 60", name="name"),
         CheckConstraint("(ends_on IS NULL) = (ends_at IS NULL)", name="ends"),
+        CheckConstraint("can_read OR NOT can_talk", name="talk"),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
@@ -28,6 +29,8 @@ class AgentKeyRow(Base):
     can_read: Mapped[bool] = mapped_column(Boolean)
     can_add: Mapped[bool] = mapped_column(Boolean)
     can_update: Mapped[bool] = mapped_column(Boolean)
+    # It may write to Jess in chats of its own (D183): it can learn what Jess knows in these spaces
+    can_talk: Mapped[bool] = mapped_column(Boolean, server_default=false())
     # What it writes counts as yours: added at once, and no outside words
     trusted: Mapped[bool] = mapped_column(Boolean, server_default=false())
     space_ids: Mapped[list[UUID]] = mapped_column(ARRAY(Uuid))

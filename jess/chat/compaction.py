@@ -108,10 +108,14 @@ async def compact(  # noqa: PLR0913 - what is distilled, and by what
     before = f"Said before, in short:\n{chat.summary}\n\n" if chat.summary else ""
     known = "".join(f"- {key}: {value}\n" for key, value in (await gate.titles(items)).items()) or "None\n"
     where = "".join(f"- {key}: {value}\n" for key, value in spaces.items())
-    pages = await pages_of_chat(gate, chat.id) or "None"
+    # What another agent said is no reason to change your tasks or the brain: only the summary is kept
+    only_summary = chat.agent_key_id is not None
+    pages = "None" if only_summary else await pages_of_chat(gate, chat.id) or "None"
     said = "\n".join(_transcript(message) for _, steps in left_out for message in restored(steps))
     text = f"{before}Items:\n{known}\nSpaces:\n{where}\nPages:\n{pages}\n\nMessages:\n{said}"
     distilled = await structured(model, prompt("distill", name), text, Distilled, problem)
+    if only_summary:
+        distilled = Distilled(summary=distilled.summary)
     async with held.work(KEEPS | {CreateItem.command}).transaction() as session:
         tainted = (await session.execute(select(Run.tainted).where(Run.id == held.id))).scalar_one()
         for note in distilled.notes:

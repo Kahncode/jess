@@ -1,5 +1,5 @@
-// Another agent of yours, open in Connections (features §18b, setup-agents.js): what its key may do, where and until
-// when, each saved at once; what it did lately; New key, and Remove.
+// Another agent of yours, open in Connections (features §18b, setup-agents.js): what its key may do, where, until
+// when and for how much a month, each saved at once; what it did lately; New key, and Remove.
 
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -9,9 +9,16 @@ import { Button } from "@/components/button";
 import { ConfirmDialog } from "@/components/confirm";
 import { Line, Lines, Warning } from "@/components/surfaces";
 import { LimitsPart, RightsPart, SpacesPart } from "@/routes/settings/agent-fields";
+import { NOT_AN_AMOUNT } from "@/routes/costs/words";
 import { MadePane } from "@/routes/settings/agent-made";
 import { useAgentWrites } from "@/routes/settings/agent-writes";
-import { aboutKey, type AgentPage, agentQuery, type ShownKey } from "@/routes/settings/agents-data";
+import {
+  aboutKey,
+  type AgentPage,
+  agentQuery,
+  mostOf,
+  type ShownKey,
+} from "@/routes/settings/agents-data";
 import { Section } from "@/routes/settings/parts";
 import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
@@ -22,11 +29,18 @@ function Lately({ agent }: { agent: AgentPage }) {
     <Section title="Lately">
       {agent.lately.length ? (
         <Lines>
-          {agent.lately.map(({ id, summary, created_at, waiting }) => (
+          {agent.lately.map(({ id, summary, created_at, waiting, chat_id }) => (
             <Line
               key={id}
               main={summary}
               note={`${format.when(created_at)}${waiting ? ". Waiting for your yes" : ""}`}
+              end={
+                chat_id && (
+                  <Link className="link" to="/chats" search={{ open: chat_id }}>
+                    Open the chat
+                  </Link>
+                )
+              }
             />
           ))}
         </Lines>
@@ -120,22 +134,48 @@ function Head({ agent, onYes }: { agent: AgentPage; onYes: (asked: Asked) => voi
   );
 }
 
-/** The last day its key works: Never at once, a day once its field is left. */
-function Ends({
-  saved,
-  onSave,
-}: {
-  saved: string | null;
-  onSave: (day: string | null) => Promise<void>;
-}) {
+type Limits = Pick<AgentPage, "ends_on" | "most_a_month">;
+
+interface LimitsProps {
+  saved: Limits;
+  onSave: (change: Partial<Limits>) => Promise<void>;
+  onRefused: (words: string) => void;
+}
+
+/** The most a month, saved once its field is left. */
+function useMost({ saved: { most_a_month: saved }, onSave, onRefused }: LimitsProps) {
+  const [typed, setTyped] = useState<string | null>(null);
+  const save = async () => {
+    if (typed === null) return;
+    const most = mostOf(typed);
+    if (most === undefined) {
+      onRefused(NOT_AN_AMOUNT);
+      return;
+    }
+    if (most !== saved) await onSave({ most_a_month: most });
+    setTyped((now) => (now === typed ? null : now));
+  };
+  return {
+    most: typed ?? (saved === null ? "" : String(saved)),
+    onMost: setTyped,
+    onLeaveMost: () => void save(),
+  };
+}
+
+/** The last day its key works: Never at once, a day once its field is left. And the most it may cost a month. */
+function LimitsOf(props: LimitsProps) {
+  const { onSave } = props;
+  const saved = props.saved.ends_on;
+  const most = useMost(props);
   const [typed, setTyped] = useState<string | null>(null);
   const save = async (day: string | null) => {
-    await onSave(day);
+    await onSave({ ends_on: day });
     // Unless another is being typed by now
     setTyped((now) => (now === day ? null : now));
   };
   return (
     <LimitsPart
+      {...most}
       day={typed ?? saved}
       onDay={(day) => {
         setTyped(day);
@@ -182,7 +222,7 @@ function Opened({ agent, onRemoved }: { agent: AgentPage; onRemoved: () => void 
         </div>
         <div className="page">
           <Lately agent={agent} />
-          <Ends saved={shown.ends_on} onSave={(ends_on) => change({ ends_on })} />
+          <LimitsOf saved={shown} onSave={change} onRefused={setRefused} />
         </div>
       </div>
     </section>

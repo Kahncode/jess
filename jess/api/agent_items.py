@@ -8,12 +8,15 @@ from http import HTTPStatus
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.openapi.utils import get_openapi
+from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
 
 from jess.api.dependencies import Session
-from jess.api.guard import AGENT_STATE, open_to_agents
+from jess.api.guard import AGENT_STATE, USER_STATE, agents_right, answers_later, open_to_agents, refusal
 from jess.api.web_app import API_PREFIX
+from jess.chat.agents import AnswerToAgent, SaidToJess, answer_when_ready, say
 from jess.commands.agent_keys import doing
 from jess.commands.agent_keys.doing import Did, WhoAmI, WorkingOn
 from jess.commands.agent_keys.items import (
@@ -25,6 +28,7 @@ from jess.commands.agent_keys.items import (
     find_things,
     read_thing,
 )
+from jess.commands.layer import CommandError
 from jess.db.agent import Agent
 
 router = APIRouter(prefix="/agent", tags=["agent"])
@@ -36,7 +40,7 @@ _REFUSED: dict[int | str, dict[str, Any]] = {
     HTTPStatus.TOO_MANY_REQUESTS: {"description": "Too many requests: wait for `Retry-After` seconds"},
 }
 _ABOUT = (
-    "Tasks, projects and goals, for another agent of the user's. Send the key as `Authorization: Bearer <key>`, and with"
+    "Tasks, projects and goals, and Jess itself, for another agent of the user's. Send the key as `Authorization: Bearer <key>`, and with"
     " each write an `Idempotency-Key` header: a new one for each change, the same one to send it again."
 )
 
@@ -57,8 +61,8 @@ async def get_key(session: Session, agent: Asking) -> WhoAmI:
 
 @router.get("/openapi.json", include_in_schema=False)
 @open_to_agents("any")
-async def get_schema(request: Request) -> dict[str, Any]:
-    return agent_schema(request.app.version)
+async def get_schema(request: Request, agent: Asking) -> dict[str, Any]:
+    return agent_schema(request.app.version, agent)
 
 
 @router.get("/items", responses=_REFUSED)
@@ -110,12 +114,58 @@ async def stop_work(session: Session, agent: Asking, item_id: UUID) -> Did:
     return await doing.stop_work(session, agent, item_id)
 
 
-def agent_schema(version: str) -> dict[str, Any]:
-    """The OpenAPI schema of these routes alone."""
+async def _answered(request: Request, response: bytes) -> Response:
+    """Once Jess answered, or that it is still working: read again, so the same request sent twice gets the same answer."""
+    message_id = AnswerToAgent.model_validate_json(response).message_id
+    try:
+        found = await _wait(request, message_id)
+    except CommandError as error:
+        return refusal(HTTPStatus(error.status), error.code, str(error))
+    return JSONResponse(found.model_dump(mode="json"))
+
+
+async def _wait(request: Request, message_id: UUID) -> AnswerToAgent:
+    state, app = request.scope["state"], request.app.state
+    within = app.settings.agents.answer_within_seconds
+    return await answer_when_ready(
+        app.database, app.turns, state[USER_STATE], state[AGENT_STATE], message_id, within=within
+    )
+
+
+@router.post("/messages", responses=_REFUSED)
+@open_to_agents("talk")
+@answers_later(_answered)
+async def say_to_jess(request: Request, session: Session, agent: Asking, body: SaidToJess) -> AnswerToAgent:
+    """
+    Ask Jess something, or give it work, in a new chat or one of this key's own.
+
+    It waits for the answer for a while. While `state` is `working` or `waiting_for_user`, ask again with `message_id`.
+    What would reach someone waits for the user's yes: `asked` says so, and what came of it when asked again. 409
+    `over_limit`: this key's limit a month, or the user's for everything, is used up.
+    """
+    found, run_id = await say(session, agent, body)
+    await request.app.state.turns.start_after(session, run_id)
+    return found
+
+
+@router.get("/messages/{message_id}", responses=_REFUSED)
+@open_to_agents("talk")
+async def get_answer(request: Request, message_id: UUID) -> AnswerToAgent:
+    """The answer to a message, once there is one. It waits for a while too."""
+    return await _wait(request, message_id)
+
+
+def agent_schema(version: str, agent: Agent) -> dict[str, Any]:
+    """The OpenAPI schema of these routes alone, without those a key that may not talk to Jess doesn't have."""
+    routes = [
+        each
+        for each in router.routes
+        if agent.can_talk or not isinstance(each, APIRoute) or agents_right(each.endpoint) != "talk"
+    ]
     return get_openapi(
         title="Jess, for other agents",
         version=version,
         description=_ABOUT,
-        routes=router.routes,
+        routes=routes,
         servers=[{"url": API_PREFIX}],
     )

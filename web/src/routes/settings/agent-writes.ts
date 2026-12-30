@@ -11,7 +11,14 @@ import { useSay, useWrite } from "@/shell/undo-context";
 
 type Changes = Pick<
   Partial<AgentPage>,
-  "can_read" | "can_add" | "can_update" | "trusted" | "space_ids" | "ends_on"
+  | "can_read"
+  | "can_add"
+  | "can_update"
+  | "can_talk"
+  | "trusted"
+  | "space_ids"
+  | "ends_on"
+  | "most_a_month"
 >;
 
 /** What is still being saved, less this change, unless it changed again since. */

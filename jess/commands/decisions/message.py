@@ -8,12 +8,14 @@ from pydantic import BaseModel
 
 
 class AskedIn(BaseModel, frozen=True):
-    """What you wrote that an approval comes from, and in which chat."""
+    """What you wrote, or an agent of yours, that an approval comes from, and in which chat."""
 
     chat_id: UUID
     title: str
     text: str
     at: datetime
+    # The name of the agent of yours that wrote it, with its key: never you
+    agent: str | None = None
 
 
 class MeetingChecked(BaseModel, frozen=True):

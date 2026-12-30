@@ -8,17 +8,30 @@ import { Button } from "@/components/button";
 import { Field } from "@/components/field";
 import { Warning } from "@/components/surfaces";
 import { LimitsPart, type Rights, RightsPart, SpacesPart } from "@/routes/settings/agent-fields";
+import { NOT_AN_AMOUNT } from "@/routes/costs/words";
 import { MadePane } from "@/routes/settings/agent-made";
-import { AGENTS_KEY, REFUSED, type ShownKey } from "@/routes/settings/agents-data";
+import { AGENTS_KEY, mostOf, REFUSED, type ShownKey } from "@/routes/settings/agents-data";
 import { refusalText } from "@/routes/settings/data";
 import { spacesQuery } from "@/shell/queries";
 
-const AT_FIRST: Rights = { can_read: true, can_add: true, can_update: true, trusted: false };
+const AT_FIRST: Rights = {
+  can_read: true,
+  can_add: true,
+  can_update: true,
+  can_talk: false,
+  trusted: false,
+};
+
+/** What is asked, its most a month undefined while it isn't an amount. */
+type Asked = Omit<Schemas["NewAgentKey"], "most_a_month"> & {
+  most_a_month: number | null | undefined;
+};
 
 /** What is missing before its key can be made. */
-function missing({ can_read, can_add, can_update, space_ids }: Schemas["NewAgentKey"]): string {
+function missing({ can_read, can_add, can_update, space_ids, most_a_month }: Asked): string {
   if (!can_read && !can_add && !can_update) return "Turn on something it may do.";
-  return space_ids.length ? "" : "Pick at least one space.";
+  if (!space_ids.length) return "Pick at least one space.";
+  return most_a_month === undefined ? NOT_AN_AMOUNT : "";
 }
 
 function useMake() {
@@ -27,11 +40,12 @@ function useMake() {
   const [made, setMade] = useState<ShownKey>();
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState("");
-  const make = async (body: Schemas["NewAgentKey"]) => {
-    const lacks = missing(body);
+  const make = async (asked: Asked) => {
+    const lacks = missing(asked);
     setRefused(lacks);
     if (lacks || busy) return;
     setBusy(true);
+    const body = { ...asked, most_a_month: asked.most_a_month ?? null };
     try {
       const { value } = await send((init) => api.POST("/api/agents", { body, ...init }));
       setMade(value);
@@ -51,9 +65,12 @@ function useDraft() {
   const [rights, setRights] = useState(AT_FIRST);
   const [picked, setPicked] = useState<string[]>();
   const [day, setDay] = useState<string | null>(null);
+  const [most, setMost] = useState("");
   const chosen = picked ?? (spaces.length === 1 ? spaces.map(({ id }) => id) : []);
-  const body = { name: name.trim(), ...rights, space_ids: chosen, ends_on: day };
-  return { name, setName, rights, setRights, chosen, setPicked, day, setDay, body };
+  const limits = { ends_on: day, most_a_month: mostOf(most) };
+  const body = { name: name.trim(), ...rights, space_ids: chosen, ...limits };
+  const shown = { day, onDay: setDay, most, onMost: setMost };
+  return { name, setName, rights, setRights, chosen, setPicked, limits: shown, body };
 }
 
 function NewAgentForm({ busy, refused, make }: Omit<ReturnType<typeof useMake>, "made">) {
@@ -92,7 +109,7 @@ function NewAgentForm({ busy, refused, make }: Omit<ReturnType<typeof useMake>, 
         </div>
         <div className="page">
           <SpacesPart chosen={draft.chosen} onChange={draft.setPicked} />
-          <LimitsPart day={draft.day} onDay={draft.setDay} />
+          <LimitsPart {...draft.limits} />
           {refused && <Warning>{refused}</Warning>}
           <div>
             <Button type="submit" variant="primary" disabled={busy}>

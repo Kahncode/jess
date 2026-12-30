@@ -33,3 +33,5 @@ export function lineName({ kind, key, name }: CostLine): string {
 
 export const LIMIT_REACHED =
   "The limit is reached. What I do by myself has stopped until next month. I still answer what you type.";
+
+export const NOT_AN_AMOUNT = "Type an amount in dollars, up to 100,000.";
