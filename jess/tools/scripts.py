@@ -19,7 +19,7 @@ from jess.commands.library.services import waiting
 from jess.commands.refused import NotFoundError
 from jess.db.library_models import LibraryRead
 from jess.db.user import require_user
-from jess.library import toolbox
+from jess.library import ruling, toolbox
 from jess.library.bench import Bench
 from jess.library.graph import imported, users_of
 from jess.library.tree import is_test, script_path, test_of
@@ -104,9 +104,12 @@ async def read(call: Call, wanted: ReadWanted) -> Result:
     library = await look_over(Bench.of(call.held), to_run=False)
     known = library.in_use.keys() | library.folder.keys()
     tools = [FileRead(path=toolbox.PATH, text=text) for each in wanted.names if (text := toolbox.function_of(each))]
-    named = [each if "/" in each else script_path(each) for each in wanted.names if not toolbox.function_of(each)]
+    if ruling.PATH in wanted.names:
+        tools.append(FileRead(path=ruling.PATH, text=ruling.contract().decode()))
+    wanted_files = [each for each in wanted.names if each != ruling.PATH and not toolbox.function_of(each)]
+    named = [each if "/" in each else script_path(each) for each in wanted_files]
     if not named:
-        return Result(f"Read {len(tools)} tools", FilesRead(files=tools))
+        return Result(f"Read {len(tools)} of Jess's own", FilesRead(files=tools))
     if wanted.version is None and (missing := [each for each in named if each not in known]):
         raise NoSuchScriptError(missing)
     paths = list(dict.fromkeys(each for path in named for each in (path, *_tests_beside(path, known))))

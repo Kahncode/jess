@@ -25,7 +25,7 @@ export function rule(
   parameters: Rule["parameters"],
   applies_to: Rule["applies_to"] = {},
 ): Rule {
-  return { id, parameters, strength: "when_possible", applies_to };
+  return { id, parameters, strength: "when_possible", applies_to, is_on: true };
 }
 
 export interface FakeSchedule {
@@ -93,7 +93,7 @@ export function scheduleAnswers(jess: FakeSchedule): Record<string, Answer> {
     }),
     "GET /api/rules": () => Response.json(jess.rules),
     "POST /api/rules": write((_, body) => {
-      const made = { id: "new", ...(body as Schemas["NewRule"]) };
+      const made = { id: "new", is_on: true, ...(body as Schemas["NewRule"]) };
       jess.rules = [...jess.rules, made];
       return made;
     }),

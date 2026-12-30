@@ -74,6 +74,8 @@ PLAN = {
 }
 # When a person can be reached, asked with a card, and how often to be in touch: only as you say, in a chat or a ritual
 OF_PEOPLE = {"people_keep_in_touch": {"people.keep_in_touch"}, "people_propose_hours": {"decisions.raise_approval"}}
+# A planning rule in your own words, asked with a card: only with words you wrote in the run's chat
+OWN_RULES = {"rules_propose_own_words": {"decisions.raise_approval"}}
 # What runs by itself changes on your yes. Only a chat asks, and never one that is a part of a ritual
 CHANGE_RITUALS = {"rituals_propose": {"decisions.raise_approval"}}
 # The weekly review is yours to settle: only in a chat, as you say there
@@ -154,9 +156,9 @@ IN_SCRIPTS: Tools = (
 )
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
-    "chat": UNWATCHED | PLAN | OF_PEOPLE | CHANGE_RITUALS | REVIEW | MAIL | GO_THROUGH,
+    "chat": UNWATCHED | PLAN | OF_PEOPLE | OWN_RULES | CHANGE_RITUALS | REVIEW | MAIL | GO_THROUGH,
     # A part of your own in a ritual, by itself or as a chat
-    "ritual": UNWATCHED | PLAN | OF_PEOPLE | KEEP_IN_RITUAL,
+    "ritual": UNWATCHED | PLAN | OF_PEOPLE | OWN_RULES | KEEP_IN_RITUAL,
     # A part tried before it is saved: it changes nothing
     "ritual_try": READS,
     "wake": UNWATCHED,

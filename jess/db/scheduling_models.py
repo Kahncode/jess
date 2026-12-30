@@ -4,11 +4,13 @@ When things may happen (features §7; tech §3.6, §3.10): your windows, the oth
 - `windows`: named parts of your week, each in a time-zone mode; `opening_hours`: the other side's, of a place, an
   item, a mode or a person, always in a time zone of its own. The ranges of both are in `time_ranges`.
 - `rules`: every scheduling rule, one row each, with typed parameters, a strength and what it applies to. The windows
-  and days something may happen in are a rule too, of the kind `hours`, with its windows in `rule_windows`.
+  and days something may happen in are a rule too, of the kind `hours`, with its windows in `rule_windows`. What those
+  in your own words answered is kept in `rule_answers`.
 - `travel_rules`: how you get around (tech §3.7), one row, written by its first change.
 """
 
 from datetime import date, datetime, time
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
@@ -25,8 +27,9 @@ from sqlalchemy import (
     Uuid,
     false,
     text,
+    true,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from jess.db.base import Base, created_at_column, user_id_column
@@ -62,8 +65,9 @@ _PARAMETERS = {
     "preferred": (("starts", "ends"), ("days",)),
     "longest_without_break": (("minutes", "break_minutes"), ()),
     "break_per_hour": (("break_minutes",), ()),
+    "own_words": (("words", "script", "version"), ()),
 }
-_COLUMNS = ("minutes", "tasks", "break_minutes", "days", "starts", "ends")
+_COLUMNS = ("minutes", "tasks", "break_minutes", "days", "starts", "ends", "words", "script", "version")
 # One of each for what it applies to: a second would contradict the first
 SINGLE_KINDS = ("hours", "gap", "limit_week", "longest_task", "longest_without_break", "break_per_hour")
 
@@ -90,6 +94,11 @@ RULE_CHECKS = {
     "break_minutes": "break_minutes BETWEEN 1 AND CASE kind WHEN 'break_per_hour' THEN 60 ELSE 1440 END",
     "days": "days <@ ARRAY[0,1,2,3,4,5,6]::smallint[] AND cardinality(days) BETWEEN 1 AND 7",
     "range": "(starts IS NULL) = (ends IS NULL) AND (starts < ends OR ends = '00:00')",
+    "words": "length(words) BETWEEN 1 AND 200",
+    "script": "script ~ '^[a-z][a-z0-9_]{0,59}$'",
+    "version": "version ~ '^[0-9a-f]{40}$'",
+    # Any other is removed instead
+    "is_on": "is_on OR kind = 'own_words'",
 }
 
 _TRAVEL_MODES = "('bike', 'transit', 'driving', 'walking', 'taxi')"
@@ -223,7 +232,33 @@ class SchedulingRule(Base):
     days: Mapped[list[int] | None] = mapped_column(ARRAY(SmallInteger))
     starts: Mapped[time | None] = mapped_column(Time)
     ends: Mapped[time | None] = mapped_column(Time)
+    # One in your own words: what you said, the script of the library that says so, and the version of it you said yes
+    # to, by the id git gives its content. A later change to the script isn't the rule until you say yes to it
+    words: Mapped[str | None] = mapped_column(Text)
+    script: Mapped[str | None] = mapped_column(Text)
+    version: Mapped[str | None] = mapped_column(Text)
+    is_on: Mapped[bool] = mapped_column(Boolean, server_default=true())
     revision: Mapped[int] = _revision_column()
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class RuleAnswer(Base):
+    """
+    What one of your rules in your own words said of a week, kept so that the same week isn't asked about again.
+
+    `digest`: of the rule's version and all it was given but the tasks. `answers`: by the digest of what is said of each
+    task. Bookkeeping, checked again when it is read (`jess.commands.planning.own_answers`).
+    """
+
+    __tablename__ = "rule_answers"
+    __table_args__ = (
+        CheckConstraint("digest ~ '^[0-9a-f]{64}$'", name="digest"),
+        CheckConstraint("jsonb_typeof(answers) = 'object'", name="answers"),
+    )
+
+    user_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("users.id"), primary_key=True)
+    digest: Mapped[str] = mapped_column(Text, primary_key=True)
+    answers: Mapped[dict[str, Any]] = mapped_column(JSONB)
     created_at: Mapped[datetime] = created_at_column()
 
 

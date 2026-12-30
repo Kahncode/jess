@@ -7,6 +7,7 @@ free now. While a calendar can't be read, nothing is moved and the card stays.
 """
 
 import asyncio
+from datetime import datetime
 from typing import Any, Self
 from uuid import UUID
 
@@ -39,8 +40,10 @@ from jess.commands.planning.gathering import Focus, Gathered, gather
 from jess.commands.planning.late import for_late
 from jess.commands.planning.offer_words import MOVE, moment_words, moved_words, planned_words
 from jess.commands.planning.offers import NoPlace, Offer, WhyOffered, for_conflicts, for_task, still_good
+from jess.commands.planning.own_answers import answered
 from jess.commands.planning.placing import place_there
-from jess.commands.planning.result import RefusedError, WayOutKind, WhyRefused
+from jess.commands.planning.refusing import why_words
+from jess.commands.planning.result import Refusal, RefusedError, WayOutKind, WhyRefused
 from jess.commands.planning.settled import close_open
 from jess.commands.planning.slipping import for_slipped
 from jess.commands.planning.taking import changes_from, write_changes
@@ -57,6 +60,13 @@ class CalendarUnreadError(CommandError):
 
     def __init__(self) -> None:
         super().__init__("I can't read your calendars right now, so nothing moved")
+
+
+class RuleUnansweredError(CommandError):
+    code = "rule_unanswered"
+
+    def __init__(self, refusal: Refusal) -> None:
+        super().__init__(why_words(refusal))
 
 
 class AnswerPlanCard(Command[Answered]):
@@ -154,16 +164,22 @@ for _kind in (NoFitCard(), MovesCard()):
     register_kind(_kind)
 
 
+async def _gathered(session: AsyncSession, client: SecretsClient, now: datetime) -> Gathered:
+    try:
+        await refresh(session, client, now)
+        return await get_around(session, client, await answered(session, lambda: gather(session, now)))
+    except RefusedError as error:
+        if error.refusal.why is WhyRefused.RULE_UNANSWERED:
+            raise RuleUnansweredError(error.refusal) from error
+        raise CalendarUnreadError from error
+
+
 async def _take(
     session: AsyncSession, client: SecretsClient, card: DecisionView, about: Offer | NoPlace, option: str
 ) -> Executed[Answered]:
     """The syncs of your calendars are held from the first read until the end, so what is free stays so."""
     now = clock.now()
-    try:
-        await refresh(session, client, now)
-        gathered = await get_around(session, client, await gather(session, now))
-    except RefusedError as error:
-        raise CalendarUnreadError from error
+    gathered = await _gathered(session, client, now)
 
     def within(write: WritePlan) -> AnswerPlanCard:
         return AnswerPlanCard(decision_id=card.id, version=card.version, option=option, write=write)
@@ -183,7 +199,8 @@ async def _take(
         assert about.at is not None  # noqa: S101
         said = f"Planned {moment_words(about.at.starts_at, zone, now)}"
         focus = Focus(about.item_id, about.rule_id)
-        alone = await get_around(session, client, await gather(session, now, focus=focus))
+        beside = await answered(session, lambda: gather(session, now, focus=focus))
+        alone = await get_around(session, client, beside)
         try:
             plan = await asyncio.to_thread(place_there, alone.week, about.item_id, about.at.starts_at)
             changes = changes_of(alone, plan)

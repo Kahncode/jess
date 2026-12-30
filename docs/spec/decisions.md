@@ -898,6 +898,12 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 
 ---
 
+## Planning rules in your own words (29/12/26)
+
+**D189. A planning rule in your own words runs the version of its script you said yes to.** (29/12/26) Its card shows a week with what that code changes, so the yes is to that code. A changed script waits for another yes, but for the repair of one that crashed (D171). A rule's script is one file, so its version is all of it.
+*Rejected:* following the script as the library has it, where a later change would alter your plan without a card (D93).
+*Became:* [tech §3.6].
+
 ## Visual direction (06–13/12/26)
 
 Input to the design gate (plan, gate D). Superseded in part: the accent's value and the nod mark by D37, the paper by D43, what amber means by D44, the motion by D45.

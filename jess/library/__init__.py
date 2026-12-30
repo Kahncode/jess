@@ -6,6 +6,7 @@ repository or in the database: `jess.commands.library` does. No code of the libr
 
 - `tree`: which files are the library's, and the name of a whole version of it. `seed/`: what a new instance starts with.
 - `graph`: who uses what, so which tests a change runs. `described`: what a script says of itself, read without running it.
+- `planning`: what a planning rule takes and gives, which goes beside the scripts, and `ruling`: what one may not do.
 - `checks`: format, lint, types and tests, in the sandbox without network (`programs/`).
 - `merging`: a change made on an older version, on the new one. `bench`: what a check works with.
 

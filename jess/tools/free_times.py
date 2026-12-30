@@ -13,6 +13,7 @@ from jess.commands.free_times.gathering import Around, Meeting, gather_around
 from jess.commands.free_times.offers import note_offer
 from jess.commands.people.naming import NotLinked, everyone, linked
 from jess.commands.planning.fresh import refresh
+from jess.commands.planning.own_answers import answered
 from jess.commands.planning.result import Refusal, RefusedError
 from jess.commands.scheduling.parts import NamedPerson, Unmet
 from jess.outside.sources import Whose, declare
@@ -103,8 +104,7 @@ async def free_times(call: Call, wanted: MeetingWanted) -> Result:
     meeting = Meeting(wanted.minutes, wanted.space_id, first, min(last, first + _LONGEST), people, wanted.place)
     try:
         await refresh(call.work, call.held.client, now)
-        async with call.transaction() as session:
-            around = await gather_around(session, call.held.client, meeting, now)
+        around = await answered(call.work, lambda: _around(call, meeting, now), for_chat=call.held.chat_id is not None)
     except RefusedError as error:
         return Result("Couldn't tell what is free", FreeTimes(zone=zone.key, refusal=error.refusal))
     fits = await asyncio.to_thread(find_times, around)
@@ -112,6 +112,11 @@ async def free_times(call: Call, wanted: MeetingWanted) -> Result:
         async with call.transaction() as session:
             await note_offer(session, [each.id for each in people], [each.span for each in fits], now)
     return Result(f"Found {len(fits)} free times", _said(around, meeting, fits))
+
+
+async def _around(call: Call, meeting: Meeting, now: datetime) -> Around:
+    async with call.transaction() as session:
+        return await gather_around(session, call.held.client, meeting, now)
 
 
 def _said(around: Around, meeting: Meeting, fits: list[Fit]) -> FreeTimes:

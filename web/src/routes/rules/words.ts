@@ -6,7 +6,7 @@ import type { Formatter } from "@/lib/format";
 import { length, plural } from "@/routes/projects/words";
 import type { Window } from "@/routes/windows/data";
 import { rangeText } from "@/routes/windows/words";
-import type { Parameters, Rule, Strength } from "./data";
+import type { Rule, Strength } from "./data";
 
 export const STRENGTHS: { id: Strength; label: string }[] = [
   { id: "always", label: "Always" },
@@ -63,7 +63,7 @@ function breakNote(each: number): string | undefined {
 /** `whole`: it applies to everything. */
 export function wordsOf(
   format: Formatter,
-  parameters: Parameters,
+  parameters: Rule["parameters"],
   windows: readonly Window[],
   whole: boolean,
 ): Words {
@@ -116,6 +116,8 @@ export function wordsOf(
         value: length(parameters.break_minutes),
         note: breakNote(parameters.break_minutes),
       };
+    case "own_words":
+      return { says: "in your words", value: parameters.words };
   }
 }
 
@@ -129,7 +131,7 @@ export function subjectOf({ applies_to: scope }: Pick<Rule, "applies_to">): stri
 /** On the page of what it applies to, as a fact: "At most", "16 h a week". */
 export function ruleFact(
   format: Formatter,
-  parameters: Parameters,
+  parameters: Rule["parameters"],
   windows: readonly Window[],
 ): [string, string] {
   const { says, value, note } = wordsOf(format, parameters, windows, false);

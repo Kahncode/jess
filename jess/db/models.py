@@ -80,7 +80,15 @@ from jess.db.planning_models import Measure, MeasureReading, PlannedBlock, WeekO
 from jess.db.reminder_models import Condition, ConditionState, Reminder
 from jess.db.ritual_models import Ritual, RitualPart, RitualRun, RitualRunPart, SendListLeft
 from jess.db.run_models import RunEvent, RunReached, RunSource, ToolCall
-from jess.db.scheduling_models import OpeningHours, RuleWindow, SchedulingRule, TimeRange, TravelRulesRow, Window
+from jess.db.scheduling_models import (
+    OpeningHours,
+    RuleAnswer,
+    RuleWindow,
+    SchedulingRule,
+    TimeRange,
+    TravelRulesRow,
+    Window,
+)
 from jess.db.secret_models import SecretRow, SecretUse
 from jess.db.series_models import Occurrence, Series
 from jess.db.settings_models import Shortcut, UserSettings
@@ -153,6 +161,7 @@ __all__ = [
     "RitualRun",
     "RitualRunPart",
     "Routine",
+    "RuleAnswer",
     "RuleWindow",
     "Run",
     "RunEvent",

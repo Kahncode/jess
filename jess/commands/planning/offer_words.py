@@ -21,6 +21,7 @@ from jess.commands.scheduling.kinds import (
     LongestTaskRule,
     LongestWithoutBreakRule,
     NoGoRule,
+    OwnWordsRule,
     PreferredRule,
 )
 from jess.commands.scheduling.rules import RuleView, list_rules
@@ -36,7 +37,7 @@ def length_words(minutes: int) -> str:
     return f"{rest} min" if not hours else f"{hours} h {rest:02}" if rest else f"{hours} h"
 
 
-async def rule_words(session: AsyncSession, rule: RuleView) -> str:
+async def rule_words(session: AsyncSession, rule: RuleView) -> str:  # noqa: C901 - one line for each kind
     """As the list of your rules says it: "Work, only in Work hours"."""
     said = rule.parameters
     days = "".join(f", {DAYS[each][:3]}" for each in getattr(said, "days", None) or ())
@@ -60,6 +61,8 @@ async def rule_words(session: AsyncSession, rule: RuleView) -> str:
             what = f"at most {length_words(minutes)} without a break"
         case BreakPerHourRule(break_minutes=minutes):
             what = f"a break of {length_words(minutes)} for each hour of work"
+        case OwnWordsRule(words=said):
+            what = f'"{said}"'
     scope = rule.applies_to
     subject = scope.name or (scope.mode.value if scope.mode else None)
     return _capital(f"{subject}, {what}" if subject else what)

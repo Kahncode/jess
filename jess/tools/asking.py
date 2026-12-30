@@ -72,7 +72,8 @@ async def settings(call: Call, wanted: SettingsWanted) -> Result:
 
 @tool(
     "rules_propose_add",
-    "Ask the user, with a card, to add a scheduling rule. Nothing changes until they tap yes.",
+    'Ask the user, with a card, to add a scheduling rule. Look here first whenever they say how to plan: "nothing before'
+    ' 9" is no_go. Nothing changes until they tap yes.',
     NewRule,
     given_to=NOT_SUB_RUNS,
     answers=Asked,

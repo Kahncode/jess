@@ -31,7 +31,7 @@ from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.workspaces import packages
 from jess.commands.workspaces.way_out import way_out
 from jess.db.user import require_user
-from jess.library import toolbox
+from jess.library import ruling, toolbox
 from jess.library.bench import Bench
 from jess.library.checks import command
 from jess.library.described import packages_of
@@ -62,11 +62,13 @@ async def vet(bench: Bench, tree: Tree) -> None:
 
 
 async def installed(bench: Bench, tree: Tree) -> dict[str, bytes]:
-    """What goes beside the library: the files of `packages/`, as the lock has them, and Jess's tools as functions."""
+    """What goes beside the library: the files of `packages/`, as the lock has them, and what Jess writes for scripts."""
     beside = await _packages(bench, tree)
     # Its types take seconds to read, so only for a library whose modules name it: `needs.py`, Jess's own, always does
     if any(b"jess" in content for path, content in tree.items() if is_module(path)):
         beside = {**beside, toolbox.PATH: toolbox.toolbox()}
+    if any(ruling.is_rule(content) for path, content in tree.items() if is_module(path)):
+        beside = {**beside, ruling.PATH: ruling.contract()}
     return beside
 
 

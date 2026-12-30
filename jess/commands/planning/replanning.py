@@ -5,6 +5,8 @@ A job that holds no transaction while it works, in steps:
 
 1. Every calendar is synced. One that can't be read ends it there: nothing is planned or written.
 2. What you changed in Google is taken over (`following`), then everything the plan depends on is read (`gathering`).
+   Your rules in your own words are asked first, when something is new for them (`own_answers`): one that doesn't answer
+   ends it there too.
 3. The solver runs, in a thread, with no transaction open.
 4. Under the lock that keeps syncs and other writes away, the same is read again. If anything differs, it starts over.
    If not, the events and the blocks are written as one change set (D79), and the run ends with its result.
@@ -38,6 +40,8 @@ from jess.commands.planning.gathering import LOOK_AHEAD, Focus, Gathered, gather
 from jess.commands.planning.in_the_way import ask_what_is_in_the_way
 from jess.commands.planning.keeping import keep_up
 from jess.commands.planning.offers import due_soon, from_result
+from jess.commands.planning.own_answers import answered
+from jess.commands.planning.own_words import UnansweredError
 from jess.commands.planning.passed import find_slipped, keep_passed
 from jess.commands.planning.placing import place_there
 from jess.commands.planning.refusing import why_words
@@ -103,9 +107,20 @@ async def plan(work: Work, client: SecretsClient, run_id: UUID, clock: Callable[
         return
     await _refuse(work, run, refusal)
     if refusal.why is WhyRefused.NO_LONGER_FREE and run.item_id is not None:
+        await _offer_what_is_free(work, client, run.item_id, clock())
+
+
+async def _offer_what_is_free(work: Work, client: SecretsClient, item_id: UUID, now: datetime) -> None:
+    async def read() -> Gathered:
         async with work.transaction() as session:
-            gathered = await get_around(session, client, await gather(session, clock()))
-            await offer_again(session, run.item_id, gathered)
+            return await gather(session, now)
+
+    try:
+        gathered = await answered(work, read)
+    except RefusedError:
+        return  # The run said why it ended. The open card stays, and is checked again when answered
+    async with work.transaction() as session:
+        await offer_again(session, item_id, await get_around(session, client, gathered))
 
 
 async def _refuse(work: Work, run: PlanRunView, refusal: Refusal) -> None:
@@ -187,6 +202,9 @@ class _Planning:
         return place_there(week, self._focus.item_id, self.of.place_at)
 
     async def _gather(self, now: datetime) -> Gathered:
+        return await answered(self.work, lambda: self._read(now))
+
+    async def _read(self, now: datetime) -> Gathered:
         async with self.work.transaction() as session:
             return await gather(session, now, self._held, self._focus, self.of.week)
 
@@ -207,7 +225,7 @@ class _Planning:
                 await self._record(session, calendar, replace(gathered, week=week), plan)
                 # The trips of the blocks as they are now
                 await queue_travel(session, now)
-        except PlanOutdatedError:
+        except PlanOutdatedError, UnansweredError:
             return False
         except CalendarWriteFailedError as error:
             if error.left or error.reason not in (Reason.CHANGED, Reason.NOT_RECORDED):
