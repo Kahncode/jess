@@ -91,7 +91,7 @@ However large the dump, each run reads one part of it, and you answer one part a
 - **A failure or a spending limit** is noted on the part, or on the import while grouping, with why. That part alone is tried again, later each time. After 5 failures that cost something, or when trying again can't help, it pauses and waits for you.
 - **Pause:** the run at work ends, and nothing starts after it. **Stop** is for good: the run is cut and the open cards close. What you kept stays.
 - **An undo** of an answer brings its card back, even as a fourth.
-- **At the end,** once every part of tasks and rules is answered, a card (`imports.cleanup`) offers a task to clean up where it came from: what came over, and a message to paste there about the jobs to stop.
+- **At the end,** once every part of tasks and rules is answered, a card (`imports.cleanup`) offers a task to clean up where it came from: what came over and from where, the jobs there that Jess doesn't run yet, and a message to paste there. It is asked once for an import.
 
 ## Deleting it
 

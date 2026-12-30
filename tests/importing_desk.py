@@ -152,8 +152,8 @@ class GoingThrough:
         return list((await self.importing.desk.run("SELECT title FROM items ORDER BY id")).scalars())
 
     async def decided(self, import_id: str) -> dict[str | None, int]:
-        query = "SELECT decision, count(*) FROM import_pieces WHERE import_id = :id GROUP BY decision"
-        return {each[0]: each[1] for each in await self.importing.desk.run(query, id=import_id)}
+        query = "SELECT decision, count(*) AS pieces FROM import_pieces WHERE import_id = :id GROUP BY decision"
+        return {each.decision: each.pieces for each in await self.importing.desk.run(query, id=import_id)}
 
 
 @asynccontextmanager

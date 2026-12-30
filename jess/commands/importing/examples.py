@@ -21,8 +21,10 @@ from jess.commands.importing.proposing import ProposePart, get_part
 from jess.commands.imports.deciding import DecidePieces
 from jess.commands.layer import Actor, execute
 from jess.commands.reviews.examples import example_run
+from jess.commands.spaces import CreateSpace
 from jess.db.import_models import ImportPiece
 from jess.db.import_part_models import ImportPart
+from jess.db.models import Space
 from jess.db.user import require_user
 
 
@@ -34,9 +36,14 @@ async def _piece(session: AsyncSession) -> ImportPiece:
 
 async def example_grouping(session: AsyncSession) -> dict[str, Any]:
     piece, run_id = await _piece(session), await example_run(session)
+    values = {"import_id": piece.import_id, "user_id": piece.user_id, "compared": piece.compared, "sha256": "b" * 64}
+    values |= {"file": 2, "path": "cache.txt", "media_type": "text/plain", "readable": True}
+    await session.execute(insert(ImportPiece).values(id=(old := uuid.uuid7()), **values))
     await note(session, piece.import_id, going="grouping", go_run_id=run_id)
     part = {"kind": PartKind.TASKS, "title": "Garden", "piece_ids": [piece.id]}
-    return {"import_id": piece.import_id, "run_id": run_id, "page": "A list for the garden", "parts": [part]}
+    return {"import_id": piece.import_id, "run_id": run_id, "page": "A list for the garden", "parts": [part]} | {
+        "left_out": [("Nobody needs it", [old])]
+    }
 
 
 async def example_prepared(session: AsyncSession) -> dict[str, Any]:
@@ -63,14 +70,16 @@ async def example_prepared(session: AsyncSession) -> dict[str, Any]:
 
 
 async def example_to_ask(session: AsyncSession) -> UUID:
-    part = await example_asked(session, ask=False)
-    return part.id
+    part_id = (await example_prepared(session))["part_id"]
+    ready = update(ImportPart).where(ImportPart.id == part_id).values(state="prepared", run_id=None)
+    await session.execute(ready)
+    return part_id
 
 
-async def example_asked(session: AsyncSession, *, ask: bool = True) -> ImportPart:
-    """`ask`: with its card. Else it waits for one."""
+async def example_asked(session: AsyncSession) -> ImportPart:
+    """With its card, and a space to keep things in."""
+    if (await session.execute(select(Space.id).limit(1))).first() is None:
+        await execute(session, CreateSpace(name="Garden"), actor=Actor.YOU)
     command = ProposePart.model_validate(await example_prepared(session))
     await execute(session, command, actor=Actor.JESS)
-    if not ask:
-        await session.execute(update(ImportPart).where(ImportPart.id == command.part_id).values(state="prepared"))
     return await get_part(session, command.part_id)

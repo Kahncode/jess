@@ -21,7 +21,6 @@ from jess.commands.imports.views import ImportView, list_imports
 from jess.commands.imports.words import PieceWords
 from jess.commands.layer import CommandError
 from jess.db.import_models import ImportRow
-from jess.db.time_models import Run
 from jess.outside.sources import Whose, declare
 from jess.tools.asking import NoArguments
 from jess.tools.registry import CHAT_ONLY, IMPORTERS, Call, Result, tool
@@ -145,10 +144,8 @@ async def read(call: Call, wanted: ReadWanted) -> Result:
 
 
 async def _of_chat(call: Call, session: AsyncSession) -> list[ImportView]:
-    query = select(Run.works_for_id).where(Run.id == call.held.id)
-    if (chat_id := (await session.execute(query)).scalar_one_or_none()) is None:
-        return []
-    return await list_imports(session, chat_id)
+    chat_id = call.held.chat_id
+    return [] if chat_id is None else await list_imports(session, chat_id)
 
 
 async def _now(session: AsyncSession, view: ImportView) -> ImportNow:
