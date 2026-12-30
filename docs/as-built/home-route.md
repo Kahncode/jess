@@ -31,7 +31,9 @@ Neither container exists until you give a key: both have the Compose profile `ho
 | `choice` | `secrets` | the address of the computer you picked, deleted once used |
 | `status.json` | `home-exit` | what Tailscale says, every few seconds. Older than a minute, `home-exit` counts as not running |
 | `answered` | `home-exit` | there only while the computer answered the last try, made about every 15 seconds |
-| `problem` | `home-exit` | why it couldn't stay: `key_refused` or `key_untagged` |
+| `problem` | `home-exit`, `secrets` | why it isn't in your tailnet: `key_refused` or `key_untagged`; from `secrets`, `not_started`, when the key was deleted unused |
+
+Another key, given while Jess is in a tailnet, makes it leave that one first: a new device joins, and a key that is refused leaves it in none. If Tailscale can't log out, `home-exit` deletes its state and starts again with the new key. "Leave my tailnet", in the guide as soon as a key was given, does the same as turning the route off.
 
 So "on" means that the computer answered a few seconds ago. Tailscale's own flag still says online long after a computer went to sleep.
 
@@ -41,6 +43,8 @@ So "on" means that the computer answered a few seconds ago. Tailscale's own flag
 2. `jess-home-route.path`, a systemd path unit, sees it and runs `jess home-route`. That takes the updater's lock, waiting up to 15 minutes, then reads the file without following a link and deletes it, whatever it says.
 3. **On:** `COMPOSE_PROFILES=home-route` in `config/.env`, then both containers are started, Tailscale's image downloaded if it isn't there. Every later start of the stack, an update's included, takes them along. If they can't start, the line is emptied again, so the next update isn't stopped by them. While an interrupted update or going back to a time needs finishing, nothing is turned on.
 4. **Off:** `COMPOSE_PROFILES` is emptied, the containers are removed and what is in `state/home-exit/` is deleted. `jess-exit` stays in Tailscale's list until you remove it there.
+
+**When it can't,** the reason is in the journal, and the host leaves an empty file, `vault/home-route.failed`, unless you asked for something else meanwhile. `secrets` then deletes the key that waits, and the guide says to try again (`not_started`). It does the same with a key that nothing took within an hour. It looks at each read and every minute. While `home-exit` runs, it takes the key itself, whatever the host couldn't do.
 
 `state/home-exit/` is what makes `home-exit` the same device after a restart, without a key. It is in no backup and no snapshot: after `jess restore` on a new server, set the route up again. The journal has it under `jess-home-route`.
 

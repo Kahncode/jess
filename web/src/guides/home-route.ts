@@ -45,6 +45,11 @@ const PROBLEMS: HomeRouteGuide["test"]["problems"] = {
     note: "Without the tag I could reach your devices. Make a new key in step 2, with the tag jess-exit.",
     step: 2,
   },
+  not_started: {
+    text: "I couldn't start what joins your tailnet",
+    note: "The server may be busy with an update, or can't download Tailscale. I deleted the key. Wait a few minutes, then give me one again in step 2.",
+    step: 2,
+  },
   computer_off: {
     text: "That computer doesn't answer",
     note: "Turn it on, or choose another one in step 3.",

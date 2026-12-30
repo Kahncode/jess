@@ -9,6 +9,7 @@ chosen, allowed and on, from "home"; without one, from the server itself, as Tai
 clear gets the header `X-Went-Out-By: home`, and one to this machine comes from the address 127.0.0.2.
 
 The tailnet is a folder, `$FAKE_TAILNET` (default /tmp/tailnet):
+- `door-<pid>`: there while that `nc` listens. Written by it.
 - `forwarded`: a line of JSON for each request, {"by": "home" | "server", "to": "host:port"}. Written by the daemon.
 - `tailnet.json`: written by the test when it wants another tailnet than the one below, at any time.
 
@@ -18,6 +19,7 @@ Keys: `tskey-auth-tagged-…` joins as tag:jess-exit, `tskey-auth-untagged-…` 
 import json
 import os
 import select
+import signal
 import socket
 import socketserver
 import sys
@@ -37,6 +39,8 @@ TAILNET: dict[str, Any] = {
     "server": "jess.tail.example",
     # What names lead to, at home. The others are resolved here
     "hosts": {},
+    # Whether it can log out. Never seen of Tailscale: start.sh has a way for it
+    "lets_go": True,
     # How long a request that gets no answer waits
     "patience": 30,
 }
@@ -74,10 +78,15 @@ class Daemon:
         key = Path(options["--auth-key"].removeprefix("file:")).read_text(encoding="utf-8").strip()
         if not key.startswith(("tskey-auth-tagged-", "tskey-auth-untagged-")):
             return 1, f"backend error: invalid key: {key}"
+        if self.joined:
+            # As Tailscale does without --force-reauth
+            return 0, ""
         self.joined, self.tags = True, ["tag:jess-exit"] if "-tagged-" in key else []
         return 0, ""
 
     def _logout(self, _options: dict[str, str], _rest: list[str]) -> tuple[int, str]:
+        if not tailnet()["lets_go"]:
+            return 1, "no answer"
         self.joined, self.tags, self.chosen = False, [], None
         return 0, ""
 
@@ -240,9 +249,18 @@ def nc(given: list[str]) -> int:
 
     class Listener(socketserver.ForkingTCPServer):
         allow_reuse_address = True
+        # What is open stays open without it, as with nc
+        block_on_close = False
 
-    with Listener((address, port), Run) as listener:
-        listener.serve_forever()
+    door = FOLDER / f"door-{os.getpid()}"
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    try:
+        with Listener((address, port), Run) as listener:
+            door.touch()
+            listener.serve_forever()
+    finally:
+        # Once it is closed
+        door.unlink(missing_ok=True)
     return 0
 
 

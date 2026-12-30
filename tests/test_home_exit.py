@@ -3,7 +3,6 @@
 import json
 import os
 import signal
-import socket
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -16,14 +15,6 @@ from tests.fake_tailscale import HOME, TAGGED, UNTAGGED, HomeExitContainer, home
 def home(tmp_path: Path) -> Iterator[HomeExitContainer]:
     with home_exit(tmp_path / "home") as container:
         yield container
-
-
-def door_is_open(home: HomeExitContainer) -> bool:
-    try:
-        socket.create_connection((home.door, 1055), timeout=5).close()
-    except ConnectionRefusedError:
-        return False
-    return True
 
 
 def state(home: HomeExitContainer) -> str:
@@ -45,20 +36,49 @@ def test_a_key_without_the_tag_leaves_and_no_key_is_kept_anywhere(home: HomeExit
     assert not [each for each in written if "tskey-auth" in each]
 
 
+@pytest.mark.parametrize(("given", "said"), [("tskey-auth-expired", "key_refused"), (UNTAGGED, "key_untagged")])
+def test_another_key_is_tried_out_of_the_tailnet_it_was_in(home: HomeExitContainer, given: str, said: str) -> None:
+    key = home.desk / "key"
+    home.choose()
+    home.until(home.door_is_open)
+    home.give("key", given)
+    home.until(lambda: not key.exists())
+    assert ((home.desk / "problem").read_text(encoding="utf-8").strip(), state(home)) == (said, "NeedsLogin")
+    home.until(lambda: not home.door_is_open())
+
+    home.give("key", TAGGED)
+    home.until(lambda: not key.exists())
+    # A new device: the computer is to be chosen again
+    assert (state(home), (home.desk / "answered").exists()) == ("Running", False)
+
+
+def test_a_tailnet_it_can_t_leave_is_forgotten_before_the_new_key_is_tried(tmp_path: Path) -> None:
+    with home_exit(tmp_path / "home") as home:
+        home.choose()
+    home.tailnet(lets_go=False)
+    with home.running() as process:
+        home.give("key", TAGGED)
+        assert process.wait(15) == 1
+    assert (home.desk / "key").exists()
+    with home.running():
+        home.until(lambda: not (home.desk / "key").exists())
+        assert (state(home), (home.desk / "answered").exists()) == ("Running", False)
+
+
 def test_the_door_is_open_only_while_the_computer_answers(home: HomeExitContainer) -> None:
     """Behind it, Tailscale goes out from this server when it has no computer to go through."""
     answered = home.desk / "answered"
     home.give("key", TAGGED)
     home.until(lambda: not (home.desk / "key").exists())
-    assert (door_is_open(home), answered.exists()) == (False, False)
+    assert (home.door_is_open(), answered.exists()) == (False, False)
     home.give("choice", HOME)
     home.until(answered.exists)
-    home.until(lambda: door_is_open(home))
+    home.until(home.door_is_open)
 
     for change in ({"computer_on": False}, {"allowed": False}):
         home.tailnet(**change)
         home.until(lambda: not answered.exists())
-        home.until(lambda: not door_is_open(home))
+        home.until(lambda: not home.door_is_open())
         home.tailnet(**dict.fromkeys(change, True))
         home.until(answered.exists)
 

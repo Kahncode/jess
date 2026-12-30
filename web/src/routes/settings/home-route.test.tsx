@@ -83,6 +83,23 @@ it("asks for another key when Tailscale refused the first", async () => {
   expect(screen.getByLabelText("Tailscale key")).toBeInTheDocument();
 });
 
+it("says when nothing could start, and asks for a key again", async () => {
+  show(fakeHomeRoute({ problem: "not_started" }));
+  expect(await screen.findByText(/couldn't start what joins your tailnet/)).toBeInTheDocument();
+  expect(screen.getByLabelText("Tailscale key")).toBeInTheDocument();
+});
+
+it.each([{ joining: true }, { running: true, joined: true, computers: [DESK] }])(
+  "leaves the tailnet before any test passed: %o",
+  async (view) => {
+    const home = fakeHomeRoute(view);
+    show(home);
+    fireEvent.click(await screen.findByRole("button", { name: "Leave my tailnet" }));
+    expect(await screen.findByLabelText("Tailscale key")).toBeInTheDocument();
+    expect(home.writes).toEqual([["DELETE /api/home-route", null]]);
+  },
+);
+
 it("says without alarm that its computer is off, and goes out from the server only once asked", async () => {
   const home = fakeHomeRoute(ON);
   show(home);

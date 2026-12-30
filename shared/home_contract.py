@@ -28,6 +28,8 @@ class JoinProblem(StrEnum):
     KEY_REFUSED = "key_refused"
     # A key without the tag would give it all that your own devices may reach: it left at once
     KEY_UNTAGGED = "key_untagged"
+    # The host couldn't start `home-exit`, or nothing took the key in time: it was deleted, unused
+    NOT_STARTED = "not_started"
 
 
 class HomeComputer(Data):

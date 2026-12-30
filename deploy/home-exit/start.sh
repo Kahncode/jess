@@ -21,6 +21,7 @@ say() { echo "home-exit: $*"; }
 ask() { timeout 10 tailscale --socket="$socket" "$@"; }
 
 # Its indented JSON, read by line: the image has no jq, and a name can't hold a line's start
+outside() { grep -q '^  "BackendState": "NeedsLogin"' "$status"; }
 running() { grep -q '^  "BackendState": "Running"' "$status"; }
 tagged() { sed -n '/^  "Self": {/,/^  }/p' "$status" | grep -q '^ *"tag:jess-exit",\{0,1\}$'; }
 through() { grep -A 1 '^      "ExitNode": true' "$status" | grep -q '"ExitNodeOption": true'; }
@@ -71,13 +72,28 @@ try() {
   fi
 }
 
+# Out of the tailnet it is in, if any: Tailscale would take no other key. Kept in, it starts again as a new device
+leave() {
+  look
+  ! outside || return 0
+  close_door
+  ask logout || true
+  look
+  running || return 0
+  say "Tailscale can't leave your tailnet, so this device is forgotten"
+  kill "$daemon" 2>/dev/null || true
+  wait "$daemon" || true
+  find /var/lib/tailscale -mindepth 1 -delete
+  stop 1
+}
+
 # Each file is deleted once used, unless another was written meanwhile
 join() {
   cp "$desk/key" /tmp/key || return 0
   rm -f "${desk:?}/problem"
-  look
+  leave
   # What it says of a key it refuses could name the key
-  if ! running && ! timeout 90 tailscale --socket="$socket" up --auth-key=file:/tmp/key --reset --shields-up \
+  if ! timeout 90 tailscale --socket="$socket" up --auth-key=file:/tmp/key --reset --shields-up \
     --hostname=jess-exit --exit-node-allow-lan-access=false --accept-routes=false --timeout=60s > /dev/null 2>&1; then
     say "Tailscale didn't let this device in with its key"
     echo key_refused > "$desk/problem"

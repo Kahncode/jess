@@ -5,15 +5,17 @@ They share a folder in memory and no network. `secrets` writes your key there, t
 deploy/home-exit/start.sh takes each and says what Tailscale answers. The key is in nothing else: no vault, log or error.
 
 Starting and stopping the containers is the host's: it is asked by a file in the vault's folder, as for going back to a
-time (`approvals`).
+time (`approvals`). It leaves another there when it couldn't: the key is then deleted, as is one that nothing took in time.
 """
 
+import asyncio
 import json
 import os
 import re
 import stat
 import time
 from collections.abc import Mapping
+from contextlib import suppress
 from ipaddress import IPv4Address, IPv6Address
 from pathlib import Path
 from typing import Any
@@ -31,11 +33,16 @@ from shared.home_contract import ChooseComputer, HomeComputer, HomeExit, JoinPro
 from shared.secrets_contract import OpenedField
 
 HOST_FILE = "home-route.json"
+# Written by the host, empty (jess_host/home_route/request.py)
+FAILED_FILE = "home-route.failed"
 TAG = "tag:jess-exit"
 _FORMAT = 1
 _KEY = re.compile(r"tskey-auth-[A-Za-z0-9_-]{1,200}")
 # `home-exit` writes every few seconds
 _FRESH_SECONDS = 60
+# As long as the host may take, with an update to wait for and an image to download (jess_host/home_route/unit.py)
+_KEY_SECONDS = 60 * 60
+_LOOK_SECONDS = 60
 _MOST_BYTES = 8 * 1024 * 1024
 
 
@@ -97,6 +104,7 @@ class HomeExitDesk:
         key = value.strip()
         if not _KEY.fullmatch(key):
             raise InvalidValueError
+        self._failed.unlink(missing_ok=True)
         self._write("key", key)
         self._ask_host(on=True)
         return uuid7()
@@ -113,9 +121,17 @@ class HomeExitDesk:
                 path.unlink(missing_ok=True)
         self._ask_host(on=False)
 
+    async def watch(self) -> None:
+        """Until cancelled. A key that can't be used goes, also with nobody looking."""
+        while True:
+            await asyncio.sleep(_LOOK_SECONDS)
+            with suppress(OSError):
+                await asyncio.to_thread(self.view)
+
     def view(self) -> HomeExit:
-        joining = self._read("key") is not None
         said = self._said()
+        self._give_up(running=said is not None)
+        joining = self._read("key") is not None
         if said is None or not said.joined:
             problem = None if joining else self._problem()
             return HomeExit(running=said is not None, joining=joining, problem=problem)
@@ -134,6 +150,23 @@ class HomeExitDesk:
             on=waiting is None and used is not None and used.offers and self._read("answered", fresh=True) is not None,
             server=next((each.address for each in devices if self._server and each.domain == self._server), None),
         )
+
+    @property
+    def _failed(self) -> Path:
+        return self.vault.path.with_name(FAILED_FILE)
+
+    def _give_up(self, *, running: bool) -> None:
+        """Delete a key that nothing will use, and say so. While `home-exit` runs, it takes the key without the host."""
+        if self._folder is None:
+            return
+        key = self._folder / "key"
+        try:
+            age = time.time() - key.lstat().st_mtime
+        except OSError:
+            return
+        if age > _KEY_SECONDS or (not running and os.path.lexists(self._failed)):
+            key.unlink(missing_ok=True)
+            self._write("problem", JoinProblem.NOT_STARTED)
 
     def _said(self) -> _Tailscale | None:
         content = self._read("status.json", fresh=True)

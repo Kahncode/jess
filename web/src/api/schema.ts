@@ -9728,7 +9728,7 @@ export interface components {
          * @description Why `home-exit` isn't in your tailnet, once it was given a key.
          * @enum {string}
          */
-        JoinProblem: "key_refused" | "key_untagged";
+        JoinProblem: "key_refused" | "key_untagged" | "not_started";
         /** KeepIn */
         KeepIn: {
             /** Months */

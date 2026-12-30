@@ -18,6 +18,7 @@ Requests are logged without their bodies, and a refused body is answered without
 reaches a log or comes back out.
 """
 
+import asyncio
 import shutil
 import sqlite3
 from collections.abc import AsyncIterator
@@ -123,7 +124,9 @@ def create_app(  # noqa: PLR0913 - what the service runs with
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        watching = asyncio.create_task(home.watch())
         yield
+        watching.cancel()
         await off_site.stop()
         await cleaner.stop()
         await client.aclose()

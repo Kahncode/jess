@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from install_fakes import FakeMachine
 from jess_host.home_route import command
-from jess_host.home_route.request import FILE
+from jess_host.home_route.request import FAILED, FILE
 from jess_host.install import stack
 from jess_host.install.machine import Completed
 from jess_host.install.system import SystemMachine
@@ -52,6 +52,13 @@ class Server:
         instance = SystemInstance(root, out)
         instance.machine = self.machine
         return instance
+
+    @property
+    def told(self) -> bool:
+        """Whether `secrets` can see that it failed. Seen, it is deleted, as `secrets` does."""
+        there = (self.root / FAILED).exists()
+        (self.root / FAILED).unlink(missing_ok=True)
+        return there
 
     @property
     def env(self) -> str:
@@ -99,6 +106,7 @@ def test_on_starts_both_and_stays_on_for_later_starts_and_off_removes_them_and_t
     assert server.state == []
     assert (kept / "note").exists()
     assert server.runs() == 0  # nothing asked
+    assert not server.told
     assert len(server.machine.asked) == 2
 
 
@@ -137,10 +145,11 @@ def test_an_update_under_way_is_waited_for_and_an_interrupted_one_comes_first(se
         fcntl.flock(lock, fcntl.LOCK_EX)
         assert server.turns(on=True) == 1
     assert "took too long" in server.out.getvalue()
+    assert server.told
 
     Store(server.root / "updates", server.root / STATUS_FILE).save(State(phase=Phase.ROLLBACK_FAILED))
     assert server.turns(on=True) == 1
-    assert (server.env, server.machine.asked) == (ENV, [])
+    assert (server.env, server.machine.asked, server.told) == (ENV, [], True)
     # What you turn off always goes
     assert server.turns(on=False) == 0
     assert server.state == []
@@ -150,8 +159,19 @@ def test_containers_that_don_t_start_are_left_out_of_the_next_update(server: Ser
     server.machine.failing = "up"
     assert server.turns(on=True) == 1
     assert "no such image" in server.out.getvalue()
+    assert server.told
     assert server.env == f"{ENV}COMPOSE_PROFILES=\n"
     assert server.machine.asked[-1][2] == "rm"
+
+
+def test_what_a_container_put_in_the_place_of_its_answer_is_neither_followed_nor_written(
+    server: Server, tmp_path: Path
+) -> None:
+    elsewhere = tmp_path / "elsewhere"
+    (server.root / FAILED).symlink_to(elsewhere)
+    server.machine.failing = "up"
+    assert server.turns(on=True) == 1
+    assert not elsewhere.exists()
 
 
 def test_the_stack_runs_as_it_should_only_with_the_home_route_when_it_is_on() -> None:

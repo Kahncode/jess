@@ -18,25 +18,40 @@ const KEY_STEP = 2;
 const COMPUTER_STEP = 3;
 
 /** In the key's place, once there is one: on its way in, or in. */
-function KeyGiven({ joined, onAnother }: { joined: boolean; onAnother: () => void }) {
+function KeyGiven({
+  joined,
+  onAnother,
+  onLeave,
+}: {
+  joined: boolean;
+  onAnother: () => void;
+  onLeave: () => void;
+}) {
+  const actions = (
+    <div className="flex flex-wrap gap-x-4 gap-y-2">
+      <LinkButton onClick={onAnother}>Use another key</LinkButton>
+      <LinkButton onClick={onLeave}>Leave my tailnet</LinkButton>
+    </div>
+  );
   if (joined)
     return (
       <Lines>
         <Line
+          wrap
           main={
             <span className="flex items-center gap-2">
               <Dot status="done" />
               I&apos;m in your tailnet
             </span>
           }
-          end={<LinkButton onClick={onAnother}>Use another key</LinkButton>}
+          end={actions}
         />
       </Lines>
     );
   return (
     <div className="grid justify-items-start gap-2">
       <Working words="Joining your tailnet. The first time takes a minute or two." />
-      <LinkButton onClick={onAnother}>Use another key</LinkButton>
+      {actions}
     </div>
   );
 }
@@ -95,7 +110,7 @@ export function HomeRouteGuide({
   end?: ReactNode;
 }) {
   const { asksKey, setAnother, chosen, setPicked } = useProgress(route);
-  const { doing, refused, test, giveKey, tryComputer } = writes;
+  const { doing, refused, test, giveKey, tryComputer, turnOff } = writes;
   const busy = doing ? true : undefined;
   const problem = test?.problem ?? (route.joined || route.joining ? null : route.problem);
   const results = problem ? { home: problem } : null;
@@ -115,7 +130,19 @@ export function HomeRouteGuide({
       <HelpedGuide
         guide={GUIDE}
         results={results}
-        saved={asksKey ? {} : { key: <KeyGiven joined={!route.joining} onAnother={again} /> }}
+        saved={
+          asksKey
+            ? {}
+            : {
+                key: (
+                  <KeyGiven
+                    joined={!route.joining}
+                    onAnother={again}
+                    onLeave={() => void turnOff()}
+                  />
+                ),
+              }
+        }
         inside={{
           [KEY_STEP]: asksKey && (
             <div className="flex flex-wrap gap-3">

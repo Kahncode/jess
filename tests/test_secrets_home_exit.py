@@ -14,7 +14,7 @@ from structlog.testing import capture_logs
 
 from jess_secrets.crypto import new_key
 from jess_secrets.vault import Vault
-from shared.home_contract import HomeExit
+from shared.home_contract import HomeExit, JoinProblem
 from tests.fake_tailscale import HOME, SERVER, TAGGED, HomeExitContainer, home_exit
 from tests.secrets_service import TOKEN, service
 
@@ -77,6 +77,35 @@ async def test_the_key_is_handed_over_and_is_in_nothing_else(desk: Desk) -> None
 
     assert (await desk.client.delete("/home-exit")).status_code == 204
     assert (list(desk.shared.iterdir()), desk.asked_host()) == ([], {"format": 1, "on": False})
+
+
+def _host_failed(desk: Desk) -> None:
+    (desk.vault / "home-route.failed").touch()
+
+
+def _an_hour_passed(desk: Desk) -> None:
+    before = time.time() - 60 * 60 - 1
+    os.utime(desk.shared / "key", (before, before))
+
+
+@pytest.mark.parametrize("fail", [_host_failed, _an_hour_passed])
+async def test_a_key_that_nothing_will_take_is_deleted_and_another_can_be_given(
+    desk: Desk, fail: Callable[[Desk], None]
+) -> None:
+    assert await desk.give(TAGGED) == 200
+    fail(desk)
+    for _ in range(2):
+        assert await desk.view() == HomeExit(problem=JoinProblem.NOT_STARTED)
+    assert not (desk.shared / "key").exists()
+    assert await desk.give(TAGGED) == 200
+    assert await desk.view() == HomeExit(joining=True)
+
+
+async def test_while_it_runs_it_takes_the_key_whatever_the_host_couldn_t_do(desk: Desk) -> None:
+    desk.says()
+    assert await desk.give(TAGGED) == 200
+    _host_failed(desk)
+    assert (await desk.view()).joining
 
 
 async def test_a_computer_is_on_only_while_it_is_allowed_answers_and_no_other_was_chosen(desk: Desk) -> None:

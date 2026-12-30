@@ -6,7 +6,7 @@ from typing import TextIO
 
 from jess_host.go_back.command import is_idle
 from jess_host.home_route.flow import turn_off, turn_on
-from jess_host.home_route.request import discard, take
+from jess_host.home_route.request import discard, take, tell_failed
 from jess_host.update.command import only_one, store
 from jess_host.update.context import updates_folder
 from jess_host.update.ports import UpdateError
@@ -26,18 +26,25 @@ def run_home_route(root: Path, out: TextIO) -> int:
         try:
             if not alone:
                 discard(root)
-                instance.journal("An update took too long: ask again in Jess's settings", error=True)
-                return 1
+                return _failed(instance, "An update took too long: ask again in Jess's settings")
             # Read once alone: the last thing you asked for counts
             on = take(root)
             if on is None:
                 return 0
             _turn(instance, on=on)
         except UpdateError as error:
-            instance.journal(f"Browsing from home didn't turn on or off: {error}", error=True)
-            return 1
+            return _failed(instance, f"Browsing from home didn't turn on or off: {error}")
     instance.journal(f"Browsing from home is {'on' if on else 'off'}")
     return 0
+
+
+def _failed(instance: SystemInstance, why: str) -> int:
+    instance.journal(why, error=True)
+    try:
+        tell_failed(instance.root)
+    except UpdateError as error:
+        instance.journal(f"Jess can't be told: {error}", error=True)
+    return 1
 
 
 def _turn(instance: SystemInstance, *, on: bool) -> None:
