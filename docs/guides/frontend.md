@@ -188,7 +188,7 @@ Tailwind's theme names the tokens with `@theme inline reference`, and its own co
 - Only the design system's values exist: `bg-red-500` or `p-5` builds nothing.
 - Type sizes have no utility: the tokens are a size and a line height together (`--text-title: 30px/36px`), used in `font:` by the base and component classes.
 
-A new token goes into `tokens.json`, then `uv run scripts/design_system.py`, then a line of the `@theme` block if a utility needs it.
+A new token goes into `tokens.json`, then `uv run scripts/design_system.py`, then a line of the `@theme` block if a utility needs it. One a theme may set, or whose value changes, goes in [the `theme` skill](scripts.md#changing-a-skill-that-comes-with-jess) too.
 
 ## Modes
 

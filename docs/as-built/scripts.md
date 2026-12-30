@@ -93,7 +93,7 @@ Each is a row of `runs` once it ended, of kind `script`, with its name (`script`
 `drafts.py`, `using_drafts.py`. A change is a draft, and nothing in use moves, when its run had read someone else's words: `scripts_write` then checks it all the same, and asks what would be different in plain words, with an example of before and after. The command that keeps a change refuses such a run too.
 
 - **A draft holds** why, what would be different, the example, whether it came from outside words, and what each file would hold with the version it was made on. Its files are in its rows, never in `skills/`. [Skills](skills.md) have the same drafts.
-- **Using one is yours alone:** no run may. It is put on the version in use now, checked again, then written. When a file changed since, code puts the two together. Where both changed the same lines, it is refused (`draft_outdated`) and goes on waiting.
+- **Using one is yours alone:** no run may. It is put on the version in use now, checked again, then written. When a file changed since, code puts the two together. Where both changed the same lines, it is refused (`draft_outdated`) and goes on waiting. A skill has no code to check: it is held to [its limits](skills.md#a-skill) again.
 - **The API:** `GET /api/library/drafts`, `POST /api/library/drafts/{id}/use`, which answers once the checks ran, and `POST /api/library/drafts/{id}/drop`. No screen shows them yet.
 
 ## Undo, past versions and restore
