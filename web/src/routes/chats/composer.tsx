@@ -1,5 +1,5 @@
 // Where you write in a chat (daily-4-chats.js): what waits, with Remove; the field, whose button sends, or stops Jess
-// while it replies and nothing is typed; the chat's model, with its price, and what the chat cost.
+// or its work in the background, while nothing is typed; the chat's model, with its price, and what the chat cost.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type SubmitEvent, useRef, useState } from "react";
@@ -17,6 +17,7 @@ import { useSay } from "@/shell/undo-context";
 import { Attached } from "./attached";
 import { type Attaching, pasted } from "./attaching";
 import { type Chat, chatQuery, costOf, type Message, sortOut, usualModel } from "./data";
+import { stoppedByField, useStopWork } from "./stop-work";
 
 function useRefetch(chatId: string) {
   const queryClient = useQueryClient();
@@ -136,6 +137,7 @@ export function Composer({ chat, label, draft, onDraft, onSend, bare, attaching 
   const phone = usePhone();
   const sentAt = useRef(0);
   const queryClient = useQueryClient();
+  const stopWork = useStopWork(chat?.id ?? "");
   const replying = chat?.replying ?? null;
   const empty = !draft.trim() && !attaching?.pictures.length;
   const submit = (event: SubmitEvent) => {
@@ -145,7 +147,6 @@ export function Composer({ chat, label, draft, onDraft, onSend, bare, attaching 
     onSend(draft);
   };
   const stop = (runId: string) => {
-    if (Date.now() - sentAt.current < ARMED_MS) return;
     void send((init) =>
       api.POST("/api/runs/{run_id}/stop", { params: { path: { run_id: runId } }, ...init }),
     )
@@ -154,12 +155,13 @@ export function Composer({ chat, label, draft, onDraft, onSend, bare, attaching 
       })
       .then(() => queryClient.invalidateQueries({ queryKey: ["chat"] }));
   };
-  const onStop =
-    replying !== null && empty
-      ? () => {
-          stop(replying);
-        }
-      : undefined;
+  const atWork = chat ? stoppedByField(chat) : undefined;
+  const stops = empty && (replying !== null || atWork !== undefined);
+  const onStop = () => {
+    if (Date.now() - sentAt.current < ARMED_MS) return;
+    if (replying !== null) stop(replying);
+    else if (atWork) stopWork(atWork.id);
+  };
   return (
     <div className="composer">
       {chat &&
@@ -179,7 +181,7 @@ export function Composer({ chat, label, draft, onDraft, onSend, bare, attaching 
             onChange={(event) => {
               onDraft(event.target.value);
             }}
-            onStop={onStop}
+            onStop={stops ? onStop : undefined}
             onPaste={attaching && pasted(attaching)}
           />
         </form>

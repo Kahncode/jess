@@ -41,11 +41,12 @@ from jess.chat.context import (
     true_now,
 )
 from jess.chat.missing import missing
+from jess.chat.over import over_limit
 from jess.chat.pictures import Unread, can_see
 from jess.chat.scripts_asked import NO_ANSWER, go_on_with_scripts, kept
 from jess.chat.store import Ending, add_reply, lock_chat, open_turn, read_unread, touch
 from jess.commands.brain.files import BrainUnavailableError
-from jess.commands.costs.ledger import Purpose, limit_reached
+from jess.commands.costs.ledger import Purpose
 from jess.commands.decisions.views import DecisionState, get_decision
 from jess.commands.models.roles import Role, model_for
 from jess.commands.runs.events import EventKind, add_event
@@ -269,7 +270,7 @@ class Turn(Watcher):
             await finish_in(session, self.held, Outcome(result=result, output=said))
             await drop_questions(session, run_id=self.held.id)
             if self._new or text or reason:
-                over = await self._over(session)
+                over = await over_limit(session, self.held)
                 steps = stored(self._new)
                 await add_reply(
                     session,
@@ -282,13 +283,6 @@ class Turn(Watcher):
                     over_limit=over,
                 )
             return await open_turn(session, await lock_chat(session, self.chat_id))
-
-    async def _over(self, session: AsyncSession) -> dict[str, Any] | None:
-        purpose = Purpose(Role.CHAT, item_id=self.held.item_id, run_id=self.held.id)
-        if (reached := await limit_reached(session, purpose)) is None:
-            return None
-        limit, used = reached
-        return {"target": limit.target.model_dump(mode="json"), "amount": str(limit.amount), "used": str(used)}
 
     def _read(self, unread: Sequence[Unread]) -> list[UserContent]:
         return [part for each in unread for part in each.content(sees=self._sees)]

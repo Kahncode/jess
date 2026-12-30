@@ -1,7 +1,8 @@
 """
 The jobs of agent runs (tech §1.8): each works in short transactions of its own, under the worker's cap on them.
 
-`agent_job` declares one: its function gets the run, its lease held, and returns how it ended. `queue_run` records a run
+`agent_job` declares one: its function gets the run, its lease held, and returns how it ended, or None once it wrote that
+itself, with what else its end writes. `queue_run` records a run
 and queues its job, before the jobs of less pressing runs: a chat's first, then a routine's, then the background's.
 """
 
@@ -25,7 +26,7 @@ from jess.jobs import AGENTS, Priority, Work, defer_run, long_job
 from jess.settings import get_settings
 from shared.core.logging import get_logger
 
-type AgentFunction = Callable[[HeldRun], Awaitable[Outcome | Parked]]
+type AgentFunction = Callable[[HeldRun], Awaitable[Outcome | Parked | None]]
 _PRIORITIES = {
     "chat": Priority.CHAT,
     "wake": Priority.ROUTINE,
@@ -50,7 +51,7 @@ def agent_job(*, name: str) -> Callable[[AgentFunction], Task[Any, Any, ...]]:
                     if isinstance(ended, Parked):
                         # Ends here, so it holds no worker: your answer starts another from this state
                         await finish(held, ended.outcome, ended.stored(name))
-                    else:
+                    elif ended is not None:
                         await finish(held, ended)
             finally:
                 await client.close()
@@ -60,7 +61,7 @@ def agent_job(*, name: str) -> Callable[[AgentFunction], Task[Any, Any, ...]]:
     return register
 
 
-async def _outcome(function: AgentFunction, held: HeldRun) -> Outcome | Parked:
+async def _outcome(function: AgentFunction, held: HeldRun) -> Outcome | Parked | None:
     try:
         return await function(held)
     except RunStoppedError, JessIsUpdatingError:

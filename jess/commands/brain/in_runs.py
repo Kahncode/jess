@@ -13,7 +13,7 @@ import unicodedata
 from dataclasses import dataclass
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.brain.known import Confidence, one_line
@@ -67,6 +67,7 @@ class FactsOnlyError(CommandError):
 class RunAtWork:
     id: UUID
     tainted: bool
+    # Its chat, a turn of it or work it handed over
     chat_id: UUID | None
 
 
@@ -82,7 +83,13 @@ async def run_at_work(session: AsyncSession) -> RunAtWork | None:
     """The run whose transaction it is. None: you, or code of Jess outside any run."""
     if (fence := fence_of(session)) is None:
         return None
-    row = (await session.execute(select(Run.tainted, Run.chat_id).where(Run.id == fence.run_id))).one()
+    row = (
+        await session.execute(
+            select(Run.tainted, func.coalesce(Run.chat_id, Run.works_for_id).label("chat_id")).where(
+                Run.id == fence.run_id
+            )
+        )
+    ).one()
     return RunAtWork(fence.run_id, row.tainted, row.chat_id)
 
 

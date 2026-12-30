@@ -30,6 +30,7 @@ from jess.chat.sending import (
 from jess.chat.store import lock_chat, turn_at_work
 from jess.chat.turns import Turns
 from jess.chat.views import ChatPage, ChatView, read_chat, read_chats
+from jess.chat.work_reports import stop_all_work, stop_work
 from jess.commands.runs.stopping import stop_run
 
 router = APIRouter(prefix="/chats", tags=["chats"])
@@ -107,13 +108,21 @@ async def patch_chat(session: Session, chat_id: UUID, body: ChangeChat) -> ChatV
 @router.delete("/{chat_id}", responses=_MISSING)
 @unlogged
 async def remove_chat(request: Request, session: Session, chat_id: UUID) -> None:
-    """Its messages go, and its turn stops. What it changed and cost stays."""
+    """Its messages go, and its turn and the work it handed over stop. What it changed and cost stays."""
     turns: Turns = request.app.state.turns
     await lock_chat(session, chat_id)
     if (run_id := await turn_at_work(session, chat_id)) is not None:
         await stop_run(session, request.app.state.secrets, run_id)
         turns.stop_after(session, run_id)
+    await stop_all_work(session, request.app.state.secrets, chat_id)
     await delete_chat(session, chat_id)
+
+
+@router.post("/{chat_id}/work/{work_id}/stop", responses=_MISSING)
+@unlogged
+async def stop_handed_work(request: Request, session: Session, chat_id: UUID, work_id: UUID) -> None:
+    """Stop work this chat handed over: what it had not done yet is refused, and the chat says it was stopped."""
+    await stop_work(session, request.app.state.secrets, chat_id, work_id)
 
 
 @router.post("/{chat_id}/messages", responses=_HELD)

@@ -1,6 +1,6 @@
 # Services
 
-Any MCP server, on the web by its address or [in the sandbox](#in-the-sandbox) from its configuration, with no code for any one of them (M14). The target: [tech §5.2](../spec/technical/05-connectors.md), [features §18b](../spec/features/07-security-and-connectors.md), [D179 and D182](../spec/decisions.md). Those on the web are in the API only, those in the sandbox have [their screens](frontend.md) too. Migrations 0094 and 0101. Not yet: finding how a service connects, and the screens of those on the web.
+Any MCP server, on the web by its address or [in the sandbox](#in-the-sandbox) from its configuration, with no code for any one of them (M14). The target: [tech §5.2](../spec/technical/05-connectors.md), [features §18b](../spec/features/07-security-and-connectors.md), [D179 and D182](../spec/decisions.md). Those on the web are in the API only, those in the sandbox have [their screens](frontend.md) too. Migrations 0094 and 0102. Not yet: finding how a service connects, and the screens of those on the web.
 
 | Where | What |
 | --- | --- |

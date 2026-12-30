@@ -1014,7 +1014,7 @@ export interface paths {
         post?: never;
         /**
          * Remove Chat
-         * @description Its messages go, and its turn stops. What it changed and cost stays.
+         * @description Its messages go, and its turn and the work it handed over stop. What it changed and cost stays.
          */
         delete: operations["remove_chat_api_chats__chat_id__delete"];
         options?: never;
@@ -1077,6 +1077,26 @@ export interface paths {
         get: operations["get_picture_api_chats__chat_id__pictures__picture_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chats/{chat_id}/work/{work_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Handed Work
+         * @description Stop work this chat handed over: what it had not done yet is refused, and the chat says it was stopped.
+         */
+        post: operations["stop_handed_work_api_chats__chat_id__work__work_id__stop_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7027,7 +7047,7 @@ export interface components {
              */
             id: string;
             /** State */
-            state: ("question" | "replying" | "needs_yes" | "stopped" | "failed" | "interrupted") | null;
+            state: ("question" | "replying" | "needs_yes" | "working" | "reported_back" | "stopped" | "failed" | "interrupted") | null;
             /** Title */
             title: string;
             /**
@@ -7057,6 +7077,7 @@ export interface components {
             id: string;
             /** Items */
             items: components["schemas"]["ItemRef"][];
+            made: components["schemas"]["Made"] | null;
             /** Messages */
             messages: components["schemas"]["MessageView"][];
             /** Model */
@@ -7067,6 +7088,8 @@ export interface components {
             replying: string | null;
             /** Title */
             title: string;
+            /** Work */
+            work: components["schemas"]["WorkView"][];
         };
         /** CheckCode */
         CheckCode: {
@@ -9830,6 +9853,18 @@ export interface components {
          */
         LooseEndSaid: "wait" | "step" | "done" | "next_week" | "not_next_week" | "leave_alone" | "first_step" | "avoiding" | "something_else";
         /**
+         * Made
+         * @description What it makes, beside the chat.
+         */
+        Made: {
+            /** Name */
+            name: string;
+            /** So Far */
+            so_far: boolean;
+            /** Text */
+            text: string;
+        };
+        /**
          * MailChoice
          * @description What Jess may do in an account's mailbox (D141): nothing, or read and write drafts, and only then the rest.
          */
@@ -12107,6 +12142,8 @@ export interface components {
          * @description What a reply took, behind "Show work".
          */
         ReplyWork: {
+            /** Background */
+            background: boolean;
             /** Change Set Id */
             change_set_id: string | null;
             /** Cost */
@@ -14253,6 +14290,32 @@ export interface components {
             strength: components["schemas"]["Strength"] | null;
             /** Windows */
             windows: components["schemas"]["NamedWindow"][];
+        };
+        /**
+         * WorkView
+         * @description Stopped by `POST /api/chats/{chat_id}/work/{id}/stop`.
+         */
+        WorkView: {
+            /** Doing */
+            doing: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            question: components["schemas"]["DecisionView"] | null;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "working" | "waiting";
+            /** Title */
+            title: string;
         };
         /** WorkingText */
         WorkingText: {
@@ -17459,6 +17522,45 @@ export interface operations {
                 };
                 content: {
                     "image/*": unknown;
+                };
+            };
+            /** @description No such chat, item or message */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_handed_work_api_chats__chat_id__work__work_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: string;
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description No such chat, item or message */

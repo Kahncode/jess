@@ -10,8 +10,9 @@ from typing import Any, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select, update
+from sqlalchemy import ColumnElement, String, cast, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute
 
 from jess.commands.decisions.answering import AnswerDecision, DismissDecision
 from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
@@ -131,6 +132,11 @@ def question(payload: QuestionPayload, about: Asked, matter_key: str, **more: An
     return RaiseDecision(kind=kind, matter_key=matter_key, payload=payload, about=kept, **more)
 
 
+def asked_by(run_id: UUID | InstrumentedAttribute[UUID]) -> ColumnElement[bool]:
+    """The card is a question of this run."""
+    return Decision.kind.in_(_NAMES) & (Decision.about["run_id"].astext == cast(run_id, String))
+
+
 async def drop_questions(session: AsyncSession, *, run_id: UUID | None = None, chat_id: UUID | None = None) -> None:
     """Close what the run, or the chat, asked and nobody answered: it no longer waits."""
     asked = (
@@ -142,7 +148,15 @@ async def drop_questions(session: AsyncSession, *, run_id: UUID | None = None, c
 
 
 async def open_question(session: AsyncSession, chat_id: UUID) -> UUID | None:
-    asked = Decision.about["chat_id"].astext == str(chat_id)
+    """What the chat's turn asks."""
+    return await _open(session, Decision.about["chat_id"].astext == str(chat_id))
+
+
+async def open_question_of(session: AsyncSession, run_id: UUID) -> UUID | None:
+    return await _open(session, Decision.about["run_id"].astext == str(run_id))
+
+
+async def _open(session: AsyncSession, asked: ColumnElement[bool]) -> UUID | None:
     query = select(Decision.id).where(Decision.kind.in_(_NAMES), Decision.state == DecisionState.OPEN, asked)
     return (await session.execute(query.order_by(Decision.id.desc()).limit(1))).scalar_one_or_none()
 
