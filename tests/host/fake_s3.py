@@ -1,8 +1,11 @@
+# ruff: noqa: T201 - a CI tool: it prints when it listens
 """
 For CI's `install` job: the tests' stand-in for a bucket (tests/fake_bucket.py), served over HTTPS to the containers.
 
     python -m tests.host.fake_s3 certificate <folder> <ip>    # ca.crt, for the image to trust, and server.pem
     python -m tests.host.fake_s3 serve <folder> <ip> <port>   # with that server.pem, until it is stopped
+
+`serve` prints `Listening on <ip>:<port>` once it takes connections: wait for it before anything calls the bucket.
 
 What it holds is in memory, and it lets nothing go: it outlives the server it is a backup of. While its folder has a file
 named `damaged`, it answers with other bytes for the database's changes, as a bucket whose content went bad would.
@@ -107,7 +110,9 @@ def main() -> None:
     if args.command == "certificate":
         certificate(args.folder, args.ip)
     else:
-        server(args.folder, args.ip, args.port).serve_forever()
+        listening = server(args.folder, args.ip, args.port)
+        print(f"Listening on {args.ip}:{listening.server_port}", flush=True)
+        listening.serve_forever()
 
 
 if __name__ == "__main__":
