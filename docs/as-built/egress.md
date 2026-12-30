@@ -5,7 +5,7 @@ What code Jess runs may reach, and with which keys (M11b). The target: [tech §1
 ## Who does what
 
 - **`egress`** is [iron-proxy](https://github.com/ironsh/iron-proxy), the only container on the sandbox's network besides the sandbox. It asks `secrets` what each request's run may reach, and uses the answer for a second at most.
-- **`jess`** says what a run may reach when it starts: `SecretsClient.start_egress`, with the run's lease. It gets the run's token for the proxy, and a placeholder for each key. `renew_egress` follows the lease, `revoke_run` ends it. `jess/commands/workspaces/way_out.py` calls the first two, for one program of a run at a time: a tool's, on the hosts you allowed, [a script's](scripts.md#services), on those it declares (both `jess/tools/ways_out.py`), [an installation of packages](scripts.md#packages), on the package index alone, or one that [goes to the web](web-research.md), to the hosts of that search or page alone.
+- **`jess`** says what a run may reach when it starts: `SecretsClient.start_egress`, with the run's lease. It gets the run's token for the proxy, and a placeholder for each key. `renew_egress` follows the lease, `revoke_run` ends it. `jess/commands/workspaces/way_out.py` calls the first two, for one program of a run at a time: a tool's, on the hosts you allowed, [a script's](scripts.md#services), on those it declares (both `jess/tools/ways_out.py`), [an installation of packages](scripts.md#packages), on the package index alone, one that [goes to the web](web-research.md), to the hosts of that search or page alone, or [an MCP server](services.md#in-the-sandbox), to the hosts on its card.
 - **`secrets`** ([jess_secrets/egress/](../../jess_secrets/egress/__init__.py)) keeps that with the lease in the vault's file, signs the token and answers the proxy. The contract is [shared/egress_contract.py](../../shared/egress_contract.py).
 
 The proxy calls `/egress-proxy/…` with a credential of its own, `egress_token`. `jess`'s credential is refused there, as that answer holds the keys' values, and the proxy's is refused everywhere else.
@@ -41,7 +41,7 @@ What this doesn't do:
 
 ## What was reached
 
-For each request, the host, the method, the result (`reached`, `refused` or `failed`) and the status: never the path, nor anything it held. `secrets` keeps them until the worker recorded them in `run_reached` ([jess/commands/secrets/reached.py](../../jess/commands/secrets/reached.py)), with the vault's events. No screen shows them yet. A request without a run's valid token is in the proxy's log only.
+For each request, the host, the method, the result (`reached`, `refused` or `failed`) and the status: never the path, nor anything it held. `secrets` keeps them until the worker recorded them in `run_reached` ([jess/commands/secrets/reached.py](../../jess/commands/secrets/reached.py)), with the vault's events. Code that must act on them is declared with `@follow_reached` there, and is called once for each batch, in the transaction that records it: that is how a host [an MCP server](services.md#in-the-sandbox) was refused is offered to you. No screen lists them yet. A request without a run's valid token is in the proxy's log only.
 
 ## Keys of the proxy
 
