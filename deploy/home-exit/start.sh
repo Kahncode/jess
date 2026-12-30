@@ -29,14 +29,29 @@ chosen() { sed -n '/^  "ExitNodeStatus": {/,/^  }/s/^ *"\([0-9.]*\)\/32",\{0,1\}
 
 close_door() {
   rm -f "${desk:?}/answered"
-  [ -z "$gate" ] || kill "$gate" 2>/dev/null || true
+  [ -n "$gate" ] || return 0
+  kill "$gate" 2>/dev/null || true
+  # Gone before the next one takes its port
+  wait "$gate" || true
   gate=
 }
 
+# Until it takes a connection, for a few seconds at most, and no longer than its `nc` runs
+listens() {
+  timeout 5 sh -c 'until nc -z "$1" 1055 2>/dev/null; do kill -0 "$2" 2>/dev/null || exit 1; sleep 0.1; done' \
+    listens "$door" "$gate"
+}
+
+# `secrets` says that the route is on as soon as `answered` is there: a request may come at once
 open_door() {
   if [ -z "$gate" ] || ! kill -0 "$gate" 2>/dev/null; then
     nc -lk -p 1055 -s "$door" -e nc 127.0.0.1 1056 &
     gate=$!
+    if ! listens; then
+      close_door
+      say "the door didn't open"
+      return 0
+    fi
   fi
   touch "$desk/answered"
 }

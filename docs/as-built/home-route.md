@@ -18,7 +18,7 @@ Neither container exists until you give a key: both have the Compose profile `ho
 
 - **`home-exit`** runs as `JESS_UID:JESS_GID` with no privilege: Tailscale works in userspace, without `NET_ADMIN` or `/dev/net/tun`. Its file system is read-only, but for `/tmp` in memory and `state/home-exit/`. It is healthy while Tailscale runs, joined or not, your computer on or not.
 - **It joins** with shields up, so nobody in the tailnet can call it, without access to the computer's local network, and without the routes others announce. Tailscale's logs to its own servers are off (`TS_NO_LOGS_NO_SUPPORT`). If it isn't tagged `tag:jess-exit`, it leaves at once: it could reach all that your own devices can.
-- **Its door,** where `egress-home` calls, is open only while the computer answers. Behind it, Tailscale's proxy goes out from the server itself, to any address, whenever it has no computer to go through.
+- **Its door,** where `egress-home` calls, is open only while the computer answers. If it doesn't take a connection within 5 seconds, or its `nc` ended, it is closed, the log says so and the next try starts again. Behind it, Tailscale's proxy goes out from the server itself, to any address, whenever it has no computer to go through.
 - **Networks:** `home-exit`, internal, where the host has no address, holds `egress-home` and `home-exit` (at `192.0.2.3`) alone. `home-exit-internet` holds `home-exit` alone. `egress-home` is also on `sandbox` and `egress-secrets`, as `egress` is, and on none that reaches the internet.
 
 ## The folder in memory
@@ -30,7 +30,7 @@ Neither container exists until you give a key: both have the Compose profile `ho
 | `key` | `secrets` | the Tailscale key, until `home-exit` used it and deletes it. It is never on the disk, in the vault or in a log |
 | `choice` | `secrets` | the address of the computer you picked, deleted once used |
 | `status.json` | `home-exit` | what Tailscale says, every few seconds. Older than a minute, `home-exit` counts as not running |
-| `answered` | `home-exit` | there only while the computer answered the last try, made about every 15 seconds |
+| `answered` | `home-exit` | there only while the computer answered the last try, made about every 15 seconds. Written once the door took a connection, so a request sent as soon as it is there gets in; deleted before the door closes |
 | `problem` | `home-exit`, `secrets` | why it isn't in your tailnet: `key_refused` or `key_untagged`; from `secrets`, `not_started`, when the key was deleted unused |
 
 Another key, given while Jess is in a tailnet, makes it leave that one first: a new device joins, and a key that is refused leaves it in none. If Tailscale can't log out, `home-exit` deletes its state and starts again with the new key. "Leave my tailnet", in the guide as soon as a key was given, does the same as turning the route off.
@@ -88,9 +88,9 @@ One Inbox card proposes the route, once ever: at the end of a research in which 
 ## Tests
 
 - `tests/test_home_route.py`: the route of pages and searches, the test and the card. `tests/test_home_route_security.py`: what holds whatever a page or a rule does.
-- `tests/test_home_exit.py`: the real `start.sh`, with a stand-in for Tailscale's programs (`tests/fake_tailscale/`). `tests/test_egress_proxy.py` puts the real second proxy before it: the same tokens and hosts, a tailnet that only Tailscale's rule hides, and nothing let through once the computer is off. [It needs the proxy's program](egress.md#tests).
+- `tests/test_home_exit.py`: the real `start.sh`, with a stand-in for Tailscale's programs (`tests/fake_tailscale/`), also with a door that is slow to listen or can't: `answered` waits for it. `tests/test_egress_proxy.py` puts the real second proxy before it: the same tokens and hosts, a tailnet that only Tailscale's rule hides, and nothing let through once the computer is off. [It needs the proxy's program](egress.md#tests).
 - `tests/test_secrets_home_exit.py`: `secrets`' side, a key that is kept nowhere and what Tailscale says, read with care. `tests/test_compose_egress.py`: both containers and their networks in the Compose file.
-- CI's `stack` job runs `tests/home_route_stack.py` on the production stack, with the same stand-in in `home-exit` (`tests/e2e/home-route.yaml`): a page by each route with the computer on, then off, and Jess's own address under a rule too wide.
+- CI's `stack` job runs `tests/home_route_stack.py` on the production stack, with the same stand-in in `home-exit` (`tests/e2e/home-route.yaml`): a page by each route with the computer on, then off, and Jess's own address under a rule too wide. Before that, it opens and closes the door with the functions of `start.sh` in the pinned Tailscale image, since every other test has a stand-in for its `nc`.
 - In development, no `home-exit` runs: to see the screens, make the folder `home_exit.folder` names in `jess_secrets/config/config.local.yaml`, and write in it what `start.sh` would.
 - `host/tests/test_home_route.py`: `jess home-route`, on a fake server. `host/tests/test_doctor_home_route.py`: the self-check.
 - Not tried by a test: Tailscale itself with a real tailnet. What to try by hand is in [the spike](../research/home-route-spike.md#left-for-a-real-tailnet).
