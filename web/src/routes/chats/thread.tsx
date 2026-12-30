@@ -1,6 +1,7 @@
-// What was said in a chat (daily-4-chats.js): your messages, Jess's replies with what each took and its Undo, the reply
+// What was said in a chat (daily-4-chats.js): your messages, or an agent's, Jess's replies with what each took and its Undo, the reply
 // being written, and the cards that wait. The same in Chats and beside a setup guide.
 
+import { Link } from "@tanstack/react-router";
 import { Fragment, type ReactNode, useEffect, useRef } from "react";
 
 import { Message as Bubble, ShowWork } from "@/components/chat";
@@ -25,10 +26,19 @@ import { answerWords, doing, endedWords, inBackground, ranIn, workSteps } from "
 
 const REMOVED = "[key removed]";
 
-/** Yours, as you typed it, a key taken out marked as such. */
-export function Yours({ text, children }: { text: string; children?: ReactNode }) {
+/** Yours, as you typed it, or an agent's under its name (`by`), a key taken out marked as such. */
+export function Yours({
+  text,
+  by,
+  children,
+}: {
+  text: string;
+  by?: string | undefined;
+  children?: ReactNode;
+}) {
   return (
-    <Bubble from="you">
+    <Bubble from={by === undefined ? "you" : "agent"}>
+      {by !== undefined && <p className="small muted">{by}</p>}
       {children}
       <span className="said">
         {text.split(REMOVED).map((part, i) => (
@@ -104,8 +114,8 @@ function useLines(chat: Chat, opened: boolean): Line[] {
     at: message.created_at,
     key: message.id,
     shown:
-      message.author === "you" ? (
-        <Yours text={message.text}>
+      message.author !== "jess" ? (
+        <Yours text={message.text} by={message.author === "agent" ? chat.agent?.name : undefined}>
           <SentPictures chatId={chat.id} pictures={message.pictures} />
         </Yours>
       ) : (
@@ -143,6 +153,29 @@ function useFollowEnd(grows: unknown) {
   return end;
 }
 
+/** Over the chat of another agent of yours: whose words are in it, and where to change what it may do. */
+function OfAgent({ agent }: { agent: NonNullable<Chat["agent"]> }) {
+  if (agent.removed)
+    return (
+      <p className="small muted">
+        {agent.name} wrote here, with a key you removed. What it said never counts as yours.
+      </p>
+    );
+  return (
+    <p className="small muted">
+      {agent.name} writes here, with its own key. What it says never counts as yours.{" "}
+      <Link
+        className="link"
+        to="/settings/$page"
+        params={{ page: "connections" }}
+        search={{ open: agent.key_id }}
+      >
+        What it may do
+      </Link>
+    </p>
+  );
+}
+
 export interface ThreadProps {
   chat: Chat;
   reply: Reply | null;
@@ -167,6 +200,7 @@ export function Thread(props: ThreadProps) {
   const end = useFollowEnd([lines.length, reply?.text, sending, ...at].join(":"));
   return (
     <>
+      {chat.agent && <OfAgent agent={chat.agent} />}
       {lines.map(({ key, shown }) => (
         <Fragment key={key}>{shown}</Fragment>
       ))}

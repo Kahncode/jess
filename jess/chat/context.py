@@ -60,14 +60,16 @@ async def stable_part(session: AsyncSession, chat: Chat, data: Path | None, core
     stable = prompt("interview" if interview else "chat", name)
     if part := await ritual_part(session, chat.id, name):
         stable += f"\n\n{part}"
+    if chat.agent_key_id is not None:
+        stable += f"\n\n{prompt('agents-chat', name)}"
     items = await linked_items(session, chat.id)
     if working := await how_to_work(session, await item_space(session, items[0] if items else None)):
         stable += f"\n\n{working}"
     if soul := (await read_soul(session)).body.strip():
         stable += f"\n\n# How the user wants you to talk\n\n{soul}"
     spaces = await spaces_of(session, item_id=None, chat_id=chat.id)
-    # An interview has no tool to run one
-    if not interview and (scripts := await script_index(session, spaces)):
+    # An interview has no tool to run one, nor has a chat of another agent
+    if not interview and chat.agent_key_id is None and (scripts := await script_index(session, spaces)):
         stable += f"\n\n{scripts}"
     if core_facts:
         stable += f"\n\n{core_facts}"
@@ -124,7 +126,9 @@ async def true_now(
     """What changed since it was last given, the time always. `about`: what the chat is on (`items_now`, `page_now`)."""
     zone = ZoneInfo((await read_settings(session)).home_time_zone or "UTC")
     given = [now.astimezone(zone).strftime(f"It is %A %Y-%m-%d %H:%M, {zone.key}.")]
-    blocks = [*about, _block("scheduling rules", _json(await list_rules(session)))]
+    # A rule may name anyone, or a calendar of any space
+    rules = [] if chat.agent_key_id else [_block("scheduling rules", _json(await list_rules(session)))]
+    blocks = [*about, *rules]
     if (interview := await interview_of(session, chat.id)) is not None:
         blocks.append(_block("interview", json.dumps(await interview_so_far(session, interview), ensure_ascii=False)))
     if (work := _block(_WORK, await _work_now(session, chat.id))) != _block(_WORK, "None") or _last_like(history, work):

@@ -12,16 +12,15 @@ from typing import Any
 
 from ddgs.engines import ENGINES
 
-_SECONDS = 15
 _MOST_RESULTS = 10
 
 
-def _asked(name: str, query: str) -> list[dict[str, str]] | None:
+def _asked(name: str, query: str, seconds: int) -> list[dict[str, str]] | None:
     """None: it refused, or gave no answer."""
     # The run's way out, and the one authority it trusts: the library reads neither from the environment
     proxy, trusted = os.environ.get("HTTPS_PROXY"), os.environ.get("SSL_CERT_FILE")
     try:
-        engine: Any = ENGINES["text"][name](proxy=proxy, timeout=_SECONDS, verify=trusted or True)
+        engine: Any = ENGINES["text"][name](proxy=proxy, timeout=seconds, verify=trusted or True)
         found = engine.search(query)
     except Exception:  # noqa: BLE001 - whatever stopped it, this engine gave nothing
         return None
@@ -31,7 +30,7 @@ def _asked(name: str, query: str) -> list[dict[str, str]] | None:
 
 
 if __name__ == "__main__":
-    query, names = sys.argv[1], sys.argv[2:]
+    query, seconds, names = sys.argv[1], int(sys.argv[2]), sys.argv[3:]
     with ThreadPoolExecutor(len(names)) as at_once:
-        answers = at_once.map(lambda name: _asked(name, query), names)
+        answers = at_once.map(lambda name: _asked(name, query, seconds), names)
         print(json.dumps(dict(zip(names, answers, strict=True))))  # noqa: T201 - its answer

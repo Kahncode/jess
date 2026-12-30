@@ -7,6 +7,7 @@ import type { Schemas } from "@/api/client";
 import { connectionAnswers, type FakeConnections, fakeConnections } from "@/test/fake-connections";
 import { type Answer, serve } from "@/test/fakes";
 import { backups, bucket } from "@/test/fake-backups";
+import { type FakeHomeRoute, fakeHomeRoute, homeRouteAnswers } from "@/test/fake-home-route";
 import { kit, kitAnswers } from "@/test/fake-kit";
 import { type FakeModels, fakeModels, modelAnswers } from "@/test/fake-models";
 import { runningRun } from "@/test/fake-plan";
@@ -30,6 +31,7 @@ export interface Jess {
   planned: boolean;
   runs: Schemas["PlanRunView"][];
   models: FakeModels;
+  home: FakeHomeRoute;
   /** The rituals this release has, and how each is seen in Automations. */
   rituals: Schemas["RitualListed"][];
   automations: Schemas["AutomationView"][];
@@ -192,6 +194,7 @@ export function fakeOnboarding(
     planned: false,
     runs: [],
     models: fakeModels(),
+    home: fakeHomeRoute(),
     rituals: [],
     automations: [],
     notified: false,
@@ -219,6 +222,7 @@ export function fakeOnboarding(
     ...scheduleAnswers(fakeSchedule()),
     "GET /api/backups": () => Response.json(jess.backups),
     ...modelAnswers(jess.models),
+    ...homeRouteAnswers(jess.home),
     "GET /api/secrets": () => Response.json([...jess.secrets, ...jess.models.secrets]),
     ...bucketAnswers(jess),
     ...heartbeatAnswers(jess),

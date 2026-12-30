@@ -112,12 +112,15 @@ const AloneLink = () => (
   </Link>
 );
 
-/** What you wrote that a card comes from, and its chat. */
+/** What you wrote, or an agent of yours, that a card comes from, and its chat. */
 export function Asked({ asked }: { asked: Schemas["AskedIn"] }) {
   const format = useFormat();
+  // An agent's chat has its name alone as a title
+  const by = asked.agent ? `${asked.agent}, with its own key` : `You, in "${asked.title}"`;
+  const source = `${by}, ${spokenWhen(format, asked.at)}`;
   return (
-    <Part title="What you asked">
-      <Outside source={`You, in "${asked.title}", ${spokenWhen(format, asked.at)}`}>
+    <Part title={asked.agent ? `What ${asked.agent} asked` : "What you asked"}>
+      <Outside source={source}>
         <p className="note-text">{asked.text}</p>
       </Outside>
       <p className="small">

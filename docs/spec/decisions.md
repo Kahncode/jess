@@ -904,14 +904,22 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Rejected:* `BYHOUR` and `BYMINUTE` in the rule, which multiply (08:00 and 20:30 can't be said) and put the time in two places; an interval kept beside the list, two ways to say the same thing; hours counted from the last one, which drift across summer time and midnight; several series on one item; intervals under an hour.
 *Became:* [features §3], [tech §3.2].
 
+## Tailscale's rule on the home route (30/12/26)
+
+**D191. On the home route, Tailscale's own access rule keeps Jess out of your tailnet.** (30/12/26) The rule you paste gives `home-exit` the internet and none of your devices. The second iron-proxy still checks each run's token and hosts, but not where a page leads: once it forwards to another proxy, its deny list is checked on that proxy's address, never on the page's ([home-route-spike.md](../research/home-route-spike.md)). Jess's own check refuses private addresses and names inside a network, redirects included. Tailscale's rule stops the rest, a public name that leads to one of your devices. The guide's test and the self-check try Jess's own address in the tailnet through the route: if it answers, they fail, and the test doesn't turn the route on.
+*Why:* it is the least code to keep. Tailscale already refuses these addresses, tried in the spike, and `home-exit` stays as closed as the other containers, with no privilege.
+*Rejected:* a small guard of our own between the proxy and `home-exit`, one more part on the way of every page, to keep and to update; a real network interface for `home-exit`, so that iron-proxy dials by itself, which needs `NET_ADMIN` and `/dev/net/tun`; waiting for iron-proxy to check the target itself.
+*Risk accepted:* nothing of Jess's own refuses a public name that leads into your tailnet. If you widen the rule later, or add a wider one beside it, a run on this route can reach your devices until a self-check says so, which it can only while the home computer is on.
+*Became:* [features §18b], [tech §1.4, §1.18, §5.5].
+
 ## Drive (30/12/26)
 
-**D191. You pick a folder in Drive by its link.** (30/12/26) The screen has no list of your folders to choose from: you paste the address of one, and Jess reads its name once it is picked.
+**D192. You pick a folder in Drive by its link.** (30/12/26) The screen has no list of your folders to choose from: you paste the address of one, and Jess reads its name once it is picked.
 *Why:* a list would show Jess the names of everything you didn't pick, and the vault answers nothing outside your choice (D184).
 *Rejected:* a list the vault lets through for the screen alone, since `jess` asks for it either way; Google's own picker, which loads its code in the app and needs one more key.
 *Became:* [features §18b].
 
-**D192. Everything read in Drive is someone else's words, also in files you own.** (30/12/26)
+**D193. Everything read in Drive is someone else's words, also in files you own.** (30/12/26)
 *Why:* a file of yours may be a paper you saved or the notes of a meeting, and Google says whose a file is, never who wrote what is in it. Files you add to Jess are treated the same way.
 *Rejected:* trusting files you own and never shared.
 *Became:* [tech §5.1].

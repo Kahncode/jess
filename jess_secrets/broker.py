@@ -213,7 +213,7 @@ class Broker:
         headers = await self._use(request, host, value)
         with no_answer(request.connection):
             async with self._client.stream(request.method, url, headers=headers, content=request.body) as response:
-                body = await _body(response)
+                body = await whole_body(response)
         content = body.replace(value.encode(), MASK.encode())
         return ForwardResponse.model_construct(
             status=response.status_code, headers=masked_headers(response, value), body=content
@@ -270,7 +270,7 @@ def _headers(given: Mapping[str, str], secret_header: str) -> dict[str, bytes]:
     return {name: value.encode() for name, value in given.items() if name.lower() != secret_header.lower()}
 
 
-async def _body(response: httpx2.Response) -> bytes:
+async def whole_body(response: httpx2.Response) -> bytes:
     body = bytearray()
     async for chunk in response.aiter_bytes():
         body += chunk

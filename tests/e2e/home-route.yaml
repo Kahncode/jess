@@ -1,0 +1,13 @@
+# Over deploy/compose.yaml, in CI's `stack` job: `home-exit` with a stand-in for Tailscale (tests/fake_tailscale) in the
+# place of its programs. Everything else of the home route is the production one. Never in the image.
+#
+# Paths are relative to deploy/, the folder of the first Compose file.
+services:
+  home-exit:
+    # For its Python, which the stand-in needs
+    image: ${JESS_IMAGE:?set JESS_IMAGE in config/.env}
+    environment:
+      PATH: /fake/bin:/usr/local/bin:/usr/bin:/bin
+      FAKE_TAILNET: /tmp/tailnet
+    volumes:
+      - ../tests/fake_tailscale:/fake:ro

@@ -25,6 +25,7 @@ from jess.commands.connections.commands import SaveCalendars
 from jess.commands.connections.reading import mark_read
 from jess.commands.costs.ledger import Purpose, reserve
 from jess.commands.free_times.offers import note_offer
+from jess.commands.home_route.state import turn_on
 from jess.commands.items.create import example_item
 from jess.commands.items.log import EntryKind, write_to_log
 from jess.commands.layer import ChangeSetRow, record_failure, recording
@@ -49,6 +50,7 @@ from jess.providers.writing import EventContent
 from jess.tools.loaded import Loaded, record_sources
 from shared.approval_contract import Action
 from tests.conftest import signed_in_token
+from tests.home_desk import COMPUTER
 from tests.import_desk import fill_imports
 from tests.mail_rows import fill_mail
 from tests.push_desk import fill_push
@@ -59,6 +61,7 @@ from tests.writing_desk import fill_writing
 # Commands whose examples together write in every table that a command writes: running all of them takes ten times longer,
 # and `tests/test_commands.py` runs each one. For a new table, add one that writes in it
 FILLING = [
+    "agents.note_work",
     "agreement.save_soul",
     "backups.delete_old",
     "blocks.follow_google",
@@ -81,6 +84,7 @@ FILLING = [
     "mail.close_meeting",
     "mail.correct",
     "mail.record_move",
+    "mcp.add_api",
     "mcp.add_local",
     "mcp.save_tools",
     "models.set_role",
@@ -160,6 +164,7 @@ async def fill(session: AsyncSession) -> None:
     await keep_listed(session, EmbeddingModel, [finder])
     sayer = {"model": "cedar/sayer", "name": "Sayer", "character_price": 1, "second_price": 0, "voices": ["anna"]}
     await keep_listed(session, VoiceModel, [sayer])
+    await turn_on(session, COMPUTER, "203.0.113.7", "198.51.100.4")
     await signed_in_token(session)
     stored = idempotency.StoredResponse(200, "application/json", b"{}")
     await idempotency.store(session, "key", b"request", stored)

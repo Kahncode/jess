@@ -5,9 +5,8 @@ import { type SubmitEvent, useId, useState } from "react";
 
 import { Button } from "@/components/button";
 import { refusalText } from "@/routes/settings/data";
-import { type Target, typedAmount, useSetLimit } from "./data";
-
-const NOT_AN_AMOUNT = "Type an amount in dollars, up to 100,000.";
+import { NOT_AN_AMOUNT } from "./words";
+import { onEverything, type Target, typedAmount, useSetLimit } from "./data";
 
 /** What is typed, until it is saved: then what Jess holds shows again. */
 function useLimit(target: Target, amount: number | null) {
@@ -15,7 +14,7 @@ function useLimit(target: Target, amount: number | null) {
   const held = amount === null ? "" : String(amount);
   const [typed, setTyped] = useState<string | null>(null);
   const [refused, setRefused] = useState("");
-  const everything = !target.space_id && !target.project_id && !target.routine;
+  const everything = onEverything(target);
   /** Whether it holds now what was typed. */
   const save = async (): Promise<boolean> => {
     const text = (typed ?? held).trim();

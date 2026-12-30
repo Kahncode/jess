@@ -34,7 +34,7 @@ from jess.commands.decisions.views import (
     is_due,
     item_space,
 )
-from jess.commands.layer import Command, CommandError, Done
+from jess.commands.layer import AgentsRight, Command, CommandError, Done
 from jess.db.models import Decision
 from jess.db.user import require_user
 from jess.jobs import defer_at
@@ -163,6 +163,7 @@ class RaiseDecision(Command[DecisionView | None]):
 
     command = "decisions.raise"
     apart = True
+    agents_right = AgentsRight.ASK_YOU
     kind: KindName
     matter_key: MatterKey
     # The state the matter is raised with: a closed card is raised again only once it differs

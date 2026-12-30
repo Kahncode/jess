@@ -188,6 +188,8 @@ class CostEntry(Base):
     item_id: Mapped[UUID | None] = mapped_column(Uuid)
     routine: Mapped[str | None] = mapped_column(Text)
     run_id: Mapped[UUID | None] = mapped_column(Uuid)
+    # The agent of yours it was for, by its key
+    agent_key_id: Mapped[UUID | None] = mapped_column(Uuid)
     # For a message you typed, which runs over the limits too (D99)
     typed: Mapped[bool] = mapped_column(Boolean)
     # The most it could cost, which counts until `cost` is known
@@ -206,10 +208,12 @@ class Allowance(Base):
 
     __tablename__ = "allowances"
     __table_args__ = (
-        CheckConstraint("num_nonnulls(space_id, project_id, routine) <= 1", name="target"),
+        CheckConstraint("num_nonnulls(space_id, project_id, routine, agent_key_id) <= 1", name="target"),
         CheckConstraint("amount >= 0 AND amount <= 100000", name="amount"),
         CheckConstraint(f"routine ~ '{ROUTINE_NAME}' AND length(routine) <= {ROUTINE_NAME_LENGTH}", name="routine"),
-        UniqueConstraint("user_id", "space_id", "project_id", "routine", postgresql_nulls_not_distinct=True),
+        UniqueConstraint(
+            "user_id", "space_id", "project_id", "routine", "agent_key_id", postgresql_nulls_not_distinct=True
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
@@ -217,4 +221,5 @@ class Allowance(Base):
     space_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("spaces.id"))
     project_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("items.id"))
     routine: Mapped[str | None] = mapped_column(Text)
+    agent_key_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("agent_keys.id"))
     amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))

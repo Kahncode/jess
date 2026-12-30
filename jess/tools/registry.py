@@ -62,6 +62,9 @@ RUN_COMMANDS = frozenset(
         "people.start_page",
         # How often to be in touch with someone, when you say so in a chat or a part of a ritual
         "people.keep_in_touch",
+        # What another agent of yours asked for in its chat, as the key's own and by its rights (tech §1.20)
+        "agents.add_item",
+        "agents.update_item",
         "labels.create",
         "labels.rename",
         "labels.add_to_item",
@@ -106,11 +109,15 @@ class GivenTo(StrEnum):
     SUB_RUN = "sub_run"
     # One that searches and reads the web: it has nothing of yours but its question
     RESEARCHER = "researcher"
+    # A turn that answers another agent of yours, in its chat
+    AGENT = "agent"
 
 
 IN_INTERVIEWS = frozenset({GivenTo.INTERVIEW})
 RESEARCHERS = frozenset({GivenTo.RESEARCHER})
-EVERY_RUN = frozenset(GivenTo) - IN_INTERVIEWS - RESEARCHERS
+# What it asks for is done as the key's own, never as yours
+FOR_AGENTS = frozenset({GivenTo.AGENT})
+EVERY_RUN = frozenset(GivenTo) - IN_INTERVIEWS - RESEARCHERS - FOR_AGENTS
 # A sub-run never asks you anything: only the run that started it does (tech §1.4)
 NOT_SUB_RUNS = EVERY_RUN - {GivenTo.SUB_RUN}
 SUB_RUNS = RESEARCHERS | {GivenTo.SUB_RUN}
@@ -187,6 +194,8 @@ class Tool:
     answers: Answers | None = None
     # It waits for you: the model gets your answer, not what the function returns
     waits: bool = False
+    # A model has another way to it, so it isn't told of this one
+    only_in_scripts: bool = False
 
     def schema(self) -> dict[str, Any]:
         """What the model is told of its arguments, as JSON Schema."""
@@ -205,6 +214,7 @@ def tool[A: BaseModel](  # noqa: PLR0913 - a tool's fields
     given_to: frozenset[GivenTo] = EVERY_RUN,
     commands: Iterable[type[Command[Any]]] = (),
     waits: bool = False,
+    only_in_scripts: bool = False,
 ) -> Callable[[ToolFunction[A]], ToolFunction[A]]:
     """
     Register the function as a tool. `name` is stored with each call. `commands`: those it runs, if it writes.
@@ -220,7 +230,7 @@ def tool[A: BaseModel](  # noqa: PLR0913 - a tool's fields
         raise ValueError(msg)
 
     def register(function: ToolFunction[A]) -> ToolFunction[A]:
-        TOOLS[name] = Tool(name, description, arguments, function, given_to, may_run, answers, waits)
+        TOOLS[name] = Tool(name, description, arguments, function, given_to, may_run, answers, waits, only_in_scripts)
         return function
 
     return register

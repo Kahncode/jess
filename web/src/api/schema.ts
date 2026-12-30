@@ -14,7 +14,7 @@ export interface paths {
         };
         /**
          * Get Activity
-         * @description Newest first. `actor` may be given several times: any of them.
+         * @description Newest first. `actor` may be given several times: any of them. `agent_key_id`: what the agent of a key did.
          */
         get: operations["get_activity_api_activity_get"];
         put?: never;
@@ -81,6 +81,75 @@ export interface paths {
          * @description A claimed address is theirs: it is known from now on.
          */
         post: operations["confirm_address_api_addresses__address_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Keys
+         * @description Every key, the oldest first, never with its secret.
+         */
+        get: operations["get_keys_api_agents_get"];
+        put?: never;
+        /**
+         * Make Key
+         * @description Its secret is in this answer alone.
+         */
+        post: operations["make_key_api_agents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agents/{key_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Key
+         * @description One key, with what its agent did lately.
+         */
+        get: operations["get_key_api_agents__key_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove Key
+         * @description It opens nothing from now on. It can't be undone.
+         */
+        delete: operations["remove_key_api_agents__key_id__delete"];
+        options?: never;
+        head?: never;
+        /** Change Key */
+        patch: operations["change_key_api_agents__key_id__patch"];
+        trace?: never;
+    };
+    "/api/agents/{key_id}/replace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace Key
+         * @description A new secret, in this answer alone. The one before opens nothing from now on.
+         */
+        post: operations["replace_key_api_agents__key_id__replace_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1671,6 +1740,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/home-route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Home Route */
+        get: operations["get_home_route_api_home_route_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Turn Off Home Route
+         * @description Turn it off: everything goes out from the server, and Jess leaves your tailnet.
+         */
+        delete: operations["turn_off_home_route_api_home_route_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/home-route/key/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Home Key Field
+         * @description Open a secure field for the key of your tailnet. It is handed over and kept nowhere, so saving it answers null.
+         *
+         *     `invalid_value`: it isn't a Tailscale auth key. Whether Tailscale takes it is `problem`'s, a moment later.
+         */
+        post: operations["open_home_key_field_api_home_route_key_fields_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/home-route/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Home Route
+         * @description Choose this computer and try the route through it, for up to a minute. Passed, it is turned on; failed, off.
+         *
+         *     It can't be undone: turn it off instead.
+         */
+        post: operations["test_home_route_api_home_route_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/imports": {
         parameters: {
             query?: never;
@@ -2684,6 +2818,66 @@ export interface paths {
         get: operations["get_manifest_api_manifest_webmanifest_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/apis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add
+         * @description Add one to connect. `api.state` says when what it can do was read, and `api.offered` is what waits for your yes.
+         */
+        post: operations["add_api_mcp_apis_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/apis/{server_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept
+         * @description Your yes to its hosts and operations, as `offered` names what you saw. Its key can be given from then on.
+         */
+        post: operations["accept_api_mcp_apis__server_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/apis/{server_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Again
+         * @description Read its address again, as when it didn't answer. Until you accepted it.
+         */
+        post: operations["read_again_api_mcp_apis__server_id__read_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4849,6 +5043,8 @@ export interface paths {
         /**
          * Save Value
          * @description Save the value typed into a secure field: the body, as it is. The answer says what was saved, not the value.
+         *
+         *     None for one that is handed over and kept nowhere: the key of your tailnet.
          */
         post: operations["save_value_api_secure_fields__token__post"];
         delete?: never;
@@ -5955,6 +6151,12 @@ export interface components {
             /** Thing Ids */
             thing_ids?: string[] | null;
         };
+        /** AcceptedApi */
+        AcceptedApi: {
+            key?: components["schemas"]["ApiKey"] | null;
+            /** Offered */
+            offered: string;
+        };
         /** AcceptedTool */
         AcceptedTool: {
             /** Offered */
@@ -5997,7 +6199,7 @@ export interface components {
          * Actor
          * @enum {string}
          */
-        Actor: "you" | "jess" | "system";
+        Actor: "you" | "jess" | "system" | "agent";
         /**
          * AddConnection
          * @description An account to connect, in a space. It has nothing to read until its first sign-in.
@@ -6083,6 +6285,158 @@ export interface components {
             /** @default follows_me */
             zone_mode: components["schemas"]["ZoneMode"];
         };
+        /** AgentAtWork */
+        AgentAtWork: {
+            /**
+             * Key Id
+             * Format: uuid
+             */
+            key_id: string;
+            /** Link */
+            link: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Until
+             * Format: date-time
+             */
+            until: string;
+        };
+        /**
+         * AgentBeside
+         * @description What an agent of yours added that waits for your yes: its words, as text.
+         */
+        AgentBeside: {
+            /** Items */
+            items: components["schemas"]["ItemRef"][];
+            /**
+             * Key Id
+             * Format: uuid
+             */
+            key_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "agent";
+            /** Name */
+            name: string;
+        };
+        /** AgentDid */
+        AgentDid: {
+            /** Chat Id */
+            chat_id?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Summary */
+            summary: string;
+            /** Waiting */
+            waiting: boolean;
+        };
+        /**
+         * AgentKeyChanges
+         * @description What to change; the rest stays. `ends_on` or `most_a_month` given as null: no end, or no limit, any more.
+         */
+        AgentKeyChanges: {
+            /** Can Add */
+            can_add?: boolean | null;
+            /** Can Read */
+            can_read?: boolean | null;
+            /** Can Talk */
+            can_talk?: boolean | null;
+            /** Can Update */
+            can_update?: boolean | null;
+            /** Ends On */
+            ends_on?: string | null;
+            /** Most A Month */
+            most_a_month?: number | string | null;
+            /** Name */
+            name?: string | null;
+            /** Space Ids */
+            space_ids?: string[] | null;
+            /** Trusted */
+            trusted?: boolean | null;
+        };
+        /** AgentKeyPage */
+        AgentKeyPage: {
+            /** Can Add */
+            can_add: boolean;
+            /** Can Read */
+            can_read: boolean;
+            /** Can Talk */
+            can_talk: boolean;
+            /** Can Update */
+            can_update: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Ended */
+            ended: boolean;
+            /** Ends On */
+            ends_on: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Lately */
+            lately: components["schemas"]["AgentDid"][];
+            /** Most A Month */
+            most_a_month: number | null;
+            /** Name */
+            name: string;
+            /** Space Ids */
+            space_ids: string[];
+            /** Trusted */
+            trusted: boolean;
+        };
+        /** AgentKeyView */
+        AgentKeyView: {
+            /** Can Add */
+            can_add: boolean;
+            /** Can Read */
+            can_read: boolean;
+            /** Can Talk */
+            can_talk: boolean;
+            /** Can Update */
+            can_update: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Ended */
+            ended: boolean;
+            /** Ends On */
+            ends_on: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Most A Month */
+            most_a_month: number | null;
+            /** Name */
+            name: string;
+            /** Space Ids */
+            space_ids: string[];
+            /** Trusted */
+            trusted: boolean;
+        };
         /**
          * AllowBeside
          * @description What Jess offers to do without asking, in which space, and after how many yeses in a row.
@@ -6144,6 +6498,55 @@ export interface components {
          * @enum {string}
          */
         Api: "calendars" | "contacts" | "mail" | "files";
+        /** ApiHost */
+        ApiHost: {
+            /** Domain */
+            domain: string | null;
+            /** Host */
+            host: string;
+            /** Is New */
+            is_new: boolean | null;
+            /** Same Site */
+            same_site: boolean | null;
+        };
+        /**
+         * ApiKey
+         * @description Where an API takes its key.
+         */
+        ApiKey: {
+            /**
+             * At
+             * @default header
+             * @enum {string}
+             */
+            at: "header" | "query" | "basic";
+            /**
+             * Name
+             * @default Authorization
+             */
+            name: string;
+            /**
+             * Prefix
+             * @default Bearer
+             */
+            prefix: string;
+        };
+        /** ApiView */
+        ApiView: {
+            /** Address */
+            address: string | null;
+            /** Hosts */
+            hosts: string[];
+            key: components["schemas"]["ApiKey"] | null;
+            offered: components["schemas"]["OfferedApi"] | null;
+            /** Problem */
+            problem: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "reading" | "failed" | "offered" | "accepted";
+        };
         /** ApproveAnswer */
         ApproveAnswer: {
             /** Approved */
@@ -6191,9 +6594,11 @@ export interface components {
         };
         /**
          * AskedIn
-         * @description What you wrote that an approval comes from, and in which chat.
+         * @description What you wrote, or an agent of yours, that an approval comes from, and in which chat.
          */
         AskedIn: {
+            /** Agent */
+            agent?: string | null;
             /**
              * At
              * Format: date-time
@@ -6337,7 +6742,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["ModelBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["HomeRouteBeside"] | components["schemas"]["ModelBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -7065,6 +7470,8 @@ export interface components {
         Channel: "email" | "phone" | "slack" | "whatsapp" | "linkedin";
         /** ChatListed */
         ChatListed: {
+            /** Agent */
+            agent: string | null;
             /** Gist */
             gist: string;
             /**
@@ -7082,6 +7489,21 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * ChatOf
+         * @description The agent of yours that writes in a chat, with its key.
+         */
+        ChatOf: {
+            /**
+             * Key Id
+             * Format: uuid
+             */
+            key_id: string;
+            /** Name */
+            name: string;
+            /** Removed */
+            removed: boolean;
+        };
         /** ChatPage */
         ChatPage: {
             /** Chats */
@@ -7091,6 +7513,7 @@ export interface components {
         };
         /** ChatView */
         ChatView: {
+            agent: components["schemas"]["ChatOf"] | null;
             /** Approvals */
             approvals: components["schemas"]["DecisionView"][];
             /** Changed */
@@ -7330,6 +7753,14 @@ export interface components {
          * @enum {string}
          */
         Comparison: "same" | "changed" | "new" | "refused";
+        /** ComputerToTry */
+        ComputerToTry: {
+            /**
+             * Address
+             * Format: ipv4
+             */
+            address: string;
+        };
         ConditionSpec: components["schemas"]["ItemStatusIs"] | components["schemas"]["TimePasses"] | components["schemas"]["EventEnds"] | components["schemas"]["EventChanges"] | components["schemas"]["ReplyArrives"];
         /** ConditionView */
         ConditionView: {
@@ -8168,6 +8599,8 @@ export interface components {
         /** EntryOut */
         EntryOut: {
             actor: components["schemas"]["Actor"];
+            /** Agent */
+            agent?: string | null;
             /** Changed Since */
             changed_since: components["schemas"]["ChangedSinceOut"][];
             /** Changes */
@@ -8832,6 +9265,19 @@ export interface components {
             tasks: number;
         };
         /**
+         * HomeComputer
+         * @description A device of your tailnet that offers to be an exit node, and is allowed to.
+         */
+        HomeComputer: {
+            /**
+             * Address
+             * Format: ipv4
+             */
+            address: string;
+            /** Name */
+            name: string;
+        };
+        /**
          * HomePlace
          * @description Your home address, from your settings.
          */
@@ -8841,6 +9287,53 @@ export interface components {
              * @enum {string}
              */
             source: "home";
+        };
+        /**
+         * HomeProblem
+         * @enum {string}
+         */
+        HomeProblem: "not_joined" | "computer_off" | "no_answer" | "same_address" | "tailnet_reached";
+        /**
+         * HomeRouteBeside
+         * @description The offer to go out from your home: what changes is the same for everyone, so the app says it.
+         */
+        HomeRouteBeside: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "home_route";
+        };
+        /** HomeRouteTest */
+        HomeRouteTest: {
+            /** Home Address */
+            home_address?: string | null;
+            problem: components["schemas"]["HomeProblem"] | null;
+            /** Server Address */
+            server_address?: string | null;
+        };
+        /** HomeRouteView */
+        HomeRouteView: {
+            computer: components["schemas"]["HomeComputer"] | null;
+            /** Computers */
+            computers: components["schemas"]["HomeComputer"][];
+            /** Home Address */
+            home_address: string | null;
+            /** Joined */
+            joined: boolean;
+            /** Joining */
+            joining: boolean;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** On */
+            on: boolean;
+            problem: components["schemas"]["JoinProblem"] | null;
+            /** Running */
+            running: boolean;
+            /** Server Address */
+            server_address: string | null;
+            /** Turned On */
+            turned_on: boolean;
         };
         /** HostTaken */
         HostTaken: {
@@ -9116,6 +9609,7 @@ export interface components {
         };
         /** ItemDetail */
         ItemDetail: {
+            agent_at_work: components["schemas"]["AgentAtWork"] | null;
             /** Body */
             body: string;
             /** Body Revision Id */
@@ -9435,6 +9929,12 @@ export interface components {
              */
             state: "ready" | "made" | "ask" | "elsewhere" | "problem";
         };
+        /**
+         * JoinProblem
+         * @description Why `home-exit` isn't in your tailnet, once it was given a key.
+         * @enum {string}
+         */
+        JoinProblem: "key_refused" | "key_untagged" | "not_started";
         /** KeepIn */
         KeepIn: {
             /** Months */
@@ -10121,7 +10621,7 @@ export interface components {
              * Author
              * @enum {string}
              */
-            author: "you" | "jess";
+            author: "you" | "agent" | "jess";
             /**
              * Created At
              * Format: date-time
@@ -10370,6 +10870,56 @@ export interface components {
             /** Address */
             address: string;
             channel: components["schemas"]["Channel"];
+        };
+        /** NewAgentKey */
+        NewAgentKey: {
+            /**
+             * Can Add
+             * @default true
+             */
+            can_add: boolean;
+            /**
+             * Can Read
+             * @default true
+             */
+            can_read: boolean;
+            /**
+             * Can Talk
+             * @default false
+             */
+            can_talk: boolean;
+            /**
+             * Can Update
+             * @default true
+             */
+            can_update: boolean;
+            /** Ends On */
+            ends_on?: string | null;
+            /** Most A Month */
+            most_a_month?: number | string | null;
+            /** Name */
+            name: string;
+            /** Space Ids */
+            space_ids: string[];
+            /**
+             * Trusted
+             * @default false
+             */
+            trusted: boolean;
+        };
+        /** NewApi */
+        NewApi: {
+            /** Address */
+            address?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
         };
         /** NewChat */
         NewChat: {
@@ -10822,6 +11372,23 @@ export interface components {
             status: components["schemas"]["OccurrenceStatus"];
         };
         /**
+         * OfferedApi
+         * @description What to say yes to, whole.
+         */
+        OfferedApi: {
+            /** Digest */
+            digest: string;
+            /** Hosts */
+            hosts: components["schemas"]["ApiHost"][];
+            key: components["schemas"]["ApiKey"] | null;
+            /** Left Out */
+            left_out: number;
+            /** Operations */
+            operations: components["schemas"]["OfferedOperation"][];
+            /** Pages */
+            pages: string[] | null;
+        };
+        /**
          * OfferedException
          * @description The one firm rule to break for the task to fit, and when it would start.
          */
@@ -10836,6 +11403,19 @@ export interface components {
              * Format: date-time
              */
             starts_at: string;
+        };
+        /** OfferedOperation */
+        OfferedOperation: {
+            /** Acts */
+            acts: boolean;
+            /** Description */
+            description: string;
+            /** Name */
+            name: string;
+            /** Route */
+            route: string;
+            /** Title */
+            title: string;
         };
         /** OfferedVersion */
         OfferedVersion: {
@@ -10941,7 +11521,7 @@ export interface components {
          * OriginKind
          * @enum {string}
          */
-        OriginKind: "you" | "jess_breakdown" | "extracted" | "import";
+        OriginKind: "you" | "jess_breakdown" | "extracted" | "import" | "agent";
         /**
          * OverLimit
          * @description You are over this limit: the turn was answered all the same (D99).
@@ -11102,7 +11682,7 @@ export interface components {
             text: string;
         };
         /** @enum {string} */
-        "Part-Output": "title" | "description" | "input" | "acts" | "deletes";
+        "Part-Output": "title" | "description" | "input" | "acts" | "deletes" | "request";
         /** PartChat */
         PartChat: {
             /**
@@ -12878,6 +13458,7 @@ export interface components {
         ServerView: {
             /** Address */
             address: string | null;
+            api: components["schemas"]["ApiView"] | null;
             /** Broken Since */
             broken_since: string | null;
             /** Ends At */
@@ -12908,12 +13489,12 @@ export interface components {
             /** Tools */
             tools: components["schemas"]["ToolView"][];
             /** Transport */
-            transport: ("http" | "sse") | null;
+            transport: ("http" | "sse" | "api") | null;
             way: components["schemas"]["shared__mcp_contract__Way"];
         };
         /**
          * SetLimit
-         * @description Set the most a month for everything, a space, a project or a routine; None: no limit of its own, or the default.
+         * @description Set the most a month for everything, a space, a project, a routine or an agent; None: no limit of its own, or the default.
          */
         SetLimit: {
             /** Amount */
@@ -13061,6 +13642,19 @@ export interface components {
              * @default []
              */
             off: string[];
+        };
+        /**
+         * ShownKey
+         * @description A new key, with its secret: shown once, and kept nowhere.
+         */
+        ShownKey: {
+            /** Api Address */
+            api_address: string;
+            key: components["schemas"]["AgentKeyView"];
+            /** Mcp Address */
+            mcp_address: string;
+            /** Secret */
+            secret: string;
         };
         /** ShownPart */
         ShownPart: {
@@ -13554,9 +14148,11 @@ export interface components {
         };
         /**
          * Target
-         * @description What a limit is on: a space, a project or a routine; none of them: everything.
+         * @description What a limit is on: a space, a project, a routine or an agent of yours, by its key; none of them: everything.
          */
         Target: {
+            /** Agent Key Id */
+            agent_key_id?: string | null;
             /** Project Id */
             project_id?: string | null;
             /** Routine */
@@ -14280,13 +14876,15 @@ export interface components {
         WhyAsk: "name" | "another_jess";
         /** WhyCould */
         WhyCould: {
+            /** Agent */
+            agent?: string | null;
             /** At */
             at?: string | null;
             /**
              * By
              * @enum {string}
              */
-            by: "message" | "rule" | "approval" | "capture" | "routine" | "itself";
+            by: "message" | "agent" | "rule" | "approval" | "capture" | "routine" | "itself";
             /** Chat Id */
             chat_id?: string | null;
             /** Does */
@@ -14461,6 +15059,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["AddressView"];
+        };
+        /** Written[AgentKeyView] */
+        Written_AgentKeyView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["AgentKeyView"];
         };
         /** Written[Answered] */
         Written_Answered_: {
@@ -14726,6 +15332,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["SettingsView"];
+        };
+        /** Written[ShownKey] */
+        Written_ShownKey_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["ShownKey"];
         };
         /** Written[SlowBurnSpace] */
         Written_SlowBurnSpace_: {
@@ -15032,6 +15646,7 @@ export interface operations {
         parameters: {
             query?: {
                 actor?: components["schemas"]["Actor"][] | null;
+                agent_key_id?: string | null;
                 space_id?: string | null;
                 failed?: boolean | null;
                 q?: string | null;
@@ -15182,6 +15797,257 @@ export interface operations {
                 content?: never;
             };
             /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_keys_api_agents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentKeyView"][];
+                };
+            };
+        };
+    };
+    make_key_api_agents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewAgentKey"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ShownKey_"];
+                };
+            };
+            /** @description No such key, or no such space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `ends_before_today`, or `shown_once`: this request made its key already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_key_api_agents__key_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentKeyPage"];
+                };
+            };
+            /** @description No such key, or no such space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `ends_before_today`, or `shown_once`: this request made its key already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_key_api_agents__key_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such key, or no such space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `ends_before_today`, or `shown_once`: this request made its key already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_key_api_agents__key_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentKeyChanges"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_AgentKeyView_"];
+                };
+            };
+            /** @description No such key, or no such space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `ends_before_today`, or `shown_once`: this request made its key already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_key_api_agents__key_id__replace_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ShownKey_"];
+                };
+            };
+            /** @description No such key, or no such space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `ends_before_today`, or `shown_once`: this request made its key already */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -19001,6 +19867,118 @@ export interface operations {
             };
         };
     };
+    get_home_route_api_home_route_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeRouteView"];
+                };
+            };
+        };
+    };
+    turn_off_home_route_api_home_route_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault or the sandbox doesn't answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    open_home_key_field_api_home_route_key_fields_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecureField"];
+                };
+            };
+            /** @description The vault or the sandbox doesn't answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    test_home_route_api_home_route_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComputerToTry"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeRouteTest"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The vault or the sandbox doesn't answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_imports_api_imports_get: {
         parameters: {
             query?: {
@@ -21650,6 +22628,141 @@ export interface operations {
             };
             /** @description No built app */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    add_api_mcp_apis_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewApi"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ServerView_"];
+                };
+            };
+            /** @description No such API or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `api_changed`: it was read again since your look. `api_accepted`: it is connected already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_an_api`: why its description can't be used, in `detail` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    accept_api_mcp_apis__server_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptedApi"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ServerView_"];
+                };
+            };
+            /** @description No such API or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `api_changed`: it was read again since your look. `api_accepted`: it is connected already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_an_api`: why its description can't be used, in `detail` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    read_again_api_mcp_apis__server_id__read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ServerView_"];
+                };
+            };
+            /** @description No such API or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `api_changed`: it was read again since your look. `api_accepted`: it is connected already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_an_api`: why its description can't be used, in `detail` */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -26655,7 +27768,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SecretView"];
+                    "application/json": components["schemas"]["SecretView"] | null;
                 };
             };
             /** @description No such secret */

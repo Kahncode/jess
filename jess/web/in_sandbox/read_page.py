@@ -17,7 +17,6 @@ from html.parser import HTMLParser
 from typing import override
 from urllib.parse import quote, urljoin
 
-_SECONDS = 20
 _REDIRECTS = frozenset({301, 302, 303, 307, 308})
 _NEVER = frozenset(
     {"script", "style", "noscript", "template", "svg", "iframe", "object", "nav", "footer", "dialog"}
@@ -51,6 +50,8 @@ _NESTS = frozenset({"ul", "ol", "menu", "dl", "table"})
 _VOID = frozenset(
     {"br", "hr", "img", "input", "meta", "link", "source", "wbr", "area", "base", "col", "embed", "track"}
 )
+# A program's own kinds of text, as the description of an API is
+_TEXTS = re.compile(r"application/(.*[+.-])?(json|xml|yaml|yml)")
 _HIDDEN = re.compile(r"display\s*:\s*none|visibility\s*:\s*hidden", re.IGNORECASE)
 _CHARSET = re.compile(rb"<meta[^>]{0,200}charset\s*=\s*[\"']?([\w-]{1,40})", re.IGNORECASE)
 # Not found, too slow, refused by the way out, or cut. A tuple, so an older Python of a developer's machine runs this
@@ -173,11 +174,11 @@ def _decoded(content: bytes, charset: str | None) -> str:
     return content.decode("utf-8", "replace")
 
 
-def _fetched(address: str, most: int, most_text: int) -> dict[str, object]:
+def _fetched(address: str, most: int, most_text: int, seconds: int) -> dict[str, object]:
     asked = urllib.request.Request(address, headers=_HEADERS)  # noqa: S310 - checked, and the proxy reaches the web alone
     opener = urllib.request.build_opener(_Stay)
     try:
-        answer = opener.open(asked, timeout=_SECONDS)
+        answer = opener.open(asked, timeout=seconds)
     except urllib.error.HTTPError as error:
         location = error.headers.get("Location") if error.code in _REDIRECTS else None
         return {"status": error.code, "location": location}
@@ -196,7 +197,7 @@ def _fetched(address: str, most: int, most_text: int) -> dict[str, object]:
         page.feed(_decoded(content, charset))
         page.close()
         title, text = html.unescape(" ".join(page.title.split())), page.text()
-    elif kind.startswith("text/") or kind in {"application/json", "application/xml"}:
+    elif kind.startswith("text/") or _TEXTS.fullmatch(kind):
         title, text = "", _decoded(content, charset)
     else:
         return {"status": 200, "problem": "not_text"}
@@ -205,7 +206,7 @@ def _fetched(address: str, most: int, most_text: int) -> dict[str, object]:
 
 if __name__ == "__main__":
     try:
-        found = _fetched(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]))
+        found = _fetched(sys.argv[1], *map(int, sys.argv[2:5]))
     except _UNREACHABLE:
         found = {"status": 0, "problem": "unreachable"}
     print(json.dumps(found))  # noqa: T201 - its answer

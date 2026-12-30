@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from jess_host.go_back import unit
+from jess_host.home_route import unit as home_route_unit
 from jess_host.install import host_tools, layout, part_images, release, release_note, stack, tailnet
 from jess_host.install.actions import describe
 from jess_host.install.machine import InstallError
@@ -60,6 +61,7 @@ def open_to_tailnet(session: Session) -> None:
     _serve(session)
     session.apply(timer.actions(machine, root, layout.env_values(machine, root).get(timer.SETTING)))
     session.apply(unit.actions(machine, root))
+    session.apply(home_route_unit.actions(machine, root))
     session.apply(restore_test_unit.actions(machine, root))
 
 
@@ -170,7 +172,7 @@ def _dry_image(session: Session, facts: Facts) -> list[str]:
         f"  - Install the host tools {options.version} in {host_tools.HOST_TOOLS / options.version}, if they aren't",
         "  - Start Jess, unless it already runs as it should",
         "  - Serve the app over HTTPS on the tailnet, unless it already is",
-        "  - Write and turn on the systemd units of the updater, of going back to a time and of the monthly restore test, unless they already are",
+        "  - Write and turn on the systemd units of the updater, of going back to a time, of browsing from home and of the monthly restore test, unless they already are",
     ]
     if facts.docker is not Tool.WORKS or not facts.tailscale.signed_in:
         return pending
@@ -185,6 +187,7 @@ def _dry_image(session: Session, facts: Facts) -> list[str]:
         and tailnet.read_serve(machine).configured
         and not timer.actions(machine, root, layout.env_values(machine, root).get(timer.SETTING))
         and not unit.actions(machine, root)
+        and not home_route_unit.actions(machine, root)
         and not restore_test_unit.actions(machine, root)
     )
     return [] if installed else pending

@@ -20,6 +20,7 @@ export const STEPS = [
   "first-plan",
   "routines",
   "trust",
+  "home-route",
   "backups",
   "feature:mail",
 ];

@@ -1,23 +1,27 @@
-// The list of Settings, Connections (setup-connections.js): your accounts by space, with their health, then the keys and
-// logins that belong to none.
+// The list of Settings, Connections (setup-connections.js): your accounts by space, with their health, your other
+// agents, with when each was last here, then the keys and logins that belong to none.
 
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
+import { Icon } from "@/components/icon";
 import { Dot } from "@/components/surfaces";
 import { accountName, type Connection, healthOf } from "@/routes/connect/data";
+import { type AgentKey, lastHere, NEW_AGENT } from "@/routes/settings/agents-data";
 import type { Secret } from "@/routes/settings/connections-data";
 import { type Service, serviceHealth } from "@/routes/settings/services-data";
 import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
 
 function Row({
+  icon,
   name,
   note,
   end,
   current,
   onOpen,
 }: {
+  icon?: ReactNode;
   name: string;
   note?: string | undefined;
   end?: ReactNode;
@@ -27,10 +31,11 @@ function Row({
   return (
     <button
       type="button"
-      className="list-row"
+      className={icon ? "list-row ic" : "list-row"}
       aria-current={current ? "true" : undefined}
       onClick={onOpen}
     >
+      {icon}
       <span>
         {name}
         {note && (
@@ -141,6 +146,35 @@ export function Accounts({
       </section>
     );
   });
+}
+
+/** The other agents you let in, and the way to let in another. */
+export function AgentList({ agents, open, onOpen }: ListProps & { agents: readonly AgentKey[] }) {
+  const format = useFormat();
+  return (
+    <section className="group" aria-label="Your other agents">
+      <span className="label">Your other agents</span>
+      {agents.map((agent) => (
+        <Row
+          key={agent.id}
+          name={agent.name}
+          current={agent.id === open}
+          end={<span className="small muted num">{lastHere(agent, format)}</span>}
+          onOpen={() => {
+            onOpen(agent.id);
+          }}
+        />
+      ))}
+      <Row
+        icon={<Icon name="plus" />}
+        name="Let another agent in"
+        current={open === NEW_AGENT}
+        onOpen={() => {
+          onOpen(NEW_AGENT);
+        }}
+      />
+    </section>
+  );
 }
 
 export function SecretList({ secrets, open, onOpen }: ListProps & { secrets: readonly Secret[] }) {

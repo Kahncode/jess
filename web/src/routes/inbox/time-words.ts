@@ -71,6 +71,9 @@ export function footOf(
       text: `No answer means I skip ${several ? "them" : "it"}, ${spokenAt(format, card.expires_at)}`,
     };
   }
+  const agent = besideOf(card, "effect")?.asked?.agent;
+  if (agent) return { text: `${agent} asked for this. No answer means no.` };
+  if (besideOf(card, "home_route")) return { text: "About 5 minutes. No rush" };
   if (besideOf(card, "model") && !card.decide_by) return { text: "No rush. I look once a month" };
   if (besideOf(card, "rule")) return { text: "This is about one line of How to work with me." };
   const cleanup = besideOf(card, "cleanup");
@@ -109,6 +112,11 @@ export function gistOf(card: Card, format: Formatter): string | undefined {
     return `${format.size(cleanup.size_bytes)} of ${format.size(cleanup.limit_gb * 1e9)}`;
   const added = besideOf(card, "capture");
   if (added) return added.outside ? "From outside. Nothing is added yet" : "From your note";
+  const agent = besideOf(card, "agent");
+  if (agent) {
+    const count = agent.items.length;
+    return `${String(count)} ${count === 1 ? "thing" : "things"}, not planned yet`;
+  }
   const failure = besideOf(card, "failure");
   if (failure?.last_worked_at && isBackupFailure(card))
     return `Last one ${spokenWhen(format, failure.last_worked_at)}`;
@@ -125,7 +133,8 @@ export function iconOf(card: Card): IconName | undefined {
   if (card.kind === MISSED) return "history";
   if (PLAN.includes(card.kind) || besideOf(card, "rule") || isWeeklyReview(card)) return "cal";
   if (besideOf(card, "model")) return "sliders";
-  if (besideOf(card, "label") ?? besideOf(card, "allow")) return "plus";
+  if (besideOf(card, "home_route")) return "plug";
+  if (besideOf(card, "label") ?? besideOf(card, "allow") ?? besideOf(card, "agent")) return "plus";
   if (card.kind === FAILED || isRestoreTest(card) || isEnded(card)) return "warn";
   if (isInjection(card) || isUncertain(card)) return "warn";
   return undefined;

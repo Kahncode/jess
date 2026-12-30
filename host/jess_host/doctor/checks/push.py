@@ -5,7 +5,7 @@ Its value is encrypted in `vault/`, with the master key in `config/vault-key/`: 
 have it. A copy of it anywhere else is looked for with the other credentials (`credentials`).
 """
 
-from jess_host.doctor.checks.egress import service_of
+from jess_host.doctor.checks.closed import service_of
 from jess_host.doctor.core import Result, Status, check
 from jess_host.doctor.facts import Context, FactUnavailableError
 from jess_host.install.layout import VAULT_KEY_FOLDER

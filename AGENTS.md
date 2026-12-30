@@ -25,14 +25,14 @@ jess/
 ├── pyproject.toml         the app's package, its tools' settings, and the uv workspace
 ├── compose.dev.yaml       PostgreSQL 18 for development
 ├── tare.yaml              how the tare dashboard groups the code into modules
-├── deploy/                the production Compose file, PostgreSQL's first-start files and the settings of the sandbox's proxy, what goes in /srv/jess/config
+├── deploy/                the production Compose file, PostgreSQL's first-start files, the settings of the sandbox's proxies and what starts Tailscale for the home route, what goes in /srv/jess/config
 ├── .claude/settings.json  shared Claude Code permissions
 ├── .github/               CI (`ci-ok` is the one required check), the Nightly workflow (the end-to-end journeys), the Model benchmark workflow (by hand), the tare workflow (the code's daily measures, on GitHub Pages), the Release workflow, secret scan rules, Dependabot
 ├── jess/                  the app: API, worker, jobs, imports, the agents' tools, the script library's checks and seed (`library/`), database, migrations, config, Dockerfile
 ├── jess_brain/            the `brain` container: what runs GBrain, the brain's search, with its own image; the standard library alone, never imports `jess`
 ├── jess_backups/          the `backups` container: the database's nightly full backup with wal-g, in the image; never imports `jess`
 ├── jess_sandbox/          the `sandbox` container: runs programs for Jess, each apart from the others with bubblewrap, with its own image; the standard library and `shared/sandbox_frames.py` alone, never imports `jess`
-├── jess_secrets/          the `secrets` container: the encrypted vault, the broker, the sign-ins to Google accounts and to MCP servers, the backups' copy to an S3 bucket, the outside heartbeat's pings, the lookups of domains, what each run may reach from the sandbox and their service, in the image; never imports `jess`
+├── jess_secrets/          the `secrets` container: the encrypted vault, the broker, the sign-ins to Google accounts and to MCP servers, the backups' copy to an S3 bucket, the outside heartbeat's pings, what the home route's Tailscale is told, the lookups of domains, what each run may reach from the sandbox and their service, in the image; never imports `jess`
 ├── shared/                settings and logging, under the app; never imports `jess`
 ├── host/                  the host tools (`jess` command), an independent package; never imports `jess`; tests in host/tests
 ├── tests/                 the app's tests, with the fake Google (`fake_google/`), the fake OpenRouter, the fake push service (`fake_push.py`), the fake MCP servers (`fake_mcp.py`, on the web; `local_servers.py`, in the sandbox) and the end-to-end stack's Compose override (`e2e/`)
@@ -110,6 +110,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 - `uv run python -m jess brain-search "words"`: search the brain's pages as Jess does, as JSON: how it searched (`meaning`, `words` or `files`), and the pages.
 - `uv run python -m jess confined [PATH…]`: whether the process that reads files can reach the network, a program or each file given, tried from inside it. Exits 1 if anything got through. Linux only.
 - `uv run python -m jess sandbox-probe`: what a program run in the `sandbox` container could reach, tried from inside runs, as JSON: each rule, and whether it holds. Exits 1 if one doesn't. It needs the production stack: `docker compose … exec api python -m jess sandbox-probe`; `jess doctor --security` runs it.
+- `uv run python -m jess home-probe`: whether the home route still keeps out of your tailnet, as JSON: each rule, and whether it holds; `{}` when it isn't turned on or its computer is off. Exits 1 if one doesn't. `jess doctor --security` runs it in the `api` container.
 - `uv run jess`: the host tools' command.
 - `uv run jess doctor --security [--json] [--root .tmp/jess]`: the security self-check of a running stack (root folder `$JESS_ROOT`, default `/srv/jess`). Exits 1 on a failure, never on a warning; `--json` is for the updater.
 - `uv run python -m jess setup-code`: a setup code, to create a passkey in development at <http://localhost:5173> (Use a code). On a server, `sudo jess setup-code` runs it in the `api` container.
@@ -118,6 +119,7 @@ Every command runs from the repository root. The API, the worker and the migrati
 - `sudo jess layout`: on a server, create the folders and secrets this release needs, and load the sandbox's AppArmor profile. `jess update` runs it from the new release's host tools; you rarely need it by hand.
 - `sudo jess update [--rollback | --check]` and `sudo jess status`: on a server, install the newest release now (held until healthy, rolled back with the snapshot otherwise), or with `--check` only offer it, and show the release, the last update and the pause ([docs/as-built/updater.md](docs/as-built/updater.md)). A systemd timer runs `jess update --scheduled` nightly, which follows the update mode set in Jess. Linux only, as root.
 - `sudo jess go-back`: on a server, carry out the going back to a time, or its undoing, that a passkey confirmed in Settings, Backups. A systemd path unit runs it; by hand, it finishes one that was interrupted ([docs/as-built/updater.md](docs/as-built/updater.md#going-back-to-a-time)). Linux only, as root.
+- `sudo jess home-route`: on a server, start or remove the two containers of browsing from home, as asked in Settings ([docs/as-built/home-route.md](docs/as-built/home-route.md)). A systemd path unit runs it; you never need it by hand. Linux only, as root.
 - `sudo uvx --from 'git+https://github.com/Kahncode/jess@vX.Y.Z#subdirectory=host' jess restore [--kit FILE]`: on a new server, bring Jess back from the bucket with the recovery kit ([docs/guides/installing.md](docs/guides/installing.md#restore-on-a-new-server)). Linux only, as root; never run it on your own machine.
 - `sudo jess restore --test`: on a server, restore the bucket's last backup beside Jess, check it, delete it and tell Jess ([docs/as-built/updater.md](docs/as-built/updater.md#the-restore-test)). A systemd timer runs it monthly. Linux only, as root.
 - `sudo jess recovery-kit` and `sudo jess rotate-key`: on a server, print the recovery kit, which holds the vault's master key, or give the vault a new key and print the new kit ([docs/guides/installing.md](docs/guides/installing.md#the-recovery-kit)). As root.
@@ -172,7 +174,7 @@ These shape almost every change. The cited sections of `docs/spec/technical/` ho
 - **Typed facets:** anything code acts on is a typed column with constraints. JSONB is only for data code never decides on (§2.1).
 - **Ids and times:** UUIDv7; `timestamptz` in UTC; date-only values are dates in the user's time zone. Every row has `user_id` (§2.1).
 - **Typed model output:** validated, one retry, then a typed failure. Code never parses free text from a model (§4.2).
-- **API:** every write carries an idempotency key, except those whose body may hold a secret's value (a secure field, D66, and a pasted MCP configuration) and the one that reads aloud (D176); the TypeScript client is generated from the OpenAPI schema (§1.16).
+- **API:** every write carries an idempotency key, except those whose body may hold a secret's value (a secure field, D66, and a pasted MCP configuration) and the one that reads aloud (D176); the TypeScript client is generated from the OpenAPI schema (§1.16). Another agent's key opens only what is marked `@open_to_agents` (§1.20).
 - **Migrations:** tested up and down. From 1.0, also expand/contract, so the previous image still runs on the migrated database (§1.10, D42).
 - **Fail closed:** when a calendar, policy or credential can't be read, stop and say why.
 

@@ -12,6 +12,10 @@ from jess.tools.registry import TOOLS, Tool
 # A program of its own, inside another's: a script is one. The task's files are in the folder it starts in
 _NEVER = frozenset(
     {
+        # No chat of another agent runs a script
+        "agent_add_task",
+        "agent_finish_task",
+        "agent_update_task",
         "code_git",
         "code_hosts",
         "code_propose_host",
@@ -34,7 +38,7 @@ _NEVER = frozenset(
         "web_open",
         "web_research",
         "web_search",
-        # For a model that looks for a tool: a script names its own
+        # For a model that looks for a tool: a script names its own, for `services_use`
         "services_find",
         # Those of the interview, which runs no script
         "writing_ask",

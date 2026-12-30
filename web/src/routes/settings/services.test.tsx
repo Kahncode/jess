@@ -36,6 +36,7 @@ function server(local: Partial<Local> = {}, more: Partial<Server> = {}): Server 
     name: "Ledger",
     address: null,
     local: { ...LOCAL, ...local },
+    api: null,
     transport: null,
     way: "local",
     key_header: "Authorization",

@@ -18,6 +18,7 @@ proxy:
     - "169.254.0.0/16" # link-local, and the clouds' metadata
     - "172.16.0.0/12" # private
     - "192.0.0.0/24" # protocols, and Oracle's metadata
+    - "192.0.2.0/24" # documentation, and `home-exit`: `egress-home` alone takes it off (start.sh)
     - "192.88.99.0/24" # IPv6 through IPv4
     - "192.168.0.0/16" # private
     - "198.18.0.0/15" # network tests

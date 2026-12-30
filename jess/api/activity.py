@@ -44,6 +44,8 @@ class EntryOut(BaseModel):
     id: UUID
     created_at: datetime
     actor: Actor
+    # The agent of yours that did it, as its key is named; None: another did
+    agent: str | None = None
     summary: str
     space_id: UUID | None
     failure: str | None
@@ -72,6 +74,7 @@ def _entry(entry: Entry) -> EntryOut:
         id=entry.id,
         created_at=entry.created_at,
         actor=entry.actor,
+        agent=entry.agent,
         summary=entry.summary,
         space_id=entry.space_id,
         failure=entry.failure,
@@ -103,14 +106,16 @@ async def get_activity(  # noqa: PLR0913 - the filters
     session: Session,
     *,
     actor: Annotated[list[Actor] | None, Query()] = None,
+    agent_key_id: UUID | None = None,
     space_id: UUID | None = None,
     failed: bool | None = None,
     q: Annotated[str | None, Query(max_length=200)] = None,
     before: UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ) -> ActivityPage:
-    """Newest first. `actor` may be given several times: any of them."""
-    where = ActivityFilter(actors=frozenset(actor) if actor else None, space_id=space_id, failed=failed, search=q)
+    """Newest first. `actor` may be given several times: any of them. `agent_key_id`: what the agent of a key did."""
+    actors = frozenset(actor) if actor else None
+    where = ActivityFilter(actors, space_id, failed, search=q, agent_key_id=agent_key_id)
     page = await read_activity(session, where, before=before, limit=limit)
     return ActivityPage(entries=[_entry(e) for e in page.entries], next_before=page.next_before)
 

@@ -44,7 +44,7 @@ It goes in this order, and stops with the reason at the first step that fails:
    - the app's port served over HTTPS on the tailnet: `tailscale serve --bg --https=443 http://127.0.0.1:8080`. Never Funnel, never the admin port. If Funnel is on for port 443, or something else is served there, the installer stops.
 7. **Offers to add your login user** (the one who ran `sudo`) to the `jess` group, so you can read and edit the shared folders.
 8. **Offers to close public SSH**, if ufw opens it to anyone (below).
-9. **Turns on the updater:** the systemd service `jess-update.service`, run at every boot, and its timer `jess-update.timer`, nightly (below); and `jess-go-back.path`, which waits for a [time to go back to](#going-back-to-an-earlier-time); and `jess-restore-test.timer`, the monthly [restore test](#the-monthly-restore-test).
+9. **Turns on the updater:** the systemd service `jess-update.service`, run at every boot, and its timer `jess-update.timer`, nightly (below); and `jess-go-back.path`, which waits for a [time to go back to](#going-back-to-an-earlier-time); `jess-home-route.path`, which waits for [browsing from home](../as-built/home-route.md) to be turned on or off; and `jess-restore-test.timer`, the monthly [restore test](#the-monthly-restore-test).
 10. **Runs `jess doctor --security`** and prints the app's address, with a setup code under it ([below](#signing-in-the-first-time)).
 
 ## Signing in the first time
@@ -173,7 +173,7 @@ With firewalld, or another firewall, the review reports SSH and leaves it to you
 | `backups/sources/` | `jess:jess` | `2770` | a copy of each file of `sources/`, the files you added (tech §2.9) |
 | `db/` | `999:999` | `700` | PostgreSQL's image user; created once, never changed after |
 | `config/` | `root:jess` | `750` | |
-| `config/.env` | `root:jess` | `640` | `JESS_ROOT`, `JESS_UID`, `JESS_GID`, `JESS_IMAGE`, `JESS_ADDRESS`; other lines you add are kept |
+| `config/.env` | `root:jess` | `640` | `JESS_ROOT`, `JESS_UID`, `JESS_GID`, `JESS_IMAGE`, `JESS_ADDRESS`, and `COMPOSE_PROFILES` once you set up browsing from home; other lines you add are kept |
 | `config/compose.yaml`, `config/postgres/`, `config/sandbox/`, `config/egress/` | `root:root` | `644` | from the image |
 | `config/secrets/` | `root:root` | `700` | |
 | `config/secrets/db_owner_password`, `db_app_password` | `root:root` | `444` | read by PostgreSQL's user and by Jess's, inside the containers; the folder closes them to everyone else |
@@ -181,8 +181,9 @@ With firewalld, or another firewall, the review reports SSH and leaves it to you
 | `config/secrets/secrets_token` | `jess:jess` | `400` | Jess's credential to `secrets`: read by the API, the worker and `secrets` |
 | `config/secrets/brain_token` | `jess:jess` | `400` | what Jess and the brain's search call each other with: read by the API, the worker and `brain` |
 | `config/secrets/sandbox_token` | `root:root` | `444` | Jess's credential to the sandbox: read by the API, the worker and `sandbox`, which has a user of its own; the folder closes it to everyone else |
-| `config/secrets/egress_token` | `jess:jess` | `400` | the credential of the sandbox's proxy to `secrets`: read by these two |
+| `config/secrets/egress_token` | `jess:jess` | `400` | the credential of the sandbox's proxies to `secrets`: read by them and `secrets` |
 | `config/egress-keys/`, `config/run-tokens/`; `config/sandbox-ca/`, a certificate | `jess:jess` | `700`; `755` | [the keys of the sandbox's way out](../as-built/egress.md#keys-of-the-proxy), made at the first start |
+| `state/`, `state/home-exit/` | `jess:jess` | `750`, `700` | what makes Jess a device of your tailnet once you set up [browsing from home](../as-built/home-route.md). In no backup |
 | `index/` | `jess:jess` | `700` | the brain's search index, written by `brain` alone. In no backup: it is made again from `data/` when it is missing (tech §6.2) |
 | `vault/` | `jess:jess` | `700` | the vault's encrypted store and the heartbeat's addresses, mounted into `secrets`, read-only into its one-shot `secrets-key`, into `secrets-rotate` while `jess rotate-key` or `jess new-vault` runs, and into `secrets-fetch` while `jess go-back`, `jess restore` or its monthly test brings backups back from the bucket (tech §6.1) |
 | `config/vault-key/` | `jess:jess` | `700` | the vault's master key, `master.key` (`400`), which the one-shot `secrets-key` writes on the first start, `jess rotate-key` and `jess new-vault` replace, and `secrets` reads at every start, mounted read-only |
@@ -196,6 +197,7 @@ With firewalld, or another firewall, the review reports SSH and leaves it to you
 | `updates/left/` | `root:root` | `700` | the database left by going back to a time, for 7 days |
 | `/etc/systemd/system/jess-update.service`, `jess-update.timer` | `root:root` | `644` | the updater, at every boot and on its timer |
 | `/etc/systemd/system/jess-go-back.service`, `jess-go-back.path` | `root:root` | `644` | going back to a time, once your passkey confirmed it |
+| `/etc/systemd/system/jess-home-route.service`, `jess-home-route.path` | `root:root` | `644` | browsing from home turned on or off, once asked in Settings |
 | `updates/restore-test/` | `root:root` | `700` | the backup being tested, only while the [restore test](#the-monthly-restore-test) runs |
 | `/etc/systemd/system/jess-restore-test.service`, `jess-restore-test.timer` | `root:root` | `644` | the monthly restore test |
 

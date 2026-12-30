@@ -26,10 +26,12 @@ from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.runs.events import add_event
+from jess.commands.runs.of_agents import agent_of_run
 from jess.commands.runs.on_the_web import OnTheWeb
 from jess.commands.runs.policy import signature
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.secrets.client import SecretsClient
+from jess.db.agent import OfAgent
 from jess.db.fencing import Fence, RunStoppedError
 from jess.db.time_models import OUTPUT_LENGTH, Run
 from jess.db.user import require_user
@@ -73,6 +75,8 @@ class NewRun:
     # The run your answer goes on from, and where it was (`jess.commands.runs.parking`)
     resumes_run_id: UUID | None = None
     state: dict[str, Any] | None = None
+    # The agent of yours that asked for it, with its key. None: its parent's, or nobody but you or Jess
+    agent_key_id: UUID | None = None
     # What it starts with holds words someone else may have written
     tainted: bool = False
 
@@ -81,10 +85,10 @@ async def open_run(
     session: AsyncSession, new: NewRun, *, run_id: UUID | None = None, job_id: int | None = None
 ) -> UUID:
     """Record a run that is about to start, or whose job is queued."""
-    run_id, change_set_id = run_id or uuid.uuid7(), new.change_set_id
+    run_id, change_set_id, agent_key_id = run_id or uuid.uuid7(), new.change_set_id, new.agent_key_id
     if new.parent_run_id is not None:
-        query = select(Run.change_set_id).where(Run.id == new.parent_run_id)
-        change_set_id = (await session.execute(query)).scalar_one_or_none()
+        query = select(Run.change_set_id, Run.agent_key_id).where(Run.id == new.parent_run_id)
+        change_set_id, agent_key_id = (await session.execute(query)).one()
     values = {
         "id": run_id,
         "user_id": await require_user(session),
@@ -96,6 +100,7 @@ async def open_run(
         "item_id": new.item_id,
         "chat_id": new.chat_id,
         "works_for_id": new.works_for_id,
+        "agent_key_id": agent_key_id,
         "resumes_run_id": new.resumes_run_id,
         "state": new.state,
         "tainted": new.tainted,
@@ -155,6 +160,10 @@ class HeldRun:
     unsearched_web: bool = False
 
     @property
+    def of_agent(self) -> OfAgent | None:
+        return self._outside.of_agent
+
+    @property
     def about_chat_id(self) -> UUID | None:
         """The chat whose items, files and words of yours it is about, a turn of it or not."""
         return self.chat_id or self.works_for_id
@@ -190,6 +199,7 @@ async def _take(outside: Work, client: SecretsClient, run_id: UUID) -> HeldRun:
         if (run := (await session.execute(taken)).scalar_one_or_none()) is None:
             raise RunStoppedError
         await add_event(session, run_id, "status", {"status": "running"})
+        outside = replace(outside, of_agent=await agent_of_run(session, run))
     assert run.lease_expires_at is not None  # noqa: S101 - just written
     fence = Fence(run.id, run.fence_token, run.change_set_id, frozenset())
     grants = frozenset(run.grants)

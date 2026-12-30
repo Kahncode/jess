@@ -13,6 +13,11 @@ from jess.agents.tracing import start_tracing, stop_tracing
 from jess.api.access import router as access_router
 from jess.api.activity import router as activity_router
 from jess.api.admin import serve_admin_api
+from jess.api.agent_guard import AgentGuard
+from jess.api.agent_items import router as agent_items_router
+from jess.api.agent_limit import AgentLimit
+from jess.api.agent_mcp import router as agent_mcp_router
+from jess.api.agents import router as agents_router
 from jess.api.agreement import router as agreement_router
 from jess.api.automations import router as automations_router
 from jess.api.backups import router as backups_router
@@ -31,6 +36,7 @@ from jess.api.events import router as events_router
 from jess.api.going_back import router as going_back_router
 from jess.api.guard import ApiGuard
 from jess.api.health import router as health_router
+from jess.api.home_route import router as home_route_router
 from jess.api.imports import router as imports_router
 from jess.api.items import router as items_router
 from jess.api.labels import router as labels_router
@@ -39,6 +45,7 @@ from jess.api.library_services import router as library_services_router
 from jess.api.mail import router as mail_router
 from jess.api.manifest import router as manifest_router
 from jess.api.mcp import router as mcp_router
+from jess.api.mcp_apis import router as mcp_apis_router
 from jess.api.mcp_local import router as mcp_local_router
 from jess.api.models import router as models_router
 from jess.api.notifications import router as notifications_router
@@ -113,17 +120,21 @@ def _all_routes() -> APIRouter:
     every.include_router(health_router)
     # A provider sends the browser there, without its session: its one-time state is what is checked
     every.include_router(oauth_router)
+    # Another agent of yours, with its key
+    every.include_router(agent_mcp_router)
     # Under /api, behind the guard (jess.api.guard)
     routers = (
         access_router,
         spaces_router,
         settings_router,
         activity_router,
+        agents_router,
         events_router,
         captures_router,
         sources_router,
         capture_review_router,
         items_router,
+        home_route_router,
         imports_router,
         labels_router,
         library_drafts_router,
@@ -155,6 +166,7 @@ def _all_routes() -> APIRouter:
         connections_router,
         mail_router,
         mcp_router,
+        mcp_apis_router,
         mcp_local_router,
         people_router,
         places_router,
@@ -171,6 +183,8 @@ def _all_routes() -> APIRouter:
     )
     for router in routers:
         every.include_router(router, prefix=API_PREFIX)
+    # Documented apart, for whoever writes to them with a key: `GET /api/agent/openapi.json`
+    every.include_router(agent_items_router, prefix=API_PREFIX, include_in_schema=False)
     return every
 
 
@@ -224,6 +238,7 @@ def create_app(settings: JessSettings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.database = database
     app.state.secrets = SecretsClient(settings.secrets)
+    app.state.agent_limit = AgentLimit(settings.agents.requests_per_minute)
     app.state.brain_index = BrainIndex(settings.brain)
     app.state.places = PlaceMemory()
     app.state.turns = Turns(database, app.state.secrets, settings.data.root)
@@ -232,6 +247,7 @@ def create_app(settings: JessSettings | None = None) -> FastAPI:
 
     # Middlewares, from innermost to outermost. The guard: sign-in, CSRF and idempotency keys under /api
     app.add_middleware(ApiGuard, origin=settings.web.origin(), updating=_updating_response)
+    app.add_middleware(AgentGuard, origin=settings.web.origin(), updating=_updating_response)
     app.add_middleware(CatchExceptionMiddleware, show_errors=dev)
     app.add_middleware(RequestIDLoggerMiddleware)
     app.add_middleware(RequestContextMiddleware)

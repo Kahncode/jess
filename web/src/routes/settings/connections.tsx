@@ -1,4 +1,5 @@
-// Settings, Connections (setup-connections.js): the list (connections-list.tsx) beside the account or the secret open.
+// Settings, Connections (setup-connections.js): the list (connections-list.tsx) beside the account, the service, the
+// other agent of yours (agent-open.tsx) or the secret open.
 // Connecting an account takes the page's place (connect-page.tsx); so do an account signed in to again (account-back.tsx),
 // one about to be removed (account-remove.tsx), the Google Maps key's setup (maps-key.tsx), and the checklist after a
 // restore without the vault (reconnect.tsx).
@@ -20,6 +21,8 @@ import { MAPS_KEY, NEW_GOOGLE } from "@/routes/connect/search";
 import { ReconnectedPage } from "@/routes/settings/account-back";
 import { AccountPane, AddPane } from "@/routes/settings/account-pane";
 import { RemovePage } from "@/routes/settings/account-remove";
+import { OpenAgent } from "@/routes/settings/agent-open";
+import { type AgentKey, agentsQuery, NEW_AGENT } from "@/routes/settings/agents-data";
 import { ConfigurationPage } from "@/routes/settings/configuration-page";
 import { ConnectPage } from "@/routes/settings/connect-page";
 import { DrivePage } from "@/routes/settings/drive-page";
@@ -30,7 +33,7 @@ import {
   secretsQuery,
   serviceOf,
 } from "@/routes/settings/connections-data";
-import { Accounts, SecretList } from "@/routes/settings/connections-list";
+import { Accounts, AgentList, SecretList } from "@/routes/settings/connections-list";
 import { MapsKeyPage } from "@/routes/settings/maps-key";
 import { ReconnectPage } from "@/routes/settings/reconnect";
 import { SecretPane } from "@/routes/settings/secret-pane";
@@ -43,6 +46,7 @@ const ADD = "add";
 interface Held {
   secrets: readonly Secret[];
   connections: readonly Connection[];
+  agents: readonly AgentKey[];
   services: readonly Service[];
 }
 type Show = (next?: SettingsSearch) => void;
@@ -70,15 +74,15 @@ function useAddress({ secrets = [], connections = [], services = [] }: Partial<H
   return { search: account ? { open: account.id } : asked, show };
 }
 
-/** What is open beside the list: an account, a service, a secret, or what can be added. */
-function openedIn({ secrets, connections, services }: Held, search: SettingsSearch) {
+/** What is open beside the list: an account, a service, another agent, a secret, or what can be added. */
+function openedIn({ secrets, connections, services, agents }: Held, search: SettingsSearch) {
   const replacing = search.replace === true;
   const adding = search.open === ADD;
+  const lettingIn = search.open === NEW_AGENT;
   const asked = search.open ?? search.connection;
-  const chosen =
-    connections.find(({ id }) => id === asked) ??
-    services.find(({ id }) => id === asked) ??
-    secrets.find(({ id }) => id === asked);
+  const chosen = [...connections, ...services, ...agents, ...secrets].find(
+    ({ id }) => id === asked,
+  );
   // On a computer one is always open: an account that fails, else the first. Never in place of one to be replaced
   const accounts = connections.filter(isConnected);
   const first =
@@ -86,15 +90,17 @@ function openedIn({ secrets, connections, services }: Held, search: SettingsSear
     accounts[0] ??
     services[0] ??
     secrets.find((each) => each.standalone);
-  const id = (chosen ?? (replacing || adding ? undefined : first))?.id;
+  const id = (chosen ?? (replacing || adding || lettingIn ? undefined : first))?.id;
   return {
-    id,
+    id: lettingIn ? NEW_AGENT : id,
     adding,
+    lettingIn,
     /** You opened it, rather than it being the first. */
-    asked: chosen !== undefined || adding,
+    asked: chosen !== undefined || adding || lettingIn,
     replacing: chosen !== undefined && replacing,
     account: connections.find((each) => each.id === id),
     service: services.find((each) => each.id === id),
+    agent: agents.find((each) => each.id === id),
     secret: secrets.find((each) => each.id === id),
   };
 }
@@ -107,7 +113,7 @@ function OpenPane({
   search,
   show,
 }: Address & { opened: Opened; connections: readonly Connection[] }) {
-  const { adding, account, service, secret, asked, replacing } = opened;
+  const { adding, lettingIn, account, service, agent, secret, asked, replacing } = opened;
   if (adding)
     return (
       <AddPane
@@ -122,6 +128,7 @@ function OpenPane({
         }}
       />
     );
+  if (lettingIn || agent) return <OpenAgent agent={agent} onShow={show} />;
   if (account)
     return (
       <AccountPane
@@ -163,7 +170,7 @@ function OpenPane({
 }
 
 function Panes({ held, search, show }: Address & { held: Held }) {
-  const { secrets, connections, services } = held;
+  const { secrets, connections, services, agents } = held;
   const opened = openedIn(held, search);
   const list = {
     open: opened.id,
@@ -186,6 +193,7 @@ function Panes({ held, search, show }: Address & { held: Held }) {
           </Button>
         </div>
         <Accounts accounts={connections} services={services} {...list} />
+        <AgentList agents={agents} {...list} />
         <SecretList secrets={secrets.filter((secret) => secret.standalone)} {...list} />
       </div>
       <div className="pane">
@@ -267,6 +275,7 @@ function Page({ held, search, show }: Address & { held: Held }) {
 export function ConnectionsPage() {
   const { data: secrets } = useQuery(secretsQuery);
   const { data: connections } = useQuery(connectionsQuery);
+  const { data: agents } = useQuery(agentsQuery);
   const { data: services } = useQuery(servicesQuery);
   // Read here, with the data: a new account's address never meets the accounts of before it
   const address = useAddress({
@@ -274,6 +283,6 @@ export function ConnectionsPage() {
     ...(connections && { connections }),
     ...(services && { services }),
   });
-  if (!secrets || !connections || !services) return null;
-  return <Page held={{ secrets, connections, services }} {...address} />;
+  if (!secrets || !connections || !services || !agents) return null;
+  return <Page held={{ secrets, connections, services, agents }} {...address} />;
 }

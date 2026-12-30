@@ -14,8 +14,8 @@ While the update pause is on (`jess.db.pause`), the worker starts no job: they s
 """
 
 import uuid
-from collections.abc import Awaitable, Callable, Iterable, Iterator
-from contextlib import AbstractAsyncContextManager, contextmanager
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import IntEnum
@@ -31,6 +31,7 @@ from psycopg import sql
 from psycopg.rows import tuple_row
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.db.agent import OfAgent, limit_to_key
 from jess.db.database import Database
 from jess.db.fencing import Fence, RunStoppedError
 from jess.db.pause import jobs_may_start
@@ -135,9 +136,15 @@ class Work:
     user_id: UUID | None
     # The run it is done for: each transaction is refused once its token isn't current
     fence: Fence | None = None
+    # The run is of a chat of an agent of yours: each transaction shows what is in its key's spaces alone
+    of_agent: OfAgent | None = None
 
-    def transaction(self) -> AbstractAsyncContextManager[AsyncSession]:
-        return self.database.transaction(user_id=self.user_id, fence=self.fence)
+    @asynccontextmanager
+    async def transaction(self) -> AsyncIterator[AsyncSession]:
+        async with self.database.transaction(user_id=self.user_id, fence=self.fence) as session:
+            if self.of_agent is not None:
+                await limit_to_key(session, self.of_agent, at_work=self.fence is not None)
+            yield session
 
     def outside_run(self) -> Self:
         """For what Jess keeps up to date itself, whoever asks: never part of the run's change set."""

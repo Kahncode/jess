@@ -63,10 +63,11 @@ BRAIN = {
     "brain_remember": {"brain.create_page", "brain.remember", "decisions.raise_approval", "people.start_page"},
 }
 # The way out of Jess: what these do is decided by the trust rules (`effects.request`)
-WAY_OUT = dict.fromkeys(
+OWN_EVENTS = dict.fromkeys(
     ("event_cancel", "event_change", "event_create", "event_invite", "event_move", "event_remove_guests"),
     frozenset({"effects.request", "own_events.record", "own_events.record_told"}),
-) | dict.fromkeys(
+)
+WAY_OUT = OWN_EVENTS | dict.fromkeys(
     ("drive_change", "drive_create", "drive_delete", "drive_move", "drive_share"), frozenset({"effects.request"})
 )
 # Jess's own blocks, on its own calendar
@@ -132,6 +133,8 @@ OFFERS = {"calendar_free_times": frozenset[str]()}
 # The tools of the servers you connected, in the run's space: a sub-run only reads, and a tried part gets none
 SERVICE_READS = {"services.read": frozenset[str](), "services_find": frozenset[str]()}
 SERVICE_ACTIONS = {"services.act": frozenset({"effects.request"})}
+# The same, as a script calls them, by the grants of the run that started it: no model is told of it
+SERVICES_IN_SCRIPTS = {"services_use": frozenset({"effects.request"})}
 
 # A question for a researcher, which reads the web in this run's place. Never for a sub-run: it can't start another
 LOOKS_UP = {"web_research": frozenset[str]()}
@@ -141,7 +144,7 @@ HANDS_OVER = {"work_hand_over": frozenset[str]()}
 RESEARCHER: Tools = dict.fromkeys(("web_open", "web_search"), frozenset[str]())
 
 type Tools = Mapping[str, set[str] | frozenset[str]]
-SUB_RUN: Tools = READS | ITEMS | CODE | SCRIPTS | SERVICE_READS
+SUB_RUN: Tools = READS | ITEMS | CODE | SCRIPTS | SERVICE_READS | SERVICES_IN_SCRIPTS
 UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT | OFFERS | REACHES | WRITES_SCRIPTS | SERVICE_ACTIONS | LOOKS_UP
 # A script's own calls: these alone, of those it declares and the run that started it has. No program, and no file of
 # the task: its hosts are declared, never asked for by it
@@ -159,7 +162,33 @@ IN_SCRIPTS: Tools = (
     | KEEP_IN_RITUAL
     | MAIL
     | GO_THROUGH
+    | SERVICES_IN_SCRIPTS
 )
+# In a chat of another agent, only what is in the spaces of its key: nothing of Drive
+AGENTS_CHAT = (
+    dict.fromkeys(
+        ("calendar_read", "items_read", "items_search", "mail_find", "read_source", "search_sources", "spaces_list"),
+        frozenset[str](),
+    )
+    | {"ask_user": ASKS["ask_user"], "mail_write": MAIL["mail_write"]}
+    | OWN_EVENTS
+    | LOOKS_UP
+    | SERVICE_READS
+    | SERVICE_ACTIONS
+)
+YOURS_THERE = ITEMS.keys() - {
+    "items_set_people",
+    "items_split",
+    "labels_add_to_item",
+    "labels_create",
+    "labels_remove_from_item",
+    "labels_rename",
+}
+AS_THE_KEY = {
+    "agent_add_task": {"agents.add_item", "decisions.raise"},
+    "agent_finish_task": {"items.complete"},
+    "agent_update_task": {"agents.update_item", "decisions.raise"},
+}
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
     "chat": UNWATCHED | PLAN | OF_PEOPLE | OWN_RULES | CHANGE_RITUALS | REVIEW | MAIL | GO_THROUGH | HANDS_OVER,
@@ -174,7 +203,13 @@ AGENT_RUNS: dict[str, Tools | None] = {
     "answer": None,
 }
 # A run with a purpose of its own: a chat's turn, by what the chat is for, and a sub-run
-OF_THEIR_OWN: dict[str, Tools] = {"interview": INTERVIEW, "researcher": RESEARCHER}
+OF_THEIR_OWN: dict[str, Tools] = {
+    "interview": INTERVIEW,
+    "researcher": RESEARCHER,
+    # In a chat of another agent of yours: what you ask for there, and what it asks for, as its key's own
+    "agents_chat": AGENTS_CHAT | {name: each for name, each in ITEMS.items() if name in YOURS_THERE},
+    "agent": AGENTS_CHAT | AS_THE_KEY,
+}
 
 
 @dataclass(frozen=True)
@@ -238,5 +273,6 @@ OF_MAIL = {
 # The two of a file, one after the other
 OF_SOURCES = {"sources.read_run", "sources.go_run"}
 # Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `ritual` and `ritual_try` rows,
-# and for the work of a chat, those of the `background` row that its turn had too (test_handed_work_security.py)
-AGENT_JOBS = {"rituals.part_run", "rituals.try_run", "chats.work"}
+# and for the work of a chat, those of the `background` row that its turn had too (test_handed_work_security.py). The one
+# that reads an API's description has none, and starts a researcher (test_apis.py)
+AGENT_JOBS = {"rituals.part_run", "rituals.try_run", "chats.work", "connections.describe_api"}

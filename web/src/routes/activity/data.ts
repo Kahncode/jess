@@ -7,10 +7,12 @@ import { api, dataOf, type Schemas } from "@/api/client";
 import type { Formatter } from "@/lib/format";
 
 export type Entry = Schemas["EntryOut"];
-export type Who = "jess" | "you";
+export type Who = "jess" | "you" | "agents";
 
 export interface Filters {
   who: Who;
+  /** The key of the one of your other agents whose entries are shown; null for all. */
+  agent: string | null;
   /** The space chosen on this device; null for all. */
   space: string | null;
   failed: boolean;
@@ -18,7 +20,11 @@ export interface Filters {
 }
 
 // What Jess did includes what the system did for it, such as noting the device's time zone
-const ACTORS: Record<Who, Schemas["Actor"][]> = { jess: ["jess", "system"], you: ["you"] };
+const ACTORS: Record<Who, Schemas["Actor"][]> = {
+  jess: ["jess", "system"],
+  you: ["you"],
+  agents: ["agent"],
+};
 
 export function activityQuery(filters: Filters) {
   return infiniteQueryOptions({
@@ -29,6 +35,7 @@ export function activityQuery(filters: Filters) {
           params: {
             query: {
               actor: ACTORS[filters.who],
+              agent_key_id: filters.agent,
               space_id: filters.space,
               failed: filters.failed || null,
               q: filters.search || null,

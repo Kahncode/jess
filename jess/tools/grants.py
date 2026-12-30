@@ -45,6 +45,44 @@ _IN_A_TRY = frozenset(
     }
 )
 
+# In a chat of another agent, only what stays in the spaces of its key (tech §1.20), so named one by one too. Not the
+# brain, the days, the labels or the scripts, which are in no space, nor what changes how you live with Jess
+_IN_AN_AGENTS_CHAT = frozenset(
+    {
+        "ask_user",
+        "calendar_read",
+        "event_cancel",
+        "event_change",
+        "event_create",
+        "event_invite",
+        "event_move",
+        "event_remove_guests",
+        "items_read",
+        "items_search",
+        "mail_find",
+        "mail_write",
+        "read_source",
+        "search_sources",
+        "services_find",
+        "spaces_list",
+        "web_research",
+        SERVICE_READS,
+        SERVICE_ACTIONS,
+    }
+)
+_YOURS_THERE = frozenset(
+    {
+        "items_bring_back",
+        "items_change",
+        "items_complete",
+        "items_create",
+        "items_drop",
+        "items_set_aside",
+        "items_wait",
+        "items_write_notes",
+    }
+)
+
 
 def grants_for(kind: RunKind, trigger: str) -> frozenset[str]:
     """The names of the tools such a run gets, for `NewRun.grants`. Only an agent's run has any."""
@@ -52,6 +90,12 @@ def grants_for(kind: RunKind, trigger: str) -> frozenset[str]:
         return frozenset()
     if trigger == "ritual_try":
         return _IN_A_TRY
+    if trigger == "agents_chat":
+        # You write there: what you ask for is yours
+        return _IN_AN_AGENTS_CHAT | _YOURS_THERE
+    if trigger == "agent":
+        own = {name for name, each in TOOLS.items() if GivenTo.AGENT in each.given_to}
+        return _IN_AN_AGENTS_CHAT | own
     purpose = _BY_TRIGGER[trigger]
     services = {SERVICE_READS: EVERY_RUN, SERVICE_ACTIONS: NOT_SUB_RUNS}
     given = {name: each.given_to for name, each in TOOLS.items()} | services
@@ -60,4 +104,4 @@ def grants_for(kind: RunKind, trigger: str) -> frozenset[str]:
 
 def offered(held: HeldRun) -> list[Tool]:
     """All of Jess's own that the model sees, in one order, so that what it is told stays the same from one turn to the next."""
-    return [TOOLS[name] for name in sorted(held.grants) if name in TOOLS]
+    return [TOOLS[name] for name in sorted(held.grants) if name in TOOLS and not TOOLS[name].only_in_scripts]

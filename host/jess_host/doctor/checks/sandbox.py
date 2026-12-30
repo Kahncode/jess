@@ -11,7 +11,7 @@ from jess_host.doctor.facts import Container, Context, FactUnavailableError
 from jess_host.install import apparmor
 from jess_host.install.layout import SANDBOX_CA
 
-_NETWORKS = {"jess-sandbox": JESS, "sandbox": {"egress"}}
+_NETWORKS = {"jess-sandbox": JESS, "sandbox": {"egress", "egress-home"}}
 
 
 @check("sandbox", group="security")

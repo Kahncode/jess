@@ -25,7 +25,7 @@ class McpServers:
             raise WrongConnectionError
         with transaction(self._path) as db:
             held = _read(db, server.connection)
-            if held is not None and (held.user, held.address) != (server.user, server.address):
+            if held is not None and _goes(held) != _goes(server):
                 raise RefusedAddressError
             db.execute(
                 "INSERT INTO mcp_servers VALUES (?, ?) ON CONFLICT (connection) DO UPDATE SET content = excluded.content",
@@ -47,10 +47,15 @@ class McpServers:
 
 
 def on_the_web(server: McpServer) -> str:
-    """Its address. WrongConnectionError: it has none, for it runs in the sandbox."""
+    """Its address. WrongConnectionError: it has none, for it runs in the sandbox or is an API."""
     if server.address is None:
         raise WrongConnectionError
     return server.address
+
+
+def _goes(server: McpServer) -> tuple[UUID, str | None, frozenset[str] | None]:
+    """Whose it is and where it goes, which never changes: a key was given for this."""
+    return server.user, server.address, frozenset(server.api.hosts) if server.api else None
 
 
 def _read(db: sqlite3.Connection, connection: str) -> McpServer | None:

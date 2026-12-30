@@ -40,6 +40,8 @@ class Chat(Base):
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
     user_id: Mapped[UUID] = user_id_column()
+    # The key of the agent of yours that writes in it (tech §1.20): each of its turns is limited to that key's spaces
+    agent_key_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("agent_keys.id"), index=True)
     # The start of its first message
     title: Mapped[str] = mapped_column(Text)
     # Its own model; None: the one conversations use
@@ -60,11 +62,15 @@ class Chat(Base):
 
 
 class Message(Base):
-    """Something you wrote, or a reply. Yours has no run until one read it: it can be removed until then."""
+    """
+    Something you or an agent of yours wrote, or a reply. What was written has no run until one read it.
+
+    `author` alone says whose words they are: an agent's never count as yours (D183).
+    """
 
     __tablename__ = "messages"
     __table_args__ = (
-        CheckConstraint("author IN ('you', 'jess')", name="author"),
+        CheckConstraint("author IN ('you', 'agent', 'jess')", name="author"),
         CheckConstraint(f"ended IN {ENDINGS} AND (author = 'jess') = (ended IS NOT NULL)", name="ended"),
         CheckConstraint("author = 'jess' OR (steps IS NULL AND over_limit IS NULL AND reason IS NULL)", name="reply"),
         CheckConstraint("author = 'you' OR own_words IS NULL", name="own_words"),

@@ -51,7 +51,9 @@ function StepField({ field, value }: { field: GuideField<string>; value: string 
         />
       </span>
       {field.secret && (
-        <span className="small muted">Goes straight to your vault. I never see it.</span>
+        <span className="small muted">
+          {field.hint ?? "Goes straight to your vault. I never see it."}
+        </span>
       )}
     </div>
   );
@@ -65,12 +67,14 @@ function Step({
   n,
   values,
   saved,
+  inside,
   onStep,
 }: {
   step: GuideStep<string>;
   n: number;
   values: Values;
   saved: Saved;
+  inside: ReactNode;
   onStep: SetupGuideProps<string>["onStep"];
 }) {
   return (
@@ -96,6 +100,11 @@ function Step({
           <Command>{value}</Command>
         </div>
       ))}
+      {step.then && (
+        <p className="muted">
+          <Words of={step.then} />
+        </p>
+      )}
       {step.fields?.map((field) =>
         field.id in saved ? (
           <Fragment key={field.id}>{saved[field.id]}</Fragment>
@@ -103,6 +112,7 @@ function Step({
           <StepField key={field.id} field={field} value={values[field.id]} />
         ),
       )}
+      {inside}
     </section>
   );
 }
@@ -120,6 +130,8 @@ export interface SetupGuideProps<F extends string> {
   onTyped?: (field: F, value: string, form: HTMLFormElement) => void;
   /** The step you went to, from 1: a field or a link of it. */
   onStep?: ((step: number) => void) | undefined;
+  /** The end of a step itself, by its number: what Jess has to show or ask there, such as a list only it knows. */
+  inside?: Readonly<Record<number, ReactNode>>;
   /** Shown after a step, by its number: what to choose before the next one. */
   after?: Readonly<Record<number, ReactNode>>;
   /** In place of the test's button: what ends the page this guide is on, with a button that submits. */
@@ -154,6 +166,7 @@ export function SetupGuide<F extends string>({
   saved = {},
   onTyped,
   onStep,
+  inside = {},
   after = {},
   end,
   busy,
@@ -187,6 +200,7 @@ export function SetupGuide<F extends string>({
             n={i + 1}
             values={values as Values}
             saved={saved as Saved}
+            inside={inside[i + 1]}
             onStep={onStep}
           />
           {after[i + 1]}

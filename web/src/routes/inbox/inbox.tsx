@@ -9,6 +9,7 @@ import { useUpdatingBackInS } from "@/lib/updating";
 import { AddedAside } from "@/routes/inbox/added-card";
 import { LessOfThis, NothingLeft } from "@/routes/inbox/interrupted";
 import { AccountAside } from "@/routes/inbox/account-card";
+import { HomeRouteAside } from "@/routes/inbox/home-route-aside";
 import { KitAside } from "@/routes/inbox/kit-card";
 import { type Shown, useInbox, useOnline } from "@/routes/inbox/data";
 import { Band, Keys, List, PhoneTop } from "@/routes/inbox/parts";
@@ -181,6 +182,7 @@ function Pane({ flow, shown }: { flow: ReturnType<typeof useFlow>; shown: Shown 
       {!closed && <PlanAside card={card} />}
       {!closed && <ReviewAside card={card} />}
       {!closed && <ModelAside card={card} />}
+      {!closed && <HomeRouteAside card={card} />}
       {!closed && <LearningAside card={card} />}
       {!closed && <OwnRuleAside card={card} />}
       {!closed && <AddedAside card={card} />}

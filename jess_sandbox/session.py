@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import json
 from asyncio import StreamReader, StreamWriter
+from collections.abc import Mapping
 from contextlib import AbstractAsyncContextManager, nullcontext
 from dataclasses import dataclass, field
 
@@ -11,7 +12,7 @@ from jess_sandbox import confine, watch
 from jess_sandbox.asked import Asked, RefusedError
 from jess_sandbox.confined import Command, Confined
 from jess_sandbox.places import Places
-from jess_sandbox.way_out import PROXY, way_out
+from jess_sandbox.way_out import PROXIES, way_out
 from shared.sandbox_frames import LEASE_SECONDS, MOST_BYTES, FrameError, Kind, Reason, frame, read_frame
 
 _READ = 64 * 1024
@@ -37,7 +38,7 @@ class Session:
     places: Places
     command: Command = confine.command
     lease_seconds: float = LEASE_SECONDS
-    proxy: tuple[str, int] = PROXY
+    proxies: Mapping[str, tuple[str, int]] = field(default_factory=lambda: PROXIES)
     _printed: int = field(default=0, init=False)
     # Jess sent the empty frame that ends the run's files
     _all_sent: bool = field(default=False, init=False)
@@ -90,7 +91,9 @@ class Session:
         await self._say(Kind.ENDED, json.dumps({"reason": reason, "exit_code": code}).encode())
 
     def _way_out(self, run: Confined, asked: Asked) -> AbstractAsyncContextManager[None]:
-        return nullcontext() if asked.way_out is None else way_out(run.gate, asked.way_out, self.proxy)
+        if asked.way_out is None:
+            return nullcontext()
+        return way_out(run.gate, asked.way_out, self.proxies[asked.route])
 
     async def _rest_of_files(self, heard: asyncio.Queue[tuple[Kind, bytes]]) -> None:
         """

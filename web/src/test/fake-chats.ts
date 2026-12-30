@@ -39,6 +39,9 @@ const message = (id: string, more: Partial<Message>): Message => ({
 export const you = (id: string, text: string, more: Partial<Message> = {}) =>
   message(id, { text, ...more });
 
+/** Written by the agent the chat is of. */
+export const theirs = (id: string, text: string) => message(id, { author: "agent", text });
+
 export const said = (id: string, text: string, more: Partial<Message> = {}) =>
   message(id, { author: "jess", text, ended: "answer", ...more });
 
@@ -55,6 +58,7 @@ export const work = (more: Partial<Schemas["ReplyWork"]> = {}): Schemas["ReplyWo
 export const chat = (id: string, more: Partial<Chat> = {}): Chat => ({
   id,
   title: `Chat ${id}`,
+  agent: null,
   model: null,
   guide: null,
   page: null,
@@ -76,6 +80,7 @@ export const listed = (
 ): Schemas["ChatListed"] => ({
   id,
   title,
+  agent: null,
   gist: "",
   state: null,
   updated_at: "2026-12-17T09:40:00Z",

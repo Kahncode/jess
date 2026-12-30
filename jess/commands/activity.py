@@ -16,6 +16,7 @@ from sqlalchemy import Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.activity_why import WhyCould, why_of
+from jess.commands.agent_keys.views import names_of
 from jess.commands.changes import ChangedSince, RecordedChange, changed_since, read_changes
 from jess.commands.layer import Actor
 from jess.commands.notifications.read import NotificationView, notified_in
@@ -36,6 +37,8 @@ class ActivityFilter:
     # True: only failures; False: no failures; None: both
     failed: bool | None = None
     search: str | None = None
+    # The key of an agent of yours
+    agent_key_id: UUID | None = None
 
 
 class EffectEntry(BaseModel):
@@ -61,6 +64,8 @@ class Entry:
     id: UUID
     created_at: datetime
     actor: Actor
+    # The agent of yours that did it, as its key is named
+    agent: str | None
     summary: str
     space_id: UUID | None
     failure: str | None
@@ -97,6 +102,8 @@ def _query(where: ActivityFilter, before: UUID | None, limit: int) -> Select[Cha
         query = query.where(ChangeSet.id < before)
     if where.actors is not None:
         query = query.where(ChangeSet.actor.in_([actor.value for actor in where.actors]))
+    if where.agent_key_id is not None:
+        query = query.where(ChangeSet.agent_key_id == where.agent_key_id)
     if where.space_id is not None:
         query = query.where(ChangeSet.space_id == where.space_id)
     if where.failed is not None:
@@ -153,6 +160,7 @@ async def _entry(session: AsyncSession, change_set: ChangeSet, changes: list[Rec
         id=change_set.id,
         created_at=change_set.created_at,
         actor=Actor(change_set.actor),
+        agent=None,
         summary=change_set.summary,
         space_id=change_set.space_id,
         failure=change_set.failure,
@@ -177,9 +185,12 @@ async def read_activity(
     changes = await read_changes(session, ids)
     undone = await _undone(session, ids)
     notified = await notified_in(session, ids)
+    agents = await names_of(session, {cs.agent_key_id for cs in page if cs.agent_key_id is not None})
     entries = [
         replace(
-            await _entry(session, cs, changes.get(cs.id, []), undone=cs.id in undone), notified=notified.get(cs.id, [])
+            await _entry(session, cs, changes.get(cs.id, []), undone=cs.id in undone),
+            notified=notified.get(cs.id, []),
+            agent=None if cs.agent_key_id is None else agents.get(cs.agent_key_id),
         )
         for cs in page
     ]

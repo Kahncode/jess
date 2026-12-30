@@ -21,11 +21,11 @@ def add_approvals(app: FastAPI, vault: Vault) -> None:
     def approve(body: Approve) -> None:
         vault.check_open()
         approved = Approved(id=body.id, change=body.change, approved_at=datetime.now(UTC))
-        _write(vault.path.with_name(APPROVED_FILE), approved.model_dump_json())
+        write_whole(vault.path.with_name(APPROVED_FILE), approved.model_dump_json())
 
 
-def _write(path: Path, content: str) -> None:
-    """Whole or not at all: the updater reads it as soon as it is there."""
+def write_whole(path: Path, content: str) -> None:
+    """Whole or not at all, for you alone: its reader takes it as soon as it is there."""
     descriptor, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as file:

@@ -6,6 +6,7 @@ How to write a command: docs/guides/backend.md, Commands.
 
 from jess.commands import (
     accounts,
+    agent_keys,
     agreement,
     backups,
     brain,
@@ -20,6 +21,7 @@ from jess.commands import (
     effects,
     free_times,
     going_through,
+    home_route,
     imports,
     injection,
     items,
@@ -72,6 +74,7 @@ __all__ = [
     "Executed",
     "NotFoundError",
     "accounts",
+    "agent_keys",
     "agreement",
     "backups",
     "brain",
@@ -87,6 +90,7 @@ __all__ = [
     "execute",
     "free_times",
     "going_through",
+    "home_route",
     "imports",
     "injection",
     "items",

@@ -1,7 +1,7 @@
 """
 Your limits a month (features §21): one for everything, $20 until you change it, and optional ones.
 
-A limit on a space, a project or a routine comes on top: a call needs room in each that applies to it. A project's
+A limit on a space, a project, a routine or the key of another agent comes on top: a call needs room in each that applies to it. A project's
 covers the projects inside it. What a month is follows your home time zone.
 """
 
@@ -24,6 +24,7 @@ from jess.commands.layer import Command, Done, NotFoundError
 from jess.commands.runs.cards import home_zone
 from jess.commands.runs.registry import RoutineName, label_of, routine_named
 from jess.commands.spaces import SpaceNotFoundError
+from jess.db.agent_models import AgentKeyRow
 from jess.db.model_models import Allowance, CostEntry
 from jess.db.models import Decision, Item, Space
 from jess.db.time_models import Routine
@@ -51,18 +52,24 @@ class NoRoutineError(NotFoundError):
         super().__init__("No such routine")
 
 
+class NoAgentError(NotFoundError):
+    def __init__(self) -> None:
+        super().__init__("No such key")
+
+
 class Target(BaseModel):
-    """What a limit is on: a space, a project or a routine; none of them: everything."""
+    """What a limit is on: a space, a project, a routine or an agent of yours, by its key; none of them: everything."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
     space_id: UUID | None = None
     project_id: UUID | None = None
     routine: RoutineName | None = None
+    agent_key_id: UUID | None = None
 
     @model_validator(mode="after")
     def _one(self) -> Self:
-        if sum(each is not None for each in (self.space_id, self.project_id, self.routine)) > 1:
-            msg = "A limit is on one thing: a space, a project or a routine"
+        if sum(each is not None for each in (self.space_id, self.project_id, self.routine, self.agent_key_id)) > 1:
+            msg = "A limit is on one thing: a space, a project, a routine or an agent"
             raise ValueError(msg)
         return self
 
@@ -74,6 +81,7 @@ class Target(BaseModel):
     def key(self) -> str:
         """It in a card's matter."""
         named = (("space", self.space_id), ("project", self.project_id), ("routine", self.routine))
+        named += (("agent", self.agent_key_id),)
         return next((f"{kind}:{value}" for kind, value in named if value is not None), "everything")
 
     def row(self) -> ColumnElement[bool]:
@@ -88,6 +96,8 @@ class Target(BaseModel):
             return CostEntry.space_id == self.space_id
         if self.project_id is not None:
             return CostEntry.project_id.in_(subtree(self.project_id))
+        if self.agent_key_id is not None:
+            return CostEntry.agent_key_id == self.agent_key_id
         return true() if self.routine is None else CostEntry.routine == self.routine
 
 
@@ -141,7 +151,7 @@ async def all_limits(session: AsyncSession) -> list[Limit]:
 
 
 def _target(row: Allowance) -> Target:
-    return Target(space_id=row.space_id, project_id=row.project_id, routine=row.routine)
+    return Target(space_id=row.space_id, project_id=row.project_id, routine=row.routine, agent_key_id=row.agent_key_id)
 
 
 async def limit_names(session: AsyncSession, target: Target) -> str:
@@ -154,6 +164,9 @@ async def limit_names(session: AsyncSession, target: Target) -> str:
         ).scalar_one_or_none() or ""
     if target.routine is not None:
         return await label_of(session, target.routine)
+    if target.agent_key_id is not None:
+        name = select(AgentKeyRow.name).where(AgentKeyRow.id == target.agent_key_id)
+        return (await session.execute(name)).scalar_one_or_none() or ""
     return "everything"
 
 
@@ -168,6 +181,10 @@ async def _check(session: AsyncSession, target: Target) -> None:
         known = select(Routine.id).where(Routine.name == target.routine)
         if (await session.execute(known)).first() is None:
             raise NoRoutineError
+    if target.agent_key_id is not None:
+        key = select(AgentKeyRow.id).where(AgentKeyRow.id == target.agent_key_id, AgentKeyRow.removed_at.is_(None))
+        if (await session.execute(key)).first() is None:
+            raise NoAgentError
 
 
 async def _close_card(session: AsyncSession, target: Target) -> None:
@@ -179,7 +196,7 @@ async def _close_card(session: AsyncSession, target: Target) -> None:
 
 
 class SetLimit(Command[None]):
-    """Set the most a month for everything, a space, a project or a routine; None: no limit of its own, or the default."""
+    """Set the most a month for everything, a space, a project, a routine or an agent; None: no limit of its own, or the default."""
 
     command = "costs.set_limit"
     target: Target = EVERYTHING

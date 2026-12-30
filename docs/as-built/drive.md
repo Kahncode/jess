@@ -1,6 +1,6 @@
 # Drive
 
-What Jess sees in an account's Drive, as you choose it, and what it does there ([features §18b](../spec/features/07-security-and-connectors.md), [tech §5.1](../spec/technical/05-connectors.md), D184, D191, D192; migration 0103). Files are found, read and changed where they are, and never copied. `jess/commands/drive/`, `jess/providers/files.py`, `jess_secrets/google/drive*.py`. Part of the [backend](backend.md).
+What Jess sees in an account's Drive, as you choose it, and what it does there ([features §18b](../spec/features/07-security-and-connectors.md), [tech §5.1](../spec/technical/05-connectors.md), D184, D192, D193; migration 0107). Files are found, read and changed where they are, and never copied. `jess/commands/drive/`, `jess/providers/files.py`, `jess_secrets/google/drive*.py`. Part of the [backend](backend.md).
 
 ## What you allow
 
@@ -12,7 +12,7 @@ What Jess sees in an account's Drive, as you choose it, and what it does there (
   | also notes from Google Meet | and `drive.meet.readonly` |
   | also folders you pick, or all of it | and `drive.readonly`, or `drive` to file things there too |
 
-- **Folders** are kept by Google's ids, at most 50, given by their links: a list of all your folders is what the vault keeps from Jess (D191). Their names are read at Google each time, by `GET /api/connections/{id}/drive`, and stored nowhere.
+- **Folders** are kept by Google's ids, at most 50, given by their links: a list of all your folders is what the vault keeps from Jess (D192). Their names are read at Google each time, by `GET /api/connections/{id}/drive`, and stored nowhere.
 - **More** works once you signed in for it: what isn't allowed yet is in the connection's `missing`. A wider permission stands for those within it (`lacking` in [`shared/sign_in_contract.py`](../../shared/sign_in_contract.py)).
 - **Less** is so at once, whatever Google still allows: `secrets` is told before the choice is committed, and when it doesn't answer, nothing changes. It is told again each time a Drive is opened (`opening.py`), with the account's row locked, so an undo or going back to a time reaches it too.
 - **The setup's test** (`POST /api/connections/{id}/test`) checks each permission of the choice, asks Drive once, and looks for each folder. What it finds never breaks the connection. The Google guide has you turn on the Drive API for every account, as the files Jess makes are always asked for; one switched off is said, with its link.
@@ -37,7 +37,7 @@ What Jess sees in an account's Drive, as you choose it, and what it does there (
 - **`drive_find`** asks each Drive's own search, or gives the files attached to an event of your calendars. It counts the Drives that didn't answer. With only Meet's notes chosen, a search finds none of them: they are found by their event.
 - **`drive_read`** gives ten passages from a position, with the file's link. Google's documents and slides are exported as text, a spreadsheet's first sheet as CSV. All of it goes through [the process that reads documents](sources.md#the-process-that-reads-a-document).
 - **Not read:** pictures, scans, recordings, kinds that need [a reader of their own](sources.md#any-other-kind), and files over 10 MB. The answer says so.
-- **All of it is [someone else's words](outside-words.md),** also in files you own (D192): it taints the run. Each file is in `run_sources` (kind `file`), and a text for someone else says on its card that a file of your Drive was used (`sharing.py`).
+- **All of it is [someone else's words](outside-words.md),** also in files you own (D193): it taints the run. Each file is in `run_sources` (kind `file`), and a text for someone else says on its card that a file of your Drive was used (`sharing.py`).
 - **Kept:** nothing but excerpts. A file's text goes to no table and no log; a passage that seems to give Jess orders is quoted on its [warning card](outside-words.md), and what Jess writes from a file is kept where it writes it.
 
 ## Changing files
