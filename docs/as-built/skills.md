@@ -40,7 +40,7 @@ A run that followed a skill went wrong when it failed, or when you corrected wha
 - **A fix is written,** unless one is on its way or waits for you, by `skills.fix_run`: a model without tools that reads the skill and what became of both runs. It is a draft. Nothing in use changes. If you changed the skill meanwhile, there is no draft.
 - **A routine that uses it asks first:** its next run ends `blocked`, with a card (`skills.failing`), **Run it anyway** or **Skip this time**. A yes is for one run. It stops once the skill changes or a run goes well. The try right after a correction proves nothing by itself.
 
-A routine uses a skill once one of its runs read it, for as long as there is such a routine.
+A routine uses a skill once a [part of it](routines.md#a-routine-and-its-parts) names it, or one of its runs read it, for as long as there is such a routine.
 
 ## Parked
 

@@ -50,6 +50,9 @@ register_part(PartKind("mail.to_answer", "Mail to answer", Mails, to_answer))  #
 ```
 
 - **Register it at import,** from a module `jess.commands` imports. It gets the run's session and its moment, reads, and never writes nor calls a model.
+- **One that starts work of its own** gives `of_run` in the place of `rows` (`no_rows`): it gets a `Moment`, with when the routine last ran and what started this run, and says in its rows what it started.
+- **Your own parts, skills and scripts** take a run each, one after the other: `found_before` (`jess/commands/routines/found.py`) is what those before gave. Whatever a model is told of it goes through the gate, and a run told someone else's words starts tainted.
+- **A new kind of event** is a class of `StartsOn` (`schedule.py`), its rows in `events.py`, each with a key that stays the same however often it is found, and its words in `saying.py`. Its name is stored, and `ck_made_routines_event` lists it.
 - **Give no row when there is nothing to say.** Let an error through: the run shows that part as failed, and the others go on.
 - **`untrusted` is true** for a row with any word someone else may have written, such as a subject or an event's title. It has no default.
 - **`only_new=True`** leaves out a row that opens what an earlier part of the same run showed. `counted` gives the words, for one and for more, that count its rows with a `link` in the notification of [a routine Jess ships](../as-built/brief-and-wrap.md#what-they-say); `apart=True` counts them in a sentence of their own.
