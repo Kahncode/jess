@@ -7,8 +7,9 @@ from uuid import UUID
 
 from jess.commands.layer import NotForRunsError
 from jess.commands.secrets.calling import SecretsCalls, Sent
+from shared.api_contract import API_USE_PATH
 from shared.effect_contract import Claim
-from shared.forward_contract import RunLease
+from shared.forward_contract import ForwardResponse, RunLease
 from shared.mcp_contract import (
     MCP_USE_PATH,
     FinishMcpSignIn,
@@ -25,6 +26,8 @@ from shared.secrets_contract import OpenedField
 
 # Longer than `secrets` waits for the few pages that say how a server signs in
 _SECONDS = 90
+# Longer than `secrets` waits for an API
+_API_SECONDS = 80
 # What a run asked for, as its refusal says it
 _YOURS = "what you allowed"
 
@@ -89,6 +92,19 @@ class McpCalls(SecretsCalls):
         says: dict[str, Any] = {} if self._lease is None else {"run": self._lease()}
         says |= {} if self._effect is None else {"effect": self._effect}
         await self._call("POST", MCP_USE_PATH, body=use.model_copy(update=says).model_dump_json())
+
+    async def use_api(self, use: McpUse) -> ForwardResponse:
+        """
+        One use of an operation of an API you connected (tech §5.8): what it answered, whatever its status.
+
+        EffectNotAllowedError, AddressNotAllowedError: it isn't one you picked or allowed, so nothing was sent.
+        """
+        says: dict[str, Any] = {} if self._lease is None else {"run": self._lease()}
+        says |= {} if self._effect is None else {"effect": self._effect}
+        body = use.model_copy(update=says).model_dump_json()
+        with self._sent.trying():
+            answer = await self._call("POST", API_USE_PATH, body=body, wait=_API_SECONDS)
+        return ForwardResponse.model_validate_json(answer)
 
     @contextmanager
     def making(self) -> Iterator[None]:

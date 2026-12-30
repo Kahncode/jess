@@ -17,6 +17,7 @@ from sqlalchemy.exc import NoResultFound
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.mcp.acting import UseTool
+from jess.commands.mcp.apis.asking import check_arguments
 from jess.commands.mcp.client import ToolRefusedError
 from jess.commands.mcp.using import ServiceAnswer, Usable, read, usable_tools
 from jess.commands.runs.leases import HeldRun
@@ -124,6 +125,7 @@ def _function(usable: Usable) -> Any:  # noqa: ANN401 - a tool's function
         required = usable.pin.input.get("required", [])
         if isinstance(required, list) and any(each not in given.root for each in required):
             raise ToolRefusedError
+        check_arguments(usable.pin, given.root)
         if usable.pin.acts:
             return await run_effect(call, UseTool.of(usable, given.root))
         answer = await read(call.held.record, call.held.client, usable, given.root)

@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 
 from jess_secrets.fields import Fields
 from jess_secrets.mcp.access import McpAccess
+from jess_secrets.mcp.apis import ApiBroker
 from jess_secrets.mcp.broker import McpBroker
 from jess_secrets.mcp.discovery import look
 from jess_secrets.mcp.errors import McpRefusedError
@@ -17,6 +18,8 @@ from jess_secrets.mcp.sign_ins import McpSignIns
 from jess_secrets.mcp.web import public_address
 from jess_secrets.streaming import StreamedAnswer
 from jess_secrets.vault import Vault
+from shared.api_contract import API_USE_PATH
+from shared.forward_contract import ForwardResponse
 from shared.mcp_contract import (
     MCP_REFUSED,
     MCP_STREAM_PATH,
@@ -38,7 +41,7 @@ from shared.secrets_contract import Connection, OpenedField
 def add_mcp(app: FastAPI, vault: Vault, http: httpx2.AsyncClient, fields: Fields, origin: str | None) -> McpSignIns:
     servers, access = McpServers(vault.path), McpAccess(vault, http)
     sign_ins = McpSignIns(servers, access, origin)
-    _add_uses(app, McpBroker(servers, access))
+    _add_uses(app, McpBroker(servers, access), ApiBroker(servers, access))
 
     @app.post("/mcp/look")
     async def look_at(body: LookAt) -> McpLook:
@@ -80,7 +83,7 @@ def add_mcp(app: FastAPI, vault: Vault, http: httpx2.AsyncClient, fields: Fields
     return sign_ins
 
 
-def _add_uses(app: FastAPI, broker: McpBroker) -> None:
+def _add_uses(app: FastAPI, broker: McpBroker, apis: ApiBroker) -> None:
     @app.post(MCP_STREAM_PATH, response_model=None)
     async def stream(body: McpRequest) -> StreamedAnswer:
         """The server's answer as it arrives (`shared.stream_contract`). A refusal comes before anything is sent."""
@@ -90,3 +93,8 @@ def _add_uses(app: FastAPI, broker: McpBroker) -> None:
     def allow(body: McpUse) -> None:
         """Whether this use of a server in the sandbox may be made. A yes it names is then used up."""
         broker.allow(body)
+
+    @app.post(API_USE_PATH)
+    async def use(body: McpUse) -> ForwardResponse:
+        """One use of an operation you picked, and what the API answered, whatever its status."""
+        return await apis.use(body)

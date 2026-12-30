@@ -7,6 +7,9 @@ which it reads first: a call of any other tool, or of an action nothing allowed,
 
 One that runs in the sandbox is reached by `jess` itself. `secrets` keeps the hosts you accepted for it, holds its keys to
 them, and says of each use whether it may be made (`McpUse`).
+
+An API connected from its description (tech §5.8) is a connection like these, whose tools are its operations: `jess` names
+one, with its arguments, and `secrets` writes the request (`shared.api_contract`).
 """
 
 from enum import StrEnum
@@ -15,6 +18,7 @@ from uuid import UUID
 
 from pydantic import Base64Bytes, Field, StringConstraints, model_validator
 
+from shared.api_contract import Api
 from shared.effect_contract import Claim
 from shared.forward_contract import RunLease
 from shared.secrets_contract import Connection, Data, Expiry, Host, Line
@@ -100,7 +104,7 @@ class McpServer(Data):
 
     user: UUID
     connection: Connection
-    # Never another one: a new address is a new connection. None: it runs in the sandbox
+    # Never another one: a new address is a new connection. None: it runs in the sandbox, or `api` says where it goes
     address: Address | None = None
     way: Way
     # Where its key goes: `<header>: <prefix><key>`
@@ -111,12 +115,28 @@ class McpServer(Data):
     # Of one in the sandbox: all it reaches, and the keys that go there alone
     hosts: Annotated[tuple[Host, ...], Field(max_length=MOST_HOSTS)] = ()
     keys: Annotated[tuple[LocalKey, ...], Field(max_length=MOST_KEYS)] = ()
+    # Of an API connected from its description
+    api: Api | None = None
 
     @model_validator(mode="after")
     def _is_one_or_the_other(self) -> Self:
         local = self.way is Way.LOCAL
+        if self.api is not None:
+            return self._is_an_api(self.api)
         if local != (self.address is None) or (not local and (self.hosts or self.keys)):
             msg = "a server has an address, or runs in the sandbox with its hosts and its keys"
+            raise ValueError(msg)
+        return self
+
+    def _is_an_api(self, api: Api) -> Self:
+        """Whatever else says that an operation reads, only one that gets something does."""
+        methods = {each.name: each.request.method for each in api.operations}
+        way = Way.OPEN if api.key is None else Way.KEY
+        if self.address is not None or self.hosts or self.keys or self.way is not way:
+            msg = "an API has its hosts, and its key or none"
+            raise ValueError(msg)
+        if {*self.reads, *self.actions} != methods.keys() or any(methods[each] != "GET" for each in self.reads):
+            msg = "each tool is an operation, and a read is a GET"
             raise ValueError(msg)
         return self
 
@@ -189,7 +209,11 @@ class McpRequest(Data):
 
 
 class McpUse(Data):
-    """One use of a tool of a server in the sandbox, which `jess` makes itself once `secrets` said that it may."""
+    """
+    One use of a tool, by its name and arguments.
+
+    Of a server in the sandbox, `jess` makes it itself once `secrets` said that it may. Of an API, `secrets` makes it.
+    """
 
     user: UUID
     connection: Connection

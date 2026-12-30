@@ -128,6 +128,8 @@ OFFERS = {"calendar_free_times": frozenset[str]()}
 # The tools of the servers you connected, in the run's space: a sub-run only reads, and a tried part gets none
 SERVICE_READS = {"services.read": frozenset[str](), "services_find": frozenset[str]()}
 SERVICE_ACTIONS = {"services.act": frozenset({"effects.request"})}
+# The same, as a script calls them, by the grants of the run that started it: no model is told of it
+SERVICES_IN_SCRIPTS = {"services_use": frozenset({"effects.request"})}
 
 # A question for a researcher, which reads the web in this run's place. Never for a sub-run: it can't start another
 LOOKS_UP = {"web_research": frozenset[str]()}
@@ -137,7 +139,7 @@ HANDS_OVER = {"work_hand_over": frozenset[str]()}
 RESEARCHER: Tools = dict.fromkeys(("web_open", "web_search"), frozenset[str]())
 
 type Tools = Mapping[str, set[str] | frozenset[str]]
-SUB_RUN: Tools = READS | ITEMS | CODE | SCRIPTS | SERVICE_READS
+SUB_RUN: Tools = READS | ITEMS | CODE | SCRIPTS | SERVICE_READS | SERVICES_IN_SCRIPTS
 UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT | OFFERS | REACHES | WRITES_SCRIPTS | SERVICE_ACTIONS | LOOKS_UP
 # A script's own calls: these alone, of those it declares and the run that started it has. No program, and no file of
 # the task: its hosts are declared, never asked for by it
@@ -155,6 +157,7 @@ IN_SCRIPTS: Tools = (
     | KEEP_IN_RITUAL
     | MAIL
     | GO_THROUGH
+    | SERVICES_IN_SCRIPTS
 )
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
@@ -234,5 +237,6 @@ OF_MAIL = {
 # The two of a file, one after the other
 OF_SOURCES = {"sources.read_run", "sources.go_run"}
 # Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `ritual` and `ritual_try` rows,
-# and for the work of a chat, those of the `background` row that its turn had too (test_handed_work_security.py)
-AGENT_JOBS = {"rituals.part_run", "rituals.try_run", "chats.work"}
+# and for the work of a chat, those of the `background` row that its turn had too (test_handed_work_security.py). The one
+# that reads an API's description has none, and starts a researcher (test_apis.py)
+AGENT_JOBS = {"rituals.part_run", "rituals.try_run", "chats.work", "connections.describe_api"}

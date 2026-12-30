@@ -12,11 +12,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.connections.views import Health
 from jess.commands.decisions.views import database_now
-from jess.commands.layer import NotFoundError
+from jess.commands.layer import CommandError, NotFoundError
+from jess.commands.mcp.apis.views import ApiView, api_views
 from jess.commands.mcp.pins import Difference, Pin, differences
 from jess.commands.secrets.expiring import WARN_BEFORE
 from jess.commands.secrets.inventory import SecretView, list_secrets
-from jess.db.mcp_models import McpPackageRow, McpServerRow, McpToolRow, ServerProblem
+from jess.db.mcp_models import McpApiRow, McpPackageRow, McpServerRow, McpToolRow, ServerProblem
 from shared.mcp_contract import Way, mcp_connection
 from shared.secrets_contract import Kind
 
@@ -50,10 +51,11 @@ class ServerView(BaseModel):
     id: UUID
     space_id: UUID
     name: str
-    # None: it runs on your server, in the sandbox, as `local` says
+    # None: it runs on your server, in the sandbox, as `local` says, or is an API, as `api` says
     address: str | None
     local: LocalView | None
-    transport: Literal["http", "sse"] | None
+    api: ApiView | None
+    transport: Literal["http", "sse", "api"] | None
     way: Way
     key_header: str
     key_prefix: str
@@ -102,6 +104,13 @@ class ServerNotFoundError(NotFoundError):
         super().__init__("No such connection")
 
 
+class NotAcceptedError(CommandError):
+    code = "not_accepted"
+
+    def __init__(self) -> None:
+        super().__init__("You haven't said yes yet to what this does")
+
+
 class ToolNotFoundError(NotFoundError):
     def __init__(self) -> None:
         super().__init__("No such tool")
@@ -124,6 +133,15 @@ async def read_package_row(session: AsyncSession, server_id: UUID, *, lock: bool
     return row
 
 
+async def read_api_row(session: AsyncSession, server_id: UUID, *, lock: bool = False) -> McpApiRow:
+    """What is known of an API. ServerNotFoundError: it is none."""
+    query = select(McpApiRow).where(McpApiRow.server_id == server_id).execution_options(populate_existing=True)
+    row = (await session.execute(query.with_for_update() if lock else query)).scalar_one_or_none()
+    if row is None:
+        raise ServerNotFoundError
+    return row
+
+
 async def tool_rows(session: AsyncSession, server_id: UUID | None = None) -> list[McpToolRow]:
     """Of one server, or of all, by their names."""
     query = select(McpToolRow).order_by(McpToolRow.server_id, McpToolRow.name)
@@ -138,11 +156,12 @@ async def list_servers(session: AsyncSession) -> list[ServerView]:
     rows = (await session.execute(query.execution_options(populate_existing=True))).scalars().all()
     now, secrets, tools = await database_now(session), await list_secrets(session), await tool_rows(session)
     held = (await session.execute(select(McpPackageRow).execution_options(populate_existing=True))).scalars()
-    packages, views = {each.server_id: each for each in held}, []
+    packages, apis, views = {each.server_id: each for each in held}, await api_views(session), []
     for row in rows:
         its = [each for each in secrets if each.connection == mcp_connection(row.id)]
         local = _local(packages[row.id], its) if row.id in packages else None
-        views.append(_view(row, local, [each for each in tools if each.server_id == row.id], its, now))
+        own = [each for each in tools if each.server_id == row.id]
+        views.append(_view(row, local, own, its, now).model_copy(update={"api": apis.get(row.id)}))
     return views
 
 
@@ -193,6 +212,7 @@ def _view(
         {name: getattr(row, name) for name in _COPIED}
         | {
             "local": local,
+            "api": None,
             "health": health,
             "ends_at": ends_at,
             "tools": [_tool(each) for each in tools],

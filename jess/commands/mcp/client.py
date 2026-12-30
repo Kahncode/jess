@@ -28,7 +28,8 @@ from jess.db.fencing import RunStoppedError
 from shared.core.logging import get_logger
 from shared.mcp_contract import McpRequest
 
-type Transport = Literal["http", "sse"]
+# `api`: none of these, but what its description says (`jess.commands.mcp.apis`)
+type Transport = Literal["http", "sse", "api"]
 # To connect and list; and for one use of a tool
 LIST_SECONDS, USE_SECONDS = 60, 180
 _MAX_PAGES = 20
@@ -54,7 +55,7 @@ class ToolRefusedError(CommandError):
 
 @dataclass(frozen=True)
 class Server:
-    """Where a connection goes. `transport`: None until its first list. `address`: None for one in the sandbox."""
+    """Where a connection goes. `transport`: None until its first list. `address`: None for one in the sandbox, and an API."""
 
     id: UUID
     user: UUID
@@ -107,7 +108,7 @@ async def list_tools(secrets: SecretsClient, server: Server) -> Listing:
 
 @asynccontextmanager
 async def session(secrets: SecretsClient, server: Server, transport: Transport) -> AsyncIterator[Session]:
-    """Of one on the web. The others are `jess.commands.mcp.local`'s."""
+    """Of one on the web. The others are those of `jess.commands.mcp.local` and `jess.commands.mcp.apis`."""
     if server.address is None:
         raise ServerFailedError
     road = _Road(secrets, server)

@@ -34,7 +34,7 @@ _NEVER = frozenset(
         "web_open",
         "web_research",
         "web_search",
-        # For a model that looks for a tool: a script names its own
+        # For a model that looks for a tool: a script names its own, for `services_use`
         "services_find",
         # Those of the interview, which runs no script
         "writing_ask",
