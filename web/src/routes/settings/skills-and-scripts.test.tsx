@@ -194,12 +194,14 @@ it("opens a waiting change on its page in the Brain", async () => {
   expect(router.state.location.search).toEqual({ open: "scripts/invoice_check" });
 });
 
-it("answers here a change to what scripts share, its reason shown as plain text", async () => {
+it("answers here a change to what scripts share, with what would be different, as plain text", async () => {
   const why = '<img src="x" onerror="alert(1)"> **Read** dates once';
-  const { writes } = show({ drafts: [draft("d1", { kind: "script", why })] });
+  const said = { different: "Dates read one way", before: "3/4 is March", after: "3/4 is April" };
+  const { writes } = show({ drafts: [draft("d1", { kind: "script", why, ...said })] });
   const waiting = await section("Waiting for you");
   expect(within(waiting).getByText(why)).toBeInTheDocument();
   expect(waiting.querySelector("img, strong")).toBeNull();
+  expect(waiting).toHaveTextContent("Dates read one wayNow3/4 is MarchWith the change3/4 is April");
 
   press(`Use it: ${why}`);
   expect(await within(waiting).findByText("Nothing waits for you.")).toBeInTheDocument();

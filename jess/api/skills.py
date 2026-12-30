@@ -95,7 +95,10 @@ async def lock(session: Session, name: str, body: Locked) -> Written[SkillPage]:
     return await _done(session, name, LockSkill(name=name, locked=body.locked))
 
 
-@router.put("/{name}/space", responses=_NOT_FOUND)
+@router.put(
+    "/{name}/space",
+    responses=_NOT_FOUND | {HTTPStatus.CONFLICT: {"description": "Your own change isn't in use yet: `edit_waits`"}},
+)
 async def limit(session: Session, name: str, body: ForSpace) -> Written[SkillPage]:
     return await _done(session, name, LimitSkill(name=name, space_id=body.space_id))
 

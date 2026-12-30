@@ -63,7 +63,8 @@ function PutTogether({ lines, stays }: SkillDraft) {
   );
 }
 
-function Said({ draft, changes }: { draft: Draft; changes: SkillDraft | undefined }) {
+/** What would be different, and the example. `changes`: the lines of a skill's text. */
+export function Said({ draft, changes }: { draft: Draft; changes?: SkillDraft | undefined }) {
   if (draft.of_release && changes) return <PutTogether {...changes} />;
   return (
     <>

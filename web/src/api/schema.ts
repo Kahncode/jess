@@ -23530,6 +23530,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Your own change isn't in use yet: `edit_waits` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {

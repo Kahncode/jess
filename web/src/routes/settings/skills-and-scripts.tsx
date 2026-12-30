@@ -16,6 +16,8 @@ import {
   skillsQuery,
   titleOf,
 } from "@/routes/library/data";
+import { Said } from "@/routes/library/waiting";
+import { whyAsked } from "@/routes/library/words";
 import { Section } from "@/routes/settings/parts";
 import { Services } from "@/routes/settings/script-services";
 import { useSending } from "@/routes/settings/use-sending";
@@ -64,12 +66,15 @@ function SharedChange({ draft }: { draft: Draft }) {
   const write = useWrite();
   const { busy, refused, send } = useSending();
   const at = { params: { path: { draft_id: draft.id } } };
+  const answer = (
+    path: "/api/library/drafts/{draft_id}/use" | "/api/library/drafts/{draft_id}/drop",
+  ) => void send(() => write((init) => api.POST(path, { ...at, ...init })));
   return (
-    <div>
+    <div className="grid gap-2">
       <Line
         wrap
         main="What scripts share"
-        note={draft.why}
+        note={[draft.why, whyAsked(draft)].filter(Boolean).join(" ")}
         end={
           <>
             <Button
@@ -77,13 +82,9 @@ function SharedChange({ draft }: { draft: Draft }) {
               small
               disabled={busy}
               aria-label={`Use it: ${draft.why}`}
-              onClick={() =>
-                void send(() =>
-                  write((init) =>
-                    api.POST("/api/library/drafts/{draft_id}/use", { ...at, ...init }),
-                  ),
-                )
-              }
+              onClick={() => {
+                answer("/api/library/drafts/{draft_id}/use");
+              }}
             >
               Use it
             </Button>
@@ -92,19 +93,16 @@ function SharedChange({ draft }: { draft: Draft }) {
               small
               disabled={busy}
               aria-label={`Drop it: ${draft.why}`}
-              onClick={() =>
-                void send(() =>
-                  write((init) =>
-                    api.POST("/api/library/drafts/{draft_id}/drop", { ...at, ...init }),
-                  ),
-                )
-              }
+              onClick={() => {
+                answer("/api/library/drafts/{draft_id}/drop");
+              }}
             >
               Drop it
             </Button>
           </>
         }
       />
+      <Said draft={draft} />
       {refused && <Warning>{refused}</Warning>}
     </div>
   );

@@ -74,6 +74,14 @@ async def test_your_change_is_used_at_once_or_kept_with_why_and_undone(desk: Ski
     assert "belongs in code" in kept["value"]["edit"]["problem"]
     assert "Never wait." in desk.path().read_text(encoding="utf-8")
 
+    # Limiting it to a space would write over what is kept
+    async with desk.rituals.chats.work.transaction() as session:
+        home = await space(session, "Home")
+    refused = await desk.rituals.chats.write("PUT", f"{PAGE}/space", {"space_id": str(home)}, status=409)
+    assert refused["error"] == "edit_waits"
+    assert (await _page(desk))["edit"] == kept["value"]["edit"]
+    assert "Never wait." in desk.path().read_text(encoding="utf-8")
+
     async with desk.rituals.chats.work.transaction() as session:
         await undo(session, UUID(kept["change_set_id"]), actor=Actor.YOU)
     undone = await _page(desk)
@@ -151,6 +159,13 @@ async def test_a_change_that_waits_shows_what_differs_in_words_and_is_edited_bef
         "total == 3",
         "Changes library/scripts/total.py",
         "if x:\n    y();",
+        "print(total)",
+        "if invoice.days_left <= 7:",
+        "if invoice.paid:",
+        'for pdf in attachments(message, kind="pdf"):',
+        "for pdf in found:",
+        "total = amount * 2",
+        "return total",
     ],
 )
 async def test_no_card_about_a_change_shows_code(said: str) -> None:
@@ -163,7 +178,17 @@ async def test_no_card_about_a_change_shows_code(said: str) -> None:
 
 @pytest.mark.parametrize(
     "said",
-    ["I tell you two weeks before (not one)", "Northwind, €480, due 28/12", "Total = €480; tax: 20%", "Marta's e-mail"],
+    [
+        "I tell you two weeks before (not one)",
+        "Northwind, €480, due 28/12",
+        "Total = €480; tax: 20%",
+        "Marta's e-mail",
+        "The invoice(s) of each child(ren)",
+        "If the client asks twice:",
+        "For each invoice in the folder:",
+        "for each invoice in the folder:",
+        "Return the parcel, or call +44(0)20 7946 0000",
+    ],
 )
 def test_plain_words_are_not_taken_for_code(said: str) -> None:
     assert not has_code(said)

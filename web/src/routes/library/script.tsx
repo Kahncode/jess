@@ -43,19 +43,25 @@ function Tests({ page: { tests_count: count, checked_at: at } }: { page: ScriptP
 
 function NotInUse({ page, onCode }: { page: ScriptPage; onCode: () => void }) {
   if (!page.edit) return null;
+  const checked = page.edit.problem !== null;
   return (
     <section className="card" aria-label="Your change isn't in use">
       <div>
         <h3>Your change isn&apos;t in use</h3>
         <p className="muted">
-          It didn&apos;t pass its checks.{" "}
+          {checked ? "It didn't pass its checks." : "It hasn't been checked yet."}{" "}
           {page.code === null
-            ? "This script doesn't run until it does."
+            ? "This script doesn't run until it passes."
             : "The last one that passed goes on running."}{" "}
-          Yours is kept: Edit opens it, or{" "}
-          <button type="button" className="link" onClick={onCode}>
-            see what went wrong
-          </button>
+          Yours is kept: Edit opens it
+          {checked && (
+            <>
+              , or{" "}
+              <button type="button" className="link" onClick={onCode}>
+                see what went wrong
+              </button>
+            </>
+          )}
           .
         </p>
       </div>

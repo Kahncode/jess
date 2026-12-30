@@ -91,7 +91,7 @@ function Form<Text>({
           is there now, or save yours in its place.
         </Warning>
       )}
-      {refused && !edit.conflict && <Warning>{refused}</Warning>}
+      {refused && <Warning>{refused}</Warning>}
       {busy && working && <Working words={working} />}
       <div className="flex flex-wrap gap-2">
         <Button action="confirm" variant="primary" type="submit" disabled={busy}>

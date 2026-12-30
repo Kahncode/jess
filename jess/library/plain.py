@@ -1,7 +1,9 @@
 """
 Whether a text shown to you holds code (features §17): you are never asked about code.
 
-It finds what gives code away, not every line that could be some: a fence, a backtick, a definition, a call, a file.
+It finds what gives code away, not every line that could be some: a fence, a backtick, a definition, a call, a
+comparison, a block's first line, a value given to a name, a file. A sentence starts with a capital, a line of code
+rarely does: "If they ask twice:" is words, "if asked:" is code.
 """
 
 import re
@@ -12,8 +14,14 @@ _CODE = re.compile(
     r"|^\s*(?:async\s+)?def\s+\w+\s*\(|^\s*class\s+\w+\s*[:(]|^\s*@\w[\w.]*\s*$"
     r"|^\s*import\s+[\w.]+(?:\s+as\s+\w+)?\s*$|^\s*from\s+[\w.]+\s+import\s"
     # A call, and a name code would have: read_invoice(pdf), amounts.total, given.text
-    r"|\b\w+\(\)|\b\w*_\w*\(|\b[a-z_]\w*\.[a-z_]\w*\("
-    r"|\w\s*[=!]=\s*\S|[-=]>|[{;]\s*$|^\s*[}\])]+\s*$"
+    r"|\b\w*_\w*\(|\b[a-z_]\w*\.[a-z_]\w*\("
+    # Any other call, but not the end of a word: invoice(s), child(ren)
+    r"|\b[^\W\d]\w*\((?!(?:e?s|ies|ren|e?n|e|r)\))"
+    r"|\w\s*[=!]=\s*\S|[-+*/<>]=|[-=]>|[{;]\s*$|^\s*[}\])]+\s*$"
+    r"|^\s*(?:if|elif|while|with|except)\b.*:\s*$|^\s*(?:else|try|finally|except)\s*:\s*$"
+    r"|^\s*for\s+\w+(?:\s*,\s*\w+)*\s+in\s.*:\s*$|^\s*return(?:\s+[\w.]+)?\s*$"
+    # total = amount * 2, but not "Total = €480"
+    r"|^\s*[a-z_][\w.]*\s*=\s*[\w\"'\[({-]"
     r"|\b[\w/-]+\.(?:py|toml|json|css|md|js|ts)\b",
     re.MULTILINE,
 )

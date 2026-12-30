@@ -192,6 +192,15 @@ it("keeps a script saved with an error, and says the last one that passed goes o
   expect(screen.getByRole("textbox", { name: "Code" })).toHaveValue("def broken(");
 });
 
+it("doesn't say that a script's checks failed before they ran", async () => {
+  const edit = { code: "def mine(): ...", tests: "", problem: null };
+  fakeLibrary({ scripts: [scriptPage({ edit })] });
+  renderAt(INVOICE);
+  const card = await screen.findByRole("region", { name: "Your change isn't in use" });
+  expect(card).toHaveTextContent("It hasn't been checked yet.");
+  expect(within(card).queryByRole("button")).toBeNull();
+});
+
 it("keeps what you typed when the skill changed meanwhile, and saves it over only when told", async () => {
   const sent: unknown[] = [];
   const library = fakeLibrary(
@@ -203,6 +212,7 @@ it("keeps what you typed when the skill changed meanwhile, and saves it over onl
           library.pages.set("skills/write-a-quote", skillPage({ version: "v2" }));
           return Response.json({ error: "changed_meanwhile" }, { status: 409 });
         }
+        if (sent.length === 2) return Response.json({ error: "updating" }, { status: 503 });
         return Response.json({ change_set_id: "c1", summary: "Changed it", value: skillPage() });
       },
     },
@@ -215,8 +225,10 @@ it("keeps what you typed when the skill changed meanwhile, and saves it over onl
   await screen.findByRole("alert");
   expect(screen.getByRole("textbox", { name: "How I do it" })).toHaveValue("Mine");
   press("Save mine in its place");
+  await screen.findByText(/^I'm updating/);
+  press("Save mine in its place");
   await screen.findByRole("button", { name: "History" });
-  expect(sent).toEqual(["v1", "v2"]);
+  expect(sent).toEqual(["v1", "v2", "v2"]);
 });
 
 it("pins, limits to a space and goes back from the page's menu", async () => {

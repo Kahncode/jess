@@ -59,7 +59,7 @@ Copied at the first use after a release (`shipping.py`). One you never changed i
 - **`GET /{name}`:** its text, its file, its example with whether it passes, how often it was used and went wrong, who uses it, and its versions.
 - **`PUT /{name}`:** when it is used and how. One that can't be used, yours from here or by hand, is kept as the page's `edit` with why, and the version before goes on. A save names the version it started from (409 `changed_meanwhile`).
 - **`POST /{name}/go-back`,** to an earlier version; **`POST /{name}/bring-back`,** when it is parked.
-- **`PUT /{name}/pinned`, `/locked` and `/space`:** first in the index and never parked; changed by you only, not by a run, a draft or a release; for one space.
+- **`PUT /{name}/pinned`, `/locked` and `/space`:** first in the index and never parked; changed by you only, not by a run, a draft or a release; for one space. The space is written in the skill's text, so it can't change while a change of yours is kept as `edit` (409 `edit_waits`): it would write over it.
 - **A change that waits:** `GET /api/library/drafts/{id}/skill` has its lines with what is new and what goes, without code, and the text to edit. `POST /api/library/drafts/{id}/use` takes that text as you edited it.
 
 **Not yet:** the other skills that come with Jess, learning by itself and the weekly curator.

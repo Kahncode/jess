@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.decisions.views import database_now
 from jess.commands.layer import Actor, Done, execute
 from jess.commands.skills.recorded import NoSuchSkillError, content_of, read_rows, save, write
-from jess.commands.skills.writing import SkillCommand, WriteSkill
+from jess.commands.skills.writing import EditWaitsError, SkillCommand, WriteSkill
 from jess.commands.spaces import SpaceNotFoundError
 from jess.db.models import Space
 from jess.db.skill_models import SkillRow
@@ -43,7 +43,11 @@ class LockSkill(SkillCommand[None]):
 
 
 class LimitSkill(SkillCommand[None]):
-    """For one space alone from now on, or for every one: its text says which. Only you do."""
+    """
+    For one space alone from now on, or for every one: its text says which. Only you do.
+
+    `EditWaitsError` while a change of yours isn't in use: the folder holds it, and this would write over it.
+    """
 
     command = "skills.limit"
     only_yours = True
@@ -59,6 +63,8 @@ class LimitSkill(SkillCommand[None]):
         header = read_skill(self.name, now).model_copy(update={"space": None if space is None else space.name})
         summary = f"The skill {self.name} is for {'every space' if space is None else space.name} from now on"
         if row.space_id != self.space_id:
+            if row.problem is not None:
+                raise EditWaitsError(self.name, row.problem)
             text = written_as(header, split(now.text or "")[1])
             await write(session, self.name, Content(text, now.example), summary)
         return Done(summary, None, self.space_id)
