@@ -2,9 +2,9 @@
 (() => {
   const open = state => `<button class="btn sm" data-go="brain:${state}">Open</button>`;
   J.pages['Skills and scripts'] = () => `<div class="j-two"><div class="j-page">
-    ${J.section('Waiting for you', J.from('setup', J.lines([J.line('Write a quote', 'A skill. Learned from an email, so I ask first', open('A draft of a skill')), J.line('Invoice check', 'A script. It would do something new', open('A draft of a script')), J.line('Write a theme', 'A skill that came with me. I put the update into your version', open('A skill with an update'))])), 'Changes I want to make. What is in use stays as it is until you choose.')}
+    ${J.section('Waiting for you', J.from('setup', J.lines([J.line('Write a quote', 'A skill. Learned from an email, so I ask first', open('A draft of a skill')), J.line('Write a theme', 'A skill that came with me. You and the update changed the same line', open('A skill with an update'))])), 'I use my own changes at once. These need you, and are in your Inbox too.')}
     ${J.section('Keeping things in order', J.from('fixed', J.lines([
-      J.line('Skills and scripts', 'Sundays 04:00. I merge what is double, update and test. Nothing changes what they do', J.seg(['Weekly', 'Monthly', 'Off'], 'Weekly'), true),
+      J.line('Skills and scripts', 'Sundays 04:00. I merge what is double, update and test. Activity says what changed', J.seg(['Weekly', 'Monthly', 'Off'], 'Weekly'), true),
       J.line('The brain', 'Sundays 05:00. I mend links and merge double pages. I never change a line you wrote', J.seg(['Weekly', 'Monthly', 'Off'], 'Weekly'), true),
       J.line('Learn from our work', 'When you correct me, or when something took several tries', J.onOff(true, 'Learn from our work')),
     ])) + J.from('setup', `<p class="small muted">Last time, Sun 13/12: 2 scripts now share one part, 1 package updated, 312 tests pass. ${J.link('See what changed', 'activity')}</p>`))}</div>

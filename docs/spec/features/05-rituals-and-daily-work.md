@@ -39,7 +39,7 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 - Jess's capacity is effectively infinite; yours isn't.
 - **Attention budget:** how much of it you take on each week, one thing by default. The weekly review suggests it, by age, priority and due dates that are far but need an early start; for a project, its next step.
 - **WIP limit:** 1–2 slow-burn items active; the rest queue.
-- **Jess does everything else between slots** (research, forms, documents) so your slot holds only human steps.
+- **Jess does everything else between slots** (research, forms, documents) so your slot holds only human steps. It prepares the kinds of work it may take, and offers the others (§9, D196). What is left for you comes up at the weekly review and in your plan, never as a card of its own.
 - **Passed over at three reviews,** Jess asks what is in the way (§12). "Leave it alone" takes something out of this for good: leisure, or a someday you like to keep.
 
 ## 12. Following what you do

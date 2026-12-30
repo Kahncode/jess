@@ -10,7 +10,7 @@
   const thisWeek = () => [
     { day: 'Mon', date: '14', windows: MORNING, past: true, events: [j(8.5, 10.5, 'Workshop notes', { done: true }), g(11.5, 12.5, 'Northwind weekly', 'work'), j(14, 15.5, 'Pricing page', { done: true })] },
     { day: 'Tue', date: '15', today: true, now: 10.67, spare: '1 h 20', events: [j(9, 10.5, 'Draft the workshop outline', { done: true }), j(11, 11.75, 'Review the pricing page'), bike(12.17, 12.5), g(12.5, 13.5, 'Lunch with Tom', 'home'), bike(13.5, 13.83), j(14.5, 14.83, 'Call the bank'), j(17.18, 17.35, 'Pick up the parcel')] },
-    { day: 'Wed', date: '16', windows: MORNING, spare: '2 h', events: [j(9, 11.5, 'Slides, first pass'), g(13, 14, 'Design review', 'work'), g(15, 16.5, 'School play', 'family'), j(17, 17.5, 'Session with Jess')] },
+    { day: 'Wed', date: '16', windows: MORNING, spare: '2 h', events: [j(9, 11.5, 'Slides, first pass'), g(13, 14, 'Design review', 'work'), g(15, 16.5, 'School play', 'family'), j(17, 17.5, 'Water the plants')] },
     { day: 'Thu', date: '17', spare: '40 min', events: [g(9, 10, 'Contoso kickoff', 'client'), j(10.5, 12, 'Contoso quote'), j(13.5, 15.5, 'Slides, second pass'), held] },
     { day: 'Fri', date: '18', off: 'Time off', blocked: [[8, 19]], events: [j(19, 19.5, 'Packing list')] },
     { day: 'Sat', date: '19', weekend: true, events: [j(10, 10.75, 'Compare boiler quotes', { pinned: true }), g(18, 20, 'Party at Tom&#39;s', 'home'), j(15, 16, 'Long run on Saturday')] },
@@ -29,7 +29,7 @@
   function daysFor(state) {
     const days = state === 'Next week' ? nextWeek() : thisWeek();
     if (state === 'Conflict') {
-      days[2].events = [{ kind: 'ghost', from: 9, to: 9.5, name: 'Slides, first pass' }, g(9.5, 10.5, 'Call with Marta', 'client'), g(13, 14, 'Design review', 'work'), g(15, 16.5, 'School play', 'family'), j(17, 17.5, 'Session with Jess')];
+      days[2].events = [{ kind: 'ghost', from: 9, to: 9.5, name: 'Slides, first pass' }, g(9.5, 10.5, 'Call with Marta', 'client'), g(13, 14, 'Design review', 'work'), g(15, 16.5, 'School play', 'family'), j(17, 17.5, 'Water the plants')];
       days[3].events = [g(9, 10, 'Contoso kickoff', 'client'), j(10.5, 13, 'Slides, first pass'), j(13.5, 15, 'Contoso quote'), held];
       days[3].spare = 'No time spare';
       days[5].events.unshift(j(8.5, 9.5, 'Slides, second pass'));
