@@ -14,13 +14,12 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.layer import CommandError
 from jess.commands.library.at_the_index import run_of_its_own
 from jess.commands.mcp.local.folders import folder_of, turn_of
 from jess.commands.mcp.local.packages import Wanted, installed, program
 from jess.commands.mcp.local.process import LocalSession, SandboxTransport, at_work
 from jess.commands.mcp.telling import held_keys, tell_secrets
-from jess.commands.mcp.views import read_package_row, read_server_row
+from jess.commands.mcp.views import NotAcceptedError, read_package_row, read_server_row
 from jess.commands.runs.leases import HeldRun
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.reached import record_reached
@@ -47,13 +46,6 @@ HOSTS = "mcp_hosts"
 _HOME = "home/"
 # In the place of a key that may go nowhere yet: the server starts, and is refused where it asks
 _NO_KEY = "jess-placeholder-of-a-key-that-goes-nowhere"
-
-
-class NotAcceptedError(CommandError):
-    code = "not_accepted"
-
-    def __init__(self) -> None:
-        super().__init__("You haven't said yes yet to what this runs")
 
 
 @dataclass(frozen=True)

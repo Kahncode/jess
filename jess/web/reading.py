@@ -21,7 +21,7 @@ from jess.web.addresses import Checked, checked
 from jess.web.outing import go_out
 
 _MOST_REDIRECTS = 5
-_MOST_BYTES, _MOST_TEXT = 10_000_000, 200_000
+_MOST_BYTES, MOST_TEXT = 10_000_000, 200_000
 _PDF = "page.pdf"
 _LIMITS = Limits(pages=200, pictures=200, characters=1_000_000)
 
@@ -61,13 +61,13 @@ class _Fetched(BaseModel):
 _PROBLEMS = {"too_big": Why.TOO_BIG, "not_text": Why.NOT_TEXT, "unreachable": Why.UNREACHABLE}
 
 
-async def read_page(held: HeldRun, address: str) -> PageRead:
+async def read_page(held: HeldRun, address: str, *, most_text: int = MOST_TEXT) -> PageRead:
     """Raises `OutsideRulesError` for an address, or a redirect, outside the rules, and `PageUnreadError`."""
     to = checked(address)
     for _ in range(_MOST_REDIRECTS + 1):
-        fetched, pdf = await _fetch(held, to)
+        fetched, pdf = await _fetch(held, to, most_text)
         if fetched.location is None:
-            return await _page(to, fetched, pdf)
+            return await _page(to, fetched, pdf, most_text)
         to = checked(_led_to(to.address, fetched.location))
     raise PageUnreadError(Why.ENDLESS)
 
@@ -79,8 +79,8 @@ def _led_to(address: str, location: str) -> str:
         raise PageUnreadError(Why.NOWHERE) from None
 
 
-async def _fetch(held: HeldRun, to: Checked) -> tuple[_Fetched, bytes | None]:
-    ended = await go_out(held, "read_page", [to.address, str(_MOST_BYTES), str(_MOST_TEXT)], [to.host])
+async def _fetch(held: HeldRun, to: Checked, most_text: int) -> tuple[_Fetched, bytes | None]:
+    ended = await go_out(held, "read_page", [to.address, str(_MOST_BYTES), str(most_text)], [to.host])
     if ended is None:
         raise PageUnreadError(Why.TOO_LONG)
     try:
@@ -89,12 +89,12 @@ async def _fetch(held: HeldRun, to: Checked) -> tuple[_Fetched, bytes | None]:
         raise PageUnreadError(Why.BROKEN) from None
 
 
-async def _page(to: Checked, fetched: _Fetched, pdf: bytes | None) -> PageRead:
+async def _page(to: Checked, fetched: _Fetched, pdf: bytes | None, most_text: int) -> PageRead:
     if fetched.problem is not None:
         raise PageUnreadError(_PROBLEMS.get(fetched.problem, Why.BROKEN))
     if fetched.status != HTTPStatus.OK:
         raise PageUnreadError(Why.REFUSED)
-    text = await _of_pdf(pdf) if fetched.pdf and pdf else fetched.text[:_MOST_TEXT]
+    text = await _of_pdf(pdf) if fetched.pdf and pdf else fetched.text[:most_text]
     text = text.replace("\0", "").strip()
     if not text:
         raise PageUnreadError(Why.EMPTY)
@@ -109,4 +109,4 @@ async def _of_pdf(content: bytes) -> str:
             parsed = await parse(path, _LIMITS)
         except ParseError as error:
             raise PageUnreadError(str(error).rstrip(".")) from None
-    return "\n\n".join(each.text for each in parsed.parts)[:_MOST_TEXT]
+    return "\n\n".join(each.text for each in parsed.parts)[:MOST_TEXT]
