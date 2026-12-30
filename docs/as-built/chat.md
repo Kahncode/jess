@@ -1,6 +1,6 @@
 # Chat
 
-Talking with Jess, in the API: the agent loop, chats and their turns, questions, pasted keys and compaction (tech §1.8, §1.16, §4.1, §4.5; D94, D96, D98, D99, D102; `jess/agents/`, `jess/chat/`, `jess/api/chats.py`; migrations 0046, 0048, 0054, 0058 and 0077). It works on [runs](runs.md) and [models](models.md). The screens: [Chats](frontend.md).
+Talking with Jess, in the API: the agent loop, chats and their turns, questions, pasted keys and compaction (tech §1.8, §1.16, §4.1, §4.5; D94, D96, D98, D99, D102; `jess/agents/`, `jess/chat/`, `jess/api/chats.py`; migrations 0046, 0048, 0054, 0058, 0077 and 0101). It works on [runs](runs.md) and [models](models.md). The screens: [Chats](frontend.md).
 
 ## The agent loop
 
@@ -30,6 +30,20 @@ Talking with Jess, in the API: the agent loop, chats and their turns, questions,
 - **A part of a ritual** you answer is a chat too, with its own block in the stable part and its own tools ([rituals](rituals.md#a-run)).
 - **The interview about how you write** is a chat with its own prompt and two tools of its own ([how you write](writing.md#the-interview)).
 
+## Work in the background
+
+A turn hands a long piece of work to a run of its own, and ends (features §9b; `work.py`, `work_reports.py`, `work_waiting.py`, `work_views.py`; table `handed_work`).
+
+- **Handing over** is a tool of chats, `work_hand_over`: a title, all there is to do, as the run doesn't see the conversation, and the name of what it makes. A chat has five at once at most. The run's `works_for_id` is the chat; `chat_id` stays a turn's own.
+- **What it may do** is what its turn may, without the handing over: [no more than that](runs.md#what-no-run-may-do), with the turn's sources, and tainted if the turn was. It has the chat's model.
+- **The chat stays free.** You write, close it or delete it, which stops its work. The next turns are told what is under way.
+- **Where it is:** the text the model writes between two steps. Its first line is what it is at; the rest, a table or a list, is what it has so far, shown beside the chat. In the list the chat is `working`, with that line.
+- **Its report** is a message of the chat (`background`), written in the transaction that ends the run, so it comes once: the text, how long it worked without the time it waited for you, what it did under Show work, and beside the chat what it made. The list says `reported_back`. The next turn reads it, and is tainted if the run was. No notification is sent.
+- **A question** ends its run as [any background question](#questions) does, and is in the chat too. **An approval** doesn't stop it: it does the rest, then waits with what it has. Once every card is answered and what you said yes to is carried out, a new run is told each answer and goes on, once. All of its runs have one Undo, unless you used it meanwhile.
+- **Stop** (`POST /api/chats/{id}/work/{work_id}/stop`) cuts the run's lease, or drops its question, and the chat says so. Nothing the run writes afterwards is taken. An approval it already raised stays open.
+- **Restarts:** work still queued, or waiting for you, goes on. A run cut at work isn't started again, as it may have acted: the worker's next pass writes in the chat that it was cut.
+- **At a limit** it stops as background work does, and its message says which limit is used up.
+
 ## Questions
 
 The tool `ask_user` raises a card of kind `runs.choose`, `runs.confirm` or `runs.fill_in` (`jess/commands/runs/questions.py`).
@@ -44,4 +58,4 @@ The tool `ask_user` raises a card of kind `runs.choose`, `runs.confirm` or `runs
 
 ## Tests
 
-`tests/test_chats.py` (turns, replay, a cut process, compaction, deletion), `tests/test_chat_steering.py` (writing during a reply, Stop, questions, keys, outputs that don't hold), `tests/test_chat_pictures.py` (what the model sees, the taint, refusals) and `tests/test_background_agents.py` (a question that ends its run, the limit no run can raise, traces), on `tests/chat_desk.py`; `tests/test_chat_instead.py` (a no with a reason).
+`tests/test_chats.py` (turns, replay, a cut process, compaction, deletion), `tests/test_chat_steering.py` (writing during a reply, Stop, questions, keys, outputs that don't hold), `tests/test_chat_pictures.py` (what the model sees, the taint, refusals) and `tests/test_background_agents.py` (a question that ends its run, the limit no run can raise, traces), on `tests/chat_desk.py`; `tests/test_chat_instead.py` (a no with a reason), `tests/test_handed_work.py` and `tests/test_handed_work_security.py` (work in the background, on `tests/work_desk.py`).
