@@ -52,9 +52,9 @@ async def _save(desk: SkillDesk, body: str, version: str, status: int = 200) -> 
 
 
 async def _draft(desk: SkillDesk, text: str, **said: str) -> None:
-    files = {"prose/minutes/SKILL.md": text}
+    wanted = {"kind": DraftKind.SKILL, "files": {"prose/minutes/SKILL.md": text}} | SAID | said
     async with desk.rituals.chats.work.transaction() as session:
-        await execute(session, KeepDraft(kind=DraftKind.SKILL, files=files, **SAID | said), actor=Actor.JESS)
+        await execute(session, KeepDraft.model_validate(wanted), actor=Actor.JESS)
 
 
 async def test_your_change_is_used_at_once_or_kept_with_why_and_undone(desk: SkillDesk) -> None:

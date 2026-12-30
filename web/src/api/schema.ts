@@ -8675,6 +8675,11 @@ export interface components {
             part: components["schemas"]["Part-Output"];
         };
         /**
+         * Differs
+         * @enum {string}
+         */
+        Differs: "same" | "new" | "gone";
+        /**
          * Direction
          * @enum {string}
          */
@@ -9731,7 +9736,7 @@ export interface components {
          * @description Stored: never rename one.
          * @enum {string}
          */
-        "How-Input": "done" | "partly_done" | "not_touched";
+        How: "done" | "partly_done" | "not_touched";
         /** HowFarBack */
         HowFarBack: {
             back: components["schemas"]["Back"];
@@ -10434,8 +10439,8 @@ export interface components {
         LastWeekObjective: {
             /** Done */
             done: components["schemas"]["ItemRef"][];
-            found: components["schemas"]["jess__commands__reviews__last_week__How"];
-            how: components["schemas"]["jess__commands__reviews__last_week__How"];
+            found: components["schemas"]["How"];
+            how: components["schemas"]["How"];
             item: components["schemas"]["ItemSummary"];
             /** Left */
             left: components["schemas"]["ItemRef"][];
@@ -11662,7 +11667,7 @@ export interface components {
         };
         /** ObjectiveCorrected */
         ObjectiveCorrected: {
-            how: components["schemas"]["How-Input"];
+            how: components["schemas"]["How"];
         };
         /**
          * ObjectiveState
@@ -16200,24 +16205,13 @@ export interface components {
          */
         jess__commands__reminders__views__Kind: "at" | "before_due" | "condition";
         /**
-         * How
-         * @description Stored: never rename one.
-         * @enum {string}
-         */
-        jess__commands__reviews__last_week__How: "done" | "partly_done" | "not_touched";
-        /**
          * Kind
          * @enum {string}
          */
         jess__commands__series__engine__Kind: "schedule" | "after_done";
-        /**
-         * How
-         * @enum {string}
-         */
-        jess__commands__skills__drafted__How: "same" | "new" | "gone";
         /** Piece */
         jess__commands__skills__drafted__Piece: {
-            how: components["schemas"]["jess__commands__skills__drafted__How"];
+            how: components["schemas"]["Differs"];
             /** Text */
             text: string;
         };

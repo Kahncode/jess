@@ -28,14 +28,14 @@ _SHOWN = 6
 _WORD = re.compile(r"\s+|[^\s]+")
 
 
-class How(StrEnum):
+class Differs(StrEnum):
     SAME = "same"
     NEW = "new"
     GONE = "gone"
 
 
 class Piece(BaseModel):
-    how: How
+    how: Differs
     text: str
 
 
@@ -100,8 +100,8 @@ def _changed(was: list[str], now: list[str]) -> Iterator[list[Piece]]:
         gone, new = was[start:end], now[from_:to]
         both = min(len(gone), len(new))
         yield from (_pieces(*pair) for pair in zip(gone[:both], new[:both], strict=True))
-        yield from ([Piece(how=How.GONE, text=each)] for each in gone[both:])
-        yield from ([Piece(how=How.NEW, text=each)] for each in new[both:])
+        yield from ([Piece(how=Differs.GONE, text=each)] for each in gone[both:])
+        yield from ([Piece(how=Differs.NEW, text=each)] for each in new[both:])
 
 
 def _pieces(was: str, now: str) -> list[Piece]:
@@ -109,9 +109,9 @@ def _pieces(was: str, now: str) -> list[Piece]:
     found: list[Piece] = []
     for tag, start, end, from_, to in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
         if tag == "equal":
-            found.append(Piece(how=How.SAME, text="".join(old[start:end])))
+            found.append(Piece(how=Differs.SAME, text="".join(old[start:end])))
             continue
-        for how, text in ((How.GONE, "".join(old[start:end])), (How.NEW, "".join(new[from_:to]))):
+        for how, text in ((Differs.GONE, "".join(old[start:end])), (Differs.NEW, "".join(new[from_:to]))):
             if text:
                 found.append(Piece(how=how, text=text))
     return found
