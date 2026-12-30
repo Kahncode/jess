@@ -55,10 +55,10 @@ However large the dump, each run reads one part of it, and you answer one part a
 
 `group_run.py`, one run of an agent, tainted from the start. Its only tools are `import_list` and `import_read`, which read the dump: no network, no effect, no write.
 
-- **What it is given:** the tree, each line with a short name (`D3`, `F12`, `T1`), the README, and the columns of each table with some rows. It reads more when names don't say enough. Only what is new or changed since the last import is there.
+- **What it is given:** the tree, each line with a short name (`D3`, `F12`, `T1`), the README, and the columns of each table with some rows. Tables with the same columns are shown once, together, and past 40 sorts of tables only the names of the columns. It reads more when names don't say enough. Only what is new or changed since the last import is there.
 - **What it answers:** parts, each of one kind (`tasks`, `rules`, `notes`, `jobs`, `scripts`, `skills`), what is left out with a reason, and a page on the whole import. A name nearer to a piece wins over its folder's. Code checks that every piece is somewhere, and asks once more with what is missing.
-- **A table of tasks:** it says once what each column means. Code then reads every row by that (`columns.py`), so 300 rows take no more calls than 3.
-- **Cut to size** (`grouping.py`): a part has 100 rows, or 40 files of 60 kB in all, at most. A larger one is cut in several, "Tasks (2 of 3)". Tasks come first.
+- **A table of tasks:** it says once what each column means, for one table, several, or all those of a folder. Code then reads every row by that (`columns.py`), so 300 rows take no more calls than 3.
+- **Cut to size** (`grouping.py`): a part has 100 rows, or 40 files of 60 kB in all, at most. A larger one is cut in several, "Tasks (2 of 3)", but never between a task and the rows that are its steps. Tasks come first.
 - **Then the chat says** what was found, in how many parts, and about what it costs. It goes on without waiting: pause or stop it when you like.
 
 ### A part
@@ -67,8 +67,9 @@ However large the dump, each run reads one part of it, and you answer one part a
 
 - **It is given** the pieces of its part, the page, what you answered so far, and the tasks and projects you have that are near. For rules, your page "How to work with me" and the room left on it.
 - **Checked for orders first** ([words from outside](outside-words.md)): what seems to give Jess orders is left out of the part, with that as its reason, and has a warning card of its own.
-- **It ends with things and questions:** what each would become, with why; 100 things and 10 questions at most. A text it says nothing of is asked about once more.
-- **A task you have already** is found by its title, by code. One that is only close is asked of a model once for the whole part, and becomes a question when that can't tell. Kept, it adds what yours lacks and makes no second one.
+- **It ends with things and questions:** what each would become, with why. A text it says nothing of is asked about once more, and one with more in it than an answer holds is read again in halves.
+- **A card holds 100 things and 10 questions.** A part that came to more is dealt on several (`dealing.py`), each a part of its own from then on, "Tasks (1 of 2)". A file on several cards is decided with the last of them: kept if anything of it was.
+- **A task you have already** is found by its title, by code. One that is only close is asked of a model, and becomes a question when that can't tell; past the 10 questions, it is proposed as a new one, and its reason names yours. Said to be another, by you or the model, it is added whatever its title. Kept, it adds what yours lacks (date, repeat, priority, notes, labels, project, steps) and makes no second one: what yours has stays, and a paused one there doesn't pause yours. The card says that it only adds.
 
 **At most 3 cards wait** (`imports.part`). With the third, no run starts; a part that was ready then is `prepared`, and its card comes once there is room.
 
@@ -84,7 +85,7 @@ However large the dump, each run reads one part of it, and you answer one part a
 - **Tasks** (`keeping.py`): with their date, repeat, priority, labels, project and steps; paused ones as someday. In a project of that name, made when there is none, else in your first space. They are marked as from elsewhere for good.
 - **Rules:** lines at the end of "How to work with me", within its size. A strict one is then offered as a scheduling rule, as when you write it yourself.
 - **Notes, jobs, scripts and skills** are grouped, and their parts wait: nothing makes them yet.
-- **Again:** a piece that changed updates the task it became. If you changed that task in Jess meanwhile, the card shows both and proposes to leave yours. One you closed isn't brought back.
+- **Again:** a piece that changed updates all of that in the task it became, and pauses it or takes it up again. What the source has no more, such as a date or a label, stays, and so do the times you gave a repeat. A step that changed alone changes that step. If you changed that task in Jess meanwhile, the card shows both and proposes to leave yours. One you closed isn't brought back.
 
 ### When it stops
 

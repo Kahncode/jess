@@ -57,7 +57,9 @@ async def start(session: AsyncSession, client: SecretsClient, import_id: UUID) -
         for each in (await session.execute(older)).scalars().all():
             await stop_import(session, client, each)
     grouped = bool(await parts_of(session, import_id))
-    await note(session, import_id, going="parts" if grouped else "grouping", stuck=None, stuck_why=None, go_tries=0)
+    # At once, whatever was still to wait after a failure
+    fresh = {"stuck": None, "stuck_why": None, "go_tries": 0, "next_try_at": None}
+    await note(session, import_id, going="parts" if grouped else "grouping", **fresh)
     again = update(ImportPart).where(ImportPart.import_id == import_id, ImportPart.failure.is_not(None))
     await session.execute(again.values(tries=0, next_try_at=None))
     await queue_next(session, import_id)

@@ -20,8 +20,9 @@ from jess.commands.decisions.beside import FoundIn
 from jess.commands.decisions.views import database_now
 from jess.commands.going_through.knowing import about_now
 from jess.commands.importing import in_chat
-from jess.commands.importing.becoming import MOST_THINGS, NewQuestion, NewThing, PartKind, left_out
+from jess.commands.importing.becoming import NewQuestion, NewThing, PartKind, left_out
 from jess.commands.importing.columns import Columns, Row, tasks_of
+from jess.commands.importing.dealing import dealt, moved
 from jess.commands.importing.failing import failed_with
 from jess.commands.importing.looking import clear_words
 from jess.commands.importing.matching import settled, with_same
@@ -54,10 +55,11 @@ from jess.settings import get_settings
 
 # In characters: one call's, and the longest file gone through
 _AT_ONCE, _LONGEST = 40_000, 400_000
+# One whose answer is too long is read again in halves, down to these
+_SMALLEST = 2_000
 _HELD = "This seems to give me orders, so I took nothing from it. It has a card of its own"
 _UNREAD = "I can't read any words in this file"
 _TOO_LONG = "This is too long for me to go through"
-_NO_ROOM = "There was more in this part than one card holds. Split this file and import it again"
 
 
 @dataclass
@@ -125,9 +127,7 @@ async def _go(held_run: HeldRun) -> Outcome:
         found = await _rows(this, Columns.model_validate(part.columns), texts)
     else:
         found = await _files(this, texts)
-    command = ProposePart(
-        part_id=part.id, run_id=held_run.id, things=tuple(found.things), questions=tuple(found.questions[:10])
-    )
+    command = ProposePart(part_id=part.id, run_id=held_run.id, cards=tuple(dealt(found.things, found.questions)))
     async with held_run.work(frozenset({command.command})).transaction() as session:
         await execute(session, command, actor=Actor.JESS)
     return Outcome(result=RunResult.DELIVER, output=f"Things: {len(found.things)}")
@@ -168,12 +168,12 @@ async def _files(this: _Part, texts: dict[UUID, str | None]) -> _Found:
     if now:
         batches.append(now)
     for some in batches:
-        await _read(this, some, found)
+        await _read_all(this, some, found)
     return _once(found, this)
 
 
 def _once(found: _Found, this: _Part) -> _Found:
-    """A file read in several goes: left out only when nothing came of any. And no more than one card holds."""
+    """A file read in several goes: left out only when nothing came of any."""
     made = {piece_id for each in found.things if each.becomes is not None for piece_id in each.piece_ids}
     seen: set[UUID] = set()
     kept: list[NewThing] = []
@@ -182,12 +182,9 @@ def _once(found: _Found, this: _Part) -> _Found:
             continue
         seen |= set(each.piece_ids)
         kept.append(each)
-    if len(kept) <= MOST_THINGS:
-        # What was made comes first, as the questions count it
-        order = {id(each): at for at, each in enumerate(kept)}
-        kept.sort(key=lambda each: (each.becomes is None, order[id(each)]))
-        return _Found(settled(kept, this.pieces, this.came), found.questions)
-    return _Found([left_out([each.id], _NO_ROOM) for each in this.pieces])
+    # What was made comes first, as the questions count it
+    kept.sort(key=lambda each: each.becomes is None)
+    return _Found(settled(kept, this.pieces, this.came), found.questions)
 
 
 def _chunks(text: str) -> list[str]:
@@ -199,6 +196,29 @@ def _chunks(text: str) -> list[str]:
         found.append(text[:at])
         text = text[at:]
     return [*found, text]
+
+
+async def _read_all(this: _Part, some: Sequence[tuple[UUID, str]], found: _Found) -> None:
+    """In one call, or in several when there is more in them than one answer holds."""
+    from jess.ai.failures import AnswerCutError, InvalidOutputError  # noqa: PLC0415 - `jess.ai` uses the commands
+
+    try:
+        await _read(this, some, found)
+    except AnswerCutError, InvalidOutputError:
+        # Too small for its length to be why
+        if sum(len(text) for _, text in some) <= _SMALLEST:
+            raise
+        for half in _halves(some):
+            await _read_all(this, half, found)
+
+
+def _halves(some: Sequence[tuple[UUID, str]]) -> list[Sequence[tuple[UUID, str]]]:
+    if len(some) > 1:
+        return [some[: len(some) // 2], some[len(some) // 2 :]]
+    ((piece_id, text),) = some
+    at = text.rfind("\n", 1, len(text) // 2)
+    at = at if at > 0 else len(text) // 2
+    return [[(piece_id, text[:at])], [(piece_id, text[at:])]]
 
 
 async def _read(this: _Part, some: Sequence[tuple[UUID, str]], found: _Found) -> None:
@@ -251,25 +271,10 @@ async def _read(this: _Part, some: Sequence[tuple[UUID, str]], found: _Found) ->
         things, questions = tasks_as_things(said, pieces, known)
         # The answers count the tasks from the first of this call
         before = sum(each.becomes is not None for each in found.things)
-        found.questions += [_moved(each, before) for each in questions]
+        found.questions += [moved(each, lambda at: at + before) for each in questions]
         found.things += things
     found.things += [left_out([each], _HELD) for each in held_back]
 
 
 def _lines(things: Sequence[NewThing]) -> list[str]:
     return [each.becomes.line for each in things if each.becomes is not None and each.becomes.kind == "rule"]
-
-
-def _moved(question: NewQuestion, by: int) -> NewQuestion:
-    options = tuple(
-        option.model_copy(
-            update={
-                "changes": tuple(
-                    change.model_copy(update={"things": tuple(each + by for each in change.things)})
-                    for change in option.changes
-                )
-            }
-        )
-        for option in question.options
-    )
-    return question.model_copy(update={"options": options})

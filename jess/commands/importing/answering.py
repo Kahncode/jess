@@ -1,6 +1,5 @@
 """Your answers about a part of an import (features §4b): a question, a thing skipped or taken back, then Keep or Skip."""
 
-from collections.abc import Sequence
 from typing import Self
 from uuid import UUID
 
@@ -13,8 +12,7 @@ from jess.commands.importing.keeping import Keeping, keep_rules
 from jess.commands.importing.moving import queue_next
 from jess.commands.importing.proposing import get_part, pieces_of, questions_of, things_of
 from jess.commands.importing.reading import of_table
-from jess.commands.imports.deciding import Became, Decided, decide
-from jess.commands.imports.views import Decision
+from jess.commands.importing.settling import settle_pieces
 from jess.commands.layer import Command, CommandError, Done, NotFoundError
 from jess.db.import_part_models import ImportPart, ImportQuestion, ImportThing
 
@@ -146,16 +144,16 @@ class KeepPart(Command[None]):
             if each.id in self.skipped_ids and each.outcome == Outcome.PROPOSED:
                 each.outcome = Outcome.SKIPPED
                 await _set(session, each.id, outcome=Outcome.SKIPPED)
-        keeping, became, rules = await self._keeping(session, part), dict[UUID, UUID](), list[RuleBecomes]()
+        keeping, became, rules = await self._keeping(session, part), dict[UUID, list[UUID]](), list[RuleBecomes]()
         kept = [each for each in things if each.outcome == Outcome.PROPOSED]
         for each in kept:
             becomes = BECOMES.validate_python(each.becomes)
             if isinstance(becomes, TaskBecomes):
-                became[each.id] = await keeping.task(becomes, each.piece_ids[0])
+                became[each.id] = await keeping.task(becomes, each.piece_ids)
             else:
                 rules.append(becomes)
         await keep_rules(session, rules)
-        await decide(session, _decided(things, became))
+        await settle_pieces(session, part, things, became)
         await _answered(session, part, "kept")
         return Done(f'Kept "{part.title}" from an import: {len(kept)} of {len(things)}', None)
 
@@ -185,7 +183,7 @@ class SkipPart(Command[None]):
             if each.outcome == Outcome.PROPOSED:
                 each.outcome = Outcome.SKIPPED
                 await _set(session, each.id, outcome=Outcome.SKIPPED)
-        await decide(session, _decided(things, {}))
+        await settle_pieces(session, part, things, {})
         await _answered(session, part, "skipped")
         return Done(f'Skipped "{part.title}" from an import', None)
 
@@ -194,25 +192,6 @@ class SkipPart(Command[None]):
         from jess.commands.importing.examples import example_asked  # noqa: PLC0415 - examples use the commands
 
         return cls(part_id=(await example_asked(session)).id)
-
-
-def _decided(things: Sequence[ImportThing], became: dict[UUID, UUID]) -> list[Decided]:
-    """Of each piece, once: kept when anything of it was, else refused by you, else left out by Jess."""
-    found: dict[UUID, Decided] = {}
-    rank = {Outcome.PROPOSED: 2, Outcome.SKIPPED: 1, Outcome.LEFT_OUT: 0}
-    for each in sorted(things, key=lambda thing: -rank[Outcome(thing.outcome)]):
-        item_id = became.get(each.id)
-        for piece_id in each.piece_ids:
-            if piece_id in found:
-                continue
-            if each.outcome == Outcome.LEFT_OUT:
-                found[piece_id] = Decided(piece_id=piece_id, decision=Decision.LEFT_OUT, reason=each.why)
-            elif each.outcome == Outcome.SKIPPED:
-                found[piece_id] = Decided(piece_id=piece_id, decision=Decision.REFUSED)
-            else:
-                item = None if item_id is None else Became(kind="item", id=item_id)
-                found[piece_id] = Decided(piece_id=piece_id, decision=Decision.KEPT, became=item)
-    return list(found.values())
 
 
 async def _answered(session: AsyncSession, part: ImportPart, answer: str) -> None:

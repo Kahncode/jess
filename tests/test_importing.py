@@ -142,6 +142,17 @@ async def test_a_failed_part_waits_and_is_taken_up_again(desk: GoingThrough) -> 
     assert len(desk.grouped) == 1
 
 
+async def test_going_on_after_a_failed_grouping_starts_it_at_once(desk: GoingThrough) -> None:
+    desk.parts = {("a.md",): "tasks"}
+    whole = desk.models.answers
+    desk.models.answers = [402]
+    import_id = await desk.start({"a.md": b"A"})
+    assert (await desk.go(import_id, "pause")).status_code == 200
+    desk.models.answers = whole
+    await desk.go(import_id, "go_on")
+    assert len(await desk.cards()) == 1
+
+
 async def test_paused_it_waits_and_stopped_its_cards_go(desk: GoingThrough) -> None:
     files = {f"{name}.md": name.encode() for name in "abcde"}
     desk.parts = {(name,): "tasks" for name in files}

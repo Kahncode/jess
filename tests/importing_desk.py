@@ -23,7 +23,7 @@ from tests.import_desk import Importing, import_desk, zipped
 
 GROUPS, READS = "What they brought from", "# The whole import"
 _NAMED = re.compile(r"^\s*([DFT]\d+): (.+?)(?:, (?:a|the|which) .*)?$", re.MULTILINE)
-_MARKS = re.compile(r"<<(?:end )?outside \w+>>")
+MARKS = re.compile(r"<<(?:end )?outside \w+>>")
 _NUMBER = re.compile(r"^Number (\d+)\. (.+):$", re.MULTILINE)
 
 
@@ -48,7 +48,7 @@ class Always(Sequence[Callable[[str], Reply]]):
 
 def named(told: str) -> dict[str, str]:
     """The short name of each folder, file and table of the list, by its path."""
-    return {path: ref for ref, path in _NAMED.findall(_MARKS.sub("", told))}
+    return {path: ref for ref, path in _NAMED.findall(MARKS.sub("", told))}
 
 
 def task(of: int, title: str, **given: Any) -> dict[str, Any]:  # noqa: ANN401 - of the model's answer
@@ -63,7 +63,7 @@ class GoingThrough:
     parts: dict[tuple[str, ...], str] = field(default_factory=dict)
     left_out: tuple[str, ...] = ()
     tables: dict[str, dict[str, Any]] = field(default_factory=dict)
-    read: Callable[[int, str], dict[str, Any]] = lambda number, path: task(number, f"Do {path}")
+    read: Callable[[int, str], dict[str, Any] | list[dict[str, Any]]] = lambda number, path: task(number, f"Do {path}")
     questions: list[dict[str, Any]] = field(default_factory=list)
     rules: list[str] = field(default_factory=list)
     # What each run was told
@@ -86,7 +86,7 @@ class GoingThrough:
                 for paths, kind in self.parts.items()
             ]
             out = [{"of": [refs[each] for each in self.left_out], "reason": "Nobody needs it"}] if self.left_out else []
-            tables = [{"table": refs[path], "columns": each} for path, each in self.tables.items()]
+            tables = [{"of": [refs[path]], "columns": each} for path, each in self.tables.items()]
             return calls("final_result", page="It is a list of a life", parts=parts, left_out=out, tables=tables)
         assert READS in told
         self.told.append(told)
@@ -98,7 +98,9 @@ class GoingThrough:
                 for each in self.rules
             ]
             return calls("final_result", rules=lines)
-        return calls("final_result", tasks=[self.read(*each) for each in there], questions=self.questions)
+        made = [self.read(*each) for each in there]
+        tasks = [each for some in made for each in (some if isinstance(some, list) else [some])]
+        return calls("final_result", tasks=tasks, questions=self.questions)
 
     async def go(self, import_id: str, do: str = "start") -> httpx2.Response:
         done = await self.write("POST", f"/api/imports/{import_id}/going", {"do": do})

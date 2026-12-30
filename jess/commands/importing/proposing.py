@@ -6,6 +6,7 @@ wait for you: a part past those is `prepared`, and has its card once you answere
 """
 
 import uuid
+from collections.abc import Sequence
 from datetime import timedelta
 from typing import Annotated, Self
 from uuid import UUID
@@ -18,7 +19,7 @@ from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ConfirmPayload
 from jess.commands.decisions.views import database_now
 from jess.commands.importing import in_chat
-from jess.commands.importing.becoming import MOST_THINGS, NewQuestion, NewThing
+from jess.commands.importing.becoming import NewCard
 from jess.commands.importing.grouping import NewPart
 from jess.commands.importing.moving import CARD, MATTER, MOST_CARDS, held, note, parts_of, queue_next
 from jess.commands.imports.deciding import Decided, decide
@@ -66,6 +67,13 @@ async def pieces_of(session: AsyncSession, part_id: UUID) -> list[ImportPiece]:
 async def things_of(session: AsyncSession, part_id: UUID) -> list[ImportThing]:
     query = select(ImportThing).where(ImportThing.part_id == part_id).order_by(ImportThing.position)
     return list((await session.execute(query.execution_options(populate_existing=True))).scalars())
+
+
+async def paths_of(session: AsyncSession, things: Sequence[ImportThing]) -> dict[UUID, str]:
+    """Where their pieces are in the dump. One may be another part's too."""
+    ids = {piece_id for each in things for piece_id in each.piece_ids}
+    query = select(ImportPiece.id, ImportPiece.path).where(ImportPiece.id.in_(ids))
+    return {each.id: each.path for each in await session.execute(query)}
 
 
 async def questions_of(session: AsyncSession, part_id: UUID) -> list[ImportQuestion]:
@@ -138,38 +146,70 @@ class ProposePart(Command[None]):
     final = True
     part_id: UUID
     run_id: UUID
-    things: Annotated[tuple[NewThing, ...], Field(max_length=MOST_THINGS)]
-    questions: Annotated[tuple[NewQuestion, ...], Field(max_length=10)] = ()
+    # One, or several when it came to more than one holds: each after the first is a part of its own from now on
+    cards: Annotated[tuple[NewCard, ...], Field(min_length=1)]
 
     async def apply(self, session: AsyncSession) -> Done[None]:
         part = await get_part(session, self.part_id, lock=True)
         if part.state != "preparing" or part.run_id != self.run_id:
             raise RunStoppedError
-        told = {each for thing in self.things for each in thing.piece_ids}
+        told = {each for card in self.cards for thing in card.things for each in thing.piece_ids}
         if told != {each.id for each in await pieces_of(session, part.id)}:
             raise LostPieceError
-        shared = {"user_id": part.user_id, "part_id": part.id}
-        for position, thing in enumerate(self.things):
+        parts = [part.id, *await self._more_parts(session, part)]
+        for part_id, card in zip(parts, self.cards, strict=True):
+            await self._write(session, part.user_id, part_id, card)
+        ready = {"state": "prepared", "run_id": None, "failure": None, "why": None, "tries": 0, "next_try_at": None}
+        await session.execute(update(ImportPart).where(ImportPart.id.in_(parts)).values(**ready))
+        await in_chat.end(session, self.run_id)
+        room = MOST_CARDS - await _waiting(session, part.import_id)
+        for part_id in parts[: max(room, 0)]:
+            await AskPart(part_id=part_id).apply(session)
+        await queue_next(session, part.import_id)
+        found = sum(len(each.things) for each in self.cards)
+        return Done(f"Went through a part of an import: {found} things", None)
+
+    async def _more_parts(self, session: AsyncSession, part: ImportPart) -> list[UUID]:
+        """Right after it, before those not gone through yet, which move on. Each has the pieces its card starts."""
+        more, of = len(self.cards) - 1, len(self.cards)
+        if not more:
+            return []
+        after = update(ImportPart).where(ImportPart.import_id == part.import_id, ImportPart.position > part.position)
+        await session.execute(after.values(position=ImportPart.position + more))
+        started = {piece_id for thing in self.cards[0].things for piece_id in thing.piece_ids}
+        found = []
+        for number, card in enumerate(self.cards[1:], start=2):
+            new = {"id": uuid.uuid7(), "user_id": part.user_id, "import_id": part.import_id}
+            new |= {"position": part.position + number - 1, "title": _numbered(part.title, number, of)}
+            await session.execute(insert(ImportPart).values(**new, kind=part.kind, columns=part.columns))
+            mine = {piece_id for thing in card.things for piece_id in thing.piece_ids} - started
+            await session.execute(update(ImportPiece).where(ImportPiece.id.in_(mine)).values(part_id=new["id"]))
+            started |= mine
+            found.append(new["id"])
+        title = _numbered(part.title, 1, of)
+        await session.execute(update(ImportPart).where(ImportPart.id == part.id).values(title=title))
+        return found
+
+    async def _write(self, session: AsyncSession, user_id: UUID, part_id: UUID, card: NewCard) -> None:
+        shared = {"user_id": user_id, "part_id": part_id}
+        for position, thing in enumerate(card.things):
             values = {"id": uuid.uuid7(), "position": position, "piece_ids": list(thing.piece_ids)}
             becomes = None if thing.becomes is None else thing.becomes.model_dump(mode="json")
             values |= {"becomes": becomes, "why": thing.why, "outcome": thing.outcome}
             await session.execute(insert(ImportThing).values(**shared, **values))
-        for position, question in enumerate(self.questions):
+        for position, question in enumerate(card.questions):
             values = {"id": uuid.uuid7(), "position": position, **question.model_dump(mode="json", exclude_unset=True)}
             await session.execute(insert(ImportQuestion).values(**shared, **values))
-        ready = {"state": "prepared", "run_id": None, "failure": None, "why": None, "tries": 0, "next_try_at": None}
-        await session.execute(update(ImportPart).where(ImportPart.id == part.id).values(**ready))
-        await in_chat.end(session, self.run_id)
-        if await _waiting(session, part.import_id) < MOST_CARDS:
-            await AskPart(part_id=part.id).apply(session)
-        await queue_next(session, part.import_id)
-        return Done(f"Went through a part of an import: {len(self.things)} things", None)
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
         from jess.commands.importing.examples import example_prepared  # noqa: PLC0415 - examples use the commands
 
         return cls.model_validate(await example_prepared(session))
+
+
+def _numbered(title: str, number: int, of: int) -> str:
+    return f"{title[:180].rstrip()} ({number} of {of})"
 
 
 async def _waiting(session: AsyncSession, import_id: UUID) -> int:

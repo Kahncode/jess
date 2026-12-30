@@ -35,6 +35,8 @@ class Came:
     item: OpenItem
     status: str
     changed_in_jess: bool
+    # You had it before: the import only added to it
+    yours: bool
 
 
 async def came_from(session: AsyncSession, pieces: Sequence[ImportPiece]) -> dict[UUID, Came]:
@@ -59,7 +61,7 @@ async def came_from(session: AsyncSession, pieces: Sequence[ImportPiece]) -> dic
         item = items[item_id]
         changed = version != became[item_id] if item_id in became else first != last
         kept = OpenItem(item.id, item.title, item.preset, item.parent_id, item.space_id, tainted=True)
-        found[item_id] = Came(kept, item.status, changed)
+        found[item_id] = Came(kept, item.status, changed, yours=not item.tainted)
     return found
 
 

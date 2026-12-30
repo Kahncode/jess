@@ -35,6 +35,8 @@ from jess.commands.series.commands import Rule
 _Ref = Annotated[str, StringConstraints(max_length=10)]
 _Number = Annotated[int, Field(ge=0)]
 _TOLD = 20
+# More than one card holds: code makes several cards of them
+_MOST_SAID = 500
 
 
 class _Said(BaseModel):
@@ -48,7 +50,7 @@ class LeftOutSaid(_Said):
 
 class ChangeSaid(_Said):
     # The numbers of the tasks it changes, in the order of `tasks`, from 0
-    tasks: Annotated[list[_Number], Field(min_length=1, max_length=MOST_THINGS)]
+    tasks: Annotated[list[_Number], Field(min_length=1, max_length=_MOST_SAID)]
     skip: bool | None = None
     someday: bool | None = None
     project: ProjectName | None = None
@@ -82,7 +84,7 @@ class TaskSaid(_Said):
 
 
 class TasksSaid(_Said):
-    tasks: Annotated[list[TaskSaid], Field(max_length=MOST_THINGS)]
+    tasks: Annotated[list[TaskSaid], Field(max_length=_MOST_SAID)]
     left_out: Annotated[list[LeftOutSaid], Field(max_length=MOST_THINGS)] = []
     questions: Annotated[list[QuestionSaid], Field(max_length=3)] = []
 

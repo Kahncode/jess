@@ -13,7 +13,7 @@ from jess.commands.items.labels import LabelName
 from jess.commands.mail_sorting.reading import storable
 from jess.commands.series.commands import Rule
 
-MOST_THINGS = 100
+MOST_THINGS, MOST_QUESTIONS = 100, 10
 Why = Annotated[str, BeforeValidator(storable), StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 Heading = Annotated[
     str, BeforeValidator(storable), StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
@@ -63,6 +63,8 @@ class TaskBecomes(_Kept):
     steps: Annotated[tuple[Title, ...], Field(max_length=50)] = ()
     # The task it is, when you have it already. It isn't added again
     same_as: UUID | None = None
+    # You, or a model, said that it isn't the one of a close title: it is added, whatever there is by its title
+    another: bool = False
     # It came from an earlier import, and is another there since
     update: bool = False
     # You changed it in Jess too, so nothing of it is written unless you take it back
@@ -109,7 +111,7 @@ class ChangeThings(_Kept):
         if self.project is not None:
             given["project"] = self.project
         if self.another:
-            given |= {"same_as": None, "update": False, "changed_in_jess": False}
+            given |= {"another": True, "same_as": None, "update": False, "changed_in_jess": False}
         return becomes.model_copy(update=given)
 
 
@@ -121,6 +123,13 @@ class KeptOption(_Kept):
 class NewQuestion(_Kept):
     title: Heading
     options: Annotated[tuple[KeptOption, ...], Field(min_length=2, max_length=4)]
+
+
+class NewCard(_Kept):
+    """What one card shows of a part. The things an answer changes are counted from its own first one."""
+
+    things: Annotated[tuple[NewThing, ...], Field(max_length=MOST_THINGS)]
+    questions: Annotated[tuple[NewQuestion, ...], Field(max_length=MOST_QUESTIONS)] = ()
 
 
 def left_out(piece_ids: Sequence[UUID], why: str) -> NewThing:

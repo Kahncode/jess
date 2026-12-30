@@ -23,7 +23,7 @@ _NUMERIC = re.compile(r"(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b")
 _WRITTEN = ("%d %B %Y", "%d %b %Y", "%B %d, %Y", "%b %d, %Y", "%B %d %Y", "%Y/%m/%d")
 _NO = frozenset({"", "0", "false", "no", "none", "null", "n"})
 _NAMES = ("title", "name", "content", "text")
-_LONGEST = 500
+_LONGEST, _STEPS = 500, 50
 
 
 class Columns(BaseModel):
@@ -65,21 +65,32 @@ class Row(BaseModel):
     text: str
 
 
+def above_each(columns: Columns, rows: Sequence[Row]) -> dict[UUID, UUID]:
+    """The row each step is of, for those whose row is here. One level: a step of a step stays a task of its own."""
+    if columns.step_of is None:
+        return {}
+    named = {each.piece_id: _said(json.loads(each.text), columns.step_of) for each in rows}
+    by_id = {each.external_id: each.piece_id for each in rows if each.external_id}
+    found = {}
+    for piece_id, name in named.items():
+        above = by_id.get(name)
+        if above is not None and above != piece_id and named[above] not in by_id:
+            found[piece_id] = above
+    return found
+
+
 def tasks_of(columns: Columns, rows: Sequence[Row]) -> list[NewThing]:
     """One thing for each row, but a row that is a step of another here, which goes with it."""
     read = {each.piece_id: json.loads(each.text) for each in rows}
-    by_id = {each.external_id: each for each in rows if each.external_id}
     steps: dict[UUID, list[tuple[UUID, str]]] = {}
     under: set[UUID] = set()
-    for each in rows:
-        above = by_id.get(_said(read[each.piece_id], columns.step_of)) if columns.step_of else None
-        # One level: a step of a step stays a task of its own
-        if above is None or above is each or _said(read[above.piece_id], columns.step_of) in by_id:
-            continue
-        done, title = _is_done(columns, read[each.piece_id]), _said(read[each.piece_id], columns.title)
-        if not done and title and not _is_done(columns, read[above.piece_id]):
-            steps.setdefault(above.piece_id, []).append((each.piece_id, title[:_LONGEST]))
-            under.add(each.piece_id)
+    for piece_id, above in above_each(columns, rows).items():
+        done, title = _is_done(columns, read[piece_id]), _said(read[piece_id], columns.title)
+        there = steps.setdefault(above, [])
+        # Those past what one task holds are tasks of their own
+        if not done and title and not _is_done(columns, read[above]) and len(there) < _STEPS:
+            there.append((piece_id, title[:_LONGEST]))
+            under.add(piece_id)
     return [
         _thing(columns, each.piece_id, read[each.piece_id], steps.get(each.piece_id, []))
         for each in rows
@@ -105,7 +116,8 @@ def _thing(columns: Columns, piece_id: UUID, row: dict[str, Any], under: list[tu
     given["labels"] = tuple(dict.fromkeys(each[:40] for each in _several(row.get(columns.labels or ""), r"[,;]")))[:20]
     given["project"] = _said(row, columns.project)[:200] or None
     own = [each[:_LONGEST] for each in _several(row.get(columns.steps or ""), r"\n")]
-    given["steps"] = tuple([*own, *(step for _, step in under)][:50])
+    # The rows last, so that each is told from the others by its place
+    given["steps"] = (*own[: _STEPS - len(under)], *(step for _, step in under))
     given["someday"] = _is(columns.paused, _said(row, columns.status))
     why = "It is open there" if not given["someday"] else "It is paused there"
     why += f". I couldn't read {' and '.join(unread)}" if unread else ""

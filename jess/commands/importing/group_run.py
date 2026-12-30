@@ -18,12 +18,22 @@ from jess.commands.decisions.views import database_now
 from jess.commands.going_through.knowing import about_now
 from jess.commands.importing import in_chat
 from jess.commands.importing.becoming import GONE_THROUGH, PartKind
+from jess.commands.importing.columns import Row, above_each
 from jess.commands.importing.failing import failed_with
-from jess.commands.importing.grouping import Grouped, NewPart, left_out_of, parts_of, problem
+from jess.commands.importing.grouping import (
+    Grouped,
+    NewPart,
+    columns_said,
+    left_out_of,
+    parts_of,
+    problem,
+    table_of,
+)
 from jess.commands.importing.looking import to_group, told
 from jess.commands.importing.moving import cant_group, held
 from jess.commands.importing.proposing import GroupPieces
 from jess.commands.importing.tree import Tree
+from jess.commands.imports.content import texts_of
 from jess.commands.imports.folder import Dumps
 from jess.commands.layer import Actor, execute
 from jess.commands.models.roles import Role, model_for
@@ -101,7 +111,7 @@ async def _group(held_run: HeldRun) -> Outcome:
         import_id=row.id,
         run_id=held_run.id,
         page=said.page,
-        parts=tuple(parts_of(tree, said, size_of)),
+        parts=tuple(parts_of(tree, said, size_of, await _steps(row.id, tree, said))),
         left_out=tuple(left_out_of(tree, said)),
     )
     async with held_run.work(frozenset({command.command})).transaction() as session:
@@ -110,6 +120,23 @@ async def _group(held_run: HeldRun) -> Outcome:
             text = await _found(session, command, {each.id: size_of(each) for each in pieces})
             await in_chat.say(session, row.chat_id, held_run.id, text)
     return Outcome(result=RunResult.DELIVER, output=f"Parts: {len(command.parts)}")
+
+
+async def _steps(import_id: UUID, tree: Tree, said: Grouped) -> dict[UUID, UUID]:
+    """The row each step is of, in the tables that have some: they stay in one part."""
+    found, explained = dict[UUID, UUID](), columns_said(tree, said)
+    for table in tree.tables:
+        columns = explained.get(table_of(table.pieces[0]))
+        if columns is None or columns.step_of is None:
+            continue
+        texts = await texts_of(import_id, table.pieces)
+        rows = [
+            Row(piece_id=each.id, external_id=each.external_id, text=text)
+            for each in table.pieces
+            if (text := texts[each.id])
+        ]
+        found |= above_each(columns, rows)
+    return found
 
 
 def _sizes(import_id: UUID, pieces: list[ImportPiece]) -> Callable[[ImportPiece], int]:

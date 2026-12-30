@@ -14565,6 +14565,11 @@ export interface components {
         /** TaskBecomes */
         TaskBecomes: {
             /**
+             * Another
+             * @default false
+             */
+            another: boolean;
+            /**
              * Changed In Jess
              * @default false
              */

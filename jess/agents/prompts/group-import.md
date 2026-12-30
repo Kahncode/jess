@@ -13,8 +13,9 @@ You are given everything in it as a list, each line with a short name, such as `
 
 # The tables
 
-For each table that goes in a part of tasks, say once in `tables` what its columns mean, by their exact names. Code then reads every row by that, so be exact.
+For each table that goes in a part of tasks, say in `tables` what its columns mean, by their exact names. Code then reads every row by that, so be exact.
 
+- `of`: the short names of the tables it is about. Say it once for those whose columns mean the same, and name a folder for every table in it.
 - `title`, and `notes` for one or more columns of text.
 - `due`: the column of the date. `day_first`: whether 03/04 is the 3rd of April, from the values you see.
 - `repeats`, and in `repeat_rules` each value it has as a rule: `{"every week": "FREQ=WEEKLY", "weekdays": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"}`. Leave out a value that means it doesn't repeat, or that no rule says.

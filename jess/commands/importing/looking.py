@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Sequence
+from dataclasses import dataclass, field
 from itertools import batched
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
@@ -24,7 +25,16 @@ _README = 20_000
 _ROWS_SHOWN, _ROWS_READ, _VALUES = 3, 2_000, 30
 _LONGEST_VALUE = 60
 _LINES_AT_ONCE = 50
+# How many sorts of tables, by their columns, are shown with what they hold: of the others, the columns alone
 _TABLES = 40
+
+
+@dataclass
+class _Sort:
+    """The tables with the same columns."""
+
+    tables: list[Node] = field(default_factory=list)
+    rows: list[dict[str, Any]] = field(default_factory=list)
 
 
 async def to_group(session: AsyncSession, import_id: UUID) -> list[ImportPiece]:
@@ -55,10 +65,8 @@ async def told(gate: Gate, row: ImportRow, tree: Tree) -> tuple[str, dict[str, s
     readme = tree.readme()
     if readme is not None and (text := (await texts_of(row.id, readme.pieces))[readme.pieces[0].id]):
         parts.append(f"{readme.ref} says:\n{text[:_README]}")
-    columns: dict[str, set[str]] = {}
-    for table in tree.tables[:_TABLES]:
-        shown, columns[table.ref] = await _table(row.id, table)
-        parts.append(shown)
+    columns, shown = await _tables(row.id, tree.tables)
+    parts += shown
     known = await clear_words(gate, found_in, parts[1:])
     said = [_say(gate, each, known[each]) for each in parts[1:]]
     return "\n\n".join([parts[0], *said]), columns
@@ -68,23 +76,52 @@ def _say(gate: Gate, text: str, verdict: Verdict) -> str:
     if verdict is Verdict.CLEAR:
         return gate.say(text, verdict)
     # Its short names are code's: what is held back can still be put somewhere
-    refs = [line.strip().partition(":")[0] for line in text.splitlines()]
+    refs = [ref for line in text.splitlines() for ref in line.strip().partition(":")[0].split(", ")]
     named = [each for each in refs if each[:1] in {"D", "F", "T"} and each[1:].isdigit()]
     return f"{gate.say(text, verdict)}\nIts short names: {', '.join(named)}"
 
 
-async def _table(import_id: UUID, table: Node) -> tuple[str, set[str]]:
-    texts = await texts_of(import_id, table.pieces[:_ROWS_READ])
-    rows: list[dict[str, Any]] = [json.loads(text) for text in texts.values() if text]
-    names = list(dict.fromkeys(name for row in rows for name in row))
-    lines = [f"{table.ref}: a table of {len(table.pieces)} rows. Its columns:"]
-    for name in names:
+async def _tables(import_id: UUID, tables: Sequence[Node]) -> tuple[dict[str, set[str]], list[str]]:
+    """The names of the columns of each, all of them, and what is said of them: once for those with the same ones."""
+    columns: dict[str, set[str]] = {}
+    sorts: dict[tuple[str, ...], _Sort] = {}
+    for table in tables:
+        texts = await texts_of(import_id, table.pieces[:_ROWS_READ])
+        rows: list[dict[str, Any]] = [json.loads(text) for text in texts.values() if text]
+        columns[table.ref] = {name for row in rows for name in row}
+        sort = sorts.setdefault(tuple(sorted(columns[table.ref])), _Sort())
+        sort.tables.append(table)
+        sort.rows += rows[: _ROWS_READ - len(sort.rows)]
+    found = list(sorts.values())
+    # Of many tables, also apart from what they hold: words in one that seem to give orders hide that of all of them
+    brief = [_columns_alone(each) for at, each in enumerate(found) if at >= _TABLES or len(each.tables) > 1]
+    return columns, [
+        *(_with_values(each) for each in found[:_TABLES]),
+        *("\n".join(some) for some in batched(brief, _LINES_AT_ONCE, strict=False)),
+    ]
+
+
+def _named(sort: _Sort) -> str:
+    refs, count = ", ".join(each.ref for each in sort.tables), sum(len(each.pieces) for each in sort.tables)
+    if len(sort.tables) == 1:
+        return f"{refs}: a table of {count} rows."
+    return f"{refs}: {len(sort.tables)} tables with the same columns, {count} rows in all."
+
+
+def _columns_alone(sort: _Sort) -> str:
+    names = dict.fromkeys(name for row in sort.rows for name in row)
+    return f"{_named(sort)} Its columns: {', '.join(names)}"
+
+
+def _with_values(sort: _Sort) -> str:
+    rows, lines = sort.rows, [f"{_named(sort)} Its columns:"]
+    for name in dict.fromkeys(name for row in rows for name in row):
         values = list(dict.fromkeys(_short(row.get(name)) for row in rows if row.get(name) not in (None, "", [])))
         few = len(values) <= _VALUES
         said = f"only {', '.join(values)}" if few else f"such as {', '.join(values[:3])}"
         lines.append(f"- {name}: {said if values else 'empty'}")
     first = [json.dumps(row, ensure_ascii=False)[:1_000] for row in rows[:_ROWS_SHOWN]]
-    return "\n".join([*lines, "The first rows:", *first]), set(names)
+    return "\n".join([*lines, "The first rows:", *first])
 
 
 def _short(value: object) -> str:

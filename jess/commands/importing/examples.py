@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.importing.becoming import (
     ChangeThings,
     KeptOption,
+    NewCard,
     NewQuestion,
     NewThing,
     Outcome,
@@ -66,7 +67,7 @@ async def example_prepared(session: AsyncSession) -> dict[str, Any]:
             KeptOption(label="Not now", changes=(ChangeThings(things=(0,), someday=True),)),
         ),
     )
-    return {"part_id": values["id"], "run_id": run_id, "things": (thing,), "questions": (question,)}
+    return {"part_id": values["id"], "run_id": run_id, "cards": (NewCard(things=(thing,), questions=(question,)),)}
 
 
 async def example_to_ask(session: AsyncSession) -> UUID:

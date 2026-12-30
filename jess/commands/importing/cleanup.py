@@ -15,7 +15,7 @@ from jess.commands.decisions.views import DecisionView, database_now
 from jess.commands.importing.becoming import BECOMES, PartKind, TaskBecomes
 from jess.commands.importing.keeping import first_space
 from jess.commands.importing.moving import parts_of
-from jess.commands.importing.proposing import pieces_of, things_of
+from jess.commands.importing.proposing import paths_of, pieces_of, things_of
 from jess.commands.imports.views import Decision, get_import
 from jess.commands.items.common import OriginKind
 from jess.commands.items.create import CreateItem
@@ -79,7 +79,7 @@ async def _notes(session: AsyncSession, row: ImportRow) -> str:
         if part.answer != "kept":
             continue
         kept = [each for each in await things_of(session, part.id) if each.outcome == "proposed"]
-        path_of = {each.id: each.path for each in await pieces_of(session, part.id)}
+        path_of = await paths_of(session, kept)
         for each in kept:
             places |= dict.fromkeys(path_of[piece_id] for piece_id in each.piece_ids if piece_id in path_of)
             is_task = isinstance(BECOMES.validate_python(each.becomes), TaskBecomes)

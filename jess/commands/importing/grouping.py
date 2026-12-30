@@ -4,9 +4,8 @@ How a dump is grouped (tech §4.8): the typed answer of the run that looks at it
 Every piece is in one part, or left out with a reason: an answer that leaves one unsaid doesn't hold.
 """
 
-from collections.abc import Callable, Sequence
-from itertools import batched
-from typing import Annotated, Any, Self
+from collections.abc import Callable, Mapping, Sequence
+from typing import Annotated, Self
 from uuid import UUID
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
@@ -22,6 +21,8 @@ PART_BYTES, _PART_FILES = 60_000, 40
 _TOLD = 20
 _Ref = Annotated[str, StringConstraints(max_length=12)]
 _Refs = Annotated[list[_Ref], Field(min_length=1, max_length=500)]
+# The file it is in, and its name there. None: not a row of one
+type Table = tuple[int, str | None] | None
 
 
 class _Said(BaseModel):
@@ -40,7 +41,8 @@ class LeftOutSaid(_Said):
 
 
 class TableSaid(_Said):
-    table: _Ref
+    # Tables that mean the same by the same names are said once
+    of: _Refs
     columns: Columns
 
 
@@ -56,14 +58,14 @@ class Grouped(_Said):
 def problem(tree: Tree, columns: dict[str, set[str]], said: Grouped) -> str | None:
     """What doesn't hold of it, for the model. `columns`: the names of those of each table."""
     refs = [ref for each in (*said.parts, *said.left_out) for ref in each.of]
-    if unknown := sorted({*refs, *(each.table for each in said.tables)} - tree.nodes.keys()):
+    if unknown := sorted({*refs, *(ref for each in said.tables for ref in each.of)} - tree.nodes.keys()):
         return f"These names aren't in the list: {', '.join(unknown[:_TOLD])}"
     if twice := sorted({each for each in refs if refs.count(each) > 1}):
         return f"Each goes in one place only: {', '.join(twice[:_TOLD])}"
     if missing := tree.missing(refs):
         lines = "\n".join(each.line() for each in missing[:_TOLD])
         return f"Put each of these in a part, or leave it out with a reason:\n{lines}"
-    explained = {each.table: each.columns for each in said.tables}
+    explained = columns_said(tree, said)
     of_kind = tree.chosen(*(each.of for each in said.parts), *(each.of for each in said.left_out))
     in_tasks = {
         each.id
@@ -71,13 +73,24 @@ def problem(tree: Tree, columns: dict[str, set[str]], said: Grouped) -> str | No
         if part.kind is PartKind.TASKS
         for each in pieces
     }
-    for table in tree.tables:
-        if table.ref not in explained:
-            if table.pieces[0].id in in_tasks:
-                return f"Say what the columns of {table.ref} mean"
-        elif wrong := sorted(explained[table.ref].named() - columns.get(table.ref, set())):
-            return f"{table.ref} has no column {', '.join(wrong[:_TOLD])}"
-    return None
+    ours = [each for each in tree.tables if each.pieces[0].id in in_tasks]
+    # All at once: it is asked again once only
+    if unsaid := [each.ref for each in ours if table_of(each.pieces[0]) not in explained]:
+        return f"Say what the columns of these mean: {', '.join(unsaid[:_TOLD])}"
+    wrong = {each.ref: explained[table_of(each.pieces[0])].named() - columns.get(each.ref, set()) for each in ours}
+    lines = [f"{ref} has no column {', '.join(sorted(names)[:_TOLD])}" for ref, names in wrong.items() if names]
+    return "\n".join(lines[:_TOLD]) or None
+
+
+def columns_said(tree: Tree, said: Grouped) -> dict[Table, Columns]:
+    """Of each table: by its own name before that of a folder it is in."""
+    groups = tree.chosen(*(each.of for each in said.tables))
+    return {
+        table: each.columns
+        for each, pieces in zip(said.tables, groups, strict=True)
+        for table in dict.fromkeys(table_of(piece) for piece in pieces)
+        if table is not None
+    }
 
 
 class NewPart(BaseModel):
@@ -91,16 +104,18 @@ class NewPart(BaseModel):
         return self if of == 1 else self.model_copy(update={"title": f"{self.title} ({number} of {of})"})
 
 
-def parts_of(tree: Tree, said: Grouped, size_of: Callable[[ImportPiece], int]) -> list[NewPart]:
-    """In the order they are gone through, each small enough for one run and one card."""
+def parts_of(
+    tree: Tree, said: Grouped, size_of: Callable[[ImportPiece], int], above: Mapping[UUID, UUID]
+) -> list[NewPart]:
+    """In the order they are gone through, each small enough for one run. `above`: the row each step is of."""
     # Those left out too: a name nearer to a piece wins, whichever says it
     groups = tree.chosen(*(each.of for each in said.parts), *(each.of for each in said.left_out))
-    explained = {_table(tree.nodes[each.table].pieces[0]): each.columns for each in said.tables}
+    explained = columns_said(tree, said)
     order = list(PartKind)
     found: list[NewPart] = []
     for part, pieces in sorted(zip(said.parts, groups, strict=False), key=lambda each: order.index(each[0].kind)):
         cut: list[NewPart] = []
-        for some, columns in _cut(pieces, size_of, explained if part.kind is PartKind.TASKS else {}):
+        for some, columns in _cut(pieces, size_of, explained if part.kind is PartKind.TASKS else {}, above):
             cut.append(NewPart(kind=part.kind, title=part.title, columns=columns, piece_ids=ids(some)))
         found += [each.named(number, len(cut)) for number, each in enumerate(cut, start=1)]
     return found
@@ -112,27 +127,26 @@ def left_out_of(tree: Tree, said: Grouped) -> list[tuple[str, tuple[UUID, ...]]]
     return [(each.reason, ids(pieces)) for each, pieces in reasons if pieces]
 
 
-def _table(piece: ImportPiece) -> tuple[int, str | None] | None:
+def table_of(piece: ImportPiece) -> Table:
     return None if piece.row_number is None else (piece.file, piece.table_name)
 
 
 def _cut(
     pieces: Sequence[ImportPiece],
     size_of: Callable[[ImportPiece], int],
-    explained: dict[Any, Columns],
+    explained: Mapping[Table, Columns],
+    above: Mapping[UUID, UUID],
 ) -> list[tuple[list[ImportPiece], Columns | None]]:
     """A table of tasks by its rows; the rest by how much a run may read."""
-    rows: dict[Any, list[ImportPiece]] = {}
+    rows: dict[Table, list[ImportPiece]] = {}
     others: list[ImportPiece] = []
     for each in pieces:
-        if (table := _table(each)) in explained:
+        if (table := table_of(each)) in explained:
             rows.setdefault(table, []).append(each)
         else:
             others.append(each)
     found: list[tuple[list[ImportPiece], Columns | None]] = [
-        (list(some), explained[table])
-        for table, all_rows in rows.items()
-        for some in batched(all_rows, MOST_THINGS, strict=False)
+        (some, explained[table]) for table, all_rows in rows.items() for some in _batches(all_rows, above)
     ]
     now, size = list[ImportPiece](), 0
     for each in others:
@@ -142,3 +156,16 @@ def _cut(
         now.append(each)
         size += size_of(each)
     return [*found, *([(now, None)] if now else [])]
+
+
+def _batches(rows: Sequence[ImportPiece], above: Mapping[UUID, UUID]) -> list[list[ImportPiece]]:
+    """As many as one card holds, but a task is never cut from its steps, however many it has."""
+    families: dict[UUID, list[ImportPiece]] = {}
+    for each in rows:
+        families.setdefault(above.get(each.id, each.id), []).append(each)
+    found: list[list[ImportPiece]] = [[]]
+    for family in families.values():
+        if found[-1] and len(found[-1]) + len(family) > MOST_THINGS:
+            found.append([])
+        found[-1] += family
+    return found
