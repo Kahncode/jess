@@ -11,11 +11,13 @@ from uuid import UUID
 import pytest
 
 from jess.commands import Actor, execute
+from jess.commands.runs.leases import HeldRun
 from jess.commands.skills.recorded import settle
 from jess.commands.skills.writing import WriteSkill
 from jess.data_repo import Area, DataRepo
 from jess.db.database import Database
 from jess.db.skill_models import SkillRow
+from jess.jobs import Work
 from jess.settings import JessSettings
 from tests.fake_openrouter import Reply, calls
 from tests.ritual_desk import RitualDesk, ritual_desk
@@ -75,6 +77,19 @@ class SkillDesk:
     def commits(self) -> list[str]:
         """Newest first."""
         return [each.summary for each in DataRepo(self.data).history(Area.SKILL, "prose", 50)]
+
+
+def noted(monkeypatch: pytest.MonkeyPatch) -> list[frozenset[str]]:
+    """The commands each transaction of a run may use, from now on."""
+    asked: list[frozenset[str]] = []
+    work = HeldRun.work
+
+    def note(held: HeldRun, commands: frozenset[str] = frozenset()) -> Work:
+        asked.append(commands)
+        return work(held, commands)
+
+    monkeypatch.setattr(HeldRun, "work", note)
+    return asked
 
 
 @asynccontextmanager

@@ -50,6 +50,7 @@ from jess.commands.brain.files import BrainUnavailableError
 from jess.commands.costs.ledger import Purpose
 from jess.commands.decisions.views import DecisionState, get_decision
 from jess.commands.models.roles import Role, model_for
+from jess.commands.repeats.noting import note_asked
 from jess.commands.runs.events import EventKind, add_event
 from jess.commands.runs.leases import HeldRun, finish_in
 from jess.commands.runs.questions import answered, drop_questions, use_answer
@@ -278,18 +279,18 @@ class Turn(Watcher):
             await finish_in(session, self.held, Outcome(result=result, output=said))
             await drop_questions(session, run_id=self.held.id)
             if self._new or text or reason:
-                over = None if self._for_agent else await over_limit(session, self.held)
-                steps = stored(self._new)
                 await add_reply(
                     session,
                     self.chat_id,
                     self.held.id,
                     ended=ended,
                     text=text,
-                    steps=steps,
+                    steps=stored(self._new),
                     reason=reason,
-                    over_limit=over,
+                    over_limit=None if self._for_agent else await over_limit(session, self.held),
                 )
+            if result is RunResult.DELIVER:
+                await note_asked(session, self.held)
             return await open_turn(session, await lock_chat(session, self.chat_id))
 
     def _read(self, unread: Sequence[Unread]) -> list[UserContent]:

@@ -9,17 +9,15 @@ from uuid import UUID
 
 import pytest
 
-from jess.commands.runs.leases import HeldRun
 from jess.commands.skills.listing import skill_index
 from jess.db.database import Database
-from jess.jobs import Work
 from jess.settings import DataSettings, JessSettings
 from tests.brain_desk import data_folder
 from tests.conftest import ScratchDatabase
 from tests.fake_openrouter import calls, says
+from tests.model_run_rows import MODEL_RUNS
 from tests.ritual_desk import own
-from tests.run_rows import MODEL_RUNS
-from tests.skill_desk import EXAMPLE, FAILS, PASSES, SkillDesk, answers, skill, skill_desk
+from tests.skill_desk import EXAMPLE, FAILS, PASSES, SkillDesk, answers, noted, skill, skill_desk
 
 FIXED = {
     "text": skill("Start with what was decided, in one line."),
@@ -107,14 +105,7 @@ async def test_corrected_twice_in_a_row_a_fix_waits_and_its_routine_asks_first(
     rituals = desk.rituals
     ritual = await rituals.add(own("Minutes", "Write my minutes"))
     await run(desk, ritual, answers(PASSES))
-    asked: list[frozenset[str]] = []
-    work = HeldRun.work
-
-    def noted(held: HeldRun, commands: frozenset[str] = frozenset()) -> Work:
-        asked.append(commands)
-        return work(held, commands)
-
-    monkeypatch.setattr(HeldRun, "work", noted)
+    asked = noted(monkeypatch)
     await corrected_twice(desk)
     asked.clear()
     rituals.chats.outside.answers = [answers(FIXED)]

@@ -20,6 +20,7 @@ from jess.commands.decisions.views import DecisionView
 from jess.commands.layer import Actor, Command, execute
 from jess.commands.repairs.kept import LEAVE_OUT
 from jess.commands.runs.pausing import PauseRoutine
+from jess.commands.runs.questions import BY_ITSELF
 from jess.commands.runs.routines import RunRoutineNow, label
 from jess.commands.scheduling.rules import ChangeRule
 from jess.db.decision_models import Decision
@@ -68,6 +69,7 @@ class ScriptStuck(DecisionKind):
 
 
 register_kind(ScriptStuck())
+BY_ITSELF.add(KIND)
 
 
 def _about(matter_key: str) -> tuple[str, str, UUID]:

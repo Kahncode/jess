@@ -1,6 +1,7 @@
 """A script that breaks (tech §4.6, D171): mended apart from what broke it, then its work goes on, nothing done twice."""
 
 from collections.abc import AsyncIterator
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -12,6 +13,9 @@ from jess.commands.decisions.answering import answer_card
 from jess.commands.decisions.templates import ChooseAnswer
 from jess.commands.layer import Actor, execute
 from jess.commands.library.mending import MendFiles, WidensError
+from jess.commands.looking_back import quiet
+from jess.commands.runs.leases import finish
+from jess.commands.runs.registry import Outcome, RunResult
 from jess.db.database import Database
 from jess.db.decision_models import Decision
 from jess.settings import DataSettings, JessSettings
@@ -84,8 +88,7 @@ async def test_orders_that_broke_a_script_never_reach_the_run_that_mends_it(desk
         desk.models.outside.calls.clear()
         desk.will(same, seen, same, same)
         async with desk.library.code.run() as held:
-            async with desk.library.code.work.transaction() as session:
-                await session.execute(text("UPDATE runs SET tainted = true WHERE id = :id"), {"id": held.id})
+            await _taint(desk, held.id)
             assert (await desk.library.run(held, name, text=words)).status != "done"
         fixer = desk.told("files")
         assert len(fixer) == 3
@@ -125,6 +128,37 @@ async def test_what_it_did_before_it_broke_is_not_done_twice(desk: RepairDesk) -
     async with desk.library.code.run() as held:
         assert answered(await desk.library.run(held, "makes", text=f"{home} eggs")) == ["eggs"]
     assert len(await desk.library.rows("SELECT id FROM items")) == 1
+
+
+@pytest.mark.parametrize("tainted", [False, True])
+async def test_what_a_run_learned_of_a_script_is_in_use_or_waits_after_someone_elses_words(
+    desk: RepairDesk, monkeypatch: pytest.MonkeyPatch, *, tainted: bool
+) -> None:
+    monkeypatch.setattr(quiet, "QUIET", timedelta(0))
+    await keep(desk.library, "reads", READS)
+    code, tests = script("reads", MENDED)
+    said: dict[str, Any] = {
+        "why": "Units came with it",
+        "different": "I read units too",
+        "before": "Nothing",
+        "after": "12",
+    }
+    desk.will(calls("final_result", change="script", name="reads", files=[code, tests], **said))
+    async with desk.library.code.run() as held:
+        assert (await desk.library.run(held, "nowhere")).status == "refused"
+        assert (await desk.library.run(held, "reads", text="12")).status == "done"
+        if tainted:
+            await _taint(desk, held.id)
+        await finish(held, Outcome(result=RunResult.DELIVER, output="12"))
+    await desk.work()
+    assert ("split" in await desk.code("reads")) is not tainted
+    drafts = await desk.library.rows("SELECT from_outside FROM library_drafts")
+    assert drafts == ([{"from_outside": True}] if tainted else [])
+
+
+async def _taint(desk: RepairDesk, run_id: UUID) -> None:
+    async with desk.library.code.work.transaction() as session:
+        await session.execute(text("UPDATE runs SET tainted = true WHERE id = :id"), {"id": run_id})
 
 
 async def test_after_three_tries_one_card_and_the_same_work_is_left_alone(desk: RepairDesk) -> None:

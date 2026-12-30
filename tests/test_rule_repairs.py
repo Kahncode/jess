@@ -6,18 +6,17 @@ from uuid import UUID
 
 import pytest
 
-from jess.chat.instead import try_again_in
+from jess.chat.instead import goes_on_in
 from jess.commands.decisions.answering import answer_card
 from jess.commands.decisions.templates import ChooseAnswer
 from jess.commands.repairs import mending
 from jess.commands.repairs.mending import Fix
 from jess.commands.repairs.rules import mend_rule
-from jess.commands.runs.leases import HeldRun
 from jess.db.decision_models import Decision
-from jess.jobs import Work
 from jess.jobs.queue import DATABASE_CONTEXT_KEY, USER_ARGUMENT
+from tests.model_run_rows import MODEL_RUNS
 from tests.rules_desk import SCRIPT, RulesDesk, its_tests
-from tests.run_rows import MODEL_RUNS
+from tests.skill_desk import noted
 from tests.test_own_rules import desk, settings
 
 __all__ = ["desk", "settings"]
@@ -73,14 +72,7 @@ async def test_the_replan_waits_and_is_made_once_the_rule_is_mended(
     # A second refusal starts no second repair
     await desk.plan.replan()
 
-    asked: list[frozenset[str]] = []
-    work = HeldRun.work
-
-    def noted(held: HeldRun, commands: frozenset[str] = frozenset()) -> Work:
-        asked.append(commands)
-        return work(held, commands)
-
-    monkeypatch.setattr(HeldRun, "work", noted)
+    asked = noted(monkeypatch)
     await _mend(desk)
     assert frozenset().union(*asked) == MODEL_RUNS["scripts.mend_rule", "yours"].commands
 
@@ -109,7 +101,7 @@ async def test_a_rule_that_cannot_be_mended_is_one_card_and_goes_when_you_plan_w
     async with desk.plan.work.transaction() as session:
         row = await session.get_one(Decision, card["id"])
         await answer_card(session, desk.plan.client, row.id, row.version, ChooseAnswer(option="try_again"))
-        await try_again_in(session, row)
+        await goes_on_in(session, row)
     await _mend(desk)
     assert len(told) == 6
     cards = await desk.library.rows("SELECT id FROM decisions WHERE kind = 'scripts.stuck' AND state = 'open'")

@@ -6,7 +6,6 @@ until its row says it.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
 
 # Each tool, with the commands it runs
 READS: dict[str, frozenset[str]] = dict.fromkeys(
@@ -224,76 +223,6 @@ OF_THEIR_OWN: dict[str, Tools] = {
 }
 
 
-@dataclass(frozen=True)
-class ModelRun:
-    """One typed answer of a model: no tool, no way out, and the commands its code runs with the answer."""
-
-    commands: frozenset[str]
-    tainted: bool = False
-
-
-MODEL_RUNS = {
-    # The reader: all it does is write down the text of a file
-    ("sources.read_run", "shared"): ModelRun(frozenset(), tainted=True),
-    # It goes through one: what it finds is proposed, and only what you allowed is added
-    ("sources.go_run", "shared"): ModelRun(frozenset({"sources.propose"}), tainted=True),
-    ("captures.sort_run", "yours"): ModelRun(frozenset({"captures.sort"})),
-    # The reader (tech §1.3): private data beside someone else's words
-    ("captures.sort_run", "shared"): ModelRun(frozenset({"captures.propose"}), tainted=True),
-    ("items.split_run", "yours"): ModelRun(frozenset({"items.split"})),
-    ("agreement.read_strict", "yours"): ModelRun(frozenset({"decisions.raise"})),
-    # A ritual's first lines, from its rows
-    ("rituals.word_run", "yours"): ModelRun(frozenset()),
-    # A fix for a skill that went wrong twice: a draft, which waits for you
-    ("skills.fix_run", "yours"): ModelRun(frozenset({"library.keep_draft"})),
-    # The same, from what a run gave after reading someone else's words
-    ("skills.fix_run", "shared"): ModelRun(frozenset({"library.keep_draft"}), tainted=True),
-    # A planning rule in your own words that broke: a fix that widens nothing, told nothing of what broke it
-    ("scripts.mend_rule", "yours"): ModelRun(frozenset({"library.mend"})),
-    # The brain, a group of pages at a time: what it changes is Jess's own, and it asks on the page about the rest
-    ("brain.tidy_run", "yours"): ModelRun(frozenset({"brain.merge_pages", "brain.mend_link", "brain.ask_which"})),
-    # Someone else's claims among its facts: the same, and none of it makes a claim something you said
-    ("brain.tidy_run", "shared"): ModelRun(
-        frozenset({"brain.merge_pages", "brain.mend_link", "brain.ask_which"}), tainted=True
-    ),
-    # Your sent emails: what it saw is for the interview, never for the page
-    ("writing.read_sent", "yours"): ModelRun(frozenset()),
-    # The reader again: what it files away is decided by the trust rules
-    ("mail.sort_run", "shared"): ModelRun(
-        frozenset(
-            {"mail.propose", "effects.request", "decisions.raise", "mail.close_meeting", "own_events.record_told"}
-        ),
-        tainted=True,
-    ),
-    # The reader once more: all it leaves is the notes, which no command writes and no tool answers
-    ("calendar.notes_run", "shared"): ModelRun(frozenset(), tainted=True),
-    # A reply you allowed: whether it is sent is decided by the trust rules, and the card of a draft sends nothing
-    ("mail.write_run", "shared"): ModelRun(frozenset({"effects.request", "decisions.raise"}), tainted=True),
-    # Which of your emails wait for an answer: it leaves nothing but that
-    ("mail.asks_run", "shared"): ModelRun(frozenset(), tainted=True),
-    # An email that asks again: always a card
-    ("mail.chase_run", "shared"): ModelRun(frozenset({"effects.request", "decisions.raise"}), tainted=True),
-    # What you changed in a draft: a line to offer for your page
-    ("mail.learn_run", "shared"): ModelRun(frozenset({"decisions.raise"}), tainted=True),
-}
-
-
-# Those that need an account
-OF_MAIL = {
-    "mail.sort_run",
-    "mail.write_run",
-    "mail.learn_run",
-    "mail.asks_run",
-    "mail.chase_run",
-    "writing.read_sent",
-    "calendar.notes_run",
-}
-# Of a skill (tests/test_skills_in_routines.py), and of a script that broke (tests/test_rule_repairs.py)
-OF_REPAIRS = {"skills.fix_run", "scripts.mend_rule"}
-# The two of a file, one after the other
-OF_SOURCES = {"sources.read_run", "sources.go_run"}
-# Each has a test of its own, not the one of the others
-TESTED_APART = OF_MAIL | OF_REPAIRS | OF_SOURCES
 # Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `ritual` and `ritual_try` rows,
 # and for the work of a chat, those of the `background` row that its turn had too (test_handed_work_security.py). The one
 # that reads an API's description has none, and starts a researcher (test_apis.py)

@@ -34,16 +34,14 @@ from tests.mail_follow_desk import FOLLOW_UP, Following
 from tests.mail_replies_desk import Replies, replies_desk
 from tests.mail_sorting_desk import SortingMail, read, sorting_mail, to_do
 from tests.meeting_notes_desk import Noting, notes
+from tests.model_run_rows import MODEL_RUNS, TESTED_APART, ModelRun
 from tests.ritual_desk import EVERY_DAY, GREETING, built_in
 from tests.run_rows import (
     AGENT_JOBS,
     AGENT_RUNS,
     IN_SCRIPTS,
-    MODEL_RUNS,
     OF_THEIR_OWN,
-    TESTED_APART,
     WAY_OUT,
-    ModelRun,
 )
 from tests.sorting_desk import add, there
 from tests.sorting_model import found, thing

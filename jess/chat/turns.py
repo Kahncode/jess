@@ -14,7 +14,7 @@ from uuid import UUID
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.chat.instead import instruction_in, try_again_in
+from jess.chat.instead import goes_on_in, instruction_in
 from jess.chat.store import add_message, close_lost, lock_chat, open_turn, touch, turn_at_work
 from jess.chat.turn import Turn
 from jess.chat.work_waiting import look_after_answer
@@ -78,7 +78,7 @@ class Turns:
         card = await get_decision(session, decision_id)
         if await look_after_answer(session, decision_id):
             return
-        instead = await instruction_in(session, card) or await try_again_in(session, card)
+        instead = await instruction_in(session, card) or await goes_on_in(session, card)
         if instead is not None:
             await self.start_after(session, instead)
             return

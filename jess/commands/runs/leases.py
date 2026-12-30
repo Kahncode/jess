@@ -290,6 +290,9 @@ async def finish_in(
         from jess.commands.skills.fixing import after_failed_run  # noqa: PLC0415 - it queues runs
 
         await after_failed_run(session, held.id)
+    from jess.commands.looking_back.quiet import after_run  # noqa: PLC0415 - so does it
+
+    await after_run(session, held, outcome.result)
 
 
 async def add_cost(session: AsyncSession, run_id: UUID, dollars: Decimal) -> None:

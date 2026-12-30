@@ -23,6 +23,7 @@ from jess.commands.mail_replies.hand_off import handed_over
 from jess.commands.mail_replies.kept import draft_row
 from jess.commands.repairs.cards import to_try
 from jess.commands.repairs.rules import queue_again
+from jess.commands.repeats.offer import to_write
 from jess.db.chat_models import Chat
 from jess.db.decision_models import Decision
 from jess.outside.markers import marked, new_mark
@@ -40,8 +41,17 @@ async def instruction_in(session: AsyncSession, card: Decision) -> UUID | None:
     return await _say(session, asked.chat_id, title, 'No to "{}".', answer.reason, tainted=asked.tainted)
 
 
-async def try_again_in(session: AsyncSession, card: Decision) -> UUID | None:
-    """The turn that tries again what broke in a chat, to start as above. A planning rule is mended again by itself."""
+async def goes_on_in(session: AsyncSession, card: Decision) -> UUID | None:
+    """
+    The turn your answer to a card starts, as above.
+
+    It writes the script or the skill you said yes to, or tries again what broke in a chat. A planning rule is mended
+    again by itself.
+    """
+    if (yes := to_write(card)) is not None:
+        chat_id, kept = yes
+        words = f"Yes, make it {kept}: write it now, then say in one sentence what it does each time."
+        return await _say(session, chat_id, PAYLOAD.validate_python(card.payload).title, "{}", words, tainted=False)
     if (what := to_try(card)) is None:
         return None
     of, name, repair_id = what
