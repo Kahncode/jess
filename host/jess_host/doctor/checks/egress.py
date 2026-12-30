@@ -2,12 +2,15 @@
 The sandbox's way out (tech §1.4, §1.18): what no run may reach, what `secrets` lets each reach, and who is on its networks.
 
 The proxy enforces the first two; `tests/test_egress_proxy.py` tries it. Here, whether this server runs it as shipped.
+The home route's proxy, `egress-home`, is the same one with the same settings: `home_route.py` checks it with what is here.
 """
 
 import ipaddress
 import re
+from collections.abc import Collection, Mapping
 from pathlib import Path
 
+from jess_host.doctor.checks.closed import service_of
 from jess_host.doctor.checks.environment import holds_secret
 from jess_host.doctor.core import Result, Status, check
 from jess_host.doctor.facts import Container, Context, FactUnavailableError
@@ -18,14 +21,14 @@ _TOKEN = "config/secrets/egress_token"  # noqa: S105 - the file's name
 _PROXY_CONFIG, _SHIPPED = "egress/config.yaml", ("egress/config.yaml", "egress/start.sh")
 # Who may mount what opens the runs' TLS, passes for the proxy or signs a run's token. `egress-keys` makes two of them
 _HOLDERS = {
-    EGRESS_KEYS: {"egress", "egress-keys"},
+    EGRESS_KEYS: {"egress", "egress-home", "egress-keys"},
     RUN_TOKENS: {"secrets", "egress-keys"},
-    _TOKEN: {"egress", "secrets"},
+    _TOKEN: {"egress", "egress-home", "secrets"},
 }
 # Who may be on each network, and whether it is closed to the internet
 _NETWORKS = {
-    "sandbox": ({"egress", "sandbox"}, True),
-    "egress-secrets": ({"egress", "secrets"}, True),
+    "sandbox": ({"egress", "egress-home", "sandbox"}, True),
+    "egress-secrets": ({"egress", "egress-home", "secrets"}, True),
     "egress-internet": ({"egress"}, False),
 }
 # One address or more of each kind no run may reach
@@ -37,8 +40,9 @@ _NEVER = {
     "metadata": ("169.254.169.254", "100.100.100.200", "168.63.129.16", "192.0.0.192", "fd00:ec2::254", "fd20:ce::254"),
     "IPv4 written as IPv6": ("::7f00:1", "64:ff9b::a00:1", "64:ff9b:1::a00:1", "2002:a00:1::1", "2001::1"),
     "tailnet": ("100.101.102.103", "fd7a:115c:a1e0::1"),
+    # The network of `home-exit`, which only the home route's proxy may use
+    "home route": ("192.0.2.1", "192.0.2.3", "192.0.2.254"),
 }
-_SERVICE = re.compile(r"^(?P<service>[a-z-]+?)-(?:\d+|run-[0-9a-f]+)$")
 _LIST = re.compile(r"^ *upstream_deny_cidrs:(?P<items>(?:\n *(?:#.*|- .*))+)", re.MULTILINE)
 _ITEM = re.compile(r'^ *- *"?(?P<range>[0-9a-fA-F.:/]+)"?', re.MULTILINE)
 
@@ -50,7 +54,11 @@ def egress(context: Context) -> list[Result]:
     if (proxy := services.get("egress")) is None:
         message = "The sandbox's proxy isn't there, so there was nothing to check, and no run has a way out."
         return [Result("egress", Status.WARNING, message, "Start it with `docker compose up --detach`.")]
-    wrong = [*_open(context, proxy), *_shared(context, containers), *_networks(context)]
+    wrong = [
+        *open_in(context, proxy, _NETWORKS),
+        *shared(context, containers, _HOLDERS),
+        *others_on(context, _NETWORKS),
+    ]
     return [_never_reached(context, proxy), _policies(context, services), _closed(wrong)]
 
 
@@ -67,33 +75,31 @@ _AS_SHIPPED = (
 )
 
 
-def service_of(context: Context, container: Container) -> str:
-    """As Compose names it: the project, the service, then a number, or `run` and an id for a one-shot."""
-    named = _SERVICE.match(container.name.removeprefix(f"{context.project}-"))
-    return named["service"] if named else container.name
-
-
-def _open(context: Context, proxy: Container) -> list[str]:
+def open_in(context: Context, proxy: Container, on: Collection[str]) -> list[str]:
+    """What is wrong with a proxy, which must be on these networks alone."""
     own = {context.root / name for name in (EGRESS_KEYS, _TOKEN)}
-    networks = {f"{context.project}_{name}" for name in _NETWORKS}
-    wrong = [f"the proxy mounts {path}" for path in proxy.mounts if path not in own and not _shipped(path)]
-    wrong += [f"the proxy can write {path}" for path in proxy.writable]
-    wrong += [f"the proxy publishes port {port.host_port}" for port in proxy.ports]
-    wrong += [f"the proxy is on the network {name}" for name in proxy.networks if name not in networks]
-    wrong += [f"the proxy isn't on the network {name}" for name in sorted(networks) if name not in proxy.networks]
+    networks = {f"{context.project}_{name}" for name in on}
+    wrong = [
+        f"{proxy.name} mounts {path}" for path in proxy.mounts if path not in own and not is_shipped(path, _SHIPPED)
+    ]
+    wrong += [f"{proxy.name} mounts the volume {name}" for name in proxy.volumes]
+    wrong += [f"{proxy.name} can write {path}" for path in proxy.writable]
+    wrong += [f"{proxy.name} publishes port {port.host_port}" for port in proxy.ports]
+    wrong += [f"{proxy.name} is on the network {name}" for name in proxy.networks if name not in networks]
+    wrong += [f"{proxy.name} isn't on the network {name}" for name in sorted(networks) if name not in proxy.networks]
     # A setting there wins over the file's. The name alone: never the value
     return wrong + [
-        f"{name} in the proxy's environment"
+        f"{name} in {proxy.name}'s environment"
         for name, value in proxy.environment.items()
         if name.startswith(("IRON_", "OTEL_")) or name.upper().endswith("_PROXY") or holds_secret(name, value, [])
     ]
 
 
-def _shared(context: Context, containers: list[Container]) -> list[str]:
-    """Another container that mounts one of the keys, or a folder one is in."""
+def shared(context: Context, containers: list[Container], holders_of: Mapping[str, Collection[str]]) -> list[str]:
+    """Another container that mounts one of these files and folders, something in it, or a folder it is in."""
     return [
         f"{container.name} mounts {path}"
-        for name, holders in _HOLDERS.items()
+        for name, holders in holders_of.items()
         for container in containers
         for path in container.mounts
         if service_of(context, container) not in holders
@@ -101,9 +107,10 @@ def _shared(context: Context, containers: list[Container]) -> list[str]:
     ]
 
 
-def _networks(context: Context) -> list[str]:
+def others_on(context: Context, networks: Mapping[str, tuple[Collection[str], bool]]) -> list[str]:
+    """Who is on each network beside those that may, Jess's or not, and whether one that is closed isn't."""
     wrong: list[str] = []
-    for name, (allowed, internal) in _NETWORKS.items():
+    for name, (allowed, internal) in networks.items():
         network = context.host.network(f"{context.project}_{name}")
         if internal and not network.internal:
             wrong.append(f"the network {name} reaches the internet")
@@ -115,24 +122,28 @@ def _networks(context: Context) -> list[str]:
     return wrong
 
 
-def _shipped(path: Path) -> bool:
-    return "/".join(path.parts[-2:]) in _SHIPPED
+def is_shipped(path: Path, files: Collection[str]) -> bool:
+    return "/".join(path.parts[-2:]) in files
 
 
-def _never_reached(context: Context, proxy: Container) -> Result:
-    config = next((path for path in proxy.mounts if "/".join(path.parts[-2:]) == _PROXY_CONFIG), None)
+def kinds_reached(context: Context, proxy: Container) -> list[str]:
+    """The kinds of address its list of what no run may reach leaves out."""
+    config = next((path for path in proxy.mounts if is_shipped(path, (_PROXY_CONFIG,))), None)
     listed = _LIST.search((context.host.read_text(config) if config else None) or "")
     try:
         ranges = [ipaddress.ip_network(each["range"]) for each in _ITEM.finditer(listed["items"] if listed else "")]
     except ValueError as error:
         msg = f"{_PROXY_CONFIG} lists a range that isn't one: {error}"
         raise FactUnavailableError(msg) from error
-    reached = [
+    return [
         kind
         for kind, addresses in _NEVER.items()
         if not all(any(ipaddress.ip_address(address) in each for each in ranges) for address in addresses)
     ]
-    if reached:
+
+
+def _never_reached(context: Context, proxy: Container) -> Result:
+    if reached := kinds_reached(context, proxy):
         message = f"The sandbox's proxy doesn't refuse every address of these kinds: {', '.join(reached)}."
         return Result("egress:addresses", Status.FAILURE, message, _AS_SHIPPED)
     return Result(

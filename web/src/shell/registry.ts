@@ -35,6 +35,8 @@ export interface SettingsPage {
   /** One line under its title in the phone's list. */
   about: string;
   component: ComponentType;
+  /** The page it is reached from, by its id: it is then not in the list, where that page stays marked. */
+  under?: string;
 }
 
 export function inOrder<T extends { order: number }>(entries: readonly T[]): T[] {

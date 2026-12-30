@@ -14,6 +14,7 @@ from pydantic import AwareDatetime, TypeAdapter
 
 from jess.commands.secrets.calling import Sent
 from jess.commands.secrets.egress import EgressCalls
+from jess.commands.secrets.home import HomeCalls
 from jess.commands.secrets.mcp import McpCalls
 from jess.commands.secrets.push import PushCalls
 from jess.commands.secrets.streaming import OpenedStream
@@ -68,7 +69,7 @@ _HEARTBEAT: TypeAdapter[HeartbeatView | None] = TypeAdapter(HeartbeatView | None
 _EVENTS: TypeAdapter[list[SecretEvent]] = TypeAdapter(list[SecretEvent])
 
 
-class SecretsClient(EgressCalls, McpCalls, PushCalls):
+class SecretsClient(EgressCalls, HomeCalls, McpCalls, PushCalls):
     def __init__(self, settings: SecretsSettings, transport: httpx2.AsyncBaseTransport | None = None) -> None:
         """`transport`: tests give the service itself."""
         super().__init__(settings, transport)

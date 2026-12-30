@@ -1714,6 +1714,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/home-route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Home Route */
+        get: operations["get_home_route_api_home_route_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Turn Off Home Route
+         * @description Turn it off: everything goes out from the server, and Jess leaves your tailnet.
+         */
+        delete: operations["turn_off_home_route_api_home_route_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/home-route/key/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Home Key Field
+         * @description Open a secure field for the key of your tailnet. It is handed over and kept nowhere, so saving it answers null.
+         *
+         *     `invalid_value`: it isn't a Tailscale auth key. Whether Tailscale takes it is `problem`'s, a moment later.
+         */
+        post: operations["open_home_key_field_api_home_route_key_fields_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/home-route/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Home Route
+         * @description Choose this computer and try the route through it, for up to a minute. Passed, it is turned on; failed, off.
+         *
+         *     It can't be undone: turn it off instead.
+         */
+        post: operations["test_home_route_api_home_route_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/imports": {
         parameters: {
             query?: never;
@@ -4892,6 +4957,8 @@ export interface paths {
         /**
          * Save Value
          * @description Save the value typed into a secure field: the body, as it is. The answer says what was saved, not the value.
+         *
+         *     None for one that is handed over and kept nowhere: the key of your tailnet.
          */
         post: operations["save_value_api_secure_fields__token__post"];
         delete?: never;
@@ -6518,7 +6585,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["ModelBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["HomeRouteBeside"] | components["schemas"]["ModelBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -7511,6 +7578,14 @@ export interface components {
          * @enum {string}
          */
         Comparison: "same" | "changed" | "new" | "refused";
+        /** ComputerToTry */
+        ComputerToTry: {
+            /**
+             * Address
+             * Format: ipv4
+             */
+            address: string;
+        };
         ConditionSpec: components["schemas"]["ItemStatusIs"] | components["schemas"]["TimePasses"] | components["schemas"]["EventEnds"] | components["schemas"]["EventChanges"] | components["schemas"]["ReplyArrives"];
         /** ConditionView */
         ConditionView: {
@@ -8984,6 +9059,19 @@ export interface components {
             tasks: number;
         };
         /**
+         * HomeComputer
+         * @description A device of your tailnet that offers to be an exit node, and is allowed to.
+         */
+        HomeComputer: {
+            /**
+             * Address
+             * Format: ipv4
+             */
+            address: string;
+            /** Name */
+            name: string;
+        };
+        /**
          * HomePlace
          * @description Your home address, from your settings.
          */
@@ -8993,6 +9081,53 @@ export interface components {
              * @enum {string}
              */
             source: "home";
+        };
+        /**
+         * HomeProblem
+         * @enum {string}
+         */
+        HomeProblem: "not_joined" | "computer_off" | "no_answer" | "same_address" | "tailnet_reached";
+        /**
+         * HomeRouteBeside
+         * @description The offer to go out from your home: what changes is the same for everyone, so the app says it.
+         */
+        HomeRouteBeside: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "home_route";
+        };
+        /** HomeRouteTest */
+        HomeRouteTest: {
+            /** Home Address */
+            home_address?: string | null;
+            problem: components["schemas"]["HomeProblem"] | null;
+            /** Server Address */
+            server_address?: string | null;
+        };
+        /** HomeRouteView */
+        HomeRouteView: {
+            computer: components["schemas"]["HomeComputer"] | null;
+            /** Computers */
+            computers: components["schemas"]["HomeComputer"][];
+            /** Home Address */
+            home_address: string | null;
+            /** Joined */
+            joined: boolean;
+            /** Joining */
+            joining: boolean;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** On */
+            on: boolean;
+            problem: components["schemas"]["JoinProblem"] | null;
+            /** Running */
+            running: boolean;
+            /** Server Address */
+            server_address: string | null;
+            /** Turned On */
+            turned_on: boolean;
         };
         /** HostTaken */
         HostTaken: {
@@ -9588,6 +9723,12 @@ export interface components {
              */
             state: "ready" | "made" | "ask" | "elsewhere" | "problem";
         };
+        /**
+         * JoinProblem
+         * @description Why `home-exit` isn't in your tailnet, once it was given a key.
+         * @enum {string}
+         */
+        JoinProblem: "key_refused" | "key_untagged";
         /** KeepIn */
         KeepIn: {
             /** Months */
@@ -19362,6 +19503,118 @@ export interface operations {
             };
         };
     };
+    get_home_route_api_home_route_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeRouteView"];
+                };
+            };
+        };
+    };
+    turn_off_home_route_api_home_route_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault or the sandbox doesn't answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    open_home_key_field_api_home_route_key_fields_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecureField"];
+                };
+            };
+            /** @description The vault or the sandbox doesn't answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    test_home_route_api_home_route_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComputerToTry"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeRouteTest"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The vault or the sandbox doesn't answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_imports_api_imports_get: {
         parameters: {
             query?: {
@@ -27016,7 +27269,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SecretView"];
+                    "application/json": components["schemas"]["SecretView"] | null;
                 };
             };
             /** @description No such secret */

@@ -16,6 +16,7 @@ from pydantic import BaseModel, ValidationError
 
 from jess.sandbox.files import BadFilesError, pack, unpack
 from jess.settings import SandboxSettings
+from shared.home_contract import Route
 from shared.sandbox_frames import ALIVE_SECONDS, MOST_BYTES, PATH, PROTOCOL, FrameError, Kind, Reason, frame, read_frame
 
 # While the container starts again at night, or the first time
@@ -58,6 +59,8 @@ class Program:
     # What the run may reach, as a token for the proxy (`SecretsClient.start_egress`), which the program never sees.
     # None: it has no network at all
     way_out: str | None = field(default=None, repr=False)
+    # Where its requests go out from
+    route: Route = Route.DIRECT
 
 
 @dataclass(frozen=True)
@@ -108,6 +111,7 @@ class Sandbox:
                 "limits": asdict(program.limits),
                 "for_chat": for_chat,
                 "way_out": program.way_out,
+                "route": program.route,
             }
             with _its_failures():
                 writer.write(frame(Kind.START, json.dumps(asked).encode()))

@@ -11,6 +11,8 @@ export interface GuideField<F extends string> {
   placeholder?: string;
   /** A key: typed hidden, read only when the test starts, and sent through a secure field. */
   secret?: true;
+  /** What becomes of a key, when it isn't kept in the vault. */
+  hint?: string;
   /** What it must look like, as a field's `pattern`, and that in words. */
   pattern?: { source: string; words: string };
 }
@@ -21,6 +23,8 @@ export interface GuideStep<F extends string> {
   line?: Sentence;
   /** Values to take there as they are. */
   copy?: readonly { label?: string; value: string }[];
+  /** What to do once these are there, before the fields. */
+  then?: Sentence;
   fields?: readonly GuideField<F>[];
 }
 

@@ -17,7 +17,6 @@ from html.parser import HTMLParser
 from typing import override
 from urllib.parse import quote, urljoin
 
-_SECONDS = 20
 _REDIRECTS = frozenset({301, 302, 303, 307, 308})
 _NEVER = frozenset(
     {"script", "style", "noscript", "template", "svg", "iframe", "object", "nav", "footer", "dialog"}
@@ -173,11 +172,11 @@ def _decoded(content: bytes, charset: str | None) -> str:
     return content.decode("utf-8", "replace")
 
 
-def _fetched(address: str, most: int, most_text: int) -> dict[str, object]:
+def _fetched(address: str, most: int, most_text: int, seconds: int) -> dict[str, object]:
     asked = urllib.request.Request(address, headers=_HEADERS)  # noqa: S310 - checked, and the proxy reaches the web alone
     opener = urllib.request.build_opener(_Stay)
     try:
-        answer = opener.open(asked, timeout=_SECONDS)
+        answer = opener.open(asked, timeout=seconds)
     except urllib.error.HTTPError as error:
         location = error.headers.get("Location") if error.code in _REDIRECTS else None
         return {"status": error.code, "location": location}
@@ -205,7 +204,7 @@ def _fetched(address: str, most: int, most_text: int) -> dict[str, object]:
 
 if __name__ == "__main__":
     try:
-        found = _fetched(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]))
+        found = _fetched(sys.argv[1], *map(int, sys.argv[2:5]))
     except _UNREACHABLE:
         found = {"status": 0, "problem": "unreachable"}
     print(json.dumps(found))  # noqa: T201 - its answer

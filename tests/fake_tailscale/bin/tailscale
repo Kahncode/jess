@@ -1,0 +1,2 @@
+#!/bin/sh
+exec python3 -S "$(dirname "$0")/../fake.py" tailscale "$@"

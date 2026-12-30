@@ -7,8 +7,7 @@ import { noteAnswer } from "@/lib/updating";
 
 type Open = Parameters<typeof send<Schemas["SecureField"]>>[0];
 
-/** Open a field and save the value in it. Throws an ApiError when refused; what was saved otherwise, never the value. */
-export async function saveValue(open: Open, value: string): Promise<Schemas["SecretView"]> {
+async function post(open: Open, value: string): Promise<{ body: unknown; response: Response }> {
   const field = await send(open);
   const response = await fetch(field.path, {
     method: "POST",
@@ -26,5 +25,16 @@ export async function saveValue(open: Open, value: string): Promise<Schemas["Sec
     const code = (body as { error?: string } | null)?.error ?? null;
     throw new ApiError(response.status, code, body);
   }
+  return { body, response };
+}
+
+/** Open a field and save the value in it. Throws an ApiError when refused; what was saved otherwise, never the value. */
+export async function saveValue(open: Open, value: string): Promise<Schemas["SecretView"]> {
+  const { body, response } = await post(open, value);
   return dataOf({ data: body as Schemas["SecretView"], response });
+}
+
+/** As `saveValue`, for a value that is handed over and kept nowhere, so nothing was saved to tell of. */
+export async function handOver(open: Open, value: string): Promise<void> {
+  await post(open, value);
 }

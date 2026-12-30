@@ -19,7 +19,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 - **CI:** adapt §1.17 to what fact already provides.
 - **Budget discussion:** parked ideas in [budget-notes.md](../backlog/budget-notes.md).
 - **Payments spec and spike:** research notes in [payments-notes.md](../backlog/payments-notes.md); virtual cards / agent payment programs usable by an individual in Spain (stretch).
-- **Home route spike:** done on 30/12/26 ([home-route-spike.md](../../research/home-route-spike.md)): the exit works, but iron-proxy doesn't check the target once it forwards to another proxy, so what refuses private addresses on this route is to be decided. Left: a real tailnet. Before M19, Playwright through the same route (§5.5).
+- **Home route spike:** done on 30/12/26 ([home-route-spike.md](../../research/home-route-spike.md)): the exit works, but iron-proxy doesn't check the target once it forwards to another proxy, so Tailscale's rule keeps the route out of the tailnet ([D191](../decisions.md)). Left: a real tailnet. Before M19, Playwright through the same route (§5.5).
 - **Messages spike** (before M20): Baileys linked to a real account for two weeks (reconnections, history received, restrictions); Unipile for both services; what LinkedIn's EU data-access API gives (§5.7).
 - **Live conversation spike** (before M20): delay and microphone behaviour (§6.5).
 - **Office files comparison** (in M18): the same real deck made by Jess and by Claude Code, to improve the skill (§4.9).

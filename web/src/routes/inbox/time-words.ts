@@ -71,6 +71,7 @@ export function footOf(
       text: `No answer means I skip ${several ? "them" : "it"}, ${spokenAt(format, card.expires_at)}`,
     };
   }
+  if (besideOf(card, "home_route")) return { text: "About 5 minutes. No rush" };
   if (besideOf(card, "model") && !card.decide_by) return { text: "No rush. I look once a month" };
   if (besideOf(card, "rule")) return { text: "This is about one line of How to work with me." };
   const cleanup = besideOf(card, "cleanup");
@@ -130,6 +131,7 @@ export function iconOf(card: Card): IconName | undefined {
   if (card.kind === MISSED) return "history";
   if (PLAN.includes(card.kind) || besideOf(card, "rule") || isWeeklyReview(card)) return "cal";
   if (besideOf(card, "model")) return "sliders";
+  if (besideOf(card, "home_route")) return "plug";
   if (besideOf(card, "label") ?? besideOf(card, "allow") ?? besideOf(card, "agent")) return "plus";
   if (card.kind === FAILED || isRestoreTest(card) || isEnded(card)) return "warn";
   if (isInjection(card) || isUncertain(card)) return "warn";

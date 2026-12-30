@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from jess.commands.runs.leases import HeldRun
 from jess.web.outing import go_out
+from shared.home_contract import Route
 
 # By the library's own names, each with the only host it is asked at
 ENGINES = {
@@ -21,6 +22,8 @@ ENGINES = {
     "yahoo": "search.yahoo.com",
 }
 _MOST_RESULTS = 10
+# How long one may take to answer
+_SECONDS = {Route.DIRECT: 15, Route.HOME: 8}
 
 
 class Found(BaseModel):
@@ -42,10 +45,11 @@ class Answers:
     answered: frozenset[str]
 
 
-async def ask_engines(held: HeldRun, query: str, names: Collection[str]) -> Answers:
+async def ask_engines(held: HeldRun, query: str, names: Collection[str], route: Route) -> Answers:
     """`names`: those to ask, of `ENGINES`. One that gave nothing while another found something refused too."""
     asked = sorted(names)
-    ended = await go_out(held, "search", [query, *asked], [ENGINES[each] for each in asked])
+    arguments = [query, str(_SECONDS[route]), *asked]
+    ended = await go_out(held, "search", arguments, [ENGINES[each] for each in asked], route)
     try:
         said = _ANSWERS.validate_json(ended.out) if ended else {}
     except ValidationError:

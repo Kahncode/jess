@@ -48,6 +48,8 @@ BOOKKEEPING_TABLES = frozenset(
         "idempotency_keys",
         "update_results",
         "go_backs",
+        # Its test alone turns it on, never an undo
+        "home_routes",
         "restore_tests",
         "wakes",
         "condition_states",

@@ -6,6 +6,7 @@ if it isn't. During an update, `apply_layout` creates what the new release's lay
 know it, so `jess layout` runs it from them.
 """
 
+import shutil
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -23,6 +24,15 @@ def repair(machine: Machine, root: Path) -> list[str]:
 def apply_layout(machine: Machine, root: Path) -> list[str]:
     """Create what is missing, secrets included, and fix what differs. An existing secret keeps its value."""
     return _apply(layout.changes(machine, root), machine)
+
+
+def empty(folder: Path) -> None:
+    """Delete all that is in it, and follow no link out of it."""
+    for path in folder.iterdir():
+        if path.is_dir() and not path.is_symlink():
+            shutil.rmtree(path)
+        else:
+            path.unlink()
 
 
 def _apply(actions: Sequence[Action], machine: Machine) -> list[str]:

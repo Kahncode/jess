@@ -55,13 +55,16 @@ So the rule you paste protects you, until it is wrong or another one is wider. R
 3. **Tailscale's rule alone,** checked by the guide's test and the self-check. Nothing of Jess's refuses these addresses, and a wider rule added later opens the tailnet until the next check.
 4. **Have iron-proxy check the target itself,** by a change proposed to its authors. The home route waits for them.
 
+**Chosen on 30/12/26:** the third, Tailscale's rule alone, checked by the guide's test and the self-check ([D191](../spec/decisions.md)).
+
 ## Left for a real tailnet
 
 For the acceptance of M14 on a real server, once the route is built:
 
 1. Follow the guide, and read a page that shows the address it sees: it must be your home's.
-2. In Tailscale's admin console, keep only the guide's rule for `tag:jess-exit`. Through the route, ask for another device of the tailnet and for your router's page: neither may answer.
+2. In Tailscale's admin console, no other rule may give `tag:jess-exit` more than the guide's. The default one allows everything to everyone, tagged devices included: narrow its source from `*` to `autogroup:member`. Then, through the route, ask for another device of the tailnet and for your router's page: neither may answer.
 3. Put the computer to sleep. Note how long Tailscale still calls it online, and that a question is answered meanwhile. Wake it, and note when pages go by home again.
 4. Restart the computer, then the server. The route must come back without a new key.
+5. With the computer on, try the rule itself, as nothing else keeps the route out of the tailnet (D191). With the guide's rule alone, the guide's test passes. Put the default rule back wide, then run the test and `sudo jess doctor --security`: both must fail and name step 2. Narrow it again: both pass.
 
 Not tried here: Tailscale's own servers, the image's start program (`containerboot`) under a read-only root, a computer behind a real router, a private network beyond the home's own.

@@ -245,8 +245,9 @@ def serve(settings: SecretsSettings) -> int:
             log.warning("The push service is a fake one: this is the end-to-end tests' stack")
         origin = settings.web.origin()
         fakes = {"google": settings.google, "openrouter": settings.openrouter, "push": settings.push}
+        home, proxy = settings.home_exit.folder if settings.home_exit else None, _proxy(settings)
         uvicorn.run(
-            create_app(vault, token, settings.vault.backups, origin=origin, proxy=_proxy(settings), **fakes),
+            create_app(vault, token, settings.vault.backups, origin=origin, proxy=proxy, home_exit=home, **fakes),
             host=service.host,
             port=service.port,
             loop=UVICORN_LOOP,

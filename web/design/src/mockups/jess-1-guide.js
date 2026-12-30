@@ -2,7 +2,7 @@
 // action and a link to the exact page in its sentence, then a test. "Help me with this" opens a chat beside it that knows the guide and the step.
 J.guide = (() => {
   const step = (n, title, body = '', sub = '') => `<section class="j-sec"><div><h3><span class="num">${n}.</span> ${title}</h3>${sub ? `<p class="muted">${sub}</p>` : ''}</div>${body}</section>`;
-  const secret = (label, value = '') => `<label class="j-sec" style="gap:4px"><span class="label">${label}</span><span class="field secret">${icon('lock')}<input type="password" ${value ? `value="${value}"` : ''} aria-label="${label}"></span><span class="small muted">Goes straight to your vault. I never see it.</span></label>`;
+  const secret = (label, value = '', hint = 'Goes straight to your vault. I never see it.') => `<label class="j-sec" style="gap:4px"><span class="label">${label}</span><span class="field secret">${icon('lock')}<input type="password" ${value ? `value="${value}"` : ''} aria-label="${label}"></span><span class="small muted">${hint}</span></label>`;
   const help = go => `<p class="small">Stuck, or does the page look different? ${J.link('Help me with this', go)}</p>`;
 
   /* A chat like any other. It has the guide, the step and the last test; never a key. */
