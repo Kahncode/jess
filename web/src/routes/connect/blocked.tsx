@@ -5,16 +5,34 @@ import { Warning } from "@/components/surfaces";
 import type { Connection } from "@/routes/connect/data";
 import { Section } from "@/routes/settings/section";
 
-function whatItDoes({ on, send, organize }: Connection["mail"]["choice"]): string {
-  if (!on)
-    return "It reads calendars and contacts, and writes to its own calendar and events it created.";
-  const more = [send && ", sends email", organize && ", labels and archives email"];
-  return `It reads calendars, mail and contacts, writes email drafts${more.filter(Boolean).join("")}, and writes to its own calendar and events it created.`;
+/** What it does with files, as Google's rules see it: no permission is for a folder. */
+const IN_DRIVE: Record<Connection["drive"]["sees"], string> = {
+  made: "",
+  meet: ", reads notes from Google Meet",
+  folders: ", reads Drive",
+  all: ", reads Drive",
+};
+
+function whatItDoes({ mail, drive }: Connection): string {
+  const { on, send, organize } = mail.choice;
+  const does = [
+    on
+      ? "It reads calendars, mail and contacts, writes email drafts"
+      : "It reads calendars and contacts",
+    on && send && ", sends email",
+    on && organize && ", labels and archives email",
+    ", keeps the files it makes in Drive",
+    IN_DRIVE[drive.sees],
+    drive.write && ", files things there",
+    ", and writes to its own calendar and events it created.",
+  ];
+  return does.filter(Boolean).join("");
 }
 
-function messageFor({ client_id, mail }: Connection): string {
-  const app = client_id ?? "The app I made for my assistant, in our organization's Google Cloud";
-  return `Please allow this app under Security, API controls, App access control:\n\n${app}\n\n${whatItDoes(mail.choice)}`;
+function messageFor(account: Connection): string {
+  const app =
+    account.client_id ?? "The app I made for my assistant, in our organization's Google Cloud";
+  return `Please allow this app under Security, API controls, App access control:\n\n${app}\n\n${whatItDoes(account)}`;
 }
 
 export function Blocked({ connection, refused }: { connection: Connection; refused: string }) {

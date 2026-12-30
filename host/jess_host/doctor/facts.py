@@ -128,6 +128,10 @@ class Host(Protocol):
         """Whether each of the broker's rules for your mailboxes holds, from the app in this container."""
         ...
 
+    def drive_rules(self, container: str) -> dict[str, bool]:
+        """Whether each of the broker's rules for your files in Drive holds, from the app in this container."""
+        ...
+
     def egress_rules(self, container: str) -> dict[str, bool]:
         """Whether `secrets` refuses each way out of the sandbox it must, from the app in this container."""
         ...

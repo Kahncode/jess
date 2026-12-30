@@ -31,7 +31,7 @@ class Switches(BaseModel):
     """What doesn't work at Google. Each one replaces what it was; one left out stays."""
 
     model_config = ConfigDict(extra="forbid")
-    # The APIs switched off in the app's project: `calendar`, `people`, `gmail`
+    # The APIs switched off in the app's project: `calendar`, `people`, `gmail`, `drive`
     switched_off: set[str] | None = None
     # The calendars whose events don't answer, by id
     unreachable: set[str] | None = None
@@ -53,6 +53,17 @@ class NewEmail(BaseModel):
     sender: str = "Marta Example <marta@example.com>"
     labels: tuple[str, ...] = ("INBOX", "UNREAD")
     thread: str | None = None
+
+
+class NewFile(BaseModel):
+    """A file in Drive, or a folder. `more`: other fields, as Google names them."""
+
+    model_config = ConfigDict(extra="forbid")
+    name: str
+    kind: str = "text/plain"
+    text: str = ""
+    parents: tuple[str, ...] = ("root",)
+    more: Item = {}
 
 
 class DaysPassed(BaseModel):
@@ -198,6 +209,12 @@ def receive_email(request: Request, account: str, body: NewEmail) -> str:
 def pass_days(request: Request, account: str, body: DaysPassed) -> None:
     """Days go by with no new email: all those there are older."""
     _google(request).accounts[account].mail.pass_days(body.days)
+
+
+@controls.put("/accounts/{account}/files/{file}", status_code=status.HTTP_204_NO_CONTENT)
+def put_file(request: Request, account: str, file: str, body: NewFile) -> None:
+    drive = _google(request).accounts[account].drive
+    drive.put(file, body.name, kind=body.kind, content=body.text.encode(), parents=body.parents, **body.more)
 
 
 @controls.get("/accounts/{account}/drafts")

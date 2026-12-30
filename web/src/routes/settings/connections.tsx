@@ -21,6 +21,7 @@ import { ReconnectedPage } from "@/routes/settings/account-back";
 import { AccountPane, AddPane } from "@/routes/settings/account-pane";
 import { RemovePage } from "@/routes/settings/account-remove";
 import { ConnectPage } from "@/routes/settings/connect-page";
+import { DrivePage } from "@/routes/settings/drive-page";
 import {
   accountOf,
   isWaiting,
@@ -197,6 +198,19 @@ function Page({ held, search, show }: Address & { held: Held }) {
           show({ open: leaving.id });
         }}
         onRemoved={done}
+      />
+    );
+  const drive = search.drive && connections.find(({ id }) => id === search.open);
+  if (drive && isConnected(drive))
+    return (
+      <DrivePage
+        key={drive.id}
+        account={drive}
+        refused={search.sign_in}
+        signedIn={search.connected === drive.id}
+        onBack={() => {
+          show({ open: drive.id });
+        }}
       />
     );
   const connecting = settingUp(search, connections);

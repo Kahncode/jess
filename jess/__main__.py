@@ -15,7 +15,7 @@
 - `data save|go-back TIME|return-to COMMIT|restore BUNDLE`: the data repository while Jess is stopped, for the host tools
   (`jess.data_command`).
 - `secrets [serve|create-key|recovery-kit|rotate-key|new-vault|fetch|write-rules|
-  mail-rules|create-egress-keys|egress-rules|push-rules]`: the `secrets` container's process, which imports nothing of `jess` (`jess_secrets.main`).
+  mail-rules|drive-rules|create-egress-keys|egress-rules|push-rules]`: the `secrets` container's process, which imports nothing of `jess` (`jess_secrets.main`).
 - `backups [run|now|install-wal-g]`: the `backups` container's process, which imports nothing of `jess` either
   (`jess_backups.main`).
 """
@@ -41,6 +41,7 @@ SECRETS_ACTIONS = (
     "fetch",
     "write-rules",
     "mail-rules",
+    "drive-rules",
     "create-egress-keys",
     "egress-rules",
     "push-rules",

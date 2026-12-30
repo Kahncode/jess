@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.decisions.effects import ActionRef
 from jess.commands.decisions.templates import Fact
 from jess.commands.decisions.views import database_now, get_decision, is_due
-from jess.commands.effects.actions import EffectRef, Limit, TargetState
+from jess.commands.effects.actions import EffectRef, TargetState
 from jess.commands.effects.deciding import Asker, Wanted
 from jess.commands.effects.journal import wait
 from jess.commands.effects.recipients.findings import CheckedAddress
@@ -31,6 +31,7 @@ from jess.commands.layer import Command, CommandError, Done
 from jess.db.effect_models import ApprovalGrant, Decline
 from jess.db.user import require_user
 from jess.jobs import defer_at
+from shared.effect_contract import Level
 
 # As long as Undo is offered (web/src/shell/undo.tsx)
 HOLD = timedelta(seconds=10)
@@ -178,7 +179,7 @@ def tick_of(asked: ApproveEffect) -> str | None:
     """What "Don't ask again" allows, whole; None: it isn't offered."""
     wanted = asked.wanted()
     effect, recipients = wanted.effect, wanted.declared.recipients
-    if wanted.declared.asks or asked.reasons or asked.space_name is None or effect.limit is Limit.MONEY:
+    if wanted.declared.asks or asked.reasons or asked.space_name is None or effect.limit.ceiling is Level.ASK:
         return None
     if effect.does_for is not None and recipients:
         said = f"Don't ask again to {effect.does_for} {' and '.join(str(each) for each in recipients)}"

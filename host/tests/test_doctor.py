@@ -271,6 +271,7 @@ def test_what_cant_be_read_fails_and_the_other_checks_still_run() -> None:
         "calendar-writes": "failure",
         "mail-sending": "failure",
         "mail-writes": "failure",
+        "drive-reach": "failure",
         "file-reading": "failure",
         "google-address": "failure",
         "address": "failure",

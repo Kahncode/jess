@@ -16,10 +16,10 @@ from jess.commands.effects.actions import (
     Declared,
     Doing,
     EffectFailedError,
-    Limit,
     TargetState,
     register_effect,
 )
+from jess.commands.effects.limits import Limit
 from jess.commands.own_events.event import ExistingEvent, OwnEvent
 from jess.commands.own_events.making import Written, provider_of, record, write_once
 from jess.commands.own_events.saying import lines, moment, named, span

@@ -10,7 +10,6 @@ import json
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import datetime
-from enum import StrEnum
 from typing import Any, ClassVar, Self
 from uuid import UUID
 
@@ -19,12 +18,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.templates import Fact, PlainText
 from jess.commands.effects.emails import EmailTold, FrozenData, ThreadRef
+from jess.commands.effects.limits import Limit
 from jess.commands.layer import CommandError
 from jess.commands.secrets.client import SecretsClient
 from jess.jobs import Work
 from shared.calendar_contract import EventChange
 from shared.drive_contract import FileChange
-from shared.effect_contract import ActionName, Address, Level, Target
+from shared.effect_contract import ActionName, Address, Target
 from shared.mail_contract import MailChange, MailSend
 from shared.secrets_contract import Connection
 from shared.sign_in_contract import Provider
@@ -32,29 +32,6 @@ from shared.tool_use import ToolUse
 
 # The connection of the actions that go through no account
 OWN = "jess"
-
-
-class Limit(StrEnum):
-    """What no trust rule goes beyond (D117)."""
-
-    NONE = "none"
-    # Always asks
-    MONEY = "money"
-    SHARES = "shares"
-    # Told at least
-    DELETES = "deletes"
-
-    @property
-    def ceiling(self) -> Level:
-        return _CEILINGS[self]
-
-
-_CEILINGS = {
-    Limit.NONE: Level.SILENT,
-    Limit.MONEY: Level.ASK,
-    Limit.SHARES: Level.ASK,
-    Limit.DELETES: Level.TELL,
-}
 
 
 class EffectFailedError(CommandError):
@@ -82,6 +59,8 @@ class TargetState(FrozenData):
     recipients: tuple[Recipient, ...] = ()
     # Of a draft
     email: EmailTold | None = None
+    # Of a file: others see it, and what becomes of it
+    others_see: bool = False
 
 
 class YourEvent(FrozenData):

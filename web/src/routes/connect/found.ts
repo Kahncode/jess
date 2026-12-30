@@ -1,7 +1,8 @@
 // What the test calls found, as the lines the page shows: what is missing first, each with its way out.
 
 import type { Schemas } from "@/api/client";
-import type { GoogleCheck, GoogleGuide } from "@/guides/google";
+import type { GoogleGuide } from "@/guides/google";
+import type { GoogleCheck } from "@/guides/google-test";
 import type { Status } from "@/components/surfaces";
 import type { Finding } from "@/guides/guide";
 import { JESS_CALENDAR } from "@/lib/jess-calendar";
@@ -28,6 +29,11 @@ const CHECKS: readonly GoogleCheck[] = [
   "labels",
   "sending",
   "organizing",
+  "files",
+  "meetNotes",
+  "readingFiles",
+  "filingFiles",
+  "folders",
   "contacts",
 ];
 const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
@@ -87,6 +93,11 @@ const UNKNOWN: Record<GoogleCheck, string> = {
   labels: "I couldn't use my labels just now",
   sending: "I couldn't check sending just now",
   organizing: "I couldn't check labels and archiving just now",
+  files: "I couldn't use your Drive just now",
+  meetNotes: "I couldn't read your notes from Google Meet just now",
+  readingFiles: "I couldn't read your Drive just now",
+  filingFiles: "I couldn't use your Drive just now",
+  folders: "I couldn't look for your folders just now",
   contacts: "I couldn't read your contacts just now",
 };
 
@@ -107,6 +118,11 @@ export function linesOf(
     if (problem === "unknown") {
       const note = "Google didn't answer as it should. Test again in a few minutes.";
       return { id, ok: false, again: false, step: null, text: UNKNOWN[id], note };
+    }
+    if (problem === "folder_lost") {
+      const note = "It was deleted, or this account can't open it. See What I see in Drive.";
+      const text = "I can't find a folder you picked";
+      return { id, ok: false, again: false, step: null, text, note };
     }
     if (problem !== null) {
       const { text, note, step, again = false } = test.problems[problem];

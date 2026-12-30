@@ -1,18 +1,18 @@
 // The test calls after a sign-in (tech §5.1, §5.6): the calendars, the Jess calendar found or made, an event written there
-// and removed, travel time, the mail and contacts. What each found becomes the guide's own words.
+// and removed, travel time, the mail, Drive and contacts. What each found becomes the guide's own words.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, send, type Schemas } from "@/api/client";
-import type { GoogleCheck, GoogleProblem } from "@/guides/google";
+import type { GoogleCheck, GoogleProblem } from "@/guides/google-test";
 import { connectionsQuery, connectRefusal } from "@/routes/connect/data";
 
 type Answer = Schemas["YourAnswer"];
 type ProblemView = Schemas["ProblemView"];
 type Tried = Schemas["TriedConnection"];
 /** `unknown`: nothing you did, such as no answer: testing again is all there is to do. */
-export type CheckFound = GoogleProblem | "unknown" | null;
+export type CheckFound = GoogleProblem | "folder_lost" | "unknown" | null;
 
 export interface Checked {
   /** Those tried: what stops them all is said once. */
@@ -22,12 +22,16 @@ export interface Checked {
   sending: { could: Schemas["CanSend"]; chosen: boolean; granted: boolean } | null;
 }
 
-const LEFT_OUT: Partial<Record<Schemas["Permission"], GoogleProblem>> = {
+const LEFT_OUT: Record<Schemas["Permission"], GoogleProblem> = {
   calendars_list: "calendars_left_out",
   events_read: "calendars_left_out",
   jess_calendar: "jess_calendar_left_out",
   own_events_write: "travel_left_out",
   contacts_read: "contacts_left_out",
+  drive_files: "files_left_out",
+  drive_meet: "meet_notes_left_out",
+  drive_read: "reading_files_left_out",
+  drive_write: "filing_files_left_out",
   mail_read: "mail_left_out",
   mail_drafts: "drafts_left_out",
   mail_labels: "labels_left_out",
@@ -35,12 +39,18 @@ const LEFT_OUT: Partial<Record<Schemas["Permission"], GoogleProblem>> = {
   mail_organize: "organizing_left_out",
 };
 
+const OFF: Record<Schemas["Api"], GoogleProblem> = {
+  calendars: "calendars_off",
+  contacts: "contacts_off",
+  mail: "mail_off",
+  files: "files_off",
+};
+
 export function problemOf(view: ProblemView | null | undefined): CheckFound {
   if (!view) return null;
   switch (view.problem) {
     case "api_switched_off":
-      if (view.api === "mail") return "mail_off";
-      return view.api === "contacts" ? "contacts_off" : "calendars_off";
+      return OFF[view.api ?? "calendars"];
     case "permission_missing":
       return (view.permission && LEFT_OUT[view.permission]) ?? "unknown";
     case "client_refused":
@@ -80,6 +90,31 @@ function mailFound({ mail, connection }: Tried): Checked["found"] {
   };
 }
 
+/** Drive's part: each permission of your choice, then the folders you picked. */
+export function driveFound({ drive, connection }: Pick<Tried, "drive" | "connection">) {
+  if (!drive) return {};
+  const { sees, write } = connection.drive;
+  const left = new Set(connection.missing);
+  if (drive.problem?.permission) left.add(drive.problem.permission);
+  const problem = drive.problem?.problem === "permission_missing" ? null : problemOf(drive.problem);
+  const asked = (permission: Schemas["Permission"], check: GoogleCheck): Checked["found"] => {
+    if (left.has(permission)) return { [check]: LEFT_OUT[permission] };
+    return problem ? {} : { [check]: null };
+  };
+  const wide = sees === "folders" || sees === "all";
+  const lost = drive.folders.some(({ name }) => name === null);
+  const found: Checked["found"] = {
+    ...asked("drive_files", "files"),
+    ...(problem && { files: problem }),
+    ...(sees === "meet" && asked("drive_meet", "meetNotes")),
+    ...(wide &&
+      (write ? asked("drive_write", "filingFiles") : asked("drive_read", "readingFiles"))),
+    // Without the permission, or an answer, nothing is known of them
+    ...(!drive.problem && drive.folders.length > 0 && { folders: lost ? "folder_lost" : null }),
+  };
+  return found;
+}
+
 function sendingOf({ mail, connection }: Tried): Checked["sending"] {
   if (!mail) return null;
   const granted = connection.granted.includes("mail_send");
@@ -94,12 +129,18 @@ async function runChecks(id: string, answer: Answer): Promise<Checked> {
   const calendars = problemOf(value.problem);
   const contacts = problemOf(value.contacts);
   const mail = mailFound(value);
+  const drive = driveFound(value);
   const sending = sendingOf(value);
   // Nothing more can work, and the rest fails for the same reason unless it is its own
   if (calendars) {
     const own = contacts !== calendars && { contacts };
     return {
-      found: { calendars, ...(mail.mail !== calendars && mail), ...own },
+      found: {
+        calendars,
+        ...(mail.mail !== calendars && mail),
+        ...(drive.files !== calendars && drive),
+        ...own,
+      },
       jessCalendar: null,
       sending,
     };
@@ -113,14 +154,14 @@ async function runChecks(id: string, answer: Answer): Promise<Checked> {
   const travel = writeFound(writes.travel);
   if (setup.state === "ask")
     return {
-      found: { calendars, travel, ...mail, contacts },
+      found: { calendars, travel, ...mail, ...drive, contacts },
       jessCalendar: setup,
       sending,
     };
   const jessCalendar =
     setup.state === "problem" ? problemOf(setup.problem) : writeFound(writes.jess_calendar);
   return {
-    found: { calendars, jessCalendar, travel, ...mail, contacts },
+    found: { calendars, jessCalendar, travel, ...mail, ...drive, contacts },
     jessCalendar: setup,
     sending,
   };

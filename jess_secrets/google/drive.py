@@ -18,6 +18,7 @@ from typing import Any
 from urllib.parse import parse_qsl
 
 import httpx2
+from pydantic import BaseModel, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from jess_secrets.errors import RefusedAddressError
@@ -57,6 +58,11 @@ _PAGE, _MOST_PAGES, _FOUND = 50, 6, 50
 type Send = Callable[[str, str, bytes, str | None], Awaitable[ForwardResponse]]
 
 
+class _Page(BaseModel):
+    files: list[dict[str, Any]] = []
+    following: str | None = Field(default=None, alias="nextPageToken")
+
+
 def is_drive(url: httpx2.URL) -> bool:
     return url.host == CALENDAR_HOST and url.path.startswith(("/drive/", "/upload/"))
 
@@ -85,7 +91,11 @@ class Drive:
             raise RefusedAddressError
         asked = _asked(url)
         if _LIST.allows(url) and asked.get("q"):
-            return await _search(asked["q"], limits, send)
+            try:
+                return await _search(asked["q"], limits, send)
+            except ValidationError:
+                # Without its cause, which quotes names
+                raise RefusedAddressError from None
         if _FILE.allows(url) or _EXPORT.allows(url):
             return await _read(url, asked, limits, send)
         raise RefusedAddressError
@@ -146,27 +156,20 @@ async def _search(words: str, limits: Limits, send: Send) -> ForwardResponse:
     }
     for _ in range(_MOST_PAGES):
         answer = await send("GET", str(httpx2.URL(FILES, params=given)), b"", None)
+        if answer.status == HTTPStatus.NOT_FOUND:
+            # The words may name a folder: Google would say whether it exists
+            break
         if answer.status != HTTPStatus.OK:
             return answer
-        page = _page(answer)
-        for raw in page.get("files", []):
+        page = _Page.model_validate_json(answer.body)
+        for raw in page.files:
             file = File.model_validate(raw)
             if await limits.lets_read(file):
                 found.append(shown(raw, limits, file))
-        if len(found) >= _FOUND or not page.get("nextPageToken"):
+        if len(found) >= _FOUND or page.following is None:
             break
-        given["pageToken"] = str(page["nextPageToken"])
+        given["pageToken"] = page.following
     return _answer({"files": found[:_FOUND]})
-
-
-def _page(answer: ForwardResponse) -> dict[str, Any]:
-    try:
-        page = json.loads(answer.body)
-        if isinstance(page, dict):
-            return page
-    except ValueError:
-        pass
-    raise RefusedAddressError
 
 
 def not_there() -> ForwardResponse:

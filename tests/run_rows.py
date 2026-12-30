@@ -15,6 +15,8 @@ READS: dict[str, frozenset[str]] = dict.fromkeys(
         "brain_search",
         "calendar_read",
         "days_read",
+        "drive_find",
+        "drive_read",
         "items_read",
         "items_search",
         "labels_list",
@@ -64,6 +66,8 @@ BRAIN = {
 WAY_OUT = dict.fromkeys(
     ("event_cancel", "event_change", "event_create", "event_invite", "event_move", "event_remove_guests"),
     frozenset({"effects.request", "own_events.record", "own_events.record_told"}),
+) | dict.fromkeys(
+    ("drive_change", "drive_create", "drive_delete", "drive_move", "drive_share"), frozenset({"effects.request"})
 )
 # Jess's own blocks, on its own calendar
 PLAN = {

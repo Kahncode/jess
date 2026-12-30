@@ -46,6 +46,7 @@ _READS = {
     "brain_": "the Brain",
     "calendar_": "your calendars",
     "days_": "your calendars",
+    "drive_": "your Drive",
     "event_": "your calendars",
     "items_": "your tasks",
     "labels_": "your labels",

@@ -21,6 +21,7 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
   its typed questions to a model.
 - `services`: the tools of the servers you connected.
 - `sources`: the files you added, searched and read.
+- `drive`: files in Drive, found and read there. `drive_changes`: created, changed, moved, shared and deleted, as effects.
 - `web`: a question for a researcher, and that one's two tools, to search and open a page.
 - `writing`: the two tools of the interview about how you write.
 """
@@ -31,6 +32,8 @@ from jess.tools import (
     calendar,
     code,
     deciding,
+    drive,
+    drive_changes,
     effects,
     event_guests,
     executor,
@@ -67,6 +70,8 @@ __all__ = [
     "calendar",
     "code",
     "deciding",
+    "drive",
+    "drive_changes",
     "effects",
     "event_guests",
     "executor",

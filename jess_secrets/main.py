@@ -1,5 +1,5 @@
 """
-`python -m jess secrets [serve | create-key | recovery-kit | rotate-key | new-vault | fetch | write-rules | mail-rules | create-egress-keys | egress-rules | push-rules]`: the commands of the `secrets` container.
+`python -m jess secrets [serve | create-key | recovery-kit | rotate-key | new-vault | fetch | write-rules | mail-rules | drive-rules | create-egress-keys | egress-rules | push-rules]`: the commands of the `secrets` container.
 
 - `serve` (the default): check the key file, open the vault and serve `jess_secrets.api`. A key file that fails its
   checks, or no service credential, stops it with exit code 1. A missing or wrong key, or a damaged vault, doesn't:
@@ -19,6 +19,7 @@
 - `write-rules`: whether this release's broker refuses each write to a calendar it must, as JSON, for
   `jess doctor --security` (`jess_secrets.google.probe`). It needs neither the vault nor the network.
 - `mail-rules`: the same of what it must refuse to a mailbox (`jess_secrets.google.mail_probe`).
+- `drive-rules`: the same of what it must refuse in Drive (`jess_secrets.google.drive_probe`).
 - `create-egress-keys`: the one-shot step that makes the proxy's certificate authority and the key of the runs' tokens,
   on the first start (`jess_secrets.egress.keys`).
 - `egress-rules`: whether `secrets` refuses a run each way out of the sandbox it must, as JSON, for the same check
@@ -65,6 +66,7 @@ def main(command: str) -> int:
         "fetch": lambda: fetch(settings, FETCHED, sys.stdin, sys.stdout, sys.stderr),
         "write-rules": lambda: write_rules(sys.stdout),
         "mail-rules": lambda: mail_rules(sys.stdout),
+        "drive-rules": lambda: drive_rules(sys.stdout),
         "egress-rules": lambda: egress_rules(sys.stdout),
         "push-rules": lambda: push_rules(sys.stdout),
     }
@@ -168,6 +170,13 @@ def write_rules(out: TextIO) -> int:
 
 def mail_rules(out: TextIO) -> int:
     from jess_secrets.google.mail_probe import probe  # noqa: PLC0415 - for this command alone
+
+    out.write(json.dumps(asyncio.run(probe())) + "\n")
+    return 0
+
+
+def drive_rules(out: TextIO) -> int:
+    from jess_secrets.google.drive_probe import probe  # noqa: PLC0415 - for this command alone
 
     out.write(json.dumps(asyncio.run(probe())) + "\n")
     return 0

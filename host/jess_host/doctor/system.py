@@ -116,6 +116,9 @@ class SystemHost:
     def mail_rules(self, container: str) -> dict[str, bool]:
         return parse_rules(_docker("exec", container, "python", "-m", "jess", "secrets", "mail-rules"), _BROKER)
 
+    def drive_rules(self, container: str) -> dict[str, bool]:
+        return parse_rules(_docker("exec", container, "python", "-m", "jess", "secrets", "drive-rules"), _BROKER)
+
     def egress_rules(self, container: str) -> dict[str, bool]:
         return parse_rules(_docker("exec", container, "python", "-m", "jess", "secrets", "egress-rules"), _BROKER)
 

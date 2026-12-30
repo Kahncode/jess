@@ -50,6 +50,7 @@ class FakeHost:
     settings: dict[str, str | None] = field(default_factory=lambda: {"seccomp": None, "apparmor": None})
     apart: dict[str, bool] = field(default_factory=lambda: {"a run can't read another's files": True})
     mail: dict[str, bool] = field(default_factory=lambda: {"an email without your yes": True})
+    drive: dict[str, bool] = field(default_factory=lambda: {"a file outside your folders": True})
     parser: Confined = field(default_factory=lambda: Confined((), ("LC_CTYPE",)))
     ways_out: dict[str, bool] = field(default_factory=lambda: {"a stopped run is refused": True})
     pushes: dict[str, bool] = field(default_factory=lambda: {"a redirect isn't followed": True})
@@ -94,6 +95,10 @@ class FakeHost:
     def mail_rules(self, container: str) -> dict[str, bool]:
         assert container == "jess-secrets-1"
         return self.mail
+
+    def drive_rules(self, container: str) -> dict[str, bool]:
+        assert container == "jess-secrets-1"
+        return self.drive
 
     def confined(self, container: str) -> Confined:
         assert container == "jess-worker-1"
