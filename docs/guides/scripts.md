@@ -128,6 +128,10 @@ def run(given: Given) -> Answer:
 - **It has 10 seconds and 256 MB** for all the tasks it is asked about.
 - **It is followed only once the user said yes** on its card, and at that version.
 
+## A reader of files
+
+A script named `reader_of_<start>__<ending>` reads every file of that kind you add ([as built](../as-built/sources.md#any-other-kind)). It takes `file`, a path, and gives `parts`, each with its `place` and `text`. It may need packages, and nothing else. Jess writes them by the prompt [write-reader.md](../../jess/agents/prompts/write-reader.md), and never changes one by itself.
+
 ## In tests
 
 A test has no network, and nothing answers the tools. Give stand-ins, with pytest's `monkeypatch`:

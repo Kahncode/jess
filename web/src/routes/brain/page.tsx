@@ -16,7 +16,7 @@ import { useFormat } from "@/shell/format";
 import { historyQuery, type Page, pageQuery } from "./data";
 import { Editing, Gone } from "./editing";
 import { Facts } from "./facts";
-import { PersonParts } from "./person";
+import { PersonOfPage } from "./person";
 import { readable, splitDay } from "./text";
 import { type PageDraft, usePageDraft } from "./use-draft";
 import { WhichIsRight } from "./which";
@@ -135,7 +135,7 @@ function Read({ page }: { page: Page }) {
     <div className="page">
       {text && <Markdown text={text} />}
       {empty && <p className="muted">Nothing is written here yet.</p>}
-      {page.kind === "person" && <PersonParts path={page.path} />}
+      {page.kind === "person" && <PersonOfPage path={page.path} />}
       <Facts page={page} />
       <Before page={page} />
       {page.cap !== null && <Fullness text={page.text} cap={page.cap} />}

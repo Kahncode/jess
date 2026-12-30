@@ -1,6 +1,6 @@
 # People and companies
 
-Who is around you, when you last spoke, where and when they can be reached ([features §16c](../spec/features/06-brain-and-skills.md), tech §1.5, §2.2, §3.6; D139, D140, D146; migrations 0062, 0067 and 0093). Part of the [backend](backend.md), in the API. [On screen](frontend.md): a person's page, their hours and addresses on their page in the Brain, who a task is with, and how far back to look. The rest has no screen yet. `jess/commands/people/`, `jess/db/people_models.py`, `jess/db/contact_models.py`, `jess/api/people.py`.
+Who is around you, when you last spoke, where and when they can be reached ([features §16c](../spec/features/06-brain-and-skills.md), tech §1.5, §2.2, §3.6; D139, D140, D146; migrations 0062, 0067 and 0093). Part of the [backend](backend.md), in the API. [On screen](frontend.md): a person's one page, in the Brain, or their name with the same parts while they have none (hours, last contact, keep in touch and addresses), who a task is with, and how far back to look. The rest has no screen yet. `jess/commands/people/`, `jess/db/people_models.py`, `jess/db/contact_models.py`, `jess/api/people.py`.
 
 ## One for each page
 

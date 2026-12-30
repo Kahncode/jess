@@ -17,12 +17,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.conditions.words import came_true, moment
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.views import DecisionView
-from jess.commands.items.common import Status, get_item, quoted
+from jess.commands.items.common import Status, quoted
 from jess.commands.layer import Actor, Command, Done, execute
 from jess.commands.reminders.card import payload
 from jess.commands.reminders.commands import KIND, matter_key
 from jess.commands.reminders.examples import example_at
 from jess.commands.series.engine import oldest_open
+from jess.db.models import Item
 from jess.db.reminder_models import Condition, Reminder
 from jess.db.time_models import Wake
 from jess.jobs import defer, job
@@ -62,11 +63,15 @@ class DeliverReminder(Command[DecisionView | None]):
     claimed_at: AwareDatetime
 
     async def apply(self, session: AsyncSession) -> Done[DecisionView | None]:
+        # The item first, as its own changes lock it before their trigger reaches its reminders. Locked, so one finished
+        # or dropped at this moment either ends it first, or sees its card and closes it
+        reminded = select(Item).join(Reminder, Reminder.item_id == Item.id).where(Reminder.id == self.reminder_id)
+        reminded = reminded.with_for_update(of=Item).execution_options(populate_existing=True)
+        item = (await session.execute(reminded)).scalar_one_or_none()
         query = select(Reminder).where(Reminder.id == self.reminder_id).with_for_update()
         reminder = (await session.execute(query.execution_options(populate_existing=True))).scalar_one_or_none()
-        if reminder is None:
+        if item is None or reminder is None:
             return Done("Nothing to remind you of", None)
-        item = await get_item(session, reminder.item_id)
         at = (await session.execute(text("SELECT jess_reminder_moment(:id)"), {"id": reminder.id})).scalar_one()
         held = item.status in {Status.DONE, Status.DROPPED} or item.jess_paused
         if held or at is None or at > self.claimed_at:

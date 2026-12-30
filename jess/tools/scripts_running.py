@@ -11,26 +11,23 @@ import asyncio
 import json
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from datetime import datetime
 from typing import Annotated, Any, override
-from uuid import UUID, uuid7
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
-from sqlalchemy import func, insert, select
+from sqlalchemy import select
 
 from jess.commands.library.changing import look_over
 from jess.commands.library.installing import installed
 from jess.commands.library.listing import is_for, spaces_of
+from jess.commands.library.ran import EndedScript, record_script
 from jess.commands.library.recorded import Library
 from jess.commands.library.services import ask_for_hosts, waiting_for
 from jess.commands.refused import AskedYouError, CommandError
-from jess.commands.runs.leases import RunKind
-from jess.commands.runs.policy import signature
 from jess.commands.runs.registry import RunResult
 from jess.db.library_models import LibraryFile
-from jess.db.time_models import OUTPUT_LENGTH, Run
-from jess.db.user import require_user
 from jess.library.bench import Bench
 from jess.library.checks import command
 from jess.library.graph import texts_in
@@ -99,17 +96,6 @@ class ScriptRan(Ran):
 declare(ScriptRan, Whose.ROW)
 
 
-@dataclass(frozen=True)
-class _Did:
-    """For its row: the script as it was, when it started, and what came of it."""
-
-    name: str
-    version: str
-    started: datetime
-    outcome: RunResult | None
-    said: str
-
-
 @tool(
     "scripts_run",
     "Run a script of the library on data you give it. It starts in the folder of the task's files, and what it leaves"
@@ -128,7 +114,9 @@ async def run(call: Call, wanted: RunWanted) -> Result:
     except CommandError as error:
         # It had started before the question: that it ended here is history
         started = datetime.fromisoformat(before["started"])
-        await _record(call, _Did(wanted.name, before["version"], started, RunResult.FAILED, str(error)))
+        await record_script(
+            call.held, EndedScript(wanted.name, before["version"], started, RunResult.FAILED, str(error))
+        )
         raise
 
 
@@ -160,7 +148,7 @@ async def _run(call: Call, wanted: RunWanted) -> Result:
         on_message=calls,
     )
     started = datetime.fromisoformat(before["started"]) if before else call.clock()
-    did = _Did(wanted.name, version, started, None, "Stopped")
+    did = EndedScript(wanted.name, version, started, None, "Stopped")
     async with _one_that_asks(call, needs):
         try:
             done = await run_beside(call, job)
@@ -171,18 +159,20 @@ async def _run(call: Call, wanted: RunWanted) -> Result:
             return Result(f"Asked: {stopped.title}", Nothing(), stopped.decision_id, stopped=stopped)
         except asyncio.CancelledError:
             # Stopped: that it ran is history all the same
-            await asyncio.shield(asyncio.create_task(_record(call, did)))
+            await asyncio.shield(asyncio.create_task(record_script(call.held, did)))
             raise
     return await _ended(call, did, done)
 
 
-async def _ended(call: Call, did: _Did, done: Worked) -> Result:
+async def _ended(call: Call, did: EndedScript, done: Worked) -> Result:
     answer = _answer(done)
     # One that goes on had run, whatever it takes now
     if call.goes_on is not None or done.ran.exit_code != _BAD_INPUT:
         worked = done.ran.ended is Reason.FINISHED and done.ran.exit_code == 0
         said = json.dumps(answer, ensure_ascii=False) if worked else done.ran.errors or done.said
-        await _record(call, replace(did, outcome=RunResult.DELIVER if worked else RunResult.FAILED, said=said))
+        await record_script(
+            call.held, replace(did, outcome=RunResult.DELIVER if worked else RunResult.FAILED, said=said)
+        )
     content = ScriptRan(**dict(done.ran), answer=answer, bad_input=done.ran.exit_code == _BAD_INPUT)
     return Result(f"{did.name}: {done.said}", content, done.card, done.output)
 
@@ -235,28 +225,3 @@ def _answer(done: Worked) -> object:
         return json.loads(said)
     except ValueError:
         return None
-
-
-async def _record(call: Call, did: _Did) -> None:
-    async with call.held.record.transaction() as session:
-        tainted = (await session.execute(select(Run.tainted).where(Run.id == call.held.id))).scalar_one()
-        failed = did.outcome is RunResult.FAILED
-        said = did.said.replace("\0", "")[:OUTPUT_LENGTH]
-        values = {
-            "id": uuid7(),
-            "user_id": await require_user(session),
-            "kind": RunKind.SCRIPT,
-            "trigger": "run",
-            "script": did.name,
-            "script_version": did.version,
-            "parent_run_id": call.held.id,
-            "item_id": call.held.item_id,
-            "status": "stopped" if did.outcome is None else "finished",
-            "result": did.outcome,
-            "output": said,
-            "signature": signature(said) if failed else None,
-            "tainted": tainted,
-            "started_at": did.started,
-            "finished_at": func.now(),
-        }
-        await session.execute(insert(Run).values(**values))

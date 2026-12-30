@@ -881,11 +881,19 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Rejected:* building in the installing run, which reaches nothing of yours but would no longer be believed; a second run for building, for a few packages that would also need a compiler in the image.
 *Became:* [tech §4.6].
 
+## Readers of files (29/12/26)
+
+**D188. A file's reader is written from how the file is built, never from its words, and is named by its kind.** (29/12/26) Code describes the file in numbers and names of closed lists: its first four bytes, its size, what an archive holds by ending, where a binary file has texts and their lengths. The run that writes the reader gets that and its own errors, by kind and line. So it isn't tainted, and the reader is used without a question. A reader is never written again because a file fails on it.
+*Why:* a reader serves every later file of its kind, so one file must not be able to shape it.
+*Accepted:* a format nobody documented may be too hard to read this way: Jess says so after three tries, and keeps the file.
+*Rejected:* showing the model a part of the file, which would make each reader a draft you have to approve; a table of which script reads what, which could come apart from the library's files.
+*Became:* [tech §2.9].
+
 ---
 
 ## Planning rules in your own words (29/12/26)
 
-**D188. A planning rule in your own words runs the version of its script you said yes to.** (29/12/26) Its card shows a week with what that code changes, so the yes is to that code. A changed script waits for another yes, but for the repair of one that crashed (D171). A rule's script is one file, so its version is all of it.
+**D189. A planning rule in your own words runs the version of its script you said yes to.** (29/12/26) Its card shows a week with what that code changes, so the yes is to that code. A changed script waits for another yes, but for the repair of one that crashed (D171). A rule's script is one file, so its version is all of it.
 *Rejected:* following the script as the library has it, where a later change would alter your plan without a card (D93).
 *Became:* [tech §3.6].
 

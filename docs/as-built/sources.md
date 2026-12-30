@@ -1,6 +1,6 @@
 # Sources
 
-The files you add and the threads of emails you ask about: kept or linked, gone through by topic, and found again by what they say ([features §5b](../spec/features/02-onboarding-and-capture.md), [tech §2.9](../spec/technical/02-data.md); D149, D152; migrations 0074, 0076 and 0088). `jess/commands/sources/`, `jess/commands/going_through/`, `jess/parsing/`, `/api/sources`, tables `sources`, `source_segments`, `source_reviews` and `source_links`. Part of the [backend](backend.md). Their screens: [frontend](frontend.md).
+The files you add and the threads of emails you ask about: kept or linked, gone through by topic, and found again by what they say ([features §5b](../spec/features/02-onboarding-and-capture.md), [tech §2.9](../spec/technical/02-data.md); D149, D152, D188; migrations 0074, 0076 and 0088). `jess/commands/sources/`, `jess/commands/going_through/`, `jess/commands/readers/`, `jess/parsing/`, `/api/sources`, tables `sources`, `source_segments`, `source_reviews` and `source_links`. Part of the [backend](backend.md). Their screens: [frontend](frontend.md).
 
 ## Adding a file
 
@@ -8,7 +8,7 @@ The files you add and the threads of emails you ask about: kept or linked, gone 
 - **Kept once:** the file is in the folder `sources.root` names (`/srv/jess/sources`), under the SHA-256 of its content. The same content again, whatever its name, is the source already there. If its file was lost, it comes back, and is read if it couldn't be.
 - **Kept by a run:** a file that [code made for a task](workspaces.md#the-tools) is added in the same way, by the tool `files_keep`, and linked to the task in `kept_files`. Activity says that Jess kept it.
 - **What it is** comes from its first bytes (`jess/parsing/kinds.py`), never from its name or the type the device says.
-- **States:** `waiting`, `failed` with a code, a reason and the next try, `to_check` for orders, `ready` to be found, and `unreadable`: a kind Jess can't read yet, which is kept and can be downloaded.
+- **States:** `waiting`, `failed` with a code, a reason and the next try, `to_check` for orders, `ready` to be found, and `unreadable`: a kind that no [reader](#any-other-kind) could be written for, which is kept and can be downloaded.
 - **Live:** the command layer doesn't record the table, as undoing a deletion couldn't bring the file back. A trigger of its own writes the event `sources`.
 
 ## From file to text
@@ -24,6 +24,7 @@ The job `sources.read` (`queueing.py`) copies the file to the backups, then star
 | Saved email (`.eml`) | the standard library, with its attachments, emails in emails three deep. An attachment that can't be read is a line that says so; a recording in it isn't read |
 | Picture | the model for `vision`, up to 20 MB |
 | Recording | the model for speech, in pieces, as [captures](captures.md#from-recording-to-text) are |
+| Any other | [a script Jess wrote for the kind](#any-other-kind) |
 
 - **What a model wrote down** is stored picture by picture, so another try pays for the rest only.
 - **Failures** that may pass, such as a model out of reach, are tried again with the backoff of runs, then every hour. A damaged, protected or too large file waits for `POST /api/sources/{id}/try`.
@@ -37,6 +38,21 @@ The job `sources.read` (`queueing.py`) copies the file to the backups, then star
 - **It can reach nothing** (`confine.py`): its environment is empty, and before it looks at what the file holds, a seccomp filter leaves it only the system calls that parsing needs. It can open no file, no socket and no process. It unpacks and searches [what you import](imports.md#reading-it) too, with limits of their own. Where the filter can't be set, nothing is read (`cant_confine`): there is no way round.
 - **Limits:** 60 seconds, 640 MB of memory, 64 MB of output, 200 MB unpacked with what is inside counted together (`budget.py`), 10,000 entries in an archive, 500 pages or slides, 50 pictures, 2 million characters, and two files at once. Over one, the process is stopped, the source says which, and the worker goes on.
 - **`python -m jess confined [PATH…]`** tries, from inside such a process, to connect, to list a folder, to start a program, to read its parent's environment and to open each path given. It prints what it tried as JSON, and exits 1 if anything got through. CI runs it in the production image, in the worker's container, on the database's password, a file of `sources/` and the network. The [self-check](stack.md#jess-doctor---security) runs it there too, on two of the worker's own secrets.
+
+## Any other kind
+
+`jess/commands/readers/`. A kind Jess doesn't read by itself, such as a book in EPUB or an OpenDocument file, has its reader: a script of [the library](scripts.md), written once and used for every file of the kind (D149, D188).
+
+- **Which reader** (`kinds.py`): its name says what it reads, `reader_of_<start>__<ending>`. The start is what the file says it is, when that is a kind there is, else its first four bytes. The ending is its name's, 8 letters and digits at most. A file with no reader of its own is tried with up to three others: those for the same ending, then for the same start, unless that is one many kinds share, as a zip. When none of them reads it, its own is written.
+- **How the file is built** (`jess/parsing/shapes.py`) is worked out by the process above: its size, its first four bytes, and either how many files of an archive end with what, or where a binary file holds texts, zeros, zlib streams and lengths. It has numbers, and names of closed lists that the worker checks again, so no word of the file.
+- **The run that writes one** (`writing.py`): of the kind `model`, under the run that reads the file, with no tool. It gets the kind and how the file is built, and what `library/shared/` offers, never the file's words. So it isn't tainted, though the run above it is, and the reader is kept without a question, as a change Activity shows. The model is the one for `research`.
+- **Three tries.** Each is one script with its tests, which goes through [the library's checks](scripts.md#the-checks), then reads the file. Only one that does is kept. The next try gets what the checks said, or of a failure on the file the limit it met, or the kind of the error and the line of the script (`running.py`): never the error's words, which may be the file's. After three, the file is `unreadable`.
+- **It may use a package,** and declares nothing else: one with a tool, a host or a key isn't run.
+- **A run of a reader** is in the sandbox, without network, with the file and the library alone: 60 seconds, 640 MB of memory, 200 MB of files beside what it is given (512 MB in all), 2 million characters, 10,000 parts. It is a row of `runs`, as [any script's](scripts.md#a-run-of-a-script), without the file's words. What it gives goes on as any text: in passages, checked for orders, gone through.
+- **A file its own reader fails on** says so (`reader_failed`, or the limit it met), and waits for `POST /api/sources/{id}/try`. The reader stays as it is, since the file may be damaged, or made for that.
+- **A reader Jess never writes over:** one you wrote by hand that never passed its checks, or one limited to another space. A file of its kind fails with `reader_failed` too.
+- **One is written at a time,** so two files of a new kind have one written.
+- **Not for** what is attached to an email or in [an import](imports.md): those say that the file can't be read.
 
 ## Going through it
 
@@ -91,4 +107,4 @@ One messy thread or document about several things becomes updates to what you ha
 
 ## Tests
 
-`tests/test_sources.py` (adding, reading, deleting, downloads, backups), `tests/test_source_tools.py` (finding, taint, orders held back), `tests/test_going_through.py` (one card, undo, a made-up excerpt, a thread that grew, text never stored, nothing before a yes), `tests/test_going_through_kept.py` (skipping some, one undo, the way back from a task), `tests/test_source_topics.py` (whom each topic may go to, a thread found and read live), `tests/test_source_places.py`, `tests/test_confidentiality.py`, `tests/test_parsing.py` (each kind, a name that lies, zip bombs, a parser that hangs or takes too much memory), `tests/test_parsing_confined.py` (what the process can't reach). `tests/file_samples.py` makes the files.
+`tests/test_sources.py` (adding, reading, deleting, downloads, backups), `tests/test_source_tools.py` (finding, taint, orders held back), `tests/test_going_through.py` (one card, undo, a made-up excerpt, a thread that grew, text never stored, nothing before a yes), `tests/test_going_through_kept.py` (skipping some, one undo, the way back from a task), `tests/test_source_topics.py` (whom each topic may go to, a thread found and read live), `tests/test_source_places.py`, `tests/test_confidentiality.py`, `tests/test_parsing.py` (each kind, a name that lies, zip bombs, a parser that hangs or takes too much memory), `tests/test_parsing_confined.py` (what the process can't reach). `tests/test_readers.py` (a new kind read by a script written once, with the real checks; a file with orders, whose words never reach the run that writes; a reader that never ends or fills the disk; one that fails on a file; the shape of a file). `tests/file_samples.py` makes the files.

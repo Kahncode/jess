@@ -169,18 +169,21 @@ def differences(library: Library, tree: Tree) -> dict[str, bytes | None]:
     return {path: tree.get(path) for path in paths if tree.get(path) != library.in_use.get(path)}
 
 
-async def keep(bench: Bench, work: Work, wanted: Wanted, library: Library) -> tuple[Library, bool]:
+async def keep(
+    bench: Bench, work: Work, wanted: Wanted, library: Library, *, made: Checked | None = None
+) -> tuple[Library, bool]:
     """
     Check the change on the library as it is, and keep it. `ChecksFailedError` when it doesn't pass.
 
     `work`: the transactions it is written in, a run's own when it is one's. `library`: as `look_over` gave it, and as
     the change was made on: `ReadFirstError` when a file it writes changed meanwhile. False: there was nothing to change.
+    `made`: the same change on this library, when it was checked already.
     """
     made_on, limited = library, [path for path, content in wanted.files.items() if content is not None]
     for _ in range(TRIES):
         if changed := [path for path in wanted.files if library.seen(path) != made_on.seen(path)]:
             raise ReadFirstError(changed)
-        result = await checked(bench, library, wanted.files, tidy=True)
+        result, made = made or await checked(bench, library, wanted.files, tidy=True), None
         if not result.passed:
             raise ChecksFailedError(result.problems)
         files = differences(library, result.tree)

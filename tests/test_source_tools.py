@@ -59,10 +59,10 @@ async def test_a_file_is_found_by_its_words_in_several_languages_and_taints(desk
 
 
 async def test_reading_a_file_taints_even_when_only_its_name_is_there(desk: Capturing) -> None:
-    source_id = await add(desk, b"\0\1\2", "rates-2026.bin")
+    source_id = await add(desk, b"%PDF-1.4 and nothing else", "rates-2026.pdf")
     await read(desk, source_id)
     said, tainted, sources = await _said(desk, "read_source", source_id=source_id)
-    assert "I can't read this kind of file yet" in said
+    assert "This file is damaged" in said
     assert tainted
     assert [(each["source_id"], each["segment_id"]) for each in sources] == [(UUID(source_id), None)]
     found, tainted, _ = await _said(desk, "search_sources", words="rates")

@@ -25,6 +25,7 @@ from jess.commands.items.common import ItemView, Status, get_item, view
 from jess.commands.items.lifecycle import Complete
 from jess.commands.items.projects import project_of
 from jess.commands.layer import Command, Done
+from jess.commands.reminders.closing import close_occurrence
 from jess.commands.reminders.commands import KIND
 from jess.commands.reminders.examples import example_at
 from jess.commands.reminders.rows import get_reminder
@@ -69,6 +70,7 @@ class FinishReminded(Command[ItemView]):
             occurrence = (await session.execute(query.execution_options(populate_existing=True))).scalar_one_or_none()
             if occurrence is not None and occurrence.status == OccurrenceStatus.OPEN:
                 await finish(session, occurrence)
+                await close_occurrence(session, occurrence.id)
         elif item.status not in {Status.DONE, Status.DROPPED}:
             await Complete(item_id=item.id).apply(session)
         return Done(f"Done: {item.title}", view(await get_item(session, item.id)), space_id=item.space_id)
