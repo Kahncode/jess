@@ -14,6 +14,7 @@ from jess.commands.layer import Command
 from jess.commands.series.commands import OnSchedule, SetRepeat, times_ahead
 from jess.commands.series.engine import IfMissed
 from jess.commands.series.occurrences import AdvanceSeries, MoveOccurrence, SkipOccurrence
+from jess.commands.series.views import repeating as read_repeating
 from jess.db.database import Database
 from jess.db.series_models import Occurrence, Series
 from tests.items import run
@@ -143,3 +144,26 @@ async def test_changing_the_times_keeps_the_ones_that_came_and_undo_brings_all_b
             assert change_set_id is not None
             await undo(session, change_set_id, actor=Actor.YOU)
         assert await rows(session) == before
+
+
+@pytest.mark.parametrize(
+    ("times", "upcoming"),
+    [
+        ([time(9), time(12), time(15), time(18)], (date(2027, 3, 15), time(15))),
+        # With no time, today's isn't late before its day is over
+        ([], (date(2027, 3, 15), None)),
+    ],
+)
+async def test_however_many_are_late_the_oldest_and_the_next_are_both_shown(
+    database: Database, user_id: UUID, now: Clock, times: list[time], upcoming: tuple[date, time | None]
+) -> None:
+    now.at = datetime(2027, 1, 4, 6, tzinfo=UTC)
+    async with database.transaction(user_id=user_id) as session:
+        item_id = await repeating(session, "Water the plants", TWICE.model_copy(update={"times": times}))
+        series_id = (await session.execute(select(Series.id).where(Series.item_id == item_id))).scalar_one()
+        # Ten weeks later, at 13:00 in Paris
+        now.at = datetime(2027, 3, 15, 12, tzinfo=UTC)
+        await run(session, AdvanceSeries(series_id=series_id))
+        shown = [(o.due_on, o.due_time) for o in (await read_repeating(session, item_id)).occurrences]
+    assert shown[0] == (MONDAY, times[0] if times else None)
+    assert shown[50] == upcoming
