@@ -1,7 +1,7 @@
 """What an agent asks for with its key, the same by the API and by MCP: in its own transaction (`jess.db.agent`)."""
 
 from datetime import timedelta
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -74,7 +74,7 @@ async def _run[T](session: AsyncSession, agent: Agent, command: Command[T]) -> E
         raise _RefusedError(error.code) from None
 
 
-def _did(agent: Agent, item_id: UUID, done: Executed[object], *, waiting: bool = False) -> Did:
+def _did(agent: Agent, item_id: UUID, done: Executed[Any], *, waiting: bool = False) -> Did:
     summary = done.summary if agent.can_read else None
     return Did(item_id=item_id, change_set_id=done.change_set_id, summary=summary, waiting_for_yes=waiting)
 
