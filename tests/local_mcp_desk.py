@@ -108,7 +108,6 @@ async def local_desk(
     indexes = Indexes()
     with stand_in_egress(here, indexes.outside) as egress:
         async with mcp_desk(settings, database, user_id, here, egress) as mcp:
-            around = {"proxy": ("127.0.0.1", egress.port)}
-            work = Work(database, user_id)
-            async with code_desk(settings, work, mcp.jess.secrets, here, monkeypatch, **around) as code:
+            work, proxy = Work(database, user_id), ("127.0.0.1", egress.port)
+            async with code_desk(settings, work, mcp.jess.secrets, here, monkeypatch, proxy=proxy) as code:
                 yield LocalDesk(mcp, egress, indexes, code.root)
