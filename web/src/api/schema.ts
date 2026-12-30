@@ -6730,8 +6730,20 @@ export interface components {
              * @default []
              */
             runs: components["schemas"]["RunView"][];
+            /**
+             * Scripts
+             * @default []
+             */
+            scripts: string[];
+            /**
+             * Skills
+             * @default []
+             */
+            skills: string[];
             /** Space Id */
             space_id?: string | null;
+            /** Starts On */
+            starts_on?: string | null;
             waits?: components["schemas"]["WaitsFor"] | null;
         };
         /**
@@ -7802,6 +7814,19 @@ export interface components {
              * Format: ipv4
              */
             address: string;
+        };
+        /**
+         * ConditionMet
+         * @description Something the user described came true, each time it does.
+         */
+        ConditionMet: {
+            /** Condition */
+            condition: components["schemas"]["ItemStatusIs"] | components["schemas"]["EventEnds"] | components["schemas"]["EventChanges"] | components["schemas"]["ReplyArrives"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            on: "condition";
         };
         ConditionSpec: components["schemas"]["ItemStatusIs"] | components["schemas"]["TimePasses"] | components["schemas"]["EventEnds"] | components["schemas"]["EventChanges"] | components["schemas"]["ReplyArrives"];
         /** ConditionView */
@@ -8918,6 +8943,17 @@ export interface components {
             tries: number;
             /** Work */
             work: string | null;
+        };
+        /**
+         * FileAdded
+         * @description You added a file to Jess.
+         */
+        FileAdded: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            on: "file_added";
         };
         /** FileView */
         FileView: {
@@ -10582,6 +10618,21 @@ export interface components {
             /** Minutes */
             minutes: number;
         };
+        /**
+         * MeetingEnded
+         * @description A meeting with other people ended: any, or only with someone or with the people of a project.
+         */
+        MeetingEnded: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            on: "meeting_ended";
+            /** Project Id */
+            project_id?: string | null;
+            /** Who */
+            who?: string | null;
+        };
         /** MeetingNotes */
         MeetingNotes: {
             /** About */
@@ -11051,6 +11102,21 @@ export interface components {
             /** Title */
             title: string;
             wake?: components["schemas"]["OnCondition"] | null;
+        };
+        /**
+         * NewMail
+         * @description An email came: from anyone, or only from someone or from the people of a project.
+         */
+        NewMail: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            on: "new_mail";
+            /** Project Id */
+            project_id?: string | null;
+            /** Who */
+            who?: string | null;
         };
         /** NewMessage */
         NewMessage: {
@@ -11774,7 +11840,7 @@ export interface components {
             /** Seen */
             seen: string;
         };
-        PartSpec: components["schemas"]["BuiltInPart"] | components["schemas"]["OwnPart"];
+        PartSpec: components["schemas"]["BuiltInPart"] | components["schemas"]["OwnPart"] | components["schemas"]["ScriptPart"] | components["schemas"]["SkillPart"];
         /** @enum {string} */
         PartState: "shown" | "nothing" | "failed" | "working" | "waiting" | "stopped" | "chat";
         /** PartView */
@@ -12951,6 +13017,8 @@ export interface components {
         RoutineListed: {
             /** Answered */
             answered: boolean;
+            /** Asked */
+            asked: boolean;
             /**
              * Id
              * Format: uuid
@@ -12994,6 +13062,11 @@ export interface components {
             /** Page Gone */
             page_gone: boolean;
             part: components["schemas"]["PartSpec"];
+            /**
+             * Part Gone
+             * @default false
+             */
+            part_gone: boolean;
         };
         /** RoutineRunView */
         RoutineRunView: {
@@ -13042,6 +13115,8 @@ export interface components {
         RoutineView: {
             /** Answered */
             answered: boolean;
+            /** Asked */
+            asked: boolean;
             /**
              * Id
              * Format: uuid
@@ -13265,7 +13340,7 @@ export interface components {
             /** Together */
             together: string;
         };
-        Schedule: components["schemas"]["FollowsHours"] | components["schemas"]["AtTime"];
+        Schedule: components["schemas"]["FollowsHours"] | components["schemas"]["AtTime"] | components["schemas"]["WhenHappens"];
         /**
          * Scope
          * @description At most one of the three: everything when none is given.
@@ -13289,6 +13364,26 @@ export interface components {
             name?: string | null;
             /** Space Id */
             space_id?: string | null;
+        };
+        /**
+         * ScriptPart
+         * @description A script of the library, by its name: it calls no model of its own.
+         */
+        ScriptPart: {
+            /** Script */
+            script: string;
+            /**
+             * Settings
+             * @default {}
+             */
+            settings: {
+                [key: string]: unknown;
+            };
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "script";
         };
         /** SearchView */
         SearchView: {
@@ -13733,6 +13828,10 @@ export interface components {
             problem: string | null;
             /** Rows */
             rows: components["schemas"]["PartRow"][];
+            /** Script */
+            script: string | null;
+            /** Skill */
+            skill: string | null;
             state: components["schemas"]["PartState"];
             /** Text */
             text: string | null;
@@ -13783,6 +13882,26 @@ export interface components {
             scripts: string[];
             /** Space Id */
             space_id: string | null;
+        };
+        /**
+         * SkillPart
+         * @description A skill, by its name, which Jess follows.
+         */
+        SkillPart: {
+            /**
+             * Settings
+             * @default {}
+             */
+            settings: {
+                [key: string]: unknown;
+            };
+            /** Skill */
+            skill: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "skill";
         };
         /** SlippedDay */
         SlippedDay: {
@@ -14098,6 +14217,7 @@ export interface components {
             /** Seconds */
             seconds: number;
         };
+        StartsOn: components["schemas"]["NewMail"] | components["schemas"]["FileAdded"] | components["schemas"]["MeetingEnded"] | components["schemas"]["ConditionMet"];
         /**
          * Status
          * @enum {string}
@@ -14940,6 +15060,18 @@ export interface components {
              * Format: date-time
              */
             starts_at: string;
+        };
+        /**
+         * WhenHappens
+         * @description It starts when something happens. Several at once make one run.
+         */
+        WhenHappens: {
+            event: components["schemas"]["StartsOn"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "when_happens";
         };
         /**
          * Why

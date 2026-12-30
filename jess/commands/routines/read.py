@@ -27,12 +27,15 @@ class RoutineRunNotFoundError(NotFoundError):
 class ShownPart(BaseModel):
     id: UUID
     name: str
-    # The built-in one it was; None: your own
+    # The built-in one it was; None: your own, a script or a skill
     kind: str | None
+    # The script it ran, or the skill it followed
+    script: str | None
+    skill: str | None
     # `chat`: yours to do in a chat. `working`: Jess is on it. `waiting`: it asked you something, on a card in the Inbox
     state: PartState
     rows: list[PartRow]
-    # What a part of your own ended with: Markdown, its dates, times and amounts as markers
+    # What one with a run of its own ended with: Markdown, its dates, times and amounts as markers
     text: str | None
     # Why it failed
     problem: str | None
@@ -83,7 +86,11 @@ async def _views(session: AsyncSession, runs: list[RoutineRun]) -> list[RoutineR
     asked = await _asked(session, [run.id for _part, run, _page in found if run is not None])
     parts: dict[UUID, list[ShownPart]] = {}
     for part, run, page in found:
-        parts.setdefault(part.run_id, []).append(_shown(part, run, page, asked.get(run.id) if run else None))
+        before = parts.setdefault(part.run_id, [])
+        shown = _shown(part, run, page, asked.get(run.id) if run else None)
+        if part.state == "next" and any(each.state == "stopped" for each in before):
+            shown.state = "stopped"
+        before.append(shown)
     return [
         RoutineRunView(
             run_id=each.run_id,
@@ -114,6 +121,8 @@ def _shown(part: RoutineRunPart, run: Run | None, page: str | None, asked: UUID 
         id=part.id,
         name=part.name,
         kind=part.kind,
+        script=part.script,
+        skill=part.skill,
         state=state,
         rows=[PartRow.model_validate(each) for each in part.rows],
         text=said if state == "shown" else None,
@@ -124,7 +133,8 @@ def _shown(part: RoutineRunPart, run: Run | None, page: str | None, asked: UUID 
     )
 
 
-PART_STATES: dict[str, PartState] = {"shown": "shown", "nothing": "nothing", "failed": "failed"}
+# `next`: those before it are at work
+PART_STATES: dict[str, PartState] = {"shown": "shown", "nothing": "nothing", "failed": "failed", "next": "working"}
 _RESULTS: dict[str, PartState] = {"silent": "nothing", "needs_you": "waiting", "failed": "failed"}
 
 

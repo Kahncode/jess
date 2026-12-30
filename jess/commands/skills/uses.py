@@ -1,7 +1,7 @@
 """
 What became of each skill (tech §4.6): the runs that read it, the routines that use it, and what follows from them.
 
-- A routine uses a skill once a run of its read it, for as long as there is such a routine.
+- A routine uses a skill once a part of its names it or a run of its read it, for as long as there is such a routine.
 - Parked: nothing read it for 90 days, no routine uses it, and you didn't pin it. It is worked out each time, so one that
   is read again is back at once.
 - Failing: the last two runs that followed the version in use went wrong. The run failed, or you corrected what it gave.
@@ -21,7 +21,7 @@ from jess.commands.layer import CommandError
 from jess.commands.runs.leases import HeldRun
 from jess.commands.runs.registry import RunResult, every_routine
 from jess.commands.skills.recorded import content_of
-from jess.db.routine_models import RoutineRun, RoutineRunPart
+from jess.db.routine_models import RoutinePart, RoutineRun, RoutineRunPart
 from jess.db.skill_models import SkillRow, SkillUse
 from jess.db.time_models import Run
 from jess.db.user import require_user
@@ -88,7 +88,21 @@ async def standings(session: AsyncSession) -> dict[str, Standing]:
     for name, routine in pairs:
         if routine in there:
             routines.setdefault(name, []).append(routine)
-    return {name: Standing(*used[name], tuple(sorted(routines.get(name, ())))) for name in used}
+    for name, routine in await _named_in_parts(session):
+        if routine not in routines.setdefault(name, []):
+            routines[name].append(routine)
+    return {
+        name: Standing(*used.get(name, (0, None)), tuple(sorted(routines.get(name, ()))))
+        for name in used.keys() | routines.keys()
+    }
+
+
+async def _named_in_parts(session: AsyncSession) -> list[tuple[str, str]]:
+    """The skills that a part of a routine follows, whether it ran or not, each with the routine."""
+    from jess.commands.routines.rows import routine_of as name_of_made  # noqa: PLC0415 - routines use the runs
+
+    query = select(RoutinePart.skill, RoutinePart.routine_id).where(RoutinePart.skill.is_not(None)).distinct()
+    return [(skill, name_of_made(routine_id)) for skill, routine_id in (await session.execute(query)).all() if skill]
 
 
 def is_parked(row: SkillRow, standing: Standing, now: datetime) -> bool:

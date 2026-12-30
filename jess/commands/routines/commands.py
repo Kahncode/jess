@@ -27,12 +27,14 @@ class AddRoutine(Command[RoutineView]):
 
     command = "routines.add"
     routine: RoutineSpec
+    # In a chat, by a card: it goes on with your yes to what its first run gave (`first_run`)
+    asked: bool = False
 
     async def prepare(self, session: AsyncSession) -> None:
         await settle_pages(session, self.routine)
 
     async def apply(self, session: AsyncSession) -> Done[RoutineView]:
-        routine_id = await write_routine(session, self.routine, None)
+        routine_id = await write_routine(session, self.routine, None, asked=self.asked)
         summary = f'Added the routine "{self.routine.name}". It goes on once you tried it'
         return Done(summary, await get_routine(session, routine_id))
 

@@ -4,7 +4,7 @@ import uuid
 from typing import Any
 from uuid import UUID
 
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import delete, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,7 +15,17 @@ from jess.commands.brain.paths import CORE_FACTS, BadPathError
 from jess.commands.brain.read import PageNotFoundError
 from jess.commands.layer import CommandError, NotFoundError
 from jess.commands.routines.kinds import PART_KINDS, part_kind
-from jess.commands.routines.schedule import AtTime, Follows, FollowsHours, Schedule
+from jess.commands.routines.schedule import (
+    AtTime,
+    ConditionMet,
+    Follows,
+    FollowsHours,
+    MeetingEnded,
+    NewMail,
+    Schedule,
+    StartsOn,
+    WhenHappens,
+)
 from jess.commands.routines.spec import (
     BuiltInPart,
     KeptOn,
@@ -25,12 +35,17 @@ from jess.commands.routines.spec import (
     RoutinePartView,
     RoutineSpec,
     RoutineView,
+    ScriptPart,
     Shipped,
+    SkillPart,
 )
 from jess.db.brain_models import BrainPage
+from jess.db.library_models import LibraryFile
 from jess.db.routine_models import MadeRoutine, RoutinePart
+from jess.db.skill_models import SkillRow
 from jess.db.time_models import Routine
 from jess.db.user import require_user
+from jess.library.tree import script_path
 
 PREFIX = "routines.r"
 # A page that is gone still has to be shown as something
@@ -55,6 +70,16 @@ class PartSettingsError(CommandError):
         super().__init__(f'These settings aren\'t valid for the part "{name}"')
 
 
+class NotInUseError(CommandError):
+    """A script or a skill that isn't there, or isn't in use."""
+
+    status = 422
+    code = "not_in_use"
+
+    def __init__(self, name: str) -> None:
+        super().__init__(f"There is no script or skill in use named {name}")
+
+
 class NoPlaceError(CommandError):
     """A template without a place for Jess: a copy of it could never be written in."""
 
@@ -69,7 +94,14 @@ def routine_of(routine_id: UUID) -> str:
     return f"{PREFIX}{routine_id.hex}"
 
 
+_STARTS_ON: TypeAdapter[StartsOn] = TypeAdapter(StartsOn)
+
+
 def schedule_of(row: MadeRoutine) -> Schedule:
+    if row.event is not None:
+        given = {"who": row.event_who, "project_id": row.event_project_id, "condition": row.event_condition}
+        event = _STARTS_ON.validate_python({"on": row.event} | {key: each for key, each in given.items() if each})
+        return WhenHappens(event=event)
     if row.follows is not None:
         return FollowsHours(follows=Follows(row.follows))
     assert row.at is not None  # noqa: S101 - `ck_made_routines_time`
@@ -87,6 +119,7 @@ async def list_routines(session: AsyncSession) -> list[RoutineView]:
     paths: dict[UUID, str] = {
         each.id: each.path for each in await session.execute(select(BrainPage.id, BrainPage.path))
     }
+    there = await _in_use(session)
     on = set((await session.execute(select(Routine.name))).scalars())
     return [
         RoutineView(
@@ -97,7 +130,8 @@ async def list_routines(session: AsyncSession) -> list[RoutineView]:
             shipped=Shipped(row.shipped) if row.shipped else None,
             schedule=schedule_of(row),
             answered=row.answered,
-            parts=tuple(_part(each, paths) for each in parts if each.routine_id == row.id),
+            asked=row.asked,
+            parts=tuple(_part(each, paths, there) for each in parts if each.routine_id == row.id),
         )
         for row in rows
     ]
@@ -112,7 +146,30 @@ async def get_routine(session: AsyncSession, routine_id: UUID, *, lock: bool = F
     return found
 
 
-def _part(row: RoutinePart, paths: dict[UUID, str]) -> RoutinePartView:
+async def _in_use(session: AsyncSession) -> set[str]:
+    """The scripts, by their paths, and the skills, by their names."""
+    scripts = (await session.execute(select(LibraryFile.path).where(LibraryFile.in_use.is_not(None)))).scalars()
+    skills = (await session.execute(select(SkillRow.name).where(SkillRow.text.is_not(None)))).scalars()
+    return {*scripts, *skills}
+
+
+def _library_part(row: RoutinePart, there: set[str]) -> RoutinePartView | None:
+    settings = row.settings or {}
+    if row.script is not None:
+        part: PartSpec = ScriptPart(script=row.script, settings=settings)
+        name, gone = row.script.replace("_", " "), script_path(row.script) not in there
+    elif row.skill is not None:
+        part = SkillPart(skill=row.skill, settings=settings)
+        name, gone = row.skill.replace("-", " "), row.skill not in there
+    else:
+        return None
+    said = name[:1].upper() + name[1:]
+    return RoutinePartView(id=row.id, is_on=row.is_on, name=said, part=part, page_gone=False, part_gone=gone)
+
+
+def _part(row: RoutinePart, paths: dict[UUID, str], there: set[str]) -> RoutinePartView:
+    if (found := _library_part(row, there)) is not None:
+        return found
     if row.kind is not None:
         kind = PART_KINDS.get(row.kind)
         part: PartSpec = BuiltInPart(kind=row.kind, settings=row.settings or {})
@@ -128,14 +185,21 @@ def _part(row: RoutinePart, paths: dict[UUID, str]) -> RoutinePartView:
 
 
 async def write_routine(
-    session: AsyncSession, spec: RoutineSpec, was: RoutineView | None, shipped: Shipped | None = None
+    session: AsyncSession,
+    spec: RoutineSpec,
+    was: RoutineView | None,
+    shipped: Shipped | None = None,
+    *,
+    asked: bool = False,
 ) -> UUID:
     """The routine's rows as the spec says. A part that stays keeps its row; one left out goes."""
     user_id = await require_user(session)
     routine_id = was.id if was else uuid.uuid7()
     values = {"name": spec.name, "answered": spec.answered, **_time_values(spec.schedule)}
     if was is None:
-        await session.execute(insert(MadeRoutine).values(id=routine_id, user_id=user_id, shipped=shipped, **values))
+        await session.execute(
+            insert(MadeRoutine).values(id=routine_id, user_id=user_id, shipped=shipped, asked=asked, **values)
+        )
     else:
         await session.execute(update(MadeRoutine).where(MadeRoutine.id == routine_id).values(**values))
     values_of_parts = await part_values(session, spec, was)
@@ -153,9 +217,19 @@ async def write_routine(
 
 
 def _time_values(schedule: Schedule) -> dict[str, Any]:
+    columns = ("follows", "at", "days", "event", "event_who", "event_project_id", "event_condition")
+    none: dict[str, Any] = dict.fromkeys(columns) | {"monthly": False}
     if isinstance(schedule, FollowsHours):
-        return {"follows": schedule.follows.value, "at": None, "days": None, "monthly": False}
-    return {"follows": None, "at": schedule.at, "days": list(schedule.days), "monthly": schedule.monthly}
+        return none | {"follows": schedule.follows.value}
+    if isinstance(schedule, AtTime):
+        return none | {"at": schedule.at, "days": list(schedule.days), "monthly": schedule.monthly}
+    event = schedule.event
+    values = none | {"event": event.on}
+    if isinstance(event, NewMail | MeetingEnded):
+        values |= {"event_who": event.who, "event_project_id": event.project_id}
+    elif isinstance(event, ConditionMet):
+        values["event_condition"] = event.condition.model_dump(mode="json")
+    return values
 
 
 async def part_values(session: AsyncSession, spec: RoutineSpec, was: RoutineView | None) -> list[dict[str, Any]]:
@@ -167,16 +241,27 @@ async def part_values(session: AsyncSession, spec: RoutineSpec, was: RoutineView
 
 
 async def _part_values(session: AsyncSession, spec: RoutinePartSpec, was: RoutinePartView | None) -> dict[str, Any]:
+    columns = ("kind", "settings", "name", "words", "script", "skill", "page_id", "new_page")
+    values: dict[str, Any] = {"is_on": spec.is_on, **dict.fromkeys(columns)}
     if isinstance(spec.part, BuiltInPart):
-        settings = _settings(spec.part)
-        own = dict.fromkeys(("name", "words", "page_id", "new_page"))
-        return {"is_on": spec.is_on, "kind": spec.part.kind, "settings": settings, **own}
-    values = {"is_on": spec.is_on, "kind": None, "settings": None, "name": spec.part.name, "words": spec.part.words}
+        return values | {"kind": spec.part.kind, "settings": _settings(spec.part)}
+    if isinstance(spec.part, ScriptPart | SkillPart):
+        if was is None or was.part != spec.part:
+            await _refuse_unknown(session, spec.part)
+        named = {"script": spec.part.script} if isinstance(spec.part, ScriptPart) else {"skill": spec.part.skill}
+        return values | named | {"settings": spec.part.settings}
+    values |= {"name": spec.part.name, "words": spec.part.words}
     if was is not None and was.page_gone and isinstance(was.part, OwnPart) and was.part.kept_on == spec.part.kept_on:
         return values  # as it was: the page may come back
     kept = spec.part.kept_on
     page_id = None if kept is None else await page_id_of(session, kept)
     return values | {"page_id": page_id, "new_page": kept.new if kept else None}
+
+
+async def _refuse_unknown(session: AsyncSession, part: ScriptPart | SkillPart) -> None:
+    named = script_path(part.script) if isinstance(part, ScriptPart) else part.skill
+    if named not in await _in_use(session):
+        raise NotInUseError(part.script if isinstance(part, ScriptPart) else part.skill)
 
 
 def _settings(part: BuiltInPart) -> dict[str, Any]:

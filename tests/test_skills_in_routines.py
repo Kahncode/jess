@@ -168,3 +168,15 @@ async def test_only_your_own_words_correct_a_skill(desk: SkillDesk) -> None:
     await chats.talk("Thanks, just right", chat["id"])
     assert "not_said" in str(chats.asked()["messages"][-1])
     assert await desk.routines.rows("SELECT 1 FROM skill_uses WHERE corrected IS NOT NULL") == []
+
+
+async def test_one_a_part_names_is_never_parked_though_it_never_ran(
+    desk: SkillDesk, database: Database, user_id: UUID
+) -> None:
+    follow = {"part": {"type": "skill", "skill": "minutes", "settings": {}}}
+    routine = await desk.routines.add(follow)
+    async with database.transaction(user_id=user_id) as session:
+        assert "minutes" in (await skill_index(session, [], datetime.now(UTC) + timedelta(days=2000)) or "")
+    listed = await desk.listed()
+    assert listed is not None
+    assert listed["routines"] == [routine["runs_as"]]

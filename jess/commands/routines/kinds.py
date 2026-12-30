@@ -53,6 +53,22 @@ class PartRow(BaseModel):
 
 
 @dataclass(frozen=True)
+class Moment:
+    """What a part that goes on from the last time is told of its run."""
+
+    now: datetime
+    # When the routine ran before. None: never
+    since: datetime | None
+    # What started this run, by its keys (`jess.commands.routines.events`)
+    events: tuple[str, ...] = ()
+
+
+async def no_rows(_: AsyncSession, __: BaseModel, ___: datetime) -> Sequence[PartRow]:
+    """For a kind with `of_run`."""
+    return []
+
+
+@dataclass(frozen=True)
 class PartKind[S: BaseModel]:
     name: str
     # As the app and the routine show it
@@ -68,6 +84,8 @@ class PartKind[S: BaseModel]:
     apart: bool = False
     # It leaves out what an earlier part showed
     only_new: bool = False
+    # In the place of `rows`, for one that does something of its own each time
+    of_run: Callable[[AsyncSession, S, Moment], Awaitable[Sequence[PartRow]]] | None = None
 
 
 PART_KINDS: dict[str, PartKind[Any]] = {}

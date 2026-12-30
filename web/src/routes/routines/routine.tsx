@@ -28,10 +28,14 @@ const MOST_PARTS = 20;
 
 function useListed(parts: readonly PartView[]): ListedPart[] {
   const { data: builtIn = [] } = useQuery(builtInQuery);
-  return parts.map(({ id, name, is_on: on, part, page_gone }) => {
+  return parts.map(({ id, name, is_on: on, part, page_gone, part_gone }) => {
     if (part.type === "built_in") {
       const note = builtIn.find(({ kind }) => kind === part.kind)?.about ?? "";
       return { id, name, on, own: false, note };
+    }
+    if (part.type !== "own") {
+      const kind = part.type === "script" ? "A script" : "A skill";
+      return { id, name, on, own: false, note: part_gone ? `${kind} that isn't in use` : kind };
     }
     const gone = page_gone ? ". The page it is kept on is gone: pick another" : "";
     return { id, name, on, own: true, note: `Yours: "${inShort(part.words)}"${gone}` };

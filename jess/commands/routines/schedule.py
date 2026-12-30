@@ -1,5 +1,5 @@
 """
-When a routine runs (features §10, tech §3.13): it follows your hours, or a time and days you set.
+When a routine runs (features §10, tech §3.13): it follows your hours, or a time and days you set, or starts on an event.
 
 Pure: from your windows as they are, each time asked. A day without a window has no first window and no end of work, and
 a week without one has no end: the routine then waits for the next that has.
@@ -10,10 +10,12 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from enum import StrEnum
 from typing import Annotated, Literal
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from jess.commands.conditions.specs import EventChanges, EventEnds, ItemStatusIs, ReplyArrives
 from jess.commands.scheduling.hours import Hours, TimeOfDay
 from jess.commands.scheduling.kinds import Days
 from jess.commands.scheduling.spans import MIDNIGHT, Span
@@ -40,6 +42,10 @@ class _Schedule(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
 
+# A name, a company, an address or its domain, or for a meeting words of its title
+Who = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=200, pattern=r"^[^\x00\r\n]*$")]
+
+
 class FollowsHours(_Schedule):
     kind: Literal["follows_hours"] = "follows_hours"
     follows: Follows
@@ -54,7 +60,46 @@ class AtTime(_Schedule):
     monthly: bool = False
 
 
-type Schedule = Annotated[FollowsHours | AtTime, Field(discriminator="kind")]
+class NewMail(_Schedule):
+    """An email came: from anyone, or only from someone or from the people of a project."""
+
+    on: Literal["new_mail"] = "new_mail"
+    who: Who | None = None
+    project_id: UUID | None = None
+
+
+class FileAdded(_Schedule):
+    """You added a file to Jess."""
+
+    on: Literal["file_added"] = "file_added"
+
+
+class MeetingEnded(_Schedule):
+    """A meeting with other people ended: any, or only with someone or with the people of a project."""
+
+    on: Literal["meeting_ended"] = "meeting_ended"
+    who: Who | None = None
+    project_id: UUID | None = None
+
+
+class ConditionMet(_Schedule):
+    """Something the user described came true, each time it does."""
+
+    on: Literal["condition"] = "condition"
+    condition: ItemStatusIs | EventEnds | EventChanges | ReplyArrives = Field(discriminator="kind")
+
+
+type StartsOn = Annotated[NewMail | FileAdded | MeetingEnded | ConditionMet, Field(discriminator="on")]
+
+
+class WhenHappens(_Schedule):
+    """It starts when something happens. Several at once make one run."""
+
+    kind: Literal["when_happens"] = "when_happens"
+    event: StartsOn
+
+
+type Schedule = Annotated[FollowsHours | AtTime | WhenHappens, Field(discriminator="kind")]
 
 
 @dataclass(frozen=True)
@@ -89,7 +134,9 @@ class YourHours:
         return sorted(found)
 
     def next_time(self, schedule: Schedule, after: datetime) -> datetime | None:
-        """The first time after this moment. None: nothing in more than a year has one."""
+        """The first time after this moment. None: nothing in more than a year has one, or an event starts it."""
+        if isinstance(schedule, WhenHappens):
+            return None
         times = self._set_times(schedule, after) if isinstance(schedule, AtTime) else self._followed(schedule, after)
         return next((at for at in times if at > after), None)
 

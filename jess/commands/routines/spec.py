@@ -19,6 +19,8 @@ PartWords = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=WORDS_LENGTH, pattern=_NO_NUL)
 ]
 _MOST_PARTS = 20
+ScriptName = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,59}$")]
+SkillName = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,63}$")]
 
 
 class Shipped(StrEnum):
@@ -62,7 +64,25 @@ class OwnPart(_Spec):
     kept_on: KeptOn | None = None
 
 
-type PartSpec = Annotated[BuiltInPart | OwnPart, Field(discriminator="type")]
+class ScriptPart(_Spec):
+    """A script of the library, by its name: it calls no model of its own."""
+
+    type: Literal["script"] = "script"
+    script: ScriptName
+    # What it is given, as its `Given` says. One with a field `found` gets what the parts before it found
+    settings: dict[str, Any] = {}
+
+
+class SkillPart(_Spec):
+    """A skill, by its name, which Jess follows."""
+
+    type: Literal["skill"] = "skill"
+    skill: SkillName
+    # What to follow it with, such as {"language": "French"}
+    settings: dict[str, Any] = {}
+
+
+type PartSpec = Annotated[BuiltInPart | OwnPart | ScriptPart | SkillPart, Field(discriminator="type")]
 
 
 class RoutinePartSpec(_Spec):
@@ -97,6 +117,8 @@ class RoutinePartView(_Spec):
     part: PartSpec
     # The page or the template it names is gone
     page_gone: bool
+    # The script or the skill it names isn't in use any more
+    part_gone: bool = False
 
 
 class RoutineView(_Spec):
@@ -110,6 +132,8 @@ class RoutineView(_Spec):
     shipped: Shipped | None
     schedule: Schedule
     answered: bool
+    # Asked for in a chat: it goes on with your yes, once you saw what its first run gave
+    asked: bool
     parts: tuple[RoutinePartView, ...]
 
     @property

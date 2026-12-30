@@ -18,6 +18,8 @@ export const part = (kind: string | null, name: string, more: Partial<Part> = {}
   id: name,
   name,
   kind,
+  script: null,
+  skill: null,
   state: "shown",
   rows: [],
   text: null,

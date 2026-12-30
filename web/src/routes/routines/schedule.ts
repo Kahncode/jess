@@ -79,6 +79,7 @@ export function shortWhen(format: Formatter, { schedule, usual_at: at }: MadeRou
     if (schedule.follows !== "work_week_end") return format.time(at);
     return `${format.weekdayName((new Date(at).getDay() + 6) % 7, "short")} ${format.time(at)}`;
   }
+  if (schedule.kind === "when_happens") return "When something happens";
   const time = format.timeOfDay(minutesOf(schedule.at));
   const { every } = typedOf(schedule);
   if (every === "all") return time;

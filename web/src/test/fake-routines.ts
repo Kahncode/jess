@@ -12,6 +12,7 @@ export const builtIn = (id: string, name: string, more: Partial<Part> = {}): Par
   name,
   is_on: true,
   page_gone: false,
+  part_gone: false,
   part: { type: "built_in", kind: `tests.${id}`, settings: {} },
   ...more,
 });
@@ -21,6 +22,7 @@ export const own = (id: string, name: string, words: string): Part => ({
   name,
   is_on: true,
   page_gone: false,
+  part_gone: false,
   part: { type: "own", name, words, kept_on: null },
 });
 
@@ -33,6 +35,7 @@ export const review = (more: Partial<MadeRoutine> = {}): MadeRoutine => ({
   name: "Weekly review",
   schedule: { kind: "follows_hours", follows: "work_week_end" },
   answered: true,
+  asked: false,
   usual_at: new Date(2026, 11, 18, 16).toISOString(),
   parts: [
     builtIn("last", "Last week"),
@@ -56,6 +59,8 @@ export const automationOf = (routine: MadeRoutine, more: Partial<Automation> = {
   last_result: null,
   paused: null,
   cost: 0,
+  scripts: [],
+  skills: [],
   runs: [],
   ...more,
 });
@@ -72,8 +77,8 @@ export interface FakeRoutines {
 function viewOf(spec: Schemas["RoutineSpec"], was: MadeRoutine | undefined): MadeRoutine {
   const parts = spec.parts.map(({ id, is_on, part }, i): Part => {
     const before = was?.parts.find((each) => each.id === id);
-    const name = part.type === "own" ? part.name : (before?.name ?? part.kind);
-    return { id: id ?? `new-${String(i)}`, name, is_on, page_gone: false, part };
+    const name = part.type === "own" ? part.name : (before?.name ?? part.type);
+    return { id: id ?? `new-${String(i)}`, name, is_on, page_gone: false, part_gone: false, part };
   });
   const added = {
     id: "added",
@@ -81,6 +86,7 @@ function viewOf(spec: Schemas["RoutineSpec"], was: MadeRoutine | undefined): Mad
     is_on: false,
     shipped: null,
     usual_at: null,
+    asked: false,
   };
   return { ...(was ?? added), ...spec, parts };
 }

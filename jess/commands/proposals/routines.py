@@ -14,20 +14,17 @@ from jess.commands.decisions.views import DecisionView
 from jess.commands.layer import Command, CommandError, Done
 from jess.commands.proposals.asking import ChangedSinceAskedError, propose
 from jess.commands.routines.commands import AddRoutine, ChangeRoutine, example_routine, settle_pages
-from jess.commands.routines.kinds import PART_KINDS
 from jess.commands.routines.rows import get_routine, part_values
-from jess.commands.routines.schedule import Follows, FollowsHours, Schedule
-from jess.commands.routines.spec import OwnPart, PartSpec, RoutineSpec, RoutineView
+from jess.commands.routines.saying import part_name, part_words, schedule_words
+from jess.commands.routines.spec import RoutineSpec, RoutineView
+from jess.commands.runs.starting import try_routine
 
-_DAYS = ("Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays")
-_FOLLOWS = {
-    Follows.FIRST_WINDOW: "When your first window of the day starts",
-    Follows.WORK_END: "When work ends",
-    Follows.WORK_WEEK_END: "Two hours before your work week ends",
-}
-_NEW_PAGES = {"each_time": "a new page each time, from", "each_week": "a new page each week, from", None: "on"}
 # What fits in a fact, and how many a card holds
 _LONG, _MOST = 200, 20
+# What `propose_routine` keeps with the card: when it runs, in words, with the names of what it starts on
+_WHEN = "when"
+ASKS = "Anything that would leave Jess: an email, an invitation, a payment. Each comes to you as a card"
+FIRST = "It runs once, and you see what it gives. It goes on when you say so"
 
 
 class RoutineWanted(BaseModel):
@@ -58,7 +55,10 @@ class ApprovedRoutine(Command[None]):
 
     async def apply(self, session: AsyncSession) -> Done[None]:
         if self.was is None:
-            done = await AddRoutine(routine=self.to).apply(session)
+            done = await AddRoutine(routine=self.to, asked=True).apply(session)
+            if not done.value.empty:
+                # You see what it gives before it goes on (`first_run`)
+                await try_routine(session, done.value.runs_as)
         else:
             now = await get_routine(session, self.was.id, lock=True)
             if now.spec != self.was.spec:
@@ -77,38 +77,48 @@ class RoutineKind(ApprovalKind):
     undated = "Nothing changes until you say yes, whenever that is"
 
     def describe(self, action: Command[Any]) -> ApprovePayload:
+        return self.describe_for(action, None)
+
+    def describe_for(self, action: Command[Any], about: dict[str, Any] | None) -> ApprovePayload:
         if not isinstance(action, ApprovedRoutine):
             msg = f"{self.name} approves a change to a routine"
             raise TypeError(msg)
         name = action.was.name if action.was else action.to.name
         title = f'Add the routine "{name}"?' if action.was is None else f'Change the routine "{name}"?'
         yes = "Add" if action.was is None else "Change"
-        return ApprovePayload(title=title, facts=_facts(action.was, action.to), yes_label=yes, no_label="Keep as is")
+        return ApprovePayload(
+            title=title,
+            facts=_facts(action.was, action.to, (about or {}).get(_WHEN, "")),
+            yes_label=yes,
+            no_label="Keep as is",
+        )
 
 
 ROUTINE = register_kind(RoutineKind())
 
 
-def _facts(was: RoutineView | None, to: RoutineSpec) -> list[Fact]:
+def _facts(was: RoutineView | None, to: RoutineSpec, when: str) -> list[Fact]:
     """All that changes, in full: the words of a part are what Jess will do."""
     found: list[tuple[str, str]] = []
     if was is not None and was.name != to.name:
         found.append(("New name", to.name))
     if was is None or was.schedule != to.schedule:
-        found.append(("When", schedule_words(to.schedule)))
+        found += _whole("When", when or "When something happens")
     if to.answered != (was is not None and was.answered):
         found.append(("Your parts", "A chat you answer" if to.answered else "A few lines, by itself"))
     before = {each.id: each for each in was.parts} if was else {}
     for each in to.parts:
         old = before.get(each.id) if each.id else None
         if old is None or old.part != each.part:
-            found += _whole("New part" if old is None else f'Change "{old.name}"'[:_LONG], _part_words(each.part))
+            found += _whole("New part" if old is None else f'Change "{old.name}"'[:_LONG], part_words(each.part))
         if each.is_on != (old is None or old.is_on):
-            found.append(("Turn on" if each.is_on else "Turn off", _name(each.part)))
+            found.append(("Turn on" if each.is_on else "Turn off", part_name(each.part)))
     kept = [each.id for each in to.parts if each.id is not None]
     found += [("Take out", each.name) for key, each in before.items() if key not in kept]
     if was is not None and _moved([each.id for each in was.parts], [each.id for each in to.parts]):
-        found += _whole("In this order", ", ".join(_name(each.part) for each in to.parts))
+        found += _whole("In this order", ", ".join(part_name(each.part) for each in to.parts))
+    if was is None:
+        found += [("What asks", ASKS), ("First", FIRST)]
     return [Fact(label=label, value=value) for label, value in found]
 
 
@@ -118,37 +128,10 @@ def _moved(before: list[UUID], after: list[UUID | None]) -> bool:
     return after[: len(stay)] != stay
 
 
-def _name(part: PartSpec) -> str:
-    if isinstance(part, OwnPart):
-        return part.name
-    kind = PART_KINDS.get(part.kind)
-    return kind.label if kind else part.kind
-
-
-def _part_words(part: PartSpec) -> str:
-    if not isinstance(part, OwnPart):
-        settings = ", ".join(f"{name}: {value}" for name, value in part.settings.items())
-        return f"{_name(part)}{f' ({settings})' if settings else ''}"
-    kept = part.kept_on
-    page = f". Kept {_NEW_PAGES[kept.new]} {kept.page}" if kept else ""
-    return f'{part.name}: "{part.words}"{page}'
-
-
 def _whole(label: str, text: str) -> list[tuple[str, str]]:
     """In as many facts as it takes: nothing of it is cut."""
     pieces = textwrap.wrap(text, _LONG, break_on_hyphens=False)
     return [(label if number == 0 else "And", piece) for number, piece in enumerate(pieces)]
-
-
-def schedule_words(schedule: Schedule) -> str:
-    if isinstance(schedule, FollowsHours):
-        return _FOLLOWS[schedule.follows]
-    days = ", ".join(_DAYS[day] for day in schedule.days)
-    if schedule.monthly:
-        days = "The first of each month of: " + days
-    elif len(schedule.days) == len(_DAYS):
-        days = "Every day"
-    return f"{days} at {schedule.at:%H:%M}"
 
 
 async def propose_routine(session: AsyncSession, wanted: RoutineWanted) -> DecisionView | None:
@@ -159,7 +142,9 @@ async def propose_routine(session: AsyncSession, wanted: RoutineWanted) -> Decis
     # What the yes would refuse is refused now, to whoever asks for it
     await settle_pages(session, wanted.routine)
     await part_values(session, wanted.routine, was)
-    if len(_facts(was, wanted.routine)) > _MOST:
+    when = await schedule_words(session, wanted.routine.schedule)
+    if len(_facts(was, wanted.routine, when)) > _MOST:
         raise TooLongToShowError
     digest = hashlib.sha256(wanted.routine.model_dump_json().encode()).hexdigest()[:32]
-    return await propose(session, ROUTINE, ApprovedRoutine(was=was, to=wanted.routine), str(was.id) if was else digest)
+    action = ApprovedRoutine(was=was, to=wanted.routine)
+    return await propose(session, ROUTINE, action, str(was.id) if was else digest, {_WHEN: when})

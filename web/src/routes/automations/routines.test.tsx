@@ -1,8 +1,16 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import type { Schemas } from "@/api/client";
 import { renderAt } from "@/test/app";
-import { automationOf, type FakeRoutines, own, review, routineAnswers } from "@/test/fake-routines";
+import {
+  automationOf,
+  builtIn,
+  type FakeRoutines,
+  own,
+  review,
+  routineAnswers,
+} from "@/test/fake-routines";
 import { fakeEventSource, serve } from "@/test/fakes";
 
 function jess(held: Partial<FakeRoutines> = {}) {
@@ -224,4 +232,30 @@ it("gives a routine a time of its own, and sets what you never get to on the rev
       ["settings", { slow_burn_a_week: 2 }],
     ]);
   });
+});
+
+it("shows a routine that starts on something, and its script and skill", async () => {
+  const uses = (id: string, name: string, part: Schemas["RoutinePartView"]["part"]) =>
+    builtIn(id, name, { part, part_gone: id === "total" });
+  jess({
+    routines: [
+      review({
+        name: "After a call",
+        shipped: null,
+        usual_at: null,
+        schedule: {
+          kind: "when_happens",
+          event: { on: "meeting_ended", who: "Northwind", project_id: null },
+        },
+        parts: [
+          uses("notes", "Meeting notes", { type: "skill", skill: "meeting-notes", settings: {} }),
+          uses("total", "Total", { type: "script", script: "total", settings: {} }),
+        ],
+      }),
+    ],
+  });
+  renderAt("/automations");
+  expect(await screen.findByText(/Several at once make one run/)).toBeInTheDocument();
+  expect(screen.getByText("A skill")).toBeInTheDocument();
+  expect(screen.getByText("A script that isn't in use")).toBeInTheDocument();
 });

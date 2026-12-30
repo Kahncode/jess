@@ -6,7 +6,7 @@ import { limitOn, limitsQuery } from "@/routes/costs/data";
 import { LimitField } from "@/routes/costs/limit-field";
 import { useFormat } from "@/shell/format";
 import type { Automation } from "./data";
-import { whenWords } from "./words";
+import { usesWords, whenWords } from "./words";
 
 /** The most it may cost a month: optional. */
 function RoutineLimit({ routine, name }: { routine: string; name: string }) {
@@ -26,7 +26,7 @@ export function Facts({ automation, empty }: { automation: Automation; empty: bo
   const format = useFormat();
   const facts: [string, string][] = [
     ["When", empty ? "Not while every part is off" : whenWords(format, automation)],
-    ["Uses", "Built in"],
+    ["Uses", usesWords(automation)],
   ];
   // A reminder you set always comes; what the others may do alone is in Settings once that page exists
   if (automation.kind === "reminder") facts.push(["May do alone", "Always on"]);

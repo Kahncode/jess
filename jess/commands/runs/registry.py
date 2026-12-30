@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, StringConstraints, TypeAdapter, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -116,6 +117,8 @@ class Routine:
     holds_back: Callable[[AsyncSession, datetime], Awaitable[bool]] | None = None
     # It has nothing to do as it is, as one made of parts with every part off: it has no next time, and isn't run now
     empty: bool = False
+    # What comes of a try that worked, given its run. None: it turns the routine on
+    after_try: Callable[[AsyncSession, UUID], Awaitable[None]] | None = None
 
 
 ROUTINES: dict[str, Routine] = {}

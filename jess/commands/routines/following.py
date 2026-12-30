@@ -2,7 +2,7 @@
 The next wake of each routine, kept at its next time (tech §3.13): your windows, your time zone or the routine changed.
 
 Run at the end of every change set that wrote one of them, an undo's too. A time you moved by hand stays, and a wake
-that is due already runs. A routine that ran today, or this week, waits for the next one.
+that is due already runs. One that starts on an event has a wake only then (`watching`). A routine that ran today, or this week, waits for the next one.
 One with every part off has none, not even the time you moved it to: that one is back with its first part on again.
 """
 
@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.followers import follow_tables
 from jess.commands.routines.hours import next_run, your_hours
 from jess.commands.routines.rows import list_routines
-from jess.commands.routines.schedule import YourHours
+from jess.commands.routines.schedule import WhenHappens, YourHours
 from jess.commands.routines.spec import RoutineView
 from jess.commands.runs.holds import Holds, holds_of
 from jess.commands.series import clock
@@ -50,7 +50,8 @@ async def _follow(session: AsyncSession, row: Routine, hours: YourHours, routine
     ran = select(Run.started_at, Run.result).where(Run.routine == row.name, Run.trigger == "wake")
     last = ran.where(Run.status != "missed").order_by(Run.started_at.desc()).limit(1)
     if (run := (await session.execute(last)).first()) is not None:
-        if run.result == "failed" and wake is not None and due_at is not None and wake.due_at < due_at:
+        on_an_event = isinstance(routine.schedule, WhenHappens)
+        if run.result == "failed" and wake is not None and (on_an_event or (due_at and wake.due_at < due_at)):
             return  # it is tried again before its next time
         due_at = next_run(hours, routine, max(after, hours.once_per(routine.schedule, run.started_at)))
     if wake is None:

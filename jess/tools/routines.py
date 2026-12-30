@@ -9,13 +9,30 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import or_, select
 
 from jess.commands.brain.loaded import LinkedPage, pages_now
+from jess.commands.conditions.specs import EventChanges, EventEnds, ItemStatusIs, ReplyArrives
 from jess.commands.decisions.raising import RaiseApproval
 from jess.commands.proposals.routines import RoutineWanted, propose_routine
 from jess.commands.routines.keeping import KeepInRoutine, KeptText, NoPageError
 from jess.commands.routines.kinds import PART_KINDS
 from jess.commands.routines.rows import list_routines
-from jess.commands.routines.schedule import AtTime, FollowsHours
-from jess.commands.routines.spec import BuiltInPart, KeptOn, OwnPart, RoutinePartView, RoutineView
+from jess.commands.routines.schedule import (
+    AtTime,
+    ConditionMet,
+    FileAdded,
+    FollowsHours,
+    MeetingEnded,
+    NewMail,
+    WhenHappens,
+)
+from jess.commands.routines.spec import (
+    BuiltInPart,
+    KeptOn,
+    OwnPart,
+    RoutinePartView,
+    RoutineView,
+    ScriptPart,
+    SkillPart,
+)
 from jess.db.routine_models import RoutineRunPart
 from jess.outside.sources import Whose, declare
 from jess.tools.asking import Asked, NoArguments, asked
@@ -44,8 +61,10 @@ class RoutineKept(BaseModel):
     page: LinkedPage
 
 
+_NEW = (ScriptPart, SkillPart, WhenHappens, NewMail, FileAdded, MeetingEnded, ConditionMet, ItemStatusIs, EventEnds)
+_NEW += (EventChanges, ReplyArrives)
 # Yours, or approved by you word for word
-for _type in (RoutineView, RoutinePartView, OwnPart, BuiltInPart, KeptOn, FollowsHours, AtTime, PartBuiltIn):
+for _type in (RoutineView, RoutinePartView, OwnPart, BuiltInPart, KeptOn, FollowsHours, AtTime, PartBuiltIn, *_NEW):
     declare(_type, Whose.YOURS)
 
 
@@ -66,8 +85,11 @@ async def read_routines(call: Call, _: NoArguments) -> Result:
     "routines_propose",
     "Ask the user, with a card, to change one of their routines or add one: its name, when it runs, its parts and their"
     " order. Give the whole routine as it should be, with the `id` of each part that stays: a part left out is removed."
-    " Write the words of a new part as the user said them. Nothing changes until they tap yes, and a new routine goes on"
-    " only once they tried it.",
+    " Write the words of a new part as the user said them. A part may also be built in (routines_read lists them), a"
+    " script, for what code can do each time, or a skill: write and keep those it needs first. Each part gets what those"
+    " before it found; a script gets it as `found`, when its Given has that. It starts at a time, or when something"
+    " happens: new mail, a file added, a meeting that ended, or a condition. Nothing changes until they tap yes: a new"
+    " routine then runs once, and goes on when they have seen what it gave.",
     RoutineWanted,
     given_to=CHAT_ONLY,
     answers=Asked,

@@ -80,7 +80,15 @@ from jess.db.people_models import ContactAddress, ItemPerson, Organisation, Pers
 from jess.db.place_models import Place
 from jess.db.planning_models import Measure, MeasureReading, PlannedBlock, WeekObjective
 from jess.db.reminder_models import Condition, ConditionState, Reminder
-from jess.db.routine_models import MadeRoutine, RoutinePart, RoutineRun, RoutineRunPart, SendListLeft
+from jess.db.routine_models import (
+    MadeRoutine,
+    RoutineEvent,
+    RoutinePart,
+    RoutineRun,
+    RoutineRunPart,
+    RoutineWatch,
+    SendListLeft,
+)
 from jess.db.run_models import RunEvent, RunReached, RunSource, ToolCall
 from jess.db.scheduling_models import (
     OpeningHours,
@@ -161,9 +169,11 @@ __all__ = [
     "Reminder",
     "RestoreTest",
     "Routine",
+    "RoutineEvent",
     "RoutinePart",
     "RoutineRun",
     "RoutineRunPart",
+    "RoutineWatch",
     "RuleAnswer",
     "RuleWindow",
     "Run",

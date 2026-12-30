@@ -1,4 +1,7 @@
-"""What a model is told of a part of your own: your words, and where it is kept."""
+"""What a model is told of a part of your own: your words, and where it is kept; or the skill it follows."""
+
+import json
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -10,6 +13,8 @@ from jess.db.routine_models import RoutineRunPart
 
 
 async def what_to_do(session: AsyncSession, shown: RoutineRunPart) -> str:
+    if shown.skill is not None:
+        return f'# The part "{shown.name}"\n\n{skill_words(shown.skill, shown.settings)}'
     said = f'# The part "{shown.name}"\n\nWhat the user wants, in their words:\n\n{shown.words}'
     if shown.template_id is None:
         return f"{said}\n\nIt isn't kept on a page."
@@ -20,3 +25,8 @@ async def what_to_do(session: AsyncSession, shown: RoutineRunPart) -> str:
         return f"{said}\n\nKeep what comes out of it with `routine_keep`, as one line, without a `place`."
     listed = "\n".join(f"- {name}" for name in marked)
     return f"{said}\n\nKeep what comes out of it with `routine_keep`, each in the `place` it fits:\n\n{listed}"
+
+
+def skill_words(skill: str, settings: dict[str, Any] | None) -> str:
+    given = f", with these settings:\n\n{json.dumps(settings, ensure_ascii=False)}" if settings else "."
+    return f"The user wants you to follow the skill `{skill}`{given}"

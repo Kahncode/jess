@@ -142,4 +142,7 @@ async def run_routine(session: AsyncSession, run_id: str) -> None:
         elif run.status == "finished":
             await after_run(session, run, due_at)
     elif run.result not in {None, RunResult.FAILED.value} and routine and not await is_on(session, run.of_routine):
-        await execute(session, TurnOnRoutine(name=run.of_routine, run_id=run.id), actor=Actor.JESS)
+        if routine.after_try is not None:
+            await routine.after_try(session, run.id)
+        else:
+            await execute(session, TurnOnRoutine(name=run.of_routine, run_id=run.id), actor=Actor.JESS)

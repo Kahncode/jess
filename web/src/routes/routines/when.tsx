@@ -108,13 +108,19 @@ function startsFrom(routine: MadeRoutine): TypedTime {
   const at = routine.usual_at ? new Date(routine.usual_at) : null;
   const two = (n: number) => String(n).padStart(2, "0");
   const time = at ? `${two(at.getHours())}:${two(at.getMinutes())}` : "09:00";
-  if (at && routine.schedule.follows === "work_week_end")
+  if (
+    at &&
+    routine.schedule.kind === "follows_hours" &&
+    routine.schedule.follows === "work_week_end"
+  )
     return { every: `day:${String((at.getDay() + 6) % 7)}`, days: [], at: time };
   return { every: "all", days: EVERY_DAY, at: time };
 }
 
 const HOURS = "hours";
 const TIME = "time";
+const EVENT = "event";
+const WAYS = { follows_hours: HOURS, at_time: TIME, when_happens: EVENT };
 
 interface WhenProps {
   routine: MadeRoutine;
@@ -127,7 +133,7 @@ interface WhenProps {
 
 /** The way and the time chosen but not saved yet, and saving them. */
 function useSchedule({ routine, writes, onSaved }: WhenProps) {
-  const held = routine.schedule.kind === "follows_hours" ? HOURS : TIME;
+  const held = WAYS[routine.schedule.kind];
   const [way, setWay] = useState<string | null>(null);
   const [typed, setTyped] = useState<TypedTime | null>(null);
   const [refused, setRefused] = useState("");
@@ -147,7 +153,7 @@ function useSchedule({ routine, writes, onSaved }: WhenProps) {
     held,
     shown: way ?? held,
     time,
-    toSave: typed !== null || held === HOURS,
+    toSave: typed !== null || held !== TIME,
     refused,
     setTyped,
     save,
@@ -178,6 +184,8 @@ export function WhenCard(props: WhenProps) {
           segments={[
             { id: HOURS, label: "Follows my hours" },
             { id: TIME, label: "At a time I set" },
+            // Asked for in a chat, which is where it changes too
+            ...(held === EVENT ? [{ id: EVENT, label: "When something happens" }] : []),
           ]}
           value={shown}
           onChange={pickWay}
@@ -186,7 +194,12 @@ export function WhenCard(props: WhenProps) {
       {shown === HOURS && held === HOURS && (
         <p className="muted">{followsWords(format, routine)}</p>
       )}
-      {shown === HOURS && held === TIME && (
+      {shown === EVENT && (
+        <p className="muted">
+          Several at once make one run. Ask me in a chat to change what starts it.
+        </p>
+      )}
+      {shown === HOURS && held !== HOURS && (
         <PickFollows onPick={(follows) => void save({ kind: "follows_hours", follows })} />
       )}
       {shown === TIME && (

@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.db.chat_models import ChatItem
 from jess.db.library_models import LibraryFile
 from jess.db.models import Item
+from jess.db.routine_models import MadeRoutine, RoutinePart
 from jess.db.time_models import Run
 from jess.library.graph import parsed
 from jess.library.tree import Tree, is_module, is_script, is_test, script_name
@@ -44,6 +45,8 @@ class ScriptFound(BaseModel):
     space_id: UUID | None = None
     ran: int = 0
     failed: int = 0
+    # The routines with a part that runs it, by name
+    routines: list[str] = []
     # The user changed it by hand, and that didn't pass its checks: the version before is used
     edit_not_in_use: str | None = None
 
@@ -75,7 +78,7 @@ async def spaces_of(session: AsyncSession, *, item_id: UUID | None, chat_id: UUI
 async def list_modules(session: AsyncSession, tree: Tree, spaces: Collection[UUID]) -> list[ScriptFound]:
     """The scripts and the shared modules in use, by their paths, but those of another space."""
     rows = {row.path: row for row in (await session.execute(select(LibraryFile))).scalars()}
-    runs, found = await _runs(session), list[ScriptFound]()
+    runs, found, routines = await _runs(session), list[ScriptFound](), await _routines(session)
     for path in sorted(tree):
         if not is_module(path) or is_test(path) or (row := rows.get(path)) is None or not is_for(row.space_id, spaces):
             continue
@@ -85,8 +88,22 @@ async def list_modules(session: AsyncSession, tree: Tree, spaces: Collection[UUI
         offers = [] if name else offered(tree[path])
         found.append(
             ScriptFound(path=path, name=name, **about, offers=offers, ran=did.ran, failed=did.failed)
-            .model_copy(update={"edit_not_in_use": row.problem})
+            .model_copy(update={"edit_not_in_use": row.problem, "routines": routines.get(name or "", [])})
         )  # fmt: skip
+    return found
+
+
+async def _routines(session: AsyncSession) -> dict[str, list[str]]:
+    query = (
+        select(RoutinePart.script, MadeRoutine.name)
+        .join(MadeRoutine, MadeRoutine.id == RoutinePart.routine_id)
+        .where(RoutinePart.script.is_not(None))
+        .distinct()
+        .order_by(MadeRoutine.name)
+    )
+    found: dict[str, list[str]] = {}
+    for script, name in (await session.execute(query)).all():
+        found.setdefault(script or "", []).append(name)
     return found
 
 
