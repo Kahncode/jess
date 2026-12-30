@@ -17,6 +17,7 @@ from pydantic import BaseModel
 from jess.commands.calendars.syncing import UnreadCalendar
 from jess.commands.calendars.views import BlockView, CalendarEventView, CalendarHealth
 from jess.commands.calendars.writes import LeftEvent
+from jess.commands.items.at_work import AgentAtWork
 from jess.commands.items.common import ItemRef, ItemView
 from jess.commands.items.labels import LabelListed, LabelView
 from jess.commands.items.lists import ItemSummary, OpenWait
@@ -32,8 +33,10 @@ from jess.commands.planning.result import (
     PlannedBlock,
     Refusal,
     RemovedBlock,
+    UnansweredRule,
 )
 from jess.commands.rituals.kinds import PartRow, RowLink
+from jess.commands.scheduling.kinds import OwnWordsRule
 from jess.commands.scheduling.parts import NamedPerson, ReachedPerson
 from jess.commands.scheduling.scope import ScopeView
 from jess.commands.series.views import SeriesView
@@ -54,6 +57,8 @@ class Whose(StrEnum):
     PART = "part"
     # Always someone else's, or nobody can tell
     OUTSIDE = "outside"
+    # The web's: someone else's too, by the page it names in `address`. No card ever asks about one (D180)
+    WEB = "web"
 
 
 @dataclass(frozen=True)
@@ -85,6 +90,7 @@ DECLARED: dict[type[BaseModel], Declared] = {
     WaitView: Declared(Whose.PART),
     OpenWait: Declared(Whose.PART),
     EventView: Declared(Whose.PART),
+    AgentAtWork: Declared(Whose.PART),
     BlockView: _ITEM,
     PlannedBlock: _ITEM,
     RemovedBlock: _ITEM,
@@ -101,6 +107,9 @@ DECLARED: dict[type[BaseModel], Declared] = {
     UnreadCalendar: Declared(Whose.OUTSIDE),
     LeftEvent: Declared(Whose.OUTSIDE, frozenset({"calendar_id", "event_id", "was"})),
     Refusal: _YOURS,
+    # Words you wrote in a chat, which the tool that asked for your yes looked for there
+    UnansweredRule: _YOURS,
+    OwnWordsRule: Declared(Whose.YOURS, frozenset({"script", "version"})),
     LabelView: Declared(Whose.NAME),
     LabelListed: Declared(Whose.NAME),
     SpaceListed: _YOURS,

@@ -6,15 +6,18 @@ from typing import Any
 from uuid import UUID, uuid7
 
 import pytest
-from sqlalchemy import insert
+from sqlalchemy import insert, select
 
+from jess.commands.runs.leases import NewRun, RunKind, hold, open_run
 from jess.db.database import Database
 from jess.db.skill_models import SkillCheck
+from jess.db.time_models import Run
 from jess.settings import DataSettings, JessSettings
 from jess.skills.written import Content
 from jess.theme import ThemeFolder
 from jess.tools import executor
 from jess.tools.executor import call_tool
+from jess.tools.grants import grants_for
 from tests.brain_desk import data_folder
 from tests.conftest import ScratchDatabase
 from tests.fake_openrouter import calls, calls_all, says
@@ -88,6 +91,20 @@ async def test_an_effect_never_comes_of_a_skill_that_wasnt_checked(
         async with yours.effects.work.transaction() as session:
             await session.execute(insert(SkillCheck).values(**checked, passed=True))
         assert (await call_tool(held, "event_move", move)).content["state"] == "done"
+
+
+async def test_nor_does_one_of_the_work_that_a_chat_which_read_it_handed_over(yours: Yours) -> None:
+    move = {"event_id": await yours.id_of("run"), "starts_at": january(4, 16)}
+    async with yours.turn("chat") as turn:
+        await call_tool(turn, "skills_write", {"name": "minutes", "text": skill(), "why": "You asked"})
+        grants = grants_for(RunKind.AGENT, "background")
+        async with yours.effects.work.transaction() as session:
+            chat_id = (await session.execute(select(Run.chat_id).where(Run.id == turn.id))).scalar_one()
+            assert chat_id is not None
+            run_id = await open_run(session, NewRun(RunKind.AGENT, "background", grants, works_for_id=chat_id))
+        async with hold(yours.effects.work, turn.client, run_id) as held:
+            assert (await call_tool(held, "event_move", move)).content["error"] == "skill_not_ready"
+    assert yours.sent == []
 
 
 async def test_a_skill_from_outside_changes_nothing_before_your_yes(desk: SkillDesk) -> None:

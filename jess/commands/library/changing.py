@@ -7,7 +7,7 @@ Changing the library, with its checks (tech §4.6): in the sandbox, with no tran
 The commands themselves refuse what no check passed (`recorded.write_files`), whoever calls them.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Self
 from uuid import UUID
@@ -169,18 +169,21 @@ def differences(library: Library, tree: Tree) -> dict[str, bytes | None]:
     return {path: tree.get(path) for path in paths if tree.get(path) != library.in_use.get(path)}
 
 
-async def keep(bench: Bench, work: Work, wanted: Wanted, library: Library) -> tuple[Library, bool]:
+async def keep(
+    bench: Bench, work: Work, wanted: Wanted, library: Library, *, made: Checked | None = None
+) -> tuple[Library, bool]:
     """
     Check the change on the library as it is, and keep it. `ChecksFailedError` when it doesn't pass.
 
     `work`: the transactions it is written in, a run's own when it is one's. `library`: as `look_over` gave it, and as
     the change was made on: `ReadFirstError` when a file it writes changed meanwhile. False: there was nothing to change.
+    `made`: the same change on this library, when it was checked already.
     """
     made_on, limited = library, [path for path, content in wanted.files.items() if content is not None]
     for _ in range(TRIES):
         if changed := [path for path in wanted.files if library.seen(path) != made_on.seen(path)]:
             raise ReadFirstError(changed)
-        result = await checked(bench, library, wanted.files, tidy=True)
+        result, made = made or await checked(bench, library, wanted.files, tidy=True), None
         if not result.passed:
             raise ChecksFailedError(result.problems)
         files = differences(library, result.tree)
@@ -249,6 +252,15 @@ async def _take_in(bench: Bench, library: Library) -> Library:
     return await _take_in(bench, now) if now.edits and now.in_use != library.in_use else now
 
 
+async def ask_for_changed(session: AsyncSession, files: Collection[str]) -> None:
+    """A card for each host that what you put in use yourself waits for, by hand or from a draft."""
+    from jess.commands.library.services import ask_for_hosts, hosts_waited_for  # noqa: PLC0415 - which settles it too
+
+    library = await settle(session)
+    if waits := await hosts_waited_for(session, library, files):
+        await ask_for_hosts(session, library.in_use, waits)
+
+
 async def _settled(bench: Bench) -> Library:
     async with bench.record.transaction() as session:
         return await settle(session)
@@ -266,4 +278,5 @@ async def _took(bench: Bench, library: Library, edits: Mapping[str, bytes | None
             async with recording(session, row):
                 files = differences(library, result.tree) | dict(edits)
                 await write_files(session, files, result.scripts, "use what was changed by hand")
+            await ask_for_changed(session, files)
     return None

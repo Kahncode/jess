@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
@@ -55,6 +55,7 @@ function api(
     "GET /api/settings": () => Response.json({ shortcuts: {}, locale: navigator.language }),
     "GET /api/spaces": () =>
       Response.json([{ id: "w", name: "Work", created_at: "2026-12-01T00:00:00Z" }]),
+    "GET /api/agents": () => Response.json([{ id: "k1", name: "Codex" }]),
     "GET /api/activity": (url) => {
       asked.push(url);
       return page(url.searchParams.getAll("actor").includes("you") ? ENTRIES.slice(1, 2) : ENTRIES);
@@ -120,6 +121,23 @@ describe("Activity", () => {
       "true",
     );
     expect(asked.at(-1)?.searchParams.get("space_id")).toBe("w");
+  });
+
+  it("shows what one agent did, from its key's address, until that is cleared", async () => {
+    api();
+    const { router } = renderAt("/activity?agent=k1");
+    fireEvent.click(await screen.findByRole("button", { name: /^Couldn't read/ }));
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual({ agent: "k1", open: "e3" });
+    });
+    expect(asked.at(-1)?.searchParams.get("agent_key_id")).toBe("k1");
+    expect(asked.at(-1)?.searchParams.getAll("actor")).toEqual(["agent"]);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Only Codex" }));
+    await waitFor(() => {
+      expect(asked.at(-1)?.searchParams.has("agent_key_id")).toBe(false);
+    });
+    expect(asked.at(-1)?.searchParams.getAll("actor")).toEqual(["agent"]);
   });
 
   it("undoes an entry from its pane; one changed since offers no Undo and says what changed", async () => {
@@ -211,6 +229,11 @@ describe("Activity", () => {
     [
       why("message", { chat_id: "c1" }),
       "You asked me to in a chat. Open the chat",
+      "/chats?open=c1",
+    ],
+    [
+      why("agent", { agent: "Codex", chat_id: "c1" }),
+      "Codex asked me to in a chat, with its own key. Open the chat",
       "/chats?open=c1",
     ],
     [why("routine", { routine: "The morning brief" }), "one of your routines", null],

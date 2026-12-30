@@ -4,7 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { Button } from "@/components/button";
 import { Segmented } from "@/components/segmented";
+import { Switch } from "@/components/switch";
 import { windowsQuery } from "@/routes/windows/data";
 import { useFormat } from "@/shell/format";
 import type { Rule, Rules } from "./data";
@@ -44,6 +46,35 @@ function HowStrict({ rule, rules }: { rule: Rule; rules: Rules }) {
   );
 }
 
+/** One in your own words: on or off, and how strict. It says something else only through another yes to its card. */
+function OwnWordsRow({ rule, rules, said }: { rule: Rule; rules: Rules; said: string }) {
+  const note = [subjectOf(rule), rule.is_on ? null : "Off"].filter(Boolean).join(", ");
+  return (
+    <div className="rule" role="group" aria-label={said}>
+      <span>
+        “{said}”
+        {note && (
+          <>
+            <br />
+            <span className="small muted">{note}</span>
+          </>
+        )}
+      </span>
+      <span className="flex items-center gap-2">
+        <Switch
+          label="Follow this rule"
+          on={rule.is_on}
+          onChange={(on) => void rules.change(rule, { is_on: on })}
+        />
+        <Button small onClick={() => void rules.remove(rule)}>
+          Remove
+        </Button>
+      </span>
+      <HowStrict rule={rule} rules={rules} />
+    </div>
+  );
+}
+
 export function RuleRow({
   rule,
   rules,
@@ -66,6 +97,9 @@ export function RuleRow({
   const words = wordsOf(format, rule.parameters, windows, subject === null);
   const shownNote = note ?? words.note;
   const title = name ?? capital([subject, words.says].filter(Boolean).join(", "));
+  const parameters = rule.parameters;
+  if (parameters.kind === "own_words")
+    return <OwnWordsRow rule={rule} rules={rules} said={parameters.words} />;
   const close = () => {
     setEditing(false);
   };
@@ -95,11 +129,11 @@ export function RuleRow({
       {editing && (
         <RuleForm
           title={title}
-          kind={rule.parameters.kind}
-          parameters={rule.parameters}
-          onSave={(parameters) => {
+          kind={parameters.kind}
+          parameters={parameters}
+          onSave={(changed) => {
             close();
-            void rules.change(rule, { parameters });
+            void rules.change(rule, { parameters: changed });
           }}
           onRemove={fixed ? undefined : () => void rules.remove(rule)}
           onClose={close}

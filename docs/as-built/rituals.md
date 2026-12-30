@@ -38,7 +38,7 @@ A ritual is a routine whose parts, order, days and time are yours ([features §1
 
 ## What a part may do
 
-- **Its tools** are a chat's, but for `rituals_propose`, and with `ritual_keep` ([the table of runs](runs.md#the-table-of-runs)). What it read from someone else changes nothing outside Jess, and reaches nobody, without a card.
+- **Its tools** are a chat's, but for those only a chat has, such as `rituals_propose` and [handing work over](chat.md#work-in-the-background), and with `ritual_keep` ([the table of runs](runs.md#the-table-of-runs)). What it read from someone else changes nothing outside Jess, and reaches nobody, without a card.
 - **No run changes a ritual.** In a chat that isn't a part of one, `rituals_propose` asks with a card that shows all that changes, a part's words in full. Your yes makes it (`proposals.change_ritual`), only while the ritual is as it was when Jess asked. A change too long for a card is refused (`too_long_to_show`), and so is one your yes couldn't make, such as an unknown kind or a page that isn't there: Jess is told, and no card is raised.
 
 ## On a page
@@ -54,10 +54,12 @@ A ritual is a check-in: its next time is what [a decision waits for](notificatio
 
 ## API
 
-`/api/rituals`: the list, each with `usual_at`, the next time its own schedule gives, whatever was paused, skipped or moved; `POST`, `PUT` and `DELETE` of one; `/parts`, the built-in kinds, each with what it is `about` and its settings as JSON Schema; `/keep-shipped`, [the onboarding's card](brief-and-wrap.md#how-they-come); `/{id}/runs`, what its last runs showed; `/runs/{run_id}`, one of them. Each part of a run has a state: `shown`, `nothing`, `failed`, `working`, `waiting` (for your answer), `stopped` or `chat`.
+`/api/rituals`: the list, each with `usual_at`, the next time its own schedule gives, whatever was paused, skipped or moved; `POST`, `PUT` and `DELETE` of one; `/parts`, the built-in kinds, each with what it is `about` and its settings as JSON Schema; `/keep-shipped`, [the onboarding's card](brief-and-wrap.md#how-they-come); `/{id}/runs`, what its last runs showed; `/runs/{run_id}`, one of them. Each part of a run has a state: `shown`, `nothing`, `failed`, `working`, `waiting` (for your answer, with the card that asks as `decision_id`), `stopped` or `chat`.
 
 ## Tests
 
 `tests/test_rituals.py` (a run, without a model, undo, every part off, a try, the next wake, the card), `tests/test_ritual_schedule.py` (when it is next), `tests/test_ritual_pages.py` (the marked parts, the copies, a chat after a restart), `tests/test_ritual_security.py` (someone else's words in a part), `tests/test_run_grants.py` and `tests/test_run_table.py` (no run changes a ritual).
 
-**Not yet:** the screens of what a ritual showed (M11); skills and scripts as parts of their own (M12); a part's run may [follow a skill](skills.md).
+What the brief, the wrap and the weekly review showed has [its screens](frontend.md).
+
+**Not yet:** the screen of what any other ritual showed; skills and scripts as parts of their own (M12); a part's run may [follow a skill](skills.md).

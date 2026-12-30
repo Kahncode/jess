@@ -126,3 +126,25 @@ it("changes how you get around, and asks for a Maps key only while there is none
     expect(screen.queryByText(/I need a Google Maps key/)).not.toBeInTheDocument();
   });
 });
+
+it("turns a rule in your own words off and removes it, and never opens a form for it", async () => {
+  const said = "No calls on Friday afternoons";
+  const script = { script: "friday_calls", version: "a".repeat(40) };
+  const jess = fakeSchedule();
+  jess.rules.push(rule("own", { kind: "own_words", words: said, ...script }, { mode: "call" }));
+  open(jess);
+
+  const own = await row(said);
+  expect(own.getByText("Calls")).toBeInTheDocument();
+  expect(own.queryByRole("button", { name: /^Change it/ })).not.toBeInTheDocument();
+  fireEvent.click(own.getByRole("switch", { name: "Follow this rule" }));
+  expect(await own.findByText("Calls, Off")).toBeInTheDocument();
+  fireEvent.click(own.getByRole("button", { name: "Remove" }));
+  await waitFor(() => {
+    expect(jess.writes.map(([address]) => address)).toEqual([
+      "PATCH /api/rules/own",
+      "DELETE /api/rules/own",
+    ]);
+  });
+  expect(jess.writes[0]?.[1]).toEqual({ is_on: false });
+});

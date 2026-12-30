@@ -21,11 +21,13 @@ from jess.commands.items.create import example_item
 from jess.commands.layer import Actor, Command, CommandError, Done, NotFoundError, execute
 from jess.commands.scheduling.kinds import (
     COLUMNS,
+    AnyParameters,
     HoursRule,
     Kind,
     LimitDayRule,
     LongestTaskRule,
     NoGoRule,
+    OwnWordsRule,
     Parameters,
     Strength,
     from_columns,
@@ -48,9 +50,11 @@ class NewRule(BaseModel):
 
 class RuleView(BaseModel):
     id: UUID
-    parameters: Parameters
+    parameters: AnyParameters
     strength: Strength
     applies_to: ScopeView
+    # Only one in your own words may be off: it stays in the list, and nothing follows it
+    is_on: bool = True
 
 
 class RuleNotFoundError(NotFoundError):
@@ -74,6 +78,13 @@ class OtherKindError(CommandError):
 
     def __init__(self) -> None:
         super().__init__("A rule keeps its kind: remove it, and add the other")
+
+
+class AlwaysOnError(CommandError):
+    code = "always_on"
+
+    def __init__(self) -> None:
+        super().__init__("Only a rule in the user's own words is turned off: remove this one instead")
 
 
 async def list_rules(session: AsyncSession, rule_id: UUID | None = None) -> list[RuleView]:
@@ -101,6 +112,7 @@ async def list_rules(session: AsyncSession, rule_id: UUID | None = None) -> list
                 mode=Mode(row.mode) if row.mode else None,
                 name=space if row.space_id else title,
             ),
+            is_on=row.is_on,
         )
         for row, space, title in (await session.execute(query))
     ]
@@ -128,13 +140,14 @@ async def _save_windows(session: AsyncSession, rule_id: UUID, wanted: tuple[UUID
 
 
 async def insert_rule(session: AsyncSession, new: NewRule) -> UUID:
-    rule_id, parameters = uuid.uuid7(), new.parameters
-    values = {
-        "kind": parameters.kind,
-        "strength": new.strength,
-        **to_columns(parameters),
-        **new.applies_to.model_dump(),
-    }
+    return await insert_parameters(session, new.parameters, new.strength, new.applies_to)
+
+
+async def insert_parameters(
+    session: AsyncSession, parameters: Parameters | OwnWordsRule, strength: Strength, applies_to: Scope
+) -> UUID:
+    rule_id = uuid.uuid7()
+    values = {"kind": parameters.kind, "strength": strength, **to_columns(parameters), **applies_to.model_dump()}
     try:
         await session.execute(insert(SchedulingRule).values(id=rule_id, user_id=await require_user(session), **values))
     except IntegrityError as error:
@@ -146,7 +159,9 @@ async def insert_rule(session: AsyncSession, new: NewRule) -> UUID:
     return rule_id
 
 
-async def update_rule(session: AsyncSession, rule_id: UUID, parameters: Parameters, strength: Strength) -> None:
+async def update_rule(
+    session: AsyncSession, rule_id: UUID, parameters: Parameters | OwnWordsRule, strength: Strength
+) -> None:
     """Changed parameters raise its revision, so an older change of them can't be undone over this one."""
     values: dict[str, Any] = {"strength": strength, **to_columns(parameters)}
     if (await get_rule(session, rule_id)).parameters != parameters:
@@ -176,22 +191,33 @@ class AddRule(Command[RuleView], NewRule):
 
 
 class ChangeRule(Command[RuleView]):
-    """Change its parameters, all of them given, how strict it is, or both. It keeps its kind and what it applies to."""
+    """
+    Change its parameters, all of them given, how strict it is, or both. It keeps its kind and what it applies to.
+
+    One in your own words is also turned off and on here, and says something else only by another yes to its card.
+    """
 
     command = "rules.change"
     rule_id: UUID
     parameters: Parameters | None = None
     strength: Strength | None = None
+    is_on: bool | None = None
 
     async def apply(self, session: AsyncSession) -> Done[RuleView]:
         rule = await get_rule(session, self.rule_id)
+        if self.is_on is not None:
+            if rule.parameters.kind is not Kind.OWN_WORDS:
+                raise AlwaysOnError
+            turned = update(SchedulingRule).where(SchedulingRule.id == rule.id).values(is_on=self.is_on)
+            await session.execute(turned)
         parameters = self.parameters or rule.parameters
         if parameters.kind != rule.parameters.kind:
             raise OtherKindError
         await update_rule(session, rule.id, parameters, self.strength or rule.strength)
         view = await get_rule(session, rule.id)
         scope = view.applies_to
-        summary = f"Changed a rule{scope.words()}: {words(parameters)}"
+        verb = "Changed" if self.is_on in (None, rule.is_on) else "Turned on" if self.is_on else "Turned off"
+        summary = f"{verb} a rule{scope.words()}: {words(parameters)}"
         return Done(summary, view, space_id=await space_of(session, scope))
 
     @classmethod

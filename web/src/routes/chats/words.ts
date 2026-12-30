@@ -12,6 +12,8 @@ export const STATES: Record<NonNullable<Listed["state"]>, { word: string; dot: S
   question: { word: "Needs an answer", dot: "soon" },
   needs_yes: { word: "Needs your yes", dot: "soon" },
   replying: { word: "Replying", dot: "active" },
+  working: { word: "Working", dot: "active" },
+  reported_back: { word: "Reported back", dot: "done" },
   stopped: { word: "Stopped", dot: "idle" },
   failed: { word: "Couldn't answer", dot: "failed" },
   interrupted: { word: "Cut off", dot: "idle" },
@@ -24,6 +26,8 @@ const DOING: [RegExp, string][] = [
   [/^(plan|blocks)_/, "Looking at your plan"],
   [/^(calendar|day)/, "Reading your calendar"],
   [/^(settings|rules)_/, "Reading your rules"],
+  [/^work_/, "Starting on it"],
+  [/^web_(research|search|open)$/, "Reading the web"],
   [/^(code|files|web)_/, "Working it out with code"],
   [/^(items|labels|spaces)_/, "Going through your tasks"],
 ];
@@ -41,14 +45,31 @@ export function endedWords({ ended, reason }: Pick<Message, "ended" | "reason">)
 
 function lasted(seconds: number): string {
   const whole = Math.max(1, Math.round(seconds));
-  if (whole >= 60) return `${String(Math.round(whole / 60))} min`;
+  const minutes = Math.round(whole / 60);
+  if (whole >= 60) return minutes === 1 ? "1 minute" : `${String(minutes)} minutes`;
   return whole === 1 ? "1 second" : `${String(whole)} seconds`;
 }
+
+/** Over what work handed to the background reports; null for a reply of the chat's own. */
+export const inBackground = (work: Work | null): string | null =>
+  work?.background
+    ? `Worked in the background${work.seconds === null ? "" : ` for ${lasted(work.seconds)}`}`
+    : null;
+
+/** What became of a call that was refused or failed, by its tool and its code. */
+const NOT_DONE: Record<string, string> = {
+  "web_search no_search": "No search engine answered",
+  "web_open address_not_given": "Refused to open a page nobody gave me the address of",
+  "web_open address_refused": "Refused to open an address outside the public web",
+  "web_open page_unread": "Couldn't read a page",
+};
 
 /** Behind Show work: each step, then how long it took and its cost. */
 export function workSteps(format: Formatter, { tools, seconds, cost }: Work): string[] {
   const steps = tools.map(({ tool, status, said }) =>
-    status === "done" ? (said ?? tool) : `${tool}: ${said ?? status}`,
+    status === "done"
+      ? (said ?? tool)
+      : (NOT_DONE[`${tool} ${said ?? ""}`] ?? `${tool}: ${said ?? status}`),
   );
   const time = seconds === null ? [] : [lasted(seconds)];
   return [...steps, ...time, format.dollars(Number(cost))];
@@ -92,8 +113,9 @@ export const forYourYes = ({ approvals }: Pick<Chat, "approvals">, refused: Refu
 
 /** What the chat makes, beside it: the name of the panel. null: nothing yet. */
 export function makes(chat: Chat, refused: Refused): string | null {
-  const { changed, items, page } = chat;
+  const { changed, items, made, page } = chat;
   if (forYourYes(chat, refused).length) return "For your yes";
+  if (made) return made.name;
   if (changed.length) return "The changes";
   return items.length || page ? "About" : null;
 }

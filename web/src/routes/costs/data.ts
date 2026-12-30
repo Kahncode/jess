@@ -49,6 +49,10 @@ export function shareOf(used: number, limit: number): number {
   return limit > 0 ? Math.min(1, used / limit) : 1;
 }
 
+/** It is the limit on everything, not on one thing. */
+export const onEverything = (target: Target): boolean =>
+  !target.space_id && !target.project_id && !target.routine && !target.agent_key_id;
+
 /** The limit set on a target, if any. */
 export function limitFor(limits: readonly Limit[], target: Target): Limit | undefined {
   const same = (a: string | null | undefined, b: string | null | undefined) =>
@@ -57,7 +61,8 @@ export function limitFor(limits: readonly Limit[], target: Target): Limit | unde
     ({ target: each }) =>
       same(each.space_id, target.space_id) &&
       same(each.project_id, target.project_id) &&
-      same(each.routine, target.routine),
+      same(each.routine, target.routine) &&
+      same(each.agent_key_id, target.agent_key_id),
   );
 }
 

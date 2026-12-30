@@ -69,10 +69,16 @@ def needs_secret(connection: str, what: str) -> Need:
     return Need(what=what, present=present, connection=connection)
 
 
-async def lost_secret(session: AsyncSession, connection: str) -> UUID | None:
-    """The connection's secret that waits to be back, for a setup of its own to bring it back under its id."""
-    statement = select(SecretRow.id).where(SecretRow.connection == connection, _WAITING).order_by(SecretRow.id).limit(1)
-    return (await session.execute(statement)).scalar_one_or_none()
+async def lost_secret(session: AsyncSession, connection: str, scope: str | None = None) -> UUID | None:
+    """
+    The connection's secret that waits to be back, for a setup of its own to bring it back under its id.
+
+    `scope`: of the one with this scope, when a connection has several.
+    """
+    statement = select(SecretRow.id).where(SecretRow.connection == connection, _WAITING)
+    if scope is not None:
+        statement = statement.where(SecretRow.scopes.contains([scope]))
+    return (await session.execute(statement.order_by(SecretRow.id).limit(1))).scalar_one_or_none()
 
 
 async def follow_vault(session: AsyncSession, client: SecretsClient) -> bool:

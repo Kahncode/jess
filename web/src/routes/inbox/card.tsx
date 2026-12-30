@@ -11,6 +11,7 @@ import { FailureCard } from "@/components/failure";
 import { Markdown } from "@/components/markdown";
 import type { Formatter } from "@/lib/format";
 import { AccountCard } from "@/routes/inbox/account-card";
+import { AgentAdded } from "@/routes/inbox/agent-card";
 import { ApproveCard } from "@/routes/inbox/approve-card";
 import { type Answer, type Answering, useCardKeys } from "@/routes/inbox/answering";
 import {
@@ -21,6 +22,7 @@ import {
   isKit,
   isRestoreTest,
   isUncertain,
+  isWeeklyReview,
 } from "@/routes/inbox/data";
 import { FoundThings } from "@/routes/inbox/found-card";
 import { InjectionWarning, Uncertain } from "@/routes/inbox/effect-cards";
@@ -28,7 +30,7 @@ import { HandOff, MailDraft, WriteReply } from "@/routes/inbox/mail-cards";
 import { isHandOff, isMailDraft, isWriteReply } from "@/routes/inbox/mail-data";
 import { MailDay, Strangers } from "@/routes/inbox/mail-day";
 import { KitCard } from "@/routes/inbox/kit-card";
-import { besideOf, FAILED, footOf } from "@/routes/inbox/time-words";
+import { besideOf, type BesideOf, FAILED, footOf } from "@/routes/inbox/time-words";
 import { OfferedRule } from "@/routes/rules/offered";
 import { BACKUPS, BUCKET_SETUP } from "@/routes/settings/backups-data";
 import { useFormat } from "@/shell/format";
@@ -188,10 +190,51 @@ function Failed({ card, ...on }: { card: Card } & Answering) {
   );
 }
 
+/** The weekly review: Start opens it and answers nothing, so the card stays until the review is done or skipped. */
+function WeeklyReview({ card, ...on }: { card: Card } & Answering) {
+  const keys = useCardKeys();
+  const router = useRouter();
+  const payload = card.payload;
+  if (payload.template !== "choose") return null;
+  const buttons = payload.options.map(({ key: id, label }, i): ButtonAnswer => {
+    const answer = { id, label, shortcut: keys.question[i] };
+    return id === "start"
+      ? {
+          ...answer,
+          action: "run",
+          primary: true,
+          onOpen: () => void router.navigate({ href: "/review" }),
+        }
+      : { ...answer, action: "skip" };
+  });
+  return (
+    <DecisionCard
+      question={payload.title}
+      why={payload.line && <Markdown className="muted" text={payload.line} />}
+      decideBy={{ text: "It stays here until you do it or skip it." }}
+      answers={{ kind: "confirm", buttons }}
+      onAnswer={(id) => {
+        const label = buttons.find((button) => button.id === id)?.label ?? id;
+        on.onAnswer({ template: "choose", option: id }, label);
+      }}
+      onDone={on.onDone}
+    />
+  );
+}
+
 const KNOWN: readonly string[] = ["choose", "confirm", "fill_in", "approve"];
 
 function Account({ card, soon, ...on }: { card: Card; soon: boolean } & Answering) {
   return <AccountCard card={card} decideBy={decideBy(card, soon, useFormat())} {...on} />;
+}
+
+function Added({
+  soon,
+  onLater,
+  ...rest
+}: { card: Card; beside: BesideOf<"agent"> } & Asking & Answering) {
+  const when = { ...decideBy(rest.card, soon, useFormat()), onLater };
+  return <AgentAdded decideBy={when} {...rest} />;
 }
 
 function Found({
@@ -233,7 +276,10 @@ export function InboxCard({
   if (isUncertain(card)) return <Uncertain card={card} {...on} />;
   if (isKit(card)) return <KitCard card={card} />;
   if (isAccount(card)) return <Account card={card} soon={soon} {...on} />;
+  if (isWeeklyReview(card)) return <WeeklyReview card={card} {...on} />;
   if (card.kind === FAILED || isRestoreTest(card)) return <Failed card={card} {...on} />;
+  const added = besideOf(card, "agent");
+  if (added) return <Added card={card} beside={added} soon={soon} onLater={onLater} {...on} />;
   const asked = <Question card={card} soon={soon} across={across} onLater={onLater} {...on} />;
   return isFound(card) ? (
     <Found card={card} soon={soon} onLater={onLater} otherwise={asked} {...on} />

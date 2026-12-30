@@ -32,10 +32,10 @@ CLOSED = ("done", "dropped")
 # What the writers had read, as read by this run too
 _READ_TOO = """
     INSERT INTO run_sources (id, user_id, run_id, kind, item_id, calendar_id, event_id, page, projects, people,
-        connection_id, thread_id, source_id, segment_id, untrusted)
-    SELECT DISTINCT ON (kind, item_id, calendar_id, event_id, page, connection_id, thread_id, source_id, segment_id)
+        connection_id, thread_id, source_id, segment_id, file_id, untrusted)
+    SELECT DISTINCT ON (kind, item_id, calendar_id, event_id, page, connection_id, thread_id, source_id, segment_id, file_id)
         uuidv7(), user_id, :run, kind, item_id, calendar_id, event_id, page, projects, people,
-        connection_id, thread_id, source_id, segment_id, untrusted
+        connection_id, thread_id, source_id, segment_id, file_id, untrusted
     FROM run_sources WHERE run_id = ANY(:writers) AND run_id <> :run
     ON CONFLICT DO NOTHING
 """
@@ -84,8 +84,8 @@ class PutBack:
 
 
 async def _about(session: AsyncSession, held: HeldRun) -> dict[str, UUID]:
-    if held.chat_id is not None:
-        return await _of_chat(session, held.chat_id)
+    if held.about_chat_id is not None:
+        return await _of_chat(session, held.about_chat_id)
     if held.item_id is not None:
         return {"item_id": held.item_id}
     return {"run_id": await _first(session, held.id)}

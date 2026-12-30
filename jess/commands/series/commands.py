@@ -8,19 +8,19 @@ Setting, changing and stopping how an item repeats (features §3, tech §3.2), e
 
 import uuid
 from datetime import date, datetime, time
-from itertools import islice
 from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import delete, func, insert, not_, or_, select, update
+from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.items.common import ItemClosedError, Status, get_item, quoted
 from jess.commands.items.create import example_item
 from jess.commands.layer import Actor, Command, CommandError, Done, execute
 from jess.commands.series import clock
+from jess.commands.series.changing import ahead, keep, stand_for
 from jess.commands.series.engine import (
     IfMissed,
     Kind,
@@ -29,21 +29,33 @@ from jess.commands.series.engine import (
     active_series,
     add_occurrence,
     home_zone,
+    interval_slot,
     open_after,
-    passed,
     top_up,
     zone_of,
 )
-from jess.commands.series.rules import Unit, after_done, check_rule, dates
-from jess.commands.series.views import Repeating, repeating
+from jess.commands.series.rules import Unit, after_done, check_rule
+from jess.commands.series.views import Coming, Repeating, repeating
 from jess.commands.settings import TimeZone
 from jess.db.models import Item
 from jess.db.series_models import Occurrence, Series
 from jess.db.user import require_user
 
-# How many of its next dates a schedule says back before it is saved
-DATES_SAID = 2
+# How many of its next times a schedule says back before it is saved
+TIMES_SAID = 2
+# The most times of day a schedule has: every hour
+TIMES_A_DAY = 24
 Rule = Annotated[str, AfterValidator(check_rule)]
+
+
+def _local(at: time) -> time:
+    if at.tzinfo is not None:
+        msg = "A time of day is local: the series says its time zone"
+        raise ValueError(msg)
+    return at
+
+
+LocalTime = Annotated[time, AfterValidator(_local)]
 
 
 class NotRepeatingError(CommandError):
@@ -55,8 +67,6 @@ class NotRepeatingError(CommandError):
 
 class _Zone(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
-    # The local time of day; none: sometime that day
-    at: time | None = None
     zone_mode: ZoneMode = ZoneMode.FOLLOWS_ME
     # The zone of a fixed series, and only of one
     time_zone: TimeZone | None = None
@@ -78,6 +88,8 @@ class OnSchedule(_Zone):
     kind: Literal[Kind.SCHEDULE] = Kind.SCHEDULE
     rule: Rule
     starts_on: date
+    # Its local times of day, each once and in order; none: sometime that day
+    times: Annotated[list[LocalTime], Field(max_length=TIMES_A_DAY), AfterValidator(lambda t: sorted(set(t)))] = []
     if_missed: IfMissed = IfMissed.STILL_NEEDED
 
 
@@ -89,6 +101,12 @@ class AfterDone(_Zone):
     unit: Unit
     # When it was last done, if ever: the first one is due that long after; none, the first is due today
     last_done_on: date | None = None
+    # The local time of day; none: sometime that day
+    at: LocalTime | None = None
+
+    @property
+    def times(self) -> list[time]:
+        return [] if self.at is None else [self.at]
 
 
 type Repeat = Annotated[OnSchedule | AfterDone, Field(discriminator="kind")]
@@ -108,7 +126,7 @@ async def _columns(session: AsyncSession, item_id: UUID, repeat: OnSchedule | Af
     zone = await repeat.zone(session)
     columns: dict[str, Any] = {
         "kind": repeat.kind,
-        "at": repeat.at,
+        "times": repeat.times,
         "zone_mode": repeat.zone_mode,
         "time_zone": repeat.time_zone,
         "rule": None,
@@ -131,30 +149,16 @@ async def _first_occurrences(session: AsyncSession, series: Series, now: datetim
         Occurrence.series_id == series.id, Occurrence.status == OccurrenceStatus.OPEN
     )
     if (await session.execute(still_open.limit(1))).first() is None:
-        await add_occurrence(session, series, series.starts_on, await zone_of(session, series))
+        await add_occurrence(session, series, interval_slot(series, series.starts_on), await zone_of(session, series))
 
 
-async def dates_ahead(session: AsyncSession, item_id: UUID, repeat: OnSchedule) -> list[date]:
-    """The next dates the item would come on, said back before it is set to repeat so: none once the rule has ended."""
+async def times_ahead(session: AsyncSession, item_id: UUID, repeat: OnSchedule) -> list[Coming]:
+    """The next times the item would come, said back before it is set to repeat so: none once the rule has ended."""
     zone, now = await repeat.zone(session), clock.now()
-    gone: set[date] = set()
-    if (series := await active_series(session, item_id)) is not None:
-        # Kept when it is set again, so not created again at the new time: done or skipped early, moved to before now,
-        # or open and past its own time
-        query = select(Occurrence.scheduled_on).where(
-            Occurrence.series_id == series.id,
-            not_(open_after(series.id, now)),
-            or_(
-                Occurrence.status != OccurrenceStatus.OPEN,
-                Occurrence.due_on != Occurrence.scheduled_on,
-                Occurrence.due_time.is_not(None),
-            ),
-        )
-        gone = set((await session.execute(query)).scalars())
-    coming = dates(repeat.rule, repeat.starts_on)
-    return list(
-        islice((day for day in coming if day not in gone and not passed(day, repeat.at, zone, now)), DATES_SAID)
-    )
+    series = await active_series(session, item_id)
+    kept = {} if series is None else await stand_for(session, series, repeat.times, zone, now)
+    coming = ahead(repeat.rule, repeat.starts_on, repeat.times, kept, zone, now, TIMES_SAID)
+    return [Coming(on=day, at=at) for day, at in coming]
 
 
 async def _repeatable(session: AsyncSession, item_id: UUID) -> Item:
@@ -181,6 +185,7 @@ class SetRepeat(Command[Repeating]):
             await session.execute(insert(Series).values(**values, **columns))
             summary = f"{quoted(item.title)} repeats"
         else:
+            await keep(session, series, self.repeat.times, await self.repeat.zone(session), now)
             await session.execute(update(Series).where(Series.id == series.id).values(**columns))
             await session.execute(delete(Occurrence).where(open_after(series.id, now)))
             summary = f"Changed how {quoted(item.title)} repeats"
@@ -197,7 +202,7 @@ class SetRepeat(Command[Repeating]):
             repeat=OnSchedule(
                 rule="FREQ=WEEKLY;BYDAY=SU",
                 starts_on=date(2027, 1, 3),
-                at=time(10),
+                times=[time(10)],
                 zone_mode=ZoneMode.FIXED,
                 time_zone="Europe/Paris",
                 if_missed=IfMissed.SKIP,
@@ -235,7 +240,7 @@ async def example_repeating(session: AsyncSession, title: str = "Car inspection"
     repeat = OnSchedule(
         rule="FREQ=YEARLY;INTERVAL=2",
         starts_on=clock.now().date(),
-        at=time(9),
+        times=[time(9)],
         zone_mode=ZoneMode.FIXED,
         time_zone="Europe/Paris",
     )

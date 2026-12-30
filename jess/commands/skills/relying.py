@@ -8,7 +8,7 @@ only once the chat wants an effect.
 
 from uuid import UUID, uuid7
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -90,7 +90,7 @@ async def _comes_out(held: HeldRun, name: str, content: Content, recorded: str) 
 async def ready_for_effects(held: HeldRun) -> None:
     """Before a run asks for an effect: the skills it read are checked now, those of its chat before it too."""
     async with held.record.transaction() as session:
-        used = await used_by_run(session, held.id, held.chat_id)
+        used = await used_by_run(session, held.id, held.about_chat_id)
         rows = await rows_named(session, used)
         ready = {name for name in rows if used[name].digest and await passed(session, str(used[name].digest))}
     for name, row in rows.items():
@@ -113,4 +113,6 @@ async def refuse_unchecked(session: AsyncSession) -> None:
 
 
 async def _chat_of(session: AsyncSession, run_id: UUID) -> UUID | None:
-    return (await session.execute(select(Run.chat_id).where(Run.id == run_id))).scalar_one_or_none()
+    """Its own, or the one that handed it its work: what that one read is behind the task it gave."""
+    chat = select(func.coalesce(Run.chat_id, Run.works_for_id)).where(Run.id == run_id)
+    return (await session.execute(chat)).scalar_one_or_none()

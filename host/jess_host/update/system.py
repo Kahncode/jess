@@ -219,7 +219,8 @@ class SystemInstance:
 
     def stop(self) -> None:
         """Remove the stack's containers. With a Compose file that doesn't work, by their project's label."""
-        if self.machine.run(stack.compose(self._root, "down")).code == 0:
+        # With the profile named: a container of the home route is removed even if config/.env no longer has it
+        if self.machine.run(stack.compose(self._root, "--profile", stack.HOME_ROUTE, "down")).code == 0:
             return
         listed = self._command(
             "docker", "ps", "--all", "--quiet", "--filter", f"label=com.docker.compose.project={PROJECT}"

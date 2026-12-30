@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, Text, UniqueConstraint, Uuid, func
+from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Text, UniqueConstraint, Uuid, false, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -23,9 +23,13 @@ class ChangeSet(Base):
 
     __tablename__ = "change_sets"
     __table_args__ = (
-        CheckConstraint("actor IN ('you', 'jess', 'system')", name="actor"),
+        CheckConstraint("actor IN ('you', 'jess', 'system', 'agent')", name="actor"),
+        CheckConstraint(
+            "(actor = 'agent') = (agent_key_id IS NOT NULL) AND (NOT outside OR actor = 'agent')", name="agent"
+        ),
         CheckConstraint("length(summary) BETWEEN 1 AND 500", name="summary"),
         Index("ix_change_sets_user_id_id", "user_id", "id"),
+        Index("ix_change_sets_agent_key_id", "agent_key_id", postgresql_where=text("agent_key_id IS NOT NULL")),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
@@ -37,6 +41,10 @@ class ChangeSet(Base):
     space_id: Mapped[UUID | None] = mapped_column(Uuid)
     undoes: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("change_sets.id"), unique=True)
     failure: Mapped[str | None] = mapped_column(Text)
+    # The key of the agent that did it (`jess.db.agent_models`): a plain tag, as the space
+    agent_key_id: Mapped[UUID | None] = mapped_column(Uuid)
+    # The words it wrote are someone else's (tech §1.3): the key wasn't trusted then
+    outside: Mapped[bool] = mapped_column(Boolean, server_default=false())
 
 
 class Change(Base):

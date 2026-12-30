@@ -78,7 +78,9 @@ it("shows a saved page's code, and its name, as text", async () => {
 
 it("offers to download a file it can't read, and deletes it for good once you confirm", async () => {
   const { deleted, router } = open(source("lease", { name: "tools.zip", state: "unreadable" }));
-  expect(await screen.findByText(/I can't read this kind of file/)).toBeVisible();
+  expect(
+    await screen.findByText(/I couldn't work out how to read this kind of file/),
+  ).toBeVisible();
   expect(screen.getByRole("link", { name: "Download tools.zip" })).toBeVisible();
 
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));

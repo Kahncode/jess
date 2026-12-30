@@ -37,11 +37,13 @@ def service(
     outside: Callable[[httpx2.Request], httpx2.Response] | None = None,
     backups: Path = Path("no backups folder"),
     proxy: Proxy | None = None,
+    home_exit: Path | None = None,
 ) -> FastAPI:
-    """`outside` answers what the broker sends; with none, sending fails. `proxy`: the sandbox's, None without one."""
+    """`outside` answers what the broker sends; with none, sending fails. `proxy`: the sandbox's. `home_exit`: the folder shared with that container."""
     transport = httpx2.MockTransport(outside or (lambda _: httpx2.Response(500)))
     origin = "https://jess.test"  # tests/config.yaml's address
-    return create_app(vault, SecretStr(TOKEN), backups, httpx2.AsyncClient(transport=transport), origin, proxy=proxy)
+    client = httpx2.AsyncClient(transport=transport)
+    return create_app(vault, SecretStr(TOKEN), backups, client, origin, proxy=proxy, home_exit=home_exit)
 
 
 def client_of(app: FastAPI, folder: Path) -> SecretsClient:

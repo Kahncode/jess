@@ -57,11 +57,12 @@ class BadPeriodError(CommandError):
 
 
 class RuleChanges(BaseModel):
-    """The parameters, all of them and of the same kind, how strict it is, or both."""
+    """The parameters, all of them and of the same kind, how strict it is, and whether one in your own words is on."""
 
     model_config = ConfigDict(extra="forbid")
     parameters: Parameters | None = None
     strength: Strength | None = None
+    is_on: bool | None = None
 
 
 class IfItSaid(BaseModel):
@@ -145,8 +146,12 @@ async def add_rule(session: Session, body: NewRule) -> Written[RuleView]:
 
 @router.patch("/rules/{rule_id}", responses=_REFUSED)
 async def change_rule(session: Session, rule_id: UUID, body: RuleChanges) -> Written[RuleView]:
-    """Refused with 409 `other_kind` for the parameters of another kind."""
-    return await run(session, ChangeRule(rule_id=rule_id, parameters=body.parameters, strength=body.strength))
+    """
+    Refused with 409 `other_kind` for the parameters of another kind.
+
+    And `always_on` for one of a known kind turned off. One in your own words changes only by the yes to its card.
+    """
+    return await run(session, ChangeRule(rule_id=rule_id, **dict(body)))
 
 
 @router.delete("/rules/{rule_id}", responses=_REFUSED)

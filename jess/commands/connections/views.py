@@ -18,9 +18,18 @@ from jess.db.connection_models import CalendarRow, Connection, ConnectionRead
 from jess.db.mail_models import Mailbox
 from jess.providers.calendars import Role
 from jess.providers.problems import Problem
+from shared.drive_contract import DriveChoice, DriveSees
 from shared.mail_contract import CanSend
 from shared.secrets_contract import Kind
-from shared.sign_in_contract import MailChoice, Permission, Provider, connection_name, project_of
+from shared.sign_in_contract import (
+    MailChoice,
+    Permission,
+    Provider,
+    connection_name,
+    drive_permissions,
+    lacking,
+    project_of,
+)
 
 
 class AccountKind(StrEnum):
@@ -83,6 +92,7 @@ class ConnectionView(BaseModel):
     ends_at: datetime | None
     last_read_at: datetime | None
     mail: MailView
+    drive: DriveChoice
     # The main one first
     calendars: list[CalendarView]
     secrets: list[SecretView]
@@ -95,6 +105,17 @@ class ConnectionNotFoundError(NotFoundError):
 
 def mail_choice(connection: Connection) -> MailChoice:
     return MailChoice(on=connection.mail, send=connection.mail_send, organize=connection.mail_organize)
+
+
+def drive_choice(connection: Connection) -> DriveChoice:
+    return DriveChoice(
+        sees=DriveSees(connection.drive_sees), write=connection.drive_write, folders=tuple(connection.drive_folders)
+    )
+
+
+def all_on(connection: Connection) -> tuple[Permission, ...]:
+    """Everything the account is asked for."""
+    return (*mail_choice(connection).permissions(), *drive_permissions(drive_choice(connection)))
 
 
 def vault_name(connection: Connection) -> str:
@@ -169,10 +190,11 @@ class _Around(BaseModel):
             client_id=row.client_id,
             project=project_of(row.client_id) if row.client_id else row.project,
             granted=granted,
-            missing=[each for each in choice.permissions() if each not in granted] if row.account_id else [],
+            missing=list(lacking(all_on(row), granted)) if row.account_id else [],
             ends_at=ends_at,
             last_read_at=self.read_at.get(row.id),
             mail=MailView(choice=choice, **self.mail.get(row.id, {})),
+            drive=drive_choice(row),
             calendars=self.calendars.get(row.id, []),
             secrets=secrets,
         )

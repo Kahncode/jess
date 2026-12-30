@@ -7,6 +7,7 @@ export const INLINE =
 /** The words alone, for a line where marks don't fit: a row of a list. */
 export function plainText(text: string): string {
   return text
+    .replace(/^#{1,6}\s+/gm, "")
     .replace(
       INLINE,
       (_, code?: string, bold?: string, star?: string, under?: string, label?: string) =>

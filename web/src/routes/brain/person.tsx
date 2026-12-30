@@ -1,4 +1,5 @@
-// What a person's page has beside its words (jess-brain-2-forms.js, features §16c): when they can be reached, and where.
+// What Jess knows of a person beside the words of their page (jess-brain-2-forms.js, features §16c): when they can be
+// reached, when you were last in touch, and their addresses. Someone with no page yet has these alone, at /people/<id>.
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -6,6 +7,8 @@ import { useState } from "react";
 import { Button } from "@/components/button";
 import { Line, Lines, Warning } from "@/components/surfaces";
 import { type Person, peopleQuery, useYourZone } from "@/routes/people/data";
+import { History } from "@/routes/people/history";
+import { KeepInTouch } from "@/routes/people/keep-in-touch";
 import { addressNote, hoursText, zoneText } from "@/routes/people/words";
 import { usePeopleWrites, useSending } from "@/routes/people/writes";
 import { useFormat } from "@/shell/format";
@@ -65,6 +68,16 @@ function Hours({ person, yours }: { person: Person; yours: string }) {
   );
 }
 
+function LastContact({ person }: { person: Person }) {
+  return (
+    <section className="sec" aria-label="Last contact">
+      <h2>Last contact</h2>
+      <History id={person.id} name={person.name} />
+      <KeepInTouch person={person} />
+    </section>
+  );
+}
+
 function Addresses({ person }: { person: Person }) {
   const format = useFormat();
   const writes = usePeopleWrites();
@@ -114,18 +127,25 @@ function Addresses({ person }: { person: Person }) {
   );
 }
 
-/** `path`: their page. */
-export function PersonParts({ path }: { path: string }) {
-  const { data: people, isError } = useQuery(peopleQuery);
+export function PersonParts({ person }: { person: Person }) {
   const yours = useYourZone();
-  if (isError && !people)
-    return <p className="muted">I couldn&apos;t read when and where they can be reached.</p>;
-  const person = people?.find(({ page }) => page === path);
-  if (!person || !yours) return null;
+  if (!yours) return null;
   return (
     <>
-      <Hours key={person.id} person={person} yours={yours} />
+      <Hours person={person} yours={yours} />
+      <LastContact person={person} />
       <Addresses person={person} />
     </>
   );
+}
+
+/** `path`: their page. */
+export function PersonOfPage({ path }: { path: string }) {
+  const { data: people, isError } = useQuery(peopleQuery);
+  if (isError && !people)
+    return (
+      <p className="muted">I couldn&apos;t read when you spoke, and when they can be reached.</p>
+    );
+  const person = people?.find(({ page }) => page === path);
+  return person && <PersonParts key={person.id} person={person} />;
 }

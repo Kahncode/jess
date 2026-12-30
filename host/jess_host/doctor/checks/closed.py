@@ -14,16 +14,17 @@ FIX = (
     "container with `docker compose up --detach`."
 )
 # Compose names a container after its service, a one-shot's with `run` and its id
-_SERVICE = re.compile(r"[-_](?P<service>[a-z]+)[-_](?:\d+|run-[0-9a-f]+)$")
+_SERVICE = re.compile(r"^(?P<service>[a-z-]+?)-(?:\d+|run-[0-9a-f]+)$")
 
 
 def of_service(context: Context, *services: str) -> list[Container]:
-    return [container for container in context.jess_containers() if _service(container.name) in services]
+    return [container for container in context.jess_containers() if service_of(context, container) in services]
 
 
-def _service(container: str) -> str | None:
-    named = _SERVICE.search(container)
-    return named["service"] if named else None
+def service_of(context: Context, container: Container) -> str:
+    """As Compose names it: the project, the service, then a number, or `run` and an id for a one-shot."""
+    named = _SERVICE.match(container.name.removeprefix(f"{context.project}-"))
+    return named["service"] if named else container.name
 
 
 def holds(container: Container, mounts: Collection[Path], read_only: Collection[Path] = ()) -> list[str]:

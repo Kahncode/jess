@@ -49,6 +49,7 @@ class Container:
     mounts: tuple[Path, ...] = ()  # the host's files and folders mounted in it
     writable: tuple[Path, ...] = ()  # and those of them it can write
     networks: tuple[str, ...] = ()  # the Docker networks it is on
+    volumes: tuple[str, ...] = ()  # Docker's own volumes mounted in it, by name
 
 
 @dataclass(frozen=True)
@@ -128,6 +129,10 @@ class Host(Protocol):
         """Whether each of the broker's rules for your mailboxes holds, from the app in this container."""
         ...
 
+    def drive_rules(self, container: str) -> dict[str, bool]:
+        """Whether each of the broker's rules for your files in Drive holds, from the app in this container."""
+        ...
+
     def egress_rules(self, container: str) -> dict[str, bool]:
         """Whether `secrets` refuses each way out of the sandbox it must, from the app in this container."""
         ...
@@ -146,6 +151,10 @@ class Host(Protocol):
 
     def sandbox_rules(self, container: str) -> dict[str, bool]:
         """Whether each rule that keeps a run apart holds, tried by runs the app in this container starts."""
+        ...
+
+    def home_rules(self, container: str) -> dict[str, bool]:
+        """Whether what must stay out of reach through your home computer does. Empty while pages don't go that way."""
         ...
 
     def confined(self, container: str) -> Confined:

@@ -61,6 +61,9 @@ class WebSettings(Section):
     # config/.env, which the installer writes. Passkeys are bound to it, and the API refuses a write from any other
     # origin (tech §1.9). None: the API doesn't start
     address: HttpUrl | None = None
+    # A page that shows the address it is asked from, for the test of the home route (tech §5.5): either in a line `ip=…`,
+    # or alone
+    seen_at: HttpUrl = HttpUrl("https://www.cloudflare.com/cdn-cgi/trace")
 
     @field_validator("address")
     @classmethod
@@ -83,6 +86,15 @@ class DataSettings(Section):
     # The data folder (tech §1.13): `/srv/jess/data` in the image, where Compose mounts it: one git
     # repository (jess.data_repo), with the user's theme in its `theme/` (tech §1.19). None: no folder, and the theme's routes refuse every request
     root: Path | None = None
+
+
+class AgentsSettings(Section):
+    """Your other agents, each with its key (tech §1.20)."""
+
+    # Of one key, by MCP and the API together: past it, it is told to wait
+    requests_per_minute: int = Field(default=120, ge=1)
+    # How long a request waits for Jess's answer, before it says that Jess is still working
+    answer_within_seconds: float = Field(default=45, ge=0, le=300)
 
 
 class CapturesSettings(Section):
@@ -174,6 +186,7 @@ class JessSettings(Settings):
     worker: WorkerSettings = WorkerSettings()
     web: WebSettings = WebSettings()
     data: DataSettings = DataSettings()
+    agents: AgentsSettings = AgentsSettings()
     captures: CapturesSettings = CapturesSettings()
     sources: SourcesSettings = SourcesSettings()
     workspaces: WorkspacesSettings = WorkspacesSettings()

@@ -25,6 +25,7 @@ class UserSettings(Base):
         CheckConstraint("slow_burn_a_week BETWEEN 1 AND 7", name="slow_burn_a_week"),
         CheckConstraint("slow_burn_under_way BETWEEN 1 AND 7", name="slow_burn_under_way"),
         CheckConstraint("notify_limit BETWEEN 1 AND 100", name="notify_limit"),
+        CheckConstraint("web_search IN ('jess', 'provider')", name="web_search"),
     )
 
     user_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("users.id"), primary_key=True)
@@ -52,6 +53,8 @@ class UserSettings(Base):
     notify_check_ins: Mapped[bool] = mapped_column(Boolean, server_default=true())
     notify_sessions: Mapped[bool] = mapped_column(Boolean, server_default=true())
     notify_limit: Mapped[int | None] = mapped_column(Integer)
+    # What searches the web: Jess itself, or the model provider
+    web_search: Mapped[str] = mapped_column(Text, server_default=text("'jess'"))
 
 
 class Shortcut(Base):

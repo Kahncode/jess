@@ -38,6 +38,8 @@ BOOKKEEPING_TABLES = frozenset(
         "events",
         "item_events",
         "sessions",
+        # The hash of an agent's key: an undo would bring back one you replaced or removed
+        "agent_tokens",
         "passkeys",
         "push_subscriptions",
         "push_messages",
@@ -46,6 +48,8 @@ BOOKKEEPING_TABLES = frozenset(
         "idempotency_keys",
         "update_results",
         "go_backs",
+        # Its test alone turns it on, never an undo
+        "home_routes",
         "restore_tests",
         "wakes",
         "condition_states",
@@ -64,6 +68,7 @@ BOOKKEEPING_TABLES = frozenset(
         "messages",
         "message_pictures",
         "chat_items",
+        "handed_work",
         "secrets",
         "secret_uses",
         "connection_reads",
@@ -74,6 +79,8 @@ BOOKKEEPING_TABLES = frozenset(
         "new_tasks",
         "seen_conflicts",
         "passed_times",
+        # What your rules in your own words answered: asked again when it isn't there
+        "rule_answers",
         "model_prices",
         "speech_models",
         "embedding_models",

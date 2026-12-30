@@ -2,25 +2,28 @@
 // up.
 
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button } from "@/components/button";
 import { Field } from "@/components/field";
 import { Line, Lines, Warning } from "@/components/surfaces";
-import { refusalText } from "@/routes/settings/data";
+import { useFocusInside } from "@/shell/focus";
 import { useFormat } from "@/shell/format";
 import { everyWords, type Person } from "./data";
+import { usePeopleWrites, useSending } from "./writes";
 
 const WEEK = 7;
 const USUAL = 6 * WEEK;
 const MOST_WEEKS = 104;
 
 function Another({ onSave, onClose }: { onSave: (days: number) => void; onClose: () => void }) {
+  const form = useFocusInside();
   const [weeks, setWeeks] = useState("");
   const count = Number(weeks);
   const fits = Number.isInteger(count) && count >= 1 && count <= MOST_WEEKS;
   return (
     <form
+      ref={form}
       className="flex flex-wrap items-end gap-2"
       aria-label="Another rhythm"
       onSubmit={(event) => {
@@ -38,7 +41,6 @@ function Another({ onSave, onClose }: { onSave: (days: number) => void; onClose:
         min={1}
         max={MOST_WEEKS}
         required
-        autoFocus
         value={weeks}
         onChange={(event) => {
           setWeeks(event.target.value);
@@ -69,29 +71,24 @@ function Note({ rhythm }: { rhythm: Person["keep_in_touch"] }) {
   );
 }
 
-export function KeepInTouch({
-  rhythm,
-  onChoose,
-}: {
-  rhythm: Person["keep_in_touch"];
-  /** Null: no longer. Throws the API's refusal. */
-  onChoose: (days: number | null) => Promise<void>;
-}) {
+export function KeepInTouch({ person: { id, keep_in_touch: rhythm } }: { person: Person }) {
+  const writes = usePeopleWrites();
+  const { busy, refused, send } = useSending();
   const [asking, setAsking] = useState(false);
-  const [refused, setRefused] = useState("");
+  // Always there, so the focus stays here when the button pressed leaves
+  const other = useRef<HTMLButtonElement>(null);
   const choose = async (days: number | null) => {
-    setRefused("");
-    try {
-      await onChoose(days);
-      setAsking(false);
-    } catch (error) {
-      setRefused(refusalText(error, {}));
-    }
+    if (busy || !(await send(() => writes.keepInTouch(id, days)))) return;
+    setAsking(false);
+    other.current?.focus();
   };
   const another = (
     <Button
+      key="another"
+      ref={other}
       action="edit"
       small
+      aria-label={rhythm ? "Change how often to keep in touch" : "Another rhythm"}
       aria-expanded={asking}
       onClick={() => {
         setAsking(!asking);
@@ -111,13 +108,23 @@ export function KeepInTouch({
             rhythm ? (
               <>
                 {another}
-                <Button action="close" small onClick={() => void choose(null)}>
+                <Button
+                  action="close"
+                  small
+                  aria-label="Stop keeping in touch"
+                  onClick={() => void choose(null)}
+                >
                   Stop
                 </Button>
               </>
             ) : (
               <>
-                <Button action="remind" small onClick={() => void choose(USUAL)}>
+                <Button
+                  action="remind"
+                  small
+                  aria-label={`Keep in touch ${everyWords(USUAL).toLowerCase()}`}
+                  onClick={() => void choose(USUAL)}
+                >
                   {everyWords(USUAL)}
                 </Button>
                 {another}

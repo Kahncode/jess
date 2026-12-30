@@ -10,6 +10,8 @@ export type Chat = Schemas["ChatView"];
 export type Listed = Schemas["ChatListed"];
 export type Message = Schemas["MessageView"];
 export type Work = Schemas["ReplyWork"];
+/** Work it handed to the background, not reported yet. */
+export type Handed = Schemas["WorkView"];
 export type Changed = Schemas["ChangedTask"];
 
 // A chat's words, its cards, and what its turns changed or you undid
@@ -41,7 +43,7 @@ export function usualModel(choices: Schemas["ChoicesView"] | undefined): string 
 export function sortOut({ messages, replying }: Pick<Chat, "messages" | "replying">) {
   const said = messages.filter((message) => !message.waits);
   // Until this reply read something, what waits is what it is about to answer
-  const steers = replying !== null && said.at(-1)?.author === "you";
+  const steers = replying !== null && ["you", "agent"].includes(said.at(-1)?.author ?? "");
   return steers
     ? { said, waiting: messages.filter((message) => message.waits) }
     : { said: messages, waiting: [] };

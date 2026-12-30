@@ -1,7 +1,8 @@
 // The day's mail and the orders of strangers (daily-1-mail.js): corrected and read anyway in place, then one answer.
 
+import { defaultScheduler, notifyManager } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { renderAt } from "@/test/app";
@@ -91,6 +92,44 @@ describe("the day's mail", () => {
     expect(
       await screen.findByRole("button", { name: "It matters: Parcels, About parcel" }),
     ).toBeInTheDocument();
+  });
+
+  it("never shows the old sorting between a correction and the card read again", async () => {
+    // What was read reaches the screen a few turns after it came, long enough to draw in between
+    notifyManager.setScheduler((tell) => {
+      const turn = (left: number) => {
+        setTimeout(() => {
+          if (left) turn(left - 1);
+          else tell();
+        });
+      };
+      turn(5);
+    });
+    onTestFinished(() => {
+      notifyManager.setScheduler(defaultScheduler);
+    });
+    const { state } = fakeJess([day()], {
+      "PUT /api/mail/sorted/parcel/correction": () => {
+        // Nothing learned beside the card read again, to know when it is shown
+        const again = day(true);
+        if (again.beside?.kind === "mail_day") again.beside.learned = [];
+        state.open = [again];
+        return Response.json({ change_set_id: "cs-day", summary: "Noted", value: null });
+      },
+    });
+    renderAt("/inbox");
+    const button = await screen.findByRole("button", { name: /^It matters: Parcels/ });
+    const names: (string | null)[] = [];
+    const seen = new MutationObserver(() => {
+      names.push(button.getAttribute("aria-label"));
+    });
+    seen.observe(button, { attributeFilter: ["aria-label"] });
+    fireEvent.click(button);
+    await waitFor(() => {
+      expect(screen.queryByText("What I learned so far")).toBeNull();
+    });
+    seen.disconnect();
+    expect(names).toEqual(["It doesn't matter: Parcels, About parcel"]);
   });
 
   it("shows the others when asked, what it learned, and takes Stop asking", async () => {

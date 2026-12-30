@@ -1,6 +1,7 @@
-// What was said in a chat (daily-4-chats.js): your messages, Jess's replies with what each took and its Undo, the reply
+// What was said in a chat (daily-4-chats.js): your messages, or an agent's, Jess's replies with what each took and its Undo, the reply
 // being written, and the cards that wait. The same in Chats and beside a setup guide.
 
+import { Link } from "@tanstack/react-router";
 import { Fragment, type ReactNode, useEffect, useRef } from "react";
 
 import { Message as Bubble, ShowWork } from "@/components/chat";
@@ -16,17 +17,28 @@ import { useUndo } from "@/shell/undo-context";
 import { CapCard } from "./cap-card";
 import { ChatCard } from "./chat-card";
 import { type Chat, type Message, sortOut } from "./data";
+import { HandedWork } from "./handed-work";
 import { CaughtCard } from "./key-cards";
+import { Sources } from "./sources";
 import { SentPictures } from "./attached";
 import type { Reply } from "./use-reply";
-import { answerWords, doing, endedWords, ranIn, workSteps } from "./words";
+import { answerWords, doing, endedWords, inBackground, ranIn, workSteps } from "./words";
 
 const REMOVED = "[key removed]";
 
-/** Yours, as you typed it, a key taken out marked as such. */
-export function Yours({ text, children }: { text: string; children?: ReactNode }) {
+/** Yours, as you typed it, or an agent's under its name (`by`), a key taken out marked as such. */
+export function Yours({
+  text,
+  by,
+  children,
+}: {
+  text: string;
+  by?: string | undefined;
+  children?: ReactNode;
+}) {
   return (
-    <Bubble from="you">
+    <Bubble from={by === undefined ? "you" : "agent"}>
+      {by !== undefined && <p className="small muted">{by}</p>}
       {children}
       <span className="said">
         {text.split(REMOVED).map((part, i) => (
@@ -45,10 +57,12 @@ function Replied({ message, last }: { message: Message; last: boolean }) {
   const undo = useUndo();
   const { text, work } = message;
   const ended = endedWords(message);
+  const background = inBackground(work);
   const changeSet = work?.change_set_id;
   return (
     <>
       <Bubble from="jess">
+        {background && <p className="small muted">{background}</p>}
         {text && <Markdown className="read" text={written(format, text)} />}
         {ended && (
           <p className="small muted flex items-center gap-2">
@@ -59,6 +73,7 @@ function Replied({ message, last }: { message: Message; last: boolean }) {
         {work && work.tools.length > 0 && (
           <ShowWork steps={workSteps(format, work)} ran={ranIn(work)} />
         )}
+        <Sources pages={message.pages} />
         {text && <Listen id={message.id} text={text} what="this reply" />}
         {changeSet && (
           <button type="button" className="quiet small" onClick={() => void undo(changeSet)}>
@@ -91,17 +106,16 @@ interface Line {
 }
 
 /** The messages, and your answers to approvals where you gave them. */
-function useLines(chat: Chat, interview: InterviewChat | null): Line[] {
+function useLines(chat: Chat, opened: boolean): Line[] {
   const format = useFormat();
-  // An interview opens with its name as if you had said it, so that Jess speaks first: you didn't
-  const said = sortOut(chat).said.slice(interview ? 1 : 0);
+  const said = sortOut(chat).said.slice(opened ? 1 : 0);
   const last = said.findLast(({ author }) => author === "jess");
   const messages = said.map((message) => ({
     at: message.created_at,
     key: message.id,
     shown:
-      message.author === "you" ? (
-        <Yours text={message.text}>
+      message.author !== "jess" ? (
+        <Yours text={message.text} by={message.author === "agent" ? chat.agent?.name : undefined}>
           <SentPictures chatId={chat.id} pictures={message.pictures} />
         </Yours>
       ) : (
@@ -139,6 +153,29 @@ function useFollowEnd(grows: unknown) {
   return end;
 }
 
+/** Over the chat of another agent of yours: whose words are in it, and where to change what it may do. */
+function OfAgent({ agent }: { agent: NonNullable<Chat["agent"]> }) {
+  if (agent.removed)
+    return (
+      <p className="small muted">
+        {agent.name} wrote here, with a key you removed. What it said never counts as yours.
+      </p>
+    );
+  return (
+    <p className="small muted">
+      {agent.name} writes here, with its own key. What it says never counts as yours.{" "}
+      <Link
+        className="link"
+        to="/settings/$page"
+        params={{ page: "connections" }}
+        search={{ open: agent.key_id }}
+      >
+        What it may do
+      </Link>
+    </p>
+  );
+}
+
 export interface ThreadProps {
   chat: Chat;
   reply: Reply | null;
@@ -148,17 +185,22 @@ export interface ThreadProps {
   sending: string | null;
   /** It is the interview about how you write. */
   interview?: InterviewChat | null | undefined;
+  /** Jess opened it, with its name as if you had said it, so that Jess speaks first: that isn't shown, as you didn't. */
+  opened?: boolean | undefined;
   children?: ReactNode;
 }
 
 export function Thread(props: ThreadProps) {
   const { chat, reply, back, sending, interview = null, children } = props;
+  const opened = props.opened ?? interview !== null;
   const { caught } = useChats();
-  const lines = useLines(chat, interview);
+  const lines = useLines(chat, opened);
   const { question } = chat;
-  const end = useFollowEnd(`${String(lines.length)}:${reply?.text ?? ""}:${sending ?? ""}`);
+  const at = chat.work.map(({ id, doing, question }) => `${id}${doing ?? ""}${question?.id ?? ""}`);
+  const end = useFollowEnd([lines.length, reply?.text, sending, ...at].join(":"));
   return (
     <>
+      {chat.agent && <OfAgent agent={chat.agent} />}
       {lines.map(({ key, shown }) => (
         <Fragment key={key}>{shown}</Fragment>
       ))}
@@ -175,6 +217,7 @@ export function Thread(props: ThreadProps) {
           }
         />
       )}
+      <HandedWork chat={chat} back={back} />
       {caught
         .filter(({ chatId }) => chatId === chat.id)
         .map((key) => (

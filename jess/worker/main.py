@@ -11,6 +11,8 @@ import contextlib
 
 from procrastinate import PsycopgConnector
 
+import jess.agents.describing_apis
+import jess.chat.work  # noqa: F401 - its job
 from jess.agents.tracing import start_tracing, stop_tracing
 from jess.commands.effects.uncertain import settle_at_start
 from jess.commands.runs.starting import Restart

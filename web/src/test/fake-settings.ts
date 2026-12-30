@@ -82,7 +82,7 @@ export function fakeSettings(
   more: Record<string, Answer> = {},
 ): Held {
   const state: Held = {
-    settings: { shortcuts: {}, keys_shown: true, locale: navigator.language },
+    settings: { shortcuts: {}, keys_shown: true, locale: navigator.language, web_search: "jess" },
     spaces: [],
     labels: [],
     devices: [],

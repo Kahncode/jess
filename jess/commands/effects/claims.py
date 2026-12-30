@@ -1,7 +1,8 @@
 """An effect as `secrets` is told of it (tech §1.5), from what its own code declares."""
 
 from jess.commands.effects.actions import Effect, EffectRef, TargetState
-from shared.effect_contract import Claim
+from jess.db.effect_models import ApprovalGrant
+from shared.effect_contract import Claim, Grant
 
 
 def claim_of(effect: Effect, target: TargetState | None, *, tainted: bool, answers_you: bool) -> Claim:
@@ -16,10 +17,30 @@ def claim_of(effect: Effect, target: TargetState | None, *, tainted: bool, answe
         event=declared.event,
         mail=declared.mail,
         send=declared.send,
+        file=declared.file,
         tool=declared.tool,
         recipients=tuple(sorted({each.address for each in declared.recipients})),
         reaches_others=declared.reaches_others,
         undoable=declared.undoable,
         tainted=tainted,
         answers_you=answers_you,
+    )
+
+
+def grant_of(row: ApprovalGrant, claim: Claim) -> Grant:
+    """Your yes to it, as `secrets` is told of it."""
+    return Grant(
+        id=row.id,
+        user=row.user_id,
+        connection=row.connection,
+        action=row.action,
+        digest=row.digest,
+        target=row.target,
+        version=row.target_version,
+        event=claim.event,
+        mail=claim.mail,
+        send=claim.send,
+        file=claim.file,
+        tool=claim.tool,
+        expires_at=row.expires_at,
     )

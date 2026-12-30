@@ -28,6 +28,8 @@ class Received:
     method: str
     path: str
     headers: dict[str, str]
+    # The address it was called from
+    caller: str
 
 
 @dataclass
@@ -47,10 +49,12 @@ def outside(folder: Path, names: list[str], *, tls: bool = True) -> Iterator[Out
 
     class Service(BaseHTTPRequestHandler):
         timeout = 5
+        # It keeps connections open, as sites do
+        protocol_version = "HTTP/1.1"
 
         def do_GET(self) -> None:
             headers = {name.lower(): value for name, value in self.headers.items()}
-            service.received.append(Received(headers["host"], self.command, self.path, headers))
+            service.received.append(Received(headers["host"], self.command, self.path, headers, self.client_address[0]))
             to = self.path.removeprefix("/to/") if self.path.startswith("/to/") else None
             self.send_response(302 if to else 200)
             if to:

@@ -10,7 +10,7 @@ from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -19,6 +19,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.layer import Actor, Command, Executed, execute
 from jess.commands.runs.leases import HeldRun
 from jess.jobs import Work
+
+if TYPE_CHECKING:
+    # Its model is found through the commands
+    from jess.outside.gate import Gate
 
 # Everything a run may do by itself: your items and labels, the brain, the blocks on the Jess calendar and replans; and ask you.
 # Your scheduling rules, your settings and the spending cap change only on your tap (D93): never add a command that writes
@@ -58,6 +62,9 @@ RUN_COMMANDS = frozenset(
         "people.start_page",
         # How often to be in touch with someone, when you say so in a chat or a part of a ritual
         "people.keep_in_touch",
+        # What another agent of yours asked for in its chat, as the key's own and by its rights (tech §1.20)
+        "agents.add_item",
+        "agents.update_item",
         "labels.create",
         "labels.rename",
         "labels.add_to_item",
@@ -102,17 +109,34 @@ class GivenTo(StrEnum):
     INTERVIEW = "interview"
     # A run another run started
     SUB_RUN = "sub_run"
+    # One that searches and reads the web: it has nothing of yours but its question
+    RESEARCHER = "researcher"
+    # A turn that answers another agent of yours, in its chat
+    AGENT = "agent"
 
 
 IN_INTERVIEWS = frozenset({GivenTo.INTERVIEW})
-EVERY_RUN = frozenset(GivenTo) - IN_INTERVIEWS
+RESEARCHERS = frozenset({GivenTo.RESEARCHER})
+# What it asks for is done as the key's own, never as yours
+FOR_AGENTS = frozenset({GivenTo.AGENT})
+EVERY_RUN = frozenset(GivenTo) - IN_INTERVIEWS - RESEARCHERS - FOR_AGENTS
 # A sub-run never asks you anything: only the run that started it does (tech §1.4)
 NOT_SUB_RUNS = EVERY_RUN - {GivenTo.SUB_RUN}
+SUB_RUNS = RESEARCHERS | {GivenTo.SUB_RUN}
 # Only you start a replan or move a block, by saying so
 CHAT_ONLY = frozenset({GivenTo.CHAT})
 # A part of a ritual has the tools of a chat, as its words are yours (tech §3.13). Not those that change a ritual
 IN_RITUALS = frozenset({GivenTo.RITUAL})
 CHATS = CHAT_ONLY | IN_RITUALS
+
+
+@dataclass(frozen=True)
+class Stopped:
+    """A script asked you something, and stopped: the card, and where it was, as JSON, to go on from with your answer."""
+
+    decision_id: UUID
+    title: str
+    state: dict[str, Any]
 
 
 @dataclass(frozen=True)
@@ -125,6 +149,8 @@ class Result:
     decision_id: UUID | None = None
     # What the program it ran printed, for Show work: the model reads `content` alone
     output: str | None = None
+    # It hasn't ended: `content` is only for the record
+    stopped: Stopped | None = None
 
 
 @dataclass(frozen=True)
@@ -134,6 +160,10 @@ class Call:
     held: HeldRun
     commands: frozenset[str]
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
+    # What words from outside go through, as the run's own calls. None: the run's by itself
+    gate: Gate | None = None
+    # Of a script that asked you something: where it was, with your answer
+    goes_on: dict[str, Any] | None = None
 
     @property
     def work(self) -> Work:
@@ -166,6 +196,8 @@ class Tool:
     answers: Answers | None = None
     # It waits for you: the model gets your answer, not what the function returns
     waits: bool = False
+    # A model has another way to it, so it isn't told of this one
+    only_in_scripts: bool = False
 
     def schema(self) -> dict[str, Any]:
         """What the model is told of its arguments, as JSON Schema."""
@@ -184,6 +216,7 @@ def tool[A: BaseModel](  # noqa: PLR0913 - a tool's fields
     given_to: frozenset[GivenTo] = EVERY_RUN,
     commands: Iterable[type[Command[Any]]] = (),
     waits: bool = False,
+    only_in_scripts: bool = False,
 ) -> Callable[[ToolFunction[A]], ToolFunction[A]]:
     """
     Register the function as a tool. `name` is stored with each call. `commands`: those it runs, if it writes.
@@ -199,7 +232,7 @@ def tool[A: BaseModel](  # noqa: PLR0913 - a tool's fields
         raise ValueError(msg)
 
     def register(function: ToolFunction[A]) -> ToolFunction[A]:
-        TOOLS[name] = Tool(name, description, arguments, function, given_to, may_run, answers, waits)
+        TOOLS[name] = Tool(name, description, arguments, function, given_to, may_run, answers, waits, only_in_scripts)
         return function
 
     return register

@@ -5,7 +5,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.effects.actions import Limit, OwnAction
+from jess.commands.effects.actions import OwnAction
+from jess.commands.effects.limits import Limit
 from jess.db.mcp_models import McpServerRow, McpToolRow
 from shared.mcp_contract import mcp_connection
 

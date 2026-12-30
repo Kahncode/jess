@@ -7,8 +7,8 @@ import httpx2
 
 from jess_secrets.broker import address_of
 from jess_secrets.errors import NoAnswerError, RefusedAddressError
-from jess_secrets.mcp.servers import is_public
 from shared.core.logging import get_logger
+from shared.domains import is_public
 
 _TIMEOUT_SECONDS = 20
 _MAX_BYTES = 256 * 1024

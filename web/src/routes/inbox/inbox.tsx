@@ -9,12 +9,14 @@ import { useUpdatingBackInS } from "@/lib/updating";
 import { AddedAside } from "@/routes/inbox/added-card";
 import { LessOfThis, NothingLeft } from "@/routes/inbox/interrupted";
 import { AccountAside } from "@/routes/inbox/account-card";
+import { HomeRouteAside } from "@/routes/inbox/home-route-aside";
 import { KitAside } from "@/routes/inbox/kit-card";
 import { type Shown, useInbox, useOnline } from "@/routes/inbox/data";
 import { Band, Keys, List, PhoneTop } from "@/routes/inbox/parts";
 import { CleanupAside } from "@/routes/inbox/backup-cards";
 import { EffectAside } from "@/routes/inbox/effect-cards";
 import { LearningAside } from "@/routes/inbox/learning-cards";
+import { OwnRuleAside } from "@/routes/inbox/own-rule";
 import { MailAside } from "@/routes/inbox/mail-aside";
 import { ModelAside } from "@/routes/inbox/model-aside";
 import { PlanAside } from "@/routes/inbox/plan-cards";
@@ -23,6 +25,7 @@ import { TimeAside } from "@/routes/inbox/beside";
 import { ShownCard } from "@/routes/inbox/shown-card";
 import { UpdateAside } from "@/routes/inbox/update-card";
 import { type AnswerValue, useAnswerCard } from "@/routes/inbox/use-answer-card";
+import { ReviewAside } from "@/routes/review/aside";
 import type { ShortcutAction } from "@/shell/keys";
 import { KeysContext, useShortcut } from "@/shell/shortcut-registry";
 import { useUndoSlot } from "@/shell/undo-context";
@@ -177,8 +180,11 @@ function Pane({ flow, shown }: { flow: ReturnType<typeof useFlow>; shown: Shown 
       {!closed && <KitAside card={card} />}
       {!closed && <TimeAside card={card} />}
       {!closed && <PlanAside card={card} />}
+      {!closed && <ReviewAside card={card} />}
       {!closed && <ModelAside card={card} />}
+      {!closed && <HomeRouteAside card={card} />}
       {!closed && <LearningAside card={card} />}
+      {!closed && <OwnRuleAside card={card} />}
       {!closed && <AddedAside card={card} />}
       {!closed && <CleanupAside card={card} />}
       {!closed && <AccountAside card={card} />}

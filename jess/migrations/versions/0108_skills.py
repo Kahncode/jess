@@ -1,9 +1,9 @@
 """
 Skills: what is in use, their checked examples, the runs that read them, and a release's changes that wait
 
-Revision ID: 0098
-Revises: 0097
-Create Date: 2026-12-29
+Revision ID: 0108
+Revises: 0107
+Create Date: 2026-12-30
 """
 
 from collections.abc import Sequence
@@ -21,8 +21,8 @@ from jess.migrations.user_data import (
     user_id_column,
 )
 
-revision: str = "0098"
-down_revision: str | None = "0097"
+revision: str = "0108"
+down_revision: str | None = "0107"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

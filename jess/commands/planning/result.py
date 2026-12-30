@@ -132,12 +132,20 @@ class WhyRefused(StrEnum):
     KEPT_CHANGING = "kept_changing"
     # An exception: its time was taken since, or the task no longer needs one
     NO_LONGER_FREE = "no_longer_free"
+    # One of your rules in your own words didn't answer, or not with times: `rule`
+    RULE_UNANSWERED = "rule_unanswered"
     # Something unexpected stopped it
     FAILED = "failed"
 
 
+class UnansweredRule(_Kept):
+    rule_id: UUID
+    words: str
+
+
 class Refusal(_Kept):
     why: WhyRefused
+    rule: UnansweredRule | None = None
     unread: tuple[UnreadCalendar, ...] = ()
     left: tuple[LeftEvent, ...] = ()
     detail: Annotated[str, Field(max_length=500)] = ""

@@ -10,9 +10,9 @@ from pydantic import BaseModel
 from jess.api.dependencies import Session
 from jess.api.items import REFUSED, run
 from jess.api.written import Written
-from jess.commands.series.commands import OnSchedule, Repeat, SetRepeat, StopRepeating, dates_ahead
+from jess.commands.series.commands import OnSchedule, Repeat, SetRepeat, StopRepeating, times_ahead
 from jess.commands.series.occurrences import ChangeOccurrence, MoveOccurrence, SkipOccurrence, Window
-from jess.commands.series.views import OccurrenceView, Repeating
+from jess.commands.series.views import Coming, OccurrenceView, Repeating
 
 router = APIRouter(tags=["series"])
 
@@ -33,10 +33,10 @@ async def set_repeat(session: Session, item_id: UUID, body: RepeatBody) -> Writt
     return await run(session, SetRepeat(item_id=item_id, repeat=body.repeat))
 
 
-@router.get("/items/{item_id}/repeat/dates", responses=REFUSED)
-async def read_repeat_dates(session: Session, item_id: UUID, schedule: Annotated[OnSchedule, Query()]) -> list[date]:
-    """The next two dates the item would come on, on this schedule: fewer when it ends before. Nothing is written."""
-    return await dates_ahead(session, item_id, schedule)
+@router.get("/items/{item_id}/repeat/times", responses=REFUSED)
+async def read_repeat_times(session: Session, item_id: UUID, schedule: Annotated[OnSchedule, Query()]) -> list[Coming]:
+    """The next two times the item would come, on this schedule: fewer when it ends before. Nothing is written."""
+    return await times_ahead(session, item_id, schedule)
 
 
 @router.delete("/items/{item_id}/repeat", responses=REFUSED)

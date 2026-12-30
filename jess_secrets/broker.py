@@ -8,7 +8,8 @@ repeats it.
 
 A Google connection's secret is its sign-in, which never leaves for a request: an access token made from it does
 (`jess_secrets.google.access`), and only on a read its allowlist holds (`jess_secrets.google.allowlist`) or a write its
-rules let through (`jess_secrets.google.writes`), and to Gmail only what `jess_secrets.google.mail` lists. The Maps key goes as it is, on the requests listed for it alone
+rules let through (`jess_secrets.google.writes`), and to Gmail
+only what `jess_secrets.google.mail` lists, to Drive what `jess_secrets.google.drive` lets through. The Maps key goes as it is, on the requests listed for it alone
 (`jess_secrets.google.maps`). A request for a run that was stopped, or whose lease expired, isn't sent (`jess_secrets.runs`),
 nor an effect that neither your yes nor a rule of yours allows (`jess_secrets.effects`).
 """
@@ -22,7 +23,7 @@ from starlette.concurrency import run_in_threadpool
 
 from jess_secrets.effects import AllowedEffects
 from jess_secrets.errors import NoAnswerError, NotSentError, RefusedAddressError, RefusedHeaderError
-from jess_secrets.google import allowlist, mail, maps
+from jess_secrets.google import allowlist, drive, mail, maps
 from jess_secrets.google.access import AccessTokens, SignIn
 from jess_secrets.google.jess_calendar import JessCalendars
 from jess_secrets.google.writes import Ask, WriteRules, write_of
@@ -32,6 +33,7 @@ from jess_secrets.vault import Vault
 from shared.addresses import https_address
 from shared.calendar_contract import UseCalendar
 from shared.core.logging import get_logger
+from shared.drive_contract import KeepDrive
 from shared.effect_contract import Grant, TrustRules
 from shared.forward_contract import ForwardRequest, ForwardResponse, RevokeRun
 from shared.sign_in_contract import Permission
@@ -63,6 +65,7 @@ class Broker:
         self._runs = RevokedRuns(vault.path)
         self._effects = AllowedEffects(vault.path)
         self._writes = WriteRules(JessCalendars(vault.path))
+        self._drive = drive.Drive.of(vault.path)
 
     async def forward(self, request: ForwardRequest) -> ForwardResponse:
         value, url, host = await self._secret_for(request)
@@ -75,6 +78,8 @@ class Broker:
             return await self._send(request, url, host, value)
         if mail.is_mail(url):
             return await self._mail(request, url, host, value)
+        if drive.is_drive(url):
+            return await self._in_drive(request, url, host, value)
         if not allowlist.allows(request.method, url, request.headers, request.body):
             try:
                 return await self._write(request, url, host, value)
@@ -153,6 +158,23 @@ class Broker:
         checked = request.model_copy(update={"headers": asked.headers, "body": asked.body})
         return await self._send_with_access(checked, url, host, sign_in)
 
+    async def keep_drive(self, asked: KeepDrive) -> None:
+        """What you let Jess see in an account's Drive, from the next request on."""
+        if not allowlist.is_google(asked.connection):
+            raise RefusedAddressError
+        await self._drive.keep(asked)
+
+    async def _in_drive(self, request: ForwardRequest, url: httpx2.URL, host: str, sign_in: str) -> ForwardResponse:
+        async def send(method: str, address: str, body: bytes, kind: str | None) -> ForwardResponse:
+            given = {"method": method, "headers": {"Content-Type": kind} if kind else {}, "body": body}
+            return await self._send_with_access(request.model_copy(update=given), httpx2.URL(address), host, sign_in)
+
+        _check_header(request)
+        try:
+            return await self._drive.answer(request, url, send)
+        except RefusedAddressError:
+            raise _refused(request, host) from None
+
     def _reader(self, request: ForwardRequest) -> Ask:
         """Reads for the same connection, each checked like any other request."""
 
@@ -191,7 +213,7 @@ class Broker:
         headers = await self._use(request, host, value)
         with no_answer(request.connection):
             async with self._client.stream(request.method, url, headers=headers, content=request.body) as response:
-                body = await _body(response)
+                body = await whole_body(response)
         content = body.replace(value.encode(), MASK.encode())
         return ForwardResponse.model_construct(
             status=response.status_code, headers=masked_headers(response, value), body=content
@@ -248,7 +270,7 @@ def _headers(given: Mapping[str, str], secret_header: str) -> dict[str, bytes]:
     return {name: value.encode() for name, value in given.items() if name.lower() != secret_header.lower()}
 
 
-async def _body(response: httpx2.Response) -> bytes:
+async def whole_body(response: httpx2.Response) -> bytes:
     body = bytearray()
     async for chunk in response.aiter_bytes():
         body += chunk

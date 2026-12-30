@@ -12,6 +12,7 @@ from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.decisions.raising import RaiseApproval
 from jess.commands.library.changing import (
     ChecksFailedError,
     KeepFiles,
@@ -25,6 +26,7 @@ from jess.commands.library.changing import (
 from jess.commands.library.drafts import Different, DraftKind, Example, KeepDraft, Why
 from jess.commands.library.listing import ScriptFound, nearest
 from jess.commands.library.recorded import Library, not_limited
+from jess.commands.library.services import ask_for_hosts, hosts_waited_for
 from jess.commands.refused import CommandError
 from jess.commands.spaces import SpaceNotFoundError
 from jess.commands.workspaces.kept import is_tainted
@@ -90,6 +92,9 @@ class Written(BaseModel):
     waits: UUID | None = None
     # What was there already and looks like it: use one of these in its place, or what they share, if it fits
     near: list[ScriptFound] = []
+    # By script: the hosts it waits for, not in use, until the user allows them on the card they got. One they said no
+    # to has no card
+    hosts: dict[str, list[str]] = {}
 
 
 declare(Written, Whose.YOURS)
@@ -109,14 +114,20 @@ async def _refuse_unread(session: AsyncSession, call: Call, library: Library, pa
     "Write a script, or change one, for work that will serve again. Look for one with scripts_find first, and build on"
     " what library/shared/ has: a helper two scripts need goes there. A script is library/scripts/<name>.py: a docstring"
     " that says in plain words what it does, in 160 bytes at most; `class Given(BaseModel)` and `class Answer(BaseModel)`"
-    " (pydantic), and `def run(given: Given) -> Answer`. It has no network, and starts in the folder of the task's"
-    " files. A package it needs is said once, with `from library.needs import Needs` and"
-    ' `NEEDS = Needs(packages=("openpyxl>=3.1",))`. Its tests are beside it, in <name>_test.py. Nothing changes unless'
+    " (pydantic), and `def run(given: Given) -> Answer`. It starts in the folder of the task's files. What it needs is"
+    " said once, with `from library.needs import Needs` and"
+    ' `NEEDS = Needs(packages=("openpyxl>=3.1",), tools=("mail_find",), hosts=("api.example.com",), keys=("Example",))`.'
+    " `tools`: yours, which it calls as functions, `from library.jess import mail_find`: scripts_read with a tool's name"
+    " says what it takes and gives. One of a connected service is used through `services_use`. `hosts`: what it reaches over HTTPS, asked to the user once each when it has a tool;"
+    ' without a tool it may name any, or "*". `keys`: the name of one key the user saved, which JESS_KEY stands for in a'
+    " header. library.jess also has `decide`, one typed decision by a model; and for a script that asks the user, which"
+    " starts again with their answer, `once`, for a request that may not be made twice, and `now`. In a test, give"
+    " stand-ins for these. Its tests are beside it, in <name>_test.py. Nothing changes unless"
     " the format, lint and type checks pass, with the tests of all that uses what you change.",
     WriteWanted,
     given_to=NOT_SUB_RUNS,
     answers=Written,
-    commands=(KeepFiles, KeepDraft),
+    commands=(KeepFiles, KeepDraft, RaiseApproval),
 )
 async def write(call: Call, wanted: WriteWanted) -> Result:
     bench = Bench.of(call.held)
@@ -134,8 +145,11 @@ async def write(call: Call, wanted: WriteWanted) -> Result:
     written = [path for path in files if path in after.in_use]
     async with call.transaction() as session:
         await note_read(session, call, after, written)
+        waiting = await hosts_waited_for(session, after, files)
+        cards = await ask_for_hosts(session, after.in_use, waiting)
     said = f"Changed the scripts: {wanted.why}" if changed else _NOTHING
-    return Result(said, Written(files=[shown(after, each) for each in written], near=near))
+    content = Written(files=[shown(after, each) for each in written], near=near, hosts=waiting)
+    return Result(said, content, cards[0].id if cards else None)
 
 
 async def _to_wait(call: Call, bench: Bench, library: Library, wanted: WriteWanted, near: list[ScriptFound]) -> Result:

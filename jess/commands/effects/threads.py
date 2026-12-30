@@ -46,10 +46,10 @@ async def linked_to(session: AsyncSession, thread: ThreadRef | None) -> Linked:
     sorted_ = sorted_.where(EmailRow.connection_id == thread.connection_id, EmailRow.thread_id == thread.thread_id)
     through = select(SourceReview.capture_id).join(SourceRow, SourceRow.id == SourceReview.source_id)
     through = through.where(SourceRow.connection_id == thread.connection_id, SourceRow.external_id == thread.thread_id)
-    items = select(CaptureThing.item_id).where(
-        CaptureThing.capture_id.in_(sorted_) | CaptureThing.capture_id.in_(through), CaptureThing.item_id.is_not(None)
-    )
-    found = {each for each in (await session.execute(items)).scalars() if each is not None}
+    # Those this transaction sees: in a chat of an agent, those of its key's spaces
+    items = select(Item.id).join(CaptureThing, CaptureThing.item_id == Item.id)
+    items = items.where(CaptureThing.capture_id.in_(sorted_) | CaptureThing.capture_id.in_(through))
+    found = set((await session.execute(items)).scalars())
     if not found:
         return Linked()
     up = select(Item.id, Item.title, Item.preset, Item.parent_id).where(Item.id.in_(found)).cte("up", recursive=True)

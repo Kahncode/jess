@@ -85,7 +85,9 @@ it("keeps what a message held back was about, once edited", async () => {
 const KEYS = {
   "GET /api/vault": () => Response.json({ state: "open" }),
   "GET /api/secrets": () => Response.json([]),
+  "GET /api/agents": () => Response.json([]),
   "GET /api/connections": () => Response.json([]),
+  "GET /api/mcp/servers": () => Response.json([]),
   "POST /api/places/maps-key/fields": () =>
     Response.json({ path: "/api/secure-fields/once", seconds: 600 }),
   "POST /api/secure-fields/once": () => {

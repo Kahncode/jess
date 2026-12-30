@@ -17,6 +17,7 @@ from sqlalchemy.exc import NoResultFound
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.mcp.acting import UseTool
+from jess.commands.mcp.apis.asking import check_arguments
 from jess.commands.mcp.client import ToolRefusedError
 from jess.commands.mcp.using import ServiceAnswer, Usable, read, usable_tools
 from jess.commands.runs.leases import HeldRun
@@ -96,8 +97,8 @@ async def _space_of(session: AsyncSession, run_id: UUID) -> UUID | None:
         return await _space_of(session, run.parent_run_id)
     if run.item_id is not None:
         return (await session.execute(select(Item.space_id).where(Item.id == run.item_id))).scalar_one()
-    if run.chat_id is not None:
-        first = select(Item.space_id).join(ChatItem, ChatItem.item_id == Item.id).where(ChatItem.chat_id == run.chat_id)
+    if (chat_id := run.chat_id or run.works_for_id) is not None:
+        first = select(Item.space_id).join(ChatItem, ChatItem.item_id == Item.id).where(ChatItem.chat_id == chat_id)
         return (await session.execute(first.order_by(ChatItem.id).limit(1))).scalar_one_or_none()
     return (await session.execute(select(Routine.space_id).where(Routine.name == run.routine))).scalar_one_or_none()
 
@@ -124,6 +125,7 @@ def _function(usable: Usable) -> Any:  # noqa: ANN401 - a tool's function
         required = usable.pin.input.get("required", [])
         if isinstance(required, list) and any(each not in given.root for each in required):
             raise ToolRefusedError
+        check_arguments(usable.pin, given.root)
         if usable.pin.acts:
             return await run_effect(call, UseTool.of(usable, given.root))
         answer = await read(call.held.record, call.held.client, usable, given.root)

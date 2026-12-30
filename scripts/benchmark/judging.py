@@ -39,6 +39,10 @@ class Data(BaseModel):
 class Case(Data, ABC):
     # About how much an answer takes, for the estimate
     written_tokens: ClassVar[int]
+    # About how many requests, each at least as long as the first
+    requests: ClassVar[int] = 1
+    # The most it may take, a second try included
+    seconds: ClassVar[int] = 120
     name: Annotated[str, Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
     language: Language
 

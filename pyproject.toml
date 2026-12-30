@@ -51,6 +51,8 @@ jess-host = { workspace = true }
 # link-mode = "copy"
 
 [dependency-groups]
+# What programs of the sandbox use beside the standard library, in its image alone (jess_sandbox/Dockerfile): the search
+sandbox = ["ddgs>=9.16.1"]
 dev = [
     "actionlint-py>=1.7.12.25",
     "hypothesis>=6.177.3",
@@ -66,6 +68,7 @@ dev = [
     "pytest-xdist>=3.9.0",
     "ruff>=0.17.6",
     "shellcheck-py>=0.11.0.1", # used by actionlint on the scripts in workflows
+    { include-group = "sandbox" },
 ]
 
 [tool.ruff]
@@ -90,6 +93,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 "host/tests/*" = ["S101", "PLR2004", "INP001"] # the host tools' tests, a folder of modules beside the package
 "scripts/*" = ["T201", "INP001", "PLR2004"] # standalone development scripts, which print
 "scripts/tests/*" = ["S101", "S603", "E402", "INP001", "PLR2004"]
+"jess/commands/mcp/local/programs/*" = ["INP001", "S310", "S603", "S607"] # the same, for the MCP servers there
 "jess/library/programs/*" = ["S603", "T201"] # they run in the sandbox, start its tools and print
 "jess/migrations/versions/*" = ["D400", "D415", "INP001", "S608"] # revision files: their SQL is built from their own constants
 
@@ -152,7 +156,7 @@ source_modules = ["jess.parsing"]
 forbidden_modules = [
     "jess.__main__", "jess.access", "jess.agents", "jess.ai", "jess.api", "jess.assistant", "jess.chat", "jess.commands", "jess.data_command", "jess.data_repo",
     "jess.db", "jess.healthcheck", "jess.jobs", "jess.migrate", "jess.migrations", "jess.outside", "jess.providers", "jess.sandbox", "jess.settings",
-    "jess.solver", "jess.theme", "jess.theme_json", "jess.tools", "jess.worker",
+    "jess.solver", "jess.theme", "jess.theme_json", "jess.tools", "jess.web", "jess.worker",
     "shared", "sqlalchemy", "psycopg", "fastapi", "httpx2", "procrastinate",
 ]
 
@@ -163,7 +167,7 @@ source_modules = ["jess.solver"]
 forbidden_modules = [
     "jess.__main__", "jess.access", "jess.agents", "jess.ai", "jess.api", "jess.assistant", "jess.chat", "jess.commands", "jess.data_command", "jess.data_repo",
     "jess.db", "jess.healthcheck", "jess.jobs", "jess.migrate", "jess.migrations", "jess.outside", "jess.parsing", "jess.providers", "jess.sandbox", "jess.settings",
-    "jess.theme", "jess.theme_json", "jess.tools", "jess.worker",
+    "jess.theme", "jess.theme_json", "jess.tools", "jess.web", "jess.worker",
     "shared", "sqlalchemy", "psycopg", "fastapi", "httpx2", "procrastinate",
 ]
 

@@ -36,9 +36,7 @@ _KEY: dict[int | str, dict[str, Any]] = _VAULT | {
 }
 _UNLISTED: dict[int | str, dict[str, Any]] = {
     HTTPStatus.NOT_FOUND: {"description": "OpenRouter lists no such model with a price"},
-    HTTPStatus.UNPROCESSABLE_CONTENT: {
-        "description": "`role_not_offered`: nothing uses this role yet; `no_voice`: only reading aloud has one"
-    },
+    HTTPStatus.UNPROCESSABLE_CONTENT: {"description": "`no_voice`: only reading aloud has one"},
 }
 
 

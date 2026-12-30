@@ -35,7 +35,8 @@ _PROBLEMS = (
 READ_PROBLEMS = f"problem IN {_PROBLEMS[:-1]}, 'rate_limited', 'unreachable', 'calendar_closed')"
 _PERMISSIONS = (
     "ARRAY['calendars_list', 'events_read', 'jess_calendar', 'own_events_write', 'contacts_read',"
-    " 'mail_read', 'mail_labels', 'mail_drafts', 'mail_send', 'mail_organize']"
+    " 'mail_read', 'mail_labels', 'mail_drafts', 'mail_send', 'mail_organize',"
+    " 'drive_files', 'drive_meet', 'drive_read', 'drive_write']"
 )
 CONNECTION_CHECKS = {
     "provider": "provider IN ('google')",
@@ -44,6 +45,10 @@ CONNECTION_CHECKS = {
     "account": "length(account_id) BETWEEN 1 AND 255 AND (account_id IS NULL) = (project IS NULL)",
     "granted": f"granted <@ {_PERMISSIONS}",
     "mail": "mail OR NOT (mail_send OR mail_organize)",
+    "drive": (
+        "drive_sees IN ('made', 'meet', 'folders', 'all') AND (NOT drive_write OR drive_sees IN ('folders', 'all'))"
+    ),
+    "drive_folders": "cardinality(drive_folders) <= 50 AND array_position(drive_folders, NULL) IS NULL",
     "people_back": "people_back IS NULL OR (mail AND people_back IN ('none', 'three_months', 'year', 'everything'))",
     "health": "health IN ('working', 'broken') AND (health = 'broken') = (problem IS NOT NULL)",
     "problem": f"problem IN {_PROBLEMS}",
@@ -86,6 +91,10 @@ class Connection(Base):
     mail: Mapped[bool] = mapped_column(Boolean, server_default="false")
     mail_send: Mapped[bool] = mapped_column(Boolean, server_default="false")
     mail_organize: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # What it sees in Drive (`DriveChoice`), chosen in the same way: `secrets` keeps to it. The folders by the provider's ids
+    drive_sees: Mapped[str] = mapped_column(Text, server_default="made")
+    drive_write: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    drive_folders: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
     # How far back to look for the people you wrote to (`Back`), None until you said
     people_back: Mapped[str | None] = mapped_column(Text)
     # The number of the provider's project its app belongs to

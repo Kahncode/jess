@@ -52,7 +52,7 @@ _NOT_BACK: dict[int | str, dict[str, Any]] = {
     HTTPStatus.UNPROCESSABLE_CONTENT: {"description": "`key_refused`: the service refused it"},
     HTTPStatus.BAD_GATEWAY: {"description": "`no_answer`: the service didn't answer"},
 }
-_VALUE_BODY = {
+VALUE_BODY = {
     "requestBody": {
         "required": True,
         "content": {VALUE_MEDIA_TYPE: {"schema": {"type": "string", "format": "binary"}}},
@@ -170,27 +170,35 @@ async def delete_secret(request: Request, session: Session, secret_id: UUID) -> 
     return Written(change_set_id=None, value=None)
 
 
-@router.post(f"{_FIELDS}/{{token}}", responses=_REFUSED | _TEST_FAILED, openapi_extra=_VALUE_BODY)
+@router.post(f"{_FIELDS}/{{token}}", responses=_REFUSED | _TEST_FAILED, openapi_extra=VALUE_BODY)
 @relayed
-async def save_value(request: Request, token: Token) -> SecretView:
-    """Save the value typed into a secure field: the body, as it is. The answer says what was saved, not the value."""
-    # Checked before a byte is read: a JSON body would reach the request's log
-    if request.headers.get("content-type", "").lower() != VALUE_MEDIA_TYPE:
-        raise InvalidValueError
-    content = await _value(request)
+async def save_value(request: Request, token: Token) -> SecretView | None:
+    """
+    Save the value typed into a secure field: the body, as it is. The answer says what was saved, not the value.
+
+    None for one that is handed over and kept nowhere: the key of your tailnet.
+    """
+    content = await read_value(request)
     database: Database = request.app.state.database
     client = _client(request)
     async with database.transaction(user_id=request.scope["state"][USER_STATE]) as session:
         await refuse_while_read_only(session)
         secret_id = await client.save(token, content)
         await record_secret_events(session, client)
-        secret = await read_secret(session, secret_id)
+        try:
+            secret = await read_secret(session, secret_id)
+        except SecretNotFoundError:
+            return None
         if secret.waiting and secret.kind in _TESTED:
             return await try_secret(session, client, secret_id)
         return secret
 
 
-async def _value(request: Request) -> bytes:
+async def read_value(request: Request) -> bytes:
+    """The body of a route declared `relayed`, as it came."""
+    # Checked before a byte is read: a JSON body would reach the request's log
+    if request.headers.get("content-type", "").lower() != VALUE_MEDIA_TYPE:
+        raise InvalidValueError
     content = bytearray()
     async for chunk in request.stream():
         content += chunk

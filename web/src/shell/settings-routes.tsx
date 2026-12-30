@@ -28,6 +28,8 @@ export interface SettingsSearch extends ConnectSearch {
   replace?: true;
   /** Whether to remove the account open is asked. */
   remove?: true;
+  /** Whether what I see in the Drive of the account open is chosen. */
+  drive?: true;
 }
 
 function settingsSearch(search: Record<string, unknown>): SettingsSearch {
@@ -36,6 +38,7 @@ function settingsSearch(search: Record<string, unknown>): SettingsSearch {
     ...(typeof search.reconnected === "string" && { reconnected: search.reconnected }),
     ...(search.replace === true && { replace: true }),
     ...(search.remove === true && { remove: true }),
+    ...(search.drive === true && { drive: true }),
   };
 }
 

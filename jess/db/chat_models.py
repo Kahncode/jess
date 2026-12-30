@@ -40,6 +40,8 @@ class Chat(Base):
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
     user_id: Mapped[UUID] = user_id_column()
+    # The key of the agent of yours that writes in it (tech §1.20): each of its turns is limited to that key's spaces
+    agent_key_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("agent_keys.id"), index=True)
     # The start of its first message
     title: Mapped[str] = mapped_column(Text)
     # Its own model; None: the one conversations use
@@ -60,11 +62,15 @@ class Chat(Base):
 
 
 class Message(Base):
-    """Something you wrote, or a reply. Yours has no run until one read it: it can be removed until then."""
+    """
+    Something you or an agent of yours wrote, or a reply. What was written has no run until one read it.
+
+    `author` alone says whose words they are: an agent's never count as yours (D183).
+    """
 
     __tablename__ = "messages"
     __table_args__ = (
-        CheckConstraint("author IN ('you', 'jess')", name="author"),
+        CheckConstraint("author IN ('you', 'agent', 'jess')", name="author"),
         CheckConstraint(f"ended IN {ENDINGS} AND (author = 'jess') = (ended IS NOT NULL)", name="ended"),
         CheckConstraint("author = 'jess' OR (steps IS NULL AND over_limit IS NULL AND reason IS NULL)", name="reply"),
         CheckConstraint("author = 'you' OR own_words IS NULL", name="own_words"),
@@ -107,6 +113,41 @@ class MessagePicture(Base):
     media_type: Mapped[str] = mapped_column(Text)
     content: Mapped[bytes] = mapped_column(LargeBinary)
     created_at: Mapped[datetime] = created_at_column()
+
+
+class HandedWork(Base):
+    """
+    Work a turn handed over, which goes on in the background and reports in the chat (features §9b).
+
+    Whoever changes its state holds the chat's row. Its words go with the chat.
+    """
+
+    __tablename__ = "handed_work"
+    __table_args__ = (
+        CheckConstraint("length(title) BETWEEN 1 AND 200", name="title"),
+        CheckConstraint("state IN ('working', 'waiting', 'ended')", name="state"),
+        CheckConstraint("(state = 'ended') = (ended_at IS NOT NULL)", name="ended"),
+        UniqueConstraint("run_id"),
+        Index("ix_handed_work_chat_id", "chat_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    chat_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("chats.id", ondelete="CASCADE"))
+    # The run at it: another goes on from each answer of yours
+    run_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("runs.id"))
+    title: Mapped[str] = mapped_column(Text)
+    # What to do, for its run
+    task: Mapped[str] = mapped_column(Text)
+    # `waiting`: for an answer of yours, or a yes. `ended`: the chat has its report
+    state: Mapped[str] = mapped_column(Text, server_default="working")
+    # What it is at, in a line; while it waits for a yes, what it has so far
+    doing: Mapped[str | None] = mapped_column(Text)
+    # What it makes, shown beside the chat: its name, and what there is of it, as Markdown
+    makes: Mapped[str] = mapped_column(Text)
+    made: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = created_at_column()
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ChatItem(Base):

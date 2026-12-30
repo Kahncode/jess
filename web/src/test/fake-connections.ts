@@ -12,6 +12,7 @@ export const PERMISSIONS: Schemas["Permission"][] = [
   "jess_calendar",
   "own_events_write",
   "contacts_read",
+  "drive_files",
 ];
 
 type Connection = Schemas["ConnectionView"];
@@ -43,6 +44,7 @@ export function connection(id: string, more: Partial<Connection> = {}): Connecti
       can_send: null,
       last_read_at: null,
     },
+    drive: { sees: "made", write: false, folders: [] },
     secrets: [],
     ...more,
   };
@@ -87,6 +89,10 @@ export interface FakeConnections {
   connections: Connection[];
   /** What the next tests find: null for what works. */
   test: Pick<Schemas["TriedConnection"], "problem" | "contacts" | "mail">;
+  /** What is wrong with Drive, but for the permissions missing. */
+  driveProblem: Schemas["ProblemView"] | null;
+  /** The folders Google finds, by id. */
+  folders: Record<string, string>;
   setup: Schemas["JessCalendarSetup"];
   travel: Schemas["WriteCheck"];
   /** How far back each account looks for people, once you said. */
@@ -102,6 +108,8 @@ export function fakeConnections(held: Partial<FakeConnections> = {}): FakeConnec
   return {
     connections: [],
     test: { problem: null, contacts: null, mail: null },
+    driveProblem: null,
+    folders: {},
     setup: { state: "made", calendar_id: "jess", candidates: [] },
     travel: WORKS,
     lookingBack: [],
@@ -115,6 +123,29 @@ const isSignedIn = ({ granted }: Connection) => granted.length > 0;
 
 const written = (value: unknown) =>
   Response.json({ change_set_id: null, summary: "Changed it", value });
+
+function drivePermissions({ sees, write }: Schemas["DriveChoice"]): Schemas["Permission"][] {
+  if (sees === "made") return ["drive_files"];
+  if (sees === "meet") return ["drive_files", "drive_meet"];
+  return ["drive_files", write ? "drive_write" : "drive_read"];
+}
+
+/** As the API tries it: the permissions first, then Drive, then each folder. */
+function triedDrive(fake: FakeConnections, account: Connection): Schemas["DriveTest"] {
+  const { sees, folders } = account.drive;
+  const permission = account.missing.find((each) => each.startsWith("drive_"));
+  const problem = permission
+    ? { problem: "permission_missing" as const, permission }
+    : fake.driveProblem;
+  const picked = sees === "folders" ? folders : [];
+  return {
+    problem,
+    folders: picked.map((id) => {
+      const name = problem ? null : (fake.folders[id] ?? null);
+      return { id, name, files: name === null ? null : 23, more: false };
+    }),
+  };
+}
 
 export function connectionAnswers(fake: FakeConnections): Record<string, Answer> {
   const recorded =
@@ -130,7 +161,9 @@ export function connectionAnswers(fake: FakeConnections): Record<string, Answer>
     return fake.connections.find((each) => each.id === id);
   };
   return {
+    "GET /api/agents": () => Response.json([]),
     "GET /api/connections": () => Response.json(fake.connections),
+    "GET /api/mcp/servers": () => Response.json([]),
     "GET /api/calendar/ahead": () =>
       Response.json(fake.connections.map(({ id }) => ({ connection_id: id, events: 212 }))),
     "POST /api/connections": recorded((_, body) => {
@@ -153,6 +186,19 @@ export function connectionAnswers(fake: FakeConnections): Record<string, Answer>
       const missing = isSignedIn(now) ? needs.filter((each) => !now.granted.includes(each)) : [];
       return written(change(id, { missing, mail: { ...now.mail, choice } }));
     }),
+    "PUT /api/connections/*/drive": recorded((id, body) => {
+      const drive = body as Schemas["DriveChoice"];
+      const now = fake.connections.find((each) => each.id === id);
+      if (!now) return Response.json({ error: "not_found" }, { status: 404 });
+      const missing = drivePermissions(drive).filter((each) => !now.granted.includes(each));
+      return written(change(id, { missing, drive }));
+    }),
+    "GET /api/connections/*/drive": (url) => {
+      const account = fake.connections.find(({ id }) => id === url.pathname.split("/")[3]);
+      return account
+        ? Response.json(triedDrive(fake, account))
+        : Response.json({ error: "not_found" }, { status: 404 });
+    },
     "GET /api/people/looking-back": () => Response.json(fake.lookingBack),
     "PUT /api/connections/*/people": recorded((id, body) => {
       const { back } = body as Schemas["HowFarBack"];
@@ -173,9 +219,10 @@ export function connectionAnswers(fake: FakeConnections): Record<string, Answer>
         ? Response.json({ error: "sign_in_failed", refusal: fake.refusal }, { status: 409 })
         : Response.json({ address: "https://accounts.google.com/sign-in", seconds: 600 }),
     ),
-    "POST /api/connections/*/test": recorded((id) =>
-      written({ connection: fake.connections.find((each) => each.id === id), ...fake.test }),
-    ),
+    "POST /api/connections/*/test": recorded((id) => {
+      const account = fake.connections.find((each) => each.id === id);
+      return written({ connection: account, ...fake.test });
+    }),
     "POST /api/connections/*/jess-calendar": recorded((_, body) => {
       const { use, make_new } = body as Schemas["YourAnswer"];
       if (use ?? make_new)

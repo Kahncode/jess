@@ -10,6 +10,7 @@ from typing import TextIO
 
 from jess_host.go_back import command as going_back
 from jess_host.go_back import unit
+from jess_host.home_route import unit as home_route_unit
 from jess_host.install import layout, release_note
 from jess_host.install.actions import apply_all
 from jess_host.install.machine import InstallError
@@ -89,6 +90,7 @@ def _schedule(instance: SystemInstance) -> None:
     every = layout.env_values(instance.machine, instance.root).get(timer.SETTING)
     try:
         apply_all(unit.actions(instance.machine, instance.root), instance.machine, instance.journal)
+        apply_all(home_route_unit.actions(instance.machine, instance.root), instance.machine, instance.journal)
         apply_all(restore_test_unit.actions(instance.machine, instance.root), instance.machine, instance.journal)
         apply_all(timer.actions(instance.machine, instance.root, every), instance.machine, instance.journal)
     except InstallError as error:

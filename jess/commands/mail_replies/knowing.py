@@ -44,6 +44,7 @@ async def what_jess_knows(
         linked = await linked_to(session, thread)
         items = [await read_item(session, each) for each in sorted(linked.items)[:_MOST_ITEMS]]
         paths = await _pages_of(session, addresses, person_id)
+        # A page belongs to no space, so nothing says that the agent whose chat it is may know it
         try:
             pages = await pages_now(session)
         except BrainUnavailableError:
@@ -56,6 +57,7 @@ async def what_jess_knows(
                 if kind_of(path) is PageKind.PROJECT and same_name(name_of(path)) in titles
             ]
             found = [pages.read(each) for each in dict.fromkeys(paths) if each in pages.content][:_MOST_PAGES]
+            found = found if held.of_agent is None else []
     if not items and not found:
         return ""
     known = Known(pages=found, items=items)

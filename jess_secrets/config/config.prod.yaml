@@ -22,3 +22,7 @@ egress:
   signing_key_folder: "/run/jess/run-tokens"
   proxy_folder: "/run/jess/egress-keys"
   sandbox_folder: "/run/jess/sandbox-ca"
+
+# The way out from your home: in memory, shared with `home-exit` alone
+home_exit:
+  folder: "/run/jess/home-exit"

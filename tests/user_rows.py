@@ -25,6 +25,7 @@ from jess.commands.connections.commands import SaveCalendars
 from jess.commands.connections.reading import mark_read
 from jess.commands.costs.ledger import Purpose, reserve
 from jess.commands.free_times.offers import note_offer
+from jess.commands.home_route.state import turn_on
 from jess.commands.items.create import example_item
 from jess.commands.items.log import EntryKind, write_to_log
 from jess.commands.layer import ChangeSetRow, record_failure, recording
@@ -39,6 +40,7 @@ from jess.commands.secrets.recording import record_secret_events
 from jess.commands.spaces import CreateSpace
 from jess.commands.tidying.looking import digests, note_looked_at
 from jess.commands.updates.results import ReportedResult, record_result
+from jess.db.chat_models import Chat, HandedWork
 from jess.db.connection_models import CalendarRow
 from jess.db.model_models import EmbeddingModel, SpeechModel, VoiceModel
 from jess.db.run_models import RunReached, ToolCall
@@ -48,6 +50,7 @@ from jess.providers.writing import EventContent
 from jess.tools.loaded import Loaded, record_sources
 from shared.approval_contract import Action
 from tests.conftest import signed_in_token
+from tests.home_desk import COMPUTER
 from tests.import_desk import fill_imports
 from tests.mail_rows import fill_mail
 from tests.push_desk import fill_push
@@ -58,6 +61,7 @@ from tests.writing_desk import fill_writing
 # Commands whose examples together write in every table that a command writes: running all of them takes ten times longer,
 # and `tests/test_commands.py` runs each one. For a new table, add one that writes in it
 FILLING = [
+    "agents.note_work",
     "agreement.save_soul",
     "backups.delete_old",
     "blocks.follow_google",
@@ -81,6 +85,8 @@ FILLING = [
     "mail.close_meeting",
     "mail.correct",
     "mail.record_move",
+    "mcp.add_api",
+    "mcp.add_local",
     "mcp.save_tools",
     "models.set_role",
     "onboarding.raise_news",
@@ -116,6 +122,8 @@ _SKILLS: list[LiteralString] = [
     "INSERT INTO skill_checks (id, user_id, digest, passed) VALUES (uuidv7(), jess_user_id(), repeat('a', 64), true)",
 ]
 PLANNING_ROWS: list[LiteralString] = [
+    # What a rule in your own words answered, kept by the plan that asked it
+    "INSERT INTO rule_answers (user_id, digest, answers) SELECT user_id, repeat('0', 64), '{}' FROM items WHERE id = :item",
     "INSERT INTO measures (id, user_id, item_id, name, method) VALUES (uuidv7(), jess_user_id(), :item, 'km', 'asked')",
     (
         "INSERT INTO measure_readings (id, user_id, measure_id, value, read_at)"
@@ -163,6 +171,7 @@ async def fill(session: AsyncSession) -> None:
     await keep_listed(session, EmbeddingModel, [finder])
     sayer = {"model": "cedar/sayer", "name": "Sayer", "character_price": 1, "second_price": 0, "voices": ["anna"]}
     await keep_listed(session, VoiceModel, [sayer])
+    await turn_on(session, COMPUTER, "203.0.113.7", "198.51.100.4")
     await signed_in_token(session)
     stored = idempotency.StoredResponse(200, "application/json", b"{}")
     await idempotency.store(session, "key", b"request", stored)
@@ -235,5 +244,8 @@ async def fill_run_tables(session: AsyncSession, item_id: UUID) -> None:
         await note_source(
             session, "people/Marta.md", "Prefers email", (RunAtWork(run_id, tainted=False, chat_id=None), None)
         )
+    chat_id = (await session.execute(select(Chat.id).limit(1))).scalar_one()
+    work = {"user_id": call["user_id"], "chat_id": chat_id, "run_id": run_id}
+    await session.execute(insert(HandedWork).values(id=uuid.uuid7(), title="Skis", task="Compare", makes="It", **work))
     pages = await in_files(brain_files(session).pages)
     await note_looked_at(session, digests(pages))

@@ -12,7 +12,7 @@ from jess.commands.decisions.templates import ApprovePayload, Fact
 from jess.commands.decisions.views import DecisionView
 from jess.commands.layer import Actor, Command, Done, execute
 from jess.commands.proposals.asking import ChangedSinceAskedError, propose
-from jess.commands.scheduling.kinds import Parameters, Strength, words
+from jess.commands.scheduling.kinds import AnyParameters, OwnWordsRule, Parameters, Strength, words
 from jess.commands.scheduling.rules import (
     AddRule,
     ChangeRule,
@@ -25,7 +25,7 @@ from jess.commands.scheduling.rules import (
 )
 from jess.commands.scheduling.scope import Scope, ScopeView, named
 
-_STRENGTHS = {
+STRENGTHS = {
     Strength.WHEN_POSSIBLE: "when possible",
     Strength.ASK_FIRST: "ask me first",
     Strength.ALWAYS: "always",
@@ -80,15 +80,23 @@ class ApprovedRule(Command[None]):
             assert self.was is not None  # noqa: S101 - a change has one of the two
             return RemoveRule(rule_id=self.was.id)
         if self.was is not None:
-            return ChangeRule(rule_id=self.was.id, parameters=self.to.parameters, strength=self.to.strength)
+            changed = None if self.to.parameters == self.was.parameters else _settled(self.to.parameters)
+            return ChangeRule(rule_id=self.was.id, parameters=changed, strength=self.to.strength)
         to = self.to.applies_to
         scope = Scope(space_id=to.space_id, item_id=to.item_id, mode=to.mode)
-        return AddRule(parameters=self.to.parameters, strength=self.to.strength, applies_to=scope)
+        return AddRule(parameters=_settled(self.to.parameters), strength=self.to.strength, applies_to=scope)
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
         rule = (await execute(session, await AddRule.example(session), actor=Actor.YOU)).value
         return cls(was=rule, to=rule.model_copy(update={"strength": Strength.ALWAYS}))
+
+
+def _settled(parameters: AnyParameters) -> Parameters:
+    """One in your own words has a card of its own (`own_words`)."""
+    if isinstance(parameters, OwnWordsRule):
+        raise OtherKindError
+    return parameters
 
 
 class RuleKind(ApprovalKind):
@@ -101,7 +109,7 @@ class RuleKind(ApprovalKind):
             raise TypeError(msg)
         rule = action.to or action.was
         assert rule is not None  # noqa: S101 - a change has one of the two
-        facts = [Fact(label="Applies to", value=_whom(rule.applies_to))]
+        facts = [Fact(label="Applies to", value=whom(rule.applies_to))]
         if action.was is not None:
             facts.append(Fact(label="Now", value=_said(action.was)))
         if action.to is not None:
@@ -112,10 +120,10 @@ class RuleKind(ApprovalKind):
 
 
 def _said(rule: RuleView) -> str:
-    return f"{words(rule.parameters)}, {_STRENGTHS[rule.strength]}"[:200]
+    return f"{words(rule.parameters)}, {STRENGTHS[rule.strength]}"[:200]
 
 
-def _whom(scope: ScopeView) -> str:
+def whom(scope: ScopeView) -> str:
     if scope.mode is not None:
         return f"The mode {scope.mode}"
     return scope.name[:200] if scope.name else "Everything"

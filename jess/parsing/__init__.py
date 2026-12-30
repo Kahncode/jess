@@ -10,6 +10,7 @@ at the first byte (`confine`), and which is killed past its limits. What comes b
 - `archives`, `unpacking`, `sifting`, `keys`: a dump (tech §4.8), its archives unpacked and what is in each file, without
   what looks like a secret. The first is the worker's side.
 - `kinds`: what a file is, by its content. `pdf`, `office`, `sheets`, `mail`, `words`: reading each. `budget`: the limits.
+- `shapes`: how a file of any other kind is built, for the reader Jess writes (`jess.commands.readers`).
 """
 
 from jess.parsing.model import Limits, Parsed, ParseError, Part, Picture

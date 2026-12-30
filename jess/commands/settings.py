@@ -24,6 +24,13 @@ class UpdateMode(StrEnum):
     ASK = "ask"
 
 
+class WebSearch(StrEnum):
+    """What searches the web (tech §5.4): Jess itself, for free, or the model provider, paid with your key there."""
+
+    JESS = "jess"
+    PROVIDER = "provider"
+
+
 @cache
 def _time_zones() -> frozenset[str]:
     return frozenset(zoneinfo.available_timezones())
@@ -80,6 +87,7 @@ LABELS = {
     "notify_check_ins": "notifications of your check-ins",
     "notify_sessions": "notifications of our sessions",
     "notify_limit": "most notifications a day",
+    "web_search": "web search",
 }
 
 
@@ -112,6 +120,8 @@ class SettingsView(BaseModel):
     notify_check_ins: bool = True
     notify_sessions: bool = True
     notify_limit: int | None = None
+    # Never the paid one but by your choice (D181)
+    web_search: WebSearch = WebSearch.JESS
 
 
 async def read_settings(session: AsyncSession) -> SettingsView:
@@ -146,6 +156,7 @@ class ChangeSettings(Command[SettingsView]):
     notify_check_ins: bool = True
     notify_sessions: bool = True
     notify_limit: NotifyLimit | None = None
+    web_search: WebSearch = WebSearch.JESS
 
     @field_validator("shortcuts")
     @classmethod
@@ -189,6 +200,7 @@ class ChangeSettings(Command[SettingsView]):
             slow_burn_under_way=3,
             notify_failures=False,
             notify_limit=5,
+            web_search=WebSearch.PROVIDER,
             # inbox.open goes, items.new takes its key, items.done is new
             shortcuts={"items.new": "i", "items.done": "d"},
         )

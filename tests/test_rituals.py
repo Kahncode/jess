@@ -96,7 +96,9 @@ async def test_a_part_that_asks_you_goes_on_from_your_answer(desk: RitualDesk, m
     monkeypatch.setattr("jess.commands.runs.questions.UNDO_FOR", timedelta(0))
     desk.chats.outside.answers = [calls("ask_user", card=WHICH), calls("final_result", text="Friday it is")]
     made = await desk.add(own("Plan the run", "When do I run?"))
-    assert states(await desk.run(made)) == [("Plan the run", "waiting")]
+    asked = await desk.run(made)
+    (card,) = (await desk.chats.read("/decisions"))["no_rush"]
+    assert (states(asked), asked["parts"][0]["decision_id"]) == ([("Plan the run", "waiting")], card["id"])
 
     await desk.answer({"template": "choose", "option": "fri"})
     await desk.work()

@@ -31,8 +31,8 @@ from jess.commands.items.common import (
 )
 from jess.commands.items.create import example_item
 from jess.commands.items.waiting import SetWaiting
-from jess.commands.layer import Actor, Command, Done, execute
-from jess.commands.series.engine import finish, oldest_open
+from jess.commands.layer import Actor, AgentsRight, Command, Done, execute
+from jess.commands.series.engine import finish, oldest_open, said
 from jess.db.models import Item, WaitingOn
 
 
@@ -62,10 +62,13 @@ def _open_under(item_id: UUID) -> Select[UUID]:
 
 async def drop(session: AsyncSession, item_ids: list[UUID]) -> None:
     """Drop these items, as one drop: they come back together."""
+    from jess.commands.reminders.closing import close_cards  # noqa: PLC0415 - reminders read items
+
     await close_waits(session, item_ids)
     statement = update(Item).where(Item.id.in_(item_ids))
     await session.execute(statement.values(status_before_drop=Item.status, status=Status.DROPPED, drop_id=uuid.uuid7()))
     await _free(session, item_ids)
+    await close_cards(session, item_ids)
 
 
 async def _free(session: AsyncSession, item_ids: list[UUID]) -> None:
@@ -103,17 +106,21 @@ class Complete(Command[ItemView]):
     """
 
     command = "items.complete"
+    agents_right = AgentsRight.UPDATE
     item_id: UUID
     drop_open: bool = False
 
     async def apply(self, session: AsyncSession) -> Done[ItemView]:
+        from jess.commands.reminders.closing import close_cards, close_occurrence  # noqa: PLC0415 - reminders read items
+
         item = await get_item(session, self.item_id)
         if item.status == Status.DROPPED:
             raise ItemDroppedError(item)
         if (occurrence := await oldest_open(session, item.id, lock=True)) is not None:
             await finish(session, occurrence)
             await _free(session, [item.id])
-            summary = f"Finished {quoted(item.title)} of {occurrence.scheduled_on.isoformat()}"
+            await close_occurrence(session, occurrence.id)
+            summary = f"Finished {quoted(item.title)} of {said(occurrence)}"
             return Done(summary, view(item), space_id=item.space_id)
         summary = f"Finished {quoted(item.title)}"
         if open_ids := list((await session.execute(_open_under(item.id))).scalars()):
@@ -126,6 +133,7 @@ class Complete(Command[ItemView]):
             statement = update(Item).where(Item.id == item.id)
             await session.execute(statement.values(status=Status.DONE, done_at=func.now()))
             await _free(session, [item.id])
+            await close_cards(session, [item.id])
         item = await get_item(session, item.id)
         return Done(summary, view(item), space_id=item.space_id)
 
@@ -165,6 +173,7 @@ class BringBack(Command[ItemView]):
 
     async def apply(self, session: AsyncSession) -> Done[ItemView]:
         from jess.commands.captures.asking import ask_again  # noqa: PLC0415 - sorting uses the items' commands
+        from jess.commands.reminders.closing import open_again  # noqa: PLC0415 - reminders read items
 
         item = await get_item(session, self.item_id)
         if item.status != Status.DROPPED:
@@ -189,6 +198,7 @@ class BringBack(Command[ItemView]):
         )
         await session.execute(update(WaitingOn).where(WaitingOn.id.in_(last_waits)).values(closed_at=None))
         await ask_again(session, ids)
+        await open_again(session, ids)
         others = len(ids) - 1
         summary = f"Brought back {quoted(item.title)}" + (f", with {items_word(others)} under it" if others else "")
         item = await get_item(session, item.id)

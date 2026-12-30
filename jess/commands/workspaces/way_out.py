@@ -5,6 +5,7 @@ import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from uuid import UUID
 
 from jess.commands.layer import CommandError
 from jess.commands.runs.leases import RENEW_EVERY, HeldRun
@@ -21,6 +22,8 @@ class WayOut:
 
     token: str | None = field(default=None, repr=False)
     environment: dict[str, str] = field(default_factory=dict, repr=False)
+    # What stands for each key, by the secret's id
+    placeholders: dict[UUID, str] = field(default_factory=dict, repr=False)
 
     @property
     def is_open(self) -> bool:
@@ -39,7 +42,7 @@ async def way_out(held: HeldRun, asked: StartEgress | None) -> AsyncIterator[Way
         try:
             # One key at most, for the one service it is for (D174)
             environment: dict[str, str] = dict(zip((KEY_VARIABLE,), given.placeholders.values(), strict=False))
-            yield WayOut(given.token, environment)
+            yield WayOut(given.token, environment, given.placeholders)
         finally:
             keeping.cancel()
             with contextlib.suppress(asyncio.CancelledError):

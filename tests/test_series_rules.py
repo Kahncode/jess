@@ -1,6 +1,7 @@
 """The time math of repeating series (tech §3.2): month ends, summer time, and the dates a rule falls on."""
 
 import calendar
+from collections.abc import Iterator
 from datetime import date, datetime, time, timedelta
 from itertools import islice, pairwise
 from zoneinfo import ZoneInfo
@@ -9,7 +10,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from jess.commands.series.rules import RuleError, Unit, after_done, check_rule, comes_at, dates
+from jess.commands.series.rules import RuleError, Unit, after_done, check_rule, comes_at, slots
 
 PARIS = ZoneInfo("Europe/Paris")
 # Zones with summer time both ways round the year, and one whose change is 30 minutes
@@ -20,6 +21,10 @@ TIMES = st.times().map(lambda moment: moment.replace(second=0, microsecond=0))
 
 def local(day: date, at: time, zone: ZoneInfo) -> datetime:
     return comes_at(day, at, zone).astimezone(zone)
+
+
+def dates(rule: str, starts_on: date) -> Iterator[date]:
+    return (day for day, _ in slots(rule, starts_on))
 
 
 def test_a_weekly_series_keeps_its_local_time_across_both_summer_time_changes() -> None:
@@ -48,6 +53,12 @@ def test_a_weekly_series_keeps_its_local_time_across_both_summer_time_changes() 
 )
 def test_a_day_a_month_does_not_have_falls_on_its_last_day(rule: str, starts_on: date, expected: list[date]) -> None:
     assert list(islice(dates(rule, starts_on), len(expected) + 1))[: len(expected)] == expected
+
+
+def test_a_rule_that_ends_after_a_number_of_times_counts_each_time_of_a_day() -> None:
+    first, second, morning, evening = date(2027, 1, 4), date(2027, 1, 5), time(8), time(20)
+    found = list(slots("FREQ=DAILY;COUNT=3", first, [morning, evening]))
+    assert found == [(first, morning), (first, evening), (second, morning)]
 
 
 def test_after_it_was_last_done_a_month_end_falls_on_the_last_day() -> None:

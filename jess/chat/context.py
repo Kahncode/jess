@@ -6,7 +6,7 @@ What a chat's model reads (tech §4.5), in one order, so that the provider's cac
    turn: what you save meanwhile is read from then on.
 2. The boundary of the cache (`jess.agents.loop`).
 3. What was said, then what is true now: the time, the chat's items or page of the brain, your scheduling rules, how the
-   interview about your writing goes, the guide you are on, and the core facts once they aren't those of the stable part.
+   interview about your writing goes, the work it handed over, the guide you are on, and the core facts once they aren't those of the stable part.
    Each is given again only once it changed, so nothing said before is rewritten.
 """
 
@@ -29,6 +29,7 @@ from jess.ai.failures import RequestRefusedError
 from jess.assistant import assistant_name
 from jess.chat.pictures import with_pictures
 from jess.chat.rituals import ritual_part
+from jess.chat.runs_of import live_work
 from jess.chat.store import linked_items, touch
 from jess.commands.agreement.soul import read_soul
 from jess.commands.agreement.texts import how_to_work
@@ -49,6 +50,7 @@ from jess.tools.loaded import CORE_LOADED, Loaded, loaded_in, record_sources
 
 # The budget of what is true now: the first items of the chat, each cut at this many characters
 _MOST_ITEMS, _ITEM_LENGTH = 5, 12_000
+_WORK = "work in the background now"
 
 
 async def stable_part(session: AsyncSession, chat: Chat, data: Path | None, core_facts: str | None) -> str:
@@ -59,16 +61,22 @@ async def stable_part(session: AsyncSession, chat: Chat, data: Path | None, core
     stable = prompt("interview" if interview else "chat", name)
     if part := await ritual_part(session, chat.id, name):
         stable += f"\n\n{part}"
+    if chat.agent_key_id is not None:
+        stable += f"\n\n{prompt('agents-chat', name)}"
     items = await linked_items(session, chat.id)
     if working := await how_to_work(session, await item_space(session, items[0] if items else None)):
         stable += f"\n\n{working}"
     if soul := (await read_soul(session)).body.strip():
         stable += f"\n\n# How the user wants you to talk\n\n{soul}"
     spaces = await spaces_of(session, item_id=None, chat_id=chat.id)
-    # An interview has no tool to run one
-    if not interview and (scripts := await script_index(session, spaces)):
+    # An interview has no tool to run one, nor has a chat of another agent
+    if not interview and chat.agent_key_id is None and (scripts := await script_index(session, spaces)):
         stable += f"\n\n{scripts}"
-    if not interview and (skills := await skill_index(session, spaces, datetime.now(UTC))):
+    if (
+        not interview
+        and chat.agent_key_id is None
+        and (skills := await skill_index(session, spaces, datetime.now(UTC)))
+    ):
         stable += f"\n\n{skills}"
     if core_facts:
         stable += f"\n\n{core_facts}"
@@ -125,12 +133,22 @@ async def true_now(
     """What changed since it was last given, the time always. `about`: what the chat is on (`items_now`, `page_now`)."""
     zone = ZoneInfo((await read_settings(session)).home_time_zone or "UTC")
     given = [now.astimezone(zone).strftime(f"It is %A %Y-%m-%d %H:%M, {zone.key}.")]
-    blocks = [*about, _block("scheduling rules", _json(await list_rules(session)))]
+    # A rule may name anyone, or a calendar of any space
+    rules = [] if chat.agent_key_id else [_block("scheduling rules", _json(await list_rules(session)))]
+    blocks = [*about, *rules]
     if (interview := await interview_of(session, chat.id)) is not None:
         blocks.append(_block("interview", json.dumps(await interview_so_far(session, interview), ensure_ascii=False)))
+    if (work := _block(_WORK, await _work_now(session, chat.id))) != _block(_WORK, "None") or _last_like(history, work):
+        blocks.append(work)
     if chat.guide is not None:
         blocks.append(_block("setup guide", json.dumps(chat.guide, ensure_ascii=False)))
     return given + [each for each in blocks if not alike(_last_like(history, each) or "", each)]
+
+
+async def _work_now(session: AsyncSession, chat_id: UUID) -> str:
+    """By the names a turn gave it: where it is may be someone else's words."""
+    how = {"working": "at work", "waiting": "waits for the user"}
+    return "\n".join(f"- {each.title}: {how[each.state]}" for each in await live_work(session, chat_id)) or "None"
 
 
 async def items_now(work: Work, gate: Gate, chat_id: UUID) -> str:

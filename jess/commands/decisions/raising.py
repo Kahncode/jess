@@ -34,7 +34,7 @@ from jess.commands.decisions.views import (
     is_due,
     item_space,
 )
-from jess.commands.layer import Command, CommandError, Done
+from jess.commands.layer import AgentsRight, Command, CommandError, Done
 from jess.db.models import Decision
 from jess.db.user import require_user
 from jess.jobs import defer_at
@@ -163,6 +163,7 @@ class RaiseDecision(Command[DecisionView | None]):
 
     command = "decisions.raise"
     apart = True
+    agents_right = AgentsRight.ASK_YOU
     kind: KindName
     matter_key: MatterKey
     # The state the matter is raised with: a closed card is raised again only once it differs
@@ -219,6 +220,8 @@ class RaiseApproval(Command[DecisionView | None]):
     expires_at: AwareDatetime
     # Also when you said yes to this very action before. Only for one that is known not to be so any more
     again_after_yes: bool = False
+    # What code knows of why it asks, for the card alone: no part of the action, so another reason never asks again
+    about: dict[str, Any] | None = None
 
     async def apply(self, session: AsyncSession) -> Done[DecisionView | None]:
         kind = get_kind(self.kind)
@@ -231,13 +234,14 @@ class RaiseApproval(Command[DecisionView | None]):
         card = Card(
             self.kind,
             Template.APPROVE,
-            kind.describe(action).model_dump(mode="json"),
+            kind.describe_for(action, self.about).model_dump(mode="json"),
             ActionRef.of(action).model_dump(mode="json"),
             self.matter_key,
             material,
             self.item_id,
             self.decide_by,
             self.expires_at,
+            self.about,
         )
         return await raise_card(session, card, again_after_yes=self.again_after_yes)
 
@@ -257,6 +261,7 @@ def approval(  # noqa: PLR0913 - the card's fields
     item_id: UUID | None = None,
     decide_by: datetime | None = None,
     again_after_yes: bool = False,
+    about: dict[str, Any] | None = None,
 ) -> RaiseApproval:
     """The command that raises an approval for this exact action."""
     return RaiseApproval(
@@ -267,4 +272,5 @@ def approval(  # noqa: PLR0913 - the card's fields
         decide_by=decide_by,
         expires_at=expires_at,
         again_after_yes=again_after_yes,
+        about=about,
     )

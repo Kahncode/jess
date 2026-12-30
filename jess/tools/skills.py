@@ -104,7 +104,7 @@ declare(Gave, Whose.ROW)
 async def _named(session: AsyncSession, call: Call, name: str) -> tuple[Skills, SkillRow]:
     skills = await settle(session)
     row = skills.named(name)
-    spaces = await spaces_of(session, item_id=call.held.item_id, chat_id=call.held.chat_id)
+    spaces = await spaces_of(session, item_id=call.held.item_id, chat_id=call.held.about_chat_id)
     if not is_for(row.space_id, spaces):
         raise SkillOtherSpaceError
     return skills, row
@@ -118,7 +118,7 @@ async def _named(session: AsyncSession, call: Call, name: str) -> tuple[Skills, 
 )
 async def find(call: Call, wanted: FindSkills) -> Result:
     async with call.transaction() as session:
-        spaces = await spaces_of(session, item_id=call.held.item_id, chat_id=call.held.chat_id)
+        spaces = await spaces_of(session, item_id=call.held.item_id, chat_id=call.held.about_chat_id)
         found = await list_skills(session, await settle(session), spaces, call.clock())
     if wanted.words.strip():
         found = matching(found, wanted.words, _FOUND_AT_MOST)

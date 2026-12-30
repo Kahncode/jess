@@ -14,10 +14,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from jess.commands.decisions.better_model import ModelBeside
 from jess.commands.decisions.day_email import MailDayBeside
 from jess.commands.decisions.message import AskedIn, MeetingChecked, MessageBeside, MessageShown
+from jess.commands.decisions.own_rule import OwnRuleBeside
 from jess.commands.decisions.planned import MovesBeside, NoFitBeside, PutOffBeside
 from jess.commands.decisions.recipient import RecipientBeside
 from jess.commands.decisions.templates import Fact
 from jess.commands.decisions.thread import ThreadBeside, ThreadRead
+from jess.commands.items.common import ItemRef
 from jess.commands.scheduling.kinds import Parameters
 from jess.commands.scheduling.scope import ScopeView
 from jess.db.mcp_models import ServerProblem
@@ -140,6 +142,16 @@ class CaptureBeside(_Beside):
     projects: int = 0
 
 
+class AgentBeside(_Beside):
+    """What an agent of yours added that waits for your yes: its words, as text."""
+
+    kind: Literal["agent"] = "agent"
+    key_id: UUID
+    # As you named its key
+    name: str
+    items: list[ItemRef]
+
+
 class LabelFor(_Beside):
     item_id: UUID
     title: str
@@ -176,10 +188,10 @@ class RuleBeside(_Beside):
 class FoundIn(BaseModel, frozen=True):
     """Where a text from outside is, and who wrote it, as far as Jess knows."""
 
-    place: Literal["event", "calendar", "capture", "item", "label", "contact", "page", "tool", "email", "source"]
+    place: Literal["event", "calendar", "capture", "item", "label", "contact", "page", "tool", "email", "source", "web"]
     # The event's, the capture's, the task's, the label's, the file's; None: it has none
     id: UUID | None = None
-    # The event's or the task's title, the label's name, the path of a page of the brain, or how it came: `shared`, `pasted`. Someone else's words too
+    # The event's or the task's title, the label's name, the path of a page of the brain, the address of one of the web, or how it came: `shared`, `pasted`. Someone else's words too
     name: str | None = None
     # The address of who wrote it
     who: str | None = None
@@ -243,6 +255,12 @@ class UncertainBeside(_Beside):
     page: str | None
 
 
+class HomeRouteBeside(_Beside):
+    """The offer to go out from your home: what changes is the same for everyone, so the app says it."""
+
+    kind: Literal["home_route"] = "home_route"
+
+
 type Beside = Annotated[
     ReminderBeside
     | MissedBeside
@@ -255,15 +273,18 @@ type Beside = Annotated[
     | PutOffBeside
     | CaptureBeside
     | ThreadBeside
+    | AgentBeside
     | LabelBeside
     | AllowBeside
     | RuleBeside
+    | OwnRuleBeside
     | InjectionBeside
     | StrangersBeside
     | MailDayBeside
     | EffectBeside
     | MessageBeside
     | UncertainBeside
+    | HomeRouteBeside
     | ModelBeside,
     Field(discriminator="kind"),
 ]

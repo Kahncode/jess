@@ -287,6 +287,12 @@ dialog.modal:not([open]) { display: none; }
 .work > summary { cursor: pointer; color: var(--ink-muted); font-size: 14px; }
 .work pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
+/* A table Jess wrote (markdown.tsx) */
+.md-table { overflow-x: auto; }
+.md-table table { border-collapse: collapse; width: 100%; }
+.md-table :is(td, th) { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); font-weight: 400; vertical-align: baseline; }
+.md-table th { color: var(--ink-muted); }
+
 /* Pencil: strokes drawn by the pencil's code */
 .pencil { position: absolute; overflow: visible; pointer-events: none; fill: none; stroke: var(--accent); stroke-linecap: round; stroke-linejoin: round; filter: url(#graphite); }
 .pencil.in-flow { position: static; }
@@ -2641,7 +2647,7 @@ DAILY.INBOX = (() => {
 // action and a link to the exact page in its sentence, then a test. "Help me with this" opens a chat beside it that knows the guide and the step.
 J.guide = (() => {
   const step = (n, title, body = '', sub = '') => `<section class="j-sec"><div><h3><span class="num">${n}.</span> ${title}</h3>${sub ? `<p class="muted">${sub}</p>` : ''}</div>${body}</section>`;
-  const secret = (label, value = '') => `<label class="j-sec" style="gap:4px"><span class="label">${label}</span><span class="field secret">${icon('lock')}<input type="password" ${value ? `value="${value}"` : ''} aria-label="${label}"></span><span class="small muted">Goes straight to your vault. I never see it.</span></label>`;
+  const secret = (label, value = '', hint = 'Goes straight to your vault. I never see it.') => `<label class="j-sec" style="gap:4px"><span class="label">${label}</span><span class="field secret">${icon('lock')}<input type="password" ${value ? `value="${value}"` : ''} aria-label="${label}"></span><span class="small muted">${hint}</span></label>`;
   const help = go => `<p class="small">Stuck, or does the page look different? ${J.link('Help me with this', go)}</p>`;
 
   /* A chat like any other. It has the guide, the step and the last test; never a key. */
@@ -3241,15 +3247,19 @@ const Plan = (() => {
   const toggles = (label, names, on, css = 'row') => `<div class="p-field">${label ? `<span class="label">${label}</span>` : ''}<div class="${css}">${names.map(n => `<button class="btn sm ${on.includes(n) ? 'p-on' : ''}" aria-pressed="${on.includes(n)}">${n}</button>`).join('')}</div></div>`;
   const plain = (names, on) => `<span class="seg">${names.map(name => `<button aria-pressed="${name === on}">${name}</button>`).join('')}</span>`;
   const month = on => `<div class="row">${plain(['Days of the month', 'A day of the week'], on)}</div>`;
-  const chosen = (every, unit, parts, next, act, at) => `<div class="card" data-from="fixed"><h3>Repeat</h3>${kinds('On a schedule')}
+  const chosen = (every, unit, parts, next, act, at, missed = 'It stays, marked late, until you do it. The next one keeps its date.') => `<div class="card" data-from="fixed"><h3>Repeat</h3>${kinds('On a schedule')}
     <div class="row p-fields">${field('Every', every, true)}${pick('', unit)}${field('From', '17/12/26', true)}${at ? field('At', at, true) : ''}</div>${parts}
-    <div class="p-field"><span class="label">If one is missed</span><div class="row">${plain(['Still needed', 'Skip it'], 'Still needed')}</div><span class="small muted">It stays, marked late, until you do it. The next one keeps its date.</span></div>
+    <div class="p-field"><span class="label">If one is missed</span><div class="row">${plain(['Still needed', 'Skip it'], 'Still needed')}</div><span class="small muted">${missed}</span></div>
     <p class="small muted">Next: ${next}. Times are where you are. <button class="d-link">Use one time zone</button></p>${buttons('Repeat', act)}</div>`;
   const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const DATES = [...Array.from({ length: 31 }, (_, i) => String(i + 1)), 'The last day'];
   const ends = `<div class="p-field"><span class="label">Ends</span><div class="row p-fields">${plain(['Never', 'On a date', 'After some times'], 'After some times')}${field('Times', '10', true)}</div></div>`;
-  Plan.repeatWeek = () => chosen('1', 'weeks', toggles('On', WEEK, WEEK.slice(0, 5)) + links('Only the day it starts on', 'No set time', 'Set when it ends'), 'Thu 17/12, then Fri 18/12', 'repeating-week', '18:00');
+  Plan.repeatWeek = () => chosen('1', 'weeks', toggles('On', WEEK, WEEK.slice(0, 5)) + links('Only the day it starts on', 'Add a time', 'Every few hours', 'No set time', 'Set when it ends'), 'Thu 17/12, then Fri 18/12', 'repeating-week', '18:00');
+  // Several times a day, one by one or every few hours (D190)
+  const each = n => `Each one stays, marked late, until you do it: after a missed day, there are ${n} to do.`;
+  Plan.repeatTimes = () => chosen('1', 'days', `<div class="row p-fields">${field('And at', '20:00', true)}<button class="btn sm">Remove</button></div>` + links('Add a time', 'Every few hours', 'No set time', 'Set when it ends'), 'Thu 17/12, 20:00, then Fri 18/12, 08:00', 'repeating-times', '08:00', each(2));
+  Plan.repeatHours = () => chosen('1', 'days', `<div class="row p-fields">${field('Hours apart', '3', true)}${field('First at', '09:00', true)}${field('Last by', '18:00', true)}</div><p class="small muted">At 09:00, 12:00, 15:00 and 18:00.</p>` + links('Choose each time', 'No set time', 'Set when it ends'), 'Thu 17/12, 12:00, then Thu 17/12, 15:00', 'repeating-hours', '', each(4));
   Plan.repeatEnds = () => chosen('2', 'weeks', toggles('On', WEEK, ['Tue', 'Thu']) + ends + links('Monday to Friday', 'Only the day it starts on', 'Set a time'), 'Thu 17/12, then Tue 29/12', 'repeating-ends');
   Plan.repeatMonth = () => chosen('1', 'months', month('Days of the month') + toggles('', DATES, ['The last day'], 'p-dates') + links('Only the day it starts on', 'Set a time', 'Set when it ends'), 'Thu 31/12, then 31/01/27', 'repeating-month');
   Plan.repeatYear = () => chosen('1', 'years', toggles('In', MONTHS, ['March', 'September']) + month('A day of the week') + `<div class="row p-fields">${pick('', 'The first')}${pick('', 'Monday')}</div>` + links('Only the day it starts on', 'Set a time', 'Set when it ends'), '01/03/27, then 06/09/27', 'repeating-year');
@@ -3272,11 +3282,12 @@ const Plan = (() => {
   Plan.repeatLines = {
     repeating: "Every 2 years, from 14/12/24. Next: 14/12/28. If it's missed, it stays until done.", 'repeating-after': 'Every 12 months after you last did it. Next: about 05/10/27.',
     'repeating-week': "Every weekday at 18:00. Next: Thu 17/12. If it's missed, it stays until done.", 'repeating-ends': "Every 2 weeks on Tuesday and Thursday, 10 times. Next: Thu 17/12. If it's missed, it stays until done.",
+    'repeating-times': "Every day at 08:00 and 20:00. Next: Thu 17/12, 20:00. If it's missed, it stays until done.", 'repeating-hours': "Every day, every 3 hours from 09:00 to 18:00. Next: Thu 17/12, 12:00. If it's missed, it stays until done.",
     'repeating-month': "The last day of each month. Next: Thu 31/12. If it's missed, it stays until done.", 'repeating-year': "The first Monday of March and September. Next: 01/03/27. If it's missed, it stays until done.",
     reminding: "I'll remind you Thu 17/12 at 14:30", 'reminding-when': "I'll remind you when Book the room is done, or Fri 18/12 at the latest",
-    'moved-one': 'This one moved to Sat 19/12 10:00. The others stay', 'skipped-one': 'Skipped Sun 20/12. Next: Sun 27/12',
+    'moved-one': 'This one moved to Sat 19/12 10:00. The others stay', 'skipped-one': 'Skipped Sun 20/12, 10:00. Next: Sun 27/12, 10:00',
   };
-  Plan.repeatForms = { repeat: Plan.repeatForm, 'repeat-skip': it => Plan.repeatForm(it, true), 'repeat-after': Plan.repeatAfter, 'repeat-week': Plan.repeatWeek, 'repeat-ends': Plan.repeatEnds, 'repeat-month': Plan.repeatMonth, 'repeat-year': Plan.repeatYear, remind: Plan.remindForm, 'remind-when': Plan.remindWhen, 'move-one': Plan.moveOne };
+  Plan.repeatForms = { repeat: Plan.repeatForm, 'repeat-skip': it => Plan.repeatForm(it, true), 'repeat-after': Plan.repeatAfter, 'repeat-week': Plan.repeatWeek, 'repeat-ends': Plan.repeatEnds, 'repeat-times': Plan.repeatTimes, 'repeat-hours': Plan.repeatHours, 'repeat-month': Plan.repeatMonth, 'repeat-year': Plan.repeatYear, remind: Plan.remindForm, 'remind-when': Plan.remindWhen, 'move-one': Plan.moveOne };
 
   /** The past and next times of a repeating item: [when, what, open]. Open ones can be moved or skipped alone. */
   Plan.times = it => {
@@ -3482,8 +3493,8 @@ const Plan = (() => {
     return draw;
   };
 
-  const PAGES = { Task: 'Compare boiler quotes', 'Simple task': 'Call the bank about the rate', "Jess's task": 'Find three examples', 'Jess paused': 'Compare boiler quotes', Project: 'Northwind workshop', Goal: 'Run 10 km by June', 'More menu': 'Compare boiler quotes', 'Wait for someone': 'Compare boiler quotes', Labels: 'Compare boiler quotes', 'Notes changed elsewhere': 'Compare boiler quotes', 'Finish a project': 'Northwind workshop', Repeat: 'Car inspection', 'Repeat on weekdays': 'Water the plants', 'Repeat, then end': 'Water the plants', 'Repeat in a month': 'Water the plants', 'Repeat in chosen months': 'Water the plants', 'Repeat, after': 'Oil change', 'On a schedule, late': 'Car inspection', 'After it\'s done': 'Oil change', 'Skip if missed': 'Water the plants', 'Move one time': 'Water the plants', 'Remind me': 'Call the bank about the rate', 'Remind me, when': 'Invite the last guests', 'Choose a place': 'Oil change', 'Choose a place, no map': 'Oil change', 'When it can happen': 'Call the bank about the rate', 'When a project can happen': 'Contoso quote', 'Who it is with': 'Check the numbers together', 'No time in common': 'Check the numbers together' };
-  const MORE = { 'More menu': 'menu', 'Wait for someone': 'wait', Labels: 'labels', 'Finish a project': 'finish', Repeat: 'repeat', 'Repeat on weekdays': 'repeat-week', 'Repeat, then end': 'repeat-ends', 'Repeat in a month': 'repeat-month', 'Repeat in chosen months': 'repeat-year', 'Repeat, after': 'repeat-after', 'Move one time': 'move-one', 'Remind me': 'remind', 'Remind me, when': 'remind-when', 'Choose a place': 'place', 'Choose a place, no map': 'place-typed', 'When it can happen': 'can-happen', 'When a project can happen': 'can-happen', 'Who it is with': 'people', 'No time in common': 'people-never' };
+  const PAGES = { Task: 'Compare boiler quotes', 'Simple task': 'Call the bank about the rate', "Jess's task": 'Find three examples', 'Jess paused': 'Compare boiler quotes', Project: 'Northwind workshop', Goal: 'Run 10 km by June', 'More menu': 'Compare boiler quotes', 'Wait for someone': 'Compare boiler quotes', Labels: 'Compare boiler quotes', 'Notes changed elsewhere': 'Compare boiler quotes', 'Finish a project': 'Northwind workshop', Repeat: 'Car inspection', 'Repeat on weekdays': 'Water the plants', 'Repeat, then end': 'Water the plants', 'Repeat at several times': 'Water the plants', 'Repeat every few hours': 'Water the plants', 'Repeat in a month': 'Water the plants', 'Repeat in chosen months': 'Water the plants', 'Repeat, after': 'Oil change', 'On a schedule, late': 'Car inspection', 'After it\'s done': 'Oil change', 'Skip if missed': 'Water the plants', 'Move one time': 'Water the plants', 'Remind me': 'Call the bank about the rate', 'Remind me, when': 'Invite the last guests', 'Choose a place': 'Oil change', 'Choose a place, no map': 'Oil change', 'When it can happen': 'Call the bank about the rate', 'When a project can happen': 'Contoso quote', 'Who it is with': 'Check the numbers together', 'No time in common': 'Check the numbers together' };
+  const MORE = { 'More menu': 'menu', 'Wait for someone': 'wait', Labels: 'labels', 'Finish a project': 'finish', Repeat: 'repeat', 'Repeat on weekdays': 'repeat-week', 'Repeat, then end': 'repeat-ends', 'Repeat at several times': 'repeat-times', 'Repeat every few hours': 'repeat-hours', 'Repeat in a month': 'repeat-month', 'Repeat in chosen months': 'repeat-year', 'Repeat, after': 'repeat-after', 'Move one time': 'move-one', 'Remind me': 'remind', 'Remind me, when': 'remind-when', 'Choose a place': 'place', 'Choose a place, no map': 'place-typed', 'When it can happen': 'can-happen', 'When a project can happen': 'can-happen', 'Who it is with': 'people', 'No time in common': 'people-never' };
   screen({
     id: 'item', group: 'Plan', name: 'Task, project or goal', tab: 'Projects',
     note: 'One page for everything. The frame never changes; a part shows only when there is something in it, and the notes are plain text you or I write.',
@@ -4105,7 +4116,7 @@ Plan.week = (() => {
     ${J.section('Lately', J.from('setup', J.lines([J.line('Marked "Fix the invoice export" done', 'Today 10:12'), J.line('Asked me what Northwind decided about the logo', 'Today 09:58', J.link('Open the chat', 'chats:Another agent')), J.line('Added "Renew the certificate"', 'Yesterday 17:40. Waiting for your yes')])))}
     <p>${J.link('All it did', 'activity')}</p>${limits}</div></div>`;
   const make = `${head('Let another agent in', 'Any agent on your own devices. Each gets a key of its own.')}<div class="j-two"><div class="j-page">${J.field('Its name', '', 'Claude Code')}${rights(false)}</div><div class="j-page">${spaces}${limits}<div><button class="btn primary" data-go="settings:An agent's key">Make its key</button></div></div></div>`;
-  const CONFIG = '{\n  "mcpServers": {\n    "jess": {\n      "url": "https://jess.example.ts.net/mcp",\n      "headers": { "Authorization": "Bearer jess_example_key" }\n    }\n  }\n}';
+  const CONFIG = '{\n  "mcpServers": {\n    "jess": {\n      "type": "http",\n      "url": "https://jess.example.ts.net/mcp",\n      "headers": { "Authorization": "Bearer jess_example_key" }\n    }\n  }\n}';
   const key = `${head('Claude Code can come in', 'Copy this now. The key is not shown again.')}<div class="j-page" style="max-width:640px">${J.code(CONFIG)}<p>Add it to the agent's MCP servers. For a script, the address is ${J.out('jess.example.ts.net/api')}, with the same key.</p><p class="small muted">It works only on devices in your tailnet.</p><div><button class="btn primary" data-go="settings:Another agent">Done</button></div></div>`;
   J.agents = { agent, make, key };
 })();
@@ -4274,9 +4285,18 @@ Plan.week = (() => {
 (() => {
   const { step, secret, help } = J.guide;
   const inSettings = (back, title, sub, body) => `<div class="j-page" style="max-width:640px">${J.back(back, `settings:${back}`)}<div class="j-head"><div><h2>${title}</h2><p class="muted">${sub}</p></div></div>${body}</div>`;
+  // Tailscale's default rule, from "*" to "*", would cancel ours: it starts from your own devices instead (D191)
+  const RULES = `"tagOwners": {
+  "tag:jess-exit": ["autogroup:admin"],
+},
+"grants": [
+  {"src": ["autogroup:member"], "dst": ["*"], "ip": ["*"]},
+  {"src": ["tag:jess-exit"], "dst": ["autogroup:internet"], "ip": ["*"]},
+],`;
+  const key = secret('Tailscale key', '', 'Used once, to join your tailnet, and kept nowhere. I never see it.');
   J.pages['Read from home'] = () => inSettings('Tools and models', 'Browse from home', 'Sites and search engines often refuse servers. Through a computer at home they let me in, and I get no access to your home network. About 5 minutes, once.', `
-    ${step(1, 'Let your computer pass my traffic on', '', `In Tailscale on that computer, turn on "Run exit node". Then allow it on ${J.out('its page in Tailscale')}, under Edit route settings.`)}
-    ${step(2, 'Give me a rule and a key', `${J.code('"tagOwners": { "tag:jess-exit": ["autogroup:admin"] },\n"grants": [{\n  "src": ["tag:jess-exit"],\n  "dst": ["autogroup:internet"],\n  "ip": ["*"]\n}]')}${secret('Tailscale key')}`, `Add these lines to ${J.out('your access rules')}. They let me out to the internet, and to none of your devices. Then make ${J.out('an auth key')}, used once, with the tag jess-exit.`)}
+    ${step(1, 'Let your computer pass my traffic on', '', `In Tailscale on that computer, choose "Exit node", then "Run exit node". On Linux, it takes ${J.out('two commands')}. Then find it in ${J.out('Machines')}, choose "Edit exit node" in its menu, and tick "Allow exit node routing".`)}
+    ${step(2, 'Give me a rule and a key', `${J.code(RULES)}<p class="muted">Your own devices still reach everything, this server too. A device with a tag can be reached, but reaches nothing until a rule names it. Then, in ${J.out('Keys')}, choose "Generate auth key": leave Reusable off, turn on Pre-approved and Tags, and pick tag:jess-exit.</p>${key}`, `In ${J.out('Access controls')}, JSON editor, put these lines in place of "grants", or of "acls" if you have that instead, then save. Keep any other tag or rule you wrote, but none that starts from "*": rules add up, so that one would let me reach your devices.`)}
     ${step(3, 'Choose the computer', J.from('setup', `<div>${J.seg(['Desk computer', 'Laptop'], 'Desk computer')}</div>`))}
     ${help('')}<div><button class="btn primary" data-go="settings:Tools and models">Test it</button></div>`);
   const pick = (text, sub, on) => `<button class="opt" aria-pressed="${on}"><i></i><span>${text}${J.note(sub)}</span></button>`;

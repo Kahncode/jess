@@ -11,15 +11,15 @@ from there, with the same stable part: what the task says, how to work with you,
 then the core facts. Its calls are never typed ones: at a limit, it stops (D99).
 """
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from uuid import UUID
+from typing import Any
 
 from pydantic import BaseModel
 
 from jess.agents.history import restored, stored
-from jess.agents.loop import AgentLoop, Waiting
+from jess.agents.loop import AgentLoop, Waiting, Watcher
 from jess.ai.client import ModelCalls
 from jess.ai.failures import ModelCallError
 from jess.commands.agreement.texts import how_to_work
@@ -32,6 +32,7 @@ from jess.commands.runs.leases import HeldRun
 from jess.commands.runs.parking import Parked
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.skills.listing import skill_index
+from jess.db.plain import plain
 from jess.tools.loaded import CORE_LOADED, Loaded, record_sources
 
 
@@ -44,32 +45,45 @@ class AgentTask[T: BaseModel]:
     output: type[T]
     # How the run ended, from what the model answered
     outcome: Callable[[T], Outcome]
+    # Its own model; None: the one of its role
+    model: str | None = None
+    # What follows what it says between its steps
+    watcher: Watcher = field(default_factory=Watcher)
+    # Given its answer, what of the user's it still waits for, in a line: it ends there too, and `go_on_from` gives it
+    # what came of that as `told`
+    waits: Callable[[T], Awaitable[str | None]] | None = None
     clock: Callable[[], datetime] = field(default=lambda: datetime.now(UTC))
 
 
 async def in_background[T: BaseModel](held: HeldRun, task: AgentTask[T]) -> Outcome | Parked:
-    user_id = held.record.user_id
-    assert user_id is not None  # noqa: S101 - a run is someone's
     try:
-        ended = await _run(held, task, user_id)
+        ended = await attempt(held, task)
     except ModelCallError as error:
         return Outcome(result=RunResult.FAILED, output=f"Stopped: {error}")
     return ended if isinstance(ended, Parked) else task.outcome(ended)
 
 
-async def _run[T: BaseModel](held: HeldRun, task: AgentTask[T], user_id: UUID) -> T | Parked:
+async def attempt[T: BaseModel](held: HeldRun, task: AgentTask[T]) -> T | Parked:
+    """Its answer, or what it waits for. Raises `ModelCallError` when a model gave none, or a limit stopped it."""
+    user_id = held.record.user_id
+    assert user_id is not None  # noqa: S101 - a run is someone's
     purpose = Purpose(task.role, item_id=held.item_id, routine=held.routine, run_id=held.id)
-    model = await ModelCalls(held.record.database, held.client).model(user_id, purpose)
+    model = await ModelCalls(held.record.database, held.client).model(user_id, purpose, name=task.model)
     stable = await _stable(held, task.stable) if held.state is None else held.state["stable"]
-    loop = AgentLoop(held, model, stable, task.output, clock=task.clock)
+    loop = AgentLoop(held, model, stable, task.output, watcher=task.watcher, clock=task.clock)
     if held.state is None:
         ended = await loop.run(task.text)
+    elif "told" in held.state:
+        ended = await loop.run(held.state["told"], restored(held.state["history"]))
     else:
-        asked = Waiting(held.state["call_id"], held.id, "", held.state["others"])
-        ended = await loop.run(None, restored(held.state["history"]), asked.results(held.state["answer"]))
+        asked = Waiting(held.state["call_id"], held.id, "", held.state["others"], held.state["script"])
+        ended = await loop.go_on(asked, held.state["answer"], restored(held.state["history"]))
+    state: dict[str, Any] = {"stable": stable, "history": stored(loop.messages)}
     if not isinstance(ended, Waiting):
-        return ended
-    state = {"stable": stable, "history": stored(loop.messages), "call_id": ended.call_id, "others": ended.others}
+        title = None if task.waits is None else await task.waits(ended)
+        return ended if title is None else Parked(title, state)
+    state |= {"call_id": ended.call_id, "others": ended.others}
+    state["script"] = plain(ended.script)
     return Parked(ended.title, state)
 
 
@@ -79,7 +93,7 @@ async def _stable(held: HeldRun, told: str) -> str:
         if core := await core_facts(session):
             await record_sources(session, held.id, Loaded(pages=CORE_LOADED))
         scripts = skills = None
-        spaces = await spaces_of(session, item_id=held.item_id, chat_id=held.chat_id)
+        spaces = await spaces_of(session, item_id=held.item_id, chat_id=held.about_chat_id)
         if "scripts_run" in held.grants:
             scripts = await script_index(session, spaces)
         if "skills_read" in held.grants:

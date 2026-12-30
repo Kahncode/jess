@@ -15,6 +15,7 @@ from httpx2 import ASGITransport, AsyncClient, Response
 from pydantic import SecretStr
 from structlog.testing import capture_logs
 
+from jess.api.agent_mcp import MCP_PATH
 from jess.api.main import create_app
 from jess.api.sessions import SESSION_COOKIE
 from jess.db.database import Database
@@ -24,7 +25,9 @@ from jess_secrets.api import Proxy
 from jess_secrets.callers import PROXY_PATH
 from jess_secrets.crypto import new_key
 from jess_secrets.vault import Vault
+from tests.agent_keys_desk import as_agent, make_key
 from tests.conftest import ADDRESS, signed_in_token, write_headers
+from tests.items import space
 from tests.secrets_service import TOKEN, client_of, details, service
 
 
@@ -112,6 +115,8 @@ async def test_without_the_vault_the_kit_is_unknown_and_the_app_still_answers(je
 
 # It never ends: what it sends is the tables a change wrote
 _STREAM = "/api/events"
+# These take the key of another agent of yours, never a session
+_AGENTS = re.compile(rf"/api/agent(/|$)|{MCP_PATH}$")
 
 
 def _routes(app: FastAPI) -> list[tuple[str, str]]:
@@ -120,7 +125,8 @@ def _routes(app: FastAPI) -> list[tuple[str, str]]:
         (method, re.sub(r"\{[^}]*\}", str(uuid7()), route.path))
         for route in iter_route_contexts(app.router.routes)
         if route.path is not None and route.path != _STREAM
-        for method in route.methods or ()
+        # The MCP server's names none: its clients post
+        for method in route.methods or ("POST",)
     }
     return sorted(found, key=lambda each: (each[1] == "/api/sign-out", each))
 
@@ -138,12 +144,20 @@ async def test_no_route_answers_with_the_master_key_or_the_check_code(
         given = proxy.credential.get_secret_value() if path.startswith(PROXY_PATH) else TOKEN
         return {"Authorization": f"Bearer {given}"}
 
+    async with jess.database.transaction(user_id=user_id) as session:
+        work = await space(session, "Work")
+    agent_key = (await make_key(jess.api, work))["secret"]
+
     with capture_logs() as events:
         await jess.look()
         assert (await jess.check(_code(kit))).status_code == 200
-        answers = [
-            await jess.api.request(method, path, headers=write_headers(), json={}) for method, path in _routes(jess.app)
-        ]
+        async with as_agent(jess.app, agent_key) as agent:
+            answers = [
+                await (agent if _AGENTS.match(path) else jess.api).request(
+                    method, path, headers=write_headers(), json={}
+                )
+                for method, path in _routes(jess.app)
+            ]
         async with AsyncClient(transport=ASGITransport(secrets), base_url="http://secrets") as client:
             answers += [
                 await client.request(method, path, headers=credential(path), json={})
@@ -152,7 +166,15 @@ async def test_no_route_answers_with_the_master_key_or_the_check_code(
 
     assert 401 not in {answer.status_code for answer in answers}
     paths = {answer.request.url.path for answer in answers}
-    assert {"/api/recovery-kit", "/api/secrets", "/recovery-kit", "/forward", f"{PROXY_PATH}policy"} <= paths
+    assert {
+        "/api/recovery-kit",
+        "/api/secrets",
+        "/api/agent/items",
+        MCP_PATH,
+        "/recovery-kit",
+        "/forward",
+        f"{PROXY_PATH}policy",
+    } <= paths
     seen = repr(events) + caplog.text + "".join(answer.text + repr(answer.headers) for answer in answers)
     encoded = [base64.b64encode(jess.key), base64.urlsafe_b64encode(jess.key), jess.key.hex().encode()]
     assert [form for form in encoded if form.decode() in seen] == []

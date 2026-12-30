@@ -20,6 +20,7 @@ from jess.commands.secrets.refusals import (
 )
 from jess.providers.calendars import CalendarProvider
 from jess.providers.contacts import ContactsProvider
+from jess.providers.files import FilesProvider
 from jess.providers.link import Answer
 from jess.providers.mail import MailProvider
 from jess.providers.problems import (
@@ -30,7 +31,7 @@ from jess.providers.problems import (
     SignInEndedError,
     UnreachableError,
 )
-from jess.providers.registry import calendars_of, contacts_of, mail_of
+from jess.providers.registry import calendars_of, contacts_of, files_of, mail_of
 from jess.providers.writing import WriteRefusedError
 from shared.forward_contract import ForwardRequest, ForwardResponse
 from shared.mail_contract import MailLabel
@@ -118,6 +119,10 @@ def calendars_through(client: SecretsClient, account: SignedInAccount) -> Calend
 
 def contacts_through(client: SecretsClient, account: SignedInAccount) -> ContactsProvider:
     return contacts_of(_provider(account), _link(client, account), account.project)
+
+
+def files_through(client: SecretsClient, account: SignedInAccount) -> FilesProvider:
+    return files_of(_provider(account), _link(client, account), account.project)
 
 
 def mail_through(

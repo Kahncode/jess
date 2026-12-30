@@ -14,6 +14,7 @@ from uuid import UUID
 from pydantic import AwareDatetime, BeforeValidator, StringConstraints
 
 from shared.calendar_contract import EventChange
+from shared.drive_contract import FileChange
 from shared.mail_contract import MailChange, MailSend
 from shared.secrets_contract import Connection, Data
 from shared.tool_use import ToolUse
@@ -83,6 +84,8 @@ class Grant(Data):
     mail: MailChange | None = None
     # The one email it lets out
     send: MailSend | None = None
+    # To a file: the one change it is for
+    file: FileChange | None = None
     # The one use of a connected server's tool it lets out
     tool: ToolUse | None = None
     expires_at: AwareDatetime
@@ -103,6 +106,8 @@ class Claim(Data):
     mail: MailChange | None = None
     # The email it sends, compared in the same way
     send: MailSend | None = None
+    # What it changes of a file, compared in the same way
+    file: FileChange | None = None
     # The tool of a connected server it uses, compared in the same way
     tool: ToolUse | None = None
     recipients: tuple[Address, ...] = ()

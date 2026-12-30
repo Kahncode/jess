@@ -12,13 +12,14 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict
 
 from jess.db.plain import plain
+from shared.api_contract import ApiRequest
 from shared.core.logging import get_logger
 from shared.mcp_contract import MAX_TOOLS
 
 # What one tool may add to a prompt, in characters: a longer one isn't listed
 LONGEST = 20_000
-_NAME_LENGTH, _TITLE_LENGTH = 200, 80
-type Part = Literal["title", "description", "input", "acts", "deletes"]
+_NAME_LENGTH, TITLE_LENGTH = 200, 80
+type Part = Literal["title", "description", "input", "acts", "deletes", "request"]
 
 
 class Pin(BaseModel):
@@ -31,9 +32,14 @@ class Pin(BaseModel):
     acts: bool
     # It may delete or change what is there. All that acts, unless the server says that it only adds
     deletes: bool
+    # Of an API's operation: what is sent, and where. None: a server's tool
+    request: ApiRequest | None = None
+
+    def stored(self) -> dict[str, Any]:
+        return self.model_dump(mode="json", exclude={"request"} if self.request is None else None)
 
     def digest(self) -> str:
-        return hashlib.sha256(json.dumps(self.model_dump(mode="json"), sort_keys=True).encode()).hexdigest()
+        return hashlib.sha256(json.dumps(self.stored(), sort_keys=True).encode()).hexdigest()
 
 
 class ListedTool(BaseModel):
@@ -59,7 +65,7 @@ def listed_tools(tools: Iterable[Any]) -> tuple[ListedTool, ...]:
         name, hints = str(tool.name), tool.annotations
         acts = hints is None or hints.read_only_hint is not True
         pin = Pin(
-            title=_one_line(tool.title or (hints and hints.title) or name)[:_TITLE_LENGTH] or "No title",
+            title=one_line(tool.title or (hints and hints.title) or name)[:TITLE_LENGTH] or "No title",
             description=plain((tool.description or "").strip()),
             input=plain(tool.input_schema),
             acts=acts,
@@ -83,14 +89,17 @@ def differences(accepted: Pin | None, offered: Pin) -> list[Difference]:
 
 
 def _parts(pin: Pin) -> dict[Part, str]:
-    return {
+    parts: dict[Part, str] = {
         "title": pin.title,
         "description": pin.description,
         "input": json.dumps(pin.input, indent=2, sort_keys=True, ensure_ascii=False),
         "acts": "yes" if pin.acts else "no",
         "deletes": "yes" if pin.deletes else "no",
     }
+    if pin.request is not None:
+        parts["request"] = pin.request.route
+    return parts
 
 
-def _one_line(text: str) -> str:
+def one_line(text: str) -> str:
     return " ".join("".join(each if each.isprintable() else " " for each in plain(text)).split())

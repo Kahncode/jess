@@ -125,6 +125,8 @@ async def gather(
     """
     `held`: the events that can't be written, so their blocks stay.
 
+    Raises `UnansweredError` when a rule in your own words wasn't asked about this week yet (`own_answers.answered`).
+
     `week_asked`: plan from that week on, by its first day. What is planned before it stays, and nothing is added there.
     """
     horizon = await Horizon.read(session, now)
@@ -144,8 +146,8 @@ async def gather(
         minutes = _only(focus, minutes, fixed, now)
     until = _look_until(every, horizon, now)
     ids = {*minutes, *(each.task_id for each in fixed)}
-    hours = await read_hours(session, {*ids, *further}, horizon.days, until, now, horizon.zone)
     busy = await taken_time(session, horizon.starts_at, until)
+    hours = await read_hours(session, {*ids, *further}, horizon.days, until, now, horizon.zone, busy)
     taken = spans.merged(spans.Span(each.starts_at, each.ends_at) for each in busy)
     within = spans.Span(from_at, max(from_at, until)) if from_at > now else None
     room = _Room(every, hours.allowed, horizon, taken, await avoided_times(session, now), within)

@@ -55,4 +55,6 @@ The messages only you can send: a message [handed to you for WhatsApp](mail-repl
 
 `tests/test_brief.py`, `tests/test_wrap.py` and `tests/test_send_list.py`, on `tests/briefing_desk.py`; `tests/test_brief_security.py` (a subject that gives orders to a model that obeys).
 
-**Not yet:** the screens of the brief and the wrap (M11), weather and news (M14), and learning from how long tasks took (M16).
+Their screens are [Today's](frontend.md).
+
+**Not yet:** weather and news (M14), and learning from how long tasks took (M16).

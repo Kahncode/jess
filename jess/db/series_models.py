@@ -1,7 +1,7 @@
 """
 Repeating series and their occurrences (tech §3.2, D55, D56).
 
-- `series`: how an item repeats, on a schedule (an RRULE, its start, a local time and a time-zone mode) or some time
+- `series`: how an item repeats, on a schedule (an RRULE, its start, its local times and a time-zone mode) or some time
   after it was last done (an interval). One active series per item; a stopped one stays, with its history.
 - `occurrences`: each time it comes, created a few weeks ahead. An occurrence is not an item: moving, skipping or
   changing one changes only its row. Each open one is a wake of the time engine (`wakes.occurrence_id`), kept by a
@@ -11,7 +11,7 @@ Repeating series and their occurrences (tech §3.2, D55, D56).
 from datetime import date, datetime, time
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, Text, Time, Uuid, text
+from sqlalchemy import ARRAY, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, Text, Time, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from jess.db.base import Base, created_at_column, user_id_column
@@ -28,6 +28,9 @@ SERIES_CHECKS = {
     "zone_mode": "zone_mode IN ('follows_me', 'fixed')",
     "time_zone": "(zone_mode = 'fixed') = (time_zone IS NOT NULL) AND length(time_zone) BETWEEN 1 AND 64",
     "if_missed": "if_missed IN ('still_needed', 'skip')",
+    "times": (
+        "array_position(times, NULL) IS NULL AND cardinality(times) <= CASE kind WHEN 'schedule' THEN 24 ELSE 1 END"
+    ),
 }
 OCCURRENCE_CHECKS = {
     "status": "status IN ('open', 'done', 'missed', 'skipped')",
@@ -58,8 +61,8 @@ class Series(Base):
     unit: Mapped[str | None] = mapped_column(Text)
     # The first date of a schedule; of an interval, the first one's
     starts_on: Mapped[date] = mapped_column(Date)
-    # The local time of day; none: sometime that day
-    at: Mapped[time | None] = mapped_column(Time)
+    # The local times it comes at on each of its days, in order, one at most for an interval; none: sometime that day
+    times: Mapped[list[time]] = mapped_column(ARRAY(Time))
     # Follows me: the user's current zone (the home zone until trips, M17); fixed: `time_zone`
     zone_mode: Mapped[str] = mapped_column(Text)
     time_zone: Mapped[str | None] = mapped_column(Text)
@@ -73,8 +76,9 @@ class Occurrence(Base):
     """
     One time a series comes: when it's due, its window, its status, and whether it was moved or changed alone.
 
-    `scheduled_on` is the date the series gave it, which a move keeps; `due_on` and `due_time` are when it's due now,
-    in the series' zone, and `due_at` that moment in UTC (the day's start when it has no time).
+    `scheduled_on` and `scheduled_time` are the day and the time the series gave it, which a move keeps: together they
+    tell it apart from the others. `due_on` and `due_time` are when it's due now, in the series' zone, and `due_at`
+    that moment in UTC (the day's start when it has no time).
     """
 
     __tablename__ = "occurrences"
@@ -87,6 +91,7 @@ class Occurrence(Base):
     user_id: Mapped[UUID] = user_id_column()
     series_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("series.id"))
     scheduled_on: Mapped[date] = mapped_column(Date)
+    scheduled_time: Mapped[time | None] = mapped_column(Time)
     due_on: Mapped[date] = mapped_column(Date)
     due_time: Mapped[time | None] = mapped_column(Time)
     due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

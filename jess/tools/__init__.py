@@ -4,7 +4,8 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
 - `registry`: a tool: its name, its arguments, the kinds of run it is given to, and the only commands it may run.
 - `grants`: which tools a run gets, from what kind of run it is, and the commands no tool may go beyond (D93).
 - `executor`: runs one call: refuses what wasn't granted, records the call, and what it loaded (`loaded`).
-- `items`, `labels`, `plans`, `calendar`: your items, and your plan. `people`: who they are with. `asking`: what needs your tap, as a card.
+- `items`, `labels`, `plans`, `calendar`: your items, and your plan. `people`: who they are with. `asking`: what needs your tap, as a card,
+  and `own_rules`: a planning rule in your own words.
 - `brain`: what Jess knows, searched, read, and kept.
 - `effects`: what a tool with an effect outside Jess calls. `own_events`: your own events, created, moved, changed and
   canceled so. `event_guests`: their guests, invited and removed.
@@ -16,11 +17,15 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
 - `code`: Python, a shell, git and a download, run in the sandbox (`sandboxed`), and what they may reach (`ways_out`).
   `files`: the files of the task they work on.
 - `scripts`: the script library: found and read. `scripts_writing`: changed, once checked. `scripts_running`:
-  one of its scripts, run.
+  one of its scripts, run. `in_scripts`: the tools one may call, `script_calls`: its calls, answered, and `deciding`:
+  its typed questions to a model.
+- `for_agents`: what another agent of yours asks for in its chat, as its key's own.
 - `skills`: the skills: found, read to be followed, and corrected. `skills_writing`: one written. `theme`: the draft of
   the user's own look.
-- `services`: the tools of the servers you connected.
+- `services`: the tools of the servers you connected. `services_in_scripts`: the one by which a script uses them.
 - `sources`: the files you added, searched and read.
+- `drive`: files in Drive, found and read there. `drive_changes`: created, changed, moved, shared and deleted, as effects.
+- `web`: a question for a researcher, and that one's two tools, to search and open a page.
 - `writing`: the two tools of the interview about how you write.
 """
 
@@ -29,16 +34,23 @@ from jess.tools import (
     brain,
     calendar,
     code,
+    deciding,
+    drive,
+    drive_changes,
     effects,
     event_guests,
     executor,
     files,
+    for_agents,
     free_times,
     grants,
+    handing_over,
+    in_scripts,
     items,
     labels,
     mail,
     own_events,
+    own_rules,
     people,
     plans,
     questions,
@@ -46,15 +58,18 @@ from jess.tools import (
     reviews,
     rituals,
     sandboxed,
+    script_calls,
     scripts,
     scripts_running,
     scripts_writing,
     services,
+    services_in_scripts,
     skills,
     skills_writing,
     sources,
     theme,
     ways_out,
+    web,
     writing,
 )
 
@@ -63,16 +78,23 @@ __all__ = [
     "brain",
     "calendar",
     "code",
+    "deciding",
+    "drive",
+    "drive_changes",
     "effects",
     "event_guests",
     "executor",
     "files",
+    "for_agents",
     "free_times",
     "grants",
+    "handing_over",
+    "in_scripts",
     "items",
     "labels",
     "mail",
     "own_events",
+    "own_rules",
     "people",
     "plans",
     "questions",
@@ -80,14 +102,17 @@ __all__ = [
     "reviews",
     "rituals",
     "sandboxed",
+    "script_calls",
     "scripts",
     "scripts_running",
     "scripts_writing",
     "services",
+    "services_in_scripts",
     "skills",
     "skills_writing",
     "sources",
     "theme",
     "ways_out",
+    "web",
     "writing",
 ]

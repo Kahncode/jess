@@ -111,7 +111,8 @@ jobs:
       - run: uv run ruff check --no-fix .
       - run: uv run ruff format --check .
       - run: uv run lint-imports
-      - run: uv run pyright
+      # In threads, each with its own heap: one process outgrows the 2 GB Node.js gives it
+      - run: uv run pyright --threads 4
       - run: uv run actionlint
       - run: uv run scripts/file_lengths.py
       # The design tokens' CSS, the mockups page, the app icons and the pencil masks match their sources
@@ -149,6 +150,10 @@ jobs:
         with:
           lfs: true
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # As the sandbox's image has it, for tests/test_local_mcp.py: the runner's own may be too old to take a proxy
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
       - run: uv sync --locked
       # The sandbox's proxy as the stack runs it, for tests/test_egress_proxy.py and tests/test_code_egress.py
       - run: |
@@ -212,7 +217,9 @@ jobs:
     # restores its database to a moment seconds before a change, and passes the security self-check. The brain container finds a page as it is added, changed and deleted,
     # reaches Jess alone, and makes its index again. On the sandbox's network, only the proxy answers, and it lets a run
     # reach its own hosts alone. The sandbox runs under its AppArmor profile, keeps runs apart and to their limits (for
-    # memory, on what their processes map), ends one on Stop, and refuses to start with any setting weakened
+    # memory, on what their processes map), ends one on Stop, and refuses to start with any setting weakened. With the home
+    # route on, and a stand-in for Tailscale, a page goes out by the computer at home while it is on. The door there opens
+    # and closes with the `nc` of Tailscale's own image too
     runs-on: ubuntu-latest
     env:
       JESS_ROOT: ${{ github.workspace }}/.tmp/jess
@@ -579,6 +586,50 @@ jobs:
         run: |
           read -ra compose <<<"$COMPOSE"
           uv run python -m tests.sandbox.weakened "${compose[@]}"
+      - name: The door of the way out from home opens and closes with the nc of Tailscale's image
+        run: |
+          image=$($COMPOSE --profile home-route config --format json | jq -er '.services["home-exit"].image')
+          docker run --rm --interactive --network none --user "$(id -u):$(id -g)" --read-only --tmpfs /tmp --cap-drop ALL \
+            --volume "$PWD/deploy/home-exit/start.sh:/start.sh:ro" --entrypoint sh "$image" -s <<'EOF'
+          set -eu
+          desk=/tmp door=127.0.0.1 gate=
+          # The shipped functions, so what is tried is what the script runs
+          for name in close_door listens open_door; do sed -n "/^$name() {/,/^}/p" /start.sh; done > /tmp/door.sh
+          say() { echo "$*"; }
+          . /tmp/door.sh
+          fail() { echo "$*" >&2; exit 1; }
+          if nc -z "$door" 1055; then fail "nc -z finds a door where nothing listens"; fi
+          open_door
+          [ -e "$desk/answered" ] || fail "the door didn't open"
+          nc -z "$door" 1055 || fail "nc -z finds no door where nc listens"
+          kill -0 "$gate" || fail "nc ended with its first connection"
+          close_door
+          [ ! -e "$desk/answered" ] || fail "a closed door still answers"
+          if nc -z "$door" 1055; then fail "the door is still open"; fi
+          EOF
+      - name: By home while the computer is on, and only its proxy reaches the way out from home
+        env:
+          # As `jess home-route` writes it in config/.env
+          COMPOSE_PROFILES: home-route
+        run: |
+          read -ra compose <<<"$COMPOSE -f tests/e2e/home-route.yaml"
+          "${compose[@]}" up --detach --wait egress-home
+          uv run python -m tests.home_route_stack "${compose[@]}"
+          on_it=$(docker network inspect jess_home-exit --format '{{range .Containers}}{{println .Name}}{{end}}' | sort | xargs)
+          [ "$on_it" = "jess-egress-home-1 jess-home-exit-1" ] || { echo "on home-exit's network: $on_it" >&2; exit 1; }
+          # The sandbox and the API have no way there
+          for service in sandbox api; do
+            if "${compose[@]}" exec -T "$service" python -c "import socket; socket.create_connection(('192.0.2.3', 1055), timeout=3)"; then
+              echo "$service reaches home-exit" >&2; exit 1
+            fi
+          done
+          # The key was in memory alone
+          if grep -rqF tskey-auth "$JESS_ROOT/state" "$JESS_ROOT/vault"; then echo "the key was kept" >&2; exit 1; fi
+          "${compose[@]}" logs > "$RUNNER_TEMP/home-route.log" 2>&1
+          if grep -qF tskey-auth "$RUNNER_TEMP/home-route.log"; then echo "the key is in a log" >&2; exit 1; fi
+          "${compose[@]}" rm --stop --force egress-home home-exit
+          # What `secrets` asks of the host tools, which no unit takes here
+          rm "${JESS_ROOT:?}/vault/home-route.json"
       - name: The security self-check passes
         run: uv run jess doctor --security --root "$JESS_ROOT"
       - name: The security self-check fails with the brain container on another network
@@ -635,7 +686,8 @@ jobs:
           jq -e '.results[] | select(.id == "address" and .status == "failure")' "$RUNNER_TEMP/doctor.json"
       - name: Logs
         if: failure()
-        run: $COMPOSE logs || true
+        # With the profile, or `home-exit` and `egress-home` are left out
+        run: $COMPOSE --profile home-route logs || true
       - name: Stop the stack
         if: always()
         run: $COMPOSE down || true
@@ -899,6 +951,8 @@ jobs:
           trap 'kill $bucket' EXIT
           # Which command failed, on the run's page: the restore's own last words too, which never hold the kit
           trap 'echo "::error::Failed: $BASH_COMMAND $(grep -h "^Stopped: " "$RUNNER_TEMP/restore.log" 2> /dev/null)"' ERR
+          # Saving the bucket tests it at once, so it has to take connections first
+          timeout 60 bash -c "until grep -qs '^Listening on ' '$RUNNER_TEMP/s3.log'; do sleep 0.2; done" || { cat "$RUNNER_TEMP/s3.log"; exit 1; }
           passkey bucket "$RUNNER_TEMP/passkey.json" "$BUCKET_IP:9443"
           echo last | sudo -u jess tee "$JESS_ROOT/data/ci-note.md"
           compose run --rm --no-TTY --no-deps worker data save

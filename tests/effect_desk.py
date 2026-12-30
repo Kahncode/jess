@@ -21,12 +21,12 @@ from jess.commands.effects.actions import (
     Doing,
     Effect,
     EffectFailedError,
-    Limit,
     Recipient,
     TargetState,
     register_effect,
 )
 from jess.commands.effects.doing import Acted, act, make_approved
+from jess.commands.effects.limits import Limit
 from jess.commands.effects.trust import SetTrustRule
 from jess.commands.layer import ChangeSetRow, Executed, recording
 from jess.commands.models.prices import read_prices

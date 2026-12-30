@@ -27,6 +27,7 @@ from shared.models_contract import MODELS_HOST
 from shared.secrets_contract import VALUE_MEDIA_TYPE
 from shared.sign_in_contract import REDIRECT_PATH
 from tests.conftest import ADDRESS, signed_in_token, write_headers
+from tests.egress_stand_in import StandInEgress
 from tests.fake_google import CLIENT, FakeGoogle
 from tests.fake_mcp import HOST, SIGN_IN_HOST, FakeMcp
 from tests.fake_openrouter import KEY, LARGE, SMALL
@@ -44,11 +45,13 @@ async def connected_jess(  # noqa: PLR0913 - what is beyond it
     models: Callable[[Request], Response] | None = None,
     *,
     server: FakeMcp | None = None,
+    egress: StandInEgress | None = None,
 ) -> AsyncIterator[ConnectedJess]:
     """
     Jess's API, signed in, with the real `secrets` service and a fake Google beyond it. The vault is in `folder`.
 
     `models`: a fake OpenRouter beside Google, whose key and models are then set up. `server`: a fake MCP server.
+    `egress`: what is in the place of the sandbox's proxy, and asks this `secrets` what a run may reach.
     """
     async with database.transaction(user_id=user_id) as session:
         token = await signed_in_token(session)
@@ -63,7 +66,10 @@ async def connected_jess(  # noqa: PLR0913 - what is beyond it
             return server(request)
         return models(request) if models is not None and request.url.host == MODELS_HOST else google(request)
 
-    secrets = client_of(service(vault, outside), folder)
+    there = service(vault, outside, proxy=egress and egress.known_as)
+    if egress is not None:
+        egress.secrets = there
+    secrets = client_of(there, folder)
     app.state.secrets = secrets
     if models is not None:
         vault.store(user=user_id, details=details(), value=KEY)

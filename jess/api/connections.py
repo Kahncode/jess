@@ -9,6 +9,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
 from jess.api.dependencies import Session
+from jess.api.guard import USER_STATE
 from jess.api.secrets import SecureField
 from jess.api.written import Written
 from jess.commands import Actor, execute
@@ -21,12 +22,16 @@ from jess.commands.connections.reading import ProblemView, try_connection, try_c
 from jess.commands.connections.setup import ChangeAccount
 from jess.commands.connections.signing_in import change_account, open_client_field, start_sign_in
 from jess.commands.connections.views import AccountKind, ConnectionView, list_connections, read_connection
+from jess.commands.drive.choosing import ChooseDrive
+from jess.commands.drive.opening import tell
+from jess.commands.drive.showing import DriveTest, try_drive
 from jess.commands.mail.choosing import ChooseMail
 from jess.commands.mail.opening import wait_for_mail
 from jess.commands.mail.setup import MailTest, try_mail
 from jess.commands.people.looking_back import Back, LookBack
 from jess.commands.secrets.client import SecretsClient
 from jess.providers.problems import OF_THE_SIGN_IN
+from shared.drive_contract import DriveChoice
 from shared.sign_in_contract import MailChoice
 
 router = APIRouter(prefix="/connections", tags=["connections"])
@@ -102,6 +107,32 @@ async def choose_mail(session: Session, connection_id: UUID, body: MailChoice) -
     done = await execute(session, ChooseMail(connection_id=connection_id, choice=body), actor=Actor.YOU)
     view = await read_connection(session, connection_id)
     return Written(change_set_id=done.change_set_id, summary=done.summary, value=view)
+
+
+@router.put("/{connection_id}/drive", responses=_REFUSED)
+async def choose_drive(
+    request: Request, session: Session, connection_id: UUID, body: DriveChoice
+) -> Written[ConnectionView]:
+    """
+    What Jess sees in Drive, with the folders by Google's ids, as their addresses end.
+
+    Less is so at once: the vault refuses the rest before this answers. More is in `missing` until a sign-in asks for it.
+    """
+    done = await execute(session, ChooseDrive(connection_id=connection_id, choice=body), actor=Actor.YOU)
+    await tell(session, _client(request), connection_id)
+    view = await read_connection(session, connection_id)
+    return Written(change_set_id=done.change_set_id, summary=done.summary, value=view)
+
+
+@router.get("/{connection_id}/drive", responses=_REFUSED)
+async def read_drive(request: Request, connection_id: UUID) -> DriveTest:
+    """
+    Drive's test: what stops it, if anything does, and the folders you picked, by the names they have now.
+
+    Apart from the account's test, whose transaction would keep you from choosing less while Google is asked.
+    """
+    user_id: UUID = request.scope["state"][USER_STATE]
+    return await try_drive(request.app.state.database, user_id, _client(request), connection_id)
 
 
 @router.put(

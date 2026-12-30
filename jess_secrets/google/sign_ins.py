@@ -25,6 +25,7 @@ from jess_secrets.errors import InvalidValueError, SecretNotFoundError, WrongCon
 from jess_secrets.google import oauth
 from jess_secrets.google.access import AccessTokens, SignIn, read_client
 from jess_secrets.google.allowlist import CALENDAR_HOST, GMAIL_HOST, PEOPLE_HOST, is_google
+from jess_secrets.google.drive_limits import DriveChoices
 from jess_secrets.google.oauth import Exchanged, SignInError
 from jess_secrets.google.permissions import SCOPES
 from jess_secrets.google.permissions import asked as scopes_asked
@@ -178,6 +179,7 @@ class SignIns:
             self._removals[connection] += 1
             for secret_id in self._vault.delete_connection(connection, user=user):
                 self._tokens.drop(secret_id)
+            DriveChoices(self._vault.path).forget(user, connection)
 
     def _save(self, started: _Started, exchanged: Exchanged) -> SignedInAccount:
         asked, account = started.asked, started.asked.account
@@ -253,7 +255,7 @@ def _access(granted: list[Permission]) -> Access:
         scopes=[SCOPES[each] for each in granted],
         allowed_hosts=[CALENDAR_HOST, PEOPLE_HOST, *mail, oauth.TOKEN_HOST],
         purpose=f"To read your {'mail, ' if mail else ''}calendars and contacts, and write "
-        f"{'drafts and ' if mail else ''}the Jess calendar",
+        f"{'drafts, ' if mail else ''}the Jess calendar and files in Drive",
     )
 
 

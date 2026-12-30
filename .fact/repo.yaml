@@ -8,7 +8,8 @@ lint:
   - [uv, run, ruff, check, --no-fix, .]
   - [uv, run, ruff, format, --check, .]
   - [uv, run, lint-imports]
-  - [uv, run, pyright]
+  # In threads, each with its own heap: one process outgrows the 2 GB Node.js gives it
+  - [uv, run, pyright, --threads, "4"]
   - [uv, run, scripts/design_system.py, --check]
   - [uv, run, scripts/app_icons.py, --check]
   # Here, as in CI's `lint` job: the commands of a check share one time limit (project.yaml), and the app's tests need much

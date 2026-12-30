@@ -15,6 +15,7 @@ from tests.fake_calendar_writes import FakeWrites
 from tests.fake_google.accounts import Account, recorded_calendars
 from tests.fake_google.answers import answer, recording
 from tests.fake_google.calendar_api import answer_calendar
+from tests.fake_google.drive_api import DRIVE_PATHS, answer_drive
 from tests.fake_google.gmail_api import GMAIL_HOST, answer_gmail
 from tests.fake_google.maps_api import PLACES_HOST, ROUTES_HOST, FakeMaps
 from tests.fake_google.people_api import answer_people
@@ -56,7 +57,7 @@ class FakeGoogle:
     accounts: defaultdict[str, Account] = field(
         default_factory=lambda: defaultdict(lambda: Account.of(recorded_calendars()))
     )
-    # The APIs not switched on in the app's project: `calendar`, `people`, `gmail`
+    # The APIs not switched on in the app's project: `calendar`, `people`, `gmail`, `drive`
     switched_off: set[str] = field(default_factory=set)
     # The calendars whose events don't answer, by id
     unreachable: set[str] = field(default_factory=set)
@@ -127,9 +128,12 @@ class FakeGoogle:
         grant = self._access.get(request.headers.get("authorization", "").removeprefix("Bearer "))
         if grant is None:
             return answer("sign_in_refused")
+        if request.url.path.startswith(DRIVE_PATHS):
+            return self._drive(request, grant)
         api, answer_api = _APIS[request.url.host]
         if api in self.switched_off:
-            return _switched_off(request.url.host)
+            host = request.url.host
+            return _switched_off(host if host in {PEOPLE_HOST, GMAIL_HOST} else "calendar-json.googleapis.com")
         if self.calendars and str(request.url.copy_with(query=None)) == CALENDAR_LIST:
             return answer(self.calendars)
         if any(f"/calendars/{calendar}/events" in request.url.path for calendar in self.unreachable):
@@ -142,6 +146,11 @@ class FakeGoogle:
         answered = answer_api(request, account, permissions)
         self.events.note(request, answered)
         return answered
+
+    def _drive(self, request: httpx2.Request, grant: _Grant) -> httpx2.Response:
+        if "drive" in self.switched_off:
+            return _switched_off("drive.googleapis.com")
+        return answer_drive(request, self.accounts[grant.account].drive, grant.permissions())
 
     def _token(self, form: dict[str, str]) -> httpx2.Response:
         if (form["client_id"], form["client_secret"]) != (CLIENT_ID, CLIENT_SECRET):
@@ -170,8 +179,7 @@ class FakeGoogle:
         return httpx2.Response(200, json=given | ({"refresh_token_expires_in": self.lasts} if self.lasts else {}))
 
 
-def _switched_off(host: str) -> httpx2.Response:
+def _switched_off(service: str) -> httpx2.Response:
     recorded = recording("api_switched_off")["response"]
-    service = host if host in {PEOPLE_HOST, GMAIL_HOST} else "calendar-json.googleapis.com"
     recorded["body"]["error"]["details"][0]["metadata"]["service"] = service
     return httpx2.Response(recorded["status"], headers=recorded["headers"], json=recorded["body"])

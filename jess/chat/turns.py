@@ -17,12 +17,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.chat.instead import instruction_in
 from jess.chat.store import add_message, close_lost, lock_chat, open_turn, touch, turn_at_work
 from jess.chat.turn import Turn
+from jess.chat.work_waiting import look_after_answer
 from jess.commands.decisions.templates import PAYLOAD
 from jess.commands.decisions.views import get_decision
 from jess.commands.layer import CommandError
 from jess.commands.runs.leases import HeldRun, hold
 from jess.commands.runs.questions import Asked, answered, drop_questions, use_answer
 from jess.commands.secrets.client import SecretsClient
+from jess.db.agent import may_talk
+from jess.db.agent_models import AgentKeyRow
 from jess.db.chat_models import Chat, Message
 from jess.db.database import Database, after_commit
 from jess.db.fencing import RunStoppedError
@@ -49,6 +52,7 @@ class Turns:
         self.clock = clock
         self._tasks: dict[UUID, asyncio.Task[None]] = {}
         self._woken: dict[UUID, asyncio.Event] = {}
+        self._news = asyncio.Event()
 
     async def start_after(self, session: AsyncSession, run_id: UUID | None) -> None:
         """Start the turn once the session's transaction is committed. Nothing for one at work already, or None."""
@@ -69,9 +73,11 @@ class Turns:
         A card was answered or dismissed: the turn that waits for it goes on.
 
         When that turn was cut with its process, your answer starts another, as if you had written it. So does a no to an
-        approval that says what to do instead.
+        approval that says what to do instead. Work the chat handed over goes on in the worker.
         """
         card = await get_decision(session, decision_id)
+        if await look_after_answer(session, decision_id):
+            return
         if (instead := await instruction_in(session, card)) is not None:
             await self.start_after(session, instead)
             return
@@ -96,6 +102,14 @@ class Turns:
             await touch(session, chat.id)
             await self.start_after(session, run_id)
 
+    def news(self) -> asyncio.Event:
+        """Set once any turn ended, or asked something: whoever waits looks again."""
+        return self._news
+
+    def _tell(self) -> None:
+        self._news.set()
+        self._news = asyncio.Event()
+
     async def idle(self) -> None:
         """Until no turn is at work."""
         while self._tasks:
@@ -111,7 +125,7 @@ class Turns:
         async with self._database.transaction() as session:
             if await act_for_instance_user(session) is None:
                 return
-            unread = exists().where(Message.chat_id == Chat.id, Message.author == "you", Message.run_id.is_(None))
+            unread = exists().where(Message.chat_id == Chat.id, Message.author != "jess", Message.run_id.is_(None))
             replied = exists().where(Message.run_id == Run.id, Message.author == "jess")
             lost = exists().where(Run.chat_id == Chat.id, Run.status != "finished", ~replied)
             for chat_id in (
@@ -154,7 +168,9 @@ class Turns:
                 chat_id = held.chat_id
                 if chat_id is not None:
                     following = await self._turn(held, chat_id)
-        except RunStoppedError, JessIsUpdatingError, asyncio.CancelledError:
+        except asyncio.CancelledError:
+            following = await self._leave(work, run_id, cut=True)
+        except RunStoppedError, JessIsUpdatingError:
             following = await self._leave(work, run_id)
         except CommandError as error:
             # Its chat was deleted meanwhile
@@ -165,11 +181,12 @@ class Turns:
         finally:
             self._tasks.pop(run_id, None)
             self._woken.pop(run_id, None)
+            self._tell()
         if following is not None:
             self._start(user_id, following)
 
     async def _turn(self, held: HeldRun, chat_id: UUID) -> UUID | None:
-        turn = Turn(held, chat_id, self._woken[held.id], self._data, self.clock)
+        turn = Turn(held, chat_id, self._woken[held.id], self._data, self.clock, self._tell)
         try:
             return await turn.run()
         except RunStoppedError, JessIsUpdatingError, CommandError:
@@ -178,20 +195,27 @@ class Turns:
             get_logger().exception("A turn failed", run=str(held.id))
             return await turn.fail()
 
-    async def _leave(self, work: Work, run_id: UUID) -> UUID | None:
-        """The turn was stopped, or this process ends: keep what it said. The next one, if it was stopped."""
+    async def _leave(self, work: Work, run_id: UUID, *, cut: bool = False) -> UUID | None:
+        """
+        The turn was stopped, or this process ends: keep what it said. The next one, if it was stopped.
+
+        One whose agent may no longer talk was stopped too, though nothing marked its run. `cut`: its task was cancelled,
+        by Stop or by this process ending.
+        """
         try:
             async with work.transaction() as session:
-                query = select(Run.chat_id, Run.status).where(Run.id == run_id)
-                chat_id, status = (await session.execute(query)).one()
+                query = select(Run.chat_id, Run.status, Run.agent_key_id).where(Run.id == run_id)
+                chat_id, status, key_id = (await session.execute(query)).one()
                 if chat_id is None:
                     return None
                 chat = await lock_chat(session, chat_id)
                 await close_lost(session, chat_id, nothing_runs=True)
-                if status == "running":
+                refused = key_id is not None and not may_talk(await session.get_one(AgentKeyRow, key_id))
+                if status == "running" and not refused:
                     return None
                 await drop_questions(session, run_id=run_id)
-                return await open_turn(session, chat)
+                # Nothing starts while this process ends: what is unread is answered when the API is back
+                return None if cut and status == "running" else await open_turn(session, chat)
         except (JessIsUpdatingError, CommandError) as error:
             # Told when the API starts again, or its chat is gone
             get_logger().warning("A cut turn is not closed yet", run=str(run_id), error=type(error).__name__)

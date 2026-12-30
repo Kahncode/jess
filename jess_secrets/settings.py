@@ -42,6 +42,13 @@ class EgressSettings(Section):
     sandbox_folder: Path
 
 
+class HomeExitSettings(Section):
+    """The way out from your home (tech §5.5)."""
+
+    # The folder in memory it shares with `home-exit` alone. Missing: the home route can't be turned on
+    folder: Path
+
+
 class WebSettings(Section):
     # Jess's address, JESS_ADDRESS in config/.env, as for `jess` (jess/settings.py). Google sends the browser
     # back to it. None: no sign-in starts
@@ -84,6 +91,8 @@ class SecretsSettings(Settings):
     service: ServiceSettings
     # None: no run gets a way out of the sandbox
     egress: EgressSettings | None = None
+    # None: the home route can't be turned on
+    home_exit: HomeExitSettings | None = None
 
     @model_validator(mode="after")
     def _only_the_tests_have_fakes(self) -> Self:

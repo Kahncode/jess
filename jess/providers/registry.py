@@ -5,8 +5,10 @@ from datetime import date
 
 from jess.providers.calendars import CalendarProvider
 from jess.providers.contacts import ContactsProvider
+from jess.providers.files import FilesProvider
 from jess.providers.google.calendars import GoogleCalendars
 from jess.providers.google.contacts import GoogleContacts
+from jess.providers.google.drive import GoogleDrive
 from jess.providers.google.events import page_for
 from jess.providers.google.mail import GoogleMail
 from jess.providers.google.places import GooglePlaces
@@ -30,6 +32,12 @@ def contacts_of(provider: Provider, link: Link, project: str) -> ContactsProvide
     match provider:
         case Provider.GOOGLE:
             return GoogleContacts(link, project)
+
+
+def files_of(provider: Provider, link: Link, project: str) -> FilesProvider:
+    match provider:
+        case Provider.GOOGLE:
+            return GoogleDrive(link, project)
 
 
 def mail_of(provider: Provider, link: Link, project: str, labels: Mapping[MailLabel, str]) -> MailProvider:

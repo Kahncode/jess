@@ -3,7 +3,8 @@ One turn of a chat (tech §1.8, §1.16, §4.1): it reads what you wrote, answers
 
 It streams through its run's events, which any client can replay. Before each request to the model it reads what you
 wrote since (D102). When it asks you something it waits, holding no transaction and no worker. You typed what it
-answers, so no spending limit stops it, and it says when you are over (D99): the one place that says so.
+answers, so no spending limit stops it, and it says when you are over (D99): the one place that says so. One that
+answers another agent of yours, in its chat, stops at a limit (tech §1.20).
 
 Whoever locks both takes the chat's row before the run's.
 """
@@ -40,10 +41,13 @@ from jess.chat.context import (
     stable_part,
     true_now,
 )
+from jess.chat.missing import missing
+from jess.chat.over import over_limit
 from jess.chat.pictures import Unread, can_see
+from jess.chat.scripts_asked import NO_ANSWER, go_on_with_scripts, kept
 from jess.chat.store import Ending, add_reply, lock_chat, open_turn, read_unread, touch
 from jess.commands.brain.files import BrainUnavailableError
-from jess.commands.costs.ledger import Purpose, limit_reached
+from jess.commands.costs.ledger import Purpose
 from jess.commands.decisions.views import DecisionState, get_decision
 from jess.commands.models.roles import Role, model_for
 from jess.commands.runs.events import EventKind, add_event
@@ -63,9 +67,6 @@ from shared.core.logging import get_logger
 _FLUSH_SECONDS = 0.1
 # How long a turn waits for your answer before it looks by itself: it is woken at once otherwise
 _LOOK_SECONDS = 15
-_UNREAD = "I couldn't check some text from outside for orders to me, so I didn't read it. I'll try again next time."
-_UNSEARCHED = "I couldn't search what I know in the Brain, so something may be missing here."
-_NO_ANSWER = {"answer": None, "detail": "They closed the question, or wrote something else instead"}
 
 
 @dataclass
@@ -76,6 +77,8 @@ class Turn(Watcher):
     woken: asyncio.Event
     data: Path | None
     clock: Callable[[], datetime]
+    # Whoever waits for it looks again
+    tell: Callable[[], None]
     # Its model takes pictures
     _sees: bool = field(default=True, init=False)
     # The reply that stands, and the text being written after it
@@ -83,6 +86,7 @@ class Turn(Watcher):
     _writing: str = field(default="", init=False)
     _unsent: str = field(default="", init=False)
     _sent_at: float = field(default=0, init=False)
+    _gate: Gate = field(init=False)
     # What this turn exchanged
     _new: list[ModelMessage] = field(default_factory=list, init=False)
 
@@ -106,7 +110,7 @@ class Turn(Watcher):
 
     async def _answer(self) -> None:
         chat, model, context_tokens = await self._model()
-        gate = Gate(self.held, partial(self._call, Role.CLASSIFIER))
+        gate = self._gate = Gate(self.held, partial(self._call, Role.CLASSIFIER))
         await self._compact(chat, model, context_tokens, gate)
         items = await items_now(self.held.work(), gate, chat.id)
         page = await page_now(self.held.work(), gate, chat.page)
@@ -126,13 +130,10 @@ class Turn(Watcher):
         loop = AgentLoop(self.held, model, stable, str, watcher=self, clock=self.clock, gate=gate)
         ended = await loop.run(prompt, history)
         while isinstance(ended, Waiting):
-            results = ended.results(await self._wait(ended.decision_id))
-            ended = await loop.run(None, loop.messages, results)
-        for missed, words in ((self.held.unchecked, _UNREAD), (self.held.unsearched, _UNSEARCHED)):
-            if missed:
-                # Said by code: the model may not
-                await self.said(words)
-                await self.wrote()
+            ended = await loop.go_on(ended, await self._wait(ended), loop.messages)
+        for words in missing(self.held):
+            await self.said(words)
+            await self.wrote()
 
     async def _model(self) -> tuple[Chat, Model, int | None]:
         async with self._transaction() as session:
@@ -148,7 +149,11 @@ class Turn(Watcher):
         assert user_id is not None  # noqa: S101 - a chat is someone's
         calls = ModelCalls(self.held.record.database, self.held.client)
         purpose = Purpose(role, item_id=self.held.item_id, run_id=self.held.id)
-        return await calls.model(user_id, purpose, turn=TypedTurn(), name=name)
+        return await calls.model(user_id, purpose, turn=None if self._for_agent else TypedTurn(), name=name)
+
+    @property
+    def _for_agent(self) -> bool:
+        return self.held.of_agent is not None and self.held.of_agent.asks
 
     async def _compact(self, chat: Chat, model: Model, context_tokens: int | None, gate: Gate) -> None:
         async with self._transaction() as session:
@@ -169,22 +174,28 @@ class Turn(Watcher):
             else:
                 return
 
-    async def _wait(self, decision_id: UUID) -> dict[str, Any]:
+    async def _wait(self, asked: Waiting) -> dict[str, Any]:
         """Your answer, once you gave one: from then on it can't be taken back."""
         async with self._transaction() as session:
             await touch(session, self.chat_id)
-            await self._note(session, "question", {"decision_id": str(decision_id)})
+            await self._note(session, "question", {"decision_id": str(asked.decision_id)})
+            # Cut here, the next turn goes on with the script that asked
+            await self._keep(session, self._new, kept(asked))
+        self.tell()
         while True:
             self.woken.clear()
             async with self._transaction() as session:
                 await check_fence(session)
             async with self.held.record.transaction() as session:
-                card = await get_decision(session, decision_id, lock=True)
+                card = await get_decision(session, asked.decision_id, lock=True)
                 if (answer := answered(card)) is not None:
-                    await use_answer(session, decision_id, self.held.id)
+                    await use_answer(session, asked.decision_id, self.held.id)
                     return answer.content
-                if card.state != DecisionState.OPEN:
-                    return _NO_ANSWER
+                closed = card.state != DecisionState.OPEN
+            if closed:
+                async with self._transaction() as session:
+                    await self._keep(session, self._new)
+                return NO_ANSWER
             with suppress(TimeoutError):
                 await asyncio.wait_for(self.woken.wait(), _LOOK_SECONDS)
 
@@ -197,7 +208,11 @@ class Turn(Watcher):
                 await self._note(session, "read", {"message_ids": [str(each.id) for each in unread]})
                 await self._keep(session, [*self._new, *self._written(unread)])
                 await touch(session, self.chat_id)
-        return self._read(unread)
+        read = self._read(unread)
+        if gave := await go_on_with_scripts(self.held, self.clock, self._gate, self._wait):
+            async with self._transaction() as session:
+                await self._keep(session, [*self._new, ModelRequest(parts=[UserPromptPart(content=gave)])])
+        return [*read, *gave]
 
     @override
     async def said(self, words: str) -> None:
@@ -224,11 +239,13 @@ class Turn(Watcher):
         async with self._transaction() as session:
             await self._keep(session, messages)
 
-    async def _keep(self, session: AsyncSession, exchanged: list[ModelMessage]) -> None:
-        """What this turn exchanged so far: the next one has it, whatever ends this one."""
+    async def _keep(
+        self, session: AsyncSession, exchanged: list[ModelMessage], waiting: dict[str, Any] | None = None
+    ) -> None:
+        """What it exchanged so far, for the next one, whatever ends this one. `waiting`: the script that asked."""
         await check_fence(session, hold=True)
         self._new = exchanged
-        state = {"history": stored(exchanged)}
+        state = {"history": stored(exchanged), **(waiting or {})}
         await session.execute(update(Run).where(Run.id == self.held.id).values(state=state))
 
     async def _send(self) -> None:
@@ -261,7 +278,7 @@ class Turn(Watcher):
             await finish_in(session, self.held, Outcome(result=result, output=said))
             await drop_questions(session, run_id=self.held.id)
             if self._new or text or reason:
-                over = await self._over(session)
+                over = None if self._for_agent else await over_limit(session, self.held)
                 steps = stored(self._new)
                 await add_reply(
                     session,
@@ -274,13 +291,6 @@ class Turn(Watcher):
                     over_limit=over,
                 )
             return await open_turn(session, await lock_chat(session, self.chat_id))
-
-    async def _over(self, session: AsyncSession) -> dict[str, Any] | None:
-        purpose = Purpose(Role.CHAT, item_id=self.held.item_id, run_id=self.held.id)
-        if (reached := await limit_reached(session, purpose)) is None:
-            return None
-        limit, used = reached
-        return {"target": limit.target.model_dump(mode="json"), "amount": str(limit.amount), "used": str(used)}
 
     def _read(self, unread: Sequence[Unread]) -> list[UserContent]:
         return [part for each in unread for part in each.content(sees=self._sees)]

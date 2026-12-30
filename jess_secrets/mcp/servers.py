@@ -11,12 +11,9 @@ from uuid import UUID
 
 from jess_secrets.errors import RefusedAddressError, WrongConnectionError
 from jess_secrets.store import transaction
-from shared.domains import in_dns
 from shared.mcp_contract import McpServer, is_mcp
 
 _SCHEMA = "CREATE TABLE IF NOT EXISTS mcp_servers (connection TEXT PRIMARY KEY, content TEXT NOT NULL)"
-# Names that aren't on the web: a server must not send Jess to one, nor you by mistake
-_PRIVATE = (".ts.net", ".local", ".internal", ".localhost", ".lan", ".home.arpa")
 
 
 class McpServers:
@@ -28,7 +25,7 @@ class McpServers:
             raise WrongConnectionError
         with transaction(self._path) as db:
             held = _read(db, server.connection)
-            if held is not None and (held.user, held.address) != (server.user, server.address):
+            if held is not None and _goes(held) != _goes(server):
                 raise RefusedAddressError
             db.execute(
                 "INSERT INTO mcp_servers VALUES (?, ?) ON CONFLICT (connection) DO UPDATE SET content = excluded.content",
@@ -49,10 +46,16 @@ class McpServers:
                 db.execute("DELETE FROM mcp_servers WHERE connection = ?", (connection,))
 
 
-def is_public(host: str) -> bool:
-    """Whether this host is a name on the web, and not an address, a container or a machine of yours."""
-    name = in_dns(host.partition(":")[0])
-    return name is not None and not name.endswith(_PRIVATE)
+def on_the_web(server: McpServer) -> str:
+    """Its address. WrongConnectionError: it has none, for it runs in the sandbox or is an API."""
+    if server.address is None:
+        raise WrongConnectionError
+    return server.address
+
+
+def _goes(server: McpServer) -> tuple[UUID, str | None, frozenset[str] | None]:
+    """Whose it is and where it goes, which never changes: a key was given for this."""
+    return server.user, server.address, frozenset(server.api.hosts) if server.api else None
 
 
 def _read(db: sqlite3.Connection, connection: str) -> McpServer | None:

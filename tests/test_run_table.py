@@ -23,6 +23,7 @@ from jess.db.time_models import RUN_KINDS, TRIGGERS
 from jess.jobs import AGENTS, Work, job_app
 from jess.settings import DataSettings, JessSettings
 from jess.tools.grants import grants_for
+from jess.tools.in_scripts import for_scripts
 from jess.tools.registry import SERVICE_ACTIONS, SERVICE_COMMANDS, TOOLS
 from tests.brain_desk import data_folder
 from tests.capture_desk import Capturing
@@ -37,11 +38,10 @@ from tests.ritual_desk import EVERY_DAY, GREETING, built_in
 from tests.run_rows import (
     AGENT_JOBS,
     AGENT_RUNS,
-    CHATS_OF_THEIR_OWN,
+    IN_SCRIPTS,
     MODEL_RUNS,
-    OF_MAIL,
-    OF_SKILLS,
-    OF_SOURCES,
+    OF_THEIR_OWN,
+    TESTED_APART,
     WAY_OUT,
     ModelRun,
 )
@@ -58,21 +58,22 @@ def _values(listed: str) -> set[str]:
 
 def test_each_kind_of_run_has_a_row() -> None:
     assert _values(TRIGGERS) == AGENT_RUNS.keys()
-    # A script's run has no tools, which the database holds
+    # A script's run has no tools of its own, which the database holds: it calls those of the run that started it
     assert _values(RUN_KINDS) == {"script", "model", "agent"} == set(RunKind)
     jobs = {name for name, job in job_app.tasks.items() if job.queue == AGENTS and not name.startswith("tests.")}
     assert jobs == {name for name, _ in MODEL_RUNS} | AGENT_JOBS
+    assert {tool.name: tool.commands for tool in for_scripts()} == IN_SCRIPTS
 
 
-@pytest.mark.parametrize("trigger", [*(name for name, tools in AGENT_RUNS.items() if tools is not None), "interview"])
+@pytest.mark.parametrize("trigger", [*(name for name, tools in AGENT_RUNS.items() if tools is not None), *OF_THEIR_OWN])
 def test_an_agents_run_gets_the_tools_and_the_way_out_of_its_row(trigger: str) -> None:
-    row = (AGENT_RUNS | CHATS_OF_THEIR_OWN)[trigger]
+    row = (AGENT_RUNS | OF_THEIR_OWN)[trigger]
     assert row is not None
     commands = {name: each.commands for name, each in TOOLS.items()} | SERVICE_COMMANDS
     given = {name: commands[name] for name in grants_for(RunKind.AGENT, trigger)}
     assert given == row
     assert {name for name, commands in given.items() if "effects.request" in commands} == row.keys() & (
-        WAY_OUT.keys() | {"mail_write", SERVICE_ACTIONS}
+        WAY_OUT.keys() | {"mail_write", "services_use", SERVICE_ACTIONS}
     )
 
 
@@ -157,9 +158,7 @@ async def _held_to(row: ModelRun, desk: Capturing | SortingMail, asked: list[fro
         assert _offered(request.content) == ["final_result"]
 
 
-@pytest.mark.parametrize(
-    ("job", "words"), [each for each in MODEL_RUNS if each[0] not in OF_MAIL | OF_SOURCES | OF_SKILLS]
-)
+@pytest.mark.parametrize(("job", "words"), [each for each in MODEL_RUNS if each[0] not in TESTED_APART])
 async def test_a_models_run_has_no_tool_and_only_the_commands_of_its_row(
     desk: Capturing, asked: list[frozenset[str]], job: str, words: str
 ) -> None:

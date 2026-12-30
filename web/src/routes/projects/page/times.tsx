@@ -1,5 +1,6 @@
 // A repeating item's times (plan-item-1-repeat.js): its open ones first, a late one marked, each on a schedule with
-// Move this one and Skip this one; then the past ones, the latest first. Moving one leaves the others where they are.
+// Move this one and Skip this one; then the past ones, the latest first. Several on one day are under that day. Moving
+// one leaves the others where they are.
 
 import { type SubmitEvent, useState } from "react";
 
@@ -9,12 +10,15 @@ import type { Formatter } from "@/lib/format";
 import { useFormat } from "@/shell/format";
 import type { Detail } from "../data";
 import {
+  clock,
+  dayAndTime,
   isLate,
   lastDone,
   lateBy,
   type Occurrence,
   onDay,
   type Series,
+  severalADay,
   shortRepeat,
   whenOf,
 } from "../repeats";
@@ -66,10 +70,13 @@ function noteOf(occurrence: Occurrence, { format, series, next, anyLate, last }:
       ? "Late. Skipped when the next one comes"
       : "Late. It stays until you do it";
   const moved =
-    occurrence.exception === "moved" ? `Moved from ${onDay(format, occurrence.scheduled_on)}` : "";
+    occurrence.exception === "moved"
+      ? `Moved from ${dayAndTime(format, occurrence.scheduled_on, occurrence.scheduled_time)}`
+      : "";
   if (occurrence !== next) return moved;
   if (series.kind === "after_done" && last) return `Counted from ${onDay(format, last)}`;
-  return [anyLate ? "The next one, on its own date" : "Next", moved].filter(Boolean).join(". ");
+  const own = severalADay(series) ? "at its own time" : "on its own date";
+  return [anyLate ? `The next one, ${own}` : "Next", moved].filter(Boolean).join(". ");
 }
 
 function Note({ text }: { text: string }) {
@@ -87,6 +94,8 @@ interface TimeRowProps {
   occurrence: Occurrence;
   /** Its time; after it's done, a done one's is the day it was done. */
   when: string;
+  /** Its time alone, under its day. */
+  underDay: string | null;
   note: string;
   /** On a schedule, an open one can be moved or skipped alone. */
   movable: boolean;
@@ -94,12 +103,12 @@ interface TimeRowProps {
   onSkip: (occurrence: Occurrence) => void;
 }
 
-function TimeRow({ occurrence, when, note, movable, onMove, onSkip }: TimeRowProps) {
+function TimeRow({ occurrence, when, underDay, note, movable, onMove, onSkip }: TimeRowProps) {
   const open = occurrence.status === "open";
   return (
     <div className="p-next">
       <span>
-        <span className="num">{open && !movable ? `About ${when}` : when}</span>
+        <span className="num">{underDay ?? (open && !movable ? `About ${when}` : when)}</span>
         <br />
         <Note text={note} />
       </span>
@@ -129,6 +138,19 @@ function TimeRow({ occurrence, when, note, movable, onMove, onSkip }: TimeRowPro
   );
 }
 
+/** The rows in order, those of one day in a row together, each part of the list apart. */
+function byDay(rows: readonly Occurrence[]): Occurrence[][] {
+  const groups: Occurrence[][] = [];
+  for (const row of rows) {
+    const [first] = groups.at(-1) ?? [];
+    const together =
+      first?.due_on === row.due_on && (first.status === "open") === (row.status === "open");
+    if (together) groups.at(-1)?.push(row);
+    else groups.push([row]);
+  }
+  return groups;
+}
+
 export function TimesPart({ item, more }: { item: Detail; more: More }) {
   const format = useFormat();
   const writes = useTimeWrites();
@@ -152,6 +174,24 @@ export function TimesPart({ item, more }: { item: Detail; more: More }) {
     });
   };
   const movable = series.kind === "schedule";
+  const row = (occurrence: Occurrence, underDay: boolean) => (
+    <TimeRow
+      key={occurrence.id}
+      occurrence={occurrence}
+      when={
+        !movable && occurrence.status === "done"
+          ? onDay(format, doneDay(format, occurrence))
+          : whenOf(format, occurrence)
+      }
+      underDay={
+        underDay && occurrence.due_time !== null ? clock(format, occurrence.due_time) : null
+      }
+      note={noteOf(occurrence, context)}
+      movable={movable}
+      onMove={more.moveOne}
+      onSkip={skip}
+    />
+  );
   return (
     <section className="p-section" aria-label="Times">
       <div className="flex items-center gap-2">
@@ -160,21 +200,18 @@ export function TimesPart({ item, more }: { item: Detail; more: More }) {
       </div>
       {failed && <Warning>{FAILED}</Warning>}
       <div>
-        {rows.map((occurrence) => (
-          <TimeRow
-            key={occurrence.id}
-            occurrence={occurrence}
-            when={
-              !movable && occurrence.status === "done"
-                ? onDay(format, doneDay(format, occurrence))
-                : whenOf(format, occurrence)
-            }
-            note={noteOf(occurrence, context)}
-            movable={movable}
-            onMove={more.moveOne}
-            onSkip={skip}
-          />
-        ))}
+        {byDay(rows).map((group) => {
+          const [first] = group;
+          if (!first) return null;
+          if (group.length === 1 || !movable) return group.map((one) => row(one, false));
+          const day = onDay(format, first.due_on);
+          return (
+            <div key={first.id} className="p-day" role="group" aria-label={day}>
+              <h3 className="num">{day}</h3>
+              {group.map((one) => row(one, true))}
+            </div>
+          );
+        })}
       </div>
     </section>
   );
@@ -183,7 +220,13 @@ export function TimesPart({ item, more }: { item: Detail; more: More }) {
 /** "The others stay on Sundays", for a weekly one; "The others keep their dates" otherwise. */
 function others(format: Formatter, series: Series | null): string {
   const rule = series?.rule ? readRule(series.rule) : null;
-  if (series && rule?.unit === "weeks" && rule.every === 1 && rule.days.length < 2) {
+  if (
+    series &&
+    !severalADay(series) &&
+    rule?.unit === "weeks" &&
+    rule.every === 1 &&
+    rule.days.length < 2
+  ) {
     const [day] = rule.days;
     const name =
       day === undefined
@@ -191,7 +234,7 @@ function others(format: Formatter, series: Series | null): string {
         : format.weekdayName(day, "long");
     return `The others stay on ${name}s.`;
   }
-  return "The others keep their dates.";
+  return severalADay(series) ? "The others keep their times." : "The others keep their dates.";
 }
 
 export function MoveOnePanel({

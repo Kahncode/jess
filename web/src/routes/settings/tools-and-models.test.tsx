@@ -30,8 +30,8 @@ function show(held: Parameters<typeof fakeModels>[0] = {}) {
     limits: [{ target: { project_id: "p1" }, name: "Workshop", amount: 5, used: 1.9, level: "ok" }],
     ...held,
   });
-  fakeSettings({ spaces: [space("w", "Work")] }, undefined, modelAnswers(models));
-  return { models, ...renderAt("/settings/tools-and-models") };
+  const settings = fakeSettings({ spaces: [space("w", "Work")] }, undefined, modelAnswers(models));
+  return { models, settings, ...renderAt("/settings/tools-and-models") };
 }
 
 const lineOf = (text: string) => {
@@ -166,4 +166,15 @@ it("reads nothing aloud until you pick a model and its voice, then lets you hear
     ["PUT /api/models/roles/text_to_speech", { model: "cedar/say", voice: "tom" }],
     ["PUT /api/models/roles/text_to_speech", { model: null }],
   ]);
+});
+
+it("searches the web by itself until you pick the model provider", async () => {
+  const { settings } = show();
+  await screen.findByText("I search by myself. Free, no key");
+  fireEvent.click(screen.getByRole("button", { name: "Change: Web search" }));
+  const picker = screen.getByRole("group", { name: "Web search" });
+  fireEvent.click(within(picker).getByRole("button", { name: /Your model provider searches/ }));
+  await screen.findByText(/^Your model provider searches. Paid with your key there/);
+  expect(screen.queryByRole("group", { name: "Web search" })).toBeNull();
+  expect(settings.writes).toEqual([["PATCH /api/settings", { web_search: "provider" }]]);
 });
