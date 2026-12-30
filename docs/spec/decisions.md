@@ -912,6 +912,18 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Risk accepted:* nothing of Jess's own refuses a public name that leads into your tailnet. If you widen the rule later, or add a wider one beside it, a run on this route can reach your devices until a self-check says so, which it can only while the home computer is on.
 *Became:* [features §18b], [tech §1.4, §1.18, §5.5].
 
+## Drive (30/12/26)
+
+**D192. You pick a folder in Drive by its link.** (30/12/26) The screen has no list of your folders to choose from: you paste the address of one, and Jess reads its name once it is picked.
+*Why:* a list would show Jess the names of everything you didn't pick, and the vault answers nothing outside your choice (D184).
+*Rejected:* a list the vault lets through for the screen alone, since `jess` asks for it either way; Google's own picker, which loads its code in the app and needs one more key.
+*Became:* [features §18b].
+
+**D193. Everything read in Drive is someone else's words, also in files you own.** (30/12/26)
+*Why:* a file of yours may be a paper you saved or the notes of a meeting, and Google says whose a file is, never who wrote what is in it. Files you add to Jess are treated the same way.
+*Rejected:* trusting files you own and never shared.
+*Became:* [tech §5.1].
+
 ## Visual direction (06–13/12/26)
 
 Input to the design gate (plan, gate D). Superseded in part: the accent's value and the nod mark by D37, the paper by D43, what amber means by D44, the motion by D45.

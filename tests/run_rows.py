@@ -15,6 +15,8 @@ READS: dict[str, frozenset[str]] = dict.fromkeys(
         "brain_search",
         "calendar_read",
         "days_read",
+        "drive_find",
+        "drive_read",
         "items_read",
         "items_search",
         "labels_list",
@@ -61,9 +63,12 @@ BRAIN = {
     "brain_remember": {"brain.create_page", "brain.remember", "decisions.raise_approval", "people.start_page"},
 }
 # The way out of Jess: what these do is decided by the trust rules (`effects.request`)
-WAY_OUT = dict.fromkeys(
+OWN_EVENTS = dict.fromkeys(
     ("event_cancel", "event_change", "event_create", "event_invite", "event_move", "event_remove_guests"),
     frozenset({"effects.request", "own_events.record", "own_events.record_told"}),
+)
+WAY_OUT = OWN_EVENTS | dict.fromkeys(
+    ("drive_change", "drive_create", "drive_delete", "drive_move", "drive_share"), frozenset({"effects.request"})
 )
 # Jess's own blocks, on its own calendar
 PLAN = {
@@ -159,14 +164,14 @@ IN_SCRIPTS: Tools = (
     | GO_THROUGH
     | SERVICES_IN_SCRIPTS
 )
-# In a chat of another agent, only what is in the spaces of its key
+# In a chat of another agent, only what is in the spaces of its key: nothing of Drive
 AGENTS_CHAT = (
     dict.fromkeys(
         ("calendar_read", "items_read", "items_search", "mail_find", "read_source", "search_sources", "spaces_list"),
         frozenset[str](),
     )
     | {"ask_user": ASKS["ask_user"], "mail_write": MAIL["mail_write"]}
-    | WAY_OUT
+    | OWN_EVENTS
     | LOOKS_UP
     | SERVICE_READS
     | SERVICE_ACTIONS

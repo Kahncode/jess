@@ -20,6 +20,7 @@ from jess_secrets.google.access import AccessTokens
 from jess_secrets.google.mail_probe import probe as self_check
 from jess_secrets.google.send_probe import probe_sending
 from jess_secrets.vault import Vault
+from shared.drive_contract import DriveChoice, DriveSees
 from shared.mail_contract import CanSend
 from shared.sign_in_contract import MailChoice, Permission, SignedInAccount
 from tests.google_bench import USER, Bench
@@ -210,7 +211,7 @@ async def test_the_probe_reads_googles_answer(
 
 
 _ALWAYS = {"calendar.calendarlist.readonly", "calendar.events.readonly", "calendar.app.created"}
-_ALWAYS |= {"calendar.events.owned", "contacts.readonly"}
+_ALWAYS |= {"calendar.events.owned", "contacts.readonly", "drive.file"}
 _MAIL = {"gmail.readonly", "gmail.labels", "gmail.drafts"}
 
 
@@ -231,6 +232,27 @@ async def test_google_is_asked_for_exactly_what_is_on(bench: Bench, choice: Mail
 
     scopes = [each.removeprefix("https://www.googleapis.com/auth/") for each in _scopes(address)]
     assert sorted(scopes) == sorted({"openid"} | _ALWAYS | mail)
+
+
+@pytest.mark.parametrize(
+    ("drive", "more"),
+    [
+        (DriveChoice(sees=DriveSees.MEET), {"drive.meet.readonly"}),
+        (DriveChoice(sees=DriveSees.FOLDERS, folders=("ski",)), {"drive.readonly"}),
+        (DriveChoice(sees=DriveSees.FOLDERS, folders=("ski",), write=True), {"drive"}),
+        (DriveChoice(sees=DriveSees.ALL), {"drive.readonly"}),
+        (DriveChoice(sees=DriveSees.ALL, write=True), {"drive"}),
+    ],
+)
+async def test_google_is_asked_for_what_you_chose_in_drive_alone(
+    bench: Bench, drive: DriveChoice, more: set[str]
+) -> None:
+    bench.choice, bench.drive = MailChoice(), drive
+
+    _, address = await bench.start()
+
+    scopes = [each.removeprefix("https://www.googleapis.com/auth/") for each in _scopes(address)]
+    assert sorted(scopes) == sorted({"openid"} | _ALWAYS | more)
 
 
 def _scopes(address: str) -> list[str]:

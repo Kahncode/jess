@@ -19,8 +19,8 @@ def parse_rules(text: str, of: str, *, may_be_none: bool = False) -> dict[str, b
     """
     Whether each rule holds, as the commands that try them print it.
 
-    They are `secrets write-rules`, `mail-rules`, `egress-rules`, `push-rules`, `sandbox-probe` and `home-probe`. No rule
-    at all is no answer, unless there `may_be_none`: `{}` is one then.
+    They are `secrets write-rules`, `mail-rules`, `drive-rules`, `egress-rules`, `push-rules`, `sandbox-probe` and
+    `home-probe`. No rule at all is no answer, unless there `may_be_none`: `{}` is one then.
     """
     try:
         rules = {str(name): holds is True for name, holds in json.loads(text.strip().splitlines()[-1]).items()}

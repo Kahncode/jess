@@ -1,7 +1,7 @@
 """
 The broker's routes (tech §1.5): a request with a secret, answered whole or as it arrives, and what it is checked against.
 
-The runs revoked, what you allowed, and the Jess calendar.
+The runs revoked, what you allowed, what of Drive Jess sees, and the Jess calendar.
 """
 
 from fastapi import FastAPI, status
@@ -9,6 +9,7 @@ from fastapi import FastAPI, status
 from jess_secrets.broker import Broker
 from jess_secrets.streaming import StreamedAnswer
 from shared.calendar_contract import UseCalendar
+from shared.drive_contract import KeepDrive
 from shared.effect_contract import Grant, TrustRules
 from shared.forward_contract import ForwardRequest, ForwardResponse, RevokeRun
 from shared.stream_contract import STREAM_PATH
@@ -38,6 +39,10 @@ def add_broker(app: FastAPI, broker: Broker) -> None:
     @app.put("/trust-rules", status_code=status.HTTP_204_NO_CONTENT)
     async def keep_rules(body: TrustRules) -> None:
         await broker.keep_rules(body)
+
+    @app.put("/drive-choice", status_code=status.HTTP_204_NO_CONTENT)
+    async def keep_drive(body: KeepDrive) -> None:
+        await broker.keep_drive(body)
 
     @app.post("/jess-calendar", status_code=status.HTTP_204_NO_CONTENT)
     async def use_calendar(body: UseCalendar) -> None:

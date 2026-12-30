@@ -1,5 +1,5 @@
 // Settings, Connections (setup-connections.js): the list (connections-list.tsx) beside the account, the service, the
-// other agent of yours (agent-pane.tsx) or the secret open.
+// other agent of yours (agent-open.tsx) or the secret open.
 // Connecting an account takes the page's place (connect-page.tsx); so do an account signed in to again (account-back.tsx),
 // one about to be removed (account-remove.tsx), the Google Maps key's setup (maps-key.tsx), and the checklist after a
 // restore without the vault (reconnect.tsx).
@@ -21,11 +21,11 @@ import { MAPS_KEY, NEW_GOOGLE } from "@/routes/connect/search";
 import { ReconnectedPage } from "@/routes/settings/account-back";
 import { AccountPane, AddPane } from "@/routes/settings/account-pane";
 import { RemovePage } from "@/routes/settings/account-remove";
-import { AgentPane } from "@/routes/settings/agent-pane";
-import { NewAgentPane } from "@/routes/settings/agent-new";
+import { OpenAgent } from "@/routes/settings/agent-open";
 import { type AgentKey, agentsQuery, NEW_AGENT } from "@/routes/settings/agents-data";
 import { ConfigurationPage } from "@/routes/settings/configuration-page";
 import { ConnectPage } from "@/routes/settings/connect-page";
+import { DrivePage } from "@/routes/settings/drive-page";
 import {
   accountOf,
   isWaiting,
@@ -107,27 +107,6 @@ function openedIn({ secrets, connections, services, agents }: Held, search: Sett
 
 type Opened = ReturnType<typeof openedIn>;
 
-/** Another agent of yours, or the form that lets one in. */
-function OpenAgent({ agent, show }: { agent: AgentKey | undefined; show: Show }) {
-  if (agent)
-    return (
-      <AgentPane
-        key={agent.id}
-        id={agent.id}
-        onRemoved={() => {
-          show();
-        }}
-      />
-    );
-  return (
-    <NewAgentPane
-      onMade={(id) => {
-        show({ open: id });
-      }}
-    />
-  );
-}
-
 function OpenPane({
   opened,
   connections,
@@ -149,7 +128,7 @@ function OpenPane({
         }}
       />
     );
-  if (lettingIn || agent) return <OpenAgent agent={agent} show={show} />;
+  if (lettingIn || agent) return <OpenAgent agent={agent} onShow={show} />;
   if (account)
     return (
       <AccountPane
@@ -251,6 +230,19 @@ function Page({ held, search, show }: Address & { held: Held }) {
           show({ open: leaving.id });
         }}
         onRemoved={done}
+      />
+    );
+  const drive = search.drive && connections.find(({ id }) => id === search.open);
+  if (drive && isConnected(drive))
+    return (
+      <DrivePage
+        key={drive.id}
+        account={drive}
+        refused={search.sign_in}
+        signedIn={search.connected === drive.id}
+        onBack={() => {
+          show({ open: drive.id });
+        }}
       />
     );
   const connecting = settingUp(search, connections);

@@ -17,10 +17,10 @@ from jess.commands.effects.actions import (
     Doing,
     Effect,
     EffectFailedError,
-    Limit,
     TargetState,
     register_effect,
 )
+from jess.commands.effects.limits import Limit
 from jess.commands.effects.tool_actions import does
 from jess.commands.mcp.client import ToolRefusedError
 from jess.commands.mcp.using import Usable, opened, read_usable

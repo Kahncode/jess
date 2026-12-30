@@ -1,4 +1,4 @@
-"""A Google account: its calendars with their events, its contacts and its mail. What a test does to it is done "in Google"."""
+"""A Google account: its calendars with their events, its contacts, its mail and its Drive. What a test does to it is done "in Google"."""
 
 from base64 import urlsafe_b64encode
 from dataclasses import dataclass, field
@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from tests.fake_google.answers import recording
+from tests.fake_google.drive_api import FakeDrive
 from tests.fake_google.mailbox import Mailbox
 from tests.fake_google.synced import Item, Synced
 
@@ -36,6 +37,7 @@ class Account:
     calendars: Synced = field(default_factory=Synced)
     contacts: Synced = field(default_factory=Synced)
     mail: Mailbox = field(default_factory=Mailbox)
+    drive: FakeDrive = field(default_factory=FakeDrive)
     # A search finds them once an empty one had Google load them
     contacts_ready: bool = False
     # The calendars Jess made: `calendar.app.created` reaches no other

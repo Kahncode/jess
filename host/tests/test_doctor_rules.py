@@ -1,7 +1,8 @@
-"""The self-check of the rules `secrets` holds: the broker's for calendars and mailboxes, and those of notifications."""
+"""The self-check of the rules `secrets` holds: the broker's for calendars, mailboxes and Drive, and those of notifications."""
 
 from dataclasses import replace
 
+import pytest
 from fake_doctor_host import ROOT, run, safe_host
 
 
@@ -25,10 +26,17 @@ def test_a_container_that_reaches_the_vault_or_a_broken_rule_of_the_notification
         assert (code, found["status"], said in found["message"]) == (1, "failure", True)
 
 
-def test_a_rule_for_mail_that_doesnt_hold_fails() -> None:
+@pytest.mark.parametrize(
+    ("rules", "check", "holds", "broken"),
+    [
+        ("mail", "mail-writes", "without your yes", "an email deleted"),
+        ("drive", "drive-reach", "outside your folders", "a file deleted for good"),
+    ],
+)
+def test_a_rule_for_mail_or_drive_that_doesnt_hold_fails(rules: str, check: str, holds: str, broken: str) -> None:
     host = safe_host()
-    host.mail |= {"an email deleted": False}
+    getattr(host, rules)[broken] = False
     code, results = run(host)
-    found = results["mail-writes"]
-    assert (code, found["status"], "an email deleted" in found["message"]) == (1, "failure", True)
-    assert "without your yes" not in found["message"]
+    found = results[check]
+    assert (code, found["status"], broken in found["message"]) == (1, "failure", True)
+    assert holds not in found["message"]

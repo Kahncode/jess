@@ -22,6 +22,7 @@ from jess.settings import SecretsSettings
 from shared.approval_contract import Approve
 from shared.calendar_contract import UseCalendar
 from shared.domain_contract import LOOKUP_SECONDS, AskDomain, DomainFacts
+from shared.drive_contract import KeepDrive
 from shared.effect_contract import Claim, Grant, TrustRules
 from shared.forward_contract import ForwardRequest, ForwardResponse, RevokeRun, RunLease
 from shared.heartbeat_contract import Heartbeat, HeartbeatView
@@ -190,6 +191,10 @@ class SecretsClient(EgressCalls, HomeCalls, McpCalls, PushCalls):
     async def use_calendar(self, asked: UseCalendar) -> None:
         """Pass your yes on: this calendar is the Jess calendar. AddressNotAllowedError: it can't be."""
         await self._call("POST", "/jess-calendar", body=asked.model_dump_json(), wait=_FORWARD_SECONDS)
+
+    async def keep_drive(self, asked: KeepDrive) -> None:
+        """What you let Jess see in an account's Drive: `secrets` refuses the rest from now on."""
+        await self._call("PUT", "/drive-choice", body=asked.model_dump_json())
 
     async def events(self, after: int) -> list[SecretEvent]:
         return _EVENTS.validate_json(await self._call("GET", f"/events?after={after}"))

@@ -22,6 +22,7 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
 - `for_agents`: what another agent of yours asks for in its chat, as its key's own.
 - `services`: the tools of the servers you connected. `services_in_scripts`: the one by which a script uses them.
 - `sources`: the files you added, searched and read.
+- `drive`: files in Drive, found and read there. `drive_changes`: created, changed, moved, shared and deleted, as effects.
 - `web`: a question for a researcher, and that one's two tools, to search and open a page.
 - `writing`: the two tools of the interview about how you write.
 """
@@ -32,6 +33,8 @@ from jess.tools import (
     calendar,
     code,
     deciding,
+    drive,
+    drive_changes,
     effects,
     event_guests,
     executor,
@@ -71,6 +74,8 @@ __all__ = [
     "calendar",
     "code",
     "deciding",
+    "drive",
+    "drive_changes",
     "effects",
     "event_guests",
     "executor",

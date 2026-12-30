@@ -14,6 +14,7 @@ import { JESS_CALENDAR } from "@/lib/jess-calendar";
 import { AccountMail } from "@/routes/connect/account-mail";
 import { Calendars } from "@/routes/connect/calendars";
 import { accountName, type Connection, useForSpace } from "@/routes/connect/data";
+import { driveAsked, driveSaid, lacksDrive } from "@/routes/connect/drive-data";
 import { PeopleBack } from "@/routes/connect/people-back";
 import { addressOf, FIX, refusedSignIn, subOf, WHY } from "@/routes/settings/account-words";
 import { ALONE } from "@/routes/settings/alone-data";
@@ -48,26 +49,47 @@ function MayUse({ account, elsewhere }: { account: Connection; elsewhere: boolea
       ? line(...jess, "In your other account")
       : line(...jess, "Always on", "jess_calendar"),
     line("Travel time", "In your main calendar, marked busy", "Allowed", "own_events_write"),
-    line("Contacts", "Read only", "Allowed", "contacts_read"),
   ];
+  const contacts = line("Contacts", "Read only", "Allowed", "contacts_read");
+  const shown = ({ name, note, state }: typeof contacts) => (
+    <Line key={name} main={name} note={note} end={<span className="small muted">{state}</span>} />
+  );
   return (
     <Section title="What I may use">
       <Lines>
-        {lines.map(({ name, note, state }) => (
-          <Line
-            key={name}
-            main={name}
-            note={note}
-            end={<span className="small muted">{state}</span>}
-          />
-        ))}
+        {lines.map(shown)}
+        <DriveLine account={account} />
+        {shown(contacts)}
       </Lines>
     </Section>
   );
 }
 
+/** What it sees in Drive, and the page that changes it. */
+function DriveLine({ account }: { account: Connection }) {
+  const said = driveSaid(account.drive);
+  return (
+    <Line
+      main="Drive"
+      note={lacksDrive(account) ? `${said}. Google hasn't allowed it yet` : said}
+      end={
+        <Link
+          className="link"
+          aria-label="Change what I see in Drive"
+          to="/settings/$page"
+          params={{ page: "connections" }}
+          search={{ open: account.id, drive: true }}
+        >
+          Change
+        </Link>
+      }
+    />
+  );
+}
+
 /** All that Google was asked for, with what is on. */
-function askedFor({ on, send, organize }: Connection["mail"]["choice"]): string {
+function askedFor({ mail: { choice }, drive }: Connection): string {
+  const { on, send, organize } = choice;
   const mail = [
     "read mail",
     "write drafts",
@@ -75,7 +97,13 @@ function askedFor({ on, send, organize }: Connection["mail"]["choice"]): string 
     ...(send ? ["send mail"] : []),
     ...(organize ? ["label and archive"] : []),
   ];
-  const all = [...(on ? mail : []), "read calendars", "change events", "read contacts"].join(", ");
+  const all = [
+    ...(on ? mail : []),
+    "read calendars",
+    "change events",
+    ...driveAsked(drive),
+    "read contacts",
+  ].join(", ");
   return `${all.charAt(0).toUpperCase()}${all.slice(1)}. Nothing else.`;
 }
 
@@ -159,7 +187,7 @@ export function AccountPane({ account, elsewhere, refused, onTest, onRemove }: P
           <PeopleBack account={account} />
           <Calendars connection={account} />
           <Section title="What I asked Google for">
-            <p>{askedFor(account.mail.choice)}</p>
+            <p>{askedFor(account)}</p>
           </Section>
           <p>
             <Link
@@ -209,7 +237,7 @@ export function AddPane({
     <section aria-label="Add a connection">
       <h2>Add a connection</h2>
       <Lines>
-        <AddLine name="Google" note="Calendars, mail and contacts" onAdd={onGoogle} />
+        <AddLine name="Google" note="Calendars, mail, files and contacts" onAdd={onGoogle} />
         <AddLine name="Google Maps" note="Places, with a key of yours" onAdd={onMaps} />
         <AddLine
           name="From a configuration"

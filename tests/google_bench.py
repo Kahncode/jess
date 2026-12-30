@@ -12,7 +12,8 @@ from jess_secrets.broker import Broker
 from jess_secrets.google.access import AccessTokens
 from jess_secrets.google.sign_ins import SignIns
 from jess_secrets.vault import Vault
-from shared.forward_contract import ForwardRequest
+from shared.drive_contract import DriveChoice
+from shared.forward_contract import ForwardRequest, ForwardResponse
 from shared.sign_in_contract import (
     AccountRef,
     FinishSignIn,
@@ -21,6 +22,7 @@ from shared.sign_in_contract import (
     SignedInAccount,
     StartSignIn,
     connection_name,
+    drive_permissions,
 )
 from tests.fake_google import CALENDAR_LIST, CLIENT, FakeGoogle
 
@@ -33,6 +35,7 @@ class Bench:
     google: FakeGoogle = field(default_factory=FakeGoogle)
     # What is on for the accounts that sign in
     choice: MailChoice = field(default_factory=MailChoice)
+    drive: DriveChoice = field(default_factory=DriveChoice)
     now: datetime = datetime(2026, 12, 24, 9, tzinfo=UTC)
 
     def __post_init__(self) -> None:
@@ -46,9 +49,8 @@ class Bench:
         connection = connection_name(Provider.GOOGLE, uuid.uuid7())
         account = AccountRef(user=USER, connection=connection, label="Google, personal account")
         self.sign_ins.save_client(account, CLIENT, None)
-        return connection, (
-            await self.sign_ins.start(StartSignIn(account=account, asked=self.choice.permissions()))
-        ).address
+        asked = (*self.choice.permissions(), *drive_permissions(self.drive))
+        return connection, (await self.sign_ins.start(StartSignIn(account=account, asked=asked))).address
 
     async def signed_in(self, account: str) -> SignedInAccount:
         _, address = await self.start()
@@ -58,6 +60,9 @@ class Bench:
         return await self.sign_ins.finish(FinishSignIn(state=brought["state"], code=brought["code"]))
 
     async def send(self, account: SignedInAccount, **change: Any) -> int:  # noqa: ANN401
+        return (await self.ask(account, **change)).status
+
+    async def ask(self, account: SignedInAccount, **change: Any) -> ForwardResponse:  # noqa: ANN401
         given = {
             "user": USER,
             "connection": account.connection,
@@ -65,4 +70,4 @@ class Bench:
             "method": "GET",
             "url": CALENDAR_LIST,
         }
-        return (await self.broker.forward(ForwardRequest.model_validate(given | change))).status
+        return await self.broker.forward(ForwardRequest.model_validate(given | change))

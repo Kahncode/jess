@@ -13,7 +13,7 @@ Built in, because the product depends on it [features §18b], and reached throug
 |---|---|
 | Gmail | Read all mail; labels; drafts. Sending only through the broker's grant check |
 | Calendar | Read every calendar; write the Jess calendar and travel blocks on your main calendar by itself, and other events on calendars you own as an effect (§1.5) |
-| Drive | Your choice, more than one possible: files Jess creates (default); the notes and transcripts of Google Meet; folders you pick; all of it. Read-only, or with writing [features §18b]. Whatever the choice, files others own or shared are untrusted (§1.3), and deleting and sharing are effects |
+| Drive | Your choice, more than one possible: files Jess creates (default); the notes and transcripts of Google Meet; folders you pick; all of it. Read-only, or with writing [features §18b]. Whatever the choice, what is in a file is untrusted (§1.3, D193), and deleting and sharing are effects that always ask |
 | Contacts | Read only |
 | Maps | Routes and places (§3.7) |
 

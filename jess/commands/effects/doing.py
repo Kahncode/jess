@@ -20,6 +20,7 @@ from jess.commands.effects.approving import ApproveEffect, asked_of
 from jess.commands.effects.cards import ask
 from jess.commands.effects.checker import look
 from jess.commands.effects.checking import Answers, answers_to, questions_of, said_of
+from jess.commands.effects.claims import grant_of
 from jess.commands.effects.deciding import Wanted, rules_of
 from jess.commands.effects.journal import EndEffect, NotWaitingError, StartEffect, read_effect
 from jess.commands.effects.looking import is_there, look_for
@@ -177,7 +178,7 @@ async def make_approved(work: Work, client: SecretsClient, effect_id: UUID) -> N
             return
         asked = await asked_of(session, row.decision_id)
         claim = asked.wanted().claim.model_copy(update={"grant": row.grant_id})
-        grant = _as_grant(await session.get_one(ApprovalGrant, row.grant_id), claim)
+        grant = grant_of(await session.get_one(ApprovalGrant, row.grant_id), claim)
     user_id = _user(work)
     try:
         effect = asked.effect.build()
@@ -274,23 +275,6 @@ def _changed(asked: ApproveEffect, target: TargetState | None) -> tuple[Fact, ..
 
 def _version(target: TargetState | None) -> str | None:
     return target.version if target else None
-
-
-def _as_grant(row: ApprovalGrant, claim: Claim) -> Grant:
-    return Grant(
-        id=row.id,
-        user=row.user_id,
-        connection=row.connection,
-        action=row.action,
-        digest=row.digest,
-        target=row.target,
-        version=row.target_version,
-        event=claim.event,
-        mail=claim.mail,
-        send=claim.send,
-        tool=claim.tool,
-        expires_at=row.expires_at,
-    )
 
 
 def _user(work: Work) -> UUID:

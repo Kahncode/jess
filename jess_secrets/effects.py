@@ -64,8 +64,8 @@ def _use(db: sqlite3.Connection, request: ForwardRequest | McpRequest | McpUse, 
     grant, now = Grant.model_validate_json(found[0]), datetime.now(UTC)
     asked = (request.user, request.connection, effect.action, effect.digest, effect.target, effect.version)
     given = (grant.user, grant.connection, grant.action, grant.digest, grant.target, grant.version)
-    asked = (*asked, effect.event, effect.mail, effect.send, effect.tool)
-    given = (*given, grant.event, grant.mail, grant.send, grant.tool)
+    asked = (*asked, effect.event, effect.mail, effect.send, effect.file, effect.tool)
+    given = (*given, grant.event, grant.mail, grant.send, grant.file, grant.tool)
     if asked != given or grant.expires_at <= now:
         return False
     db.execute("UPDATE grants SET used_at = ? WHERE id = ?", (_text(now), str(effect.grant)))
