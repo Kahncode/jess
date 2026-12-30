@@ -23,9 +23,8 @@ from jess.commands.decisions.views import database_now
 from jess.commands.layer import CommandError
 from jess.commands.models.roles import Role
 from jess.commands.routines.chaining import start_next
-from jess.commands.routines.found import found_before
 from jess.commands.routines.rows import routine_of
-from jess.commands.routines.told import what_to_do
+from jess.commands.routines.told import told_before, what_to_do
 from jess.commands.runs.agents import agent_job
 from jess.commands.runs.leases import HeldRun, finish_in
 from jess.commands.runs.parking import Parked
@@ -111,6 +110,7 @@ async def _ended(
 async def _with_a_model(held: HeldRun, shown: RoutineRunPart) -> Outcome | Parked:
     from jess.agents.background import AgentTask, in_background  # noqa: PLC0415 - the agents use the commands
     from jess.agents.prompts import prompt  # noqa: PLC0415
+    from jess.outside.gate import Gate  # noqa: PLC0415
 
     async with held.record.transaction() as session:
         now = (await database_now(session)).astimezone(zone := await zone_or_utc(session))
@@ -118,7 +118,7 @@ async def _with_a_model(held: HeldRun, shown: RoutineRunPart) -> Outcome | Parke
         stable = prompt("routine-part", await assistant_name(session, get_settings().data.root))
     if held.state is None:
         # From an answer on, it has read them
-        told = "\n\n".join([told, *await _skill(held, shown), *await _found(held, shown)])
+        told = "\n\n".join([told, *await _skill(held, shown), *_headed(await told_before(held, Gate(held), shown))])
     return await in_background(held, AgentTask(Role.CHAT, stable, told, PartSaid, outcome_of))
 
 
@@ -134,18 +134,5 @@ async def _skill(held: HeldRun, shown: RoutineRunPart) -> list[str]:
     return [f"# The skill\n\n{json.dumps(read.content, ensure_ascii=False)}"]
 
 
-async def _found(held: HeldRun, shown: RoutineRunPart) -> list[str]:
-    """What the parts before it found, its words from outside marked or held back, as any tool's."""
-    from jess.outside.gate import Gate  # noqa: PLC0415 - as above
-    from jess.tools.loaded import loaded_in, record_sources  # noqa: PLC0415
-
-    async with held.record.transaction() as session:
-        found = await found_before(session, shown.run_id, shown.position)
-    if not found.parts:
-        return []
-    loaded = loaded_in(found)
-    told = await Gate(held).answer(found, loaded.items, loaded.whole)
-    loaded.untrusted |= told.untrusted
-    async with held.record.transaction() as session:
-        await record_sources(session, held.id, loaded)
-    return [f"# What came before this part\n\n{json.dumps(told.content['parts'], ensure_ascii=False)}"]
+def _headed(before: str | None) -> list[str]:
+    return [f"# What came before this part\n\n{before}"] if before else []

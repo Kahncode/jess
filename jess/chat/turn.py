@@ -44,6 +44,7 @@ from jess.chat.context import (
 from jess.chat.missing import missing
 from jess.chat.over import over_limit
 from jess.chat.pictures import Unread, can_see
+from jess.chat.routines import before_part
 from jess.chat.scripts_asked import NO_ANSWER, go_on_with_scripts, kept
 from jess.chat.store import Ending, add_reply, lock_chat, open_turn, read_unread, touch
 from jess.commands.brain.files import BrainUnavailableError
@@ -114,6 +115,7 @@ class Turn(Watcher):
         await self._compact(chat, model, context_tokens, gate)
         items = await items_now(self.held.work(), gate, chat.id)
         page = await page_now(self.held.work(), gate, chat.page)
+        page += await before_part(self.held, gate, chat.id)
         async with self._transaction() as session:
             chat = await lock_chat(session, self.chat_id)
             unread = await read_unread(session, chat.id, self.held.id)

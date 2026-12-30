@@ -16,8 +16,9 @@ from jess.settings import DataSettings, JessSettings
 from tests.brain_desk import data_folder
 from tests.code_desk import code_desk
 from tests.conftest import ScratchDatabase
-from tests.fake_openrouter import calls
+from tests.fake_openrouter import calls, says
 from tests.library_desk import LibraryDesk, library_desk
+from tests.outside_desk import read_by_models, unmarked_in
 from tests.routine_desk import MAIL, RoutineDesk, built_in, own, routine_desk
 from tests.script_desk import keep
 from tests.script_desk import script as written
@@ -120,3 +121,14 @@ async def test_a_script_gets_what_came_before_typed_when_it_takes_it(desk: Desk)
     await keep(desk.library, "adds", "said.extend(['four', given.text])")
     run = await desk.routines.run(await desk.routines.add(script("adds", text="five"), script("counts")))
     assert run["parts"][1]["text"] == "['four', 'five']"
+
+
+async def test_the_chat_of_a_part_you_answer_gets_what_came_before_it(desk: Desk) -> None:
+    routines, chats = desk.routines, desk.routines.chats
+    routine = await routines.add(built_in(MAIL), own("Talk", "Ask me about it"), answered=True)
+    chats.outside.answers = [says("Shall we?")]
+    opened = await routines.open(await routines.run(routine), 1)
+    await chats.answered(opened["run_id"])
+    assert "An email about the move" in read_by_models(chats.outside.calls)
+    assert "An email about the move" not in unmarked_in(chats.outside.calls)
+    assert "Two to answer" in unmarked_in(chats.outside.calls)

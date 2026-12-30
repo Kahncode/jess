@@ -1,15 +1,21 @@
 """What a model is told of a part of your own: your words, and where it is kept; or the skill it follows."""
 
 import json
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.brain.marks import places
 from jess.commands.brain.page import Page
 from jess.commands.brain.pages import read_content
+from jess.commands.routines.found import found_before
 from jess.commands.routines.keeping import page_to_keep_on
+from jess.commands.runs.leases import HeldRun
 from jess.db.routine_models import RoutineRunPart
+
+if TYPE_CHECKING:
+    # Its model is found through the commands
+    from jess.outside.gate import Gate
 
 
 async def what_to_do(session: AsyncSession, shown: RoutineRunPart) -> str:
@@ -30,3 +36,19 @@ async def what_to_do(session: AsyncSession, shown: RoutineRunPart) -> str:
 def skill_words(skill: str, settings: dict[str, Any] | None) -> str:
     given = f", with these settings:\n\n{json.dumps(settings, ensure_ascii=False)}" if settings else "."
     return f"The user wants you to follow the skill `{skill}`{given}"
+
+
+async def told_before(held: HeldRun, gate: Gate, shown: RoutineRunPart) -> str | None:
+    """What the parts before it found, as JSON, the words from outside marked or held back as any tool's. None: nothing."""
+    from jess.tools.loaded import loaded_in, record_sources  # noqa: PLC0415 - the tools use the commands
+
+    async with held.record.transaction() as session:
+        found = await found_before(session, shown.run_id, shown.position)
+    if not found.parts:
+        return None
+    loaded = loaded_in(found)
+    told = await gate.answer(found, loaded.items, loaded.whole)
+    loaded.untrusted |= told.untrusted
+    async with held.record.transaction() as session:
+        await record_sources(session, held.id, loaded)
+    return json.dumps(told.content["parts"], ensure_ascii=False)
