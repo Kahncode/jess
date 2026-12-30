@@ -28,6 +28,8 @@ _NEVER = frozenset(
         "scripts_run",
         "scripts_write",
         "web_download",
+        # A run of its own is the model's to start
+        "work_hand_over",
         # A question for the web is the run's own to ask, and its two tools are the researcher's alone
         "web_open",
         "web_research",

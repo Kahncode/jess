@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import Literal, Self
 from uuid import UUID
 
-from sqlalchemy import exists, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -93,7 +93,8 @@ async def asker_of(session: AsyncSession) -> Asker:
     """The run whose transaction this is, as the database says: nothing of it comes from the model."""
     if (fence := fence_of(session)) is None:
         return Asker()
-    run = (await session.execute(select(Run.trigger, Run.chat_id, Run.tainted).where(Run.id == fence.run_id))).one()
+    chat = func.coalesce(Run.chat_id, Run.works_for_id).label("chat_id")
+    run = (await session.execute(select(Run.trigger, chat, Run.tainted).where(Run.id == fence.run_id))).one()
     asker = Asker(fence.run_id, fence.token, run.chat_id, run.tainted)
     if run.trigger != "chat":
         return asker

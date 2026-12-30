@@ -4,7 +4,7 @@ What a run does with code (M11b): it writes a program, runs it in [the sandbox](
 
 ## The files of a task
 
-- **Whose they are** (`kept.py`): those of the item the run is about, or of the oldest open item linked to its chat. A chat about none has its own, which go to its task once it has one, so its next turn and the task's next run find them. When that task has files already, the chat goes on with its own. A run about none has its own too, which a run that goes on from your answer finds again. No run can name another's.
+- **Whose they are** (`kept.py`): those of the item the run is about, or of the oldest open item linked to its chat, for a turn or [work it handed over](chat.md#work-in-the-background). A chat about none has its own, which go to its task once it has one, so its next turn and the task's next run find them. When that task has files already, the chat goes on with its own. A run about none has its own too, which a run that goes on from your answer finds again. No run can name another's.
 - **Where:** a folder of `workspaces/` named by an id, which the API and the worker mount, and no other container. Nothing backs it up, and no undo covers it.
 - **There and back:** the files go to the sandbox with each program, and only what it changed comes back. So two runs of a task can work at once; of a file both change, the last one stays. What a program changed goes back where it was opened, whatever the chat became about meanwhile. A program stopped by a limit changes nothing.
 - **Nothing leads outside** (`folder.py`, `jess/sandbox/files.py`): a name with `..`, an absolute one, a link, a device or a pipe is refused both ways, and the run is told which.

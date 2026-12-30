@@ -135,6 +135,8 @@ SERVICE_ACTIONS = {"services.act": frozenset({"effects.request"})}
 
 # A question for a researcher, which reads the web in this run's place. Never for a sub-run: it can't start another
 LOOKS_UP = {"web_research": frozenset[str]()}
+# Long work handed to a run of the background, with its own tools or fewer: only a chat does, so no work hands over any
+HANDS_OVER = {"work_hand_over": frozenset[str]()}
 # The researcher: it reads what anyone wrote, so it has nothing of yours, not even to read
 RESEARCHER: Tools = dict.fromkeys(("web_open", "web_search"), frozenset[str]())
 
@@ -160,7 +162,7 @@ IN_SCRIPTS: Tools = (
 )
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
-    "chat": UNWATCHED | PLAN | OF_PEOPLE | OWN_RULES | CHANGE_RITUALS | REVIEW | MAIL | GO_THROUGH,
+    "chat": UNWATCHED | PLAN | OF_PEOPLE | OWN_RULES | CHANGE_RITUALS | REVIEW | MAIL | GO_THROUGH | HANDS_OVER,
     # A part of your own in a ritual, by itself or as a chat
     "ritual": UNWATCHED | PLAN | OF_PEOPLE | OWN_RULES | KEEP_IN_RITUAL,
     # A part tried before it is saved: it changes nothing
@@ -235,5 +237,6 @@ OF_MAIL = {
 }
 # The two of a file, one after the other
 OF_SOURCES = {"sources.read_run", "sources.go_run"}
-# Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `ritual` and `ritual_try` rows
-AGENT_JOBS = {"rituals.part_run", "rituals.try_run"}
+# Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `ritual` and `ritual_try` rows,
+# and for the work of a chat, those of the `background` row that its turn had too (test_handed_work_security.py)
+AGENT_JOBS = {"rituals.part_run", "rituals.try_run", "chats.work"}

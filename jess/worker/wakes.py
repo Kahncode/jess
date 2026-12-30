@@ -4,7 +4,7 @@ The worker's loop over wakes (tech §3.1): claim what is due, then sleep until t
 Writing a wake that is due notifies `jess_wakes` (a trigger), and so does lifting the update pause: the loop wakes at
 once, so a wake due now runs within a second. Each pass is one transaction: it marks the runs cut short interrupted,
 then claims the due wakes (`jess.commands.runs.starting`), holding some back after a restart (the gentle restart).
-While the update pause is on, a pass claims nothing.
+While the update pause is on, a pass claims nothing. Then it looks after the work that chats handed over.
 """
 
 import asyncio
@@ -13,9 +13,11 @@ from datetime import UTC, datetime
 
 import psycopg
 
+from jess.chat.work_reports import tell_ended
+from jess.chat.work_waiting import go_on_when_settled
 from jess.commands.runs.starting import CLAIM_BATCH, Restart, claim_due_wakes, next_due, recover_interrupted
 from jess.db.database import Database
-from jess.db.pause import wakes_may_be_claimed
+from jess.db.pause import JessIsUpdatingError, wakes_may_be_claimed
 from jess.db.user import act_for_instance_user
 from shared.core.logging import get_logger
 
@@ -42,11 +44,23 @@ async def claim_pass(database: Database, now: datetime, restart: Restart) -> flo
         if await claim_due_wakes(session, now, restart) >= CLAIM_BATCH:
             return 0
         due_at = await next_due(session, now)
+    await _look_after_work(database)
     if now < restart.models_from:  # the wakes held back since the restart may start then
         due_at = restart.models_from if due_at is None else min(due_at, restart.models_from)
     if due_at is None:
         return MAX_SLEEP_SECONDS
     return min(max((due_at - now).total_seconds(), 0), MAX_SLEEP_SECONDS)
+
+
+async def _look_after_work(database: Database) -> None:
+    """The work chats handed over: what was cut is told there, and what waited for you goes on."""
+    try:
+        async with database.transaction() as session:
+            if await act_for_instance_user(session) is not None:
+                await tell_ended(session)
+                await go_on_when_settled(session)
+    except JessIsUpdatingError:
+        pass  # at the next pass
 
 
 async def _listen_and_claim(database: Database, url: str, restart: Restart, clock: Clock) -> None:

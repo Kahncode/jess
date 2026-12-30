@@ -109,6 +109,41 @@ class MessagePicture(Base):
     created_at: Mapped[datetime] = created_at_column()
 
 
+class HandedWork(Base):
+    """
+    Work a turn handed over, which goes on in the background and reports in the chat (features §9b).
+
+    Whoever changes its state holds the chat's row. Its words go with the chat.
+    """
+
+    __tablename__ = "handed_work"
+    __table_args__ = (
+        CheckConstraint("length(title) BETWEEN 1 AND 200", name="title"),
+        CheckConstraint("state IN ('working', 'waiting', 'ended')", name="state"),
+        CheckConstraint("(state = 'ended') = (ended_at IS NOT NULL)", name="ended"),
+        UniqueConstraint("run_id"),
+        Index("ix_handed_work_chat_id", "chat_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    chat_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("chats.id", ondelete="CASCADE"))
+    # The run at it: another goes on from each answer of yours
+    run_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("runs.id"))
+    title: Mapped[str] = mapped_column(Text)
+    # What to do, for its run
+    task: Mapped[str] = mapped_column(Text)
+    # `waiting`: for an answer of yours, or a yes. `ended`: the chat has its report
+    state: Mapped[str] = mapped_column(Text, server_default="working")
+    # What it is at, in a line; while it waits for a yes, what it has so far
+    doing: Mapped[str | None] = mapped_column(Text)
+    # What it makes, shown beside the chat: its name, and what there is of it, as Markdown
+    makes: Mapped[str] = mapped_column(Text)
+    made: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = created_at_column()
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class ChatItem(Base):
     __tablename__ = "chat_items"
     __table_args__ = (UniqueConstraint("chat_id", "item_id"), Index("ix_chat_items_item_id", "item_id"))

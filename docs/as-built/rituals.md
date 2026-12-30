@@ -38,7 +38,7 @@ A ritual is a routine whose parts, order, days and time are yours ([features §1
 
 ## What a part may do
 
-- **Its tools** are a chat's, but for `rituals_propose`, and with `ritual_keep` ([the table of runs](runs.md#the-table-of-runs)). What it read from someone else changes nothing outside Jess, and reaches nobody, without a card.
+- **Its tools** are a chat's, but for those only a chat has, such as `rituals_propose` and [handing work over](chat.md#work-in-the-background), and with `ritual_keep` ([the table of runs](runs.md#the-table-of-runs)). What it read from someone else changes nothing outside Jess, and reaches nobody, without a card.
 - **No run changes a ritual.** In a chat that isn't a part of one, `rituals_propose` asks with a card that shows all that changes, a part's words in full. Your yes makes it (`proposals.change_ritual`), only while the ritual is as it was when Jess asked. A change too long for a card is refused (`too_long_to_show`), and so is one your yes couldn't make, such as an unknown kind or a page that isn't there: Jess is told, and no card is raised.
 
 ## On a page

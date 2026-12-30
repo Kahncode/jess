@@ -6,15 +6,16 @@ from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel
-from sqlalchemy import Row, func, select
+from sqlalchemy import Row, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased
 
 from jess.chat.changed import ChangedTask, needs_yes, not_undone, read_approvals, read_changed
 from jess.chat.pictures import PictureRef, picture_refs
+from jess.chat.runs_of import runs_behind
 from jess.chat.sending import GuideContext
 from jess.chat.started import PageFrom, Started, read_started
 from jess.chat.store import ChatNotFoundError, turn_at_work
+from jess.chat.work_views import Made, WorkView, lasted, read_made, read_work
 from jess.commands.brain.read import PageName, named
 from jess.commands.costs.limits import Target
 from jess.commands.decisions.views import DecisionView, read_decision
@@ -49,6 +50,8 @@ class ReplyWork(BaseModel):
     # In US dollars, with theirs
     cost: Decimal
     seconds: float | None
+    # It is what work handed over reports, not a turn's
+    background: bool
     # What undoes all it changed (`POST /api/activity/{id}/undo`); None: it changed nothing, or you undid it
     change_set_id: UUID | None
 
@@ -95,6 +98,10 @@ class ChatView(BaseModel):
     page: PageName | None
     items: list[ItemRef]
     messages: list[MessageView]
+    # What it handed over and hasn't reported yet, the oldest first
+    work: list[WorkView]
+    # What the last of its work makes
+    made: Made | None
     # The turn at work: its stream is `GET /api/runs/{id}/events`
     replying: UUID | None
     question: DecisionView | None
@@ -107,8 +114,11 @@ class ChatView(BaseModel):
 class ChatListed(BaseModel):
     id: UUID
     title: str
-    state: Literal["question", "replying", "needs_yes", "stopped", "failed", "interrupted"] | None
-    # The start of the last message
+    state: (
+        Literal["question", "replying", "needs_yes", "working", "reported_back", "stopped", "failed", "interrupted"]
+        | None
+    )
+    # The start of the last message; while work goes on, where that is
     gist: str
     updated_at: datetime
 
@@ -128,16 +138,22 @@ async def read_chats(session: AsyncSession, *, offset: int, limit: int) -> ChatP
 
 
 async def _listed(session: AsyncSession, chat: Chat) -> ChatListed:
-    last = select(Message.text, Message.ended).where(Message.chat_id == chat.id)
-    gist, ended = (await session.execute(last.order_by(Message.id.desc()).limit(1))).first() or ("", None)
-    if await open_question(session, chat.id) is not None:
+    last = select(Message.text, Message.ended, Run.works_for_id).outerjoin(Run, Run.id == Message.run_id)
+    last = last.where(Message.chat_id == chat.id).order_by(Message.id.desc()).limit(1)
+    gist, ended, reported = (await session.execute(last)).first() or ("", None, None)
+    work = await read_work(session, chat.id)
+    if await open_question(session, chat.id) is not None or any(each.question for each in work):
         state = "question"
     elif await turn_at_work(session, chat.id) is not None:
         state = "replying"
     elif await needs_yes(session, chat.id):
         state = "needs_yes"
+    elif work:
+        state, gist = "working", work[-1].doing or work[-1].title
+    elif ended == "answer":
+        state = None if reported is None else "reported_back"
     else:
-        state = None if ended == "answer" else ended
+        state = ended
     return ChatListed.model_validate(
         {
             "id": chat.id,
@@ -162,6 +178,8 @@ async def read_chat(session: AsyncSession, chat_id: UUID) -> ChatView:
         guide=None if chat.guide is None else GuideContext.model_validate(chat.guide),
         items=[ItemRef(id=i, title=title) for i, title in (await session.execute(items.order_by(ChatItem.id))).all()],
         messages=await _messages(session, chat_id),
+        work=await read_work(session, chat_id),
+        made=await read_made(session, chat_id),
         replying=await turn_at_work(session, chat_id),
         question=None if card is None else await read_decision(session, card),
         approvals=await read_approvals(session, chat_id),
@@ -175,20 +193,15 @@ async def _messages(session: AsyncSession, chat_id: UUID) -> list[MessageView]:
     rows = (await session.execute(query.order_by(Message.id))).all()
     started = await read_started(session, chat_id)
     pictures = await picture_refs(session, chat_id)
+    took = await lasted(session, chat_id)
     tools = await _tools(session, chat_id)
-    return [_message(row, tools, pictures, started) for row in rows]
+    return [_message(row, tools, pictures, started, took) for row in rows]
 
 
 async def _tools(session: AsyncSession, chat_id: UUID) -> dict[UUID, list[ToolUsed]]:
-    """By the turn: what it called, and what the runs it started did, in order."""
-    turn = aliased(Run)
-    calls = (
-        select(turn.id, ToolCall)
-        .join(Run, Run.id == ToolCall.run_id)
-        .join(turn, turn.id == func.coalesce(Run.parent_run_id, Run.id))
-        .where(turn.chat_id == chat_id)
-        .order_by(ToolCall.id)
-    )
+    """By the turn or the work: what it called, and what the runs behind it did, in order."""
+    behind = runs_behind(chat_id)
+    calls = select(behind.c.said_by, ToolCall).join(ToolCall, ToolCall.run_id == behind.c.id).order_by(ToolCall.id)
     tools: dict[UUID, list[ToolUsed]] = {}
     for turn_id, call in (await session.execute(calls)).all():
         used = ToolUsed.model_validate(
@@ -204,6 +217,7 @@ def _message(
     tools: dict[UUID, list[ToolUsed]],
     pictures: dict[UUID, list[PictureRef]],
     started: dict[UUID, Started],
+    took: dict[UUID, float],
 ) -> MessageView:
     message, run, changed = row
     said: dict[str, Any] = {
@@ -220,7 +234,8 @@ def _message(
             run_id=run.id,
             tools=tools.get(run.id, []),
             cost=run.cost + theirs.cost,
-            seconds=(run.finished_at - run.started_at).total_seconds() if run.finished_at else None,
+            seconds=took.get(run.id),
+            background=run.works_for_id is not None,
             change_set_id=run.change_set_id if changed else None,
         )
     waits = message.author == "you" and message.run_id is None

@@ -287,6 +287,12 @@ dialog.modal:not([open]) { display: none; }
 .work > summary { cursor: pointer; color: var(--ink-muted); font-size: 14px; }
 .work pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
+/* A table Jess wrote (markdown.tsx) */
+.md-table { overflow-x: auto; }
+.md-table table { border-collapse: collapse; width: 100%; }
+.md-table :is(td, th) { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); font-weight: 400; vertical-align: baseline; }
+.md-table th { color: var(--ink-muted); }
+
 /* Pencil: strokes drawn by the pencil's code */
 .pencil { position: absolute; overflow: visible; pointer-events: none; fill: none; stroke: var(--accent); stroke-linecap: round; stroke-linejoin: round; filter: url(#graphite); }
 .pencil.in-flow { position: static; }

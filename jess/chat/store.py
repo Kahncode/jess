@@ -20,7 +20,7 @@ from jess.commands.layer import NotFoundError
 from jess.commands.runs.events import add_event
 from jess.commands.runs.leases import NewRun, RunKind, open_run
 from jess.commands.runs.parking import carry_sources
-from jess.db.chat_models import Chat, ChatItem, Message
+from jess.db.chat_models import Chat, ChatItem, HandedWork, Message
 from jess.db.item_models import Item
 from jess.db.models import Change
 from jess.db.ritual_models import RitualRunPart
@@ -115,15 +115,20 @@ async def open_turn(session: AsyncSession, chat: Chat) -> UUID | None:
     if not (await session.execute(select(exists().where(_unread(chat.id))))).scalar_one():
         return None
     items = await linked_items(session, chat.id)
-    before = select(Run.id).where(Run.chat_id == chat.id).order_by(Run.id.desc()).limit(1)
-    last = (await session.execute(before)).scalar_one_or_none()
+    before = select(Run.id, Run.started_at).where(Run.chat_id == chat.id).order_by(Run.id.desc()).limit(1)
+    last = (await session.execute(before)).first()
     grants = grants_for(RunKind.AGENT, await _purpose(session, chat.id))
     new = NewRun(
         RunKind.AGENT, "chat", grants=grants, item_id=items[0] if items else None, chat_id=chat.id, tainted=chat.tainted
     )
     run_id = await open_run(session, new)
     if last is not None:
-        await carry_sources(session, last, run_id)
+        # And of the work that reported since: its report is what this turn reads
+        reported = select(HandedWork.run_id).where(
+            HandedWork.chat_id == chat.id, HandedWork.ended_at >= last.started_at
+        )
+        for each in (last.id, *(await session.execute(reported)).scalars()):
+            await carry_sources(session, each, run_id)
     return run_id
 
 
@@ -138,7 +143,7 @@ async def add_reply(  # noqa: PLR0913 - a reply's columns
     reason: dict[str, Any] | None = None,
     over_limit: dict[str, Any] | None = None,
 ) -> None:
-    """What the turn left, whatever ended it, with the items it wrote and whether it read others' words."""
+    """What the turn, or work the chat handed over, left, whatever ended it, with the items it wrote and whether it read others' words."""
     values = {"id": uuid.uuid7(), "user_id": await require_user(session), "chat_id": chat_id, "author": "jess"}
     said = {"text": text, "run_id": run_id, "ended": ended, "reason": reason, "over_limit": over_limit}
     await session.execute(insert(Message).values(**values, **said, steps=list(steps)))

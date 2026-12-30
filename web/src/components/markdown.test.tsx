@@ -15,6 +15,14 @@ it.each([
     "[Docs](https://jess.example/a)",
     '<a class="link" href="https://jess.example/a" rel="noopener noreferrer" target="_blank">Docs</a>',
   ],
+  [
+    "### Going *out*\n| Train | Price |\n|---|:--|\n| **08:10** | A \\| B |\n| 09:40 |\nAll of them",
+    '<div class="grid gap-2"><h3>Going <em>out</em></h3>' +
+      '<div class="md-table"><table><thead><tr><th>Train</th><th>Price</th></tr></thead><tbody>' +
+      '<tr><td class="num"><strong>08:10</strong></td><td class="num">A | B</td></tr>' +
+      '<tr><td class="num">09:40</td><td class="num"></td></tr></tbody></table></div><p>All of them</p></div>',
+  ],
+  ["2 | 3\nnot a table", "2 | 3<br>not a table"],
   ["[Run](javascript:alert(1))", "Run"],
   ["<b>tag</b>", "&lt;b&gt;tag&lt;/b&gt;"],
 ])("writes %j as elements", (text, html) => {
