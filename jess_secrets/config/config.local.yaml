@@ -23,3 +23,7 @@ egress:
   signing_key_folder: ".tmp/jess/config/run-tokens"
   proxy_folder: ".tmp/jess/config/egress-keys"
   sandbox_folder: ".tmp/jess/config/sandbox-ca"
+
+# No `home-exit` runs in development: make this folder, and write in it as deploy/home-exit/start.sh does, to try its screens
+home_exit:
+  folder: ".tmp/jess/home-exit"

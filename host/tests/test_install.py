@@ -104,6 +104,8 @@ def test_installs_jess_with_the_owners_and_modes_of_the_spec() -> None:
             "workspaces",
             "index",
             "vault",
+            "state",
+            "state/home-exit",
             "db",
             "config",
             "config/vault-key",
@@ -124,6 +126,8 @@ def test_installs_jess_with_the_owners_and_modes_of_the_spec() -> None:
         "workspaces": (jess, jess, 0o2770),
         "index": (jess, jess, 0o700),
         "vault": (jess, jess, 0o700),
+        "state": (jess, jess, 0o750),
+        "state/home-exit": (jess, jess, 0o700),
         "db": (999, 999, 0o700),
         "config": (0, jess, 0o750),
         "config/vault-key": (jess, jess, 0o700),
@@ -155,6 +159,11 @@ def test_installs_jess_with_the_owners_and_modes_of_the_spec() -> None:
     # The updater runs nightly, and at every boot
     assert b"OnCalendar=" in machine.files[Path("/etc/systemd/system/jess-update.timer")].content
     assert ("systemctl", "enable", "jess-update.service") in machine.commands
+    # The home route waits for you to ask, in the folder that `secrets` writes
+    watching = machine.files[Path("/etc/systemd/system/jess-home-route.path")].content.decode()
+    assert f"PathExists={ROOT / 'vault' / 'home-route.json'}\n" in watching
+    assert ("systemctl", "enable", "jess-home-route.path") in machine.commands
+    assert "COMPOSE_PROFILES" not in env
     assert ("/usr/local/bin/jess", "doctor", "--security", "--root", str(ROOT)) in machine.commands
     # Last, a setup code, printed by the command itself under the address
     assert machine.commands[-1] == ("/usr/local/bin/jess", "setup-code", "--root", str(ROOT))

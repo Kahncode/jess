@@ -172,8 +172,12 @@ async def delete_secret(request: Request, session: Session, secret_id: UUID) -> 
 
 @router.post(f"{_FIELDS}/{{token}}", responses=_REFUSED | _TEST_FAILED, openapi_extra=VALUE_BODY)
 @relayed
-async def save_value(request: Request, token: Token) -> SecretView:
-    """Save the value typed into a secure field: the body, as it is. The answer says what was saved, not the value."""
+async def save_value(request: Request, token: Token) -> SecretView | None:
+    """
+    Save the value typed into a secure field: the body, as it is. The answer says what was saved, not the value.
+
+    None for one that is handed over and kept nowhere: the key of your tailnet.
+    """
     content = await read_value(request)
     database: Database = request.app.state.database
     client = _client(request)
@@ -181,7 +185,10 @@ async def save_value(request: Request, token: Token) -> SecretView:
         await refuse_while_read_only(session)
         secret_id = await client.save(token, content)
         await record_secret_events(session, client)
-        secret = await read_secret(session, secret_id)
+        try:
+            secret = await read_secret(session, secret_id)
+        except SecretNotFoundError:
+            return None
         if secret.waiting and secret.kind in _TESTED:
             return await try_secret(session, client, secret_id)
         return secret

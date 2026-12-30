@@ -32,6 +32,8 @@ _DOCKER_TIMEOUT_SECONDS = 30
 _PROBE_TIMEOUT_SECONDS = 120
 # The worker's own: refused to the process it starts, that proves something
 _SECRETS_IT_COULD_READ = ("/run/secrets/db_app_password", "/run/secrets/secrets_token")
+# The name Docker gives a volume that an image declares and nobody named: it is the container's alone
+_ANONYMOUS_VOLUME = re.compile(r"[0-9a-f]{64}")
 _BROKER = "the secrets container"
 _BLOCK, _LONGEST_CREDENTIAL = 1024 * 1024, 4096
 _HTTP_TIMEOUT_SECONDS = 10
@@ -136,6 +138,11 @@ class SystemHost:
             _docker(*command, answers_on_failure=True, timeout=_PROBE_TIMEOUT_SECONDS), "the sandbox's probe"
         )
 
+    def home_rules(self, container: str) -> dict[str, bool]:
+        command = ("exec", container, "python", "-m", "jess", "home-probe")
+        printed = _docker(*command, answers_on_failure=True, timeout=_PROBE_TIMEOUT_SECONDS)
+        return parse_rules(printed, "the home route's probe", may_be_none=True)
+
     def confined(self, container: str) -> Confined:
         command = ("exec", container, "python", "-m", "jess", "confined", *_SECRETS_IT_COULD_READ)
         # It exits 1 when something got through, and says what
@@ -208,13 +215,17 @@ def parse_inspect(inspected: list[dict[str, Any]]) -> list[Container]:
             for container_port, bindings in (item.get("NetworkSettings", {}).get("Ports") or {}).items()
             for binding in bindings or []
         )
+        mounted = item.get("Mounts") or []
         # A volume is Docker's own: Jess keeps none of its files in one
-        binds = [each for each in item.get("Mounts") or [] if each.get("Type") == "bind"]
+        binds = [each for each in mounted if each.get("Type") == "bind"]
+        named = [str(each.get("Name", "")) for each in mounted if each.get("Type") == "volume"]
+        volumes = tuple(name for name in named if not _ANONYMOUS_VOLUME.fullmatch(name))
         mounts = tuple(Path(each["Source"]) for each in binds)
         # Writable unless Docker says it isn't
         writable = tuple(Path(each["Source"]) for each in binds if each.get("RW", True))
         networks = tuple(item.get("NetworkSettings", {}).get("Networks") or {})
-        containers.append(Container(item["Name"].lstrip("/"), environment, ports, mounts, writable, networks))
+        name = item["Name"].lstrip("/")
+        containers.append(Container(name, environment, ports, mounts, writable, networks, volumes))
     return containers
 
 

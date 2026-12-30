@@ -65,7 +65,14 @@ class NewClient:
     secret_id: UUID | None = None
 
 
-type Purpose = NewSecret | NewValue | NewSetup | NewClient | NewApp
+@dataclass(frozen=True)
+class NewHomeKey:
+    """A key of Tailscale's, handed to `home-exit` and never kept (`jess_secrets.home_exit`)."""
+
+    user: UUID
+
+
+type Purpose = NewSecret | NewValue | NewSetup | NewClient | NewApp | NewHomeKey
 
 # Each saved by its own setup alone, once it passed its test (`jess_secrets.bucket`, `jess_secrets.google.maps`)
 # or by signing in (`jess_secrets.google.sign_ins`, `jess_secrets.mcp.sign_ins`): never typed into another field

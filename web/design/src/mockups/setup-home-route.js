@@ -2,9 +2,18 @@
 (() => {
   const { step, secret, help } = J.guide;
   const inSettings = (back, title, sub, body) => `<div class="j-page" style="max-width:640px">${J.back(back, `settings:${back}`)}<div class="j-head"><div><h2>${title}</h2><p class="muted">${sub}</p></div></div>${body}</div>`;
+  // Tailscale's default rule, from "*" to "*", would cancel ours: it starts from your own devices instead (D191)
+  const RULES = `"tagOwners": {
+  "tag:jess-exit": ["autogroup:admin"],
+},
+"grants": [
+  {"src": ["autogroup:member"], "dst": ["*"], "ip": ["*"]},
+  {"src": ["tag:jess-exit"], "dst": ["autogroup:internet"], "ip": ["*"]},
+],`;
+  const key = secret('Tailscale key', '', 'Used once, to join your tailnet, and kept nowhere. I never see it.');
   J.pages['Read from home'] = () => inSettings('Tools and models', 'Browse from home', 'Sites and search engines often refuse servers. Through a computer at home they let me in, and I get no access to your home network. About 5 minutes, once.', `
-    ${step(1, 'Let your computer pass my traffic on', '', `In Tailscale on that computer, turn on "Run exit node". Then allow it on ${J.out('its page in Tailscale')}, under Edit route settings.`)}
-    ${step(2, 'Give me a rule and a key', `${J.code('"tagOwners": { "tag:jess-exit": ["autogroup:admin"] },\n"grants": [{\n  "src": ["tag:jess-exit"],\n  "dst": ["autogroup:internet"],\n  "ip": ["*"]\n}]')}${secret('Tailscale key')}`, `Add these lines to ${J.out('your access rules')}. They let me out to the internet, and to none of your devices. Then make ${J.out('an auth key')}, used once, with the tag jess-exit.`)}
+    ${step(1, 'Let your computer pass my traffic on', '', `In Tailscale on that computer, choose "Exit node", then "Run exit node". On Linux, it takes ${J.out('two commands')}. Then find it in ${J.out('Machines')}, choose "Edit exit node" in its menu, and tick "Allow exit node routing".`)}
+    ${step(2, 'Give me a rule and a key', `${J.code(RULES)}<p class="muted">Your own devices still reach everything, this server too. A device with a tag can be reached, but reaches nothing until a rule names it. Then, in ${J.out('Keys')}, choose "Generate auth key": leave Reusable off, turn on Pre-approved and Tags, and pick tag:jess-exit.</p>${key}`, `In ${J.out('Access controls')}, JSON editor, put these lines in place of "grants", or of "acls" if you have that instead, then save. Keep any other tag or rule you wrote, but none that starts from "*": rules add up, so that one would let me reach your devices.`)}
     ${step(3, 'Choose the computer', J.from('setup', `<div>${J.seg(['Desk computer', 'Laptop'], 'Desk computer')}</div>`))}
     ${help('')}<div><button class="btn primary" data-go="settings:Tools and models">Test it</button></div>`);
   const pick = (text, sub, on) => `<button class="opt" aria-pressed="${on}"><i></i><span>${text}${J.note(sub)}</span></button>`;

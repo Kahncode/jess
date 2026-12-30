@@ -18,7 +18,10 @@ const sources = Object.entries(
 
 function problemsOf(guide: Guide): string[] {
   const problems = "problems" in guide.test ? Object.values(guide.test.problems) : [];
-  const links = [...guide.steps.map((step) => step.line ?? []), ...problems.map(({ note }) => note)]
+  const links = [
+    ...guide.steps.flatMap((step) => [step.line ?? [], step.then ?? []]),
+    ...problems.map(({ note }) => note),
+  ]
     .flat()
     .flatMap((part) => (typeof part === "string" ? [] : [part.href]));
   return [

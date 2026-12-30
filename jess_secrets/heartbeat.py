@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx2
+from fastapi import FastAPI, status
 from pydantic import AwareDatetime, TypeAdapter, ValidationError
 from starlette.concurrency import run_in_threadpool
 
@@ -171,3 +172,24 @@ def _urls(given: Heartbeat) -> _Urls:
     except ValidationError, RefusedAddressError:
         raise InvalidValueError from None
     return {sign: url for sign, (url, _) in urls.items()}
+
+
+def add_heartbeat(app: FastAPI, heartbeats: Heartbeats) -> None:
+    @app.get("/heartbeat")
+    async def heartbeat() -> HeartbeatView | None:
+        """Where each sign goes and when it last arrived. None: none is set up."""
+        return await heartbeats.view()
+
+    @app.put("/heartbeat", status_code=status.HTTP_204_NO_CONTENT)
+    async def set_up(body: Heartbeat) -> None:
+        """Save the two addresses, once a test ping reached each."""
+        await heartbeats.save(body)
+
+    @app.post("/heartbeat/alive", status_code=status.HTTP_204_NO_CONTENT)
+    async def alive() -> None:
+        """
+        The worker's checks pass: say that Jess is running, at the address kept here.
+
+        It takes nothing, so no caller chooses where the ping goes. The other sign is sent by the copy alone.
+        """
+        await heartbeats.send(Sign.ALIVE)

@@ -1,7 +1,8 @@
 """
 A search, by whoever searches for you (tech §5.4, D181): Jess itself, or the model provider once you chose it.
 
-An engine that refuses is left alone, for longer each time. When all refuse, the search fails and says so: nothing paid
+An engine that refuses is left alone, for longer each time, on the route it refused: your home, or the server. A search
+that none answers from home is tried once from the server. When all refuse, the search fails and says so: nothing paid
 ever takes over.
 """
 
@@ -19,6 +20,8 @@ from jess.commands.runs.leases import HeldRun
 from jess.commands.settings import WebSearch, read_settings
 from jess.db.web_models import EngineRest
 from jess.web.engines import ENGINES, Answers, Found, ask_engines
+from jess.web.route import route_now, used_home
+from shared.home_contract import Route
 
 _FIRST_REST, _TIMES, _LONGEST_REST = timedelta(minutes=10), 3, timedelta(days=1)
 
@@ -33,16 +36,28 @@ class NoSearchError(CommandError):
 async def search(held: HeldRun, query: str, now: datetime) -> list[Found]:
     """Raises `NoSearchError` when none answered, and the provider's own `ModelCallError`."""
     async with held.work().transaction() as session:
-        by, resting = (await read_settings(session)).web_search, await _resting(session, now)
+        by = (await read_settings(session)).web_search
     if by is WebSearch.PROVIDER:
         return await _by_the_provider(held, query)
+    if await route_now(held) is Route.HOME and (found := await _from(Route.HOME, held, query, now)) is not None:
+        await used_home(held)
+        return found
+    if (found := await _from(Route.DIRECT, held, query, now)) is not None:
+        return found
+    if held.web is not None:
+        held.web.engines_refused_direct = True
+    raise NoSearchError
+
+
+async def _from(route: Route, held: HeldRun, query: str, now: datetime) -> list[Found] | None:
+    """None: none of those awake on this route answered, or none is awake."""
+    async with held.work().transaction() as session:
+        resting = await _resting(session, route, now)
     if not (awake := ENGINES.keys() - resting):
-        raise NoSearchError
-    answers = await ask_engines(held, query, awake)
+        return None
+    answers = await ask_engines(held, query, awake, route)
     async with held.record.transaction() as session:
-        await _note(session, answers, now)
-    if answers.results is None:
-        raise NoSearchError
+        await _note(session, route, answers, now)
     return answers.results
 
 
@@ -54,24 +69,31 @@ async def _by_the_provider(held: HeldRun, query: str) -> list[Found]:
     return [Found(address=each.address, title=each.title, text=each.text) for each in results]
 
 
-async def _resting(session: AsyncSession, now: datetime) -> set[str]:
-    return set((await session.execute(select(EngineRest.engine).where(EngineRest.until > now))).scalars())
+async def _resting(session: AsyncSession, route: Route, now: datetime) -> set[str]:
+    query = select(EngineRest.engine).where(EngineRest.route == route, EngineRest.until > now)
+    return set((await session.execute(query)).scalars())
 
 
-async def _note(session: AsyncSession, answers: Answers, now: datetime) -> None:
+async def _note(session: AsyncSession, route: Route, answers: Answers, now: datetime) -> None:
+    here = EngineRest.route == route
     if answers.answered:
-        await session.execute(delete(EngineRest).where(EngineRest.engine.in_(answers.answered)))
+        await session.execute(delete(EngineRest).where(here, EngineRest.engine.in_(answers.answered)))
     if not answers.refused:
         return
-    known = select(EngineRest.engine, EngineRest.refusals).where(EngineRest.engine.in_(answers.refused))
+    known = select(EngineRest.engine, EngineRest.refusals).where(here, EngineRest.engine.in_(answers.refused))
     before = dict((await session.execute(known.with_for_update())).all())
     rows = [
-        {"engine": each, "refusals": before.get(each, 0) + 1, "until": now + _rest(before.get(each, 0))}
+        {
+            "engine": each,
+            "route": route.value,
+            "refusals": before.get(each, 0) + 1,
+            "until": now + _rest(before.get(each, 0)),
+        }
         for each in sorted(answers.refused)
     ]
     write = insert(EngineRest)
     kept = {"refusals": write.excluded.refusals, "until": write.excluded.until}
-    await session.execute(write.on_conflict_do_update(index_elements=["engine"], set_=kept), rows)
+    await session.execute(write.on_conflict_do_update(index_elements=["engine", "route"], set_=kept), rows)
 
 
 def _rest(refusals: int) -> timedelta:

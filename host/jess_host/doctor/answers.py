@@ -15,13 +15,18 @@ def parse_routes(text: str) -> list[ApiRoute]:
         raise FactUnavailableError(msg) from error
 
 
-def parse_rules(text: str, of: str) -> dict[str, bool]:
-    """What `secrets write-rules`, `mail-rules`, `egress-rules`, `push-rules` and `sandbox-probe` print: whether each rule holds. No rule at all is no answer."""
+def parse_rules(text: str, of: str, *, may_be_none: bool = False) -> dict[str, bool]:
+    """
+    Whether each rule holds, as the commands that try them print it.
+
+    They are `secrets write-rules`, `mail-rules`, `egress-rules`, `push-rules`, `sandbox-probe` and `home-probe`. No rule
+    at all is no answer, unless there `may_be_none`: `{}` is one then.
+    """
     try:
         rules = {str(name): holds is True for name, holds in json.loads(text.strip().splitlines()[-1]).items()}
     except IndexError, ValueError, AttributeError:
-        rules = {}
-    if not rules:
+        rules = None
+    if rules is None or (not rules and not may_be_none):
         msg = f"{of} didn't say which of its rules hold"
         raise FactUnavailableError(msg)
     return rules

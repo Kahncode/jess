@@ -32,6 +32,8 @@ SOURCE_BACKUPS = "backups/sources"
 
 # The brain's search index, made again from data/ when it is missing: in no backup and no snapshot (tech §6.2)
 INDEX = "index"
+# What `home-exit` keeps of its place in your tailnet (tech §5.5): it is that place, so it is in no backup and no snapshot
+STATE, HOME_EXIT = "state", "state/home-exit"
 
 
 @dataclass(frozen=True)
@@ -66,6 +68,8 @@ FOLDERS = (
     Spec("workspaces", USER, GROUP, 0o2770),
     Spec("vault", USER, GROUP, 0o700),
     Spec(INDEX, USER, GROUP, 0o700),
+    Spec(STATE, USER, GROUP, 0o750),
+    Spec(HOME_EXIT, USER, GROUP, 0o700),
     Spec("db", POSTGRES_ID, POSTGRES_ID, 0o700, create_only=True),
     Spec("config", ROOT, GROUP, 0o750),
     Spec(VAULT_KEY_FOLDER, USER, GROUP, 0o700),

@@ -217,7 +217,8 @@ jobs:
     # restores its database to a moment seconds before a change, and passes the security self-check. The brain container finds a page as it is added, changed and deleted,
     # reaches Jess alone, and makes its index again. On the sandbox's network, only the proxy answers, and it lets a run
     # reach its own hosts alone. The sandbox runs under its AppArmor profile, keeps runs apart and to their limits (for
-    # memory, on what their processes map), ends one on Stop, and refuses to start with any setting weakened
+    # memory, on what their processes map), ends one on Stop, and refuses to start with any setting weakened. With the home
+    # route on, and a stand-in for Tailscale, a page goes out by the computer at home while it is on
     runs-on: ubuntu-latest
     env:
       JESS_ROOT: ${{ github.workspace }}/.tmp/jess
@@ -584,6 +585,29 @@ jobs:
         run: |
           read -ra compose <<<"$COMPOSE"
           uv run python -m tests.sandbox.weakened "${compose[@]}"
+      - name: By home while the computer is on, and only its proxy reaches the way out from home
+        env:
+          # As `jess home-route` writes it in config/.env
+          COMPOSE_PROFILES: home-route
+        run: |
+          read -ra compose <<<"$COMPOSE -f tests/e2e/home-route.yaml"
+          "${compose[@]}" up --detach --wait egress-home
+          uv run python -m tests.home_route_stack "${compose[@]}"
+          on_it=$(docker network inspect jess_home-exit --format '{{range .Containers}}{{println .Name}}{{end}}' | sort | xargs)
+          [ "$on_it" = "jess-egress-home-1 jess-home-exit-1" ] || { echo "on home-exit's network: $on_it" >&2; exit 1; }
+          # The sandbox and the API have no way there
+          for service in sandbox api; do
+            if "${compose[@]}" exec -T "$service" python -c "import socket; socket.create_connection(('192.0.2.3', 1055), timeout=3)"; then
+              echo "$service reaches home-exit" >&2; exit 1
+            fi
+          done
+          # The key was in memory alone
+          if grep -rqF tskey-auth "$JESS_ROOT/state" "$JESS_ROOT/vault"; then echo "the key was kept" >&2; exit 1; fi
+          "${compose[@]}" logs > "$RUNNER_TEMP/home-route.log" 2>&1
+          if grep -qF tskey-auth "$RUNNER_TEMP/home-route.log"; then echo "the key is in a log" >&2; exit 1; fi
+          "${compose[@]}" rm --stop --force egress-home home-exit
+          # What `secrets` asks of the host tools, which no unit takes here
+          rm "${JESS_ROOT:?}/vault/home-route.json"
       - name: The security self-check passes
         run: uv run jess doctor --security --root "$JESS_ROOT"
       - name: The security self-check fails with the brain container on another network

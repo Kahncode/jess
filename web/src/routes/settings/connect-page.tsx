@@ -23,15 +23,18 @@ import { spacesQuery } from "@/shell/queries";
 
 type Show = (search?: ConnectSearch) => void;
 
-/** A page that takes the place of Connections, with the way back. */
+/** A page that takes the place of Connections, or of another settings page, with the way back. */
 export function PageFrame({
   title,
   about,
+  back = "Connections",
   onBack,
   children,
 }: {
   title: string;
   about: string;
+  /** The page it takes the place of. */
+  back?: string;
   onBack: () => void;
   children: ReactNode;
 }) {
@@ -39,7 +42,7 @@ export function PageFrame({
     <div className="page confirm">
       <button type="button" className="link back" onClick={onBack}>
         <Icon name="left" />
-        Connections
+        {back}
       </button>
       <div>
         <h2>{title}</h2>

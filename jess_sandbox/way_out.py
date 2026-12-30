@@ -14,8 +14,9 @@ from asyncio import StreamReader, StreamWriter
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-# iron-proxy, on the network the sandbox shares with it alone (deploy/compose.yaml)
-PROXY = ("egress", 8080)
+# iron-proxy, on the network the sandbox shares with it alone (deploy/compose.yaml), and the second one, whose own way out
+# is a computer at your home (tech §5.5). Jess names one for each run, which never knows which
+PROXIES = {"direct": ("egress", 8080), "home": ("egress-home", 8080)}
 _READ = 64 * 1024
 _MOST_HEAD = 64 * 1024
 _HEAD_SECONDS = 30

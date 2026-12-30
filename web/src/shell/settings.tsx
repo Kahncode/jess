@@ -62,17 +62,19 @@ export function SettingsFrame({
   const open = chosen ?? pages[0];
   if (!open) return null;
   const Page = open.component;
+  const listed = pages.filter((page) => !page.under);
+  const entry = listed.find((page) => page.id === open.under) ?? open;
   return (
     <div className="settings" data-chosen={chosen ? "page" : "list"}>
-      <Nav pages={pages} open={open} />
-      <PhoneList pages={pages} />
+      <Nav pages={listed} open={entry} />
+      <PhoneList pages={listed} />
       <div className="settings-body">
         <div className="phone-head">
           <Link className="back" to="/settings">
             <Icon name="left" />
             Settings
           </Link>
-          <h1>{open.title}</h1>
+          <h1>{entry.title}</h1>
         </div>
         <Page />
       </div>

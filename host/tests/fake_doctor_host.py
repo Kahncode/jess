@@ -53,6 +53,7 @@ class FakeHost:
     parser: Confined = field(default_factory=lambda: Confined((), ("LC_CTYPE",)))
     ways_out: dict[str, bool] = field(default_factory=lambda: {"a stopped run is refused": True})
     pushes: dict[str, bool] = field(default_factory=lambda: {"a redirect isn't followed": True})
+    home: dict[str, bool] = field(default_factory=lambda: {"Jess's own address in the tailnet doesn't answer": True})
     probes: list[SendProbe] = field(
         default_factory=lambda: [SendProbe("Google, work account", chosen=False, can_send="no")]
     )
@@ -118,6 +119,10 @@ class FakeHost:
     def sandbox_rules(self, container: str) -> dict[str, bool]:
         assert container == "jess-api-1"
         return self.apart
+
+    def home_rules(self, container: str) -> dict[str, bool]:
+        assert container == "jess-api-1"
+        return self.home
 
     def http_status(self, method: str, url: str, headers: dict[str, str], body: bytes | None) -> int:  # noqa: ARG002
         self.asked.append((method, url, headers))
