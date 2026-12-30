@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { Dot } from "@/components/surfaces";
 import { accountName, type Connection, healthOf } from "@/routes/connect/data";
 import type { Secret } from "@/routes/settings/connections-data";
+import { type Service, serviceHealth } from "@/routes/settings/services-data";
 import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
 
@@ -73,6 +74,29 @@ function AccountRow({
   );
 }
 
+function ServiceRow({
+  service,
+  ...row
+}: {
+  service: Service;
+  current: boolean;
+  onOpen: () => void;
+}) {
+  const { status, text } = serviceHealth(service);
+  return (
+    <Row
+      name={service.name}
+      {...row}
+      end={
+        <span className="small muted flex items-center gap-2">
+          <Dot status={status} />
+          {text}
+        </span>
+      }
+    />
+  );
+}
+
 interface ListProps {
   /** The id open in the page. */
   open: string | undefined;
@@ -81,13 +105,15 @@ interface ListProps {
 
 export function Accounts({
   accounts,
+  services,
   open,
   onOpen,
-}: ListProps & { accounts: readonly Connection[] }) {
+}: ListProps & { accounts: readonly Connection[]; services: readonly Service[] }) {
   const { data: spaces = [] } = useQuery(spacesQuery);
   return spaces.map((space) => {
     const here = accounts.filter(({ space_id }) => space_id === space.id);
-    if (!here.length) return null;
+    const run = services.filter(({ space_id }) => space_id === space.id);
+    if (!here.length && !run.length) return null;
     return (
       <section key={space.id} className="group" aria-label={space.name}>
         <span className="label">{space.name}</span>
@@ -99,6 +125,16 @@ export function Accounts({
             current={account.id === open}
             onOpen={() => {
               onOpen(account.id);
+            }}
+          />
+        ))}
+        {run.map((service) => (
+          <ServiceRow
+            key={service.id}
+            service={service}
+            current={service.id === open}
+            onOpen={() => {
+              onOpen(service.id);
             }}
           />
         ))}
