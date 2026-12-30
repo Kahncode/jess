@@ -15,9 +15,10 @@ concurrency:
 
 jobs:
   paths:
-    # What a PR touches, so each job below runs only for what it checks. A push to `main` always runs every job: the
-    # Release workflow needs them all green on the commit it releases. A PR of docs only (docs/, AGENTS.md, CLAUDE.md,
-    # READMEs) runs the secret scan alone. The PR itself is never filtered: a required check that never starts blocks it.
+    # What a PR touches, so each job below runs only for what it checks. A push to `main` always runs every job but
+    # `fact`: the Release workflow needs them all green on the commit it releases. A PR of docs only (docs/, AGENTS.md,
+    # CLAUDE.md, READMEs) runs the secret scan alone. The PR itself is never filtered: a required check that never
+    # starts blocks it.
     runs-on: ubuntu-latest
     permissions:
       pull-requests: read # the PR's changed files
@@ -26,6 +27,9 @@ jobs:
       python: ${{ github.event_name != 'pull_request' || steps.except.outputs.python == 'true' }}
       image: ${{ github.event_name != 'pull_request' || steps.except.outputs.image == 'true' }}
       web: ${{ github.event_name != 'pull_request' || steps.touched.outputs.web == 'true' }}
+      # Never on a push to `main`: the check follows fact's `main`, and the Release workflow needs CI green on the
+      # commit it releases, so a change in fact must not block a release of Jess
+      fact: ${{ github.event_name == 'pull_request' && steps.touched.outputs.fact == 'true' }}
     steps:
       # `every`: a file counts when it matches all the patterns, so these are everything but the exclusions, and a new
       # folder is checked until it is excluded here
@@ -68,6 +72,9 @@ jobs:
               - "uv.lock"
               - ".python-version"
               - ".gitattributes"
+              - ".github/workflows/ci.yaml"
+            fact:
+              - ".fact/**"
               - ".github/workflows/ci.yaml"
 
   secrets:
@@ -121,6 +128,17 @@ jobs:
       - run: uv run scripts/pencil_masks.py --check
       - run: uv run --with pytest --with pillow --with numpy pytest scripts/tests
         timeout-minutes: 5
+
+  fact:
+    # fact can load `.fact/`: its config, prompts, schedules and sandboxes for this project. Only on a PR that changes
+    # that folder or this file
+    needs: paths
+    if: needs.paths.outputs.fact == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # On `main`: fact has no tags before 1.0
+      - uses: Kahncode/fact/.github/actions/check@main
 
   test:
     needs: paths
@@ -1182,7 +1200,7 @@ jobs:
     # The one check to require in a branch ruleset, whatever jobs are added above. A job `paths` skipped is fine; if
     # `paths` itself fails, so does this
     if: always()
-    needs: [paths, secrets, lint, test, web, stack, install, update]
+    needs: [paths, secrets, lint, fact, test, web, stack, install, update]
     runs-on: ubuntu-latest
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
