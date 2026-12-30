@@ -66,6 +66,9 @@ class SkillDesk:
     async def use(self, draft: dict[str, Any], status: int = 200) -> Any:  # noqa: ANN401
         return await self.rituals.chats.write("POST", f"/library/drafts/{draft['id']}/use", status=status)
 
+    async def drop(self, draft: dict[str, Any]) -> None:
+        await self.rituals.chats.write("POST", f"/library/drafts/{draft['id']}/drop")
+
     def path(self, name: str = "minutes", file: str = "SKILL.md") -> Path:
         return self.data / "skills" / "prose" / name / file
 

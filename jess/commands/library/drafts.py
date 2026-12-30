@@ -242,11 +242,11 @@ class DropDraft(Command[None]):
 
     async def apply(self, session: AsyncSession) -> Done[None]:
         view, _ = await read_draft(session, self.draft_id)
-        await remove_draft(session, self.draft_id)
         if view.of_release:
             from jess.commands.skills.shipping import settled_with_release  # noqa: PLC0415 - as above
 
-            await settled_with_release(session, view.paths[0].split("/")[1])
+            await settled_with_release(session, self.draft_id)
+        await remove_draft(session, self.draft_id)
         return Done(f"Dropped the change to {named(view.paths)}", None, view.space_id)
 
     @classmethod

@@ -7,7 +7,8 @@ you removed stays away.
 """
 
 import asyncio
-import hashlib
+from collections.abc import Iterator
+from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,24 +27,58 @@ _WHY = "This release of Jess has a new version of a skill you changed"
 
 async def take_in_release(session: AsyncSession, skills: Skills) -> bool:
     """Whether anything changed. Nothing does twice."""
-    changed = False
+    waiting = await _waiting(session)
+    offers = {name: _offer(name, row, release) for name, row, release in _changed_by_both(skills)}
+    # Made of another version of yours or of the release, or there is nothing to put together any more
+    stale = {offer: draft_id for offer, draft_id in waiting.items() if offer not in offers.values()}
+    if stale:
+        names = ", ".join(sorted({offer.partition(":")[0] for offer in stale}))
+        summary = f"Took back a release's changes to {names}, made of versions that aren't the latest"
+        async with recording(session, ChangeSetRow(Actor.SYSTEM, summary, of_run=False)):
+            for draft_id in stale.values():
+                await remove_draft(session, draft_id)
+    changed = bool(stale)
     for name, release in written.shipped().items():
         row = skills.rows.get(name)
-        if row is not None and shipped_of(row) == release:
-            continue
         if row is None:
             await _use(session, name, release, f"Added the skill {name}, which comes with Jess")
-        elif row.shipped_text is None or row.text is None:
-            # A skill of yours has that name, or you removed Jess's
-            continue
-        elif content_of(row) == shipped_of(row):
-            if row.problem is not None:
-                continue  # your change by hand waits in the folder: the update would write over it
+        elif name in offers:
+            if offers[name] in waiting:
+                continue
+            await _put_together(session, name, row, release)
+        elif _is_as_shipped(row) and shipped_of(row) != release and row.problem is None:
+            # With a problem, your change by hand waits in the folder: the update would write over it
             await _use(session, name, release, f"Updated the skill {name} with this release of Jess")
-        elif not await _put_together(session, name, row, release):
+        else:
             continue
         changed = True
     return changed
+
+
+def _changed_by_both(skills: Skills) -> Iterator[tuple[str, SkillRow, Content]]:
+    """Those of Jess's that you changed, and this release too. Not one you removed, nor one of yours with such a name."""
+    for name, release in written.shipped().items():
+        row = skills.rows.get(name)
+        if row is None or row.shipped_text is None or row.text is None:
+            continue
+        if not _is_as_shipped(row) and shipped_of(row) != release:
+            yield name, row, release
+
+
+def _is_as_shipped(row: SkillRow) -> bool:
+    return row.shipped_text is not None and content_of(row) == shipped_of(row)
+
+
+def _offer(name: str, row: SkillRow, release: Content) -> str:
+    """What a draft was made of: once for each version of theirs and of yours."""
+    return f"{name}:{release.digest}:{content_of(row).digest}"
+
+
+async def _waiting(session: AsyncSession) -> dict[str, UUID]:
+    query = select(LibraryDraft.release, LibraryDraft.id).where(
+        LibraryDraft.kind == DraftKind.SKILL, LibraryDraft.release.is_not(None)
+    )
+    return {str(offer): draft_id for offer, draft_id in (await session.execute(query)).all()}
 
 
 async def _use(session: AsyncSession, name: str, release: Content, summary: str) -> None:
@@ -55,35 +90,24 @@ def as_shipped(release: Content) -> dict[str, str | None]:
     return {"shipped_text": release.text, "shipped_example": release.example}
 
 
-async def _put_together(session: AsyncSession, name: str, row: SkillRow, release: Content) -> bool:
-    """A draft, once for each version of theirs and of yours. False: it waits already, or there is nothing to say."""
+async def _put_together(session: AsyncSession, name: str, row: SkillRow, release: Content) -> None:
+    """A draft, unless there is nothing to say."""
     yours = content_of(row)
-    made_of = hashlib.sha256(f"{name}:{yours.digest}:{release.digest}".encode()).hexdigest()
-    waiting = select(LibraryDraft).where(LibraryDraft.kind == DraftKind.SKILL, LibraryDraft.release.is_not(None))
-    drafts = [
-        each for each in (await session.execute(waiting)).scalars() if str(each.release).partition(":")[0] == name
-    ]
-    if any(each.release == f"{name}:{made_of}" for each in drafts):
-        return False
     both = await asyncio.to_thread(together, shipped_of(row), yours, release)
-    said = Said(_WHY, both.different, both.before, both.after)
     try:
         read_skill(name, both.content)
     except BadSkillError as error:
         await _keep_yours(session, name, row, release, str(error))
-        return True
+        return
     if both.content.text == (yours.text or "").replace("\r\n", "\n") and both.content.example == yours.example:
         await _keep_yours(session, name, row, release, None)
-        return True
-    async with recording(
-        session, ChangeSetRow(Actor.SYSTEM, f"Kept an update of the skill {name} for you to look at", of_run=False)
-    ):
-        for each in drafts:
-            await remove_draft(session, each.id)
-        made_on = yours.files(name)
-        files = {path: each for path, each in both.content.files(name).items() if each != made_on[path]}
-        await keep_draft_rows(session, DraftKind.SKILL, files, said, release=f"{name}:{made_of}")
-    return True
+        return
+    said = Said(_WHY, both.different, both.before, both.after)
+    made_on = yours.files(name)
+    files = {path: each for path, each in both.content.files(name).items() if each != made_on[path]}
+    summary = f"Kept an update of the skill {name} for you to look at"
+    async with recording(session, ChangeSetRow(Actor.SYSTEM, summary, of_run=False)):
+        await keep_draft_rows(session, DraftKind.SKILL, files, said, release=_offer(name, row, release))
 
 
 async def _keep_yours(session: AsyncSession, name: str, row: SkillRow, release: Content, problem: str | None) -> None:
@@ -101,8 +125,11 @@ async def write_shipped(session: AsyncSession, row: SkillRow, release: Content) 
     await session.flush()
 
 
-async def settled_with_release(session: AsyncSession, name: str) -> None:
-    """You used or dropped a release's changes to it: they aren't offered again."""
+async def settled_with_release(session: AsyncSession, draft_id: UUID) -> None:
+    """You drop a release's changes: they aren't offered again. Those of a release since then still are."""
+    query = select(LibraryDraft.release).where(LibraryDraft.id == draft_id)
+    name, digest, _ = str((await session.execute(query)).scalar_one()).split(":")
     row = (await session.execute(select(SkillRow).where(SkillRow.name == name))).scalar_one_or_none()
-    if row is not None and row.shipped_text is not None and (release := written.shipped().get(name)) is not None:
+    release = written.shipped().get(name)
+    if row is not None and row.shipped_text is not None and release is not None and release.digest == digest:
         await write_shipped(session, row, release)

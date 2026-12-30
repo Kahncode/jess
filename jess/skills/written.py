@@ -35,6 +35,9 @@ _HEADER = re.compile(r"---\n(.*?)\n---[ \t]*(?:\n|$)(.*)", re.DOTALL)
 # As many lines like these are rules, which code holds and a text can't
 _SHOUTS_MAX = 2
 _SHOUT = re.compile(r"\b(?:[Nn]ever|NEVER|IMPORTANT|MUST)\b")
+# What PyYAML raises on text that isn't right: its own errors, and those of a date there isn't, a tag that doesn't fit its
+# value, or a hundred lists in one another
+_UNREADABLE = (yaml.YAMLError, ValueError, LookupError, AttributeError, TypeError, RecursionError)
 _SHIPPED = Path(__file__).parent / "shipped"
 
 
@@ -136,9 +139,11 @@ def _unusable(body: str, content: Content) -> Iterator[str]:
 
 def _header(said: str) -> Header:
     try:
-        return Header.model_validate(yaml.safe_load(said))
-    except yaml.YAMLError:
+        read = yaml.safe_load(said)
+    except _UNREADABLE:
         raise BadSkillError(["what is between the two lines of --- isn't written as `name: …` lines"]) from None
+    try:
+        return Header.model_validate(read)
     except ValidationError as error:
         wrong = [f"{'.'.join(map(str, each['loc'])) or 'its header'}: {each['msg']}" for each in error.errors()]
         raise BadSkillError(wrong) from None

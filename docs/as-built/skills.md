@@ -48,7 +48,7 @@ Nothing read it for 90 days: it is out of the index, still found by `skills_find
 
 ## Those that come with Jess
 
-Copied at the first use after a release (`shipping.py`). One you never changed is updated. One you changed is put together with the release: what is new is added to yours, and where both changed the same thing, yours stays. It waits as a draft that says what is new and what stays yours. One you removed stays away, and a skill of yours with the same name is left alone.
+Copied at the first use after a release (`shipping.py`). One you never changed is updated. One you changed is put together with the release: what is new is added to yours, and where both changed the same thing, yours stays. It waits as a draft that says what is new and what stays yours. The draft is made again when either version changes, and goes once there is nothing left to put together; dropping it sets aside that release's changes only, never a later one's. One you removed stays away, and a skill of yours with the same name is left alone.
 
 **The theme:** with `theme_read` and `theme_write`, in a chat only, Jess writes the files of `data/theme/draft/`, never the live ones. What the draft held is committed first. You preview it and keep it in Settings, Theme ([the theme](frontend.md)).
 

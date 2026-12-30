@@ -50,6 +50,9 @@ async def index(desk: SkillDesk, after: timedelta = timedelta()) -> str:
         (skill("Never guess.\nIMPORTANT: be short.\nYou MUST ask."), None, "this belongs in code"),
         (skill(name="notes"), None, "its folder's"),
         (skill(tools=["mail_send"]), None, "tools"),
+        ("---\nname: minutes\ndescription: 2026-13-45\n---\nShort.\n", None, "`name: …` lines"),
+        ("---\nname: !!timestamp x\n---\nShort.\n", None, "`name: …` lines"),
+        (f"---\nname: {'[' * 3_000}\n---\nShort.\n", None, "`name: …` lines"),
         (skill(), '{"given": "x", "answer": {}}', "example"),
     ],
 )
@@ -153,6 +156,44 @@ async def test_a_release_never_takes_a_line_of_yours(desk: SkillDesk, monkeypatc
     now = desk.path().read_text(encoding="utf-8")
     assert now == skill("One, better.\n\nTwo, my way.\n\nThree.\n\nFour.\n\nAnd mine.")
     await desk.settle()
+    assert await desk.drafts() == []
+
+
+async def test_dropping_a_release_s_changes_loses_none_of_a_later_one(
+    desk: SkillDesk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ships(monkeypatch, FIRST)
+    await desk.settle()
+    await desk.write(YOURS)
+    ships(monkeypatch, RELEASE)
+    await desk.settle()
+    (old,) = await desk.drafts()
+
+    # The next release is there, and nothing looked at the skills since
+    ships(monkeypatch, skill("One, better.\n\nTwo, their way.\n\nThree, at last.\n\nFour."))
+    await desk.drop(old)
+    await desk.settle()
+    (new,) = await desk.drafts()
+    assert "Three, at last." in new["different"]
+
+    await desk.drop(new)
+    await desk.settle()
+    assert await desk.drafts() == []
+
+
+@pytest.mark.parametrize("now", [FIRST, None])
+async def test_a_release_s_changes_go_once_there_is_nothing_of_yours_to_put_them_with(
+    desk: SkillDesk, monkeypatch: pytest.MonkeyPatch, now: str | None
+) -> None:
+    ships(monkeypatch, FIRST)
+    await desk.settle()
+    await desk.write(YOURS)
+    ships(monkeypatch, RELEASE)
+    await desk.settle()
+    assert len(await desk.drafts()) == 1
+
+    await desk.write(now)
+    assert (await desk.settle())["minutes"].text == (RELEASE if now else None)
     assert await desk.drafts() == []
 
 
