@@ -7,7 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.agent_keys.asking import ask_to_keep
+from jess.commands.agent_keys.asking import ask_about, ask_to_keep
 from jess.commands.agent_keys.changing import AddForAgent, UpdateForAgent
 from jess.commands.agent_keys.items import NewThing, ThingChanges, spaces_of
 from jess.commands.agent_keys.working import LONGEST, Link, NoteWork, StopWork
@@ -87,7 +87,11 @@ async def add(session: AsyncSession, agent: Agent, new: NewThing) -> Did:
 
 
 async def change(session: AsyncSession, agent: Agent, item_id: UUID, changes: ThingChanges) -> Did:
-    return _did(agent, item_id, await _run(session, agent, UpdateForAgent(item_id=item_id, changes=changes)))
+    done = await _run(session, agent, UpdateForAgent(item_id=item_id, changes=changes))
+    if changes.status is not None:
+        # It may have opened again what waited for your yes, whichever key added it
+        await ask_about(session, item_id)
+    return _did(agent, item_id, done)
 
 
 async def finish(session: AsyncSession, agent: Agent, item_id: UUID) -> Did:

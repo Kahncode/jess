@@ -186,6 +186,27 @@ async def test_what_it_adds_waits_for_your_yes_in_one_card(
         assert await _open_card(database, user_id) is None
 
 
+@pytest.mark.parametrize("opened_by", ["its own key", "a key that only updates"])
+async def test_what_an_agent_opens_again_waits_for_your_yes_again(  # noqa: PLR0913, PLR0917 - fixtures
+    app: FastAPI, api: AsyncClient, database: Database, user_id: UUID, spaces: tuple[UUID, UUID], opened_by: str
+) -> None:
+    adding = await make_key(api, spaces[0])
+    only_updates = await make_key(api, spaces[0], can_add=False, can_update=True)
+    opening = adding if opened_by == "its own key" else only_updates
+    async with as_agent(app, adding["secret"]) as agent, as_agent(app, opening["secret"]) as other:
+        added = (await agent.post("/api/agent/items", json={"title": "Renew"}, headers=once())).json()
+        path = f"/api/agent/items/{added['item_id']}"
+        assert (await agent.post(f"{path}/done", headers=once())).status_code == 200
+        assert await _open_card(database, user_id) is None
+
+        opened = await other.patch(path, json={"status": "not_started"}, headers=once())
+        assert opened.status_code == 200, opened.text
+        card = await _open_card(database, user_id)
+        assert card is not None
+        await _answer(api, card, confirmed=True)
+        assert (await agent.get(path)).json()["waiting_for_yes"] is False
+
+
 async def test_what_an_untrusted_key_writes_is_outside_words(
     app: FastAPI, api: AsyncClient, database: Database, user_id: UUID, spaces: tuple[UUID, UUID]
 ) -> None:

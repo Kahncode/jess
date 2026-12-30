@@ -55,24 +55,41 @@ async def _waiting(session: AsyncSession, key_id: UUID, space_id: UUID) -> list[
 
 
 async def ask_to_keep(session: AsyncSession, key_id: UUID, space_id: UUID) -> None:
-    """The one card for what waits there, in a change set of its own: undoing what was added leaves the rest asked."""
+    """
+    The one card for what waits there, in a change set of its own: undoing what was added leaves the rest asked.
+
+    What waits has no answer yet, so a card that closed when nothing waited, as when it was done, opens again.
+    """
     waiting = await _waiting(session, key_id, space_id)
     if not waiting:
         return
     name = (await names_of(session, {key_id}))[key_id]
     space = (await session.execute(select(Space.name).where(Space.id == space_id))).scalar_one()
     ids = [str(each.id) for each in waiting]
+    matter = _matter(key_id, space_id)
+    asked = select(Decision.id).where(Decision.matter_key == matter, Decision.state == DecisionState.OPEN)
     card = RaiseDecision(
         kind=KIND,
-        matter_key=_matter(key_id, space_id),
+        matter_key=matter,
         material=sha256("".join(ids).encode()).hexdigest(),
         payload=ConfirmPayload(
             title=f"Keep what {name} added to {space}?"[:_TITLE_LENGTH], yes_label="Keep", no_label="Leave out"
         ),
         decide_by=await database_now(session) + _WITHIN,
         about={"item_ids": ids},
+        again=(await session.execute(asked)).first() is None,
     )
     await execute(session, card, actor=Actor.JESS)
+
+
+async def ask_about(session: AsyncSession, item_id: UUID) -> None:
+    """The card for this item, if an agent added it and it waits for your yes."""
+    query = select(Item.origin_ref, Item.space_id).where(
+        Item.id == item_id, Item.origin_kind == "agent", Item.state == "candidate"
+    )
+    for key_id, space_id in (await session.execute(query)).all():
+        if key_id is not None:
+            await ask_to_keep(session, key_id, space_id)
 
 
 async def _close_over(session: AsyncSession) -> None:

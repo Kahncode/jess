@@ -19,11 +19,11 @@ class Actor(StrEnum):
 class AgentsRight(StrEnum):
     ADD = "add"
     UPDATE = "update"
-    # Jess's own question about what an agent added, asked as it adds it
+    # Jess's own question about what an agent added, asked as it adds it or opens it again
     ASK_YOU = "ask_you"
 
     def is_of(self, agent: Agent) -> bool:
-        return {"add": agent.can_add, "update": agent.can_update, "ask_you": agent.can_add}[self]
+        return {"add": agent.can_add, "update": agent.can_update, "ask_you": agent.can_add or agent.can_update}[self]
 
 
 def check_agent(session: AsyncSession, actor: Actor, right: AgentsRight | None, command: str | None) -> None:

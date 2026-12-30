@@ -74,6 +74,6 @@ export function aboutKey(
 
 /** What goes in the agent's MCP servers, with its key. */
 export function configOf({ mcp_address, secret }: ShownKey): string {
-  const jess = { url: mcp_address, headers: { Authorization: `Bearer ${secret}` } };
+  const jess = { type: "http", url: mcp_address, headers: { Authorization: `Bearer ${secret}` } };
   return JSON.stringify({ mcpServers: { jess } }, null, 2);
 }

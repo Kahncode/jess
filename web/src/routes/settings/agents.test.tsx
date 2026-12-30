@@ -60,6 +60,7 @@ it("lets another agent in: its key is shown once, then it is in the list", async
   expect(JSON.parse(config)).toEqual({
     mcpServers: {
       jess: {
+        type: "http",
         url: "https://jess.example.ts.net/mcp",
         headers: { Authorization: `Bearer ${SECRET}` },
       },
