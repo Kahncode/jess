@@ -7,11 +7,12 @@ from uuid import UUID
 
 import pytest
 
+from jess.chat.store import add_message, turn_at_work
 from jess.db.database import Database
 from jess.settings import JessSettings
 from tests.agent_keys_desk import by_mcp, once, said
 from tests.agent_talk_desk import Talking, talking
-from tests.chat_desk import words_of
+from tests.chat_desk import until, words_of
 from tests.conftest import write_headers
 from tests.fake_openrouter import calls, says
 
@@ -94,6 +95,31 @@ async def test_a_key_without_the_right_finds_neither_the_tool_nor_the_route(desk
     async with by_mcp(desk.desk.app, desk.secret) as client:
         assert "talk_to_jess" not in {each.name for each in (await client.list_tools()).tools}
         assert (await client.call_tool("talk_to_jess", {"text": "Which logo?", "once": "1"})).is_error
+
+
+async def test_a_key_revoked_during_its_turn_leaves_the_chat_to_you(desk: Talking) -> None:
+    question = {"template": "fill_in", "title": "Which day?", "field": {"label": "Day", "kind": "text"}}
+    desk.desk.outside.answers = [calls("ask_user", card=question), says("Hello to you.")]
+    desk.patience(0)
+    chat_id = (await desk.send("Plan the launch"))["chat_id"]
+    async with desk.desk.work.transaction() as session:
+        run_id = str(await turn_at_work(session, UUID(chat_id)))
+    async with desk.desk.follow(run_id) as events:
+        await until(events, "question")
+
+    async with desk.desk.work.transaction() as session:
+        # Written while its turn is at work: what you write by the app closes the question first
+        await add_message(session, UUID(chat_id), "Hello")
+    await desk.desk.write("PATCH", f"/agents/{desk.key['id']}", {"can_talk": False})
+    async with desk.desk.work.transaction() as session:
+        # It looks again, as it does by itself every few seconds
+        desk.desk.turns.wake_after(session, UUID(run_id))
+    await desk.desk.replied()
+
+    chat = await desk.desk.read(f"/chats/{chat_id}")
+    assert chat["question"] is None
+    assert await desk.effects.open_cards() == []
+    assert (chat["messages"][-1]["author"], chat["messages"][-1]["text"]) == ("jess", "Hello to you.")
 
 
 async def test_it_talks_by_mcp(desk: Talking) -> None:

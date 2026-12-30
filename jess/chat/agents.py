@@ -13,8 +13,9 @@ from typing import Literal
 from uuid import UUID, uuid7
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from jess.ai.failures import OverLimitError
 from jess.chat.sending import MessageNotFoundError, Words
@@ -112,18 +113,31 @@ async def read_answer(session: AsyncSession, agent: Agent, message_id: UUID) -> 
 
 
 async def _asked(session: AsyncSession, run_id: UUID) -> list[AskedForYes]:
-    """The approvals its turn raised, each with what came of it."""
+    """The approvals its turn raised, each with what came of it. One asked again since stands for the one before it."""
     raised = select(ToolCall.decision_id).where(ToolCall.run_id == run_id, ToolCall.decision_id.is_not(None))
     approve = Decision.payload["template"].astext == Template.APPROVE.value
+    # The job that asks again keeps the matter, and the run that asked first
+    before, asker = aliased(Decision), ("arguments", "run_id")
+    again = select(before.id).where(before.id.in_(raised), before.id < Decision.id)
+    again = again.where(before.matter_key == Decision.matter_key)
+    again = again.where(before.action[asker].astext == Decision.action[asker].astext).exists()
     ids: Sequence[UUID] = (
-        (await session.execute(select(Decision.id).where(Decision.id.in_(raised), approve).order_by(Decision.id)))
+        (
+            await session.execute(
+                select(Decision.id).where(or_(Decision.id.in_(raised), again), approve).order_by(Decision.id)
+            )
+        )
         .scalars()
         .all()
     )
     cards = [await read_decision(session, each) for each in ids]
     made = select(EffectRow.decision_id, EffectRow.state).where(EffectRow.decision_id.in_(ids)).order_by(EffectRow.id)
     states = {row.decision_id: row.state for row in (await session.execute(made)).all()}
-    return [AskedForYes(what=unmarked(each.payload.title), state=_came_of(each, states.get(each.id))) for each in cards]
+    return [
+        AskedForYes(what=unmarked(each.payload.title), state=_came_of(each, states.get(each.id)))
+        for each in cards
+        if states.get(each.id) != "asked_again"
+    ]
 
 
 def _came_of(card: DecisionView, effect: str | None) -> Literal["waiting", "yes", "done", "no", "failed", "uncertain"]:

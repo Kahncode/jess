@@ -24,6 +24,8 @@ from jess.commands.layer import CommandError
 from jess.commands.runs.leases import HeldRun, hold
 from jess.commands.runs.questions import Asked, answered, drop_questions, use_answer
 from jess.commands.secrets.client import SecretsClient
+from jess.db.agent import may_talk
+from jess.db.agent_models import AgentKeyRow
 from jess.db.chat_models import Chat, Message
 from jess.db.database import Database, after_commit
 from jess.db.fencing import RunStoppedError
@@ -166,7 +168,9 @@ class Turns:
                 chat_id = held.chat_id
                 if chat_id is not None:
                     following = await self._turn(held, chat_id)
-        except RunStoppedError, JessIsUpdatingError, asyncio.CancelledError:
+        except asyncio.CancelledError:
+            following = await self._leave(work, run_id, cut=True)
+        except RunStoppedError, JessIsUpdatingError:
             following = await self._leave(work, run_id)
         except CommandError as error:
             # Its chat was deleted meanwhile
@@ -191,20 +195,27 @@ class Turns:
             get_logger().exception("A turn failed", run=str(held.id))
             return await turn.fail()
 
-    async def _leave(self, work: Work, run_id: UUID) -> UUID | None:
-        """The turn was stopped, or this process ends: keep what it said. The next one, if it was stopped."""
+    async def _leave(self, work: Work, run_id: UUID, *, cut: bool = False) -> UUID | None:
+        """
+        The turn was stopped, or this process ends: keep what it said. The next one, if it was stopped.
+
+        One whose agent may no longer talk was stopped too, though nothing marked its run. `cut`: its task was cancelled,
+        by Stop or by this process ending.
+        """
         try:
             async with work.transaction() as session:
-                query = select(Run.chat_id, Run.status).where(Run.id == run_id)
-                chat_id, status = (await session.execute(query)).one()
+                query = select(Run.chat_id, Run.status, Run.agent_key_id).where(Run.id == run_id)
+                chat_id, status, key_id = (await session.execute(query)).one()
                 if chat_id is None:
                     return None
                 chat = await lock_chat(session, chat_id)
                 await close_lost(session, chat_id, nothing_runs=True)
-                if status == "running":
+                refused = key_id is not None and not may_talk(await session.get_one(AgentKeyRow, key_id))
+                if status == "running" and not refused:
                     return None
                 await drop_questions(session, run_id=run_id)
-                return await open_turn(session, chat)
+                # Nothing starts while this process ends: what is unread is answered when the API is back
+                return None if cut and status == "running" else await open_turn(session, chat)
         except (JessIsUpdatingError, CommandError) as error:
             # Told when the API starts again, or its chat is gone
             get_logger().warning("A cut turn is not closed yet", run=str(run_id), error=type(error).__name__)

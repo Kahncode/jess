@@ -86,6 +86,28 @@ async def test_what_you_declined_stays_declined(desk: Talking) -> None:
     assert desk.effects.things.moves == []
 
 
+async def test_a_card_that_asks_again_takes_the_place_of_the_first(desk: Talking) -> None:
+    desk.desk.outside.answers = [calls(MOVE), says("It waits for a yes.")]
+    message_id = (await desk.send("Move it"))["message_id"]
+
+    async def yes() -> None:
+        (card,) = [each for each in await desk.effects.open_cards() if each["kind"] == "effects.approve"]
+        body = {"version": card["version"], "answer": {"template": "approve", "approved": True}}
+        await desk.desk.write("POST", f"/decisions/{card['id']}/answer", body)
+
+    async def states() -> list[str]:
+        return [each["state"] for each in (await desk.answer(message_id))["asked"]]
+
+    await yes()
+    assert await states() == ["yes"]
+    desk.effects.things.edit("Tuesday")
+    assert (await desk.effects.carry_out()).state == "asked_again"
+    assert await states() == ["waiting"]
+    await yes()
+    assert (await desk.effects.carry_out()).state == "done"
+    assert await states() == ["done"]
+
+
 async def test_another_space_stays_unknown_to_it(desk: Talking) -> None:
     desk.desk.outside.answers = [calls("items_search"), calls("spaces_list"), says("I can't reach that here.")]
     await desk.send("When is the clinic?")

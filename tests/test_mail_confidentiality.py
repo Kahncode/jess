@@ -1,6 +1,7 @@
 """Emails and what is yours (features §18): whose a thread is, what a draft may use, and an account that sends nothing."""
 
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID, uuid7
@@ -8,16 +9,18 @@ from uuid import UUID, uuid7
 import pytest
 from sqlalchemy import select, text
 
+from jess.commands.agent_keys.keys import MakeAgentKey
 from jess.commands.items.common import Preset
 from jess.commands.layer import Actor, ChangeSetRow, recording
 from jess.commands.people.addresses import AddAddress, NewAddress
 from jess.commands.people.views import Channel
+from jess.db.agent import OfAgent
 from jess.db.database import Database
 from jess.db.people_models import Person
 from jess.settings import JessSettings
 from jess.tools.executor import call_tool
 from tests.fake_openrouter import calls
-from tests.items import item, run
+from tests.items import item, run, space
 from tests.mail_replies_desk import ADA, TOM, Replies, replies_desk, writes
 from tests.outside_desk import read_by_models
 
@@ -51,6 +54,14 @@ async def note(desk: Replies, title: str, project: str) -> str:
         return str((await item(session, title, space_id=desk.effects.space_id, parent_id=made.id)).id)
 
 
+async def taken(desk: Replies, item_id: str, email_id: UUID) -> None:
+    """You took the task from the email."""
+    async with desk.effects.work.transaction() as session, recording(session, ChangeSetRow(Actor.SYSTEM, "Taken")):
+        ids = {"user": desk.mail.user, "capture": uuid7(), "item": UUID(item_id), "email": email_id}
+        for statement in (_CAPTURE, _THING, _SORTED):
+            await session.execute(text(statement), ids)
+
+
 async def test_another_clients_notes_in_an_email_ask_whatever_the_rules_say(desk: Replies) -> None:
     await desk.effects.allow(ADA, action="mail.send", connection=desk.connection)
     rates, email_id = await note(desk, "Rates", "Northwind"), await desk.receive()
@@ -81,15 +92,24 @@ async def test_a_draft_found_again_brings_what_it_was_written_from(desk: Replies
 async def test_the_project_of_an_item_taken_from_the_thread_may_go_to_the_people_in_it(desk: Replies) -> None:
     await desk.effects.allow(ADA, action="mail.send", connection=desk.connection)
     rates, email_id = await note(desk, "Rates", "Kitchen"), await desk.receive()
-    # You took a task from the email, in that project
-    async with desk.effects.work.transaction() as session, recording(session, ChangeSetRow(Actor.SYSTEM, "Taken")):
-        ids = {"user": desk.mail.user, "capture": uuid7(), "item": UUID(rates), "email": email_id}
-        for statement in (_CAPTURE, _THING, _SORTED):
-            await session.execute(text(statement), ids)
+    await taken(desk, rates, email_id)
     async with desk.chat() as held:
         await call_tool(held, "items_read", {"item_id": rates})
         answer = await desk.write(held, "We ask 900 a day.", email_id=str(email_id))
     assert (answer["state"], len(desk.sent)) == ("done", 1)
+
+
+async def test_an_agents_chat_answers_a_thread_whose_task_is_in_a_space_it_does_not_reach(desk: Replies) -> None:
+    async with desk.effects.work.transaction() as session:
+        home = await space(session, "Home")
+        hidden = str((await item(session, "Measure the hall", space_id=home)).id)
+        made = await run(session, MakeAgentKey(name="Codex", space_ids=(desk.effects.space_id,), can_talk=True))
+    await taken(desk, hidden, email_id := await desk.receive())
+    async with desk.chat() as held:
+        limited = replace(held, _outside=replace(held.record, of_agent=OfAgent(made.key.id, asks=True)))
+        answer = await desk.write(limited, "Monday works.", email_id=str(email_id))
+    assert answer["state"] == "asked"
+    assert "Measure the hall" not in read_by_models(desk.mail.models.calls)
 
 
 async def test_a_thread_is_another_matter_for_who_is_not_in_it(desk: Replies) -> None:
