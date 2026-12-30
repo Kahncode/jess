@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.connections.setup import ChangeAccount, SaveApp
-from jess.commands.connections.views import mail_choice, read_row, vault_name
+from jess.commands.connections.views import all_on, read_row, vault_name
 from jess.commands.layer import Actor, execute
 from jess.commands.secrets.accounts import account_label
 from jess.commands.secrets.client import SecretsClient
@@ -23,7 +23,7 @@ from jess.db.secret_models import SecretRow
 from jess.db.user import require_user
 from jess.providers.problems import OF_THE_SIGN_IN
 from shared.secrets_contract import Kind, OpenedField
-from shared.sign_in_contract import AccountRef, OpenClient, Permission, StartedSignIn, StartSignIn
+from shared.sign_in_contract import AccountRef, OpenClient, Permission, StartedSignIn, StartSignIn, lacking
 
 
 async def open_client_field(session: AsyncSession, client: SecretsClient, connection_id: UUID) -> OpenedField:
@@ -42,7 +42,7 @@ async def start_sign_in(session: AsyncSession, client: SecretsClient, connection
     token_id = await _lost(session, row, Kind.OAUTH_TOKEN)
     asked = StartSignIn(
         account=await _account(session, row),
-        asked=mail_choice(row).permissions(),
+        asked=all_on(row),
         adds=_to_add(row, lost=token_id is not None),
         expected=row.account_id,
         others=tuple(others),
@@ -57,7 +57,7 @@ def _to_add(row: Connection, *, lost: bool) -> tuple[Permission, ...]:
     """What is missing, to ask for alone and add to a sign-in that works (D141). None: ask for all that is on."""
     if row.account_id is None or row.problem in OF_THE_SIGN_IN or lost or not row.granted:
         return ()
-    return tuple(each for each in mail_choice(row).permissions() if each not in row.granted)
+    return lacking(all_on(row), (Permission(each) for each in row.granted))
 
 
 async def change_account(session: AsyncSession, client: SecretsClient, change: ChangeAccount) -> None:

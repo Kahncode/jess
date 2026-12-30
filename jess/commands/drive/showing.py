@@ -1,0 +1,44 @@
+"""What Settings shows of an account's Drive: the folders you picked, by the names they have now, and the setup's test."""
+
+from uuid import UUID
+
+from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jess.commands.connections.reading import ProblemView, signed_in
+from jess.commands.connections.views import drive_choice, read_row
+from jess.commands.drive.opening import open_files
+from jess.commands.secrets.client import SecretsClient
+from jess.providers.problems import PermissionMissingError, ProviderError
+from shared.drive_contract import DriveSees
+from shared.sign_in_contract import drive_permissions, lacking
+
+
+class PickedFolder(BaseModel):
+    id: str
+    # Read each time, never kept. None: it can't be read, as before the sign-in for it, or it is no folder of yours
+    name: str | None = None
+
+
+class DriveTest(BaseModel):
+    # What is wrong with Drive alone, None once one request worked with all you chose allowed
+    problem: ProblemView | None
+    folders: list[PickedFolder]
+
+
+async def try_drive(session: AsyncSession, client: SecretsClient, connection_id: UUID) -> DriveTest:
+    """Whether each permission of your choice was allowed, Drive answers, and each folder you picked is there."""
+    choice = drive_choice(await read_row(session, connection_id))
+    folders = [PickedFolder(id=each) for each in (choice.folders if choice.sees is DriveSees.FOLDERS else ())]
+    try:
+        account = await signed_in(session, client, await read_row(session, connection_id))
+        if missing := lacking(drive_permissions(choice), account.granted):
+            raise PermissionMissingError(missing[-1])
+        files = await open_files(session, client, connection_id)
+        await files.try_reading()
+        for each in folders:
+            found = await files.find(each.id)
+            each.name = found.name if found is not None and found.is_folder else None
+    except ProviderError as error:
+        return DriveTest(problem=ProblemView.of(error), folders=folders)
+    return DriveTest(problem=None, folders=folders)

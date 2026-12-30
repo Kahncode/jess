@@ -1247,6 +1247,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/connections/{connection_id}/drive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Drive
+         * @description The folders you picked, by the names they have now, and what stops Drive, if anything does.
+         */
+        get: operations["read_drive_api_connections__connection_id__drive_get"];
+        /**
+         * Choose Drive
+         * @description What Jess sees in Drive, with the folders by Google's ids, as their addresses end.
+         *
+         *     Less is so at once: the vault refuses the rest before this answers. More is in `missing` until a sign-in asks for it.
+         */
+        put: operations["choose_drive_api_connections__connection_id__drive_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/connections/{connection_id}/jess-calendar": {
         parameters: {
             query?: never;
@@ -5984,7 +6010,7 @@ export interface components {
          * @description A part of the provider that is switched on by itself.
          * @enum {string}
          */
-        Api: "calendars" | "contacts" | "mail";
+        Api: "calendars" | "contacts" | "mail" | "files";
         /** ApproveAnswer */
         ApproveAnswer: {
             /** Approved */
@@ -7291,6 +7317,7 @@ export interface components {
             calendars: components["schemas"]["CalendarView"][];
             /** Client Id */
             client_id: string | null;
+            drive: components["schemas"]["DriveChoice"];
             /** Ends At */
             ends_at: string | null;
             /** Granted */
@@ -7836,6 +7863,36 @@ export interface components {
             space_id: string | null;
             /** Why */
             why: string;
+        };
+        /**
+         * DriveChoice
+         * @description `write`: it may also create, move and change files there. Those it makes, it always may.
+         */
+        DriveChoice: {
+            /**
+             * Folders
+             * @default []
+             */
+            folders: string[];
+            /** @default made */
+            sees: components["schemas"]["DriveSees"];
+            /**
+             * Write
+             * @default false
+             */
+            write: boolean;
+        };
+        /**
+         * DriveSees
+         * @description What Jess sees, each with all of the one before. Stored: never rename one.
+         * @enum {string}
+         */
+        DriveSees: "made" | "meet" | "folders" | "all";
+        /** DriveTest */
+        DriveTest: {
+            /** Folders */
+            folders: components["schemas"]["PickedFolder"][];
+            problem: components["schemas"]["ProblemView"] | null;
         };
         /** @enum {string} */
         DumpState: "there" | "deleted" | "missing";
@@ -11052,7 +11109,7 @@ export interface components {
          * @description What Jess asks an account for, in its own terms. Stored: never rename one.
          * @enum {string}
          */
-        Permission: "calendars_list" | "events_read" | "jess_calendar" | "own_events_write" | "contacts_read" | "mail_read" | "mail_labels" | "mail_drafts" | "mail_send" | "mail_organize";
+        Permission: "calendars_list" | "events_read" | "jess_calendar" | "own_events_write" | "contacts_read" | "mail_read" | "mail_labels" | "mail_drafts" | "mail_send" | "mail_organize" | "drive_files" | "drive_meet" | "drive_read" | "drive_write";
         /** PersonHistory */
         PersonHistory: {
             /** Contacts */
@@ -11102,6 +11159,13 @@ export interface components {
             cheap?: string | null;
             /** Main */
             main?: string | null;
+        };
+        /** PickedFolder */
+        PickedFolder: {
+            /** Id */
+            id: string;
+            /** Name */
+            name?: string | null;
         };
         /** PictureRef */
         PictureRef: {
@@ -13550,6 +13614,7 @@ export interface components {
         TriedConnection: {
             connection: components["schemas"]["ConnectionView"];
             contacts: components["schemas"]["ProblemView"] | null;
+            drive: components["schemas"]["DriveTest"] | null;
             mail: components["schemas"]["MailTest"] | null;
             problem: components["schemas"]["ProblemView"] | null;
         };
@@ -17781,6 +17846,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SecureField"];
+                };
+            };
+            /** @description No such connection */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    read_drive_api_connections__connection_id__drive_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveTest"];
+                };
+            };
+            /** @description No such connection */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    choose_drive_api_connections__connection_id__drive_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriveChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ConnectionView_"];
                 };
             };
             /** @description No such connection */

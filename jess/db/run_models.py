@@ -85,6 +85,7 @@ class RunSource(Base):
             "thread_id",
             "source_id",
             "segment_id",
+            "file_id",
             name="uq_run_sources_once",
             postgresql_nulls_not_distinct=True,
         ),
@@ -92,8 +93,9 @@ class RunSource(Base):
             "(kind = 'item') = (item_id IS NOT NULL) AND (kind = 'event') = (event_id IS NOT NULL)"
             " AND (kind = 'event') = (calendar_id IS NOT NULL)"
             " AND (kind = 'page') = (page IS NOT NULL) AND (kind = 'thread') = (thread_id IS NOT NULL)"
-            " AND (kind IN ('thread', 'server')) = (connection_id IS NOT NULL) AND (kind = 'source') = (source_id IS NOT NULL)"
-            " AND (segment_id IS NULL OR kind = 'source') AND kind IN ('item', 'event', 'page', 'thread', 'source', 'server')",
+            " AND (kind IN ('thread', 'server', 'file')) = (connection_id IS NOT NULL) AND (kind = 'source') = (source_id IS NOT NULL)"
+            " AND (segment_id IS NULL OR kind = 'source') AND (kind = 'file') = (file_id IS NOT NULL)"
+            " AND kind IN ('item', 'event', 'page', 'thread', 'source', 'server', 'file')",
             name="kind",
         ),
     )
@@ -117,6 +119,8 @@ class RunSource(Base):
     # A source and its passage; no passage when it only read its name (tech §2.9)
     source_id: Mapped[UUID | None] = mapped_column(Uuid)
     segment_id: Mapped[UUID | None] = mapped_column(Uuid)
+    # A file of an account's Drive, by the provider's id
+    file_id: Mapped[str | None] = mapped_column(Text)
     # Someone else may have written its words: it tainted the run
     untrusted: Mapped[bool] = mapped_column(Boolean)
     created_at: Mapped[datetime] = created_at_column()

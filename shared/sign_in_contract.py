@@ -8,12 +8,14 @@ token and no client secret is in any of these; the code goes in once, and never 
 Nothing here is Google's own: what each permission is called there is in `jess_secrets.google`.
 """
 
+from collections.abc import Iterable
 from enum import StrEnum
 from typing import Annotated, Self
 from uuid import UUID
 
 from pydantic import AwareDatetime, Field, StringConstraints, model_validator
 
+from shared.drive_contract import DriveChoice, DriveSees
 from shared.secrets_contract import Connection, Data, KeyText, Line
 
 # Where the provider sends the browser back, under Jess's address. You register the whole of it in your Google app, and
@@ -44,6 +46,13 @@ class Permission(StrEnum):
     MAIL_SEND = "mail_send"
     # Put labels on an email, and archive it
     MAIL_ORGANIZE = "mail_organize"
+    # The files Jess makes
+    DRIVE_FILES = "drive_files"
+    # The notes of meetings
+    DRIVE_MEET = "drive_meet"
+    # All of Drive, as no permission is for a folder: `secrets` narrows it (D184)
+    DRIVE_READ = "drive_read"
+    DRIVE_WRITE = "drive_write"
 
 
 # Always asked for: calendars and contacts
@@ -73,10 +82,35 @@ class MailChoice(Data):
         return self
 
     def permissions(self) -> tuple[Permission, ...]:
-        """Everything the account is asked for with this choice, calendars and contacts included."""
+        """What the account is asked for with this choice, calendars and contacts included. Drive's are `drive_permissions`."""
         send = (Permission.MAIL_SEND,) if self.send else ()
         organize = (Permission.MAIL_ORGANIZE,) if self.organize else ()
         return (*_ALWAYS, *(_WITH_MAIL if self.on else ()), *send, *organize)
+
+
+def drive_permissions(choice: DriveChoice) -> tuple[Permission, ...]:
+    """What an account is asked for with this choice of what Jess sees in Drive: the files it makes, always."""
+    match choice.sees:
+        case DriveSees.MADE:
+            return (Permission.DRIVE_FILES,)
+        case DriveSees.MEET:
+            return (Permission.DRIVE_FILES, Permission.DRIVE_MEET)
+        case DriveSees.FOLDERS | DriveSees.ALL:
+            return (Permission.DRIVE_FILES, Permission.DRIVE_WRITE if choice.write else Permission.DRIVE_READ)
+
+
+# Drive's permissions that a wider one has in it
+_WITHIN = {
+    Permission.DRIVE_FILES: frozenset({Permission.DRIVE_WRITE}),
+    Permission.DRIVE_MEET: frozenset({Permission.DRIVE_READ, Permission.DRIVE_WRITE}),
+    Permission.DRIVE_READ: frozenset({Permission.DRIVE_WRITE}),
+}
+
+
+def lacking(asked: Iterable[Permission], granted: Iterable[Permission]) -> tuple[Permission, ...]:
+    """What of `asked` nothing granted gives."""
+    held = frozenset(granted)
+    return tuple(each for each in asked if each not in held and held.isdisjoint(_WITHIN.get(each, ())))
 
 
 # The account's stable id at its provider, never an address, which can change

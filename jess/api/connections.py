@@ -21,12 +21,16 @@ from jess.commands.connections.reading import ProblemView, try_connection, try_c
 from jess.commands.connections.setup import ChangeAccount
 from jess.commands.connections.signing_in import change_account, open_client_field, start_sign_in
 from jess.commands.connections.views import AccountKind, ConnectionView, list_connections, read_connection
+from jess.commands.drive.choosing import ChooseDrive
+from jess.commands.drive.opening import tell
+from jess.commands.drive.showing import DriveTest, try_drive
 from jess.commands.mail.choosing import ChooseMail
 from jess.commands.mail.opening import wait_for_mail
 from jess.commands.mail.setup import MailTest, try_mail
 from jess.commands.people.looking_back import Back, LookBack
 from jess.commands.secrets.client import SecretsClient
 from jess.providers.problems import OF_THE_SIGN_IN
+from shared.drive_contract import DriveChoice
 from shared.sign_in_contract import MailChoice
 
 router = APIRouter(prefix="/connections", tags=["connections"])
@@ -54,6 +58,8 @@ class TriedConnection(BaseModel):
     contacts: ProblemView | None
     # What its mail's test found, None when mail is off. The connection works without it
     mail: MailTest | None
+    # What its Drive's test found, None when the whole sign-in is at fault. The connection works without it
+    drive: DriveTest | None
 
 
 class ChangedAccount(BaseModel):
@@ -104,6 +110,27 @@ async def choose_mail(session: Session, connection_id: UUID, body: MailChoice) -
     return Written(change_set_id=done.change_set_id, summary=done.summary, value=view)
 
 
+@router.put("/{connection_id}/drive", responses=_REFUSED)
+async def choose_drive(
+    request: Request, session: Session, connection_id: UUID, body: DriveChoice
+) -> Written[ConnectionView]:
+    """
+    What Jess sees in Drive, with the folders by Google's ids, as their addresses end.
+
+    Less is so at once: the vault refuses the rest before this answers. More is in `missing` until a sign-in asks for it.
+    """
+    done = await execute(session, ChooseDrive(connection_id=connection_id, choice=body), actor=Actor.YOU)
+    await tell(session, _client(request), connection_id)
+    view = await read_connection(session, connection_id)
+    return Written(change_set_id=done.change_set_id, summary=done.summary, value=view)
+
+
+@router.get("/{connection_id}/drive", responses=_REFUSED)
+async def read_drive(request: Request, session: Session, connection_id: UUID) -> DriveTest:
+    """The folders you picked, by the names they have now, and what stops Drive, if anything does."""
+    return await try_drive(session, _client(request), connection_id)
+
+
 @router.put(
     "/{connection_id}/people",
     responses={
@@ -138,8 +165,9 @@ async def try_now(request: Request, session: Session, connection_id: UUID) -> Wr
     whole = problem is not None and problem.problem in OF_THE_SIGN_IN
     contacts = problem if whole else await try_contacts(session, _client(request), connection_id)
     mail = await try_mail(session, _client(request), connection_id, drafts=True)
+    drive = None if whole else await try_drive(session, _client(request), connection_id)
     view = await read_connection(session, connection_id)
-    tried = TriedConnection(connection=view, problem=problem, contacts=contacts, mail=mail)
+    tried = TriedConnection(connection=view, problem=problem, contacts=contacts, mail=mail, drive=drive)
     return Written(change_set_id=None, value=tried)
 
 

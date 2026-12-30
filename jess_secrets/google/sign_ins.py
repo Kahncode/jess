@@ -253,7 +253,7 @@ def _access(granted: list[Permission]) -> Access:
         scopes=[SCOPES[each] for each in granted],
         allowed_hosts=[CALENDAR_HOST, PEOPLE_HOST, *mail, oauth.TOKEN_HOST],
         purpose=f"To read your {'mail, ' if mail else ''}calendars and contacts, and write "
-        f"{'drafts and ' if mail else ''}the Jess calendar",
+        f"{'drafts, ' if mail else ''}the Jess calendar and files in Drive",
     )
 
 

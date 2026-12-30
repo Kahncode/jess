@@ -23,6 +23,7 @@ from jess.commands.layer import CommandError
 from jess.commands.secrets.client import SecretsClient
 from jess.jobs import Work
 from shared.calendar_contract import EventChange
+from shared.drive_contract import FileChange
 from shared.effect_contract import ActionName, Address, Level, Target
 from shared.mail_contract import MailChange, MailSend
 from shared.secrets_contract import Connection
@@ -39,12 +40,21 @@ class Limit(StrEnum):
     NONE = "none"
     # Always asks
     MONEY = "money"
+    SHARES = "shares"
     # Told at least
     DELETES = "deletes"
 
     @property
     def ceiling(self) -> Level:
-        return {Limit.NONE: Level.SILENT, Limit.MONEY: Level.ASK, Limit.DELETES: Level.TELL}[self]
+        return _CEILINGS[self]
+
+
+_CEILINGS = {
+    Limit.NONE: Level.SILENT,
+    Limit.MONEY: Level.ASK,
+    Limit.SHARES: Level.ASK,
+    Limit.DELETES: Level.TELL,
+}
 
 
 class EffectFailedError(CommandError):
@@ -116,6 +126,8 @@ class Declared(FrozenData):
     mail: MailChange | None = None
     # The email it sends, compared in the same way
     send: MailSend | None = None
+    # What it changes of a file, compared in the same way
+    file: FileChange | None = None
     # The tool of a connected server it uses, compared in the same way
     tool: ToolUse | None = None
 

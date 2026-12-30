@@ -16,6 +16,7 @@ def claim_of(effect: Effect, target: TargetState | None, *, tainted: bool, answe
         event=declared.event,
         mail=declared.mail,
         send=declared.send,
+        file=declared.file,
         tool=declared.tool,
         recipients=tuple(sorted({each.address for each in declared.recipients})),
         reaches_others=declared.reaches_others,

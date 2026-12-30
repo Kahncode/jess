@@ -145,7 +145,7 @@ class WriteRules:
         """You own it. The main one only by its own name, which is how an effect's target has it."""
         if calendar_id == MAIN:
             return True
-        entry = await _entry(calendar_id, ask)
+        entry = await entry_of(calendar_id, ask)
         return entry is not None and entry.access_role == "owner" and not entry.primary
 
     async def _is_jesss_place(self, write: Write, calendar_id: str, user: UUID, ask: Ask) -> bool:
@@ -160,7 +160,7 @@ class WriteRules:
         """You said that this one is Jess's: keep it, if it could be. Raises `RefusedAddressError` otherwise."""
         if await run_in_threadpool(self._calendars.held, user) == calendar_id:
             return
-        entry = await _entry(calendar_id, ask)
+        entry = await entry_of(calendar_id, ask)
         if entry is None or not entry.may_be_adopted():
             raise RefusedAddressError
         await run_in_threadpool(self._calendars.keep, user, calendar_id)
@@ -168,14 +168,14 @@ class WriteRules:
     async def _is_jess_calendar(self, calendar_id: str, user: UUID, ask: Ask) -> bool:
         if await run_in_threadpool(self._calendars.held, user) == calendar_id:
             return True
-        entry = await _entry(calendar_id, ask)
+        entry = await entry_of(calendar_id, ask)
         if entry is None or not entry.is_marked(user):
             return False
         await run_in_threadpool(self._calendars.keep, user, calendar_id)
         return True
 
 
-async def _entry(calendar_id: str, ask: Ask) -> Entry | None:
+async def entry_of(calendar_id: str, ask: Ask) -> Entry | None:
     """The calendar in the account's list, None when it isn't there or can't be read: then it is never written to."""
     answer = await ask(f"{_API}/users/me/calendarList/{quote(calendar_id, safe='')}")
     if answer.status != HTTPStatus.OK:
