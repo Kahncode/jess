@@ -2607,6 +2607,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/library/drafts/{draft_id}/skill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Skill Draft
+         * @description What a skill's would change in its text, and that text to edit. 409 `draft_outdated` as for using it.
+         */
+        get: operations["get_skill_draft_api_library_drafts__draft_id__skill_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/library/drafts/{draft_id}/use": {
         parameters: {
             query?: never;
@@ -2618,11 +2638,146 @@ export interface paths {
         put?: never;
         /**
          * Use
-         * @description Use it, on the version in use now.
+         * @description Use it, on the version in use now. A skill's may be edited first.
          *
          *     It is checked, then written in a transaction of its own: the request's would hold the library locked meanwhile.
          */
         post: operations["use_api_library_drafts__draft_id__use_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/scripts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Scripts
+         * @description By name, those you added by hand that aren't in use too.
+         */
+        get: operations["get_scripts_api_library_scripts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/scripts/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Script */
+        get: operations["get_script_api_library_scripts__name__get"];
+        /** Save */
+        put: operations["save_api_library_scripts__name__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/scripts/{name}/go-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Go Back
+         * @description Checked like any change, and nothing changed when it no longer passes.
+         */
+        post: operations["go_back_api_library_scripts__name__go_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/scripts/{name}/locked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Lock
+         * @description A locked one is changed by you alone.
+         */
+        put: operations["lock_api_library_scripts__name__locked_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/scripts/{name}/pinned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Pin
+         * @description A pinned one is always among those every conversation starts with.
+         */
+        put: operations["pin_api_library_scripts__name__pinned_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/scripts/{name}/space": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Limit */
+        put: operations["limit_api_library_scripts__name__space_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Services
+         * @description By host, each with the scripts that stop once it is taken back.
+         */
+        get: operations["get_services_api_library_services_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2669,6 +2824,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/library/skills/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Skill */
+        get: operations["get_skill_api_library_skills__name__get"];
+        /**
+         * Save
+         * @description In use at once. One that can't be a skill is kept as `edit`, and the version before goes on being used.
+         */
+        put: operations["save_api_library_skills__name__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/skills/{name}/bring-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring Back
+         * @description Out of those parked, for 90 days at least.
+         */
+        post: operations["bring_back_api_library_skills__name__bring_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/skills/{name}/go-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Go Back */
+        post: operations["go_back_api_library_skills__name__go_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/skills/{name}/locked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Lock
+         * @description A locked one is changed by you alone.
+         */
+        put: operations["lock_api_library_skills__name__locked_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/library/skills/{name}/pinned": {
         parameters: {
             query?: never;
@@ -2682,6 +2915,23 @@ export interface paths {
          * @description A pinned one is never parked.
          */
         put: operations["pin_api_library_skills__name__pinned_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/skills/{name}/space": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Limit */
+        put: operations["limit_api_library_skills__name__space_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6732,6 +6982,11 @@ export interface components {
             runs: components["schemas"]["RunView"][];
             /** Space Id */
             space_id?: string | null;
+            /**
+             * Uses
+             * @default []
+             */
+            uses: components["schemas"]["Used"][];
             waits?: components["schemas"]["WaitsFor"] | null;
         };
         /**
@@ -7592,6 +7847,28 @@ export interface components {
          * @enum {string}
          */
         CheckState: "works" | "failed" | "not_here";
+        /**
+         * CheckedAgainst
+         * @description Its recorded example: what it is given, and what it must come to.
+         */
+        CheckedAgainst: {
+            /** Answers */
+            answers: components["schemas"]["Checks"][];
+            /** Given */
+            given: string;
+            /** Passed */
+            passed: boolean | null;
+        };
+        /**
+         * Checks
+         * @description One answer its recorded example must come to.
+         */
+        Checks: {
+            /** Asks */
+            asks: string;
+            /** Must Be */
+            must_be: boolean | number | string;
+        };
         /** Choice */
         Choice: {
             /** Item Ids */
@@ -8398,6 +8675,11 @@ export interface components {
             part: components["schemas"]["Part-Output"];
         };
         /**
+         * Differs
+         * @enum {string}
+         */
+        Differs: "same" | "new" | "gone";
+        /**
          * Direction
          * @enum {string}
          */
@@ -8476,6 +8758,8 @@ export interface components {
              */
             id: string;
             kind: components["schemas"]["DraftKind"];
+            /** Names */
+            names: string[];
             /** Of Release */
             of_release: boolean;
             /** Paths */
@@ -9009,6 +9293,11 @@ export interface components {
              */
             kind: "follows_hours";
         };
+        /** ForSpace */
+        ForSpace: {
+            /** Space Id */
+            space_id: string | null;
+        };
         /**
          * ForgetFact
          * @description Delete a fact's line, and any entry of the page's history that says the same.
@@ -9115,6 +9404,18 @@ export interface components {
             kind: "gap";
             /** Minutes */
             minutes: number;
+        };
+        /** GoBackScript */
+        GoBackScript: {
+            /** Id */
+            id: string;
+            /** Version */
+            version: string;
+        };
+        /** GoBackTo */
+        GoBackTo: {
+            /** Id */
+            id: string;
         };
         /**
          * GoBackView
@@ -10263,6 +10564,12 @@ export interface components {
             /** Minutes */
             minutes: number;
         };
+        /** LinePiece */
+        LinePiece: {
+            how: components["schemas"]["Differs"];
+            /** Text */
+            text: string;
+        };
         /**
          * Link
          * @description `from_item` blocks `to_item`, or serves it. Already linked so: nothing changes.
@@ -10370,6 +10677,11 @@ export interface components {
             variables: string[];
             /** Version */
             version: string | null;
+        };
+        /** Locked */
+        Locked: {
+            /** Locked */
+            locked: boolean;
         };
         /** LogEntry */
         LogEntry: {
@@ -11685,6 +11997,21 @@ export interface components {
             name: string;
             /** Path */
             path: string;
+        };
+        /**
+         * PageVersion
+         * @description An earlier version, by the commit that holds it.
+         */
+        PageVersion: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Id */
+            id: string;
+            /** Summary */
+            summary: string;
         };
         /** PageView */
         PageView: {
@@ -13058,6 +13385,13 @@ export interface components {
             /** Voice */
             voice?: string | null;
         };
+        /** RoutineNamed */
+        RoutineNamed: {
+            /** Name */
+            name: string;
+            /** Routine */
+            routine: string;
+        };
         /**
          * RowLink
          * @description What a row opens.
@@ -13241,6 +13575,24 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** SaveScript */
+        SaveScript: {
+            /** Code */
+            code: string;
+            /** Tests */
+            tests: string;
+            /** Version */
+            version: string;
+        };
+        /** SaveSkill */
+        SaveSkill: {
+            /** Body */
+            body: string;
+            /** Description */
+            description: string;
+            /** Version */
+            version: string;
+        };
         /**
          * SaveSoul
          * @description Save the soul file, started from `base_revision_id`: None when none was ever saved.
@@ -13289,6 +13641,69 @@ export interface components {
             name?: string | null;
             /** Space Id */
             space_id?: string | null;
+        };
+        /**
+         * ScriptEdit
+         * @description Your change that isn't in use.
+         */
+        ScriptEdit: {
+            /** Code */
+            code: string;
+            /** Problem */
+            problem: string | null;
+            /** Tests */
+            tests: string;
+        };
+        /** ScriptListed */
+        ScriptListed: {
+            /** Description */
+            description: string;
+            /** In Use */
+            in_use: boolean;
+            /** Name */
+            name: string;
+        };
+        /** ScriptPage */
+        ScriptPage: {
+            /** Asks Model */
+            asks_model: boolean;
+            /** Checked At */
+            checked_at: string | null;
+            /** Code */
+            code: string | null;
+            /** Description */
+            description: string;
+            edit: components["schemas"]["ScriptEdit"] | null;
+            /** Failed */
+            failed: number;
+            /** Locked */
+            locked: boolean;
+            /** Name */
+            name: string;
+            /** Pinned */
+            pinned: boolean;
+            /** Ran */
+            ran: number;
+            /** Routines */
+            routines: components["schemas"]["RoutineNamed"][];
+            /** Rules */
+            rules: string[];
+            /** Scripts */
+            scripts: string[];
+            /** Skills */
+            skills: string[];
+            /** Space Id */
+            space_id: string | null;
+            /** Tests */
+            tests: string | null;
+            /** Tests Count */
+            tests_count: number;
+            /** Version */
+            version: string;
+            /** Versions */
+            versions: components["schemas"]["PageVersion"][];
+            /** Waits For */
+            waits_for: string[];
         };
         /** SearchView */
         SearchView: {
@@ -13549,6 +13964,20 @@ export interface components {
             way: components["schemas"]["shared__mcp_contract__Way"];
         };
         /**
+         * ServiceAllowed
+         * @description A service scripts may reach, and why.
+         */
+        ServiceAllowed: {
+            /** Allowed At */
+            allowed_at: string | null;
+            /** Host */
+            host: string;
+            /** Key */
+            key: string | null;
+            /** Stops */
+            stops: string[];
+        };
+        /**
          * SetLimit
          * @description Set the most a month for everything, a space, a project, a routine or an agent; None: no limit of its own, or the default.
          */
@@ -13761,6 +14190,28 @@ export interface components {
              */
             other_device: boolean;
         };
+        /** SkillDraft */
+        SkillDraft: {
+            /** Lines */
+            lines: components["schemas"]["LinePiece"][][];
+            /** More */
+            more: number;
+            /** Stays */
+            stays: string[];
+            text: components["schemas"]["SkillText"] | null;
+        };
+        /**
+         * SkillEdit
+         * @description Your change that isn't in use.
+         */
+        SkillEdit: {
+            /** Body */
+            body: string;
+            /** Description */
+            description: string;
+            /** Problem */
+            problem: string;
+        };
         /** SkillFound */
         SkillFound: {
             /** Description */
@@ -13769,6 +14220,8 @@ export interface components {
             failing: boolean;
             /** Last Used */
             last_used: string | null;
+            /** Locked */
+            locked: boolean;
             /** Name */
             name: string;
             /** Parked */
@@ -13783,6 +14236,59 @@ export interface components {
             scripts: string[];
             /** Space Id */
             space_id: string | null;
+        };
+        /** SkillPage */
+        SkillPage: {
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+            edit: components["schemas"]["SkillEdit"] | null;
+            example: components["schemas"]["CheckedAgainst"] | null;
+            /** Failed */
+            failed: number;
+            /** Failing */
+            failing: boolean;
+            /** File */
+            file: string | null;
+            /** Last Used */
+            last_used: string | null;
+            /** Locked */
+            locked: boolean;
+            /** Name */
+            name: string;
+            /** Parked */
+            parked: boolean;
+            /** Pinned */
+            pinned: boolean;
+            /** Routines */
+            routines: components["schemas"]["RoutineNamed"][];
+            /** Scripts */
+            scripts: string[];
+            /** Shipped */
+            shipped: boolean;
+            /** Space Id */
+            space_id: string | null;
+            text: components["schemas"]["SkillText"] | null;
+            /** Uses */
+            uses: number;
+            /** Version */
+            version: string;
+            /** Versions */
+            versions: components["schemas"]["PageVersion"][];
+            /** Yours */
+            yours: boolean;
+        };
+        /**
+         * SkillText
+         * @description A skill as you edit it.
+         */
+        SkillText: {
+            /** Body */
+            body: string;
+            /** Description */
+            description: string;
         };
         /** SlippedDay */
         SlippedDay: {
@@ -14732,6 +15238,20 @@ export interface components {
             version: string;
             waiting: components["schemas"]["WaitingVersion"] | null;
         };
+        /** UseEdited */
+        UseEdited: {
+            text: components["schemas"]["SkillText"];
+        };
+        /** Used */
+        Used: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "script" | "skill";
+            /** Name */
+            name: string;
+        };
         /**
          * UsualHours
          * @description In your time zone, the same hours on each of these days (0 is Monday). An end at 00:00 is the day's end.
@@ -15387,6 +15907,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["RuleView"];
         };
+        /** Written[ScriptPage] */
+        Written_ScriptPage_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["ScriptPage"];
+        };
         /** Written[SecretView] */
         Written_SecretView_: {
             /** Change Set Id */
@@ -15418,6 +15946,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["ShownKey"];
+        };
+        /** Written[SkillPage] */
+        Written_SkillPage_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["SkillPage"];
         };
         /** Written[SlowBurnSpace] */
         Written_SlowBurnSpace_: {
@@ -22241,7 +22777,7 @@ export interface operations {
             };
         };
     };
-    use_api_library_drafts__draft_id__use_post: {
+    get_skill_draft_api_library_drafts__draft_id__skill_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -22251,6 +22787,48 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillDraft"];
+                };
+            };
+            /** @description No such change waits */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_api_library_drafts__draft_id__use_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["UseEdited"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -22288,6 +22866,320 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_scripts_api_library_scripts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptListed"][];
+                };
+            };
+        };
+    };
+    get_script_api_library_scripts__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptPage"];
+                };
+            };
+            /** @description No such script */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_api_library_scripts__name__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveScript"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ScriptPage_"];
+                };
+            };
+            /** @description No such script */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It changed since: `changed_meanwhile` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No program can be run now */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    go_back_api_library_scripts__name__go_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoBackScript"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ScriptPage_"];
+                };
+            };
+            /** @description No such script */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It changed since: `changed_meanwhile` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It no longer passes: `checks_failed` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No program can be run now */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    lock_api_library_scripts__name__locked_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Locked"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ScriptPage_"];
+                };
+            };
+            /** @description No such script */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pin_api_library_scripts__name__pinned_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Pinned"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ScriptPage_"];
+                };
+            };
+            /** @description No such script */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    limit_api_library_scripts__name__space_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForSpace"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ScriptPage_"];
+                };
+            };
+            /** @description No such script */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_services_api_library_services_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceAllowed"][];
+                };
             };
         };
     };
@@ -22358,6 +23250,213 @@ export interface operations {
             };
         };
     };
+    get_skill_api_library_skills__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillPage"];
+                };
+            };
+            /** @description No such skill */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_api_library_skills__name__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSkill"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_SkillPage_"];
+                };
+            };
+            /** @description No such skill */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It changed since: `changed_meanwhile` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bring_back_api_library_skills__name__bring_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_SkillPage_"];
+                };
+            };
+            /** @description No such skill */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    go_back_api_library_skills__name__go_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoBackTo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_SkillPage_"];
+                };
+            };
+            /** @description No such skill */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It can't be used now: `bad_skill` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    lock_api_library_skills__name__locked_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Locked"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_SkillPage_"];
+                };
+            };
+            /** @description No such skill */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     pin_api_library_skills__name__pinned_put: {
         parameters: {
             query?: never;
@@ -22379,11 +23478,60 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Written_NoneType_"];
+                    "application/json": components["schemas"]["Written_SkillPage_"];
                 };
             };
             /** @description No such skill */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    limit_api_library_skills__name__space_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForSpace"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_SkillPage_"];
+                };
+            };
+            /** @description No such skill */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Your own change isn't in use yet: `edit_waits` */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

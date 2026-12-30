@@ -1,4 +1,4 @@
-"""`/api/library/services`: taking back a service that scripts may reach (D167). The list is shown in Settings later."""
+"""`/api/library/services`: the services that scripts may reach (D167), and taking one back."""
 
 from http import HTTPStatus
 
@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict
 from jess.api.dependencies import Session
 from jess.api.written import Written
 from jess.commands import Actor, execute
-from jess.commands.library.services import TakeBackHost
+from jess.commands.library.services import ServiceAllowed, TakeBackHost, list_services
 from shared.secrets_contract import Host
 
 router = APIRouter(prefix="/library/services", tags=["library"])
@@ -17,6 +17,12 @@ router = APIRouter(prefix="/library/services", tags=["library"])
 class HostTaken(BaseModel):
     model_config = ConfigDict(extra="forbid")
     host: Host
+
+
+@router.get("")
+async def get_services(session: Session) -> list[ServiceAllowed]:
+    """By host, each with the scripts that stop once it is taken back."""
+    return await list_services(session)
 
 
 @router.post(

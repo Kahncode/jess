@@ -57,6 +57,7 @@ export const automationOf = (ritual: Ritual, more: Partial<Automation> = {}): Au
   paused: null,
   cost: 0,
   runs: [],
+  uses: [],
   ...more,
 });
 

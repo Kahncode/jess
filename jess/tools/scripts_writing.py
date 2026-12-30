@@ -23,9 +23,10 @@ from jess.commands.library.changing import (
     keep,
     look_over,
 )
+from jess.commands.library.decided import not_limited, refuse_locked
 from jess.commands.library.drafts import Different, DraftKind, Example, KeepDraft, Why
 from jess.commands.library.listing import ScriptFound, nearest
-from jess.commands.library.recorded import Library, not_limited
+from jess.commands.library.recorded import Library
 from jess.commands.library.services import ask_for_hosts, hosts_waited_for
 from jess.commands.refused import CommandError
 from jess.commands.spaces import SpaceNotFoundError
@@ -133,6 +134,7 @@ async def write(call: Call, wanted: WriteWanted) -> Result:
     bench = Bench.of(call.held)
     library = await look_over(bench, to_run=False)
     async with call.transaction() as session:
+        await refuse_locked(session, [each.path for each in wanted.files])
         await _refuse_unread(session, call, library, [each.path for each in wanted.files])
         if wanted.space_id is not None and await session.get(Space, wanted.space_id) is None:
             raise SpaceNotFoundError
