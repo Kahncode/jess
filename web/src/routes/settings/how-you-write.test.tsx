@@ -79,6 +79,10 @@ it("asks before leaving loses what you typed, and stays with it", async () => {
   };
 
   fireEvent.click((await leave()).getByRole("button", { name: "Stay here" }));
+  // It closes a moment after the press: until then, leaving again would find this one, not the next
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
   expect(router.state.location.pathname).toBe("/settings/how-you-write");
   expect(await field("Everywhere")).toHaveValue("Not saved");
 
