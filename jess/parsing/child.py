@@ -34,6 +34,7 @@ from jess.parsing import kinds, probe, sifting, unpacking  # noqa: E402 - as abo
 from jess.parsing.confine import CantConfineError, confine, limit  # noqa: E402 - as above
 from jess.parsing.model import Answered, Asked, Limits, ParseError, Problem, Reply  # noqa: E402 - as above
 from jess.parsing.parent import CANT_CONFINE, cpu_seconds  # noqa: E402 - as above
+from jess.parsing.shapes import shape_of  # noqa: E402 - as above
 
 _UNUSED = ("encodings.mbcs", "encodings.oem", "encodings.cp65001", "encodings.idna")
 
@@ -53,7 +54,10 @@ def _load() -> None:
 
 def _read(content: bytes, limits: Limits) -> Reply:
     try:
-        return Reply(parsed=kinds.read(content, limits))
+        parsed = kinds.read(content, limits)
+        if not parsed.readable:
+            parsed = parsed.model_copy(update={"shape": shape_of(content)})
+        return Reply(parsed=parsed)
     except ParseError as error:
         return Reply(problem=Problem(error.code))
     except MemoryError:

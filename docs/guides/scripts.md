@@ -97,6 +97,10 @@ NEEDS = Needs(hosts=("api.ledgerly.example",), keys=("ledgerly",))
 - **A host the user didn't allow yet** is asked for once, for all scripts, when the script is kept. Until then it is kept, tested and not in use.
 - **`keys`** has the name of one saved key at most, which must be for every host named. The script finds a placeholder in `JESS_KEY`, never the key, and it goes to that key's own hosts alone. A script for the keys of two services is two scripts.
 
+## A reader of files
+
+A script named `reader_of_<start>__<ending>` reads every file of that kind you add ([as built](../as-built/sources.md#any-other-kind)). It takes `file`, a path, and gives `parts`, each with its `place` and `text`. It may need packages, and nothing else. Jess writes them by the prompt [write-reader.md](../../jess/agents/prompts/write-reader.md), and never changes one by itself.
+
 ## In tests
 
 A test has no network, and nothing answers the tools. Give stand-ins, with pytest's `monkeypatch`:

@@ -3250,7 +3250,7 @@ const Plan = (() => {
   const DATES = [...Array.from({ length: 31 }, (_, i) => String(i + 1)), 'The last day'];
   const ends = `<div class="p-field"><span class="label">Ends</span><div class="row p-fields">${plain(['Never', 'On a date', 'After some times'], 'After some times')}${field('Times', '10', true)}</div></div>`;
   Plan.repeatWeek = () => chosen('1', 'weeks', toggles('On', WEEK, WEEK.slice(0, 5)) + links('Only the day it starts on', 'Add a time', 'Every few hours', 'No set time', 'Set when it ends'), 'Thu 17/12, then Fri 18/12', 'repeating-week', '18:00');
-  // Several times a day, one by one or every few hours (D188)
+  // Several times a day, one by one or every few hours (D189)
   const each = n => `Each one stays, marked late, until you do it: after a missed day, there are ${n} to do.`;
   Plan.repeatTimes = () => chosen('1', 'days', `<div class="row p-fields">${field('And at', '20:00', true)}<button class="btn sm">Remove</button></div>` + links('Add a time', 'Every few hours', 'No set time', 'Set when it ends'), 'Thu 17/12, 20:00, then Fri 18/12, 08:00', 'repeating-times', '08:00', each(2));
   Plan.repeatHours = () => chosen('1', 'days', `<div class="row p-fields">${field('Hours apart', '3', true)}${field('First at', '09:00', true)}${field('Last by', '18:00', true)}</div><p class="small muted">At 09:00, 12:00, 15:00 and 18:00.</p>` + links('Choose each time', 'No set time', 'Set when it ends'), 'Thu 17/12, 12:00, then Thu 17/12, 15:00', 'repeating-hours', '', each(4));

@@ -1,4 +1,4 @@
-"""Something that comes several times a day (features §3, tech §3.2, D188): each time is an occurrence of its own."""
+"""Something that comes several times a day (features §3, tech §3.2, D189): each time is an occurrence of its own."""
 
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any

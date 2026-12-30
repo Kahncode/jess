@@ -1,6 +1,11 @@
-"""One script of the library, run for real in the sandbox: `.library/given.json` in, `.library/answer.json` out."""
+"""
+One script of the library, run for real in the sandbox: `.library/given.json` in, `.library/answer.json` out.
+
+With `alone`, nothing else goes back: a reader's file may be large.
+"""
 
 import importlib
+import shutil
 import sys
 from pathlib import Path
 
@@ -8,7 +13,25 @@ _FOLDER = Path(".library")
 _BAD_INPUT = 65
 
 
-def main(name: str) -> int:
+def main(name: str, alone: str = "") -> int:
+    try:
+        return _run(name)
+    finally:
+        if alone:
+            _leave_the_answer()
+
+
+def _leave_the_answer() -> None:
+    answer = _FOLDER / "answer.json"
+    said = answer.read_bytes() if answer.is_file() else None
+    for each in Path().iterdir():
+        shutil.rmtree(each, ignore_errors=True) if each.is_dir() else each.unlink()
+    if said is not None:
+        _FOLDER.mkdir(exist_ok=True)
+        answer.write_bytes(said)
+
+
+def _run(name: str) -> int:
     sys.path[:0] = [str(_FOLDER.absolute()), str((_FOLDER / "packages").absolute())]
     from pydantic import ValidationError  # noqa: PLC0415 - the library's own, when it has one
 
@@ -25,4 +48,4 @@ def main(name: str) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1]))
+    sys.exit(main(*sys.argv[1:]))

@@ -6,7 +6,7 @@ import type { PassageOf, SourceText } from "@/routes/sources/data";
 /** Whether it is a file here: a thread stays in the mailbox. */
 export const isFile = ({ link }: Pick<PassageOf, "link">) => link.startsWith("/");
 
-export const UNREADABLE = "I can't read this kind of file, so I only keep it.";
+export const UNREADABLE = "I couldn't work out how to read this kind of file, so I only keep it.";
 
 /** What Jess is doing with it now; null once there is nothing under way. */
 export function doingWords({ state, going_through: through }: SourceText): string | null {

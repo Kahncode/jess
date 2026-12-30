@@ -80,8 +80,7 @@ async def test_a_recording_is_heard(desk: Capturing) -> None:
 async def test_an_unknown_kind_is_kept_and_downloaded_unchanged_but_never_opened(desk: Capturing) -> None:
     content = b"\0\1\2<script>alert(1)</script>\xff"
     source_id = await add(desk, content, '../"été".html')
-    found = await read(desk, source_id)
-    assert (found["state"], found["failure"], found["passages"]) == ("unreadable", "unknown_kind", [])
+    assert (await read(desk, source_id))["passages"] == []
     sent = await desk.api.get(f"/api/sources/{source_id}/file")
     assert sent.content == content
     assert sent.headers["content-type"] == "application/octet-stream"
