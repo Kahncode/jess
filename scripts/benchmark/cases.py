@@ -16,6 +16,7 @@ from pydantic_ai.models import Model
 
 from benchmark.briefing_cases import BriefingCase
 from benchmark.judging import Case, Data, Ended, Verdict
+from benchmark.learning_cases import LessonCase, SameTaskCase
 from benchmark.mail_cases import MailCase
 from benchmark.research_cases import ResearchCase
 from benchmark.source_cases import SourceCase
@@ -220,6 +221,8 @@ JOBS: dict[str, type[_File]] = {
     "habits": _File[HabitsCase],
     "edits": _File[EditCase],
     "audience": _File[AudienceCase],
+    "same-task": _File[SameTaskCase],
+    "lessons": _File[LessonCase],
     "chat": _Texts[TextCase],
     "briefings": _Texts[BriefingCase],
     "drafting": _Texts[DraftingCase],
