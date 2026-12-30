@@ -86,11 +86,20 @@ class RitualDesk:
     async def run(self, ritual: dict[str, Any]) -> dict[str, Any]:
         """Now, as you do from Automations, until nothing is left to do: what it shows."""
         await self.chats.write("POST", f"/automations/routines/{ritual['routine']}/run-now")
-        async with self.chats.work.transaction() as session:
-            # One that is on already runs from its wake
-            await claim_due_wakes(session, datetime.now(UTC), UP)
+        await self.claim(ritual)
         await self.work()
         return (await self.shown(ritual))[0]
+
+    async def claim(self, ritual: dict[str, Any]) -> None:
+        """
+        What you asked to run now, if it is on already: it runs from its wake.
+
+        Claimed at the moment you asked: read again, the machine's clock may have stepped back to before it.
+        """
+        found = await self.rows("SELECT run_now_at FROM routines WHERE name = :name", name=ritual["routine"])
+        asked = found[0]["run_now_at"] if found else None
+        async with self.chats.work.transaction() as session:
+            await claim_due_wakes(session, asked or datetime.now(UTC), UP)
 
     async def undo(self, written: dict[str, Any]) -> None:
         await self.chats.write("POST", f"/activity/{written['change_set_id']}/undo")

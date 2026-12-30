@@ -9,7 +9,6 @@ from uuid import UUID
 import pytest
 
 from jess.commands.runs.leases import HeldRun
-from jess.commands.runs.starting import claim_due_wakes
 from jess.commands.skills.listing import skill_index
 from jess.db.database import Database
 from jess.jobs import Work
@@ -17,7 +16,7 @@ from jess.settings import DataSettings, JessSettings
 from tests.brain_desk import data_folder
 from tests.conftest import ScratchDatabase
 from tests.fake_openrouter import calls, says
-from tests.ritual_desk import UP, own
+from tests.ritual_desk import own
 from tests.run_rows import MODEL_RUNS
 from tests.skill_desk import EXAMPLE, FAILS, PASSES, SkillDesk, answers, skill, skill_desk
 
@@ -137,8 +136,7 @@ async def test_corrected_twice_in_a_row_a_fix_waits_and_its_routine_asks_first(
     # Your yes is for one run
     rituals.chats.outside.answers = [follow(), calls("final_result", text="Here")]
     await rituals.answer({"template": "choose", "option": "try_now"})
-    async with rituals.chats.work.transaction() as session:
-        await claim_due_wakes(session, datetime.now(UTC), UP)
+    await rituals.claim(ritual)
     await rituals.work()
     assert len(rituals.chats.outside.calls) == calls_before + 2
 
