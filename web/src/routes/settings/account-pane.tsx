@@ -196,13 +196,26 @@ function AddLine({ name, note, onAdd }: { name: string; note: string; onAdd: () 
 }
 
 /** Add a connection: every service there is a way to connect. */
-export function AddPane({ onGoogle, onMaps }: { onGoogle: () => void; onMaps: () => void }) {
+export function AddPane({
+  onGoogle,
+  onMaps,
+  onConfiguration,
+}: {
+  onGoogle: () => void;
+  onMaps: () => void;
+  onConfiguration: () => void;
+}) {
   return (
     <section aria-label="Add a connection">
       <h2>Add a connection</h2>
       <Lines>
         <AddLine name="Google" note="Calendars, mail and contacts" onAdd={onGoogle} />
         <AddLine name="Google Maps" note="Places, with a key of yours" onAdd={onMaps} />
+        <AddLine
+          name="From a configuration"
+          note="An MCP server another assistant uses"
+          onAdd={onConfiguration}
+        />
       </Lines>
     </section>
   );

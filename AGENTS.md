@@ -35,7 +35,7 @@ jess/
 ├── jess_secrets/          the `secrets` container: the encrypted vault, the broker, the sign-ins to Google accounts and to MCP servers, the backups' copy to an S3 bucket, the outside heartbeat's pings, the lookups of domains, what each run may reach from the sandbox and their service, in the image; never imports `jess`
 ├── shared/                settings and logging, under the app; never imports `jess`
 ├── host/                  the host tools (`jess` command), an independent package; never imports `jess`; tests in host/tests
-├── tests/                 the app's tests, with the fake Google (`fake_google/`), the fake OpenRouter, the fake push service (`fake_push.py`), the fake MCP server (`fake_mcp.py`) and the end-to-end stack's Compose override (`e2e/`)
+├── tests/                 the app's tests, with the fake Google (`fake_google/`), the fake OpenRouter, the fake push service (`fake_push.py`), the fake MCP servers (`fake_mcp.py`, on the web; `local_servers.py`, in the sandbox) and the end-to-end stack's Compose override (`e2e/`)
 ├── dev/postgres/          the database accounts and database, for development and tests
 ├── scripts/               Python development scripts and their tests; `benchmark/` is the model benchmark's parts and cases
 ├── brand/pencil/          the generated pencil images, sources of their masks (scripts/pencil_masks.py); never shipped
@@ -172,7 +172,7 @@ These shape almost every change. The cited sections of `docs/spec/technical/` ho
 - **Typed facets:** anything code acts on is a typed column with constraints. JSONB is only for data code never decides on (§2.1).
 - **Ids and times:** UUIDv7; `timestamptz` in UTC; date-only values are dates in the user's time zone. Every row has `user_id` (§2.1).
 - **Typed model output:** validated, one retry, then a typed failure. Code never parses free text from a model (§4.2).
-- **API:** every write carries an idempotency key, except the one that relays a secret's value (D66) and the one that reads aloud (D176); the TypeScript client is generated from the OpenAPI schema (§1.16). Another agent's key opens only what is marked `@open_to_agents` (§1.20).
+- **API:** every write carries an idempotency key, except those whose body may hold a secret's value (a secure field, D66, and a pasted MCP configuration) and the one that reads aloud (D176); the TypeScript client is generated from the OpenAPI schema (§1.16). Another agent's key opens only what is marked `@open_to_agents` (§1.20).
 - **Migrations:** tested up and down. From 1.0, also expand/contract, so the previous image still runs on the migrated database (§1.10, D42).
 - **Fail closed:** when a calendar, policy or credential can't be read, stop and say why.
 

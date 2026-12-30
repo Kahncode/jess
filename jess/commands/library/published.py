@@ -6,7 +6,7 @@ The sandbox brings the lock and what the index says of each package; this reads 
 
 import re
 import tomllib
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -186,11 +186,15 @@ def _judge(package: Locked, published: Published, now: datetime) -> None:
     if package.hashes - uploaded.keys():
         msg = f"A file of {package} isn't the one the package index has: its hash differs"
         raise BadLockError(msg)
-    newest = max(uploaded[each] for each in package.hashes)
+    judge_release(str(package), max(uploaded[each] for each in package.hashes), published.vulnerabilities, now)
+
+
+def judge_release(package: str, newest: datetime, holes: Sequence[Vulnerability], now: datetime) -> None:
+    """The rules for one version, of whichever index: a week old, and no known hole."""
     if newest > now - MIN_AGE:
         msg = f"{package} was published on {newest:%Y-%m-%d}: I take a version once it is {MIN_AGE.days} days old"
         raise TooNewError(msg)
-    if holes := published.vulnerabilities:
+    if holes:
         ids = ", ".join(each.id for each in holes)
         fixed = ", ".join(sorted({version for each in holes for version in each.fixed_in}))
         msg = f"{package} has a known vulnerability ({ids}), {f'fixed in {fixed}' if fixed else 'with no fix yet'}"

@@ -1,4 +1,8 @@
-"""`/api/mcp`: the servers you connected by their address, and their tools (features §18b, tech §5.2)."""
+"""
+`/api/mcp`: the MCP servers you connected, and their tools (features §18b, tech §5.2).
+
+What only those in the sandbox have is in `jess.api.mcp_local`.
+"""
 
 from http import HTTPStatus
 from typing import Any, Literal
@@ -8,9 +12,11 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
 from jess.api.dependencies import Session
+from jess.api.mcp_local import bench_of
 from jess.api.secrets import SecureField
 from jess.api.written import Written
 from jess.commands.mcp.commands import AddServer, ChangeServer, ServerName, UseWay
+from jess.commands.mcp.local.connecting import try_local
 from jess.commands.mcp.managing import (
     add,
     change,
@@ -23,7 +29,7 @@ from jess.commands.mcp.managing import (
 from jess.commands.mcp.tools import AcceptTool, PickTool
 from jess.commands.mcp.views import ServerView, list_servers, read_server
 from jess.commands.secrets.client import SecretsClient
-from shared.mcp_contract import Address, HeaderName, HeaderPrefix, McpLook, StartedMcpSignIn, Way
+from shared.mcp_contract import Address, HeaderName, HeaderPrefix, McpLook, StartedMcpSignIn, WebWay
 
 router = APIRouter(prefix="/mcp", tags=["mcp"])
 _REFUSED: dict[int | str, dict[str, Any]] = {
@@ -50,7 +56,7 @@ class ServerChange(BaseModel):
 
 
 class ChosenWay(BaseModel):
-    way: Way
+    way: WebWay
     key_header: HeaderName = "Authorization"
     key_prefix: HeaderPrefix = "Bearer "
 
@@ -117,10 +123,21 @@ async def sign_in(request: Request, session: Session, server_id: UUID) -> Starte
 
 
 @router.post("/servers/{server_id}/try", responses=_REFUSED)
-async def try_one(request: Request, session: Session, server_id: UUID) -> Written[ServerView]:
-    """Have it list its tools now. Its `problem` says what is wrong, if anything lasting is."""
-    await try_server(session, _client(request), server_id)
-    return Written(change_set_id=None, value=await read_server(session, server_id))
+async def try_one(request: Request, server_id: UUID) -> Written[ServerView]:
+    """
+    Have it list its tools now. Its `problem` says what is wrong, if anything lasting is.
+
+    One in the sandbox is started for it, with no transaction open meanwhile.
+    """
+    bench = bench_of(request)
+    async with bench.record.transaction() as session:
+        local = (await read_server(session, server_id)).local is not None
+        if not local:
+            await try_server(session, _client(request), server_id)
+    if local:
+        await try_local(bench, server_id)
+    async with bench.record.transaction() as session:
+        return Written(change_set_id=None, value=await read_server(session, server_id))
 
 
 @router.delete("/servers/{server_id}", responses=_REFUSED)

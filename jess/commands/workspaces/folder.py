@@ -69,8 +69,9 @@ def root() -> Path:
 
 
 class Folder:
-    def __init__(self, workspace_id: UUID) -> None:
-        self._root = root() / str(workspace_id)
+    def __init__(self, workspace_id: UUID, within: str = "") -> None:
+        """`within`: a folder of its own beside the workspaces, for files that aren't a task's."""
+        self._root = root() / within / str(workspace_id)
 
     def path(self, name: str) -> Path:
         """Of a file inside, there or not. `OutsideWorkspaceError`: its name, or a link on the way, leads elsewhere."""

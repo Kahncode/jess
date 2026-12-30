@@ -1,44 +1,51 @@
 """
-Connecting an MCP server on the web (tech §5.2), as `jess` and the `secrets` container say it to each other.
+Connecting an MCP server (tech §5.2), as `jess` and the `secrets` container say it to each other.
 
 `jess` speaks MCP and knows the tools; `secrets` is the only way to the server. It keeps where the connection goes and
 which of its tools were picked (`McpServer`), signs in, and adds the key or the token to each request (`McpRequest`),
 which it reads first: a call of any other tool, or of an action nothing allowed, isn't sent.
+
+One that runs in the sandbox is reached by `jess` itself. `secrets` keeps the hosts you accepted for it, holds its keys to
+them, and says of each use whether it may be made (`McpUse`).
 """
 
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
-from pydantic import Base64Bytes, Field, StringConstraints
+from pydantic import Base64Bytes, Field, StringConstraints, model_validator
 
 from shared.effect_contract import Claim
 from shared.forward_contract import RunLease
-from shared.secrets_contract import Connection, Data
+from shared.secrets_contract import Connection, Data, Expiry, Host, Line
 from shared.sign_in_contract import AccountRef
 from shared.tool_use import ToolName
 
 # Where a service sends the browser back, under Jess's address. It is typed at a service for an app made there
 MCP_REDIRECT_PATH = "/oauth/callback"
 MCP_STREAM_PATH = "/mcp/stream"
+MCP_USE_PATH = "/mcp/uses"
 MCP_REFUSED = "mcp_refused"
-_PREFIX = "mcp:"
+MCP_PREFIX = "mcp:"
 MAX_TOOLS = 500
 LONGEST_ADDRESS = 2048
 
 Address = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=LONGEST_ADDRESS)]
 HeaderName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9-]{1,64}$")]
 HeaderPrefix = Annotated[str, StringConstraints(pattern=r"^[A-Za-z ]{0,32}$")]
+# A variable of a local server's environment
+Variable = Annotated[str, StringConstraints(pattern=r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")]
+MOST_HOSTS, MOST_KEYS = 20, 5
 _Tools = Annotated[tuple[ToolName, ...], Field(max_length=MAX_TOOLS)]
 
 
 def mcp_connection(connection_id: UUID) -> str:
     """How the vault names a server's connection."""
-    return f"{_PREFIX}{connection_id}"
+    return f"{MCP_PREFIX}{connection_id}"
 
 
 def is_mcp(connection: str) -> bool:
-    return connection.startswith(_PREFIX)
+    return connection.startswith(MCP_PREFIX)
 
 
 class Way(StrEnum):
@@ -51,6 +58,12 @@ class Way(StrEnum):
     KEY = "key"
     # You make an app at the service, and sign in with it
     APP = "app"
+    # It runs in the sandbox: its keys are in its environment, as placeholders
+    LOCAL = "local"
+
+
+# Those of a server on the web
+WebWay = Literal[Way.OPEN, Way.REGISTRATION, Way.KEY, Way.APP]
 
 
 class McpRefusal(StrEnum):
@@ -73,19 +86,39 @@ class McpRefusal(StrEnum):
     NOT_SIGNED_IN = "not_signed_in"
 
 
+class LocalKey(Data):
+    """A key of a local server, as the inventory describes it: kept as it is when its hosts change."""
+
+    secret_id: UUID
+    variable: Variable
+    purpose: Line
+    expires_at: Expiry | None = None
+
+
 class McpServer(Data):
     """A connection as `secrets` keeps it: where it goes, how it signs in, and the tools that were picked."""
 
     user: UUID
     connection: Connection
-    # Never another one: a new address is a new connection
-    address: Address
+    # Never another one: a new address is a new connection. None: it runs in the sandbox
+    address: Address | None = None
     way: Way
     # Where its key goes: `<header>: <prefix><key>`
     key_header: HeaderName = "Authorization"
     key_prefix: HeaderPrefix = "Bearer "
     reads: _Tools = ()
     actions: _Tools = ()
+    # Of one in the sandbox: all it reaches, and the keys that go there alone
+    hosts: Annotated[tuple[Host, ...], Field(max_length=MOST_HOSTS)] = ()
+    keys: Annotated[tuple[LocalKey, ...], Field(max_length=MOST_KEYS)] = ()
+
+    @model_validator(mode="after")
+    def _is_one_or_the_other(self) -> Self:
+        local = self.way is Way.LOCAL
+        if local != (self.address is None) or (not local and (self.hosts or self.keys)):
+            msg = "a server has an address, or runs in the sandbox with its hosts and its keys"
+            raise ValueError(msg)
+        return self
 
 
 class LookAt(Data):
@@ -153,3 +186,15 @@ class McpRequest(Data):
     url: Annotated[str, StringConstraints(max_length=8192)]
     headers: dict[str, str] = Field(default_factory=dict)
     body: Base64Bytes = b""
+
+
+class McpUse(Data):
+    """One use of a tool of a server in the sandbox, which `jess` makes itself once `secrets` said that it may."""
+
+    user: UUID
+    connection: Connection
+    name: ToolName
+    arguments: dict[str, Any]
+    run: RunLease | None = None
+    # The effect a call of an action makes; None for a read
+    effect: Claim | None = None

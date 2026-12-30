@@ -24,18 +24,23 @@ export const secretsQuery = {
 
 const CONNECTIONS = "/settings/connections";
 
-/** An account open in Connections. */
+/** An account or a service open in Connections. */
 export const accountAddress = (id: string) => `${CONNECTIONS}?open=${encodeURIComponent(id)}`;
 
 /** The guide that brings the account's app and its two codes, as when Google refused the ones there are. */
 export const clientGuide = (id: string) =>
   `${CONNECTIONS}?sign_in=client_refused&connection=${encodeURIComponent(id)}`;
 
-/** The account a secret belongs to, by its id; undefined for a key of none. */
-export function accountOf(secret: Secret): string | undefined {
+const ownerOf = (secret: Secret, kind: string) => {
   const [provider, id] = secret.connection.split(":");
-  return provider === "google" ? id : undefined;
-}
+  return provider === kind ? id : undefined;
+};
+
+/** The account a secret belongs to, by its id; undefined for a key of none. */
+export const accountOf = (secret: Secret) => ownerOf(secret, "google");
+
+/** The MCP server a key belongs to, by its id. */
+export const serviceOf = (secret: Secret) => ownerOf(secret, "mcp");
 
 /** Whether the vault opens: when it doesn't, keys come back only once a new one is started on the server. */
 export const vaultQuery = liveQuery({
@@ -55,6 +60,9 @@ export const MAPS_SETUP = `/settings/connections?open=${MAPS_KEY}`;
 
 /** Where a secret tested before it is saved gets its new value: its own setup. Undefined for any other. */
 export function setupOf(secret: Secret): string | undefined {
+  const service = serviceOf(secret);
+  // A key in a variable is of one that runs on the server: its page tries it. Lost, that is where it comes back
+  if (service && secret.scopes.length) return accountAddress(service);
   if (secret.kind === "bucket_key") return BUCKET_SETUP;
   return secret.kind === "maps_key" ? MAPS_SETUP : undefined;
 }

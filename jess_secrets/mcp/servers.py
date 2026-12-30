@@ -11,12 +11,9 @@ from uuid import UUID
 
 from jess_secrets.errors import RefusedAddressError, WrongConnectionError
 from jess_secrets.store import transaction
-from shared.domains import in_dns
 from shared.mcp_contract import McpServer, is_mcp
 
 _SCHEMA = "CREATE TABLE IF NOT EXISTS mcp_servers (connection TEXT PRIMARY KEY, content TEXT NOT NULL)"
-# Names that aren't on the web: a server must not send Jess to one, nor you by mistake
-_PRIVATE = (".ts.net", ".local", ".internal", ".localhost", ".lan", ".home.arpa")
 
 
 class McpServers:
@@ -49,10 +46,11 @@ class McpServers:
                 db.execute("DELETE FROM mcp_servers WHERE connection = ?", (connection,))
 
 
-def is_public(host: str) -> bool:
-    """Whether this host is a name on the web, and not an address, a container or a machine of yours."""
-    name = in_dns(host.partition(":")[0])
-    return name is not None and not name.endswith(_PRIVATE)
+def on_the_web(server: McpServer) -> str:
+    """Its address. WrongConnectionError: it has none, for it runs in the sandbox."""
+    if server.address is None:
+        raise WrongConnectionError
+    return server.address
 
 
 def _read(db: sqlite3.Connection, connection: str) -> McpServer | None:

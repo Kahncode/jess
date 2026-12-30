@@ -1,6 +1,6 @@
 # Keys for your other agents
 
-Claude Code, or any other agent of yours, finds, adds and updates Jess's items with a key of its own, by MCP or the API. The target: [tech §1.20](../spec/technical/01-backbone.md), [features §18b](../spec/features/07-security-and-connectors.md), [D130](../spec/decisions.md). In the API and in Settings, Connections. Migration 0102. How to connect one: [the guide](../guides/connecting-an-agent.md). Its screens: [front end](frontend.md). Not yet: talking to Jess (`talk`, D183, #407).
+Claude Code, or any other agent of yours, finds, adds and updates Jess's items with a key of its own, by MCP or the API. The target: [tech §1.20](../spec/technical/01-backbone.md), [features §18b](../spec/features/07-security-and-connectors.md), [D130](../spec/decisions.md). In the API and in Settings, Connections. Migration 0103. How to connect one: [the guide](../guides/connecting-an-agent.md). Its screens: [front end](frontend.md). Not yet: talking to Jess (`talk`, D183, #407).
 
 | Where | What |
 | --- | --- |

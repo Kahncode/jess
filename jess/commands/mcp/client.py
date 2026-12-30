@@ -30,7 +30,7 @@ from shared.mcp_contract import McpRequest
 
 type Transport = Literal["http", "sse"]
 # To connect and list; and for one use of a tool
-_LIST_SECONDS, _USE_SECONDS = 60, 180
+LIST_SECONDS, USE_SECONDS = 60, 180
 _MAX_PAGES = 20
 _REFUSED = frozenset({INVALID_PARAMS, METHOD_NOT_FOUND})
 
@@ -54,18 +54,19 @@ class ToolRefusedError(CommandError):
 
 @dataclass(frozen=True)
 class Server:
-    """Where a connection goes. `transport`: None until its first list."""
+    """Where a connection goes. `transport`: None until its first list. `address`: None for one in the sandbox."""
 
+    id: UUID
     user: UUID
     connection: str
-    address: str
+    address: str | None
     transport: Transport | None
 
 
 @dataclass(frozen=True)
 class Listing:
     tools: tuple[ListedTool, ...]
-    transport: Transport
+    transport: Transport | None
 
 
 class Session:
@@ -80,7 +81,7 @@ class Session:
     async def use(self, name: str, arguments: dict[str, Any]) -> CallToolResult:
         """ToolRefusedError: it takes no such call, so it did nothing."""
         try:
-            return await self._client.call_tool_mcp(name, arguments, timeout=_USE_SECONDS)
+            return await self._client.call_tool_mcp(name, arguments, timeout=USE_SECONDS)
         except MCPError as error:
             if error.error.code in _REFUSED:
                 raise ToolRefusedError from None
@@ -106,9 +107,12 @@ async def list_tools(secrets: SecretsClient, server: Server) -> Listing:
 
 @asynccontextmanager
 async def session(secrets: SecretsClient, server: Server, transport: Transport) -> AsyncIterator[Session]:
+    """Of one on the web. The others are `jess.commands.mcp.local`'s."""
+    if server.address is None:
+        raise ServerFailedError
     road = _Road(secrets, server)
     kind = StreamableHttpTransport if transport == "http" else SSETransport
-    client = Client(kind(server.address, httpx_client_factory=road.client), timeout=_LIST_SECONDS)
+    client = Client(kind(server.address, httpx_client_factory=road.client), timeout=LIST_SECONDS)
     try:
         async with client:
             yield Session(client)
