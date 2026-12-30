@@ -45,6 +45,8 @@ TAILNET: dict[str, Any] = {
     "lets_go": True,
     # How long a request that gets no answer waits
     "patience": 30,
+    # How many seconds `nc` takes before it listens
+    "door_takes": 0,
 }
 FOLDER = Path(os.environ.get("FAKE_TAILNET", "/tmp/tailnet"))  # noqa: S108 - in a container of its own
 _ESTABLISHED = b"HTTP/1.1 200 Connection established\r\n\r\n"
@@ -244,7 +246,10 @@ def tailscale(options: dict[str, str], rest: list[str]) -> int:
 
 
 def nc(given: list[str]) -> int:
-    """`nc -lk -p PORT -s ADDRESS -e PROGRAM…`, and `nc HOST PORT` between its own input and output."""
+    """`nc -lk -p PORT -s ADDRESS -e PROGRAM…`, `nc -z HOST PORT`, and `nc HOST PORT` between its input and output."""
+    if given[0] == "-z":
+        with socket.socket() as to:
+            return 1 if to.connect_ex((given[1], int(given[2]))) else 0
     if given[0] != "-lk":
         with socket.create_connection((given[0], int(given[1]))) as to:
             relay(0, 1, to)
@@ -264,6 +269,7 @@ def nc(given: list[str]) -> int:
 
     door = FOLDER / f"door-{os.getpid()}"
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    time.sleep(tailnet()["door_takes"])
     try:
         with Listener((address, port), Run) as listener:
             door.touch()

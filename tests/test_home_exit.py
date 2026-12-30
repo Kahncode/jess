@@ -3,6 +3,7 @@
 import json
 import os
 import signal
+import socket
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -81,6 +82,37 @@ def test_the_door_is_open_only_while_the_computer_answers(home: HomeExitContaine
         home.until(lambda: not home.door_is_open())
         home.tailnet(**dict.fromkeys(change, True))
         home.until(answered.exists)
+
+
+def test_the_computer_answers_only_once_the_door_listens(home: HomeExitContainer) -> None:
+    home.tailnet(door_takes=1)
+    home.choose()
+    # At the first try: `secrets` says that the route is on as soon as `answered` is there
+    socket.create_connection((home.door, 1055), timeout=5).close()
+    assert home.forwarded() == []
+
+
+def test_a_door_that_can_t_listen_is_said_and_tried_again(home: HomeExitContainer) -> None:
+    answered = home.desk / "answered"
+    with socket.socket() as taken:
+        # Its port is held by another, which doesn't listen: `nc` ends
+        taken.bind((home.door, 1055))
+        home.give("key", TAGGED)
+        home.until(lambda: not (home.desk / "key").exists())
+        home.give("choice", HOME)
+        home.until(lambda: "the door didn't open" in home.log())
+        assert not answered.exists()
+    home.until(answered.exists)
+
+
+def test_a_door_too_slow_to_listen_is_closed(home: HomeExitContainer) -> None:
+    home.tailnet(door_takes=60)
+    home.give("key", TAGGED)
+    home.until(lambda: not (home.desk / "key").exists())
+    home.give("choice", HOME)
+    home.until(lambda: "the door didn't open" in home.log())
+    assert not (home.desk / "answered").exists()
+    assert not [path for path in Path("/proc").glob("[0-9]*") if _runs(path, "fake.py", "-lk", home.door)]
 
 
 def test_it_starts_again_without_a_key_and_stops_with_tailscale(tmp_path: Path) -> None:

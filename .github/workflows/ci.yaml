@@ -218,7 +218,8 @@ jobs:
     # reaches Jess alone, and makes its index again. On the sandbox's network, only the proxy answers, and it lets a run
     # reach its own hosts alone. The sandbox runs under its AppArmor profile, keeps runs apart and to their limits (for
     # memory, on what their processes map), ends one on Stop, and refuses to start with any setting weakened. With the home
-    # route on, and a stand-in for Tailscale, a page goes out by the computer at home while it is on
+    # route on, and a stand-in for Tailscale, a page goes out by the computer at home while it is on. The door there opens
+    # and closes with the `nc` of Tailscale's own image too
     runs-on: ubuntu-latest
     env:
       JESS_ROOT: ${{ github.workspace }}/.tmp/jess
@@ -585,6 +586,27 @@ jobs:
         run: |
           read -ra compose <<<"$COMPOSE"
           uv run python -m tests.sandbox.weakened "${compose[@]}"
+      - name: The door of the way out from home opens and closes with the nc of Tailscale's image
+        run: |
+          image=$($COMPOSE --profile home-route config --format json | jq -er '.services["home-exit"].image')
+          docker run --rm --interactive --network none --user "$(id -u):$(id -g)" --read-only --tmpfs /tmp --cap-drop ALL \
+            --volume "$PWD/deploy/home-exit/start.sh:/start.sh:ro" --entrypoint sh "$image" -s <<'EOF'
+          set -eu
+          desk=/tmp door=127.0.0.1 gate=
+          # The shipped functions, so what is tried is what the script runs
+          for name in close_door listens open_door; do sed -n "/^$name() {/,/^}/p" /start.sh; done > /tmp/door.sh
+          say() { echo "$*"; }
+          . /tmp/door.sh
+          fail() { echo "$*" >&2; exit 1; }
+          if nc -z "$door" 1055; then fail "nc -z finds a door where nothing listens"; fi
+          open_door
+          [ -e "$desk/answered" ] || fail "the door didn't open"
+          nc -z "$door" 1055 || fail "nc -z finds no door where nc listens"
+          kill -0 "$gate" || fail "nc ended with its first connection"
+          close_door
+          [ ! -e "$desk/answered" ] || fail "a closed door still answers"
+          if nc -z "$door" 1055; then fail "the door is still open"; fi
+          EOF
       - name: By home while the computer is on, and only its proxy reaches the way out from home
         env:
           # As `jess home-route` writes it in config/.env
@@ -664,7 +686,8 @@ jobs:
           jq -e '.results[] | select(.id == "address" and .status == "failure")' "$RUNNER_TEMP/doctor.json"
       - name: Logs
         if: failure()
-        run: $COMPOSE logs || true
+        # With the profile, or `home-exit` and `egress-home` are left out
+        run: $COMPOSE --profile home-route logs || true
       - name: Stop the stack
         if: always()
         run: $COMPOSE down || true
