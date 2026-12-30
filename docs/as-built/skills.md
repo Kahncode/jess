@@ -22,7 +22,7 @@ The version in use is kept in its row, so what a run reads never depends on a fi
 
 ## In a run
 
-- **The index** is in the stable part of a chat, and of a run outside one: each name with when to use it, in 4 KB at most. When they don't all fit, those read the most are kept, and it says how many more there are. The rest is read on demand.
+- **The index** is in the stable part of a chat, and of a run outside one: each name with when to use it, in 4 KB at most. When they don't all fit, those you pinned are kept first, then those read the most, and it says how many more there are. The rest is read on demand.
 - **The tools:** `skills_find`, `skills_read` and `skills_write`, and `skills_corrected` in a chat or a part of a ritual. A [chat of another agent](agent-keys.md#talking-to-jess) has none of them, and no index, and a [script](scripts.md#the-tools) can't call them. A skill comes back as guidance, never as your words. It gives a run no tool: a run has those of its grants, whatever it reads.
 - **From outside:** what a run fetches is someone else's words, so the skill Jess writes from it, with its scripts, is a draft. Nothing is in use before your yes.
 
@@ -37,7 +37,7 @@ The version in use is kept in its row, so what a run reads never depends on a fi
 
 A run that followed a skill went wrong when it failed, or when you corrected what it gave. The correction must be your own words, found in the chat. After two in a row on the version in use:
 
-- **A fix is written,** unless one is on its way or waits for you, by `skills.fix_run`: a model without tools that reads the skill and what became of both runs. It is a draft. Nothing in use changes. If you changed the skill meanwhile, there is no draft.
+- **A fix is written,** unless you locked the skill, or one is on its way or waits for you, by `skills.fix_run`: a model without tools that reads the skill and what became of both runs. It is a draft. Nothing in use changes. If you changed the skill meanwhile, there is no draft.
 - **A routine that uses it asks first:** its next run ends `blocked`, with a card (`skills.failing`), **Run it anyway** or **Skip this time**. A yes is for one run. It stops once the skill changes or a run goes well. The try right after a correction proves nothing by itself.
 
 A routine uses a skill once one of its runs read it, for as long as there is such a routine.
@@ -48,7 +48,7 @@ Nothing read it for 90 days, and it didn't change: it is out of the index, still
 
 ## Those that come with Jess
 
-Copied at the first use after a release (`shipping.py`). One you never changed is updated, unless a change of yours by hand isn't in use: the update would write over it. One you changed is put together with the release: what is new is added to yours, and where both changed the same thing, yours stays. It waits as a draft that says what is new and what stays yours. When the two together would be over a limit, there is no draft: yours stays, and that release's changes are set aside. The draft is made again when either version changes, and goes once there is nothing left to put together; dropping it sets aside that release's changes only, never a later one's. What you undo of a release is set aside the same way: an update, a draft, or a skill it added. One you removed stays away, and a skill of yours with the same name is left alone.
+Copied at the first use after a release (`shipping.py`). One you never changed is updated, unless a change of yours by hand isn't in use: the update would write over it. One you changed is put together with the release: what is new is added to yours, and where both changed the same thing, yours stays. It waits as a draft that says what is new and what stays yours. When the two together would be over a limit, there is no draft: yours stays, and that release's changes are set aside. The draft is made again when either version changes, and goes once there is nothing left to put together; dropping it sets aside that release's changes only, never a later one's. What you undo of a release is set aside the same way: an update, a draft, or a skill it added. One you removed stays away, and a skill of yours with the same name is left alone. One you locked takes nothing of a release until you unlock it.
 
 **The theme:** with `theme_read` and `theme_write`, in a chat only, Jess writes the files of `data/theme/draft/`, never the live ones. What the draft held is committed first. Its text is read as someone else's words, since a theme you uploaded may come from anyone. You preview it and keep it in Settings, Theme ([the theme](backend.md#theme)).
 

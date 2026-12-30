@@ -56,7 +56,7 @@ A library that needs nothing but Pydantic installs nothing: the image has it.
 
 - **Read before write:** a file the run hasn't read as it is now is refused (`read_first`), in use or changed by hand, also when you save it while the checks run. `library_reads` has what each run read: the version in use, and the one in the folder. A script that needs a package is refused (`changed_by_hand`) while your own change to `pyproject.toml` or `uv.lock` isn't in use.
 - **Near ones:** a new script is answered with up to three that share the most words with it.
-- **The index:** the scripts by name with what each does are in the [stable part](chat.md) of a chat's context and of a background agent's, in about 4,000 characters. When there are more, those that ran the most are in it. A chat keeps its own until it is compacted.
+- **The index:** the scripts by name with what each does are in the [stable part](chat.md) of a chat's context and of a background agent's, in about 4,000 characters. When there are more, those you pinned are in it first, then those that ran the most. A chat keeps its own until it is compacted.
 - **One space:** a script may be limited to one (`space_id`), with no change to its text too. It is then listed, and runs (`other_space` otherwise), only for a run about an item of that space, or a chat linked to one.
 
 ## A run of a script
@@ -110,7 +110,7 @@ Each is a row of `runs` once it ended, of kind `script`, with its name (`script`
 ## Undo, past versions and restore
 
 - **Undo** of a turn takes back its scripts with all else it did, in one more commit. It is refused when something in use depends since on what it would take back. When what it leaves never passed as a whole, everything is checked before the next run.
-- **An older version** is read with `scripts_read`, and put back by writing it again, checked like any change.
+- **An older version** is read with `scripts_read`, and put back by writing it again, or by you from [its page](#what-you-change-and-decide), checked like any change.
 - **Going back to a time, and a restore,** bring the files with the data repository and the rows with the database. The packages are installed again at the next use. A version that no commit holds is no longer in use, and the file in the folder is checked instead.
 
 ## Not yet
