@@ -10,8 +10,9 @@ from typing import Any, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import ColumnElement, select, update
+from sqlalchemy import ColumnElement, String, cast, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute
 
 from jess.commands.decisions.answering import AnswerDecision, DismissDecision
 from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
@@ -129,6 +130,11 @@ def question(payload: QuestionPayload, about: Asked, matter_key: str, **more: An
     kind = _KINDS[payload.template].name
     kept = about.model_dump(mode="json")
     return RaiseDecision(kind=kind, matter_key=matter_key, payload=payload, about=kept, **more)
+
+
+def asked_by(run_id: UUID | InstrumentedAttribute[UUID]) -> ColumnElement[bool]:
+    """The card is a question of this run."""
+    return Decision.kind.in_(_NAMES) & (Decision.about["run_id"].astext == cast(run_id, String))
 
 
 async def drop_questions(session: AsyncSession, *, run_id: UUID | None = None, chat_id: UUID | None = None) -> None:

@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncIterator
+from datetime import timedelta
 from pathlib import Path
 from uuid import UUID
 
@@ -148,6 +149,26 @@ async def test_a_question_you_close_has_the_work_go_on_without_an_answer(desk: C
     assert from_jess(await desk.read(f"/chats/{chat_id}")) == [STARTED, ("answer", "Any day works.")]
 
 
+async def test_a_question_you_close_can_be_opened_again_while_undo_is_offered(
+    desk: ChatDesk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("jess.chat.work_waiting.UNDO_FOR", timedelta(hours=1))
+    chat_id = await handed(desk, calls("ask_user", card=WHICH), reports("Friday it is."))
+    await work(desk)
+    (under_way,) = (await desk.read(f"/chats/{chat_id}"))["work"]
+    card = under_way["question"]
+
+    closed = await desk.write("POST", f"/decisions/{card['id']}/dismiss", {"version": card["version"]})
+    await work(desk)
+    assert from_jess(await desk.read(f"/chats/{chat_id}")) == [STARTED]
+
+    await desk.write("POST", f"/activity/{closed['change_set_id']}/undo", {})
+    (under_way,) = (await desk.read(f"/chats/{chat_id}"))["work"]
+    await answer(desk, under_way["question"], option="fri")
+    await work(desk)
+    assert from_jess(await desk.read(f"/chats/{chat_id}")) == [STARTED, ("answer", "Friday it is.")]
+
+
 @pytest.mark.parametrize(
     ("given", "told"),
     [
@@ -175,6 +196,24 @@ async def test_after_an_approval_the_work_goes_on_from_there(
 
     assert told in said(desk.asked())
     assert from_jess(await desk.read(f"/chats/{chat_id}")) == [STARTED, ("answer", "All done.")]
+
+
+async def test_an_approval_raised_before_a_question_is_still_waited_for_once_that_is_answered(desk: ChatDesk) -> None:
+    steps = calls("settings_propose", planning_weeks=3), calls("ask_user", card=WHICH)
+    chat_id = await handed(desk, *steps, reports("Friday. The weeks wait for you."), reports("All done."))
+    await work(desk)
+    (under_way,) = (await desk.read(f"/chats/{chat_id}"))["work"]
+
+    await answer(desk, under_way["question"], option="fri")
+    await work(desk)
+    chat = await desk.read(f"/chats/{chat_id}")
+    assert (from_jess(chat), [each["state"] for each in chat["work"]]) == ([STARTED], ["waiting"])
+
+    await answer(desk, chat["approvals"][0], approved=True)
+    await work(desk)
+    assert "They said yes, and it is done." in said(desk.asked())
+    chat = await desk.read(f"/chats/{chat_id}")
+    assert (from_jess(chat), chat["work"]) == ([STARTED, ("answer", "All done.")], [])
 
 
 async def test_at_a_limit_the_work_stops_and_the_chat_says_so(desk: ChatDesk) -> None:

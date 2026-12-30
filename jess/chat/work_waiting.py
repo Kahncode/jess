@@ -4,20 +4,24 @@ Work of a chat that waits for you, and what has it go on (features §9: approval
 A question's answer starts it again by itself (`jess.commands.runs.parking`). A yes does more than answer: it is carried
 out first. So the worker looks at what waits, after each answer and every minute, and once all the cards a run raised are
 settled, another goes on from there, told what came of each. A question you closed goes on too, without an answer.
+Neither does while Undo can still take your answer, or your closing it, back.
 """
 
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import or_, select
+from sqlalchemy import CTE, ColumnElement, String, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from jess.chat.scripts_asked import NO_ANSWER
 from jess.chat.store import lock_chat
 from jess.commands.decisions.templates import ApproveAnswer, Template
 from jess.commands.decisions.views import DecisionState, DecisionView, card_view, database_now
 from jess.commands.runs.parking import UNDO_FOR, go_on_from
+from jess.commands.runs.questions import asked_by
+from jess.db.change_models import Change, ChangeSet
 from jess.db.chat_models import HandedWork
 from jess.db.decision_models import Decision
 from jess.db.effect_models import EffectRow
@@ -33,10 +37,24 @@ _AFTER_YES = {
 }
 
 
+def _not_told(runs: ColumnElement[bool]) -> CTE:
+    """
+    The `id` of these runs, and of those before them whose approvals the work wasn't told the end of yet.
+
+    A run that asked you a question ended there: the next was given that answer alone. One that waited for approvals had
+    the next told what came of them all, so nothing before it counts any more.
+    """
+    behind = select(Run.id, Run.resumes_run_id).where(runs).cte("not_told", recursive=True)
+    before = aliased(Run)
+    query = select(before.id, before.resumes_run_id).join(behind, before.id == behind.c.resumes_run_id)
+    return behind.union_all(query.where(select(Decision.id).where(asked_by(before.id)).exists()))
+
+
 async def cards_waited_for(session: AsyncSession, run_id: UUID) -> list[DecisionView]:
-    """Every approval the run raised, and those asked again since: also one answered while it was still at work."""
-    raised = select(ToolCall.decision_id).where(ToolCall.run_id == run_id)
-    again = Decision.action["arguments"]["run_id"].astext == str(run_id)
+    """Every approval the work raised and wasn't told the end of, and those asked again since: also one answered already."""
+    runs = _not_told(Run.id == run_id)
+    raised = select(ToolCall.decision_id).where(ToolCall.run_id.in_(select(runs.c.id)))
+    again = Decision.action["arguments"]["run_id"].astext.in_(select(cast(runs.c.id, String)))
     approve = Decision.payload["template"].astext == Template.APPROVE.value
     query = select(Decision).where(or_(Decision.id.in_(raised), again), approve).order_by(Decision.id)
     now = await database_now(session)
@@ -68,9 +86,14 @@ async def go_on_when_settled(session: AsyncSession) -> None:
 
 async def _of_question(session: AsyncSession, run: Run) -> _Settled | None:
     """Only one that was closed: an answer has its own way."""
-    asked = select(Decision.state).where(Decision.about["run_id"].astext == str(run.id)).order_by(Decision.id.desc())
-    state = (await session.execute(asked.limit(1))).scalar_one_or_none()
-    return None if state in {DecisionState.OPEN, DecisionState.ANSWERED} else _Settled({"answer": NO_ANSWER})
+    asked = select(Decision).where(asked_by(run.id)).order_by(Decision.id.desc()).limit(1)
+    row = (await session.execute(asked.execution_options(populate_existing=True))).scalar_one_or_none()
+    if row is not None:
+        now = await database_now(session)
+        card = card_view(row, now)
+        if card.state is DecisionState.ANSWERED or not await _is_settled(session, card, now):
+            return None
+    return _Settled({"answer": NO_ANSWER})
 
 
 async def _of_approvals(session: AsyncSession, run: Run) -> _Settled | None:
@@ -81,7 +104,7 @@ async def _of_approvals(session: AsyncSession, run: Run) -> _Settled | None:
     made = {row.decision_id: row for row in (await session.execute(effects)).all()}
     for card in cards:
         effect = made.get(card.id)
-        if not _is_settled(card, now) or (effect is not None and effect.state in {"waiting", "running"}):
+        if not await _is_settled(session, card, now) or (effect is not None and effect.state in {"waiting", "running"}):
             return None
         if effect is not None and effect.state == "asked_again":
             continue  # the card that asked again says it
@@ -91,10 +114,19 @@ async def _of_approvals(session: AsyncSession, run: Run) -> _Settled | None:
     return _Settled({"told": "[the user's answers to what you asked their yes for]\n" + "\n".join(lines)})
 
 
-def _is_settled(card: DecisionView, now: datetime) -> bool:
+async def _is_settled(session: AsyncSession, card: DecisionView, now: datetime) -> bool:
+    """Closed, and Undo is no longer offered."""
     if card.state is DecisionState.OPEN:
         return False
-    return card.answered_at is None or card.answered_at + UNDO_FOR <= now
+    closed_at = await _dismissed_at(session, card.id) if card.state is DecisionState.DISMISSED else card.answered_at
+    return closed_at is None or closed_at + UNDO_FOR <= now
+
+
+async def _dismissed_at(session: AsyncSession, decision_id: UUID) -> datetime | None:
+    """The card doesn't keep it: closing it is the last change made to it."""
+    query = select(func.max(ChangeSet.created_at)).join(Change, Change.change_set_id == ChangeSet.id)
+    query = query.where(Change.table_name == Decision.__tablename__, Change.row_id == decision_id)
+    return (await session.execute(query)).scalar_one()
 
 
 def _said(card: DecisionView, became: str) -> str:
@@ -121,8 +153,9 @@ async def raised_by_work(session: AsyncSession, decision_id: UUID) -> bool:
     card = (await session.execute(select(Decision).where(Decision.id == decision_id))).scalar_one()
     named = (card.about or {}).get("run_id"), ((card.action or {}).get("arguments") or {}).get("run_id")
     called = select(ToolCall.run_id).where(ToolCall.decision_id == decision_id)
-    by = or_(HandedWork.run_id.in_([UUID(each) for each in named if each]), HandedWork.run_id.in_(called))
-    found = await session.execute(select(HandedWork.id).where(by, HandedWork.state != "ended").limit(1))
+    runs = _not_told(Run.id.in_(select(HandedWork.run_id).where(HandedWork.state != "ended")))
+    by = or_(runs.c.id.in_([UUID(each) for each in named if each]), runs.c.id.in_(called))
+    found = await session.execute(select(runs.c.id).where(by).limit(1))
     return found.first() is not None
 
 
