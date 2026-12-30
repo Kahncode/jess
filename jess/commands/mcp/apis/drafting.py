@@ -64,16 +64,18 @@ def checked_draft(draft: DraftedApi, pages: Mapping[str, str]) -> Proposal:
     tools, routes, left_out, taken = [], [], 0, set[str]()
     for each in draft.operations:
         found = [address for address, text in pages.items() if _says_operation(text, each)]
+        # One that is left out too: no argument may make it of another
+        routes.append(f"{each.method} {base}{each.path}")
         try:
             described = _described(base, each, taken) if found else None
-        except ValidationError:
-            described = None
-        if described is None:
+            tool = as_tool(described) if described else None
+        except ValueError:  # pydantic's too
+            tool = None
+        if tool is None:
             left_out += 1
             continue
         from_pages.update(found)
-        routes.append(described.request.route)
-        tools.append(as_tool(described))
+        tools.append(tool)
     return proposed(tools, routes, key, left_out=left_out, pages=sorted(from_pages))
 
 

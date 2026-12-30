@@ -145,6 +145,7 @@ class _Reader:
         title, more = (str(operation.get(each) or "") for each in ("summary", "description"))
         return Described(
             name=named(name if isinstance(name, str) else None, method, path, self.taken),
+            own_name=name if isinstance(name, str) else None,
             title=title or (str(name) if name else f"{method} {path}"),
             description=more or title,
             input={"type": "object", "properties": fields, "required": needed, "additionalProperties": False},

@@ -218,3 +218,26 @@ async def test_a_refused_key_ends_it_until_another_is_given(desk: ApiDesk) -> No
     assert (await desk.read(server["id"]))["problem"] == "key_refused"
     desk.api.key = KEY
     assert (await desk.chat.write("POST", f"/mcp/servers/{server['id']}/try"))["value"]["health"] == "working"
+
+
+async def test_with_no_read_to_try_it_works_only_with_a_key_that_was_not_refused(desk: ApiDesk) -> None:
+    async def tried() -> tuple[str, str | None]:
+        now = (await desk.chat.write("POST", f"/mcp/servers/{server['id']}/try"))["value"]
+        return now["health"], now["problem"]
+
+    paths = {"/notes/{id}": DESCRIPTION["paths"]["/notes/{id}"]}
+    desk.web.web.pages[FILE] = Page(json.dumps(DESCRIPTION | {"paths": paths}), kind="application/json")
+    server = await desk.add(address=FILE)
+    await desk.accept(server)
+
+    assert await tried() == ("broken", "not_signed_in")
+    await desk.give_key(server)
+    assert await tried() == ("working", None)
+    assert desk.api.requests == []
+
+    desk.api.key = "another"
+    async with agent_run(desk.chat.work, desk.chat.models.secrets) as held:
+        assert (await use(held, "readnote", id="1")).content["error"] == "mcp_refused"
+    assert await tried() == ("broken", "key_refused")
+    await desk.give_key(server)
+    assert await tried() == ("working", None)

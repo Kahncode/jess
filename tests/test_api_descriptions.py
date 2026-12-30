@@ -9,6 +9,7 @@ import yaml
 from jess.commands.mcp.apis.drafting import DraftedApi, DraftedOperation, DraftedParameter, checked_draft
 from jess.commands.mcp.apis.openapi import read_openapi
 from jess.commands.mcp.apis.proposal import LONGEST_OPERATION, NotAnApiError, Proposal
+from shared.api_requests import BadArgumentsError, composed
 from tests.fake_api import BASE, DESCRIPTION, HOST
 
 PAGE = f"Calls go to {BASE}. Use GET /notes/:id to read one, or POST /notes. DELETE needs care."
@@ -109,7 +110,8 @@ def test_only_what_a_page_says_word_for_word_is_kept_of_a_draft() -> None:
 
     found = checked_draft(draft, {"https://docs.ledgerly.example": PAGE})
 
-    assert sorted(found.routes) == [f"GET {BASE}/notes/{{id}}", f"POST {BASE}/notes"]
+    kept = sorted(each.pin.request.route for each in found.tools if each.pin.request)
+    assert kept == [f"GET {BASE}/notes/{{id}}", f"POST {BASE}/notes"]
     assert (found.left_out, found.pages) == (2, ["https://docs.ledgerly.example"])
 
 
@@ -119,3 +121,59 @@ def test_only_what_a_page_says_word_for_word_is_kept_of_a_draft() -> None:
 def test_a_draft_of_an_address_no_page_gives_is_refused(address: str) -> None:
     with pytest.raises(NotAnApiError):
         checked_draft(_draft(address, ("POST", "/notes")), {"https://docs.ledgerly.example": PAGE})
+
+
+@pytest.mark.parametrize("path", ["/notes/purge", "/notes/purge?all=1"])
+def test_an_argument_never_leads_to_an_operation_left_out_of_a_draft(path: str) -> None:
+    draft = _draft(BASE, ("GET", "/notes/{id}"), ("GET", path))
+    draft.operations[1].parameters = [DraftedParameter(name="X-HTTP-Method", at="header", required=True)]
+
+    found = checked_draft(draft, {"https://docs.ledgerly.example": f"{PAGE} GET {path}"})
+
+    [read] = [each.pin.request for each in found.tools if each.pin.request]
+    assert composed(read, {"id": "1"}, found.routes).url.path == "/v1/notes/1"
+    with pytest.raises(BadArgumentsError):
+        composed(read, {"id": "purge"}, found.routes)
+
+
+def test_an_operation_of_a_draft_that_is_too_long_is_left_out_alone() -> None:
+    draft = _draft(BASE, ("GET", "/notes/{id}"), ("POST", "/notes"))
+    draft.operations[1].parameters = [
+        DraftedParameter(name=f"field_{each}", at="query", about="a" * 300) for each in range(40)
+    ]
+
+    found = checked_draft(draft, {"https://docs.ledgerly.example": PAGE})
+
+    assert ([each.name for each in found.tools], found.left_out) == (["get_notes_id"], 1)
+
+
+@pytest.mark.parametrize(
+    ("path", "name", "reads"),
+    [
+        ("/invoices/{id}/lines", None, True),
+        ("/users/me", None, True),
+        ("/account/settings", None, True),
+        ("/notes/search", None, True),
+        ("/api/v1/updates", None, True),
+        ("/order/{id}", "getOrderById", True),
+        ("/registerDomain", None, False),
+        ("/renewDomain", "getRenewDomain", False),
+        ("/transferDomain", None, False),
+        ("/changeNameServers", None, False),
+        ("/run", "getRun", False),
+        ("/frobnicate", "get_frobnicate", False),
+        ("/deleteuser", None, False),
+        ("/deleteusers", None, False),
+        ("/transferdomains", None, False),
+        ("/messages/{id}/read", None, False),
+        ("/notes/{action}", None, False),
+        ("/notes", "purgeNotes", False),
+        ("/notes", "purgenotes", False),
+    ],
+)
+def test_a_get_is_a_read_only_when_it_is_plainly_one(path: str, name: str | None, *, reads: bool) -> None:
+    hole = [{"name": each, "in": "path"} for each in ("id", "action") if f"{{{each}}}" in path]
+
+    found = _read({path: {"get": {"parameters": hole} | ({"operationId": name} if name else {})}})
+
+    assert [each.pin.acts for each in found.tools] == [not reads]

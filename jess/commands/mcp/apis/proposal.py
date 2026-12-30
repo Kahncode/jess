@@ -1,8 +1,8 @@
 """
 What Jess found of an API, as you are asked about it (tech §5.8): its hosts, its key and its operations, all in one yes.
 
-From an OpenAPI file or a draft alike, an operation becomes a tool here. It is a read only when it is plainly one: a GET
-that nothing in its name says does something. The description's own word for it is never taken.
+From an OpenAPI file or a draft alike, an operation becomes a tool here. It is a read only when it is plainly one
+(`reading`).
 """
 
 import hashlib
@@ -13,6 +13,7 @@ from typing import Annotated, Any
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 from jess.commands.layer import CommandError
+from jess.commands.mcp.apis.reading import is_plainly_a_read
 from jess.commands.mcp.pins import TITLE_LENGTH, ListedTool, Pin, one_line
 from jess.db.plain import plain
 from shared.api_contract import MOST_API_HOSTS, MOST_ROUTES, Api, ApiKey, ApiOperation, ApiRequest
@@ -21,65 +22,6 @@ from shared.mcp_contract import MAX_TOOLS
 # Of one operation's description and arguments, in characters: an API has many
 LONGEST_OPERATION = 8_000
 _NAME_LENGTH, _DESCRIPTION = 100, 1_500
-_ACTS = frozenset(
-    [
-        "add",
-        "approve",
-        "archive",
-        "cancel",
-        "clear",
-        "close",
-        "confirm",
-        "create",
-        "deactivate",
-        "delete",
-        "destroy",
-        "disable",
-        "edit",
-        "enable",
-        "erase",
-        "execute",
-        "insert",
-        "invite",
-        "kick",
-        "kill",
-        "logout",
-        "mark",
-        "merge",
-        "modify",
-        "move",
-        "patch",
-        "pay",
-        "publish",
-        "purge",
-        "put",
-        "refund",
-        "regenerate",
-        "reject",
-        "remove",
-        "rename",
-        "reset",
-        "restart",
-        "restore",
-        "revoke",
-        "rotate",
-        "save",
-        "send",
-        "set",
-        "shutdown",
-        "start",
-        "stop",
-        "submit",
-        "subscribe",
-        "terminate",
-        "trigger",
-        "unsubscribe",
-        "update",
-        "upload",
-        "write",
-    ]
-)
-_WORDS = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])")
 
 
 class NotAnApiError(CommandError):
@@ -120,6 +62,8 @@ class Described(BaseModel):
 
     model_config = ConfigDict(frozen=True)
     name: str
+    # The API's own name for it, if it has one
+    own_name: str | None = None
     title: str
     description: str
     input: dict[str, Any]
@@ -128,7 +72,7 @@ class Described(BaseModel):
 
 def as_tool(found: Described) -> ListedTool:
     """ValueError: it is too long."""
-    acts = not is_plainly_a_read(found)
+    acts = not is_plainly_a_read(found.request, found.own_name, found.title)
     about = plain(found.description.strip())[:_DESCRIPTION]
     pin = Pin(
         title=one_line(found.title or found.name)[:TITLE_LENGTH] or "No title",
@@ -143,18 +87,6 @@ def as_tool(found: Described) -> ListedTool:
         msg = "too long"
         raise ValueError(msg)
     return ListedTool(name=found.name, pin=pin)
-
-
-def is_plainly_a_read(found: Described) -> bool:
-    """By its method, its name, the first word of its title and the words its path is made of."""
-    if found.request.method != "GET":
-        return False
-    said = [*_words(found.name), *_words(found.title)[:1], *_words(re.sub(r"\{[^}]*\}", "", found.request.path))]
-    return _ACTS.isdisjoint(said)
-
-
-def _words(text: str) -> list[str]:
-    return [each.lower() for each in _WORDS.findall(text)]
 
 
 def named(operation: str | None, method: str, path: str, taken: set[str]) -> str:
@@ -184,7 +116,8 @@ def proposed(
         hosts=hosts,
         key=key,
         tools=sorted(kept, key=lambda each: each.name),
-        routes=sorted(set(routes)),
+        # An address ends there, whatever a description writes after it
+        routes=sorted({re.split("[?#]", each, maxsplit=1)[0] for each in routes}),
         left_out=left_out + len(tools) - len(kept),
         pages=pages,
     )

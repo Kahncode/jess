@@ -5,6 +5,7 @@ from http import HTTPStatus
 from typing import Any
 
 from mcp_types import CallToolResult, TextContent
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import CommandError
@@ -12,10 +13,15 @@ from jess.commands.mcp.client import ServerFailedError, ToolRefusedError
 from jess.commands.mcp.pins import ListedTool, Pin
 from jess.commands.mcp.views import is_usable, read_server_row, tool_rows
 from jess.commands.secrets.client import SecretsClient
+from jess.commands.secrets.recording import record_secret_events
+from jess.commands.secrets.refusals import ServerRefusedError
+from jess.db.mcp_models import McpServerRow, ServerProblem
+from jess.db.secret_models import SecretRow
 from jess.db.user import require_user
 from shared.api_requests import BadArgumentsError, composed
 from shared.forward_contract import ForwardResponse
-from shared.mcp_contract import McpUse, mcp_connection
+from shared.mcp_contract import McpRefusal, McpUse, Way, mcp_connection
+from shared.secrets_contract import Kind
 
 _TEXTS = ("json", "text/", "xml", "yaml", "javascript", "x-www-form-urlencoded")
 
@@ -74,7 +80,7 @@ async def try_operation(session: AsyncSession, client: SecretsClient, server_id:
     """
     A test call: a picked read that needs nothing, if there is one. All its operations, which stay as you accepted them.
 
-    ServerRefusedError: its key is refused. NoAnswerError, ServerFailedError: it may work later.
+    ServerRefusedError: its key is refused, or not given yet. NoAnswerError, ServerFailedError: it may work later.
     """
     row, user_id = await read_server_row(session, server_id), await require_user(session)
     tools = [each for each in await tool_rows(session, server_id) if each.pin]
@@ -89,7 +95,28 @@ async def try_operation(session: AsyncSession, client: SecretsClient, server_id:
             raise NeedsKeyError
         if answer.status >= HTTPStatus.INTERNAL_SERVER_ERROR:
             raise ServerFailedError
+    elif row.way == Way.KEY:
+        await _check_untried_key(session, client, row)
     return tuple(listed.values())
+
+
+async def _check_untried_key(session: AsyncSession, client: SecretsClient, row: McpServerRow) -> None:
+    """
+    Nothing can be tried: it takes a key that `secrets` holds, and that wasn't refused.
+
+    ServerRefusedError: there is none, or it is still the refused one.
+    """
+    connection = mcp_connection(row.id)
+    await record_secret_events(session, client)
+    held = {each.id for each in await client.held(row.user_id)}
+    its = select(SecretRow.saved_at, SecretRow.last_used_at).where(
+        SecretRow.connection == connection, SecretRow.kind == Kind.API_KEY, SecretRow.id.in_(held)
+    )
+    key = (await session.execute(its)).first()
+    if key is None:
+        raise ServerRefusedError(McpRefusal.NOT_SIGNED_IN, connection)
+    if row.problem == ServerProblem.KEY_REFUSED and key.last_used_at is not None and key.last_used_at >= key.saved_at:
+        raise ServerRefusedError(McpRefusal.KEY_REFUSED, connection)
 
 
 def _said(answer: ForwardResponse) -> str:
