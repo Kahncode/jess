@@ -58,17 +58,18 @@ class Shelf:
 
     def groups(self, changed: Collection[str]) -> list[Group]:
         """The changed ones with something out of order, each once, with those it is nearly the same as."""
-        wanted = [path for path in changed if self.reasons.get(path) and self._fits([path])]
+        wanted = [path for path in changed if self.reasons.get(path) and self.fits([path])]
         return grouped(wanted, self._beside, MOST_MODULES)
 
     def _beside(self, path: str) -> list[str]:
         found = [path]
         for each in self.twins.get(path, ()):
-            if self._fits([*found, each]):
+            if self.fits([*found, each]):
                 found.append(each)
         return found[1:]
 
-    def _fits(self, paths: Sequence[str]) -> bool:
+    def fits(self, paths: Sequence[str]) -> bool:
+        """Whether a model can have them all in one call."""
         return sum(len(content) for path in paths for content in self.files(path).values()) <= MOST_TEXT
 
     def told(self, paths: Sequence[str], reasons: Sequence[str]) -> str:

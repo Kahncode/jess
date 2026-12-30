@@ -18,7 +18,7 @@ Two runs, one after the other: `library.upkeep_scripts_run`, then `library.upkee
 `scripts_run.py`, in this order:
 
 1. **Packages:** the newest versions that may be taken ([a week old, without a known hole](scripts.md#packages)). When a script no longer passes with them, a model mends its code, or they are left out. A package in use that isn't safe any more, with no newer one that is, is a failure in Activity.
-2. **What fails its checks** is mended. Until everything passes, nothing else is changed.
+2. **What fails its checks** is mended (`mending.py`), a part at a time, and everything is checked again after each part that is used. Until everything passes, nothing else is changed. A part that only passes with others still to mend waits for them in the same run, and all are used together. What still fails is tried again the next time; so is a part that waited when the run stopped, as nothing of it is kept.
 3. **What code finds out of order** (`scripts.py`, `alike.py`): functions that are nearly the same in two modules, whatever they call their values; a function of a module's own that nothing names; a module over 300 lines.
 4. **What nothing used for 90 days,** nor changed: a draft that takes it away, at most 5 a week and once each. Used is run, imported by a script, named by a skill in use, or once run for a routine there still is.
 
@@ -35,11 +35,11 @@ Two runs, one after the other: `library.upkeep_scripts_run`, then `library.upkee
 
 ## Left alone
 
-- **Pinned** by you: never touched by the upkeep. **Locked:** no run changes it, whoever asked, and no release (403 `locked`). Only you do, by hand or by using a draft. `PUT /api/library/kept` for a script or a shared module, with its tests, `PUT /api/library/skills/{name}/pinned` and `/locked` for a skill.
-- What you changed by hand and isn't in use, the skills that come with Jess, your [planning rules in your own words](scheduling.md) and [the readers of files](sources.md#any-other-kind).
+- **Pinned** by you: never touched by the upkeep. **Locked:** no run changes it or limits it to a space, whoever asked, and no release (403 `locked`). Only you do, by hand or by using a draft. `PUT /api/library/kept` for a script or a shared module, with its tests, `PUT /api/library/skills/{name}/pinned` and `/locked` for a skill.
+- What you changed by hand and isn't in use, whose name no new module takes either, the skills that come with Jess, your [planning rules in your own words](scheduling.md) and [the readers of files](sources.md#any-other-kind).
 
 **Not yet:** its screen.
 
 ## Tests
 
-`tests/test_upkeep.py`: a merge of two helpers with the real checks, then its Undo; and with a stand-in for them, what waits for you, what you keep, a routine whose skill was merged, the limit, and what each run may do. `tests/test_library_packages.py`: the newest packages.
+`tests/test_upkeep.py`: a merge of two helpers with the real checks, then its Undo; and with a stand-in for them, what waits for you, what you keep, a routine whose skill was merged, the limit, and what each run may do. `tests/test_upkeep_mending.py`: many scripts that fail, mended in parts, and what isn't Jess's to write over. `tests/test_library_packages.py`: the newest packages.

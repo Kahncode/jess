@@ -117,7 +117,9 @@ class KeepFiles(LibraryCommand[list[str]]):
         run = await run_at_work(session)
         if run is not None and run.tainted:
             raise ClaimedChangeError
-        await refuse_locked(session, self.files)
+        # One whose text stays is changed too, when it is limited to another space
+        limited = await not_limited(session, self.limited, self.space_id)
+        await refuse_locked(session, {*self.files, *limited})
         files = {path: None if text is None else text.encode() for path, text in self.files.items()}
         await write_files(session, files, self.scripts, self.summary)
         await limit(session, self.limited, self.space_id)

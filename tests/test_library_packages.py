@@ -277,7 +277,7 @@ async def test_the_weekly_upkeep_takes_the_newest_once_it_is_a_week_old_and_neve
     packages.index.publish("rates", "2.0", days_ago=1)
     lock = await newer(tree)
     assert lock is not None
-    assert (b'version = "1.1"' in lock, b"2.0" in lock) == (True, False)
+    assert (b'version = "1.1"' in lock, b'version = "2.0"' in lock) == (True, False)
     assert await newer({**tree, LOCK: lock}) is None
     # The newest has a hole: the one in use stays
     packages.index.publish("rates", "1.2", hole={"id": "PYSEC-1", "fixed_in": []})
