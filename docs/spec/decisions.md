@@ -897,6 +897,13 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Rejected:* following the script as the library has it, where a later change would alter your plan without a card (D93).
 *Became:* [tech §3.6].
 
+## Several times a day (28/12/26)
+
+**D190. A schedule has a list of times of day; every so many hours is a way to type it.** "Every 3 hours from 09:00 to 18:00" is kept as 09:00, 12:00, 15:00 and 18:00, and four or more times the same whole hours apart are said and shown again as every so many hours. An occurrence is told apart by the day and the time its series gave it.
+*Why:* one form covers everything asked for, each time keeps its local clock across summer time, and any one of them can be changed or removed later. The rule stays a rule of days, so month ends and the dates' code don't change.
+*Rejected:* `BYHOUR` and `BYMINUTE` in the rule, which multiply (08:00 and 20:30 can't be said) and put the time in two places; an interval kept beside the list, two ways to say the same thing; hours counted from the last one, which drift across summer time and midnight; several series on one item; intervals under an hour.
+*Became:* [features §3], [tech §3.2].
+
 ## Visual direction (06–13/12/26)
 
 Input to the design gate (plan, gate D). Superseded in part: the accent's value and the nod mark by D37, the paper by D43, what amber means by D44, the motion by D45.

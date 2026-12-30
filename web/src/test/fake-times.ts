@@ -20,6 +20,7 @@ export function occurrence(id: string, dueOn: string, more: Partial<Occurrence> 
     id,
     series_id: "series",
     scheduled_on: dueOn,
+    scheduled_time: dueTime,
     due_on: dueOn,
     due_time: dueTime,
     due_at: local(dueOn, dueTime),
@@ -42,7 +43,7 @@ export function series(itemId: string, more: Partial<Schemas["SeriesView"]> = {}
     every: null,
     unit: null,
     starts_on: "2026-12-06",
-    at: null,
+    times: [] as string[],
     zone_mode: "follows_me" as const,
     time_zone: null,
     if_missed: "still_needed" as const,
@@ -141,11 +142,14 @@ export class FakeTimes {
     if (action === "repeat") {
       const repeat = body.repeat as Body;
       const was = this.repeatOf(itemId);
+      // After it was last done, the API takes its one time apart
+      const { at, ...sent } = repeat as { at?: string | null };
       const made = series(itemId, {
         rule: null,
         if_missed: null,
         starts_on: "2026-12-17",
-        ...repeat,
+        times: at ? [at] : [],
+        ...sent,
       });
       this.repeats.set(itemId, { series: made, occurrences: was.occurrences });
       return { value: this.repeatOf(itemId) };

@@ -264,13 +264,15 @@ Under it: the cost if there was one ("€0.04"), and "Show work".
 | Every 2 years, from 14/03/25 | "Every 2 years, from 14/03/25. Next: 14/03/27. If it's missed, it stays until done." |
 | Every Sunday, skip if missed | "Every Sunday at 10:00. A missed one is skipped." |
 | Every weekday | "Every weekday at 18:00. Next: Thu 17/12. If it's missed, it stays until done." |
+| Several times a day | "Every day at 08:00 and 20:00. Next: Thu 17/12, 20:00. If it's missed, it stays until done." |
+| Every few hours | "Every day, every 3 hours from 09:00 to 18:00. Next: Thu 17/12, 15:00. A missed one is skipped." |
 | The last day of the month | "The last day of each month. Next: Thu 31/12. If it's missed, it stays until done." |
 | A weekday of chosen months | "The first Monday of March and September. Next: 01/03/27. If it's missed, it stays until done." |
 | Every 2 weeks, then it ends | "Every 2 weeks on Tuesday and Thursday, 10 times. Next: Thu 17/12. If it's missed, it stays until done." |
 | 12 months after the last one | "12 months after you last did it. Next: about 05/10/27." |
 | A reminder | "I'll remind you Thu 17/12 at 14:30." / "I'll remind you when Book the room is done, or Fri 18/12 at the latest." |
 
-**On a task:** "Late since 14/03" for a still-needed one, "Missed on Sun 13/12" in its past times.
+**On a task:** "Late since 14/03" for a still-needed one, "Late since Thu 17/12, 08:00" when it has a time, "Missed on Sun 13/12" in its past times.
 
 **A reminder in the Inbox:** the title is the task's name. The line is why now: "You asked for 14:30. They close at 16:00.", or for a condition "Book the room is done." Options: "Done · In an hour · Tomorrow".
 
@@ -279,7 +281,7 @@ Under it: the cost if there was one ("€0.04"), and "Show work".
 | Done | "Done: call the bank" |
 | In an hour | "I'll remind you at 15:30" |
 | Tomorrow | "I'll remind you tomorrow at 09:00" |
-| Skip this one | "Skipped Sun 20/12. Next: Sun 27/12" |
+| Skip this one | "Skipped Sun 20/12, 10:00. Next: Sun 27/12, 10:00" |
 | Move this one | "This one moved to Sat 19/12 10:00. The others stay" |
 | Paused until | "Paused until Mon 04/01. What it would have done until then is skipped." |
 | A space paused | "Personal is paused until Mon 04/01. Your reminders still come." |

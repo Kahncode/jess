@@ -34,33 +34,40 @@ describe("the date math of a repeat", () => {
 });
 
 describe("the rule of a schedule", () => {
-  it.each([
-    ["FREQ=DAILY", null, "Every day"],
-    ["FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", "18:00:00", "Every weekday at 18:00"],
-    ["FREQ=WEEKLY;BYDAY=TU,SA,SU", null, "Every Tuesday, Saturday and Sunday"],
+  it.each<[string, string[], string]>([
+    ["FREQ=DAILY", [], "Every day"],
+    ["FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", ["18:00:00"], "Every weekday at 18:00"],
+    ["FREQ=DAILY;COUNT=3", ["08:00:00", "20:00:00"], "Every day at 08:00 and 20:00, 3 times"],
+    [
+      "FREQ=DAILY",
+      ["09:00:00", "12:00:00", "15:00:00", "18:00:00"],
+      "Every day, every 3 hours from 09:00 to 18:00",
+    ],
+    [
+      "FREQ=DAILY",
+      ["09:00:00", "12:00:00", "15:00:00", "19:00:00"],
+      "Every day at 09:00, 12:00, 15:00 and 19:00",
+    ],
+    ["FREQ=WEEKLY;BYDAY=TU,SA,SU", [], "Every Tuesday, Saturday and Sunday"],
     [
       "FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,TH;COUNT=10",
-      null,
+      [],
       "Every 2 weeks on Tuesday and Thursday, 10 times",
     ],
-    ["FREQ=MONTHLY;BYMONTHDAY=-1", null, "The last day of each month"],
-    ["FREQ=MONTHLY;BYMONTHDAY=1,31,-1", null, "The 1st, 31st and last day of each month"],
-    ["FREQ=MONTHLY;INTERVAL=3;BYDAY=-1FR", null, "Every 3 months on the last Friday"],
-    ["FREQ=YEARLY;BYMONTH=3,9;BYDAY=1MO", null, "The first Monday of March and September"],
+    ["FREQ=MONTHLY;BYMONTHDAY=-1", [], "The last day of each month"],
+    ["FREQ=MONTHLY;BYMONTHDAY=1,31,-1", [], "The 1st, 31st and last day of each month"],
+    ["FREQ=MONTHLY;INTERVAL=3;BYDAY=-1FR", [], "Every 3 months on the last Friday"],
+    ["FREQ=YEARLY;BYMONTH=3,9;BYDAY=1MO", [], "The first Monday of March and September"],
     [
       "FREQ=YEARLY;INTERVAL=2;BYMONTH=6;BYMONTHDAY=15",
-      "09:00:00",
+      ["09:00:00"],
       "Every 2 years on the 15th of June at 09:00",
     ],
-    [
-      "FREQ=MONTHLY;INTERVAL=2;UNTIL=20271231",
-      null,
-      "Every 2 months, from 14/12/24, until 31/12/27",
-    ],
-  ])("%s is read, said and written back as it was", (text, at, said) => {
+    ["FREQ=MONTHLY;INTERVAL=2;UNTIL=20271231", [], "Every 2 months, from 14/12/24, until 31/12/27"],
+  ])("%s is read, said and written back as it was", (text, times, said) => {
     const rule = readRule(text);
     expect(rule && writeRule(rule, "2024-12-14")).toBe(text);
-    const repeats = series("one", { rule: text, at, starts_on: "2024-12-14" });
+    const repeats = series("one", { rule: text, times, starts_on: "2024-12-14" });
     expect(repeatsFact(format, repeats, NOW)).toBe(said);
   });
 
@@ -100,7 +107,7 @@ describe("what a repeat says back", () => {
     [
       "every Sunday, skipped if missed",
       {
-        series: series("plants", { at: "10:00:00", if_missed: "skip" }),
+        series: series("plants", { times: ["10:00:00"], if_missed: "skip" }),
         occurrences: [occurrence("next", "2026-12-20", { due_time: "10:00:00" })],
       },
       "Every Sunday at 10:00. Next: Sun 20/12. A missed one is skipped.",

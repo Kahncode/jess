@@ -98,7 +98,7 @@ async def test_finishing_an_occurrence_from_its_page_ends_its_reminder_and_not_t
 ) -> None:
     async with jess.database.transaction(user_id=jess.user_id) as session:
         plants = (await example_item(session, "Water the plants")).id
-        weekly = OnSchedule(rule="FREQ=WEEKLY;BYDAY=FR", starts_on=date(2090, 1, 6), at=time(18))
+        weekly = OnSchedule(rule="FREQ=WEEKLY;BYDAY=FR", starts_on=date(2090, 1, 6), times=[time(18)])
         await run(session, SetRepeat(item_id=plants, repeat=weekly))
         await run(session, AddReminder(item_id=plants, when=BeforeDue(days_before=1, at=time(9))))
     thursday = AT_1430.replace(day=5, hour=8, minute=0)  # 09:00 in Paris

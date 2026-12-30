@@ -2,8 +2,10 @@
 // date" is null until it is asked for.
 
 import type { Schemas } from "@/api/client";
+import { minutesOf, timeText } from "@/lib/hours";
 import type { Detail } from "../data";
 import { type End, LAST, type MonthDay, readRule, writeRule } from "../repeat-rule";
+import { everyHours, readHours } from "../repeat-times";
 import type { Unit } from "../repeats";
 import type { Repeat } from "../time-writes";
 
@@ -17,13 +19,22 @@ export interface Ends {
   times: string;
 }
 
+/** Every so many hours between two times, as typed. */
+export interface HoursTyped {
+  every: string;
+  from: string;
+  to: string;
+}
+
 export interface Values {
   kind: Repeat["kind"];
   every: string;
   unit: Unit;
   from: string;
-  /** Its time of day, "18:00"; null or empty: some time that day. */
-  at: string | null;
+  /** Its times of day, "18:00", one left empty not counted; null: some time that day. After it's done, the first. */
+  at: string[] | null;
+  /** A schedule's times said as every so many hours, in place of `at`. */
+  hours: HoursTyped | null;
   /** Weeks: the days pressed, 0 being Monday. */
   days: number[] | null;
   /** Months and years: which days. */
@@ -68,12 +79,15 @@ function endsOf(end: End | undefined): Ends | null {
 export function initial(item: Detail, today: string): Values {
   const series = item.repeat.series;
   const rule = series?.rule ? readRule(series.rule) : null;
+  const times = series?.times.map((at) => at.slice(0, 5)) ?? [];
+  const hours = readHours(times);
   return {
     kind: series?.kind ?? "schedule",
     every: String(series?.every ?? rule?.every ?? 1),
     unit: series?.unit ?? rule?.unit ?? "weeks",
     from: series?.kind === "schedule" ? series.starts_on : today,
-    at: series?.at?.slice(0, 5) ?? null,
+    at: times.length ? times : null,
+    hours: hours && { ...hours, every: String(hours.every) },
     days: rule?.days.length ? rule.days : null,
     day: rule?.day ?? null,
     months: rule?.months ?? [],
@@ -89,12 +103,18 @@ function endOf(ends: Ends | null): End {
   return { by: "never" };
 }
 
-const shared = (values: Values) => ({
-  at: values.at ? `${values.at}:00` : null,
-  ...(values.zone
-    ? { zone_mode: "fixed" as const, time_zone: values.zone }
-    : { zone_mode: "follows_me" as const }),
-});
+const isCount = (text: string) => /^\d+$/.test(text) && Number(text) >= 1;
+
+/** The times it comes at on each of its days, as typed, each once: none, some time that day. */
+export function timesOf({ at, hours }: Values): string[] {
+  if (!hours) return [...new Set((at ?? []).filter(Boolean))];
+  return isCount(hours.every) ? everyHours({ ...hours, every: Number(hours.every) }) : [];
+}
+
+const zoneOf = ({ zone }: Values) =>
+  zone ? { zone_mode: "fixed" as const, time_zone: zone } : { zone_mode: "follows_me" as const };
+
+const toApi = (time: string) => `${time}:00`;
 
 function toSchedule(values: Values): OnSchedule {
   const { unit, day, months } = values;
@@ -110,22 +130,56 @@ function toSchedule(values: Values): OnSchedule {
     kind: "schedule",
     rule: writeRule(rule, values.from),
     starts_on: values.from,
+    times: timesOf(values).map(toApi),
     if_missed: values.ifMissed,
-    ...shared(values),
+    ...zoneOf(values),
   };
 }
 
-export const toRepeat = (values: Values): Repeat =>
-  values.kind === "schedule"
-    ? toSchedule(values)
-    : { kind: "after_done", every: Number(values.every), unit: values.unit, ...shared(values) };
-
-const isCount = (text: string) => /^\d+$/.test(text) && Number(text) >= 1;
+export function toRepeat(values: Values): Repeat {
+  if (values.kind === "schedule") return toSchedule(values);
+  const [at] = values.at ?? [];
+  const { every, unit } = values;
+  return {
+    kind: "after_done",
+    every: Number(every),
+    unit,
+    at: at ? toApi(at) : null,
+    ...zoneOf(values),
+  };
+}
 
 /** The schedule, once everything in it is typed; null before, such as a year with two of its digits. */
 export function wholeSchedule(values: Values): OnSchedule | null {
   const { ends } = values;
   const ended =
     !ends || ends.by === "never" || (ends.by === "date" ? ends.on !== "" : isCount(ends.times));
-  return isCount(values.every) && values.from >= "1900" && ended ? toSchedule(values) : null;
+  const timed = !values.hours || timesOf(values).length > 0;
+  return isCount(values.every) && values.from >= "1900" && ended && timed
+    ? toSchedule(values)
+    : null;
+}
+
+/** The most times a day the API takes: as many as its hours. */
+const MOST = 24;
+const LAST_HOUR = 23 * 60;
+
+/** Four hours after the last one, or at 23:00. */
+function another(times: readonly string[]): string {
+  const last = times.findLast(Boolean) ?? "05:00";
+  return timeText(Math.min(minutesOf(last) + 4 * 60, LAST_HOUR));
+}
+
+/** What can be asked of its times, and going back to none. */
+export function timeLinks(values: Values): [string, Partial<Values>][] {
+  const { kind, at, hours } = values;
+  const none: [string, Partial<Values>] = ["No set time", { at: null, hours: null }];
+  if (kind === "schedule" && hours)
+    return [["Choose each time", { at: timesOf(values), hours: null }], none];
+  if (!at) return [["Set a time", { at: ["09:00"] }]];
+  if (kind !== "schedule") return [none];
+  const [from = ""] = at;
+  const between = { every: "3", from: from || "09:00", to: from > "18:00" ? "23:00" : "18:00" };
+  const links: [string, Partial<Values>][] = [["Every few hours", { hours: between }], none];
+  return at.length < MOST ? [["Add a time", { at: [...at, another(at)] }], ...links] : links;
 }

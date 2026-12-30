@@ -4,6 +4,7 @@
 import type { Schemas } from "@/api/client";
 import type { Formatter } from "@/lib/format";
 import { type End, LAST, type MonthDay, readRule } from "./repeat-rule";
+import { timesWords } from "./repeat-times";
 import { listed } from "./when/words";
 import { ordinal } from "./words";
 
@@ -111,10 +112,14 @@ export function shortRepeat(format: Formatter, series: Series): string {
   return howOften(format, series);
 }
 
-/** The Repeats fact: "Every 2 years, from 14/12/24", "Every weekday at 18:00", "The last day of each month, 10 times",
- * "12 months after you last did it". */
+/** Whether it comes at several times of its days, so a day alone doesn't say which. */
+export const severalADay = (series: Series | null) => (series?.times.length ?? 0) > 1;
+
+/** The Repeats fact: "Every 2 years, from 14/12/24", "Every weekday at 08:00 and 20:00", "Every day, every 3 hours from
+ * 09:00 to 18:00", "The last day of each month, 10 times", "12 months after you last did it". */
 export function repeatsFact(format: Formatter, series: Series, now: Date = new Date()): string {
-  const at = series.at ? ` at ${clock(format, series.at)}` : "";
+  const times = timesWords(format, series.times);
+  const at = times && `${times.startsWith("every") ? "," : ""} ${times}`;
   if (series.kind === "after_done")
     return `${upper(units(series.every ?? 1, series.unit ?? "days"))} after you last did it${at && `,${at}`}`;
   const rule = readRule(series.rule ?? "");
@@ -174,20 +179,30 @@ export function repeatLine(format: Formatter, repeat: Schemas["Repeating"], now 
   const { series } = repeat;
   if (!series) return "It doesn't repeat any more";
   const next = nextOpen(format, repeat.occurrences, now);
-  const day = next ? onDay(format, next.due_on, now) : null;
+  const day =
+    next && (severalADay(series) ? whenOf(format, next, now) : onDay(format, next.due_on, now));
   if (series.kind === "after_done")
     return `${repeatsFact(format, series, now)}.${day ? ` Next: about ${day}.` : ""}`;
   const missed = MISSED_WORDS[series.if_missed ?? "still_needed"];
   return `${repeatsFact(format, series, now)}.${day ? ` Next: ${day}.` : ""} ${missed}`;
 }
 
-/** A time of one occurrence: "Sun 20/12, 10:00", "14/12/28". */
-export function whenOf(format: Formatter, occurrence: Occurrence, now: Date = new Date()): string {
-  const day = onDay(format, occurrence.due_on, now);
-  return occurrence.due_time ? `${day}, ${clock(format, occurrence.due_time)}` : day;
+/** A day, and the time of it if it has one: "Sun 20/12, 10:00", "14/12/28". */
+export function dayAndTime(
+  format: Formatter,
+  day: string,
+  at: string | null,
+  now: Date = new Date(),
+): string {
+  const said = onDay(format, day, now);
+  return at ? `${said}, ${clock(format, at)}` : said;
 }
 
-/** A repeating item's state, from its current time: "Late since Mon 14/12. Still needed", "Next about 05/10/27". */
+/** When one occurrence is due. */
+export const whenOf = (format: Formatter, occurrence: Occurrence, now: Date = new Date()) =>
+  dayAndTime(format, occurrence.due_on, occurrence.due_time, now);
+
+/** A repeating item's state, from its current time: "Late since Mon 14/12, 08:00. Still needed", "Next about 05/10/27". */
 export function repeatState(
   format: Formatter,
   item: { repeat: Schemas["Repeating"]; occurrence: Occurrence | null },
@@ -198,7 +213,7 @@ export function repeatState(
   if (!series || !current) return null;
   if (isLate(format, current, now)) {
     const still = series.kind === "schedule" && series.if_missed !== "skip" ? ". Still needed" : "";
-    return { late: true, words: `Late since ${onDay(format, current.due_on, now)}${still}` };
+    return { late: true, words: `Late since ${whenOf(format, current, now)}${still}` };
   }
   if (series.kind === "after_done")
     return { late: false, words: `Next about ${onDay(format, current.due_on, now)}` };

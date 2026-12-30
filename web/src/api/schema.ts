@@ -2172,7 +2172,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/items/{item_id}/repeat/dates": {
+    "/api/items/{item_id}/repeat/times": {
         parameters: {
             query?: never;
             header?: never;
@@ -2180,10 +2180,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read Repeat Dates
-         * @description The next two dates the item would come on, on this schedule: fewer when it ends before. Nothing is written.
+         * Read Repeat Times
+         * @description The next two times the item would come, on this schedule: fewer when it ends before. Nothing is written.
          */
-        get: operations["read_repeat_dates_api_items__item_id__repeat_dates_get"];
+        get: operations["read_repeat_times_api_items__item_id__repeat_times_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7108,6 +7108,19 @@ export interface components {
             /** Title */
             title: string;
         };
+        /**
+         * Coming
+         * @description A time a schedule would come.
+         */
+        Coming: {
+            /** At */
+            at: string | null;
+            /**
+             * On
+             * Format: date
+             */
+            on: string;
+        };
         /** Company */
         Company: {
             /** Company Id */
@@ -10544,6 +10557,8 @@ export interface components {
              * Format: date
              */
             scheduled_on: string;
+            /** Scheduled Time */
+            scheduled_time: string | null;
             /**
              * Series Id
              * Format: uuid
@@ -10589,8 +10604,6 @@ export interface components {
          * @description On a schedule: an RRULE such as `FREQ=YEARLY;INTERVAL=2` from a date. Doing one late doesn't move the next.
          */
         OnSchedule: {
-            /** At */
-            at?: string | null;
             /** @default still_needed */
             if_missed: components["schemas"]["IfMissed"];
             /**
@@ -10607,6 +10620,11 @@ export interface components {
             starts_on: string;
             /** Time Zone */
             time_zone?: string | null;
+            /**
+             * Times
+             * @default []
+             */
+            times: string[];
             /** @default follows_me */
             zone_mode: components["schemas"]["ZoneMode"];
         };
@@ -11876,7 +11894,7 @@ export interface components {
         };
         /**
          * Repeating
-         * @description An item's repeat: its active series, and its occurrences of every series, the newest first.
+         * @description An item's repeat: its active series, and its occurrences of every series: the open ones, then the others.
          */
         Repeating: {
             /** Occurrences */
@@ -12504,8 +12522,6 @@ export interface components {
         };
         /** SeriesView */
         SeriesView: {
-            /** At */
-            at: string | null;
             /** Every */
             every: number | null;
             /**
@@ -12529,6 +12545,8 @@ export interface components {
             starts_on: string;
             /** Time Zone */
             time_zone: string | null;
+            /** Times */
+            times: string[];
             unit: components["schemas"]["Unit"] | null;
             zone_mode: components["schemas"]["ZoneMode"];
         };
@@ -20080,15 +20098,15 @@ export interface operations {
             };
         };
     };
-    read_repeat_dates_api_items__item_id__repeat_dates_get: {
+    read_repeat_times_api_items__item_id__repeat_times_get: {
         parameters: {
             query: {
-                at?: string | null;
                 zone_mode?: components["schemas"]["ZoneMode"];
                 time_zone?: string | null;
                 kind?: "schedule";
                 rule: string;
                 starts_on: string;
+                times?: string[];
                 if_missed?: components["schemas"]["IfMissed"];
             };
             header?: never;
@@ -20105,7 +20123,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": string[];
+                    "application/json": components["schemas"]["Coming"][];
                 };
             };
             /** @description No such item */

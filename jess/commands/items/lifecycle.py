@@ -32,7 +32,7 @@ from jess.commands.items.common import (
 from jess.commands.items.create import example_item
 from jess.commands.items.waiting import SetWaiting
 from jess.commands.layer import Actor, Command, Done, execute
-from jess.commands.series.engine import finish, oldest_open
+from jess.commands.series.engine import finish, oldest_open, said
 from jess.db.models import Item, WaitingOn
 
 
@@ -119,7 +119,7 @@ class Complete(Command[ItemView]):
             await finish(session, occurrence)
             await _free(session, [item.id])
             await close_occurrence(session, occurrence.id)
-            summary = f"Finished {quoted(item.title)} of {occurrence.scheduled_on.isoformat()}"
+            summary = f"Finished {quoted(item.title)} of {said(occurrence)}"
             return Done(summary, view(item), space_id=item.space_id)
         summary = f"Finished {quoted(item.title)}"
         if open_ids := list((await session.execute(_open_under(item.id))).scalars()):
