@@ -62,13 +62,14 @@ const REFUSED: Record<string, string> = {
   draft_outdated:
     "The page changed since, in the same place, so I can't put this change there. Drop it, or ask me to write it again.",
   edit_waits: "Your own change isn't in use yet, and this would write over it. Mend yours first.",
+  locked: "It is locked. Unlock it first.",
   checks_failed: "It doesn't pass its checks as things are now, so nothing changed.",
   not_checked: "The scripts changed while I checked it. Try again.",
   library_changed: "The scripts changed while I checked it. Try again.",
   changed_meanwhile: "This changed since you opened it. Here it is as it is now.",
   updating: "I'm updating, so nothing can change until I'm back.",
   library_unavailable: "I can't reach the files of skills and scripts. Try again.",
-  sandbox_unavailable: "I can't run the checks right now, so nothing changed. Try again later.",
+  no_sandbox: "I can't run the checks right now, so nothing changed. Try again later.",
 };
 
 /** The problems of a skill over a limit, as sentences. */

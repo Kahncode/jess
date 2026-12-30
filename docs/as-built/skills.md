@@ -1,6 +1,6 @@
 # Skills
 
-A written way of doing what code can't decide: Jess reads one, follows it with care, and keeps your own changes to it (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D173](../spec/decisions.md). `jess/skills/`, `jess/commands/skills/`, `jess/tools/skills.py`, `skills_writing.py` and `theme.py`, `jess/api/skills.py`; migration 0108; tables `skills`, `skill_checks` and `skill_uses`, and the drafts of [the script library](scripts.md#changes-that-wait).
+A written way of doing what code can't decide: Jess reads one, follows it with care, and keeps your own changes to it (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D173](../spec/decisions.md). `jess/skills/`, `jess/commands/skills/`, `jess/tools/skills.py`, `skills_writing.py` and `theme.py`, `jess/api/skills.py`; migrations 0108 and 0109; tables `skills`, `skill_checks` and `skill_uses`, and the drafts of [the script library](scripts.md#changes-that-wait).
 
 | Where | What |
 | --- | --- |
@@ -44,7 +44,7 @@ A routine uses a skill once one of its runs read it, for as long as there is suc
 
 ## Parked
 
-Nothing read it for 90 days, and it didn't change: it is out of the index, still found by `skills_find`, and back once it is read. Never when a routine uses it or you pinned it. It is worked out each time, not stored, and nothing is ever deleted.
+Nothing read it for 90 days, and it didn't change: it is out of the index, still found by `skills_find`, and back once it is read. Never when a routine uses it or you pinned it. Bringing one back counts as a use then. It is worked out each time, not stored, and nothing is ever deleted.
 
 ## Those that come with Jess
 
@@ -54,10 +54,16 @@ Copied at the first use after a release (`shipping.py`). One you never changed i
 
 ## The API
 
-`GET /api/library/skills` (each with when it was used, by which routines, and whether it is parked, failing or pinned) and `PUT /api/library/skills/{name}/pinned`. The changes that wait are in `/api/library/drafts`.
+`/api/library/skills`: the list, each with when it was used, by which routines, and whether it is parked, failing, pinned or locked. The rest is about one, for [its page in the Brain](frontend.md#skills-and-scripts); each write is yours alone, answers with the whole page and can be undone.
 
-**Not yet:** the screens, the other skills that come with Jess, learning by itself and the weekly curator.
+- **`GET /{name}`:** its text, its file, its example with whether it passes, how often it was used and went wrong, who uses it, and its versions.
+- **`PUT /{name}`:** when it is used and how. One that can't be used, yours from here or by hand, is kept as the page's `edit` with why, and the version before goes on. A save names the version it started from (409 `changed_meanwhile`).
+- **`POST /{name}/go-back`,** to an earlier version; **`POST /{name}/bring-back`,** when it is parked.
+- **`PUT /{name}/pinned`, `/locked` and `/space`:** first in the index and never parked; changed by you only, not by a run, a draft or a release; for one space.
+- **A change that waits:** `GET /api/library/drafts/{id}/skill` has its lines with what is new and what goes, without code, and the text to edit. `POST /api/library/drafts/{id}/use` takes that text as you edited it.
+
+**Not yet:** the other skills that come with Jess, learning by itself and the weekly curator.
 
 ## Tests
 
-`tests/test_skills.py` (limits, changes by hand, parking, releases), `tests/test_skills_in_routines.py` (the example, corrections, the fix, the card), `tests/test_skills_security.py` (no tool from a skill, no effect from one unchecked, one from outside, the theme's draft).
+`tests/test_skills.py` (limits, changes by hand, parking, releases), `tests/test_skills_in_routines.py` (the example, corrections, the fix, the card), `tests/test_brain_skills.py` (the page, editing, going back, locked, a draft edited then used, no code in what a card says), `tests/test_skills_security.py` (no tool from a skill, no effect from one unchecked, one from outside, the theme's draft).

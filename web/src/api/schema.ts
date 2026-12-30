@@ -8064,7 +8064,7 @@ export interface components {
             /** Label */
             label: string;
             /** Value */
-            value: components["schemas"]["jess__commands__decisions__templates__Piece"][];
+            value: components["schemas"]["Piece"][];
         };
         /**
          * Comparison
@@ -10564,6 +10564,12 @@ export interface components {
             /** Minutes */
             minutes: number;
         };
+        /** LinePiece */
+        LinePiece: {
+            how: components["schemas"]["Differs"];
+            /** Text */
+            text: string;
+        };
         /**
          * Link
          * @description `from_item` blocks `to_item`, or serves it. Already linked so: nothing changes.
@@ -12333,6 +12339,19 @@ export interface components {
             id: string;
             /** Media Type */
             media_type: string;
+        };
+        /**
+         * Piece
+         * @description A part of an address, as it is written. `differs`: what to look at in it.
+         */
+        Piece: {
+            /**
+             * Differs
+             * @default false
+             */
+            differs: boolean;
+            /** Text */
+            text: string;
         };
         /**
          * PieceContent
@@ -14174,7 +14193,7 @@ export interface components {
         /** SkillDraft */
         SkillDraft: {
             /** Lines */
-            lines: components["schemas"]["jess__commands__skills__drafted__Piece"][][];
+            lines: components["schemas"]["LinePiece"][][];
             /** More */
             more: number;
             /** Stays */
@@ -16182,19 +16201,6 @@ export interface components {
          */
         jess__commands__costs__limits__Level: "ok" | "near" | "reached";
         /**
-         * Piece
-         * @description A part of an address, as it is written. `differs`: what to look at in it.
-         */
-        jess__commands__decisions__templates__Piece: {
-            /**
-             * Differs
-             * @default false
-             */
-            differs: boolean;
-            /** Text */
-            text: string;
-        };
-        /**
          * Role
          * @enum {string}
          */
@@ -16209,12 +16215,6 @@ export interface components {
          * @enum {string}
          */
         jess__commands__series__engine__Kind: "schedule" | "after_done";
-        /** Piece */
-        jess__commands__skills__drafted__Piece: {
-            how: components["schemas"]["Differs"];
-            /** Text */
-            text: string;
-        };
         /**
          * Way
          * @description Stored with each trip: never rename one.

@@ -34,7 +34,7 @@ class Differs(StrEnum):
     GONE = "gone"
 
 
-class Piece(BaseModel):
+class LinePiece(BaseModel):
     how: Differs
     text: str
 
@@ -43,7 +43,7 @@ class SkillDraft(BaseModel):
     # As it would be, to edit before it is used. None: the skill would go
     text: SkillText | None
     # The lines that would differ, the first few, each in pieces
-    lines: list[list[Piece]]
+    lines: list[list[LinePiece]]
     # How many more there are
     more: int
     # Of a release put together with yours: the first few lines that stay as you wrote them
@@ -92,7 +92,7 @@ def _stays(name: str, row: SkillRow, now: Content) -> list[str]:
     return [each for each in _words(name, row, now) if each not in base][:_SHOWN]
 
 
-def _changed(was: list[str], now: list[str]) -> Iterator[list[Piece]]:
+def _changed(was: list[str], now: list[str]) -> Iterator[list[LinePiece]]:
     """Each line that differs, one that was changed beside what it was."""
     for tag, start, end, from_, to in difflib.SequenceMatcher(None, was, now, autojunk=False).get_opcodes():
         if tag == "equal":
@@ -100,18 +100,18 @@ def _changed(was: list[str], now: list[str]) -> Iterator[list[Piece]]:
         gone, new = was[start:end], now[from_:to]
         both = min(len(gone), len(new))
         yield from (_pieces(*pair) for pair in zip(gone[:both], new[:both], strict=True))
-        yield from ([Piece(how=Differs.GONE, text=each)] for each in gone[both:])
-        yield from ([Piece(how=Differs.NEW, text=each)] for each in new[both:])
+        yield from ([LinePiece(how=Differs.GONE, text=each)] for each in gone[both:])
+        yield from ([LinePiece(how=Differs.NEW, text=each)] for each in new[both:])
 
 
-def _pieces(was: str, now: str) -> list[Piece]:
+def _pieces(was: str, now: str) -> list[LinePiece]:
     old, new = _WORD.findall(was), _WORD.findall(now)
-    found: list[Piece] = []
+    found: list[LinePiece] = []
     for tag, start, end, from_, to in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
         if tag == "equal":
-            found.append(Piece(how=Differs.SAME, text="".join(old[start:end])))
+            found.append(LinePiece(how=Differs.SAME, text="".join(old[start:end])))
             continue
         for how, text in ((Differs.GONE, "".join(old[start:end])), (Differs.NEW, "".join(new[from_:to]))):
             if text:
-                found.append(Piece(how=how, text=text))
+                found.append(LinePiece(how=how, text=text))
     return found

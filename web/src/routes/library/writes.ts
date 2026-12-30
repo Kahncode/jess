@@ -26,12 +26,11 @@ function useSending() {
   const write = useWrite();
   const queryClient = useQueryClient();
   /** The lists, the changes that wait and the other pages are read again. */
-  const readRest = (but?: readonly unknown[]) => {
-    void queryClient.invalidateQueries({
+  const readRest = (but?: readonly unknown[]) =>
+    queryClient.invalidateQueries({
       queryKey: ["library"],
       predicate: ({ queryKey }) => queryKey[1] !== but?.[1] || queryKey[2] !== but?.[2],
     });
-  };
   const send = async <T extends Shown>(
     key: readonly unknown[],
     call: Call<T>,
@@ -39,7 +38,7 @@ function useSending() {
   ) => {
     const { value } = await write(call, (written) => said(written.value));
     queryClient.setQueryData(key, value);
-    readRest(key);
+    void readRest(key);
   };
   return { write, send, readRest };
 }
@@ -63,8 +62,7 @@ function useSkillWrites(name: string) {
     goBack: (id: string) =>
       send(
         key,
-        (init) =>
-          api.POST("/api/library/skills/{name}/go-back", { params, body: { id }, ...init }),
+        (init) => api.POST("/api/library/skills/{name}/go-back", { params, body: { id }, ...init }),
         () => `Went back to an earlier version of ${title}`,
       ),
     pin: (pinned: boolean) =>
@@ -164,7 +162,7 @@ export function useDraftWrites() {
           }),
         () => `Changed ${title}`,
       );
-      readRest();
+      await readRest();
     },
     drop: async (id: string, title: string) => {
       await write(
@@ -175,7 +173,7 @@ export function useDraftWrites() {
           }),
         () => `Dropped the change to ${title}`,
       );
-      readRest();
+      await readRest();
     },
   };
 }
