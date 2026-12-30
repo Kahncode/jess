@@ -15,6 +15,7 @@ from collections.abc import Iterator
 
 from jess.library.graph import imported, parsed
 from jess.library.needing import BadNeedsError, needs_of, wrong_needs
+from jess.library.ruling import wrong_rule
 from jess.library.tree import Tree, is_module, is_script, is_test, script_name, test_of
 
 # Bytes: each is in the index that every conversation reads (tech §4.6)
@@ -49,6 +50,7 @@ def _problems(path: str, tree: Tree) -> Iterator[str]:
     if test_of(path) not in tree:
         yield f"it has no tests: write them in {test_of(path)}"
     yield from _undeclared(path, tree)
+    yield from wrong_rule(tree[path])
     there = {each.name for each in code.body if isinstance(each, ast.ClassDef | ast.FunctionDef)}
     if is_script(path) and (missing := {"Given", "Answer", "run"} - there):
         yield f"a script defines Given, Answer and run(given: Given) -> Answer: {', '.join(sorted(missing))} missing"

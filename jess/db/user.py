@@ -72,6 +72,8 @@ BOOKKEEPING_TABLES = frozenset(
         "new_tasks",
         "seen_conflicts",
         "passed_times",
+        # What your rules in your own words answered: asked again when it isn't there
+        "rule_answers",
         "model_prices",
         "speech_models",
         "embedding_models",

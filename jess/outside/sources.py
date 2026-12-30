@@ -32,8 +32,10 @@ from jess.commands.planning.result import (
     PlannedBlock,
     Refusal,
     RemovedBlock,
+    UnansweredRule,
 )
 from jess.commands.rituals.kinds import PartRow, RowLink
+from jess.commands.scheduling.kinds import OwnWordsRule
 from jess.commands.scheduling.parts import NamedPerson, ReachedPerson
 from jess.commands.scheduling.scope import ScopeView
 from jess.commands.series.views import SeriesView
@@ -103,6 +105,9 @@ DECLARED: dict[type[BaseModel], Declared] = {
     UnreadCalendar: Declared(Whose.OUTSIDE),
     LeftEvent: Declared(Whose.OUTSIDE, frozenset({"calendar_id", "event_id", "was"})),
     Refusal: _YOURS,
+    # Words you wrote in a chat, which the tool that asked for your yes looked for there
+    UnansweredRule: _YOURS,
+    OwnWordsRule: Declared(Whose.YOURS, frozenset({"script", "version"})),
     LabelView: Declared(Whose.NAME),
     LabelListed: Declared(Whose.NAME),
     SpaceListed: _YOURS,

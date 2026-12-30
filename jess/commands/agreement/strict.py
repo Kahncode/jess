@@ -22,7 +22,7 @@ from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ChooseAnswer, ChoosePayload, Option, Template
 from jess.commands.decisions.views import DecisionState, DecisionView, get_decision
 from jess.commands.layer import Actor, Command, Done, execute
-from jess.commands.scheduling.kinds import HoursRule, LongestTaskRule, Strength
+from jess.commands.scheduling.kinds import HoursRule, LongestTaskRule, OwnWordsRule, Strength
 from jess.commands.scheduling.rules import AddRule, ChangeRule, NewRule, RuleView, list_rules
 from jess.commands.scheduling.scope import Scope, ScopeView
 from jess.db.models import Decision, Space
@@ -160,7 +160,7 @@ class RuleOffer(DecisionKind):
         return RuleBeside(
             parameters=settled.parameters,
             applies_to=ScopeView(**scope.model_dump(), name=name),
-            instead_of=None if there is None else there.parameters,
+            instead_of=None if there is None or isinstance(there.parameters, OwnWordsRule) else there.parameters,
         )
 
 

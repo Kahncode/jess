@@ -4541,6 +4541,8 @@ export interface paths {
         /**
          * Change Rule
          * @description Refused with 409 `other_kind` for the parameters of another kind.
+         *
+         *     And `always_on` for one of a known kind turned off. One in your own words changes only by the yes to its card.
          */
         patch: operations["change_rule_api_rules__rule_id__patch"];
         trace?: never;
@@ -5976,6 +5978,7 @@ export interface components {
             /** Summary */
             summary: string;
         };
+        AnyParameters: components["schemas"]["HoursRule"] | components["schemas"]["GapRule"] | components["schemas"]["NoGoRule"] | components["schemas"]["LimitDayRule"] | components["schemas"]["LimitWeekRule"] | components["schemas"]["LongestTaskRule"] | components["schemas"]["PreferredRule"] | components["schemas"]["LongestWithoutBreakRule"] | components["schemas"]["BreakPerHourRule"] | components["schemas"]["OwnWordsRule"];
         /**
          * Api
          * @description A part of the provider that is switched on by itself.
@@ -6175,7 +6178,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["ModelBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["ModelBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -6187,6 +6190,26 @@ export interface components {
             /** Needed By */
             needed_by: components["schemas"]["NextTo"][];
             why: components["schemas"]["Why"] | null;
+        };
+        /**
+         * BlockShown
+         * @description A task planned then. `against`: the rule says never at that time.
+         */
+        BlockShown: {
+            /** Against */
+            against: boolean;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Title */
+            title: string;
         };
         /**
          * BlockView
@@ -7998,6 +8021,21 @@ export interface components {
          * @enum {string}
          */
         EventKind: "normal" | "out_of_office" | "focus_time" | "working_location" | "birthday" | "from_mail" | "other";
+        /** EventShown */
+        EventShown: {
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Title */
+            title: string;
+        };
         /**
          * EventSource
          * @description The meeting's own event.
@@ -10652,6 +10690,44 @@ export interface components {
             words: string;
         };
         /**
+         * OwnRuleBeside
+         * @description As it was when Jess asked: the rule there would be says the same then, whatever your week became since.
+         */
+        OwnRuleBeside: {
+            applies_to: components["schemas"]["ScopeView"];
+            /** Instead Of */
+            instead_of: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "own_rule";
+            strength: components["schemas"]["Strength"];
+            /** Week */
+            week: components["schemas"]["RuledDay"][];
+            /** Words */
+            words: string;
+        };
+        /**
+         * OwnWordsRule
+         * @description One no other kind says (tech §3.6): your words, and the script that says so, at the version you said yes to.
+         *
+         *     It isn't among `Parameters`, which anyone who adds a rule gives: only a yes on its card makes one.
+         */
+        OwnWordsRule: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "own_words";
+            /** Script */
+            script: string;
+            /** Version */
+            version: string;
+            /** Words */
+            words: string;
+        };
+        /**
          * Owner
          * @enum {string}
          */
@@ -11657,6 +11733,7 @@ export interface components {
              * @default []
              */
             left: components["schemas"]["LeftEvent"][];
+            rule?: components["schemas"]["UnansweredRule"] | null;
             /**
              * Unread
              * @default []
@@ -12080,9 +12157,11 @@ export interface components {
         };
         /**
          * RuleChanges
-         * @description The parameters, all of them and of the same kind, how strict it is, or both.
+         * @description The parameters, all of them and of the same kind, how strict it is, and whether one in your own words is on.
          */
         RuleChanges: {
+            /** Is On */
+            is_on?: boolean | null;
             /** Parameters */
             parameters?: (components["schemas"]["HoursRule"] | components["schemas"]["GapRule"] | components["schemas"]["NoGoRule"] | components["schemas"]["LimitDayRule"] | components["schemas"]["LimitWeekRule"] | components["schemas"]["LongestTaskRule"] | components["schemas"]["PreferredRule"] | components["schemas"]["LongestWithoutBreakRule"] | components["schemas"]["BreakPerHourRule"]) | null;
             strength?: components["schemas"]["Strength"] | null;
@@ -12095,9 +12174,50 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /** Parameters */
-            parameters: components["schemas"]["HoursRule"] | components["schemas"]["GapRule"] | components["schemas"]["NoGoRule"] | components["schemas"]["LimitDayRule"] | components["schemas"]["LimitWeekRule"] | components["schemas"]["LongestTaskRule"] | components["schemas"]["PreferredRule"] | components["schemas"]["LongestWithoutBreakRule"] | components["schemas"]["BreakPerHourRule"];
+            /**
+             * Is On
+             * @default true
+             */
+            is_on: boolean;
+            parameters: components["schemas"]["AnyParameters"];
             strength: components["schemas"]["Strength"];
+        };
+        /** RuledDay */
+        RuledDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Events */
+            events: components["schemas"]["EventShown"][];
+            /** Planned */
+            planned: components["schemas"]["BlockShown"][];
+            /** Ruled Out */
+            ruled_out: components["schemas"]["RuledOut"][];
+        };
+        /** RuledOut */
+        RuledOut: {
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Modes
+             * @default []
+             */
+            modes: string[];
+            /**
+             * Rather Not
+             * @default false
+             */
+            rather_not: boolean;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
         };
         /**
          * RunResult
@@ -13509,6 +13629,16 @@ export interface components {
              */
             source: "typed";
         };
+        /** UnansweredRule */
+        UnansweredRule: {
+            /**
+             * Rule Id
+             * Format: uuid
+             */
+            rule_id: string;
+            /** Words */
+            words: string;
+        };
         /**
          * UncertainBeside
          * @description An effect Jess can't tell the end of: when it began, what it was, and where to look.
@@ -13882,7 +14012,7 @@ export interface components {
          * WhyRefused
          * @enum {string}
          */
-        WhyRefused: "calendar_unread" | "no_time_zone" | "no_jess_calendar" | "write_failed" | "kept_changing" | "no_longer_free" | "failed";
+        WhyRefused: "calendar_unread" | "no_time_zone" | "no_jess_calendar" | "write_failed" | "kept_changing" | "no_longer_free" | "rule_unanswered" | "failed";
         /**
          * WhySuggested
          * @enum {string}

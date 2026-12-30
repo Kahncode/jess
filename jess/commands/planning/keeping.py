@@ -13,7 +13,8 @@ None moves anything else, and none touches a block you pinned. All the rest is a
 same job right after, or once a day (`checking`): a task that fits only if something moves, one that would miss its due
 date, a pinned block that something is on.
 
-Every calendar is synced first; one that can't be read ends it there. As in a replan, the solver runs with no
+Every calendar is synced first; one that can't be read ends it there, and so
+does a rule in your own words that doesn't answer. As in a replan, the solver runs with no
 transaction open, and what it was given is read again before anything is written.
 """
 
@@ -38,6 +39,8 @@ from jess.commands.planning.gathering import Gathered, gather
 from jess.commands.planning.in_the_way import ask_what_is_in_the_way
 from jess.commands.planning.offer_words import moved_words, planned_words
 from jess.commands.planning.offers import Offer, OfferedMove, for_conflicts, for_task, still_good
+from jess.commands.planning.own_answers import answered
+from jess.commands.planning.own_words import UnansweredError
 from jess.commands.planning.passed import Passed, find_slipped, keep_passed
 from jess.commands.planning.refusing import why_words
 from jess.commands.planning.result import Refusal, RefusedError, When
@@ -127,11 +130,15 @@ class _Keeping:
 
     async def _gather(self) -> tuple[Gathered, frozenset[str], list[UUID]]:
         """The plan as it is, the conflicts dealt with, and the new tasks that are ready, the most pressing first."""
+        gathered = await answered(self.work, self._read)
         async with self.work.transaction() as session:
-            gathered = await gather(session, self.clock(), self._held)
             known = await arriving.seen(session, gathered.week.now)
             new = arriving.ready_among(await arriving.new_tasks(session), gathered.wanted.values(), gathered.horizon)
         return gathered, known, sorted(new, key=lambda each: arriving.order_of(gathered.wanted[each]))
+
+    async def _read(self) -> Gathered:
+        async with self.work.transaction() as session:
+            return await gather(session, self.clock(), self._held)
 
     async def _around(self, gathered: Gathered) -> Gathered:
         """To look for free time in: what is written is checked against what was gathered."""
@@ -239,7 +246,7 @@ class _Keeping:
                     done = await write_changes(session, self.client, changes, said=said, actor=Actor.JESS, now=now)
                     change_set_id = done.change_set_id
                 await then(session, change_set_id)
-        except PlanOutdatedError:
+        except PlanOutdatedError, UnansweredError:
             return False
         except CalendarWriteFailedError as error:
             if error.event_id is not None and error.reason is not Reason.ACCOUNT:

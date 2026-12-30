@@ -43,6 +43,8 @@ export function refusedText(refusal: Refusal): string {
       return "Something changed each time while I was planning, so I planned nothing. Try again.";
     case "no_longer_free":
       return "That time is taken now, so nothing changed.";
+    case "rule_unanswered":
+      return `Your rule “${refusal.rule?.words ?? ""}” didn't work, so your plan stays as it is. Turn it off in Schedule rules to plan without it.`;
     case "failed":
       return "Something went wrong, so I planned nothing. Try again.";
   }

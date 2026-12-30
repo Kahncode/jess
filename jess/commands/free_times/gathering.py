@@ -51,7 +51,10 @@ class Around:
 
 async def gather_around(session: AsyncSession, client: SecretsClient, meeting: Meeting, now: datetime) -> Around:
     """
-    The calendars were synced just before. Raises `RefusedError` when one can't be read, `NoTimeZoneError` without one.
+    The calendars were synced just before.
+
+    Raises `RefusedError` when one can't be read, or a rule in your own words wasn't asked yet, and `NoTimeZoneError`
+    without a time zone.
 
     The weeks are whole, so that a weekly limit counts all of its week.
     """
@@ -62,12 +65,12 @@ async def gather_around(session: AsyncSession, client: SecretsClient, meeting: M
     blocks = tuple(each for each in every if in_weeks(each, horizon))
     placed = Placed(meeting_id, meeting.space_id, None, None, (), meeting.people)
     ids = {each.item_id for each in blocks}
-    hours = await read_hours(session, ids, horizon.days, horizon.ends_at, now, zone, also=(placed,))
+    taken = await taken_time(session, horizon.starts_at, horizon.ends_at)
+    hours = await read_hours(session, ids, horizon.days, horizon.ends_at, now, zone, taken, also=(placed,))
     asked = spans.Span(comes_at(meeting.first, None, zone), comes_at(meeting.last + _DAY, None, zone))
     allowed = as_spans(spans.meeting(hours.allowed[meeting_id], (asked,)))
     busy = tuple(
-        Busy(starts_at=each.starts_at, ends_at=each.ends_at, is_meeting=not each.out_of_office)
-        for each in await taken_time(session, horizon.starts_at, horizon.ends_at)
+        Busy(starts_at=each.starts_at, ends_at=each.ends_at, is_meeting=not each.out_of_office) for each in taken
     )
     week = Week(
         period=Span(starts_at=horizon.starts_at, ends_at=horizon.ends_at),

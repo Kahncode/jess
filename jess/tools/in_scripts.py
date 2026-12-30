@@ -21,6 +21,8 @@ _NEVER = frozenset(
         "files_list",
         "files_read",
         "files_write",
+        # With the user's words in a chat, and a script of its own
+        "rules_propose_own_words",
         "scripts_find",
         "scripts_read",
         "scripts_run",

@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from jess.commands.decisions.better_model import ModelBeside
 from jess.commands.decisions.day_email import MailDayBeside
 from jess.commands.decisions.message import AskedIn, MeetingChecked, MessageBeside, MessageShown
+from jess.commands.decisions.own_rule import OwnRuleBeside
 from jess.commands.decisions.planned import MovesBeside, NoFitBeside, PutOffBeside
 from jess.commands.decisions.recipient import RecipientBeside
 from jess.commands.decisions.templates import Fact
@@ -258,6 +259,7 @@ type Beside = Annotated[
     | LabelBeside
     | AllowBeside
     | RuleBeside
+    | OwnRuleBeside
     | InjectionBeside
     | StrangersBeside
     | MailDayBeside

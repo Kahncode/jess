@@ -110,6 +110,8 @@ _READ: LiteralString = (
     " SELECT id, 'library/shared/dates.py', user_id, repeat('a', 40) FROM runs LIMIT 1"
 )
 PLANNING_ROWS: list[LiteralString] = [
+    # What a rule in your own words answered, kept by the plan that asked it
+    "INSERT INTO rule_answers (user_id, digest, answers) SELECT user_id, repeat('0', 64), '{}' FROM items WHERE id = :item",
     "INSERT INTO measures (id, user_id, item_id, name, method) VALUES (uuidv7(), jess_user_id(), :item, 'km', 'asked')",
     (
         "INSERT INTO measure_readings (id, user_id, measure_id, value, read_at)"

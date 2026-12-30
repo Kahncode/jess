@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 # Jess's own, written for this run
-_NOT_OURS = ("--extend-exclude", "library/jess.py")
+_NOT_OURS = ("--extend-exclude", "library/jess.py", "--extend-exclude", "library/planning.py")
 _TYPES = ("-m", "pyright", "--project", "pyproject.toml", "--pythonpath", sys.executable)
 
 
