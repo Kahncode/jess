@@ -55,10 +55,13 @@ class SandboxTransport(ClientTransport):
     def __init__(self, start: Start) -> None:
         self._start = start
         self._running: asyncio.Task[Ended] | None = None
+        # Told to end while it was at work
+        self._told = False
 
     @property
-    def has_ended(self) -> bool:
-        return self._running is None or self._running.done()
+    def stopped(self) -> bool:
+        """It ended by itself, before it was told to."""
+        return self._running is not None and self._running.done() and not self._told
 
     @property
     def ended(self) -> Ended | None:
@@ -113,6 +116,7 @@ class SandboxTransport(ClientTransport):
 
     async def _end(self) -> None:
         assert self._running is not None  # noqa: S101 - started above
+        self._told = not self._running.done()
         try:
             async with asyncio.timeout(_ENDS_WITHIN_SECONDS):
                 await asyncio.shield(self._running)
@@ -168,13 +172,13 @@ def why(transport: SandboxTransport, error: Exception) -> CommandError:
     if isinstance(error, CommandError):
         return error
     get_logger().warning("A local server's answer can't be used", error=type(error).__name__)
-    return ServerStoppedError() if transport.has_ended else ServerFailedError()
+    return ServerStoppedError() if transport.stopped else ServerFailedError()
 
 
 @asynccontextmanager
 async def at_work(transport: SandboxTransport) -> AsyncIterator[LocalSession]:
     """From its first line to its last. Raises for one that doesn't start as such a server does."""
-    client = Client(transport, timeout=USE_SECONDS, init_timeout=LIST_SECONDS)
+    client = Client(transport, init_timeout=LIST_SECONDS)
     connected = False
     try:
         async with client:
@@ -183,5 +187,5 @@ async def at_work(transport: SandboxTransport) -> AsyncIterator[LocalSession]:
     except Exception as error:
         if connected:
             raise
-        silent = isinstance(error, TimeoutError) or (not transport.has_ended and "timed out" in str(error).lower())
+        silent = isinstance(error, TimeoutError) or "timed out" in str(error).lower()
         raise (ServerSilentError() if silent else why(transport, error)) from None

@@ -21427,14 +21427,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `version_changed`: another was found since. `package_refused` and the like: `detail` says why */
+            /** @description `not_accepted`: no version yet. `version_changed`: another was found since your look */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description `not_a_configuration`, or `host_refused` */
+            /** @description `not_a_configuration`, `host_refused`, or why its package can't be used */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -21840,14 +21840,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `version_changed`: another was found since. `package_refused` and the like: `detail` says why */
+            /** @description `not_accepted`: no version yet. `version_changed`: another was found since your look */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description `not_a_configuration`, or `host_refused` */
+            /** @description `not_a_configuration`, `host_refused`, or why its package can't be used */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -21891,14 +21891,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `version_changed`: another was found since. `package_refused` and the like: `detail` says why */
+            /** @description `not_accepted`: no version yet. `version_changed`: another was found since your look */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description `not_a_configuration`, or `host_refused` */
+            /** @description `not_a_configuration`, `host_refused`, or why its package can't be used */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -22215,14 +22215,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `version_changed`: another was found since. `package_refused` and the like: `detail` says why */
+            /** @description `not_accepted`: no version yet. `version_changed`: another was found since your look */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description `not_a_configuration`, or `host_refused` */
+            /** @description `not_a_configuration`, `host_refused`, or why its package can't be used */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -22269,14 +22269,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `version_changed`: another was found since. `package_refused` and the like: `detail` says why */
+            /** @description `not_accepted`: no version yet. `version_changed`: another was found since your look */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description `not_a_configuration`, or `host_refused` */
+            /** @description `not_a_configuration`, `host_refused`, or why its package can't be used */
             422: {
                 headers: {
                     [name: string]: unknown;

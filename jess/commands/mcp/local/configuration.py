@@ -180,7 +180,7 @@ def _package_of(words: list[str]) -> _Package:
         return _python(rest[1:])
     if command in {"npx", "bunx"}:
         return _node(rest)
-    if (command, rest[:1]) in {("npm", ["exec"]), ("pnpm", ["dlx"]), ("yarn", ["dlx"])}:
+    if [command, *rest[:1]] in (["npm", "exec"], ["pnpm", "dlx"], ["yarn", "dlx"]):
         return _node(rest[1:])
     # Of its own: a program or a script that you have
     own = command in {"python", "python3", "node", "uv", "deno", "bun", "sh", "bash", "java"} or _is_path(words[0])

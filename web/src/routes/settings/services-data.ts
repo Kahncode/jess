@@ -39,7 +39,8 @@ export const REFUSALS = {
   package_too_new:
     "It was published less than a week ago. I wait a week, in case someone finds it does harm.",
   package_vulnerable: "It, or something it needs, has a known security hole, so I don't run it.",
-  package_refused: "I can't get this package as the configuration asks for it.",
+  package_refused:
+    "I can't get this package as the configuration asks for it. I also leave out what is under a week old.",
   bad_requirement: "I can't get this package as the configuration asks for it.",
   bad_lock: "The package index doesn't say enough about it for me to trust it.",
   not_accepted: "Say yes to its version first.",

@@ -29,9 +29,11 @@ router = APIRouter(prefix="/mcp", tags=["mcp"])
 _REFUSED: dict[int | str, dict[str, Any]] = {
     HTTPStatus.NOT_FOUND: {"description": "No such server in the sandbox, or no such key of it"},
     HTTPStatus.CONFLICT: {
-        "description": "`version_changed`: another was found since. `package_refused` and the like: `detail` says why"
+        "description": "`not_accepted`: no version yet. `version_changed`: another was found since your look"
     },
-    HTTPStatus.UNPROCESSABLE_CONTENT: {"description": "`not_a_configuration`, or `host_refused`"},
+    HTTPStatus.UNPROCESSABLE_CONTENT: {
+        "description": "`not_a_configuration`, `host_refused`, or why its package can't be used"
+    },
     HTTPStatus.SERVICE_UNAVAILABLE: {"description": "The vault or the sandbox doesn't answer"},
 }
 

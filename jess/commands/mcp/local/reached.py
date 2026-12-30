@@ -57,7 +57,7 @@ async def follow(session: AsyncSession, recorded: set[UUID]) -> None:
         .distinct()
         .order_by(server, RunReached.host)
     )
-    for server_id, host in (await session.execute(query)).tuples().all():
+    for server_id, host in (await session.execute(query)).all():
         await _refused(session, UUID(server_id), host)
 
 

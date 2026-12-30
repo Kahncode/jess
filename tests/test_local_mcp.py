@@ -9,6 +9,7 @@ from uuid import UUID
 
 import pytest
 
+from jess.commands.decisions.views import read_decision
 from jess.commands.mcp.local import kept, process
 from jess.commands.mcp.local.folders import folder_of
 from jess.commands.runs.leases import HeldRun
@@ -116,6 +117,45 @@ async def test_a_host_that_was_not_accepted_is_refused_and_offered_once(desk: Lo
     async with desk.mcp.effects.run() as held:
         assert await said(held, "ask", f"http://{OTHER}/v1") == "served"
     assert [each.headers["authorization"] for each in desk.sent_to(OTHER)] == [f"Bearer {KEY}"]
+
+
+async def test_an_action_of_it_waits_for_a_yes_and_is_then_done_once(desk: LocalDesk) -> None:
+    server = await desk.connect()
+    async with desk.mcp.effects.run() as held:
+        assert (await use(held, "send", words="Hello")).content["state"] == "asked"
+    kept = folder_of(UUID(server["id"]))
+    assert kept.read().files == {}
+    [card] = await desk.mcp.jess.cards()
+    async with desk.mcp.work.transaction() as session:
+        view = await read_decision(session, UUID(card["id"]))
+    await desk.mcp.effects.answer(view)
+    assert (await desk.mcp.effects.carry_out()).state == "done"
+    assert kept.read().files == {"sent.txt": b"Hello"}
+
+
+@pytest.mark.parametrize(
+    ("package", "why"),
+    [
+        ({"days_ago": 2}, "package_refused"),
+        ({"hole": True}, "package_vulnerable"),
+    ],
+)
+async def test_a_package_of_node_is_held_to_the_rules_of_python_s(
+    desk: LocalDesk, package: dict[str, Any], why: str
+) -> None:
+    """What it needs, too: here `units`, of which `weather` takes this one version."""
+    if package.pop("hole", False):
+        desk.indexes.node.holes["units"] = {
+            "id": 1,
+            "url": "https://example.org/GHSA-invented",
+            "title": "Invented",
+            "severity": "high",
+            "vulnerable_versions": "<3",
+        }
+    desk.indexes.node.publish("units", "2.1.0", **package)
+    [added] = (await desk.paste(Weather=WEATHER))["servers"]
+    refused = await desk.mcp.ask("POST", f"/servers/{added['id']}/version")
+    assert (refused.status_code, refused.json()["error"]) == (422, why), refused.text
 
 
 async def test_a_new_version_is_not_used_before_a_yes(desk: LocalDesk) -> None:
