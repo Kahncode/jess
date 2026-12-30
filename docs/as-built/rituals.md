@@ -62,4 +62,4 @@ A ritual is a check-in: its next time is what [a decision waits for](notificatio
 
 What the brief, the wrap and the weekly review showed has [its screens](frontend.md).
 
-**Not yet:** the screen of what any other ritual showed; skills and scripts as parts (M12).
+**Not yet:** the screen of what any other ritual showed; skills and scripts as parts of their own (M12); a part's run may [follow a skill](skills.md).

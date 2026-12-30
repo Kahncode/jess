@@ -4,8 +4,8 @@ Changes that wait (tech §4.6), to scripts and skills alike: kept apart from wha
 What a run learned from someone else's words is always one. What each holds is in its rows, never in `skills/`.
 """
 
-import re
 from collections.abc import Mapping
+from dataclasses import asdict, dataclass
 from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Self
@@ -19,6 +19,7 @@ from jess.commands.brain.in_runs import run_at_work
 from jess.commands.layer import Actor, Command, CommandError, Done, NotForRunsError, NotFoundError, execute
 from jess.commands.library.recorded import LibraryCommand, limit, record_check, settle, write_files
 from jess.commands.spaces import SpaceNotFoundError
+from jess.data_repo import blob_id
 from jess.db.fencing import fence_of
 from jess.db.library_models import LibraryDraft, LibraryDraftFile, LibraryFile
 from jess.db.models import Space
@@ -26,8 +27,6 @@ from jess.db.user import require_user
 from jess.library.checks import Described
 from jess.library.tree import digest_of, is_module, is_test
 
-# A skill's files, by their paths in `skills/`
-_SKILL_FILE = re.compile(r"prose/[a-z0-9][a-z0-9-]{0,63}(/[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}){1,4}")
 _NAMED_AT_MOST = 3
 
 
@@ -51,15 +50,6 @@ class BadDraftError(CommandError):
         super().__init__(f"A change of this kind can't be to {path!r}")
 
 
-class SkillDraftError(CommandError):
-    """Skills have no version in use, so a change to one waits, and can be dropped."""
-
-    code = "skills_not_in_use"
-
-    def __init__(self) -> None:
-        super().__init__("Skills aren't in use yet: this change to one goes on waiting")
-
-
 class DraftView(BaseModel):
     id: UUID
     kind: DraftKind
@@ -72,10 +62,22 @@ class DraftView(BaseModel):
     # Jess had read someone else's words when it wrote this
     from_outside: bool
     space_id: UUID | None
+    # A release's changes to a skill of Jess's own that you changed, put together with yours
+    of_release: bool
     created_at: datetime
 
 
-def _plain(text: str) -> str:
+@dataclass(frozen=True)
+class Said:
+    """What is said of a change that waits: why, what would be different, and an example of it."""
+
+    why: str
+    different: str
+    before: str
+    after: str
+
+
+def plain_text(text: str) -> str:
     if "\0" in text:
         msg = "text without a NUL"
         raise ValueError(msg)
@@ -86,10 +88,10 @@ def _said(most: int) -> object:
     return StringConstraints(strip_whitespace=True, min_length=1, max_length=most)
 
 
-Content = Annotated[str, StringConstraints(max_length=100_000), AfterValidator(_plain)]
-Why = Annotated[str, _said(500), AfterValidator(_plain)]
-Different = Annotated[str, _said(1_000), AfterValidator(_plain)]
-Example = Annotated[str, _said(4_000), AfterValidator(_plain)]
+Content = Annotated[str, StringConstraints(max_length=100_000), AfterValidator(plain_text)]
+Why = Annotated[str, _said(500), AfterValidator(plain_text)]
+Different = Annotated[str, _said(1_000), AfterValidator(plain_text)]
+Example = Annotated[str, _said(4_000), AfterValidator(plain_text)]
 
 
 async def list_drafts(session: AsyncSession) -> list[DraftView]:
@@ -113,8 +115,9 @@ async def read_draft(session: AsyncSession, draft_id: UUID) -> tuple[DraftView, 
 
 
 def _view(draft: LibraryDraft, paths: list[str]) -> DraftView:
-    fields = DraftView.model_fields.keys() - {"paths"}
-    return DraftView.model_validate({name: getattr(draft, name) for name in fields} | {"paths": paths})
+    fields = DraftView.model_fields.keys() - {"paths", "of_release"}
+    said = {name: getattr(draft, name) for name in fields}
+    return DraftView.model_validate(said | {"paths": paths, "of_release": draft.release is not None})
 
 
 def named(paths: list[str]) -> str:
@@ -129,17 +132,65 @@ def named(paths: list[str]) -> str:
     return ", ".join(said[:_NAMED_AT_MOST]) + (f" and {more} more" if more > 0 else "")
 
 
-async def _remove(session: AsyncSession, draft_id: UUID) -> None:
+async def remove_draft(session: AsyncSession, draft_id: UUID) -> None:
     await session.execute(delete(LibraryDraftFile).where(LibraryDraftFile.draft_id == draft_id))
     await session.execute(delete(LibraryDraft).where(LibraryDraft.id == draft_id))
 
 
-class KeepDraft(LibraryCommand[DraftView]):
+async def keep_draft_rows(  # noqa: PLR0913 - a draft's columns
+    session: AsyncSession,
+    kind: DraftKind,
+    files: Mapping[str, str | None],
+    said: Said,
+    *,
+    space_id: UUID | None = None,
+    release: str | None = None,
+) -> UUID:
     """
-    Keep a change that waits for you. Nothing in use changes.
+    Its rows. Whether it comes from outside is read from the run that keeps it, and what it was made on from what is in use.
 
-    Whether it comes from outside is read from the run that keeps it, and what it was made on from what is in use.
+    `release`: the skill and the versions that code put together for you, once.
     """
+    run, user_id, draft_id = await run_at_work(session), await require_user(session), uuid7()
+    if release is not None:
+        run = None  # met on the way of a run, and none of its words
+    versions = await _in_use(session, kind, files)
+    about = {"kind": kind.value, "from_outside": run is not None and run.tainted, "space_id": space_id}
+    about |= {"run_id": None if run is None else run.id, "release": release}
+    await session.execute(insert(LibraryDraft).values(id=draft_id, user_id=user_id, **asdict(said), **about))
+    rows = [
+        {"id": uuid7(), "user_id": user_id, "draft_id": draft_id, "path": path}
+        | {"made_on": versions.get(path), "content": content}
+        for path, content in files.items()
+    ]
+    await session.execute(insert(LibraryDraftFile), rows)
+    return draft_id
+
+
+async def _in_use(session: AsyncSession, kind: DraftKind, paths: Mapping[str, object]) -> dict[str, str | None]:
+    """The version of each that is in use now, by the id git gives it."""
+    if kind is DraftKind.SCRIPT:
+        query = select(LibraryFile.path, LibraryFile.in_use).where(LibraryFile.path.in_(paths))
+        return {path: version for path, version in (await session.execute(query)).all()}  # noqa: C416 - typed rows
+    from jess.commands.skills.recorded import content_of, read_rows  # noqa: PLC0415 - skills use these drafts
+
+    rows = await read_rows(session)
+    held = {path: each for name, row in rows.items() for path, each in content_of(row).files(name).items()}
+    return {path: None if held.get(path) is None else blob_id(str(held[path]).encode()) for path in paths}
+
+
+async def _settle(session: AsyncSession, kind: DraftKind) -> None:
+    """What you changed by hand is recorded first, as your own change."""
+    if kind is DraftKind.SCRIPT:
+        await settle(session)
+        return
+    from jess.commands.skills import recorded as skills  # noqa: PLC0415 - as above
+
+    await skills.settle(session)
+
+
+class KeepDraft(LibraryCommand[DraftView]):
+    """Keep a change that waits for you. Nothing in use changes."""
 
     command = "library.keep_draft"
     kind: DraftKind
@@ -151,25 +202,20 @@ class KeepDraft(LibraryCommand[DraftView]):
     after: Example
     space_id: UUID | None = None
 
+    async def prepare(self, session: AsyncSession) -> None:
+        await _settle(session, self.kind)
+
     async def apply(self, session: AsyncSession) -> Done[DraftView]:
-        for path in self.files:
-            if not (is_module(path) if self.kind is DraftKind.SCRIPT else _SKILL_FILE.fullmatch(path)):
-                raise BadDraftError(path)
+        if self.kind is DraftKind.SKILL:
+            from jess.commands.skills.writing import check_draft  # noqa: PLC0415 - as above
+
+            await check_draft(session, self.files)
+        elif bad := [path for path in self.files if not is_module(path)]:
+            raise BadDraftError(bad[0])
         if self.space_id is not None and await session.get(Space, self.space_id) is None:
             raise SpaceNotFoundError
-        run, user_id, draft_id = await run_at_work(session), await require_user(session), uuid7()
-        in_use = select(LibraryFile.path, LibraryFile.in_use).where(LibraryFile.path.in_(self.files))
-        versions = {path: version for path, version in (await session.execute(in_use)).all()}  # noqa: C416 - typed rows
-        said = self.model_dump(include={"why", "different", "before", "after", "space_id"})
-        about = {"kind": self.kind.value, "from_outside": run is not None and run.tainted}
-        about["run_id"] = None if run is None else run.id
-        await session.execute(insert(LibraryDraft).values(id=draft_id, user_id=user_id, **said, **about))
-        rows = [
-            {"id": uuid7(), "user_id": user_id, "draft_id": draft_id, "path": path}
-            | {"made_on": versions.get(path), "content": content}
-            for path, content in self.files.items()
-        ]
-        await session.execute(insert(LibraryDraftFile), rows)
+        said = Said(self.why, self.different, self.before, self.after)
+        draft_id = await keep_draft_rows(session, self.kind, self.files, said, space_id=self.space_id)
         view, _ = await read_draft(session, draft_id)
         return Done(f"Kept a change to {named(view.paths)} for you to look at", view, self.space_id)
 
@@ -196,7 +242,11 @@ class DropDraft(Command[None]):
 
     async def apply(self, session: AsyncSession) -> Done[None]:
         view, _ = await read_draft(session, self.draft_id)
-        await _remove(session, self.draft_id)
+        if view.of_release:
+            from jess.commands.skills.shipping import settled_with_release  # noqa: PLC0415 - as above
+
+            await settled_with_release(session, self.draft_id)
+        await remove_draft(session, self.draft_id)
         return Done(f"Dropped the change to {named(view.paths)}", None, view.space_id)
 
     @classmethod
@@ -207,7 +257,7 @@ class DropDraft(Command[None]):
 
 class UseDraft(LibraryCommand[None]):
     """
-    Use a change that waited, as `jess.commands.library.using_drafts` checked it, on what is in use now.
+    Use a change to scripts that waited, as `jess.commands.library.using_drafts` checked it, on what is in use now.
 
     Only you do, and `write_files` refuses it unless the library it makes passed its checks.
     """
@@ -223,13 +273,13 @@ class UseDraft(LibraryCommand[None]):
         if fence_of(session) is not None:
             raise NotForRunsError(self.command)
         view, _ = await read_draft(session, self.draft_id)
-        if view.kind is DraftKind.SKILL:
-            raise SkillDraftError
+        if view.kind is not DraftKind.SCRIPT:
+            raise BadDraftError(view.paths[0])
         summary = f"Used the change to {named(view.paths)}"
         files = {path: None if text is None else text.encode() for path, text in self.files.items()}
         await write_files(session, files, self.scripts, summary)
         await limit(session, view.paths, view.space_id)
-        await _remove(session, self.draft_id)
+        await remove_draft(session, self.draft_id)
         return Done(summary, None, view.space_id)
 
     @classmethod

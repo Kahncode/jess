@@ -1,8 +1,8 @@
 """
 `/api/library/drafts`: the changes to scripts and skills that wait for you (tech §4.6): list them, use one, drop one.
 
-Using one answers once its checks ran again. 422 `checks_failed` with the `problems`, or 409 `draft_outdated`: it goes on
-waiting.
+Using one answers once its checks ran again. 422 `checks_failed` with the `problems`, or 409 `draft_outdated`, or
+`edit_waits` when your own change to the skill by hand isn't in use yet: it goes on waiting.
 """
 
 from http import HTTPStatus
@@ -23,7 +23,9 @@ from jess.library.bench import Bench
 router = APIRouter(prefix="/library/drafts", tags=["library"])
 _NOT_FOUND: dict[int | str, dict[str, Any]] = {HTTPStatus.NOT_FOUND: {"description": "No such change waits"}}
 _REFUSED = _NOT_FOUND | {
-    HTTPStatus.CONFLICT: {"description": "What it changes was changed since, in the same place: it goes on waiting"},
+    HTTPStatus.CONFLICT: {
+        "description": "What it changes was changed since, in the same place, or by hand and isn't in use yet: it goes on waiting"
+    },
     HTTPStatus.UNPROCESSABLE_CONTENT: {"description": "Its checks failed, with the `problems`: it goes on waiting"},
     HTTPStatus.SERVICE_UNAVAILABLE: {"description": "No program can be run now"},
 }

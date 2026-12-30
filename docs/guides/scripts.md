@@ -16,7 +16,7 @@ data/skills/
 │   └── scripts/            one module for each script
 │       ├── total.py
 │       └── total_test.py
-└── prose/<name>/           prose skills. Not in use yet
+└── prose/<name>/           a skill: SKILL.md and example.json (as-built/skills.md)
 ```
 
 - **Only `shared/` and `scripts/` are written in.** A module's name is in lower case, with digits and underscores, 60 characters at most. `library/needs.py` and the `__init__.py` files are Jess's own.
@@ -156,6 +156,13 @@ It is [jess/library/seed/](../../jess/library/seed/pyproject.toml), a project of
 - **Lock it again,** after changing its `pyproject.toml`: `uv lock --project jess/library/seed`. It takes no version under 7 days old.
 - **Its lock also makes the sandbox's image:** ruff, pyright, pytest and Pydantic are installed there from it, by hash. Dependabot proposes newer ones.
 - **It reaches new instances only.** One that has a library keeps its own.
+
+## Changing a skill that comes with Jess
+
+Each is a folder of [jess/skills/shipped/](../../jess/skills/shipped/theme/SKILL.md), a `SKILL.md` and its `example.json`, within [the limits](../as-built/skills.md#a-skill). `tests/test_skills.py` checks them, and that each has an example.
+
+- **It reaches every instance,** at its first use after the release: put together with the user's version if they changed it ([as built](../as-built/skills.md#those-that-come-with-jess)).
+- **The `theme` skill repeats** the tokens of `web/design/tokens.json`, the class names and the rules of [DESIGN.md](../design/DESIGN.md#themes), as Jess can't read them. Nothing checks that they agree, so change it with them.
 
 ## Limits
 

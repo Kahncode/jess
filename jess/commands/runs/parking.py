@@ -82,6 +82,7 @@ async def go_on_from(session: AsyncSession, asked: Run, given: dict[str, Any]) -
     """Queue the run that goes on from where this one was, which its caller holds, with what it was `given` since."""
     from jess.commands.runs.agents import queue_run  # noqa: PLC0415 - which parks runs with this module
     from jess.commands.runs.leases import NewRun, RunKind  # noqa: PLC0415
+    from jess.commands.skills.uses import carry_uses  # noqa: PLC0415
 
     assert asked.state is not None  # noqa: S101 - whoever calls looked
     new = NewRun(
@@ -98,6 +99,7 @@ async def go_on_from(session: AsyncSession, asked: Run, given: dict[str, Any]) -
     )
     run_id = await queue_run(session, job_app.tasks[asked.state["job"]], new)
     await carry_sources(session, asked.id, run_id)
+    await carry_uses(session, asked.id, run_id)
     await session.execute(update(Run).where(Run.id == asked.id).values(state=None))
     work = update(HandedWork).where(HandedWork.run_id == asked.id)
     await session.execute(work.values(run_id=run_id, state="working", doing=None))

@@ -94,6 +94,7 @@ from jess.db.scheduling_models import (
 from jess.db.secret_models import SecretRow, SecretUse
 from jess.db.series_models import Occurrence, Series
 from jess.db.settings_models import Shortcut, UserSettings
+from jess.db.skill_models import SkillCheck, SkillRow, SkillUse
 from jess.db.source_models import SourceLink, SourceRow, SourceSegment
 from jess.db.time_models import Routine, Run, Wake
 from jess.db.update_models import UpdateOffer, UpdateResult
@@ -177,6 +178,9 @@ __all__ = [
     "SetupCode",
     "Shortcut",
     "SignInSession",
+    "SkillCheck",
+    "SkillRow",
+    "SkillUse",
     "SourceLink",
     "SourceRow",
     "SourceSegment",

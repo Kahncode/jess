@@ -67,6 +67,7 @@ from jess.api.scheduling import router as scheduling_router
 from jess.api.secrets import router as secrets_router
 from jess.api.send_list import router as send_list_router
 from jess.api.series import router as series_router
+from jess.api.skills import router as skills_router
 from jess.api.slow_burn import router as slow_burn_router
 from jess.api.sources import router as sources_router
 from jess.api.spaces import router as spaces_router
@@ -139,6 +140,7 @@ def _all_routes() -> APIRouter:
         labels_router,
         library_drafts_router,
         library_services_router,
+        skills_router,
         decisions_router,
         onboarding_router,
         theme_router,

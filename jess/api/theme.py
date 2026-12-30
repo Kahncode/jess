@@ -21,13 +21,11 @@ from jess.api.written import Written
 from jess.commands import Actor, Executed, execute
 from jess.commands.layer import record_entry
 from jess.commands.settings import KeepTheme
-from jess.theme import FILE_LIMIT, TOTAL_LIMIT, Folder, ThemeFolder, media_type
+from jess.theme import CHANGING, FILE_LIMIT, TOTAL_LIMIT, Folder, ThemeFolder, media_type
 from jess.theme_json import ThemeJson
 
 router = APIRouter(prefix="/theme", tags=["theme"])
 
-# One change to the theme's folder at a time: an upload never lands in the middle of a Keep's copy
-_changing = asyncio.Lock()
 # A file of the theme is a style, a font or an image: opened as a document, it is sandboxed and loads nothing
 _FILE_HEADERS = {
     "Cache-Control": "private, no-cache",
@@ -106,7 +104,7 @@ async def get_theme_file(request: Request, folder: Folder, name: FileName) -> Fi
 async def add_theme_file(request: Request, name: FileName) -> ThemeView:
     """Add a file to the draft, or replace the one of that name. The body is the file, as it is."""
     folder, content = _folder(request), await request.body()
-    async with _changing:
+    async with CHANGING:
         await asyncio.to_thread(folder.add, name, content)
     return await asyncio.to_thread(_view, folder)
 
@@ -114,7 +112,7 @@ async def add_theme_file(request: Request, name: FileName) -> ThemeView:
 @router.delete("/draft/{name}", responses=_REFUSED)
 async def remove_theme_file(request: Request, name: FileName) -> ThemeView:
     folder = _folder(request)
-    async with _changing:
+    async with CHANGING:
         await asyncio.to_thread(folder.remove, name)
     return await asyncio.to_thread(_view, folder)
 
@@ -129,7 +127,7 @@ async def remove_theme_file(request: Request, name: FileName) -> ThemeView:
 async def keep_theme(request: Request, session: Session) -> Written[ThemeView]:
     """Make the draft the live theme, in one step, and turn the theme on. A failure leaves the old theme live."""
     folder = _folder(request)
-    async with _changing:
+    async with CHANGING:
         await asyncio.to_thread(folder.keep)
     done = await execute(session, KeepTheme(), actor=Actor.YOU)
     view = await asyncio.to_thread(_view, folder)

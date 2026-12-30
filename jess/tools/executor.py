@@ -17,10 +17,12 @@ from uuid import UUID
 from pydantic import ValidationError
 from sqlalchemy import func, insert, update
 
+from jess.commands.effects.requesting import RequestEffect
 from jess.commands.layer import CommandError
 from jess.commands.refused import AskedYouError
 from jess.commands.runs.events import add_event
 from jess.commands.runs.leases import HeldRun
+from jess.commands.skills.relying import ready_for_effects
 from jess.db.fencing import RunStoppedError
 from jess.db.pause import JessIsUpdatingError
 from jess.db.plain import plain
@@ -106,6 +108,9 @@ async def _run(call: Call, name: str, arguments: dict[str, Any]) -> _Ended:
         problems = [{"where": list(each["loc"]), "problem": each["msg"]} for each in error.errors()]
         return _stopped("failed", "invalid_arguments", "These arguments aren't valid", problems=problems)
     try:
+        if RequestEffect.command in tool.commands:
+            # What it does outside Jess never comes of a skill whose example wasn't checked
+            await ready_for_effects(held)
         result = await tool.function(replace(call, commands=tool.commands), given)
     except CommandError as error:
         return await _refused(error, gate)

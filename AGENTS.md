@@ -28,7 +28,7 @@ jess/
 ├── deploy/                the production Compose file, PostgreSQL's first-start files, the settings of the sandbox's proxies and what starts Tailscale for the home route, what goes in /srv/jess/config
 ├── .claude/settings.json  shared Claude Code permissions
 ├── .github/               CI (`ci-ok` is the one required check), the Nightly workflow (the end-to-end journeys), the Model benchmark workflow (by hand), the tare workflow (the code's daily measures, on GitHub Pages), the Release workflow, secret scan rules, Dependabot
-├── jess/                  the app: API, worker, jobs, imports, the agents' tools, the script library's checks and seed (`library/`), database, migrations, config, Dockerfile
+├── jess/                  the app: API, worker, jobs, imports, the agents' tools, the script library's checks and seed (`library/`), the skills' limits and those that come with Jess (`skills/`), database, migrations, config, Dockerfile
 ├── jess_brain/            the `brain` container: what runs GBrain, the brain's search, with its own image; the standard library alone, never imports `jess`
 ├── jess_backups/          the `backups` container: the database's nightly full backup with wal-g, in the image; never imports `jess`
 ├── jess_sandbox/          the `sandbox` container: runs programs for Jess, each apart from the others with bubblewrap, with its own image; the standard library and `shared/sandbox_frames.py` alone, never imports `jess`

@@ -1,0 +1,63 @@
+# Skills
+
+A written way of doing what code can't decide: Jess reads one, follows it with care, and keeps your own changes to it (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D173](../spec/decisions.md). `jess/skills/`, `jess/commands/skills/`, `jess/tools/skills.py`, `skills_writing.py` and `theme.py`, `jess/api/skills.py`; migration 0108; tables `skills`, `skill_checks` and `skill_uses`, and the drafts of [the script library](scripts.md#changes-that-wait).
+
+| Where | What |
+| --- | --- |
+| [jess/skills/](../../jess/skills/__init__.py) | what works on the text alone: how a skill is written and its limits, its recorded example, and a release's version put together with yours |
+| [jess/skills/shipped/](../../jess/skills/shipped/theme/SKILL.md) | the skills that come with Jess: `theme`, so far |
+| [jess/commands/skills/](../../jess/commands/skills/__init__.py) | the files with the rows that record them, what became of each use, the example's check, the card and the fix |
+
+## A skill
+
+`data/skills/prose/<name>/SKILL.md`, and its recorded example beside it, `example.json`. The text starts with its name, its description (when to use it), and if it needs them the scripts it calls and the one space it is for.
+
+Refused with why (`bad_skill`), whoever writes it:
+
+- a description over 160 bytes, or more than 12 KB in all;
+- more than two lines with "never", "IMPORTANT" or "MUST": this belongs in code;
+- a header with anything else in it, a space there isn't, or an example that can't be checked.
+
+The version in use is kept in its row, so what a run reads never depends on a file half written. **A change by hand** is committed and recorded as yours at the next use. If it can be a skill, it is in use at once. If it can't, your file stays as you left it, the version before goes on being used, and `skills_find` and `skills_read` say why. A new one of yours with a mistake is found too, so Jess can mend it, but no run follows it. A draft isn't used meanwhile (`edit_waits`): it would write over your file. Undo, past versions and drafts are as for scripts.
+
+## In a run
+
+- **The index** is in the stable part of a chat, and of a run outside one: each name with when to use it, in 4 KB at most. When they don't all fit, those read the most are kept, and it says how many more there are. The rest is read on demand.
+- **The tools:** `skills_find`, `skills_read` and `skills_write`, and `skills_corrected` in a chat or a part of a ritual. A [chat of another agent](agent-keys.md#talking-to-jess) has none of them, and no index, and a [script](scripts.md#the-tools) can't call them. A skill comes back as guidance, never as your words. It gives a run no tool: a run has those of its grants, whatever it reads.
+- **From outside:** what a run fetches is someone else's words, so the skill Jess writes from it, with its scripts, is a draft. Nothing is in use before your yes.
+
+## Before a routine or an effect relies on one
+
+`relying.py`. The example is one recorded input, with typed answers it must come to. A model without tools follows the skill on it, and code compares the answers. The result is kept for each version in `skill_checks`, so a change is checked again, and only once.
+
+- **A routine:** `skills_read` checks it first, in any run without a chat and in a ritual's chat. No example, or one that fails: `skill_not_ready`, and the run goes on without the skill.
+- **An effect:** every tool that can ask for one checks what the run read, and what its chat read before, or the chat that [handed it its work](chat.md#work-in-the-background). The command that asks for the effect refuses too, by itself.
+
+## When it goes wrong
+
+A run that followed a skill went wrong when it failed, or when you corrected what it gave. The correction must be your own words, found in the chat. After two in a row on the version in use:
+
+- **A fix is written,** unless one is on its way or waits for you, by `skills.fix_run`: a model without tools that reads the skill and what became of both runs. It is a draft. Nothing in use changes. If you changed the skill meanwhile, there is no draft.
+- **A routine that uses it asks first:** its next run ends `blocked`, with a card (`skills.failing`), **Run it anyway** or **Skip this time**. A yes is for one run. It stops once the skill changes or a run goes well. The try right after a correction proves nothing by itself.
+
+A routine uses a skill once one of its runs read it, for as long as there is such a routine.
+
+## Parked
+
+Nothing read it for 90 days, and it didn't change: it is out of the index, still found by `skills_find`, and back once it is read. Never when a routine uses it or you pinned it. It is worked out each time, not stored, and nothing is ever deleted.
+
+## Those that come with Jess
+
+Copied at the first use after a release (`shipping.py`). One you never changed is updated, unless a change of yours by hand isn't in use: the update would write over it. One you changed is put together with the release: what is new is added to yours, and where both changed the same thing, yours stays. It waits as a draft that says what is new and what stays yours. When the two together would be over a limit, there is no draft: yours stays, and that release's changes are set aside. The draft is made again when either version changes, and goes once there is nothing left to put together; dropping it sets aside that release's changes only, never a later one's. What you undo of a release is set aside the same way: an update, a draft, or a skill it added. One you removed stays away, and a skill of yours with the same name is left alone.
+
+**The theme:** with `theme_read` and `theme_write`, in a chat only, Jess writes the files of `data/theme/draft/`, never the live ones. What the draft held is committed first. Its text is read as someone else's words, since a theme you uploaded may come from anyone. You preview it and keep it in Settings, Theme ([the theme](backend.md#theme)).
+
+## The API
+
+`GET /api/library/skills` (each with when it was used, by which routines, and whether it is parked, failing or pinned) and `PUT /api/library/skills/{name}/pinned`. The changes that wait are in `/api/library/drafts`.
+
+**Not yet:** the screens, the other skills that come with Jess, learning by itself and the weekly curator.
+
+## Tests
+
+`tests/test_skills.py` (limits, changes by hand, parking, releases), `tests/test_skills_in_routines.py` (the example, corrections, the fix, the card), `tests/test_skills_security.py` (no tool from a skill, no effect from one unchecked, one from outside, the theme's draft).

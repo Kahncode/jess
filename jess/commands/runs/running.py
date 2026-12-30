@@ -109,9 +109,13 @@ async def move_wake(session: AsyncSession, run: Run, routine: Routine | None) ->
 
 async def _run(session: AsyncSession, run: Run, routine: Routine | None) -> tuple[Run, list[str]]:
     """Run it past the preflight and the skip, and record how it ended. Return it, with what it missed."""
+    from jess.commands.skills.asking import ask_first  # noqa: PLC0415 - which uses the routines' cards
+
     if missing := await preflight(session, routine):
         return await _finish(session, run.id, status="blocked", output=f"Missing: {', '.join(missing)}"), missing
     assert routine is not None  # noqa: S101 - the preflight checks it
+    if run.trigger == "wake" and (asked := await ask_first(session, run)) is not None:
+        return await _finish(session, run.id, status="blocked", output=asked), []
     digest = await sources_digest(session, routine)
     if run.trigger == "wake" and await unchanged_since_it_worked(session, run, digest):
         output = "Skipped: nothing it reads changed since its last run"

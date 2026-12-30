@@ -107,6 +107,9 @@ class LibraryDraft(Base):
     space_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("spaces.id"))
     # The run that wrote it. Not a key: an undo may bring the draft back
     run_id: Mapped[UUID | None] = mapped_column(Uuid)
+    # A release's changes to a skill, put together with yours by code: the skill, and the digests of the release's
+    # version and of yours
+    release: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = created_at_column()
 
 

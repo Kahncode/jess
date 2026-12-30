@@ -7,7 +7,7 @@ An agent's job outside a chat (tech §1.8): a routine's, or Jess's own work.
         return await in_background(held, task)
 
 When it asks you something it ends, so it holds no worker, and your answer starts a run of the same job, which goes on
-from there, with the same stable part: what the task says, how to work with you, the index of the scripts,
+from there, with the same stable part: what the task says, how to work with you, the indexes of the scripts and the skills,
 then the core facts. Its calls are never typed ones: at a limit, it stops (D99).
 """
 
@@ -31,6 +31,7 @@ from jess.commands.models.roles import Role
 from jess.commands.runs.leases import HeldRun
 from jess.commands.runs.parking import Parked
 from jess.commands.runs.registry import Outcome, RunResult
+from jess.commands.skills.listing import skill_index
 from jess.db.plain import plain
 from jess.tools.loaded import CORE_LOADED, Loaded, record_sources
 
@@ -91,8 +92,10 @@ async def _stable(held: HeldRun, told: str) -> str:
         working = await how_to_work(session, await item_space(session, held.item_id))
         if core := await core_facts(session):
             await record_sources(session, held.id, Loaded(pages=CORE_LOADED))
-        scripts = None
+        scripts = skills = None
+        spaces = await spaces_of(session, item_id=held.item_id, chat_id=held.about_chat_id)
         if "scripts_run" in held.grants:
-            spaces = await spaces_of(session, item_id=held.item_id, chat_id=held.about_chat_id)
             scripts = await script_index(session, spaces)
-    return "\n\n".join(each for each in (told, working, scripts, core) if each)
+        if "skills_read" in held.grants:
+            skills = await skill_index(session, spaces, datetime.now(UTC))
+    return "\n\n".join(each for each in (told, working, scripts, skills, core) if each)

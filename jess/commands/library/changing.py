@@ -98,7 +98,7 @@ class ClaimedChangeError(CommandError):
     code = "needs_yes"
 
     def __init__(self) -> None:
-        super().__init__("After reading someone else's words, a change to a script waits for the user")
+        super().__init__("After reading someone else's words, this change waits for the user")
 
 
 class KeepFiles(LibraryCommand[list[str]]):

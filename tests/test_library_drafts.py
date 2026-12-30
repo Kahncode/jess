@@ -171,11 +171,7 @@ async def test_one_that_only_limits_a_script_to_a_space_does_so_once_used(bench:
         assert (await session.execute(query)).scalar_one() == home
 
 
-async def test_a_change_to_a_skill_waits_and_is_not_used(bench: Bench) -> None:
-    draft = await _keep(bench, None, kind=DraftKind.SKILL, files={"prose/minutes/SKILL.md": "Write them short.\n"})
-    with pytest.raises(CommandError) as refused:
-        await use_draft(bench, draft.id)
-    assert refused.value.code == "skills_not_in_use"
+async def test_a_draft_of_a_skill_changes_that_skill_alone(bench: Bench) -> None:
     for path in ("prose/../library/needs.py", "prose/minutes/../../x.md", SCRIPT):
         with pytest.raises(CommandError):
             await _keep(bench, None, kind=DraftKind.SKILL, files={path: "x"})

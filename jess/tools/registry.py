@@ -76,6 +76,8 @@ RUN_COMMANDS = frozenset(
         # The scripts Jess writes, once they passed their checks. From a run that read someone else's words, only a draft
         "library.keep",
         "library.keep_draft",
+        # A skill, in the same way: the command refuses a run that read someone else's words
+        "skills.write",
         # Questions to you: each has its own change set
         "plan.close_cards",
         "decisions.raise",

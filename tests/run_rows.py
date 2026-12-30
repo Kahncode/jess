@@ -122,6 +122,14 @@ SCRIPTS = {
 }
 # Kept once it passed, or waits for you after someone else's words (`library.keep` refuses it then)
 WRITES_SCRIPTS = {"scripts_write": frozenset({"decisions.raise_approval", "library.keep", "library.keep_draft"})}
+# Ways of doing what needs judgment: reading one gives a run no other tool than these rows
+SKILLS = {"skills_find": frozenset[str](), "skills_read": frozenset[str]()}
+# In use at once, or waiting for you after someone else's words (`skills.write` refuses it then)
+WRITES_SKILLS = {"skills_write": frozenset({"skills.write", "library.keep_draft"})}
+# You said what a skill gave is wrong, in your own words
+CORRECTS_SKILLS = {"skills_corrected": frozenset[str]()}
+# The draft of your look alone, when you ask in a chat
+THEME = {"theme_read": frozenset[str](), "theme_write": frozenset[str]()}
 KEEP_IN_RITUAL = {"ritual_keep": {"rituals.keep"}}
 
 # The interview about how you write: a question, and a card with the page's changes. Nothing else, not even to read
@@ -144,8 +152,12 @@ HANDS_OVER = {"work_hand_over": frozenset[str]()}
 RESEARCHER: Tools = dict.fromkeys(("web_open", "web_search"), frozenset[str]())
 
 type Tools = Mapping[str, set[str] | frozenset[str]]
-SUB_RUN: Tools = READS | ITEMS | CODE | SCRIPTS | SERVICE_READS | SERVICES_IN_SCRIPTS
-UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT | OFFERS | REACHES | WRITES_SCRIPTS | SERVICE_ACTIONS | LOOKS_UP
+SUB_RUN: Tools = READS | ITEMS | CODE | SCRIPTS | SKILLS | SERVICE_READS | SERVICES_IN_SCRIPTS
+UNWATCHED: Tools = (
+    SUB_RUN | ASKS | BRAIN | WAY_OUT | OFFERS | REACHES | WRITES_SCRIPTS | WRITES_SKILLS | SERVICE_ACTIONS | LOOKS_UP
+)
+# With your words in it
+WATCHED: Tools = UNWATCHED | PLAN | OF_PEOPLE | OWN_RULES | CORRECTS_SKILLS
 # A script's own calls: these alone, of those it declares and the run that started it has. No program, and no file of
 # the task: its hosts are declared, never asked for by it
 IN_SCRIPTS: Tools = (
@@ -191,9 +203,9 @@ AS_THE_KEY = {
 }
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
-    "chat": UNWATCHED | PLAN | OF_PEOPLE | OWN_RULES | CHANGE_RITUALS | REVIEW | MAIL | GO_THROUGH | HANDS_OVER,
+    "chat": WATCHED | CHANGE_RITUALS | REVIEW | MAIL | GO_THROUGH | HANDS_OVER | THEME,
     # A part of your own in a ritual, by itself or as a chat
-    "ritual": UNWATCHED | PLAN | OF_PEOPLE | OWN_RULES | KEEP_IN_RITUAL,
+    "ritual": WATCHED | KEEP_IN_RITUAL,
     # A part tried before it is saved: it changes nothing
     "ritual_try": READS,
     "wake": UNWATCHED,
@@ -232,6 +244,10 @@ MODEL_RUNS = {
     ("agreement.read_strict", "yours"): ModelRun(frozenset({"decisions.raise"})),
     # A ritual's first lines, from its rows
     ("rituals.word_run", "yours"): ModelRun(frozenset()),
+    # A fix for a skill that went wrong twice: a draft, which waits for you
+    ("skills.fix_run", "yours"): ModelRun(frozenset({"library.keep_draft"})),
+    # The same, from what a run gave after reading someone else's words
+    ("skills.fix_run", "shared"): ModelRun(frozenset({"library.keep_draft"}), tainted=True),
     # The brain, a group of pages at a time: what it changes is Jess's own, and it asks on the page about the rest
     ("brain.tidy_run", "yours"): ModelRun(frozenset({"brain.merge_pages", "brain.mend_link", "brain.ask_which"})),
     # Someone else's claims among its facts: the same, and none of it makes a claim something you said
@@ -270,8 +286,12 @@ OF_MAIL = {
     "writing.read_sent",
     "calendar.notes_run",
 }
+# Those of a skill: tests/test_skills_in_routines.py
+OF_SKILLS = {"skills.fix_run"}
 # The two of a file, one after the other
 OF_SOURCES = {"sources.read_run", "sources.go_run"}
+# Each has a test of its own, not the one of the others
+TESTED_APART = OF_MAIL | OF_SKILLS | OF_SOURCES
 # Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `ritual` and `ritual_try` rows,
 # and for the work of a chat, those of the `background` row that its turn had too (test_handed_work_security.py). The one
 # that reads an API's description has none, and starts a researcher (test_apis.py)

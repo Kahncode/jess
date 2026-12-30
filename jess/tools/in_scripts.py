@@ -31,6 +31,13 @@ _NEVER = frozenset(
         "scripts_read",
         "scripts_run",
         "scripts_write",
+        # Guidance is for a model, and so is the look the user asks a chat for
+        "skills_corrected",
+        "skills_find",
+        "skills_read",
+        "skills_write",
+        "theme_read",
+        "theme_write",
         "web_download",
         # A run of its own is the model's to start
         "work_hand_over",

@@ -18,6 +18,7 @@ from jess.commands.layer import CommandError
 from jess.commands.library import recorded as library
 from jess.commands.runs.registry import Need, Outcome, Routine, RunResult, register_routine
 from jess.commands.secrets.client import SecretsClient
+from jess.commands.skills import recorded as skills
 from jess.commands.writing import kept as writing
 from jess.data_repo import DataRepo, DataRepoError
 from jess.settings import JessSettings, get_settings
@@ -55,6 +56,7 @@ async def _commit_outside_edits(session: AsyncSession) -> str | None:
         await writing.settle(session)
         if await library.is_started(session):
             await library.settle(session)
+        await skills.settle(session)
     except CommandError as error:
         return f"What you changed by hand in your files could not be committed: {error}"
     return None

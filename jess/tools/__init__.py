@@ -20,6 +20,8 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
   one of its scripts, run. `in_scripts`: the tools one may call, `script_calls`: its calls, answered, and `deciding`:
   its typed questions to a model.
 - `for_agents`: what another agent of yours asks for in its chat, as its key's own.
+- `skills`: the skills: found, read to be followed, and corrected. `skills_writing`: one written. `theme`: the draft of
+  the user's own look.
 - `services`: the tools of the servers you connected. `services_in_scripts`: the one by which a script uses them.
 - `sources`: the files you added, searched and read.
 - `drive`: files in Drive, found and read there. `drive_changes`: created, changed, moved, shared and deleted, as effects.
@@ -62,7 +64,10 @@ from jess.tools import (
     scripts_writing,
     services,
     services_in_scripts,
+    skills,
+    skills_writing,
     sources,
+    theme,
     ways_out,
     web,
     writing,
@@ -103,7 +108,10 @@ __all__ = [
     "scripts_writing",
     "services",
     "services_in_scripts",
+    "skills",
+    "skills_writing",
     "sources",
+    "theme",
     "ways_out",
     "web",
     "writing",

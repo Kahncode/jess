@@ -17,6 +17,8 @@ from jess.commands.brain.recorded import put_back, settle, wrote_pages
 from jess.commands.changes import ChangedSince, RecordedChange, changed_since, read_changes, restore
 from jess.commands.layer import COMMANDS, Actor, ChangeSetRow, CommandError, NotFoundError, recording
 from jess.commands.library import recorded as library
+from jess.commands.skills import recorded as skills
+from jess.commands.skills.shipping import stays_undone
 from jess.commands.writing import kept as writing
 from jess.db.calendar_write_models import CalendarWrite
 from jess.db.models import ChangeSet, Run
@@ -121,16 +123,19 @@ async def check_undo(session: AsyncSession, change_set_id: UUID) -> tuple[Change
         # Before the rows: the parent and `blocks` loop checks take this lock too, so taken after the rows it would wait
         # in the reverse order of a command changing the tree, and deadlock with it
         await session.execute(text("SELECT jess_lock_item_tree()"))
-    if wrote_pages(changes):
-        # What you changed by hand since counts as changed since
-        await settle(session)
-    if writing.wrote(changes):
-        await writing.settle(session)
-    if library.wrote(changes):
-        await library.settle(session)
+    await _settle_files(session, changes)
     if changed := await changed_since(session, changes, lock=True):
         raise ChangedSinceError(changed)
     return original, changes
+
+
+async def _settle_files(session: AsyncSession, changes: list[RecordedChange]) -> None:
+    """What you changed by hand since in the files it wrote counts as changed since."""
+    if wrote_pages(changes):
+        await settle(session)
+    for kept in (writing, library, skills):
+        if kept.wrote(changes):
+            await kept.settle(session)
 
 
 async def undo(session: AsyncSession, change_set_id: UUID, *, actor: Actor, events_put_back: bool = False) -> UUID:
@@ -161,6 +166,10 @@ async def undo(session: AsyncSession, change_set_id: UUID, *, actor: Actor, even
                 await writing.put_back(session, row.summary)
             if library.wrote(changes):
                 await library.put_back(session, changes, row.summary)
+            if skills.wrote(changes):
+                await skills.put_back(session, changes, row.summary)
+            if original.actor == Actor.SYSTEM:
+                await stays_undone(session, changes)
     except IntegrityError as error:
         raise ConflictsError from error
     return row.id
