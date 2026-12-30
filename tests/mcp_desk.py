@@ -24,6 +24,7 @@ from shared.mcp_contract import MCP_REDIRECT_PATH
 from tests.conftest import write_headers
 from tests.connected_jess import VALUE_HEADERS, ConnectedJess, connected_jess
 from tests.effect_desk import EffectDesk, Things, verdict
+from tests.egress_stand_in import StandInEgress
 from tests.fake_mcp import ADDRESS, APP, KEY, FakeMcp
 from tests.fake_openrouter import FakeOpenRouter
 from tests.outside_desk import NOW
@@ -109,8 +110,10 @@ async def use(held: HeldRun, tool: str, **arguments: Any) -> Answered:  # noqa: 
 
 
 @asynccontextmanager
-async def mcp_desk(settings: JessSettings, database: Database, user_id: UUID, folder: Path) -> AsyncIterator[McpDesk]:
+async def mcp_desk(
+    settings: JessSettings, database: Database, user_id: UUID, folder: Path, egress: StandInEgress | None = None
+) -> AsyncIterator[McpDesk]:
     server, model = FakeMcp(), FakeOpenRouter()
     model.answer = verdict()
-    async with connected_jess(settings, database, user_id, folder, model, server=server) as jess:
+    async with connected_jess(settings, database, user_id, folder, model, server=server, egress=egress) as jess:
         yield McpDesk(jess, Work(database, user_id), server, model)
