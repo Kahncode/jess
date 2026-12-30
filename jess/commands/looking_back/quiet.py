@@ -2,10 +2,11 @@
 When work is looked back on: once it was quiet for a while, once for each chat, or for each run outside one (D164).
 
 `after_run` is in the transaction that ends a run. It queues a job only when there is something to learn already, and
-the job looks again: a chat that went on since waits for its own last turn's.
+the job looks again: a chat that went on since waits for its own last turn's. `after_undo` is the same for what you undo,
+which is only possible once its run ended.
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import timedelta
 from typing import Literal
 from uuid import UUID, uuid7
@@ -34,10 +35,24 @@ _WRITES = frozenset({"scripts_write", "skills_write"})
 async def after_run(session: AsyncSession, held: HeldRun, result: RunResult) -> None:
     if held.kind is not RunKind.AGENT or held.is_sub_run or result is RunResult.NEEDS_YOU:
         return
-    if not held.grants >= _WRITES or not (await read_settings(session)).looks_back:
+    await _queue(session, held.id, held.chat_id, held.grants)
+
+
+async def after_undo(session: AsyncSession, change_set_id: UUID) -> None:
+    """In the transaction that undoes it for you. Nothing when no run that is looked back on wrote it."""
+    query = select(Run.id, Run.chat_id, Run.grants).where(
+        Run.change_set_id == change_set_id, Run.kind == RunKind.AGENT, Run.parent_run_id.is_(None)
+    )
+    # Those that went on from your answer write to the same one: the last is where it ended
+    if (run := (await session.execute(query.order_by(Run.id.desc()).limit(1))).one_or_none()) is not None:
+        await _queue(session, run.id, run.chat_id, run.grants)
+
+
+async def _queue(session: AsyncSession, run_id: UUID, chat_id: UUID | None, grants: Collection[str]) -> None:
+    if not {*grants} >= _WRITES or not (await read_settings(session)).looks_back:
         return
-    of: Literal["chat", "run"] = "run" if held.chat_id is None else "chat"
-    about = held.chat_id or held.id
+    of: Literal["chat", "run"] = "run" if chat_id is None else "chat"
+    about = chat_id or run_id
     if await _looked_at(session, of, about) or not await has_something(session, await runs_of(session, of, about)):
         return
     await defer_at(session, await database_now(session) + QUIET, once_quiet, of=of, about=str(about))

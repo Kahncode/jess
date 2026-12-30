@@ -16,6 +16,7 @@ from jess.settings import DataSettings, JessSettings
 from tests.brain_desk import data_folder
 from tests.conftest import ScratchDatabase
 from tests.fake_openrouter import calls, says
+from tests.items import space
 from tests.model_run_rows import MODEL_RUNS
 from tests.skill_desk import SkillDesk, noted, skill, skill_desk
 
@@ -112,4 +113,19 @@ async def test_it_changes_only_what_it_was_shown(desk: SkillDesk) -> None:
     await desk.rituals.work()
     assert desk.outside.answers == []
     assert "Always red" not in str((await desk.settle())["theme"].text)
+    assert await looks(desk) == [{"result": "silent", "tainted": False}]
+
+
+async def test_what_you_undo_once_it_ended_is_looked_back_on(desk: SkillDesk) -> None:
+    chats = desk.rituals.chats
+    async with chats.work.transaction() as session:
+        home = str(await space(session, "Home"))
+    chats.outside.answers = [calls("items_create", title="Paint", space_id=home), says("Added")]
+    await chats.talk("Remind me to paint")
+    await desk.rituals.work()
+    assert await looks(desk) == []
+    (turn,) = await desk.rituals.rows("SELECT change_set_id FROM runs WHERE chat_id IS NOT NULL")
+    await desk.rituals.undo(turn)
+    chats.outside.answers = [calls("final_result", change="nothing")]
+    await desk.rituals.work()
     assert await looks(desk) == [{"result": "silent", "tainted": False}]

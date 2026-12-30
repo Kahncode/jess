@@ -5,6 +5,7 @@ It reads your own words alone, both times, and the names of the steps. So nothin
 question. An answer that can't be had is no offer: the next time you ask is as good.
 """
 
+from collections.abc import Sequence
 from enum import StrEnum
 from typing import Annotated
 from uuid import UUID
@@ -28,6 +29,7 @@ from jess.db.user import require_user
 from jess.settings import get_settings
 
 PROMPT = "same-task"
+_ANOTHER = Outcome(result=RunResult.SILENT, output="It is another task")
 
 
 class Form(StrEnum):
@@ -77,8 +79,9 @@ async def judge(model: Model, assistant: str, two: Two) -> Judged:
     return await structured(model, prompt(PROMPT, assistant), two.model_dump_json(), Judged, problem)
 
 
-async def queue_look(session: AsyncSession, before: UUID, now: UUID) -> None:
-    state = {"before": str(before), "now": str(now)}
+async def queue_look(session: AsyncSession, before: Sequence[UUID], now: UUID) -> None:
+    """`before`: those that look like it, the nearest first."""
+    state = {"before": [str(each) for each in before], "now": str(now)}
     await queue_run(session, look, NewRun(RunKind.MODEL, "background", state=state))
 
 
@@ -89,20 +92,29 @@ async def look(held: HeldRun) -> Outcome:
 
     state = held.state or {}
     async with held.record.transaction() as session:
-        rows = [await session.get(AskedTask, UUID(state[each])) for each in ("before", "now")]
+        now = await session.get(AskedTask, UUID(state["now"]))
+        found = [await session.get(AskedTask, UUID(each)) for each in state["before"]]
         user, name = await require_user(session), await assistant_name(session, get_settings().data.root)
-        if None in rows:
+        before = [each for each in found if each]
+        if now is None or not before:
             return Outcome(result=RunResult.SILENT, output="A chat it is about was deleted")
-        two = Two.model_validate(dict(zip(("before", "now"), [_asked(each) for each in rows if each], strict=True)))
+        twos = [(each.id, Two(before=_asked(each), now=_asked(now))) for each in before]
     try:
         model = await ModelCalls(held.record.database, held.client).model(
             user, Purpose(Role.CLASSIFIER, run_id=held.id)
         )
-        said = await judge(model, name, two)
+        for before_id, two in twos:
+            said = await judge(model, name, two)
+            if said.same:
+                return await _settled(held, before_id, UUID(state["now"]), said)
     except ModelCallError as error:
         return Outcome(result=RunResult.FAILED, output=str(error))
+    return _ANOTHER
+
+
+async def _settled(held: HeldRun, before_id: UUID, now_id: UUID, said: Judged) -> Outcome:
     async with held.work(frozenset({RaiseDecision.command})).transaction() as session:
-        return await _settle(session, UUID(state["before"]), UUID(state["now"]), said)
+        return await _settle(session, before_id, now_id, said)
 
 
 def _asked(row: AskedTask) -> Asked:
@@ -111,8 +123,8 @@ def _asked(row: AskedTask) -> Asked:
 
 async def _settle(session: AsyncSession, before_id: UUID, now_id: UUID, said: Judged) -> Outcome:
     before, now = [await session.get(AskedTask, each, with_for_update=True) for each in (before_id, now_id)]
-    if before is None or now is None or not said.same:
-        return Outcome(result=RunResult.SILENT, output="It is another task")
+    if before is None or now is None:
+        return _ANOTHER
     query = select(AskedTask.id).where(AskedTask.task_id == before.task_id, AskedTask.settled)
     asked_already = (await session.execute(query.limit(1))).first() is not None
     of_task = AskedTask.task_id.in_((before.task_id, now.task_id))

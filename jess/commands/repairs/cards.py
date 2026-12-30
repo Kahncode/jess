@@ -4,7 +4,7 @@ The one card once 3 tries mended nothing (tech §4.6, D171): about the task, nev
 Its matter says what waits: `scripts.stuck:<routine | rule | chat | work>:<its name or id>:<the repair>`.
 
 - **Leave this one out:** the same work isn't done again. A planning rule is turned off.
-- **Try again:** the routine runs now. The rule is mended again, and in a chat a turn goes on with it (`jess.chat.instead`).
+- **Try again:** it goes on from what it had done (`kept.left_off`). The routine runs now. The rule is mended again, and in a chat a turn goes on with it (`jess.chat.instead`).
 - **Pause**, for a routine: as in Automations.
 """
 
@@ -18,7 +18,7 @@ from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ChooseAnswer, ChoosePayload, Option, Template
 from jess.commands.decisions.views import DecisionView
 from jess.commands.layer import Actor, Command, execute
-from jess.commands.repairs.kept import LEAVE_OUT
+from jess.commands.repairs.kept import LEAVE_OUT, TRY_AGAIN
 from jess.commands.runs.pausing import PauseRoutine
 from jess.commands.runs.questions import BY_ITSELF
 from jess.commands.runs.routines import RunRoutineNow, label
@@ -28,7 +28,7 @@ from jess.db.notification_models import NotificationKind
 
 type Kind = Literal["routine", "rule", "chat", "work"]
 KIND = "scripts.stuck"
-TRY_AGAIN, PAUSE = "try_again", "pause"
+PAUSE = "pause"
 _TITLE_LENGTH = 120
 
 
@@ -79,10 +79,19 @@ def _about(matter_key: str) -> tuple[str, str, UUID]:
 
 
 async def raise_stuck(  # noqa: PLR0913 - what waits, and what is said of it
-    session: AsyncSession, of: Kind, name: str, repair_id: UUID, title: str, *, does: str, item_id: UUID | None = None
+    session: AsyncSession,
+    of: Kind,
+    name: str,
+    repair_id: UUID,
+    title: str,
+    *,
+    does: str,
+    item_id: UUID | None = None,
+    reached: bool = False,
 ) -> UUID:
-    """`does`: what the script does, in its own plain words. The card's id."""
-    line = f"It is this part: {does.rstrip('.')}. I tried 3 times to mend how I do it. Nothing is done twice."
+    """`does`: what the script does, in its own plain words. `reached`: it may have reached a service, where nobody can tell what it did. The card's id."""
+    twice = "It may have sent something to a service already, and could send it again" if reached else _NOT_TWICE
+    line = f"It is this part: {does.rstrip('.')}. I tried 3 times to mend how I do it. {twice}."
     options = [
         Option(key=LEAVE_OUT, label=_LEAVES.get(of, "Leave this one out")),
         Option(key=TRY_AGAIN, label="Try again"),
@@ -101,6 +110,7 @@ async def raise_stuck(  # noqa: PLR0913 - what waits, and what is said of it
     return card.id
 
 
+_NOT_TWICE = "Nothing is done twice"
 _LEAVES = {"rule": "Plan without it"}
 
 

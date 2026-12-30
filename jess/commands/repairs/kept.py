@@ -3,11 +3,13 @@ What became of each script that broke, as rows of `script_repairs`: bookkeeping,
 
 The same work, by the script and what it was given, isn't tried again while its card is open, nor once you said to leave
 it out. A script that is given nothing has no "this one": left out, it is for that time alone.
+
+Tried again, the work goes on from what the script had done (`journal`), until it went to its end.
 """
 
 import hashlib
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 from uuid import UUID, uuid7
@@ -17,10 +19,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.views import DecisionState
 from jess.db.models import Decision
+from jess.db.plain import plain
 from jess.db.repair_models import ScriptRepair
 from jess.db.user import require_user
 
-LEAVE_OUT = "leave_out"
+LEAVE_OUT, TRY_AGAIN = "leave_out", "try_again"
 
 
 @dataclass(frozen=True)
@@ -63,6 +66,51 @@ async def held_back(session: AsyncSession, work: Work) -> Held | None:
     return Held("left_out", card.id) if left_out and work.given else None
 
 
+@dataclass(frozen=True)
+class LeftOff:
+    """Where the same work was when the tries were over: what the script had done, in which run."""
+
+    run_id: UUID
+    journal: list[dict[str, Any]]
+
+
+async def left_off(session: AsyncSession, work: Work, chat_id: UUID | None) -> LeftOff | None:
+    """
+    None: it starts from the beginning. Another version of the script goes on from there too.
+
+    One that is given nothing is new work each time, unless you said to try again, or went on in the chat that asked.
+    """
+    query = (
+        select(ScriptRepair, Decision)
+        .join(Decision, ScriptRepair.decision_id == Decision.id)
+        .where(ScriptRepair.script == work.script, ScriptRepair.digest == work.digest)
+        .order_by(ScriptRepair.id.desc())
+        .limit(1)
+    )
+    if (row := (await session.execute(query)).one_or_none()) is None:
+        return None
+    repair, card = row
+    option, asked_in = (card.answer or {}).get("option"), (card.about or {}).get("chat_id")
+    same = bool(work.given) or option == TRY_AGAIN or (chat_id is not None and asked_in == str(chat_id))
+    if repair.journal is None or option == LEAVE_OUT or not same:
+        return None
+    return LeftOff(repair.run_id, repair.journal)
+
+
+async def note_journal(session: AsyncSession, work: Work, journal: Sequence[dict[str, Any]] | None) -> None:
+    """What work that goes on from there has done by now. None: there is nothing to go on from anymore."""
+    mine = (ScriptRepair.script == work.script, ScriptRepair.digest == work.digest, ScriptRepair.journal.is_not(None))
+    await session.execute(update(ScriptRepair).where(*mine).values(journal=_done(journal)))
+
+
+def _done(journal: Sequence[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
+    """Without the calls that were refused last: they did nothing, and may work the next time."""
+    done = None if journal is None else [*journal]
+    while done and "error" in done[-1]["answer"]:
+        done.pop()
+    return plain(done)
+
+
 async def begin(  # noqa: PLR0913 - what broke, and where
     session: AsyncSession,
     work: Work,
@@ -88,8 +136,10 @@ async def end(  # noqa: PLR0913 - how it ended
     tries: int = 0,
     version: str | None = None,
     decision_id: UUID | None = None,
+    journal: Sequence[dict[str, Any]] | None = None,
 ) -> None:
     values: dict[str, Any] = {"state": state, "tries": tries, "decision_id": decision_id, "ended_at": func.now()}
+    values["journal"] = _done(journal)
     if version is not None:
         values["version"] = version
     await session.execute(update(ScriptRepair).where(ScriptRepair.id == repair_id).values(**values))

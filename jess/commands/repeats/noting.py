@@ -31,7 +31,11 @@ _COMPARED = 200
 
 
 async def note_asked(session: AsyncSession, held: HeldRun) -> None:
-    """In the transaction that keeps the reply. A model is asked only when something before looks like it."""
+    """
+    In the transaction that keeps the reply. A model is asked only when something before looks like it.
+
+    Also when you answered for that one already: few words in common don't make it the same task.
+    """
     if held.chat_id is None or not {"scripts_write", "work_hand_over"} <= held.grants:
         # Only a chat of your own
         return
@@ -42,14 +46,11 @@ async def note_asked(session: AsyncSession, held: HeldRun) -> None:
         return
     new = uuid7()
     before = await _nearest(session, words, steps)
-    # You answered for it already, or nothing in it was worth keeping: it stays so
-    settled = before is not None and before.settled
     values = {"id": new, "user_id": await require_user(session), "run_id": held.id, "chat_id": held.chat_id}
-    values |= {"said": said, "words": sorted(words)[:_MOST_WORDS], "steps": sorted(steps), "settled": settled}
-    task_id = before.task_id if before is not None and settled else new
-    await session.execute(insert(AskedTask).values(task_id=task_id, **values))
-    if before is not None and not settled:
-        await queue_look(session, before.id, new)
+    values |= {"said": said, "words": sorted(words)[:_MOST_WORDS], "steps": sorted(steps)}
+    await session.execute(insert(AskedTask).values(task_id=new, **values))
+    if before:
+        await queue_look(session, before, new)
 
 
 async def _steps(session: AsyncSession, run_id: UUID) -> set[str]:
@@ -78,14 +79,18 @@ def stems(said: str) -> set[str]:
     return {word[:_STEM] for word in re.findall(r"[^\W\d_]+", plain) if len(word) >= _SHORTEST}
 
 
-async def _nearest(session: AsyncSession, words: set[str], steps: set[str]) -> AskedTask | None:
-    """The one before that shares half of the words of the shorter of the two, and a step."""
+async def _nearest(session: AsyncSession, words: set[str], steps: set[str]) -> list[UUID]:
+    """
+    Those before that share half of the words of the shorter of the two, and a step: the nearest first.
+
+    Two at most: of those you were asked about or that hold nothing to keep, and of the others, so that none hides one.
+    """
     row = AskedTask
     alike = select(row).where(row.words.overlap(sorted(words)), row.steps.overlap(sorted(steps)))
-    found: tuple[float, AskedTask] | None = None
+    found: dict[bool, tuple[float, UUID]] = {}
     for each in (await session.execute(alike.order_by(row.id.desc()).limit(_COMPARED))).scalars():
         shared = len(words & set(each.words))
         score = shared / min(len(words), len(each.words))
-        if shared >= _SHARED and score >= _ALIKE and (found is None or score > found[0]):
-            found = score, each
-    return found[1] if found else None
+        if shared >= _SHARED and score >= _ALIKE and (each.settled not in found or score > found[each.settled][0]):
+            found[each.settled] = score, each.id
+    return [each for _, each in sorted(found.values(), reverse=True)]

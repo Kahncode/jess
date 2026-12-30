@@ -39,9 +39,9 @@ from jess.library.tree import script_path
 from jess.outside.sources import Whose, declare
 from jess.tools.registry import TOOLS, Call, Nothing, Result, tool
 from jess.tools.sandboxed import ASKS_FOR_ROOM, BESIDE, Job, Ran, Worked, run_beside
-from jess.tools.script_calls import AskedYou, ScriptCalls, with_answer
+from jess.tools.script_calls import AskedYou, ScriptCalls, WentAnotherWayError, with_answer
 from jess.tools.scripts import NoSuchScriptError
-from jess.tools.scripts_mending import ASKS, Tried, mended, refuse_held
+from jess.tools.scripts_mending import ASKS, Tried, mended, not_from_there, note_done, where_it_was
 from jess.tools.ways_out import for_script
 from shared.sandbox_frames import Reason
 
@@ -128,17 +128,28 @@ async def _run(call: Call, wanted: RunWanted) -> Result:
     library = await look_over(Bench.of(call.held))
     version = await _version(call, library, wanted.name)
     await _refuse_waiting(call, library, wanted.name)
-    before = call.goes_on or {}
-    if not before:
-        await refuse_held(call, Work(wanted.name, version, wanted.given))
+    before, work = call.goes_on or {}, Work(wanted.name, version, wanted.given)
+    begins = with_answer(before) if before else await where_it_was(call, work)
     started = datetime.fromisoformat(before["started"]) if before else call.clock()
     did = EndedScript(wanted.name, version, started, None, "Stopped")
-    first = await _try(call, wanted, library, did, with_answer(before) if before else [])
+
+    async def attempt(library: Library, did: EndedScript, journal: Sequence[dict[str, Any]]) -> Tried:
+        tried = await _try(call, wanted, library, did, journal)
+        if begins is not None:
+            await note_done(call, work, tried)
+        return tried
+
+    try:
+        first = await attempt(library, did, begins or [])
+    except WentAnotherWayError as error:
+        if before:
+            raise
+        raise await not_from_there(call, work) from error
 
     async def again(journal: Sequence[dict[str, Any]]) -> Tried:
         now = await look_over(Bench.of(call.held))
         new = replace(did, version=await _version(call, now, wanted.name), started=call.clock())
-        return await _try(call, wanted, now, new, journal)
+        return await attempt(now, new, journal)
 
     return await mended(call, wanted.given, wanted.name, first, again)
 
@@ -163,13 +174,13 @@ async def _try(
             state = {**asked.stopped.state, "started": did.started.isoformat(), "version": did.version}
             stopped = replace(asked.stopped, state=state)
             result = Result(f"Asked: {stopped.title}", Nothing(), stopped.decision_id, stopped=stopped)
-            return Tried(result, library, did.version)
+            return Tried(result, library, did.version, journal=tuple(calls.journal))
         except asyncio.CancelledError:
             # Stopped: that it ran is history all the same
             await asyncio.shield(asyncio.create_task(record_script(call.held, did)))
             raise
     result = await _ended(call, did, done)
-    return Tried(result, library, did.version, _broke(done), tuple(calls.journal))
+    return Tried(result, library, did.version, _broke(done), tuple(calls.journal), _worked(done))
 
 
 async def _job(call: Call, wanted: RunWanted, library: Library, needs: Needs, calls: ScriptCalls) -> Job:
@@ -193,13 +204,17 @@ async def _ended(call: Call, did: EndedScript, done: Worked) -> Result:
     answer = _answer(done)
     # One that goes on had run, whatever it takes now
     if call.goes_on is not None or done.ran.exit_code != _BAD_INPUT:
-        worked = done.ran.ended is Reason.FINISHED and done.ran.exit_code == 0
+        worked = _worked(done)
         said = json.dumps(answer, ensure_ascii=False) if worked else done.ran.errors or done.said
         await record_script(
             call.held, replace(did, outcome=RunResult.DELIVER if worked else RunResult.FAILED, said=said)
         )
     content = ScriptRan(**dict(done.ran), answer=answer, bad_input=done.ran.exit_code == _BAD_INPUT)
     return Result(f"{did.name}: {done.said}", content, done.card, done.output)
+
+
+def _worked(done: Worked) -> bool:
+    return done.ran.ended is Reason.FINISHED and done.ran.exit_code == 0
 
 
 def _broke(done: Worked) -> Broke | None:

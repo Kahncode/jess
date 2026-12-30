@@ -16,8 +16,8 @@ The instructions of a chat, of work in the background and of a ritual's part say
 
 ## The second time
 
-- **By code first** (`noting.py`), in the transaction that keeps a reply in one of your own chats. It counts when the turn took two tool calls, or ran code, and used no script or skill. Your own words are kept with the names of the tools, and compared with the 200 last ones that share a word and a tool. Alike is two words in common and half of the shorter request. Nothing alike costs nothing.
-- **Then a model** (`same_task.py`, the job `chats.same_task`, the `classifier` role) says whether it is the same task, and the form: a script, a script with a short skill, a skill, or nothing worth keeping. It has no tool, and reads your own words alone, so nobody else's can raise a question.
+- **By code first** (`noting.py`), in the transaction that keeps a reply in one of your own chats. It counts when the turn took two tool calls, or ran code, and used no script or skill. Your own words are kept with the names of the tools, and compared with the 200 last ones that share a word and a tool. Alike is two words in common and half of the shorter request. Nothing alike costs nothing. Words in common never settle it: a request like one you already answered for is asked about too. It is compared with two at most, the nearest first: one you answered for, and one you didn't.
+- **Then a model** (`same_task.py`, the job `chats.same_task`, the `classifier` role) says whether it is the same task as one before, and the form: a script, a script with a short skill, a skill, or nothing worth keeping. It has no tool, and reads your own words alone, so nobody else's can raise a question.
 - **The question** (`offer.py`, the card `chats.keep_how`), under the reply: "Make this a script?" or "Make this a skill?", what would be different and one example of now and then. **Yes** starts a turn in that chat that writes it. **Not this one** is final. Either way the task is settled, and never asked about again. There is no "always".
 
 ## A script that breaks
@@ -30,6 +30,7 @@ A crash is a mistake of the script. What it was given not being what it takes, a
 4. **From the second try,** a reader looks at the data itself: a tainted run without tools, that answers with the number of a part and one of five words. The run that mends gets these alone.
 5. **The work goes on:** the script starts again with [its journal](scripts.md#jesss-tools-in-a-script), so each call it had made gets its answer without being made. If the mended script asks for something else than the journal has, it is stopped, and that try is lost. One that may have reached a service outside `jess.once` is mended but not run again: the run is told, and decides.
 6. **After 3 tries,** one card (`scripts.stuck`) about what the script does, never its code: **Leave this one out**, **Try again**, or **Pause** for a routine. While it is open, and once left out, the same script isn't started on the same data. A script that is given nothing has no "this one", so it is left out that time only.
+7. **Tried again,** or run on the same data once its card was dismissed, the script goes on from the journal of what it had done, kept with the repair (`script_repairs.journal`) until it went to its end. The run that goes on has [the sources and the taint](outside-words.md) of the one that broke. A script that was changed since, and no longer makes the same calls, is stopped once, and the run is told that the next start is from the beginning. When it may have reached a service, the card says that trying again could send it again, in place of "Nothing is done twice". One that is given nothing goes on this way only after **Try again**, or in the chat that asked: otherwise it is new work.
 
 When no model can be asked, as at the spending limit, or the sandbox is away, the run gets what the script said as it broke. A sub-run raises no card: the run that started it is told.
 
@@ -39,7 +40,7 @@ When no model can be asked, as at the spending limit, or the sandbox is away, th
 
 Once for a chat, or for a run outside one, after 30 quiet minutes (the jobs `runs.once_quiet`, then `runs.look_back`).
 
-- **Only when there is something** (`signs.py`, by code): you corrected it (`skills_corrected`, with or without a skill) or undid it, a tool failed and then worked, or it took 10 tool calls. Otherwise nothing is queued and no model is asked.
+- **Only when there is something** (`signs.py`, by code): you corrected it (`skills_corrected`, with or without a skill) or undid it, a tool failed and then worked, or it took 10 tool calls. It is looked at when a run ends, and when you undo what one did, which is only possible after its end. Otherwise nothing is queued and no model is asked.
 - **One typed answer** of the `chat` model, without tools (`lesson.py`): nothing, most of the time, or one change to a skill or a script. It reads what was said, the steps, and whole, the skills and scripts used. It can't change one it wasn't shown.
 - **How it is kept:** a script comes with a test and passes its checks, and reaches no service it didn't. A skill is held to [its limits](skills.md#a-skill). It is in use at once, with its line in Activity and its undo.
 - **After someone else's words** in the chat or the run, it is always [a draft](scripts.md#changes-that-wait), whatever your settings say.
@@ -51,7 +52,7 @@ Once for a chat, or for a run outside one, after 30 quiet minutes (the jobs `run
 
 | What | Where |
 | --- | --- |
-| a script mended and gone on with, the orders in its data that never reach the run that mends it, no fix that widens, the card after 3 tries | `tests/test_script_repairs.py` |
+| a script mended and gone on with, the orders in its data that never reach the run that mends it, no fix that widens, the card after 3 tries, and going on from there | `tests/test_script_repairs.py` |
 | a planning rule mended, its plan, and its card | `tests/test_rule_repairs.py` |
 | the first, second and third time you ask, yes, no | `tests/test_asked_again.py` |
 | what is looked back on, once, off, and always a draft after someone else's words | `tests/test_looking_back.py` |

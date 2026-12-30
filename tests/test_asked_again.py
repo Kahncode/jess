@@ -74,7 +74,7 @@ async def test_one_offer_the_second_time_and_none_after_a_no(desk: SkillDesk, mo
     asked = len(desk.rituals.chats.outside.calls)
     await answer(desk, card, yes=False)
     assert len(desk.rituals.chats.outside.calls) == asked
-    assert (await ask(desk, ASKS[2]))["question"] is None
+    assert (await ask(desk, ASKS[2], calls("final_result", **JUDGED)))["question"] is None
     assert len(await desk.rituals.rows("SELECT id FROM decisions")) == 1
 
 
@@ -87,6 +87,19 @@ async def test_yes_writes_it_in_the_chat_where_it_was_done(desk: SkillDesk) -> N
     assert "make it a skill" in str(desk.rituals.chats.asked()["messages"][-1])
     after = await desk.rituals.chats.read(f"/chats/{chat['id']}")
     assert (after["question"], after["messages"][-1]["text"]) == (None, "Each time, I add up the hours.")
+
+
+async def test_a_no_to_one_task_says_nothing_of_another_with_the_same_words(desk: SkillDesk) -> None:
+    await ask(desk, ASKS[0])
+    card = (await ask(desk, ASKS[1], calls("final_result", **JUDGED)))["question"]
+    await answer(desk, card, yes=False)
+    another = calls("final_result", **{**JUDGED, "same": False})
+    assert (await ask(desk, "Add up the kilometres of my trips", another))["question"] is None
+    # Closer in its words to the one refused, which is asked about first
+    again = await ask(
+        desk, "Add up the kilometres in the hours of my invoices", another, calls("final_result", **JUDGED)
+    )
+    assert again["question"]["payload"]["title"] == "Make this a script?"
 
 
 async def test_another_task_or_one_with_nothing_to_keep_is_not_asked_about(desk: SkillDesk) -> None:

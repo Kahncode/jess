@@ -22,6 +22,7 @@ class ScriptRepair(Base):
         CheckConstraint("version ~ '^[0-9a-f]{40}$' AND digest ~ '^[0-9a-f]{64}$'", name="digests"),
         CheckConstraint("tries >= 0", name="tries"),
         CheckConstraint("state = 'stuck' OR decision_id IS NULL", name="card"),
+        CheckConstraint("state = 'stuck' OR journal IS NULL", name="journal"),
         CheckConstraint("rule_id IS NULL OR given IS NOT NULL", name="rule"),
         Index("ix_script_repairs_script", "user_id", "script", "digest"),
         Index("ix_script_repairs_decision_id", "decision_id"),
@@ -43,6 +44,9 @@ class ScriptRepair(Base):
     rule_id: Mapped[UUID | None] = mapped_column(Uuid)
     # What the rule was asked, to ask it again: it may hold someone else's words, so no prompt has it
     given: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # What a script a run started had done, each call with its answer: tried again, it goes on from there. Someone else's
+    # words may be in it too. None once it went to its end
+    journal: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
     decision_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("decisions.id"))
     created_at: Mapped[datetime] = created_at_column()
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
