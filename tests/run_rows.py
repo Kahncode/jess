@@ -114,11 +114,11 @@ REACHES = {
     "web_download": frozenset({"decisions.raise_approval"}),
 }
 # The scripts Jess wrote, and what runs passed its checks. One reaches the hosts you allowed, or without a tool any it
-# declares, and its card is for a host you didn't allow yet
+# declares, and its cards are for a host you didn't allow yet, and one that can't be mended
 SCRIPTS = {
     "scripts_find": frozenset[str](),
     "scripts_read": frozenset[str](),
-    "scripts_run": frozenset({"decisions.raise_approval"}),
+    "scripts_run": frozenset({"decisions.raise", "decisions.raise_approval"}),
 }
 # Kept once it passed, or waits for you after someone else's words (`library.keep` refuses it then)
 WRITES_SCRIPTS = {"scripts_write": frozenset({"decisions.raise_approval", "library.keep", "library.keep_draft"})}
@@ -248,6 +248,8 @@ MODEL_RUNS = {
     ("skills.fix_run", "yours"): ModelRun(frozenset({"library.keep_draft"})),
     # The same, from what a run gave after reading someone else's words
     ("skills.fix_run", "shared"): ModelRun(frozenset({"library.keep_draft"}), tainted=True),
+    # A planning rule in your own words that broke: a fix that widens nothing, told nothing of what broke it
+    ("scripts.mend_rule", "yours"): ModelRun(frozenset({"library.mend"})),
     # The brain, a group of pages at a time: what it changes is Jess's own, and it asks on the page about the rest
     ("brain.tidy_run", "yours"): ModelRun(frozenset({"brain.merge_pages", "brain.mend_link", "brain.ask_which"})),
     # Someone else's claims among its facts: the same, and none of it makes a claim something you said
@@ -286,12 +288,12 @@ OF_MAIL = {
     "writing.read_sent",
     "calendar.notes_run",
 }
-# Those of a skill: tests/test_skills_in_routines.py
-OF_SKILLS = {"skills.fix_run"}
+# Of a skill (tests/test_skills_in_routines.py), and of a script that broke (tests/test_rule_repairs.py)
+OF_REPAIRS = {"skills.fix_run", "scripts.mend_rule"}
 # The two of a file, one after the other
 OF_SOURCES = {"sources.read_run", "sources.go_run"}
 # Each has a test of its own, not the one of the others
-TESTED_APART = OF_MAIL | OF_SKILLS | OF_SOURCES
+TESTED_APART = OF_MAIL | OF_REPAIRS | OF_SOURCES
 # Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `ritual` and `ritual_try` rows,
 # and for the work of a chat, those of the `background` row that its turn had too (test_handed_work_security.py). The one
 # that reads an API's description has none, and starts a researcher (test_apis.py)

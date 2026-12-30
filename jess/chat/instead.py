@@ -21,6 +21,8 @@ from jess.commands.keys import KeyInAnswerError
 from jess.commands.mail.drafts import DraftNotFoundError
 from jess.commands.mail_replies.hand_off import handed_over
 from jess.commands.mail_replies.kept import draft_row
+from jess.commands.repairs.cards import to_try
+from jess.commands.repairs.rules import queue_again
 from jess.db.chat_models import Chat
 from jess.db.decision_models import Decision
 from jess.outside.markers import marked, new_mark
@@ -36,6 +38,18 @@ async def instruction_in(session: AsyncSession, card: Decision) -> UUID | None:
         return None
     asked, title = await asked_of(session, card.id), PAYLOAD.validate_python(card.payload).title
     return await _say(session, asked.chat_id, title, 'No to "{}".', answer.reason, tainted=asked.tainted)
+
+
+async def try_again_in(session: AsyncSession, card: Decision) -> UUID | None:
+    """The turn that tries again what broke in a chat, to start as above. A planning rule is mended again by itself."""
+    if (what := to_try(card)) is None:
+        return None
+    of, name, repair_id = what
+    if of == "rule":
+        await queue_again(session, repair_id)
+        return None
+    title = PAYLOAD.validate_python(card.payload).title
+    return await _say(session, UUID(name), title, 'About "{}":', "Try again.", tainted=True)
 
 
 async def change_in(session: AsyncSession, draft_id: UUID, change: str) -> tuple[UUID, UUID | None]:

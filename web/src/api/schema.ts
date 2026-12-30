@@ -7316,6 +7316,11 @@ export interface components {
             keys_shown: boolean;
             /** Locale */
             locale?: string | null;
+            /**
+             * Looks Back
+             * @default true
+             */
+            looks_back: boolean;
             /** Name */
             name?: string | null;
             /**
@@ -13597,6 +13602,11 @@ export interface components {
             keys_shown: boolean;
             /** Locale */
             locale?: string | null;
+            /**
+             * Looks Back
+             * @default true
+             */
+            looks_back: boolean;
             /** Name */
             name?: string | null;
             /**

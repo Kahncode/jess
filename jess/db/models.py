@@ -73,6 +73,7 @@ from jess.db.event_models import Event
 from jess.db.go_back_models import GoBack
 from jess.db.import_models import ImportFile, ImportPiece, ImportRow
 from jess.db.item_models import BodyRevision, Item, ItemEvent, ItemLabel, ItemLink, Label, WaitingOn
+from jess.db.learned_models import AskedTask, LookBack
 from jess.db.learning_models import ItemArea, ProposalAnswer
 from jess.db.library_models import LibraryCheck, LibraryDraft, LibraryDraftFile, LibraryFile, LibraryRead
 from jess.db.onboarding_models import Onboarding, OnboardingMark
@@ -80,6 +81,7 @@ from jess.db.people_models import ContactAddress, ItemPerson, Organisation, Pers
 from jess.db.place_models import Place
 from jess.db.planning_models import Measure, MeasureReading, PlannedBlock, WeekObjective
 from jess.db.reminder_models import Condition, ConditionState, Reminder
+from jess.db.repair_models import ScriptRepair
 from jess.db.ritual_models import Ritual, RitualPart, RitualRun, RitualRunPart, SendListLeft
 from jess.db.run_models import RunEvent, RunReached, RunSource, ToolCall
 from jess.db.scheduling_models import (
@@ -103,6 +105,7 @@ from jess.db.workspace_models import CodeHost, Workspace, WorkspaceRoom
 __all__ = [
     "NAMING_CONVENTION",
     "ApprovalGrant",
+    "AskedTask",
     "BackupCleanup",
     "Base",
     "BodyRevision",
@@ -144,6 +147,7 @@ __all__ = [
     "LibraryDraftFile",
     "LibraryFile",
     "LibraryRead",
+    "LookBack",
     "Measure",
     "MeasureReading",
     "Occurrence",
@@ -171,6 +175,7 @@ __all__ = [
     "RunReached",
     "RunSource",
     "SchedulingRule",
+    "ScriptRepair",
     "SecretRow",
     "SecretUse",
     "SendListLeft",
