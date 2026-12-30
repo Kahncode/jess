@@ -15,12 +15,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.brain.in_runs import run_at_work
 from jess.commands.layer import Actor, Command, CommandError, Done, NotForRunsError, execute
 from jess.commands.library.changing import ClaimedChangeError
+from jess.commands.library.decided import LockedError
 from jess.commands.library.drafts import BadDraftError, DraftKind, KeepDraft, Why, read_draft, remove_draft
-from jess.commands.library.files import in_files
-from jess.commands.library.using_drafts import on_what_is_in_use
-from jess.commands.skills.files import skill_files
+from jess.commands.skills.drafted import draft_as_used
 from jess.commands.skills.recorded import NoSuchSkillError, content_of, read_rows, settle, write
 from jess.commands.skills.shipping import as_shipped
+from jess.commands.skills.text import SkillText, rewritten
 from jess.db.fencing import fence_of
 from jess.db.skill_models import SkillRow
 from jess.skills import written
@@ -39,6 +39,12 @@ class EditWaitsError(CommandError):
 
     def __init__(self, name: str, problem: str) -> None:
         super().__init__(f"Your own change to the skill {name} isn't in use yet, so mend it first: {problem}")
+
+
+def refuse_locked(row: SkillRow | None) -> None:
+    """For a change of Jess's: one you locked is only yours to change."""
+    if row is not None and row.locked:
+        raise LockedError([row.name])
 
 
 class SkillCommand[T](Command[T]):
@@ -64,6 +70,7 @@ class WriteSkill(SkillCommand[None]):
             raise ClaimedChangeError
         content = Content(self.text, self.recorded) if self.text is not None else Content()
         rows = await read_rows(session)
+        refuse_locked(rows.get(self.name))
         if content.text is None and content_of(rows.get(self.name)).text is None:
             raise NoSuchSkillError(self.name)
         verb = "Removed" if content.text is None else "Changed" if self.name in rows else "Wrote"
@@ -107,7 +114,9 @@ async def check_draft(session: AsyncSession, files: Mapping[str, str | None]) ->
     if None in names or len(names) != 1:
         raise BadDraftError(next((path for path in files if skill_of(path) is None), min(files)))
     name = str(names.pop())
-    content = content_of((await read_rows(session)).get(name)).with_files(files)
+    row = (await read_rows(session)).get(name)
+    refuse_locked(row)
+    content = content_of(row).with_files(files)
     if content.text is not None:
         read_skill(name, content)
 
@@ -118,6 +127,8 @@ class UseSkillDraft(SkillCommand[None]):
     command = "skills.use_draft"
     only_yours = True
     draft_id: UUID
+    # What you made of it before using it. None: as it is
+    text: SkillText | None = None
 
     async def apply(self, session: AsyncSession) -> Done[None]:
         if fence_of(session) is not None:
@@ -129,11 +140,9 @@ class UseSkillDraft(SkillCommand[None]):
         row = (await read_rows(session)).get(name)
         if row is not None and row.problem is not None:
             raise EditWaitsError(name, row.problem)
-        now = content_of(row)
-        held = {path: each.encode() for path, each in now.files(name).items() if each is not None}
-        repo = skill_files(session).repo
-        wanted = await in_files(lambda: on_what_is_in_use(repo, files, held))
-        content = now.with_files({path: None if each is None else each.decode() for path, each in wanted.items()})
+        content = await draft_as_used(session, view, files, row)
+        if self.text is not None:
+            content = rewritten(name, row, content, self.text)
         release = written.shipped().get(name) if view.of_release else None
         summary = f"Used the change to the skill {name}"
         await write(session, name, content, summary, **(as_shipped(release) if release is not None else {}))

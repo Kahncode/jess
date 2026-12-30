@@ -41,6 +41,7 @@ from jess.api.imports import router as imports_router
 from jess.api.items import router as items_router
 from jess.api.labels import router as labels_router
 from jess.api.library_drafts import router as library_drafts_router
+from jess.api.library_scripts import router as library_scripts_router
 from jess.api.library_services import router as library_services_router
 from jess.api.mail import router as mail_router
 from jess.api.manifest import router as manifest_router
@@ -139,6 +140,7 @@ def _all_routes() -> APIRouter:
         imports_router,
         labels_router,
         library_drafts_router,
+        library_scripts_router,
         library_services_router,
         skills_router,
         decisions_router,

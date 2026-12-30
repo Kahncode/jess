@@ -113,6 +113,24 @@ def read_skill(name: str, content: Content) -> Header:
     return header
 
 
+def header_of(text: str) -> Header:
+    """What it says of itself, whatever its limits. `BadSkillError` when that can't be read."""
+    return _header(split(text)[0])
+
+
+def split(text: str) -> tuple[str, str]:
+    """What is between its two lines of `---`, and the text under them, as far as it is written so."""
+    said = text.replace("\r\n", "\n")
+    found = _HEADER.fullmatch(said)
+    return (found[1], found[2]) if found else ("", said)
+
+
+def written_as(header: Header, body: str) -> str:
+    """The whole SKILL.md of what it says of itself and its text."""
+    said = yaml.safe_dump(header.model_dump(exclude_defaults=True), sort_keys=False, allow_unicode=True, width=10_000)
+    return f"---\n{said}---\n{body.replace('\r\n', '\n').strip('\n')}\n"
+
+
 def _over(name: str, header: Header, content: Content) -> Iterator[str]:
     """The limits of what every conversation reads, and of the whole."""
     if header.name != name or not re.fullmatch(NAME, name):

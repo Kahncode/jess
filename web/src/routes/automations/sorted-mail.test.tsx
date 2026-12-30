@@ -42,6 +42,7 @@ const SORTING: Schemas["AutomationView"] = {
   paused: null,
   cost: 0,
   runs: [],
+  uses: [],
 };
 
 function jess(answers: Record<string, Answer>) {

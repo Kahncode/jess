@@ -8,6 +8,7 @@ import difflib
 from dataclasses import dataclass
 
 from jess.library.merging import merged
+from jess.library.plain import without_code
 from jess.skills.written import Content
 
 _SHOWN = 3
@@ -32,13 +33,18 @@ def together(base: Content, yours: Content, release: Content) -> Together:
     assert text is not None  # noqa: S101 - yours win, so nothing is left to choose
     example = release.example if yours.example == base.example else yours.example
     content = Content(text.decode(), example)
-    was, now = ours.decode().splitlines(), content.text.splitlines() if content.text else []
+    # What a card says of it: words, never a line of code
+    was, now = _words(ours.decode()), _words(content.text or "")
     new, before, after = _new(was, now)
     if example != yours.example:
         new.append("its recorded example")
-    kept = [each[2:] for each in difflib.ndiff(_plain(base.text).decode().splitlines(), was) if each.startswith("+ ")]
+    kept = [each[2:] for each in difflib.ndiff(_words(_plain(base.text).decode()), was) if each.startswith("+ ")]
     said = f"New in this release: {_said(new)}\nStays as you wrote it: {_said(kept)}"
     return Together(content, said, before, after)
+
+
+def _words(text: str) -> list[str]:
+    return list(without_code(text.splitlines()))
 
 
 def _plain(text: str | None) -> bytes:
