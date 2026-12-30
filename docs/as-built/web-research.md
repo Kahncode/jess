@@ -12,10 +12,10 @@ How Jess looks something up, with a link for each thing it says, and why a hosti
 
 ## The researcher
 
-- **It knows nothing of yours but its question:** no chat, item, space, name, time zone or way of working. It has two tools and no command. Its first message is today's date and the question.
+- **It knows nothing of yours but its question:** no chat, item, space, name, time zone or way of working. It has two tools, or [those of a connection](#searching) in the place of its search, and no command. Its first message is today's date and the question.
 - **A sub-run** has a run's lease and is stopped with the run that waits for it. Whatever it was granted, it is refused a tool that isn't for sub-runs, any question or card to you, any effect, and a sub-run of its own (`NEVER_IN_A_SUB_RUN`, and the executor). It gets 25 requests and 10 minutes.
 - **The report** is typed: the answer, each claim with its page and that page's words, the pages used, and what couldn't be read with why. Code drops a claim whose page wasn't read in this run, and then the answer is only what the claims left say. With no claim left, or none made, the answer is empty. It doesn't check that a page says what the claim quotes.
-- **Another task of its own:** drafting [an API's description](services.md#an-api) from its documentation (`jess/agents/describing_apis.py`), with the same tools and limits, other instructions and another typed result. It starts from the page you gave and the addresses on it, and is told nothing but that page's address.
+- **Two other tasks:** finding [how a service connects](services.md#finding-one) (`jess/agents/finding_connections.py`), from what you asked and by the skill `connect`, and drafting [an API's description](services.md#an-api) from its documentation (`jess/agents/describing_apis.py`), each with the same tools and limits, other instructions and another typed result. The second starts from the page you gave and the addresses on it, and is told nothing but that page's address.
 - **It taints** the run and the chat that read it, even when it is empty.
 
 ## Which addresses
@@ -41,7 +41,7 @@ Each search and each page goes out from your home when the [home route](home-rou
 - **When all refuse,** the search is refused (`no_search`), and nothing paid is asked.
 - **When no search of a run worked,** whatever stopped them (the engines, the sandbox, the provider), the report says so and code adds it to the chat's reply. A page that couldn't be reached is in the report as unread, with why.
 - **The model provider's search** is the other choice, in Settings, Tools and models (`settings.web_search`). It is [a model call](models.md), counted and stopped at the same limits.
-- **Or a connection's tools** that only read, picked there too (`connection`). The researcher has them in the place of `web_search`, and an address in their arguments must be one it was given, as for a page (`jess/commands/mcp/searching.py`). The addresses in what they answer can be opened next. A refusal is said, and nothing else searches instead. When the last of them is removed, Jess searches by itself again.
+- **Or a connection's tools** that only read, picked there too (`connection`). The researcher has them in the place of `web_search`, and an address in their arguments must be one it was given, as for a page (`jess/commands/mcp/searching.py`). The addresses in what they answer can be opened next. A refusal is said, and nothing else searches instead. When the last of them is removed, or acts once you accepted a change to it, Jess searches by itself again.
 
 Tried on 28/12/26 through the real proxy with its certificate, once, from one connection: two engines gave ten results each, one gave none and two refused.
 
