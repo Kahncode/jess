@@ -5,6 +5,7 @@ Connecting an MCP server (tech §5.2), from its address to its tools, and removi
 transaction, so without it nothing changes.
 """
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from uuid import UUID
@@ -16,8 +17,10 @@ from jess.commands.layer import Actor, Command, CommandError, Executed, execute
 from jess.commands.mcp.client import Listing, Server, list_tools
 from jess.commands.mcp.commands import AddServer, RecordServerProblem, RemoveServer
 from jess.commands.mcp.incidents import close_server_cards, follow_server
+from jess.commands.mcp.local.folders import folder_of
+from jess.commands.mcp.telling import tell_secrets
 from jess.commands.mcp.tools import SaveTools
-from jess.commands.mcp.views import is_usable, read_server, read_server_row, tool_rows
+from jess.commands.mcp.views import ServerNotFoundError, read_server, read_server_row
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.reconnect import bring_back, lost_secret
 from jess.commands.secrets.recording import record_secret_events
@@ -30,18 +33,16 @@ from jess.jobs import Work
 from shared.addresses import https_address
 from shared.mcp_contract import (
     McpRefusal,
-    McpServer,
     OpenApp,
     StartedMcpSignIn,
     StartMcpSignIn,
-    Way,
     mcp_connection,
 )
 from shared.secrets_contract import Kind, OpenedField, SecretDetails
 from shared.sign_in_contract import AccountRef
 
 # What a refusal says of the connection itself. The others are of one sign-in that didn't work
-_LASTING = {
+LASTING = {
     McpRefusal.ENDED: ServerProblem.SIGN_IN_ENDED,
     McpRefusal.KEY_REFUSED: ServerProblem.KEY_REFUSED,
     McpRefusal.CLIENT_REFUSED: ServerProblem.CLIENT_REFUSED,
@@ -75,26 +76,11 @@ async def change(
     return done
 
 
-async def tell_secrets(session: AsyncSession, client: SecretsClient, server_id: UUID) -> None:
-    row, tools = await read_server_row(session, server_id), await tool_rows(session, server_id)
-    usable = [each for each in tools if is_usable(each)]
-    await client.keep_server(
-        McpServer(
-            user=await require_user(session),
-            connection=mcp_connection(row.id),
-            address=row.address,
-            way=Way(row.way),
-            key_header=row.key_header,
-            key_prefix=row.key_prefix,
-            reads=tuple(each.name for each in usable if not each.acts),
-            actions=tuple(each.name for each in usable if each.acts),
-        )
-    )
-
-
 async def open_key_field(session: AsyncSession, client: SecretsClient, server_id: UUID) -> OpenedField:
     """For the key: a new one, or one in the place of the one there is."""
     row, user_id = await read_server_row(session, server_id), await require_user(session)
+    if row.address is None:
+        raise ServerNotFoundError  # it may have several, each its own (`local.connecting`)
     connection = mcp_connection(row.id)
     lost = await lost_secret(session, connection)
     keys = select(SecretRow.id).where(SecretRow.connection == connection, SecretRow.kind == Kind.API_KEY)
@@ -141,15 +127,11 @@ async def try_server(session: AsyncSession, client: SecretsClient, server_id: UU
     try:
         listing = await list_tools(client, server_of(row, user_id))
     except ServerRefusedError as error:
-        if error.refusal not in _LASTING:
+        if error.refusal not in LASTING:
             raise
-        await _record_refusal(session, server_id, error)
+        await record_refusal(session, server_id, error)
     else:
         await save_listing(session, client, server_id, listing)
-        # Lost with an old vault, and back: this used them
-        for secret in (await read_server(session, server_id)).secrets:
-            if secret.waiting:
-                await bring_back(session, secret)
     await record_secret_events(session, client)
 
 
@@ -158,19 +140,25 @@ async def save_listing(session: AsyncSession, client: SecretsClient, server_id: 
     await execute(session, saved, actor=Actor.JESS)
     await tell_secrets(session, client, server_id)
     await follow_server(session, server_id)
+    # Lost with an old vault, and back: this used them
+    for secret in (await read_server(session, server_id)).secrets:
+        if secret.waiting:
+            await bring_back(session, secret)
 
 
 async def remove_server(session: AsyncSession, client: SecretsClient, server_id: UUID) -> Executed[None]:
     """The secrets go first: one cut short leaves a server that isn't signed in, to remove again."""
     await refuse_while_read_only(session)
     row, connection = await read_server_row(session, server_id), mcp_connection(server_id)
-    name = row.name
+    name, local = row.name, row.address is None
     await client.forget_server(await require_user(session), connection)
     await record_secret_events(session, client)
     # Those a lost vault no longer had
     await session.execute(delete(SecretRow).where(SecretRow.connection == connection))
     done = await execute(session, RemoveServer(server_id=server_id), actor=Actor.YOU)
     await close_server_cards(session, server_id, name)
+    if local:
+        await asyncio.to_thread(folder_of(server_id).delete)
     return done
 
 
@@ -185,9 +173,9 @@ async def noting(work: Work, client: SecretsClient, server_id: UUID) -> AsyncIte
     try:
         yield
     except ServerRefusedError as error:
-        if error.refusal in _LASTING:
+        if error.refusal in LASTING:
             async with outside.transaction() as session:
-                await _record_refusal(session, server_id, error)
+                await record_refusal(session, server_id, error)
         raise
     except ToolWithheldError as error:
         async with outside.transaction() as session:
@@ -197,7 +185,7 @@ async def noting(work: Work, client: SecretsClient, server_id: UUID) -> AsyncIte
 
 def server_of(row: McpServerRow, user_id: UUID) -> Server:
     transport = "http" if row.transport == "http" else "sse" if row.transport else None
-    return Server(user_id, mcp_connection(row.id), row.address, transport)
+    return Server(row.id, user_id, mcp_connection(row.id), row.address, transport)
 
 
 async def _account(session: AsyncSession, row: McpServerRow) -> AccountRef:
@@ -205,7 +193,7 @@ async def _account(session: AsyncSession, row: McpServerRow) -> AccountRef:
     return AccountRef(user=user_id, connection=mcp_connection(row.id), label=row.name, space_id=row.space_id)
 
 
-async def _record_refusal(session: AsyncSession, server_id: UUID, error: ServerRefusedError) -> None:
-    problem = RecordServerProblem(server_id=server_id, problem=_LASTING[error.refusal])
+async def record_refusal(session: AsyncSession, server_id: UUID, error: ServerRefusedError) -> None:
+    problem = RecordServerProblem(server_id=server_id, problem=LASTING[error.refusal])
     await execute(session, problem, actor=Actor.JESS)
     await follow_server(session, server_id)

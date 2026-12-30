@@ -13,7 +13,7 @@ A run whose process is gone stops renewing: its lease expires, and the worker's 
 import asyncio
 import contextlib
 import uuid
-from collections.abc import AsyncIterator, Iterable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
@@ -212,6 +212,10 @@ async def _keep(held: HeldRun, every: timedelta) -> None:
             get_logger().warning("A run's lease could not be renewed", run=str(held.id), error=repr(error))
 
 
+# What a run left open that must close with it, whatever ended it
+AT_ITS_END: list[Callable[[UUID], Awaitable[None]]] = []
+
+
 @asynccontextmanager
 async def hold(outside: Work, client: SecretsClient, run_id: UUID) -> AsyncIterator[HeldRun]:
     """Take the run's lease and keep it for the block. Raises `RunStoppedError` when it isn't there to take."""
@@ -220,6 +224,8 @@ async def hold(outside: Work, client: SecretsClient, run_id: UUID) -> AsyncItera
     try:
         yield held
     finally:
+        for close in AT_ITS_END:
+            await close(run_id)
         keeper.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await keeper

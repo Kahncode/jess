@@ -16,7 +16,7 @@ from jess_secrets.store import transaction
 from shared.core.logging import get_logger
 from shared.effect_contract import Claim, Grant, TrustRule, TrustRules, goes_unseen
 from shared.forward_contract import ForwardRequest
-from shared.mcp_contract import McpRequest
+from shared.mcp_contract import McpRequest, McpUse
 
 _SCHEMA = (
     """CREATE TABLE IF NOT EXISTS grants (
@@ -47,7 +47,7 @@ class AllowedEffects:
                 (str(rules.user), rules.model_dump_json()),
             )
 
-    def take(self, request: ForwardRequest | McpRequest, effect: Claim) -> None:
+    def take(self, request: ForwardRequest | McpRequest | McpUse, effect: Claim) -> None:
         """Raise `EffectNotAllowedError` unless something allows it. A grant it names is then used up."""
         with transaction(self._path) as db:
             _ready(db)
@@ -57,7 +57,7 @@ class AllowedEffects:
             raise EffectNotAllowedError
 
 
-def _use(db: sqlite3.Connection, request: ForwardRequest | McpRequest, effect: Claim) -> bool:
+def _use(db: sqlite3.Connection, request: ForwardRequest | McpRequest | McpUse, effect: Claim) -> bool:
     query = "SELECT content FROM grants WHERE id = ? AND used_at IS NULL"
     if (found := db.execute(query, (str(effect.grant),)).fetchone()) is None:
         return False
@@ -72,7 +72,7 @@ def _use(db: sqlite3.Connection, request: ForwardRequest | McpRequest, effect: C
     return True
 
 
-def _unseen(db: sqlite3.Connection, request: ForwardRequest | McpRequest, effect: Claim) -> bool:
+def _unseen(db: sqlite3.Connection, request: ForwardRequest | McpRequest | McpUse, effect: Claim) -> bool:
     if effect.answers_you and request.run is None:
         return False
     return goes_unseen(_rules(db, request.user), request.connection, effect)

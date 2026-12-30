@@ -76,7 +76,7 @@ async def test_a_server_of_the_older_kind_is_found_out_and_read(tmp_path: Path) 
     with _secrets(tmp_path, fake) as client:
         kept = McpServer(user=user, connection=connection, address=ADDRESS, way=Way.OPEN, reads=("find_notes",))
         await client.keep_server(kept)
-        server = Server(user, connection, ADDRESS, None)
+        server = Server(user, user, connection, ADDRESS, None)
         async with asyncio.timeout(30):
             listing = await list_tools(client, server)
             assert (listing.transport, [each.name for each in listing.tools]) == ("sse", ["add_note", "find_notes"])

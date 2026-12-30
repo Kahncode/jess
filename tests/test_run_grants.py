@@ -48,6 +48,7 @@ YOURS = (
     "calendar_events",
     "connections",
     "mcp_servers",
+    "mcp_packages",
     "mcp_tools",
     # What you allow, and your yeses and noes
     "trust_rules",

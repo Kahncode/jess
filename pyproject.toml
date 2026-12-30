@@ -93,6 +93,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 "host/tests/*" = ["S101", "PLR2004", "INP001"] # the host tools' tests, a folder of modules beside the package
 "scripts/*" = ["T201", "INP001", "PLR2004"] # standalone development scripts, which print
 "scripts/tests/*" = ["S101", "S603", "E402", "INP001", "PLR2004"]
+"jess/commands/mcp/local/programs/*" = ["INP001", "S310", "S603", "S607"] # the same, for the MCP servers there
 "jess/library/programs/*" = ["S603", "T201"] # they run in the sandbox, start its tools and print
 "jess/migrations/versions/*" = ["D400", "D415", "INP001", "S608"] # revision files: their SQL is built from their own constants
 
