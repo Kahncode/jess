@@ -32,8 +32,14 @@ class Failure:
     again: bool = True
 
 
+class CantReadError(Exception):
+    def __init__(self, failure: Failure) -> None:
+        super().__init__(failure.code)
+        self.failure = failure
+
+
 LOST = Failure("file_missing", "The file is gone", again=False)
-_STOPPED = Failure("stopped", "You stopped me before I read this", again=False)
+STOPPED = Failure("stopped", "You stopped me before I read this", again=False)
 
 
 class NothingToReadError(CommandError):
@@ -60,7 +66,7 @@ async def start_reading(session: AsyncSession, source_id: str) -> None:
         await defer_at(session, now + LOOK_AGAIN, start_reading, source_id=source_id)
         return
     if status == "stopped" and source.failure is None:
-        await cant_read(session, source.id, _STOPPED)
+        await cant_read(session, source.id, STOPPED)
         return
     await _copy(source.sha256)
     # The reader (tech §1.3): no tools, and someone else's words from the start
