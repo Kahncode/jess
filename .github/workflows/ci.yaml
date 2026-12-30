@@ -900,6 +900,8 @@ jobs:
           trap 'kill $bucket' EXIT
           # Which command failed, on the run's page: the restore's own last words too, which never hold the kit
           trap 'echo "::error::Failed: $BASH_COMMAND $(grep -h "^Stopped: " "$RUNNER_TEMP/restore.log" 2> /dev/null)"' ERR
+          # Saving the bucket tests it at once, so it has to take connections first
+          timeout 60 bash -c "until grep -qs '^Listening on ' '$RUNNER_TEMP/s3.log'; do sleep 0.2; done" || { cat "$RUNNER_TEMP/s3.log"; exit 1; }
           passkey bucket "$RUNNER_TEMP/passkey.json" "$BUCKET_IP:9443"
           echo last | sudo -u jess tee "$JESS_ROOT/data/ci-note.md"
           compose run --rm --no-TTY --no-deps worker data save
