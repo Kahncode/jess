@@ -1,10 +1,12 @@
-// What a chat makes, beside it (daily-4-chats.js): what waits for your yes, the tasks it changed, and the tasks and
+// What a chat makes, beside it (daily-4-chats.js): what waits for your yes, what its work makes, the tasks it changed, and the tasks and
 // projects it is about. On a phone, the other side of the chat.
 
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
+import { Markdown } from "@/components/markdown";
+import { written } from "@/lib/markers";
 import { KINDS } from "@/routes/brain/words";
 import { itemQuery } from "@/routes/projects/data";
 import { KIND_WORD } from "@/routes/projects/page/more";
@@ -58,13 +60,19 @@ function About({ item }: { item: Schemas["ItemRef"] }) {
 
 export function Panel({ chat, back }: { chat: Chat; back: string }) {
   const format = useFormat();
-  const { changed, items, page } = chat;
+  const { changed, items, made, page } = chat;
   const { refused } = useAnswers();
   return (
     <>
       {forYourYes(chat, refused).map((card) => (
         <ChatCard key={card.id} card={card} back={back} />
       ))}
+      {made && (
+        <section className="sec">
+          {made.so_far && <h3>So far</h3>}
+          <Markdown className="made" text={written(format, made.text)} />
+        </section>
+      )}
       {changed.length > 0 && (
         <section className="sec">
           <h3>Changed tasks</h3>

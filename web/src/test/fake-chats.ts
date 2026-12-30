@@ -48,6 +48,7 @@ export const work = (more: Partial<Schemas["ReplyWork"]> = {}): Schemas["ReplyWo
   seconds: 14,
   change_set_id: null,
   tools: [],
+  background: false,
   ...more,
 });
 
@@ -63,6 +64,8 @@ export const chat = (id: string, more: Partial<Chat> = {}): Chat => ({
   question: null,
   approvals: [],
   changed: [],
+  work: [],
+  made: null,
   ...more,
 });
 
@@ -142,6 +145,7 @@ export function fakeChats(held: Partial<FakeChats> = {}, more: Record<string, An
       if (it) it.messages = it.messages.filter(({ id }) => id !== path[5]);
       return Response.json(null);
     }),
+    "POST /api/chats/*/work/*/stop": ok,
     "POST /api/runs/*/stop": ok,
     "POST /api/activity/*/undo": ok,
     ...more,
