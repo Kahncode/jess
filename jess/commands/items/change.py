@@ -79,8 +79,10 @@ async def _tell_the_plan(session: AsyncSession, item_id: UUID, changed: list[str
 
 async def _ask_again(session: AsyncSession, item_id: UUID) -> None:
     from jess.commands.captures.asking import ask_again  # noqa: PLC0415 - sorting uses the items' commands
+    from jess.commands.reminders.closing import open_again  # noqa: PLC0415 - reminders read items
 
     await ask_again(session, [item_id])
+    await open_again(session, [item_id])
 
 
 class ChangeItem(Command[ItemView], ItemChanges):
