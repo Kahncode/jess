@@ -12,6 +12,7 @@ from jess.commands.brain.loaded import LinkedPage, LoadedPage
 from jess.commands.brain.paths import SUFFIX
 from jess.commands.calendars.views import CalendarEventView, CalendarHealth
 from jess.commands.decisions.beside import FoundIn
+from jess.commands.imports.words import PieceWords
 from jess.commands.items.labels import LabelView
 from jess.commands.mcp.using import ServiceAnswer
 from jess.commands.rituals.kinds import PartRow
@@ -108,6 +109,9 @@ def _row(value: BaseModel) -> FoundIn:  # noqa: PLR0911 - one for each type
         # Each by itself: one that seems to give orders doesn't hold back the others
         place = value.link.to if value.link and value.link.to in {"item", "event"} else "tool"
         return FoundIn.model_validate({"place": place, "name": value.text})
+    if isinstance(value, PieceWords):
+        # Each by itself, as above
+        return FoundIn(place="import", id=value.import_id, name=value.path)
     if isinstance(value, ServiceAnswer):
         return FoundIn(place="tool", name=value.service)
     if isinstance(value, LabelView):

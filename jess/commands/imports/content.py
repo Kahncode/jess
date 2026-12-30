@@ -1,6 +1,8 @@
 """What a piece says, read again from the dump as long as it is there (tech §4.8)."""
 
 import asyncio
+from collections import defaultdict
+from collections.abc import Collection
 from pathlib import Path
 from uuid import UUID
 
@@ -13,7 +15,7 @@ from jess.commands.imports.views import DumpDeletedError, DumpMissingError, Piec
 from jess.commands.layer import CommandError
 from jess.db.import_models import ImportPiece
 from jess.parsing.archives import Sifting
-from jess.parsing.model import Asked, ParseError, WantedRow
+from jess.parsing.model import Asked, ParseError, WantedRows
 from jess.parsing.sifting import CSV
 
 
@@ -47,17 +49,46 @@ class UnreadablePieceError(CommandError):
 
 
 async def read_piece(session: AsyncSession, import_id: UUID, piece_id: UUID) -> PieceContent:
-    piece, path = await _open(session, import_id, piece_id)
+    piece, _ = await _open(session, import_id, piece_id)
     said = PieceContent(path=piece.path, media_type=piece.media_type, text=None)
     if not piece.readable:
         return said
-    wanted = None if piece.row_number is None else WantedRow(table=piece.table_name, row=piece.row_number)
     try:
-        async with Sifting() as sifting:
-            sifted = await sifting.ask(path, Asked(is_csv=piece.media_type == CSV, text=True, wanted=wanted))
+        return said.model_copy(update={"text": (await texts_of(import_id, [piece]))[piece.id]})
     except ParseError as error:
         raise UnreadablePieceError(str(error)) from None
-    return said.model_copy(update={"text": sifted.text})
+
+
+async def texts_of(import_id: UUID, pieces: Collection[ImportPiece]) -> dict[UUID, str | None]:
+    """
+    What each says, without its secrets; None: it can't be read. A table is read once for all of its rows.
+
+    `ParseError` when the only one asked for couldn't be read. `DumpMissingError` when its file isn't there.
+    """
+    dump, together = (
+        Dumps.configured().of(import_id),
+        defaultdict[tuple[int, str | None, bool], list[ImportPiece]](list),
+    )
+    for each in pieces:
+        together[each.file, each.table_name, each.row_number is not None].append(each)
+    said: dict[UUID, str | None] = {each.id: None for each in pieces}
+    async with Sifting() as sifting:
+        for (file, table, is_row), some in together.items():
+            if not some[0].readable:
+                continue
+            if not await asyncio.to_thread(dump.file(file).is_file):
+                raise DumpMissingError
+            wanted = WantedRows(table=table, rows=tuple(each.row_number or 0 for each in some)) if is_row else None
+            asked = Asked(is_csv=some[0].media_type == CSV, text=True, wanted=wanted)
+            try:
+                sifted = await sifting.ask(dump.file(file), asked)
+            except ParseError:
+                if len(together) == 1:
+                    raise
+                continue
+            texts = sifted.rows if is_row else [sifted.text]
+            said |= {each.id: text for each, text in zip(some, texts, strict=True)}
+    return said
 
 
 async def piece_file(session: AsyncSession, import_id: UUID, piece_id: UUID) -> tuple[Path, str]:

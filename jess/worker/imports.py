@@ -1,8 +1,13 @@
-"""The worker's loop over the imports: it has read those whose job was cut short, and deletes the dumps that are due."""
+"""
+The worker's loop over the imports.
+
+It has read those whose job was cut short, goes on with those that are gone through, and deletes the dumps that are due.
+"""
 
 import asyncio
 from datetime import UTC, datetime
 
+from jess.commands.importing.moving import look_after
 from jess.commands.imports.deleting import delete_left_behind, queue_deleting
 from jess.commands.imports.reading import queue_interrupted
 from jess.db.database import Database
@@ -18,6 +23,7 @@ async def imports_pass(database: Database, now: datetime) -> None:
     async with database.transaction() as session:
         if not await is_read_only(session) and await act_for_instance_user(session) is not None:
             await queue_interrupted(session)
+            await look_after(session)
             await queue_deleting(session, now)
             await delete_left_behind(session)
 

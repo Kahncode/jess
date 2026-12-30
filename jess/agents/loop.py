@@ -93,6 +93,8 @@ class AgentLoop[T]:
     # What words from outside go through, for a turn whose checks no spending limit stops
     gate: Gate | None = None
     most_requests: int = field(default_factory=lambda: MOST_REQUESTS)
+    # What is wrong with an output that fits the type, in words for the model; None: nothing is
+    problem: Callable[[T], str | None] = lambda _: None
     # All that was exchanged, once it ended
     messages: list[ModelMessage] = field(default_factory=list, init=False)
     # Of these, what its passes added. Never found by the history's length: Pydantic AI joins requests in a row
@@ -156,6 +158,7 @@ class AgentLoop[T]:
             model_settings=_CACHED,
         )
         agent.output_validator(checked)
+        agent.output_validator(self._holds)
         limits = UsageLimits(request_limit=self.most_requests)
         async with agent.iter(
             prompt, message_history=history, deferred_tool_results=results, usage_limits=limits, usage=self._usage
@@ -165,6 +168,11 @@ class AgentLoop[T]:
             self._new += run.new_messages()
             assert run.result is not None  # noqa: S101 - it ended
             return run.result.output
+
+    def _holds(self, output: Any) -> Any:  # noqa: ANN401 - its output, or the calls it waits for
+        if not isinstance(output, DeferredToolRequests) and (wrong := self.problem(output)) is not None:
+            raise ModelRetry(wrong)
+        return output
 
     async def _follow(self, run: AgentRun[None, Any]) -> None:
         node = run.next_node

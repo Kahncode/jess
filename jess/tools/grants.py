@@ -18,6 +18,8 @@ _BY_TRIGGER = {
     "run": GivenTo.SUB_RUN,
     # No trigger of its own either: a sub-run
     "researcher": GivenTo.RESEARCHER,
+    # Nor this one: a run of the background
+    "import": GivenTo.IMPORT,
 }
 
 # A try of a part changes nothing (features §10): only what reads. Named one by one, so that a new tool isn't given, and

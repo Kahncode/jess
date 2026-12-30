@@ -1833,6 +1833,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/imports/parts/{part_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Part
+         * @description What each thing in it would become, what is left out and why, and its questions. Keep and Skip are its card's.
+         */
+        get: operations["get_part_api_imports_parts__part_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/questions/{question_id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer
+         * @description What it changes is in the part at once. Refused with 409 `answered_already`: undo the first answer instead.
+         */
+        post: operations["answer_api_imports_questions__question_id__answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/things/{thing_id}/skipped": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Skip Thing
+         * @description Leave it out of what Keep makes, or take it back. Refused with 409 `not_asked` once the part is answered.
+         */
+        put: operations["skip_thing_api_imports_things__thing_id__skipped_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/imports/{import_id}": {
         parameters: {
             query?: never;
@@ -1905,6 +1965,49 @@ export interface paths {
          *     Refused with 409 `wrong_offset` when the file stops elsewhere: go on from `received`.
          */
         put: operations["send_piece_api_imports__import_id__files__number__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/{import_id}/going": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Going
+         * @description Start going through it, pause it, go on with it, or stop it for good.
+         *
+         *     Refused with 409 `not_ready` before it is read, and with 409 `not_going` when there is nothing to pause, or it was
+         *     stopped.
+         */
+        post: operations["set_going_api_imports__import_id__going_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/{import_id}/parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Parts
+         * @description In the order they are gone through. Empty until it is grouped.
+         */
+        get: operations["get_parts_api_imports__import_id__parts_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -6784,7 +6887,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["HomeRouteBeside"] | components["schemas"]["ModelBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ImportPartBeside"] | components["schemas"]["ImportBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["HomeRouteBeside"] | components["schemas"]["ModelBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -8230,7 +8333,7 @@ export interface components {
          * Decision
          * @enum {string}
          */
-        Decision: "kept" | "refused";
+        Decision: "kept" | "refused" | "left_out";
         /**
          * DecisionState
          * @enum {string}
@@ -9034,7 +9137,7 @@ export interface components {
              * Place
              * @enum {string}
              */
-            place: "event" | "calendar" | "capture" | "item" | "label" | "contact" | "page" | "tool" | "email" | "source" | "web";
+            place: "event" | "calendar" | "capture" | "item" | "label" | "contact" | "page" | "tool" | "email" | "source" | "import" | "web";
             /** Who */
             who?: string | null;
         };
@@ -9116,6 +9219,10 @@ export interface components {
             /** Minutes */
             minutes: number;
         };
+        /** GoAsked */
+        GoAsked: {
+            do: components["schemas"]["GoingTo"];
+        };
         /**
          * GoBackView
          * @description The newest one: whether it worked, and whether it can be undone.
@@ -9137,6 +9244,11 @@ export interface components {
             /** Reason */
             reason: string | null;
         };
+        /**
+         * Going
+         * @enum {string}
+         */
+        Going: "grouping" | "parts" | "paused" | "stopped" | "done";
         /** GoingBackView */
         GoingBackView: {
             /** Earliest */
@@ -9163,6 +9275,8 @@ export interface components {
             /** Why */
             why: string | null;
         };
+        /** @enum {string} */
+        GoingTo: "start" | "pause" | "go_on" | "stop";
         /**
          * GooglePlace
          * @description A suggestion of `GET /api/places/found`, with the `lookup` it came from, which this ends.
@@ -9474,11 +9588,167 @@ export interface components {
          * @enum {string}
          */
         IfMissed: "still_needed" | "skip";
+        /** ImportAnswer */
+        ImportAnswer: {
+            /** Option */
+            option: number;
+        };
+        /**
+         * ImportBeside
+         * @description An import that is gone through, and what came over: what the task to clean up would list.
+         */
+        ImportBeside: {
+            /**
+             * Import Id
+             * Format: uuid
+             */
+            import_id: string;
+            /** Kept */
+            kept: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "import";
+            /** Source */
+            source: string;
+        };
+        /**
+         * ImportPartBeside
+         * @description A part of an import: where it comes from, and what a yes would make now (`GET /api/imports/parts/{part_id}`).
+         */
+        ImportPartBeside: {
+            /**
+             * Import Id
+             * Format: uuid
+             */
+            import_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "import_part";
+            /** Left Out */
+            left_out: number;
+            /**
+             * Part Id
+             * Format: uuid
+             */
+            part_id: string;
+            /** Part Kind */
+            part_kind: string;
+            /** Proposed */
+            proposed: number;
+            /** Questions */
+            questions: number;
+            /** Skipped */
+            skipped: number;
+            /** Source */
+            source: string;
+            /** Title */
+            title: string;
+        };
+        /** ImportPartDetail */
+        ImportPartDetail: {
+            /** Answer */
+            answer: ("kept" | "skipped") | null;
+            /** Answered At */
+            answered_at: string | null;
+            /** Failure */
+            failure: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Import Id
+             * Format: uuid
+             */
+            import_id: string;
+            kind: components["schemas"]["PartKind"];
+            /** Pieces */
+            pieces: number;
+            /** Questions */
+            questions: components["schemas"]["ImportQuestionView"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "preparing" | "prepared" | "asked";
+            /** Things */
+            things: components["schemas"]["ImportThingView"][];
+            /** Title */
+            title: string;
+            /** Why */
+            why: string | null;
+        };
+        /** ImportPartView */
+        ImportPartView: {
+            /** Answer */
+            answer: ("kept" | "skipped") | null;
+            /** Answered At */
+            answered_at: string | null;
+            /** Failure */
+            failure: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Import Id
+             * Format: uuid
+             */
+            import_id: string;
+            kind: components["schemas"]["PartKind"];
+            /** Pieces */
+            pieces: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "preparing" | "prepared" | "asked";
+            /** Title */
+            title: string;
+            /** Why */
+            why: string | null;
+        };
+        /** ImportQuestionView */
+        ImportQuestionView: {
+            /** Answer */
+            answer: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Options */
+            options: string[];
+            /** Title */
+            title: string;
+        };
         /**
          * ImportState
          * @enum {string}
          */
         ImportState: "uploading" | "reading" | "ready" | "failed";
+        /** ImportThingView */
+        ImportThingView: {
+            /** Becomes */
+            becomes: components["schemas"]["TaskBecomes"] | components["schemas"]["RuleBecomes"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            outcome: components["schemas"]["jess__commands__importing__becoming__Outcome"];
+            /** Paths */
+            paths: string[];
+            there: components["schemas"]["ImportedTaskNow"] | null;
+            /** Why */
+            why: string;
+        };
         /** ImportView */
         ImportView: {
             /** Chat Id */
@@ -9497,6 +9767,7 @@ export interface components {
             dump: components["schemas"]["DumpState"];
             /** Failure */
             failure: string | null;
+            going: components["schemas"]["Going"] | null;
             /**
              * Id
              * Format: uuid
@@ -9509,10 +9780,35 @@ export interface components {
             /** Source */
             source: string;
             state: components["schemas"]["ImportState"];
+            /** Stuck */
+            stuck: string | null;
+            /** Stuck Why */
+            stuck_why: string | null;
             /** Undecided */
             undecided: number;
             /** Why */
             why: string | null;
+        };
+        /**
+         * ImportedTaskNow
+         * @description The task it is already, as it is now in Jess.
+         */
+        ImportedTaskNow: {
+            /** Due */
+            due: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Notes */
+            notes: string;
+            /** Priority */
+            priority: string | null;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
         };
         /** InFront */
         InFront: {
@@ -11738,6 +12034,12 @@ export interface components {
             run_id: string | null;
         };
         /**
+         * PartKind
+         * @description Stored: never rename one. In the order they are gone through.
+         * @enum {string}
+         */
+        PartKind: "tasks" | "rules" | "notes" | "jobs" | "scripts" | "skills";
+        /**
          * PartRow
          * @description One thing a part shows, whole without any model.
          */
@@ -12056,12 +12358,14 @@ export interface components {
             media_type: string;
             /** Moved From */
             moved_from: string | null;
-            /** Part */
-            part: string | null;
+            /** Part Id */
+            part_id: string | null;
             /** Path */
             path: string;
             /** Readable */
             readable: boolean;
+            /** Reason */
+            reason: string | null;
             /** Row */
             row: number | null;
             /** Table */
@@ -13070,6 +13374,25 @@ export interface components {
              * @enum {string}
              */
             to: "item" | "event" | "decision" | "email" | "chat" | "page";
+        };
+        /**
+         * RuleBecomes
+         * @description A line of how to work with you.
+         */
+        RuleBecomes: {
+            /**
+             * Kind
+             * @default rule
+             * @constant
+             */
+            kind: "rule";
+            /** Line */
+            line: string;
+            /**
+             * Page
+             * @enum {string}
+             */
+            page: "together" | "judging";
         };
         /**
          * RuleBeside
@@ -14239,6 +14562,56 @@ export interface components {
             /** Space Id */
             space_id?: string | null;
         };
+        /** TaskBecomes */
+        TaskBecomes: {
+            /**
+             * Changed In Jess
+             * @default false
+             */
+            changed_in_jess: boolean;
+            /** Due */
+            due?: string | null;
+            /**
+             * Kind
+             * @default task
+             * @constant
+             */
+            kind: "task";
+            /**
+             * Labels
+             * @default []
+             */
+            labels: string[];
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            priority?: components["schemas"]["Priority"] | null;
+            /** Project */
+            project?: string | null;
+            /** Repeats */
+            repeats?: string | null;
+            /** Same As */
+            same_as?: string | null;
+            /**
+             * Someday
+             * @default false
+             */
+            someday: boolean;
+            /**
+             * Steps
+             * @default []
+             */
+            steps: string[];
+            /** Title */
+            title: string;
+            /**
+             * Update
+             * @default false
+             */
+            update: boolean;
+        };
         /** TextChange */
         TextChange: {
             /** Change */
@@ -14329,6 +14702,11 @@ export interface components {
              * @default 20971520
              */
             total_limit: number;
+        };
+        /** ThingSkipped */
+        ThingSkipped: {
+            /** Skipped */
+            skipped: boolean;
         };
         /** ThingView */
         ThingView: {
@@ -15218,6 +15596,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["EventView"];
         };
+        /** Written[ImportPartDetail] */
+        Written_ImportPartDetail_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["ImportPartDetail"];
+        };
         /** Written[ImportView] */
         Written_ImportView_: {
             /** Change Set Id */
@@ -15664,6 +16050,11 @@ export interface components {
          * @enum {string}
          */
         jess__commands__costs__limits__Level: "ok" | "near" | "reached";
+        /**
+         * Outcome
+         * @enum {string}
+         */
+        jess__commands__importing__becoming__Outcome: "proposed" | "skipped" | "left_out";
         /**
          * Role
          * @enum {string}
@@ -20135,6 +20526,149 @@ export interface operations {
             };
         };
     };
+    get_part_api_imports_parts__part_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                part_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPartDetail"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_api_imports_questions__question_id__answer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ImportPartDetail_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skip_thing_api_imports_things__thing_id__skipped_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThingSkipped"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ImportPartDetail_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_one_api_imports__import_id__get: {
         parameters: {
             query?: never;
@@ -20295,6 +20829,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Written_Received_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_going_api_imports__import_id__going_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoAsked"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ImportView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_parts_api_imports__import_id__parts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPartView"][];
                 };
             };
             /** @description No such item */

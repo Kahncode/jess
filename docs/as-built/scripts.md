@@ -6,7 +6,7 @@ The code Jess writes for you, kept in one Python project where nothing is used b
 | --- | --- |
 | [jess/library/](../../jess/library/__init__.py) | what works on the files alone: who uses what, what a script declares, the checks, the packages. It writes nothing in the data repository, and runs no code of the library in Jess's own process |
 | [jess/library/programs/](../../jess/library/programs/__init__.py) | what runs in the sandbox for it |
-| [jess/library/seed/](../../jess/library/seed/pyproject.toml) | what a new instance starts with |
+| [jess/library/seed/](../../jess/library/seed/pyproject.toml) | what a new instance starts with: three shared modules, and the script `export_prompt`, the message that asks another assistant for [all it holds](imports.md) |
 | [jess/commands/library/](../../jess/commands/library/__init__.py) | the files with the rows that record them, a change with its checks, and the changes that wait |
 
 ## The version in use

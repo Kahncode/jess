@@ -37,6 +37,7 @@ from jess.api.going_back import router as going_back_router
 from jess.api.guard import ApiGuard
 from jess.api.health import router as health_router
 from jess.api.home_route import router as home_route_router
+from jess.api.import_parts import router as import_parts_router
 from jess.api.imports import router as imports_router
 from jess.api.items import router as items_router
 from jess.api.labels import router as labels_router
@@ -136,6 +137,7 @@ def _all_routes() -> APIRouter:
         capture_review_router,
         items_router,
         home_route_router,
+        import_parts_router,
         imports_router,
         labels_router,
         library_drafts_router,

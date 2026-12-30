@@ -14,6 +14,7 @@ from jess.agents.markers import broken_markers
 from jess.ai.failures import ModelCallError
 from jess.chat.runs_of import live_work
 from jess.chat.store import Ending, add_reply, lock_chat
+from jess.commands.importing.starting import stop_import
 from jess.commands.layer import NotFoundError
 from jess.commands.runs.questions import drop_questions
 from jess.commands.runs.stopping import stop_run
@@ -111,6 +112,9 @@ async def stop_work(session: AsyncSession, client: SecretsClient, chat_id: UUID,
         raise WorkNotFoundError
     if work.state == "ended":
         return
+    if work.import_id is not None:
+        await stop_import(session, client, work.import_id)
+        return
     await _cut(session, client, work)
     await tell(session, work, WorkEnded("stopped"))
 
@@ -131,7 +135,9 @@ async def tell_ended(session: AsyncSession) -> None:
     """Report the work whose run ended without a word: cut with its process, or stopped by its run alone."""
     lost = or_(Run.status.in_(("interrupted", "stopped")), and_(Run.status == "finished", Run.result == "failed"))
     query = select(HandedWork.chat_id, HandedWork.id).join(Run, Run.id == HandedWork.run_id)
-    found = (await session.execute(query.where(HandedWork.state != "ended", lost).order_by(HandedWork.id))).all()
+    # An import goes on by itself (`jess.commands.importing.moving`)
+    query = query.where(HandedWork.state != "ended", HandedWork.import_id.is_(None), lost)
+    found = (await session.execute(query.order_by(HandedWork.id))).all()
     for chat_id, work_id in found:
         await lock_chat(session, chat_id)
         again = select(HandedWork, Run.status).join(Run, Run.id == HandedWork.run_id)

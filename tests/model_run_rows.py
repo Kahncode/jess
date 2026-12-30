@@ -1,0 +1,84 @@
+"""
+The rows of the table of runs (tech §1.3) that answer once and have no tools, as `tests/run_rows.py` has the others.
+"""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class ModelRun:
+    """One typed answer of a model: no tool, no way out, and the commands its code runs with the answer."""
+
+    commands: frozenset[str]
+    tainted: bool = False
+
+
+MODEL_RUNS = {
+    # The reader: all it does is write down the text of a file
+    ("sources.read_run", "shared"): ModelRun(frozenset(), tainted=True),
+    # It goes through one: what it finds is proposed, and only what you allowed is added
+    ("sources.go_run", "shared"): ModelRun(frozenset({"sources.propose"}), tainted=True),
+    # It goes through one part of a dump: what it finds is proposed
+    ("imports.part_run", "shared"): ModelRun(frozenset({"imports.propose"}), tainted=True),
+    ("captures.sort_run", "yours"): ModelRun(frozenset({"captures.sort"})),
+    # The reader (tech §1.3): private data beside someone else's words
+    ("captures.sort_run", "shared"): ModelRun(frozenset({"captures.propose"}), tainted=True),
+    ("items.split_run", "yours"): ModelRun(frozenset({"items.split"})),
+    ("agreement.read_strict", "yours"): ModelRun(frozenset({"decisions.raise"})),
+    # A ritual's first lines, from its rows
+    ("rituals.word_run", "yours"): ModelRun(frozenset()),
+    # A fix for a skill that went wrong twice: a draft, which waits for you
+    ("skills.fix_run", "yours"): ModelRun(frozenset({"library.keep_draft"})),
+    # The same, from what a run gave after reading someone else's words
+    ("skills.fix_run", "shared"): ModelRun(frozenset({"library.keep_draft"}), tainted=True),
+    # The brain, a group of pages at a time: what it changes is Jess's own, and it asks on the page about the rest
+    ("brain.tidy_run", "yours"): ModelRun(frozenset({"brain.merge_pages", "brain.mend_link", "brain.ask_which"})),
+    # Someone else's claims among its facts: the same, and none of it makes a claim something you said
+    ("brain.tidy_run", "shared"): ModelRun(
+        frozenset({"brain.merge_pages", "brain.mend_link", "brain.ask_which"}), tainted=True
+    ),
+    # Your sent emails: what it saw is for the interview, never for the page
+    ("writing.read_sent", "yours"): ModelRun(frozenset()),
+    # The reader again: what it files away is decided by the trust rules
+    ("mail.sort_run", "shared"): ModelRun(
+        frozenset(
+            {"mail.propose", "effects.request", "decisions.raise", "mail.close_meeting", "own_events.record_told"}
+        ),
+        tainted=True,
+    ),
+    # The reader once more: all it leaves is the notes, which no command writes and no tool answers
+    ("calendar.notes_run", "shared"): ModelRun(frozenset(), tainted=True),
+    # A reply you allowed: whether it is sent is decided by the trust rules, and the card of a draft sends nothing
+    ("mail.write_run", "shared"): ModelRun(frozenset({"effects.request", "decisions.raise"}), tainted=True),
+    # Which of your emails wait for an answer: it leaves nothing but that
+    ("mail.asks_run", "shared"): ModelRun(frozenset(), tainted=True),
+    # An email that asks again: always a card
+    ("mail.chase_run", "shared"): ModelRun(frozenset({"effects.request", "decisions.raise"}), tainted=True),
+    # What you changed in a draft: a line to offer for your page
+    ("mail.learn_run", "shared"): ModelRun(frozenset({"decisions.raise"}), tainted=True),
+}
+
+
+# Those that need an account
+OF_MAIL = {
+    "mail.sort_run",
+    "mail.write_run",
+    "mail.learn_run",
+    "mail.asks_run",
+    "mail.chase_run",
+    "writing.read_sent",
+    "calendar.notes_run",
+}
+# Those of a skill: tests/test_skills_in_routines.py
+OF_SKILLS = {"skills.fix_run"}
+# The two of a file, one after the other
+OF_SOURCES = {"sources.read_run", "sources.go_run"}
+# That of a part of a dump: tests/test_importing_security.py
+OF_IMPORTS = {"imports.part_run"}
+# Each has a test of its own, not the one of the others
+TESTED_APART = OF_MAIL | OF_SKILLS | OF_SOURCES | OF_IMPORTS
+# Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `ritual` and `ritual_try` rows,
+# and for the work of a chat, those of the `background` row that its turn had too (test_handed_work_security.py). The one
+# that groups an import has those of the `import` row, and the one that reads an API's description none, as
+# it starts a researcher: test_apis.py
+AGENT_JOBS = {"rituals.part_run", "rituals.try_run", "chats.work", "connections.describe_api", "imports.group_run"}

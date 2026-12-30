@@ -1,6 +1,12 @@
 # Imports
 
-What you bring from another assistant or app: a dump of any structure, taken in safely, with each thing in it known and what became of it remembered once the dump is gone ([tech §4.8](../spec/technical/04-ai.md); D152, D177; migration 0091). `jess/commands/imports/`, `jess/parsing/`, `/api/imports`, tables `imports`, `import_files` and `import_pieces`. Part of the [backend](backend.md). Nothing here calls a model, and grouping and proposing the pieces isn't built yet, nor any screen.
+What you bring from another assistant or app: a dump of any structure, taken in safely, with each thing in it known and what became of it remembered once the dump is gone ([tech §4.8](../spec/technical/04-ai.md); D152, D177; migrations 0091 and 0109). Part of the [backend](backend.md). No screen shows it yet.
+
+| Where | What |
+| --- | --- |
+| `jess/commands/imports/`, `jess/parsing/`; tables `imports`, `import_files`, `import_pieces` | taking the dump in, reading, comparing and deleting it. Nothing here calls a model |
+| `jess/commands/importing/`; tables `import_parts`, `import_things`, `import_questions` | [going through it](#going-through-it) in parts, with you |
+| `/api/imports` | both |
 
 ## Adding a dump
 
@@ -33,17 +39,67 @@ What you bring from another assistant or app: a dump of any structure, taken in 
 `comparing.py`: each piece beside the earlier ones of the same `source`, whatever its case, each as the last dump that held it had it.
 
 - **Matched** by its id in its table, else by its path, else by its hash for one that moved (`moved_from`). A row with no id is matched by its hash, then by its place among what is left. A table under a new name is the one it shares the most rows with.
-- **`compared`** is `same`, `changed`, `new` or `refused` (you refused it, and it is the same). What was decided is carried over until the content changes; what it became, always. An answer about an earlier dump is carried over to the later ones already read, unless they have an answer of their own, and Undo takes both back.
+- **`compared`** is `same`, `changed`, `new` or `refused` (you refused it, and it is the same). A decision is `kept`, `refused` or `left_out`, which is Jess's own, with its `reason`. What was decided is carried over until the content changes; what it became, always. An answer about an earlier dump is carried over to the later ones already read, unless they have an answer of their own, and Undo takes both back.
 - **What it became** (`versions.py`): an item, by its last recorded change, or a page of the brain, by its version. `became.changed_since` says that it is another now, or is gone.
 - **Your answers** are written by the command `imports.decide`, or by `decide` in the change set that makes something of a piece. That is all the command layer records of these tables, so Undo takes it back.
 
+## Going through it
+
+However large the dump, each run reads one part of it, and you answer one part at a time ([features §4b](../spec/features/02-onboarding-and-capture.md)). Where it is stays in the rows, never in a run: `imports.going` is `grouping`, `parts`, `paused`, `done` or `stopped`. The skill [import](../../jess/skills/shipped/import/SKILL.md) tells a chat when to start it and what each kind of thing becomes; a script gives the message that asks another assistant for a dump ([the library](scripts.md)).
+
+- **Starting:** `POST /api/imports/{id}/going` with `do`: `start`, `pause`, `go_on` or `stop`, or the tool `import_go` of a chat. `import_look` tells the chat how far its imports are, in counts. Another import of the same source that is under way stops: this one is newer. With nothing new in it, it is `done` at once.
+- **What moves it on** (`moving.py`): after each answer and each run, and every minute in the worker's loop, code looks at the rows and starts what can start, one run at a time. So a run that was cut is done again, for its part alone.
+- **In the chat,** each run is shown as [work under way](chat.md#work-in-the-background), such as "Part 2 of 6". Only the grouping says something there; what a part came to is its card.
+
+### Grouping
+
+`group_run.py`, one run of an agent, tainted from the start. Its only tools are `import_list` and `import_read`, which read the dump: no network, no effect, no write.
+
+- **What it is given:** the tree, each line with a short name (`D3`, `F12`, `T1`), the README, and the columns of each table with some rows. It reads more when names don't say enough. Only what is new or changed since the last import is there.
+- **What it answers:** parts, each of one kind (`tasks`, `rules`, `notes`, `jobs`, `scripts`, `skills`), what is left out with a reason, and a page on the whole import. A name nearer to a piece wins over its folder's. Code checks that every piece is somewhere, and asks once more with what is missing.
+- **A table of tasks:** it says once what each column means. Code then reads every row by that (`columns.py`), so 300 rows take no more calls than 3.
+- **Cut to size** (`grouping.py`): a part has 100 rows, or 40 files of 60 kB in all, at most. A larger one is cut in several, "Tasks (2 of 3)". Tasks come first.
+- **Then the chat says** what was found, in how many parts, and about what it costs. It goes on without waiting: pause or stop it when you like.
+
+### A part
+
+`part_run.py`, one run of the reader for each part: a model with [no tools and no grant](runs.md), whose only command proposes.
+
+- **It is given** the pieces of its part, the page, what you answered so far, and the tasks and projects you have that are near. For rules, your page "How to work with me" and the room left on it.
+- **Checked for orders first** ([words from outside](outside-words.md)): what seems to give Jess orders is left out of the part, with that as its reason, and has a warning card of its own.
+- **It ends with things and questions:** what each would become, with why; 100 things and 10 questions at most. A text it says nothing of is asked about once more.
+- **A task you have already** is found by its title, by code. One that is only close is asked of a model once for the whole part, and becomes a question when that can't tell. Kept, it adds what yours lacks and makes no second one.
+
+**At most 3 cards wait** (`imports.part`). With the third, no run starts; a part that was ready then is `prepared`, and its card comes once there is room.
+
+| You | What happens |
+| --- | --- |
+| answer a question, `POST /api/imports/questions/{id}/answer` with `option` | what the card proposes changes; to answer again, undo it |
+| skip a thing or take it back, `PUT /api/imports/things/{id}/skipped` | Keep leaves it out, or not |
+| **Keep**, the card's answer | all that is still proposed is made in one change, with one Undo |
+| **Skip**, the card's answer | nothing of it is made; it isn't asked about again while it stays the same |
+
+`GET /api/imports/{id}/parts` and `GET /api/imports/parts/{part_id}` give the parts, and the things and questions of one. Each piece of an answered part ends `kept`, `refused` or `left_out`.
+
+- **Tasks** (`keeping.py`): with their date, repeat, priority, labels, project and steps; paused ones as someday. In a project of that name, made when there is none, else in your first space. They are marked as from elsewhere for good.
+- **Rules:** lines at the end of "How to work with me", within its size. A strict one is then offered as a scheduling rule, as when you write it yourself.
+- **Notes, jobs, scripts and skills** are grouped, and their parts wait: nothing makes them yet.
+- **Again:** a piece that changed updates the task it became. If you changed that task in Jess meanwhile, the card shows both and proposes to leave yours. One you closed isn't brought back.
+
+### When it stops
+
+- **A failure or a spending limit** is noted on the part, or on the import while grouping, with why. That part alone is tried again, later each time. After 5 failures that cost something, or when trying again can't help, it pauses and waits for you.
+- **Pause:** the run at work ends, and nothing starts after it. **Stop** is for good: the run is cut and the open cards close. What you kept stays.
+- **An undo** of an answer brings its card back, even as a fourth.
+- **At the end,** once every part of tasks and rules is answered, a card (`imports.cleanup`) offers a task to clean up where it came from: what came over, and a message to paste there about the jobs to stop.
+
 ## Deleting it
 
-- **When** (`deleting.py`): 30 days after the last answer, once no piece waits for one; at once with `DELETE …/{id}/dump`; at once too for one that failed; and 30 days after it was started for one never sent whole. The rows stay.
+- **When** (`deleting.py`): 30 days after the last answer, once no piece waits for one, or after you stopped going through it; at once with `DELETE …/{id}/dump`; at once too for one that failed; and 30 days after it was started for one never sent whole. The rows stay.
 - **How:** the job `imports.delete` deletes the folder, then writes `deleted_at`. The loop queues it again until that is there.
 - **In no backup** and no snapshot. After going back to a time or a restore, an import whose folder isn't there says `dump: missing` and `file_missing`, and asks for the file again: added under the same source, its pieces are told as the same. A cut upload starts again from the beginning.
 - **A folder with no import,** as after going back, is deleted after 30 days.
 
 ## Tests
 
-`tests/test_imports.py` (a cut upload, importing again, deleting, a job cut short, a missing folder), `tests/test_imports_secrets.py` (keys in no table, log or answer), `tests/test_unpacking.py` (each way an archive could get out or never end, and a process taken over), `tests/test_secrets_in_text.py`, and `tests/test_compose.py` (no other container mounts it). `tests/import_desk.py` has the desk.
+`tests/test_imports.py` (a cut upload, importing again, deleting, a job cut short, a missing folder), `tests/test_imports_secrets.py` (keys in no table, log or answer), `tests/test_unpacking.py` (each way an archive could get out or never end, and a process taken over), `tests/test_secrets_in_text.py`, and `tests/test_compose.py` (no other container mounts it). Going through it: `tests/test_importing*.py` (the parts, the cards, a cut run, an answer the next part reads, one Undo, and what a file that gives orders can't do). `tests/import_desk.py` has the desk.

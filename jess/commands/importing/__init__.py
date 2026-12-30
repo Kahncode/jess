@@ -1,0 +1,14 @@
+"""
+Going through an import (features §4b, tech §4.8, D177): in parts, each a run of its own and one card.
+
+- `tree`, `grouping`, `looking`, `group_run`: what is in the dump, and the run that groups it, once.
+- `columns`, `reading`, `part_run`: a part gone through, the rows of a table by code, the rest by the reader.
+- `becoming`: what a thing would become. `proposing`: what a part comes to, and its one card. `cards`: that card.
+- `answering`, `keeping`: your answers, and what a yes makes.
+- `starting`: start, pause, go on and stop. `moving`: which run is next, at most three cards at once. `in_chat`: where it is, in its chat.
+- `cleanup`: the task offered at the end. `views`: the parts as the API shows them.
+"""
+
+from jess.commands.importing import answering, cards, cleanup, group_run, moving, part_run, proposing, starting
+
+__all__ = ["answering", "cards", "cleanup", "group_run", "moving", "part_run", "proposing", "starting"]

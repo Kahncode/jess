@@ -101,6 +101,8 @@ BOOKKEEPING_TABLES = frozenset(
         "imports",
         "import_files",
         "import_pieces",
+        # Of a part, only your answer (migration 0109)
+        "import_parts",
         "cost_entries",
         "checked_texts",
         "mailboxes",
