@@ -50,6 +50,8 @@ _NESTS = frozenset({"ul", "ol", "menu", "dl", "table"})
 _VOID = frozenset(
     {"br", "hr", "img", "input", "meta", "link", "source", "wbr", "area", "base", "col", "embed", "track"}
 )
+# A program's own kinds of text, as the description of an API is
+_TEXTS = re.compile(r"application/(.*[+.-])?(json|xml|yaml|yml)")
 _HIDDEN = re.compile(r"display\s*:\s*none|visibility\s*:\s*hidden", re.IGNORECASE)
 _CHARSET = re.compile(rb"<meta[^>]{0,200}charset\s*=\s*[\"']?([\w-]{1,40})", re.IGNORECASE)
 # Not found, too slow, refused by the way out, or cut. A tuple, so an older Python of a developer's machine runs this
@@ -195,7 +197,7 @@ def _fetched(address: str, most: int, most_text: int, seconds: int) -> dict[str,
         page.feed(_decoded(content, charset))
         page.close()
         title, text = html.unescape(" ".join(page.title.split())), page.text()
-    elif kind.startswith("text/") or kind in {"application/json", "application/xml"}:
+    elif kind.startswith("text/") or _TEXTS.fullmatch(kind):
         title, text = "", _decoded(content, charset)
     else:
         return {"status": 200, "problem": "not_text"}

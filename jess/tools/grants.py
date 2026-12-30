@@ -58,4 +58,4 @@ def grants_for(kind: RunKind, trigger: str) -> frozenset[str]:
 
 def offered(held: HeldRun) -> list[Tool]:
     """All of Jess's own that the model sees, in one order, so that what it is told stays the same from one turn to the next."""
-    return [TOOLS[name] for name in sorted(held.grants) if name in TOOLS]
+    return [TOOLS[name] for name in sorted(held.grants) if name in TOOLS and not TOOLS[name].only_in_scripts]

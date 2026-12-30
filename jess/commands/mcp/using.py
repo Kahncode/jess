@@ -5,7 +5,7 @@ Before each, the server lists its tools again: one that isn't as you accepted it
 """
 
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AbstractAsyncContextManager, asynccontextmanager, nullcontext
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
@@ -16,16 +16,18 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import CommandError
-from jess.commands.mcp.client import Listing, Server, Session, session
+from jess.commands.mcp.apis.asking import ApiSession
+from jess.commands.mcp.client import Listing, Server, Session, Transport, session
 from jess.commands.mcp.local.kept import local_session
 from jess.commands.mcp.managing import ToolWithheldError, noting, server_of
-from jess.commands.mcp.pins import Pin
+from jess.commands.mcp.pins import ListedTool, Pin
 from jess.commands.mcp.views import is_usable
 from jess.commands.secrets.client import SecretsClient
 from jess.db.mcp_models import McpServerRow, McpToolRow
 from jess.db.plain import plain
 from jess.db.user import require_user
 from jess.jobs import Work
+from shared.mcp_contract import McpUse
 
 # What a run reads of one answer, in characters
 LONGEST_ANSWER = 20_000
@@ -103,15 +105,25 @@ async def read_usable(session: AsyncSession, tool_id: UUID) -> Usable:
 
 
 @asynccontextmanager
-async def opened(work: Work, client: SecretsClient, tool: Usable) -> AsyncIterator[Session]:
+async def opened(work: Work, client: SecretsClient, tool: Usable) -> AsyncIterator[Session | ApiSession]:
     """The server, once it said that the tool is still what you accepted. What is wrong with it is kept."""
-    transport = None if tool.server.address is None else tool.server.transport or "http"
-    road = local_session(work, client, tool.server) if transport is None else session(client, tool.server, transport)
-    async with noting(work, client, tool.server_id), road as server:
+    transport = tool.server.transport if tool.server.address is None else tool.server.transport or "http"
+    async with noting(work, client, tool.server_id), _road(work, client, tool, transport) as server:
         tools = await server.tools()
         if next((each.pin for each in tools if each.name == tool.name), None) != tool.pin:
             raise ToolWithheldError(Listing(tools, transport))
         yield server
+
+
+def _road(
+    work: Work, client: SecretsClient, tool: Usable, transport: Transport | None
+) -> AbstractAsyncContextManager[Session | ApiSession]:
+    if transport is None:
+        return local_session(work, client, tool.server)
+    if transport == "api":
+        use = McpUse(user=tool.server.user, connection=tool.server.connection, name=tool.name, arguments={})
+        return nullcontext(ApiSession(client, use, ListedTool(name=tool.name, pin=tool.pin)))
+    return session(client, tool.server, transport)
 
 
 async def read(work: Work, client: SecretsClient, tool: Usable, arguments: dict[str, Any]) -> ServiceAnswer:

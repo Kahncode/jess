@@ -23,7 +23,7 @@ from jess.web.route import REFUSALS, route_now, used_home
 from shared.home_contract import Route
 
 _MOST_REDIRECTS = 5
-_MOST_BYTES, _MOST_TEXT = 10_000_000, 200_000
+_MOST_BYTES, MOST_TEXT = 10_000_000, 200_000
 _PDF = "page.pdf"
 # How long a site may take to answer
 _SECONDS = {Route.DIRECT: 20, Route.HOME: 8}
@@ -67,19 +67,19 @@ class _Fetched(BaseModel):
 _PROBLEMS = {"too_big": Why.TOO_BIG, "not_text": Why.NOT_TEXT, "unreachable": Why.UNREACHABLE}
 
 
-async def read_page(held: HeldRun, address: str) -> PageRead:
+async def read_page(held: HeldRun, address: str, *, most_text: int = MOST_TEXT) -> PageRead:
     """Raises `OutsideRulesError` for an address, or a redirect, outside the rules, and `PageUnreadError`."""
     to, route = checked(address), await route_now(held)
     for _ in range(_MOST_REDIRECTS + 1):
-        found = await _from_home(held, to) if route is Route.HOME else None
+        found = await _from_home(held, to, most_text) if route is Route.HOME else None
         if found is None:
             # From here on, its redirects too: a page goes back to the server once
-            route, found = Route.DIRECT, await _fetch(held, to, Route.DIRECT)
+            route, found = Route.DIRECT, await _fetch(held, to, Route.DIRECT, most_text)
         fetched, pdf = found
         if fetched.location is None:
             if route is Route.DIRECT:
                 _note_answer(held, to, fetched)
-            return await _page(to, fetched, pdf)
+            return await _page(to, fetched, pdf, most_text)
         to = checked(_led_to(to.address, fetched.location))
     raise PageUnreadError(Why.ENDLESS)
 
@@ -91,10 +91,10 @@ def _led_to(address: str, location: str) -> str:
         raise PageUnreadError(Why.NOWHERE) from None
 
 
-async def _from_home(held: HeldRun, to: Checked) -> tuple[_Fetched, bytes | None] | None:
+async def _from_home(held: HeldRun, to: Checked, most_text: int) -> tuple[_Fetched, bytes | None] | None:
     """None: it was refused there, or had no answer in time."""
     try:
-        found = await _fetch(held, to, Route.HOME)
+        found = await _fetch(held, to, Route.HOME, most_text)
     except PageUnreadError:
         return None
     if found[0].status in _NOT_FROM_HOME or found[0].problem == "unreachable":
@@ -112,8 +112,8 @@ def _note_answer(held: HeldRun, to: Checked, fetched: _Fetched) -> None:
         held.web.refused_direct.add(to.host)
 
 
-async def _fetch(held: HeldRun, to: Checked, route: Route) -> tuple[_Fetched, bytes | None]:
-    arguments = [to.address, str(_MOST_BYTES), str(_MOST_TEXT), str(_SECONDS[route])]
+async def _fetch(held: HeldRun, to: Checked, route: Route, most_text: int) -> tuple[_Fetched, bytes | None]:
+    arguments = [to.address, str(_MOST_BYTES), str(most_text), str(_SECONDS[route])]
     ended = await go_out(held, "read_page", arguments, [to.host], route)
     if ended is None:
         raise PageUnreadError(Why.TOO_LONG)
@@ -123,12 +123,12 @@ async def _fetch(held: HeldRun, to: Checked, route: Route) -> tuple[_Fetched, by
         raise PageUnreadError(Why.BROKEN) from None
 
 
-async def _page(to: Checked, fetched: _Fetched, pdf: bytes | None) -> PageRead:
+async def _page(to: Checked, fetched: _Fetched, pdf: bytes | None, most_text: int) -> PageRead:
     if fetched.problem is not None:
         raise PageUnreadError(_PROBLEMS.get(fetched.problem, Why.BROKEN))
     if fetched.status != HTTPStatus.OK:
         raise PageUnreadError(Why.REFUSED)
-    text = await _of_pdf(pdf) if fetched.pdf and pdf else fetched.text[:_MOST_TEXT]
+    text = await _of_pdf(pdf) if fetched.pdf and pdf else fetched.text[:most_text]
     text = text.replace("\0", "").strip()
     if not text:
         raise PageUnreadError(Why.EMPTY)
@@ -143,4 +143,4 @@ async def _of_pdf(content: bytes) -> str:
             parsed = await parse(path, _LIMITS)
         except ParseError as error:
             raise PageUnreadError(str(error).rstrip(".")) from None
-    return "\n\n".join(each.text for each in parsed.parts)[:_MOST_TEXT]
+    return "\n\n".join(each.text for each in parsed.parts)[:MOST_TEXT]

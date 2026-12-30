@@ -14,13 +14,14 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import Actor, Command, CommandError, Executed, execute
-from jess.commands.mcp.client import Listing, Server, list_tools
+from jess.commands.mcp.apis.asking import try_operation
+from jess.commands.mcp.client import Listing, Server, Transport, list_tools
 from jess.commands.mcp.commands import AddServer, RecordServerProblem, RemoveServer
 from jess.commands.mcp.incidents import close_server_cards, follow_server
 from jess.commands.mcp.local.folders import folder_of
 from jess.commands.mcp.telling import tell_secrets
 from jess.commands.mcp.tools import SaveTools
-from jess.commands.mcp.views import ServerNotFoundError, read_server, read_server_row
+from jess.commands.mcp.views import NotAcceptedError, ServerNotFoundError, read_api_row, read_server, read_server_row
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.reconnect import bring_back, lost_secret
 from jess.commands.secrets.recording import record_secret_events
@@ -36,11 +37,13 @@ from shared.mcp_contract import (
     OpenApp,
     StartedMcpSignIn,
     StartMcpSignIn,
+    Way,
     mcp_connection,
 )
 from shared.secrets_contract import Kind, OpenedField, SecretDetails
 from shared.sign_in_contract import AccountRef
 
+_TRANSPORTS: dict[str, Transport] = {"http": "http", "sse": "sse", "api": "api"}
 # What a refusal says of the connection itself. The others are of one sign-in that didn't work
 LASTING = {
     McpRefusal.ENDED: ServerProblem.SIGN_IN_ENDED,
@@ -79,8 +82,14 @@ async def change(
 async def open_key_field(session: AsyncSession, client: SecretsClient, server_id: UUID) -> OpenedField:
     """For the key: a new one, or one in the place of the one there is."""
     row, user_id = await read_server_row(session, server_id), await require_user(session)
-    if row.address is None:
+    if row.problem == ServerProblem.NOT_ACCEPTED:
+        raise NotAcceptedError
+    if row.transport == "api":
+        hosts = (await read_api_row(session, server_id)).hosts
+    elif row.address is None:
         raise ServerNotFoundError  # it may have several, each its own (`local.connecting`)
+    else:
+        hosts = [https_address(row.address)[1]]
     connection = mcp_connection(row.id)
     lost = await lost_secret(session, connection)
     keys = select(SecretRow.id).where(SecretRow.connection == connection, SecretRow.kind == Kind.API_KEY)
@@ -93,25 +102,33 @@ async def open_key_field(session: AsyncSession, client: SecretsClient, server_id
         connection=connection,
         standalone=False,
         space_id=row.space_id,
-        allowed_hosts=[https_address(row.address)[1]],
+        allowed_hosts=hosts,
         get_again=f"In the settings of {row.name}, where it lists its keys",
     )
     return await client.open_field(user_id, key, lost)
 
 
 async def open_app_field(session: AsyncSession, client: SecretsClient, server_id: UUID) -> OpenedField:
-    row = await read_server_row(session, server_id)
+    row = await _on_the_web(session, server_id)
     await tell_secrets(session, client, server_id)
     return await client.open_app_field(OpenApp(account=await _account(session, row)))
 
 
 async def start_sign_in(session: AsyncSession, client: SecretsClient, server_id: UUID) -> StartedMcpSignIn:
     """The service's address to open. ServerRefusedError: it refuses Jess, and says which ways are left."""
-    row = await read_server_row(session, server_id)
+    row = await _on_the_web(session, server_id)
     await tell_secrets(session, client, server_id)
     started = await client.start_server_sign_in(StartMcpSignIn(account=await _account(session, row)))
     await record_secret_events(session, client)
     return started
+
+
+async def _on_the_web(session: AsyncSession, server_id: UUID) -> McpServerRow:
+    """ServerNotFoundError: it runs in the sandbox or is an API, so there is nowhere to sign in."""
+    row = await read_server_row(session, server_id)
+    if row.address is None:
+        raise ServerNotFoundError
+    return row
 
 
 async def try_server(session: AsyncSession, client: SecretsClient, server_id: UUID) -> None:
@@ -124,8 +141,13 @@ async def try_server(session: AsyncSession, client: SecretsClient, server_id: UU
     row, user_id = await read_server_row(session, server_id), await require_user(session)
     # A new vault doesn't know it yet
     await tell_secrets(session, client, server_id)
+    if row.problem == ServerProblem.NOT_ACCEPTED:
+        raise NotAcceptedError
     try:
-        listing = await list_tools(client, server_of(row, user_id))
+        if row.transport == "api":
+            listing = Listing(await try_operation(session, client, server_id), "api")
+        else:
+            listing = await list_tools(client, server_of(row, user_id))
     except ServerRefusedError as error:
         if error.refusal not in LASTING:
             raise
@@ -150,7 +172,7 @@ async def remove_server(session: AsyncSession, client: SecretsClient, server_id:
     """The secrets go first: one cut short leaves a server that isn't signed in, to remove again."""
     await refuse_while_read_only(session)
     row, connection = await read_server_row(session, server_id), mcp_connection(server_id)
-    name, local = row.name, row.address is None
+    name, local = row.name, row.way == Way.LOCAL
     await client.forget_server(await require_user(session), connection)
     await record_secret_events(session, client)
     # Those a lost vault no longer had
@@ -184,7 +206,7 @@ async def noting(work: Work, client: SecretsClient, server_id: UUID) -> AsyncIte
 
 
 def server_of(row: McpServerRow, user_id: UUID) -> Server:
-    transport = "http" if row.transport == "http" else "sse" if row.transport else None
+    transport = _TRANSPORTS.get(row.transport or "")
     return Server(row.id, user_id, mcp_connection(row.id), row.address, transport)
 
 

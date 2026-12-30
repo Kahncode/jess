@@ -1,6 +1,6 @@
 # Going out from home
 
-How Jess searches and reads pages through a computer at your home once you set it up, and what keeps it out of your tailnet (M14). The target: [tech §5.5](../spec/technical/05-connectors.md), [D36, D181 and D191](../spec/decisions.md). What was tried first: [the spike](../research/home-route-spike.md). Only Jess's own [searches and pages](web-research.md#the-route) go this way. Migration 0104.
+How Jess searches and reads pages through a computer at your home once you set it up, and what keeps it out of your tailnet (M14). The target: [tech §5.5](../spec/technical/05-connectors.md), [D36, D181 and D191](../spec/decisions.md). What was tried first: [the spike](../research/home-route-spike.md). Only Jess's own [searches and pages](web-research.md#the-route) go this way. Migration 0105.
 
 ## Who does what
 

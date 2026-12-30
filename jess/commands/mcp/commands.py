@@ -20,7 +20,7 @@ from jess.commands.mcp.views import read_server_row
 from jess.commands.secrets.refusals import AddressNotAllowedError
 from jess.commands.spaces import CreateSpace, SpaceNotFoundError
 from jess.db.effect_models import TrustRuleRow
-from jess.db.mcp_models import McpPackageRow, McpServerRow, McpToolRow, ServerProblem
+from jess.db.mcp_models import McpApiRow, McpPackageRow, McpServerRow, McpToolRow, ServerProblem
 from jess.db.models import Space
 from jess.db.user import require_user
 from shared.addresses import https_address
@@ -38,6 +38,9 @@ _WHY = {
 }
 
 
+type _Row = McpServerRow | McpToolRow | McpPackageRow | McpApiRow
+
+
 class SignedInError(CommandError):
     code = "signed_in"
 
@@ -45,10 +48,10 @@ class SignedInError(CommandError):
         super().__init__("It works already: remove it to sign in another way")
 
 
-async def change_row(session: AsyncSession, row: McpServerRow | McpToolRow | McpPackageRow, **values: Any) -> bool:  # noqa: ANN401
+async def change_row(session: AsyncSession, row: _Row, **values: Any) -> bool:  # noqa: ANN401
     """Write what differs. Whether anything did."""
     kind = type(row)
-    key = McpPackageRow.server_id == row.server_id if isinstance(row, McpPackageRow) else type(row).id == row.id
+    key = type(row).server_id == row.server_id if isinstance(row, McpPackageRow | McpApiRow) else type(row).id == row.id
     changed = {name: value for name, value in values.items() if getattr(row, name) != value}
     if changed:
         await session.execute(update(kind).where(key).values(**changed))
@@ -191,7 +194,8 @@ class RemoveServer(Command[None]):
         row = await read_server_row(session, self.server_id, lock=True)
         await forget_rules(session, row.id)
         await session.execute(delete(McpToolRow).where(McpToolRow.server_id == row.id))
-        await session.execute(delete(McpPackageRow).where(McpPackageRow.server_id == row.id))
+        for its in (McpPackageRow, McpApiRow):
+            await session.execute(delete(its).where(its.server_id == row.id))
         await session.execute(delete(McpServerRow).where(McpServerRow.id == row.id))
         return Done(f"Removed {row.name}", None, space_id=row.space_id)
 

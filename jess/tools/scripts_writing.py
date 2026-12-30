@@ -118,7 +118,7 @@ async def _refuse_unread(session: AsyncSession, call: Call, library: Library, pa
     " said once, with `from library.needs import Needs` and"
     ' `NEEDS = Needs(packages=("openpyxl>=3.1",), tools=("mail_find",), hosts=("api.example.com",), keys=("Example",))`.'
     " `tools`: yours, which it calls as functions, `from library.jess import mail_find`: scripts_read with a tool's name"
-    " says what it takes and gives. `hosts`: what it reaches over HTTPS, asked to the user once each when it has a tool;"
+    " says what it takes and gives. One of a connected service is used through `services_use`. `hosts`: what it reaches over HTTPS, asked to the user once each when it has a tool;"
     ' without a tool it may name any, or "*". `keys`: the name of one key the user saved, which JESS_KEY stands for in a'
     " header. library.jess also has `decide`, one typed decision by a model; and for a script that asks the user, which"
     " starts again with their answer, `once`, for a request that may not be made twice, and `now`. In a test, give"
