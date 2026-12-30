@@ -31,6 +31,7 @@ from jess_secrets.google.drive_limits import (
     EventNamed,
     File,
     Limits,
+    LookupFailedError,
     file_in,
     shown,
 )
@@ -80,7 +81,17 @@ class Drive:
         await run_in_threadpool(self._choices.keep, asked)
 
     async def answer(self, request: ForwardRequest, url: httpx2.URL, send: Send) -> ForwardResponse:
-        """What Google says to a request that is listed and within the limit. Raises `RefusedAddressError` otherwise."""
+        """
+        What Google says to a request that is listed and within the limit. Raises `RefusedAddressError` otherwise.
+
+        When Google doesn't say where a file is, its failure is the answer: neither "not there", nor part of a search.
+        """
+        try:
+            return await self._answer(request, url, send)
+        except LookupFailedError as error:
+            return error.answer
+
+    async def _answer(self, request: ForwardRequest, url: httpx2.URL, send: Send) -> ForwardResponse:
         if not {name.lower() for name in request.headers} <= _HEADERS:
             raise RefusedAddressError
         choice = await run_in_threadpool(self._choices.of, request.user, request.connection)
@@ -117,8 +128,6 @@ async def _read(url: httpx2.URL, asked: dict[str, str], limits: Limits, send: Se
             raise RefusedAddressError
     content = _content_of(url, asked, file_id)
     about = await send("GET", f"{FILES}/{file_id}?fields={FIELDS}&supportsAllDrives=true", b"", None)
-    if about.status not in {HTTPStatus.OK, HTTPStatus.NOT_FOUND}:
-        return about
     file = file_in(about)
     if file is None or file.id != file_id or not await limits.lets_read(file, event):
         if file is not None:

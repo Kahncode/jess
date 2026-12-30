@@ -36,6 +36,8 @@ class FakeDrive:
     contents: dict[str, bytes] = field(default_factory=dict)
     # The permissions given, each with its `fileId`
     shares: list[Item] = field(default_factory=list)
+    # The files and folders Google fails to answer for, by id, each with the status. A search still gives them
+    failing: dict[str, int] = field(default_factory=dict)
     _numbers: count = field(default_factory=lambda: count(1))
 
     def put(
@@ -71,6 +73,8 @@ def answer_drive(request: httpx2.Request, drive: FakeDrive, granted: set[str]) -
         return answer("permission_missing")
     for method, pattern, answered in _ROUTES:
         if request.method == method and (found := re.fullmatch(pattern, request.url.path)):
+            if found.groups() and (status := drive.failing.get(found[1])):
+                return refused(status, "backendError", "Try again later.")
             file = drive.files.get(found[1]) if found.groups() else None
             if found.groups() and (file is None or not _reaches(file, granted)):
                 return refused(404, "notFound", "File not found.")

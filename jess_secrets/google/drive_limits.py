@@ -4,6 +4,7 @@ What of Drive `secrets` lets through (tech §5.1, D184): Google's permission is 
 `jess` passes your choice on, and names a file. Where the file is, `secrets` reads by itself at each request: its folder,
 and the folder of that one, up to one you picked. A file Jess made carries a mark that only `secrets` writes. A note of
 a meeting is one that an event of a calendar you own has attached. Anything else isn't there, as far as `jess` is told.
+When Google doesn't say where a file is, the request ends with what Google said: a file isn't outside for that.
 """
 
 import sqlite3
@@ -17,6 +18,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, ValidationError
 
+from jess_secrets.errors import NoAnswerError
 from jess_secrets.google.allowlist import CALENDAR_HOST
 from jess_secrets.google.jess_calendar import Entry
 from jess_secrets.store import transaction
@@ -40,6 +42,14 @@ _SCHEMA = """CREATE TABLE IF NOT EXISTS drive_choices (
 )"""
 
 type Ask = Callable[[str], Awaitable[ForwardResponse]]
+
+
+class LookupFailedError(Exception):
+    """Google didn't say where something is: `answer` is what it said, and nothing can be told from it."""
+
+    def __init__(self, answer: ForwardResponse) -> None:
+        super().__init__(f"Google answered {answer.status}")
+        self.answer = answer
 
 
 class _Shortcut(BaseModel):
@@ -125,7 +135,7 @@ class Limits:
         self._read: dict[str, File | None] = {}
 
     async def find(self, file_id: str) -> File | None:
-        """None: Google has none, or doesn't say."""
+        """None: Google has none, or too many were read. Raises `LookupFailedError`."""
         if file_id not in self._read:
             if len(self._read) >= _MOST_LOOKS:
                 return None
@@ -195,16 +205,21 @@ def address_of_file(file_id: str) -> str:
 
 
 def file_in(answer: ForwardResponse) -> File | None:
+    """None: there is none. Raises as `_read` does."""
     return _read(File, answer)
 
 
 def _read[T: BaseModel](content: type[T], answer: ForwardResponse) -> T | None:
-    if answer.status != HTTPStatus.OK:
+    """None only for what Google says isn't there. Raises `LookupFailedError`, or `NoAnswerError` for no such content."""
+    if answer.status == HTTPStatus.NOT_FOUND:
         return None
+    if answer.status != HTTPStatus.OK:
+        raise LookupFailedError(answer)
     try:
         return content.model_validate_json(answer.body)
     except ValidationError:
-        return None
+        # Without its cause, which quotes names
+        raise NoAnswerError from None
 
 
 def shown(raw: dict[str, Any], limits: Limits, file: File) -> dict[str, Any]:

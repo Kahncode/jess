@@ -27,6 +27,7 @@ What Jess sees in an account's Drive, as you choose it, and what it does there (
   - made by Jess: `secrets` puts a mark on it (`appProperties`, private to your Google app), and refuses to let `jess` write one.
 - **A shortcut** passes only when its file does, as its name is its file's.
 - **Outside, a file is answered as one that doesn't exist.** A search gives the files that pass, reads Google's pages itself (6 of 50 at most), and says neither how many it left out nor that it did. Where a file is, is never in an answer.
+- **When Google doesn't say where a file is** (too many requests, a failure), the whole request ends with Google's answer: the file isn't called missing, a search doesn't give a part, and nothing is changed. Only a 404 means that a folder or an event isn't there.
 - **A file in the trash** isn't seen.
 - **Changes** ([`drive_writes.py`](../../jess_secrets/google/drive_writes.py)): one file at a time, never a folder, only as the very [effect](effects.md) allowed, at the version it was allowed for. Google has no such check, so an edit in the moment between is not seen. No request deletes for good.
 - **The self-check** (`python -m jess secrets drive-rules`, which `jess doctor --security` runs) tries these rules on invented answers.

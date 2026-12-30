@@ -227,6 +227,18 @@ async def test_a_file_changed_since_is_left_as_it_is(bench: Bench, account: Sign
     assert writes(bench) == []
 
 
+async def test_nothing_changes_when_google_does_not_say_where_the_file_goes(
+    bench: Bench, account: SignedInAccount
+) -> None:
+    drive_of(bench).failing["ski"] = 503
+    drive_of(bench).put("deep", "Deep", kind=FOLDER, parents=("cabins",))
+    change = NEW.model_copy(update={"folder": "deep"})
+    await choose(bench, account, PICKED.model_copy(update={"folders": ("team",)}))
+
+    assert await send(bench, account, change, claim(bench, change)) == 503
+    assert writes(bench) == []
+
+
 async def test_without_filing_only_what_jess_made_changes(bench: Bench, account: SignedInAccount) -> None:
     await choose(bench, account, PICKED.model_copy(update={"write": False}))
     for change in (CHANGED, NEW, MOVED):

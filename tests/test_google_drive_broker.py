@@ -162,6 +162,31 @@ async def test_with_the_notes_of_meetings_only_what_an_event_has_attached_is_rea
     assert contents_asked(bench) == []
 
 
+@pytest.mark.parametrize("status", [403, 429, 503])
+async def test_a_folder_google_does_not_answer_for_is_not_one_outside(
+    bench: Bench, account: SignedInAccount, status: int
+) -> None:
+    drive = drive_of(bench)
+    drive.put("late", "Cabin rules", parents=("house",))
+    drive.failing["cabins"] = status
+
+    # Neither "not there", nor the part of the search that could be checked
+    assert (await read(bench, account, "cabin?alt=media"))[0] == status
+    assert await bench.send(account, url=f"{FILES}?q=fullText+contains+'cabin'") == status
+    assert contents_asked(bench) == []
+
+
+async def test_a_calendar_that_does_not_answer_is_not_an_event_without_the_file(
+    bench: Bench, account: SignedInAccount
+) -> None:
+    await choose(bench, account, DriveChoice(sees=DriveSees.MEET))
+    google = bench.google.accounts["1001"]
+    google.put_event(google.address, "kickoff", {"attachments": [{"fileId": "letter"}]})
+    bench.google.unreachable.add("primary")
+
+    assert (await read(bench, account, "letter?calendar=primary&event=kickoff"))[0] == 503
+
+
 async def test_until_you_choose_only_what_jess_made_is_there(bench: Bench) -> None:
     account = await bench.signed_in("1001")
     drive = drive_of(bench)
