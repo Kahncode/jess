@@ -21,6 +21,7 @@ from jess.commands.costs.limits import Target
 from jess.commands.decisions.views import DecisionView, read_decision
 from jess.commands.items.common import ItemRef
 from jess.commands.runs.questions import open_question
+from jess.db.agent_models import AgentKeyRow
 from jess.db.chat_models import Chat, ChatItem, Message
 from jess.db.item_models import Item
 from jess.db.run_models import ToolCall
@@ -71,7 +72,8 @@ class OverLimit(BaseModel):
 
 class MessageView(BaseModel):
     id: UUID
-    author: Literal["you", "jess"]
+    # `agent`: the one the chat is of, never you
+    author: Literal["you", "agent", "jess"]
     # Of a reply, as it was when the turn ended: its dates, times and amounts are markers (tech §4.2)
     text: str
     created_at: datetime
@@ -88,9 +90,20 @@ class MessageView(BaseModel):
     pages: list[PageFrom]
 
 
+class ChatOf(BaseModel):
+    """The agent of yours that writes in a chat, with its key."""
+
+    key_id: UUID
+    name: str
+    # Its key is gone: it writes here no more
+    removed: bool
+
+
 class ChatView(BaseModel):
     id: UUID
     title: str
+    # None: only you write in it
+    agent: ChatOf | None
     # Its own; None: the one conversations use
     model: str | None
     guide: GuideContext | None
@@ -114,6 +127,8 @@ class ChatView(BaseModel):
 class ChatListed(BaseModel):
     id: UUID
     title: str
+    # The name of the agent of yours that writes in it
+    agent: str | None
     state: (
         Literal["question", "replying", "needs_yes", "working", "reported_back", "stopped", "failed", "interrupted"]
         | None
@@ -158,11 +173,19 @@ async def _listed(session: AsyncSession, chat: Chat) -> ChatListed:
         {
             "id": chat.id,
             "title": chat.title,
+            "agent": None if (agent := await _agent(session, chat)) is None else agent.name,
             "state": state,
             "gist": unmarked(gist)[:_GIST_LENGTH],
             "updated_at": chat.updated_at,
         }
     )
+
+
+async def _agent(session: AsyncSession, chat: Chat) -> ChatOf | None:
+    if chat.agent_key_id is None:
+        return None
+    key = (await session.execute(select(AgentKeyRow).where(AgentKeyRow.id == chat.agent_key_id))).scalar_one()
+    return ChatOf(key_id=key.id, name=key.name, removed=key.removed_at is not None)
 
 
 async def read_chat(session: AsyncSession, chat_id: UUID) -> ChatView:
@@ -173,6 +196,7 @@ async def read_chat(session: AsyncSession, chat_id: UUID) -> ChatView:
     return ChatView(
         id=chat.id,
         title=chat.title,
+        agent=await _agent(session, chat),
         model=chat.model,
         page=None if chat.page is None else named(chat.page),
         guide=None if chat.guide is None else GuideContext.model_validate(chat.guide),

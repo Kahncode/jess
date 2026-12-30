@@ -29,6 +29,7 @@ from jess.api.guard import (
     WRITE_SESSION_STATE,
     Right,
     agents_right,
+    later_answer,
     matched_route,
     refusal,
 )
@@ -62,7 +63,10 @@ def idempotency_key(agent: Agent, given: str) -> str:
 
 
 def _has(agent: Agent, right: Right) -> bool:
-    return {"any": True, "read": agent.can_read, "add": agent.can_add, "update": agent.can_update}[right]
+    rights = {"any": True, "read": agent.can_read, "add": agent.can_add, "update": agent.can_update} | {
+        "talk": agent.can_talk
+    }
+    return rights[right]
 
 
 class _AnswerError(Exception):
@@ -111,7 +115,10 @@ class AgentGuard:
             if body is None:
                 return refusal(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "too_large", f"Over {_MOST_MB} MB")
             async with database.transaction() as session:
-                return await self._write(session, request, token, right, body)
+                response = await self._write(session, request, token, right, body)
+            if route is not None and (later := later_answer(route.endpoint)) is not None:
+                return await later(request, bytes(response.body))
+            return response
         async with database.transaction() as session:
             await self._enter(session, request, token, right)
         await self.app(request.scope, request.receive, send)
@@ -125,6 +132,9 @@ class AgentGuard:
         if (refused := request.app.state.agent_limit.refused(agent.key_id)) is not None:
             raise _AnswerError(refused)
         if not _has(agent, right):
+            if right == "talk":
+                # As if it weren't there: Jess never says that it could
+                raise _AnswerError(refusal(HTTPStatus.NOT_FOUND, "not_found", "Not Found"))
             raise _AnswerError(refusal(HTTPStatus.FORBIDDEN, "not_for_agents", f"This key may not {right}"))
         request.scope.setdefault("state", {}).update({USER_STATE: user_id, AGENT_STATE: agent})
         return agent

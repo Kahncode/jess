@@ -50,6 +50,7 @@ class Turns:
         self.clock = clock
         self._tasks: dict[UUID, asyncio.Task[None]] = {}
         self._woken: dict[UUID, asyncio.Event] = {}
+        self._news = asyncio.Event()
 
     async def start_after(self, session: AsyncSession, run_id: UUID | None) -> None:
         """Start the turn once the session's transaction is committed. Nothing for one at work already, or None."""
@@ -99,6 +100,14 @@ class Turns:
             await touch(session, chat.id)
             await self.start_after(session, run_id)
 
+    def news(self) -> asyncio.Event:
+        """Set once any turn ended, or asked something: whoever waits looks again."""
+        return self._news
+
+    def _tell(self) -> None:
+        self._news.set()
+        self._news = asyncio.Event()
+
     async def idle(self) -> None:
         """Until no turn is at work."""
         while self._tasks:
@@ -114,7 +123,7 @@ class Turns:
         async with self._database.transaction() as session:
             if await act_for_instance_user(session) is None:
                 return
-            unread = exists().where(Message.chat_id == Chat.id, Message.author == "you", Message.run_id.is_(None))
+            unread = exists().where(Message.chat_id == Chat.id, Message.author != "jess", Message.run_id.is_(None))
             replied = exists().where(Message.run_id == Run.id, Message.author == "jess")
             lost = exists().where(Run.chat_id == Chat.id, Run.status != "finished", ~replied)
             for chat_id in (
@@ -168,11 +177,12 @@ class Turns:
         finally:
             self._tasks.pop(run_id, None)
             self._woken.pop(run_id, None)
+            self._tell()
         if following is not None:
             self._start(user_id, following)
 
     async def _turn(self, held: HeldRun, chat_id: UUID) -> UUID | None:
-        turn = Turn(held, chat_id, self._woken[held.id], self._data, self.clock)
+        turn = Turn(held, chat_id, self._woken[held.id], self._data, self.clock, self._tell)
         try:
             return await turn.run()
         except RunStoppedError, JessIsUpdatingError, CommandError:

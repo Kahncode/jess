@@ -28,6 +28,8 @@ ROUTES = {
     ("POST", "/api/agent/items/{item_id}/done", "update"),
     ("PUT", "/api/agent/items/{item_id}/working", "update"),
     ("DELETE", "/api/agent/items/{item_id}/working", "update"),
+    ("POST", "/api/agent/messages", "talk"),
+    ("GET", "/api/agent/messages/{message_id}", "talk"),
 }
 MCP_TOOLS = {
     ("find_tasks", "read"),
@@ -36,6 +38,7 @@ MCP_TOOLS = {
     ("update_task", "update"),
     ("finish_task", "update"),
     ("work_on_task", "update"),
+    ("talk_to_jess", "talk"),
 }
 # The question to you is raised by Jess, about what was added: no agent writes it
 OPEN_COMMANDS = {
@@ -53,7 +56,7 @@ async def test_a_key_reaches_these_routes_and_tools_alone(
 ) -> None:
     async with database.transaction(user_id=user_id) as session:
         work = await space(session, "Work")
-    made = await make_key(api, work, trusted=True)
+    made = await make_key(api, work, trusted=True, can_talk=True)
     app = create_app(settings)
     routes = [each for each in iter_route_contexts(app.router.routes) if each.endpoint and each.path]
     of_api = [(method, each.path, each) for each in routes for method in each.methods or () if "/api" in str(each.path)]
@@ -80,7 +83,7 @@ async def test_no_command_but_these_runs_for_an_agent(database: Database, user_i
     assert opened == OPEN_COMMANDS
 
     async with database.transaction(user_id=user_id) as session:
-        every = Agent(UUID(int=1), "Claude Code", True, True, True, True, space_ids=())  # noqa: FBT003
+        every = Agent(UUID(int=1), "Claude Code", True, True, True, True, trusted=True, space_ids=())  # noqa: FBT003
         await enter_as_agent(session, every)
         for name in COMMANDS:
             for actor in Actor:

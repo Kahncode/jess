@@ -1,5 +1,5 @@
 """
-"Why I could", for each entry of Jess in Activity (features §9): your message, a rule of yours, your yes, or its own work.
+"Why I could", for each entry of Jess in Activity (features §9): your message, that of an agent of yours, a rule of yours, your yes, or its own work.
 
 Worked out from what allowed it: the journal of effects, the run it is the turn of, or the command. A rule is named only
 while it is there: `rule_id` is then where you take it back.
@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.effects.actions import OWN, allowable
 from jess.commands.effects.tool_actions import tool_action_of
 from jess.commands.runs.routines import label
+from jess.db.agent_models import AgentKeyRow
 from jess.db.capture_models import Capture, CaptureThing
 from jess.db.chat_models import Chat
 from jess.db.effect_models import EffectRow, TrustRuleRow
@@ -29,7 +30,7 @@ _FROM_YOU = "captures.sort"
 
 class WhyCould(BaseModel):
     # `itself`: it reached nobody else, and nothing had to allow it
-    by: Literal["message", "rule", "approval", "capture", "routine", "itself"]
+    by: Literal["message", "agent", "rule", "approval", "capture", "routine", "itself"]
     # By a rule: after "You let me", "move events with guests", then where, and for whom when it is for one person
     does: str | None = None
     space: str | None = None
@@ -42,6 +43,8 @@ class WhyCould(BaseModel):
     at: datetime | None = None
     # "The morning brief"
     routine: str | None = None
+    # The agent of yours that asked, in that chat
+    agent: str | None = None
 
 
 async def why_of(session: AsyncSession, entry: ChangeSet, effect: EffectRow | None) -> WhyCould | None:
@@ -58,12 +61,15 @@ async def why_of(session: AsyncSession, entry: ChangeSet, effect: EffectRow | No
 
 async def _of_run(session: AsyncSession, entry: ChangeSet) -> WhyCould:
     query = (
-        select(func.coalesce(Run.chat_id, Run.works_for_id).label("chat_id"), Run.routine)
+        select(func.coalesce(Run.chat_id, Run.works_for_id).label("chat_id"), Run.routine, AgentKeyRow.name)
+        .outerjoin(AgentKeyRow, AgentKeyRow.id == Run.agent_key_id)
         .where(Run.change_set_id == entry.id)
         .order_by(Run.id)
         .limit(1)
     )
     run = (await session.execute(query)).first()
+    if run is not None and run.name is not None:
+        return WhyCould(by="agent", agent=run.name, chat_id=run.chat_id)
     if run is not None and run.chat_id is not None:
         return WhyCould(by="message", chat_id=run.chat_id)
     routine = None if run is None else run.routine

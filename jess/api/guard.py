@@ -25,7 +25,7 @@ The guard of every route under `/api` (tech §1.9, §1.16).
 An address no route matches is left to the router, which answers 404 or 405.
 """
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from http import HTTPStatus
 from typing import Any, Literal
@@ -55,13 +55,15 @@ USER_STATE = "user_id"
 WRITE_SESSION_STATE = "write_session"
 # The agent let in with its key, in place of a session (jess.api.agent_guard)
 AGENT_STATE = "agent"
-type Right = Literal["any", "read", "add", "update"]
+type Right = Literal["any", "read", "add", "update", "talk"]
+type LaterAnswer = Callable[[Request, bytes], Awaitable[Response]]
 _PUBLIC = "__jess_public__"
 _RELAYED = "__jess_relayed__"
 _STREAMED = "__jess_streamed__"
 _UNLOGGED = "__jess_unlogged__"
 _SHOWN_ONCE = "__jess_shown_once__"
 _AGENTS = "__jess_open_to_agents__"
+_ANSWERS_LATER = "__jess_answers_later__"
 
 
 def public[F: Callable[..., Any]](endpoint: F) -> F:
@@ -110,6 +112,24 @@ def open_to_agents(right: Right) -> Callable[[Callable[..., Any]], Callable[...,
         return endpoint
 
     return mark
+
+
+def answers_later(answer: LaterAnswer) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    """
+    For an agent's write whose work goes on once it is committed: `answer` waits for what comes of it, from its response.
+
+    The same request sent again gets what came of the first one, which ran once. Put it below `@open_to_agents`.
+    """
+
+    def mark(endpoint: Callable[..., Any]) -> Callable[..., Any]:
+        setattr(endpoint, _ANSWERS_LATER, answer)
+        return endpoint
+
+    return mark
+
+
+def later_answer(endpoint: Callable[..., Any] | None) -> LaterAnswer | None:
+    return getattr(endpoint, _ANSWERS_LATER, None)
 
 
 def agents_right(endpoint: Callable[..., Any] | None) -> Right | None:

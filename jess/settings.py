@@ -90,6 +90,8 @@ class AgentsSettings(Section):
 
     # Of one key, by MCP and the API together: past it, it is told to wait
     requests_per_minute: int = Field(default=120, ge=1)
+    # How long a request waits for Jess's answer, before it says that Jess is still working
+    answer_within_seconds: float = Field(default=45, ge=0, le=300)
 
 
 class CapturesSettings(Section):

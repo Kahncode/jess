@@ -22,6 +22,7 @@ from jess.commands.items.projects import projects_above
 from jess.commands.models.roles import Role
 from jess.commands.runs.leases import add_cost
 from jess.db.model_models import CostEntry
+from jess.db.time_models import Run
 from jess.db.user import require_user
 
 _SMALLEST = Decimal("0.00000001")
@@ -37,6 +38,8 @@ class Purpose:
     item_id: UUID | None = None
     routine: str | None = None
     run_id: UUID | None = None
+    # The agent of yours that asked for it: its run says so
+    agent_key_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -85,6 +88,7 @@ async def reserve(
                 return OverLimit(limit)
     entry_id = uuid.uuid7()
     tags = {name: getattr(purpose, name) for name in ("space_id", "project_id", "item_id", "routine", "run_id")}
+    tags["agent_key_id"] = purpose.agent_key_id
     values = {"id": entry_id, "user_id": user_id, "model": model, "role": purpose.role.value, "created_at": now}
     await session.execute(insert(CostEntry).values(**values, **tags, typed=typed, reserved=amount))
     return Reserved(entry_id)
@@ -111,6 +115,7 @@ async def settle(session: AsyncSession, entry_id: UUID, used: Used) -> None:
         # Also of a run that was stopped meanwhile: it is billed all the same
         await add_cost(session, entry.run_id, entry.cost or NOTHING.cost)
     charged = Purpose(Role(entry.role), entry.space_id, entry.project_id, entry.item_id, entry.routine)
+    charged = replace(charged, agent_key_id=entry.agent_key_id)
     projects = [project_id for project_id, _ in await projects_above(session, entry.project_id)]
     since = await month_start(session)
     for limit in await _limits_on(session, charged, projects):
@@ -128,7 +133,10 @@ async def limit_reached(session: AsyncSession, purpose: Purpose) -> tuple[Limit,
 
 
 async def _charged_to(session: AsyncSession, purpose: Purpose) -> tuple[Purpose, list[UUID]]:
-    """The purpose with its item's space and project, and every project above, whose limits hold too."""
+    """The purpose with its item's space and project, and every project above, whose limits hold too. Its run says who asked."""
+    if purpose.run_id is not None:
+        asked = select(Run.agent_key_id).where(Run.id == purpose.run_id)
+        purpose = replace(purpose, agent_key_id=(await session.execute(asked)).scalar_one_or_none())
     if purpose.item_id is not None:
         item = await get_item(session, purpose.item_id)
         purpose = replace(purpose, space_id=item.space_id)
@@ -147,6 +155,7 @@ async def _limits_on(session: AsyncSession, purpose: Purpose, projects: list[UUI
             or (target.space_id is not None and target.space_id == purpose.space_id)
             or (target.project_id is not None and target.project_id in projects)
             or (target.routine is not None and target.routine == purpose.routine)
+            or (target.agent_key_id is not None and target.agent_key_id == purpose.agent_key_id)
         )
 
     return [limit for limit in await all_limits(session) if applies(limit.target)]

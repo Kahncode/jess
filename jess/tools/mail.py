@@ -171,6 +171,10 @@ def _found(row: MailDraftRow) -> DraftFound | None:
 )
 async def write(call: Call, wanted: EmailWanted) -> Result:
     known: dict[str, str] = {}
+    if wanted.files and call.held.of_agent is not None:
+        # They are in no space
+        words = "I can't add my files to an email in the chat of another agent"
+        raise CantWriteError(words)
     async with call.transaction() as session:
         email = await session.get(EmailRow, wanted.email_id) if wanted.email_id else None
         draft = await _draft(session, wanted, email)

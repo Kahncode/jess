@@ -19,6 +19,7 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
 - `scripts`: the script library: found and read. `scripts_writing`: changed, once checked. `scripts_running`:
   one of its scripts, run. `in_scripts`: the tools one may call, `script_calls`: its calls, answered, and `deciding`:
   its typed questions to a model.
+- `for_agents`: what another agent of yours asks for in its chat, as its key's own.
 - `services`: the tools of the servers you connected.
 - `sources`: the files you added, searched and read.
 - `web`: a question for a researcher, and that one's two tools, to search and open a page.
@@ -35,6 +36,7 @@ from jess.tools import (
     event_guests,
     executor,
     files,
+    for_agents,
     free_times,
     grants,
     handing_over,
@@ -72,6 +74,7 @@ __all__ = [
     "event_guests",
     "executor",
     "files",
+    "for_agents",
     "free_times",
     "grants",
     "handing_over",

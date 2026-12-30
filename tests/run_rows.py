@@ -156,6 +156,31 @@ IN_SCRIPTS: Tools = (
     | MAIL
     | GO_THROUGH
 )
+# In a chat of another agent, only what is in the spaces of its key
+AGENTS_CHAT = (
+    dict.fromkeys(
+        ("calendar_read", "items_read", "items_search", "mail_find", "read_source", "search_sources", "spaces_list"),
+        frozenset[str](),
+    )
+    | {"ask_user": ASKS["ask_user"], "mail_write": MAIL["mail_write"]}
+    | WAY_OUT
+    | LOOKS_UP
+    | SERVICE_READS
+    | SERVICE_ACTIONS
+)
+YOURS_THERE = ITEMS.keys() - {
+    "items_set_people",
+    "items_split",
+    "labels_add_to_item",
+    "labels_create",
+    "labels_remove_from_item",
+    "labels_rename",
+}
+AS_THE_KEY = {
+    "agent_add_task": {"agents.add_item", "decisions.raise"},
+    "agent_finish_task": {"items.complete"},
+    "agent_update_task": {"agents.update_item", "decisions.raise"},
+}
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
     "chat": UNWATCHED | PLAN | OF_PEOPLE | OWN_RULES | CHANGE_RITUALS | REVIEW | MAIL | GO_THROUGH | HANDS_OVER,
@@ -170,7 +195,13 @@ AGENT_RUNS: dict[str, Tools | None] = {
     "answer": None,
 }
 # A run with a purpose of its own: a chat's turn, by what the chat is for, and a sub-run
-OF_THEIR_OWN: dict[str, Tools] = {"interview": INTERVIEW, "researcher": RESEARCHER}
+OF_THEIR_OWN: dict[str, Tools] = {
+    "interview": INTERVIEW,
+    "researcher": RESEARCHER,
+    # In a chat of another agent of yours: what you ask for there, and what it asks for, as its key's own
+    "agents_chat": AGENTS_CHAT | {name: each for name, each in ITEMS.items() if name in YOURS_THERE},
+    "agent": AGENTS_CHAT | AS_THE_KEY,
+}
 
 
 @dataclass(frozen=True)

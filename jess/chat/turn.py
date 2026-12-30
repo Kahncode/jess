@@ -3,7 +3,8 @@ One turn of a chat (tech §1.8, §1.16, §4.1): it reads what you wrote, answers
 
 It streams through its run's events, which any client can replay. Before each request to the model it reads what you
 wrote since (D102). When it asks you something it waits, holding no transaction and no worker. You typed what it
-answers, so no spending limit stops it, and it says when you are over (D99): the one place that says so.
+answers, so no spending limit stops it, and it says when you are over (D99): the one place that says so. One that
+answers another agent of yours, in its chat, stops at a limit (tech §1.20).
 
 Whoever locks both takes the chat's row before the run's.
 """
@@ -76,6 +77,8 @@ class Turn(Watcher):
     woken: asyncio.Event
     data: Path | None
     clock: Callable[[], datetime]
+    # Whoever waits for it looks again
+    tell: Callable[[], None]
     # Its model takes pictures
     _sees: bool = field(default=True, init=False)
     # The reply that stands, and the text being written after it
@@ -146,7 +149,11 @@ class Turn(Watcher):
         assert user_id is not None  # noqa: S101 - a chat is someone's
         calls = ModelCalls(self.held.record.database, self.held.client)
         purpose = Purpose(role, item_id=self.held.item_id, run_id=self.held.id)
-        return await calls.model(user_id, purpose, turn=TypedTurn(), name=name)
+        return await calls.model(user_id, purpose, turn=None if self._for_agent else TypedTurn(), name=name)
+
+    @property
+    def _for_agent(self) -> bool:
+        return self.held.of_agent is not None and self.held.of_agent.asks
 
     async def _compact(self, chat: Chat, model: Model, context_tokens: int | None, gate: Gate) -> None:
         async with self._transaction() as session:
@@ -174,6 +181,7 @@ class Turn(Watcher):
             await self._note(session, "question", {"decision_id": str(asked.decision_id)})
             # Cut here, the next turn goes on with the script that asked
             await self._keep(session, self._new, kept(asked))
+        self.tell()
         while True:
             self.woken.clear()
             async with self._transaction() as session:
@@ -270,7 +278,7 @@ class Turn(Watcher):
             await finish_in(session, self.held, Outcome(result=result, output=said))
             await drop_questions(session, run_id=self.held.id)
             if self._new or text or reason:
-                over = await over_limit(session, self.held)
+                over = None if self._for_agent else await over_limit(session, self.held)
                 steps = stored(self._new)
                 await add_reply(
                     session,

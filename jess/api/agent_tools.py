@@ -4,14 +4,17 @@ import hashlib
 import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import FastAPI
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.api import idempotency
 from jess.api.agent_guard import idempotency_key
+from jess.chat.agents import SaidToJess, answer_when_ready, read_answer, say
+from jess.chat.sending import Words
 from jess.commands.agent_keys import doing
 from jess.commands.agent_keys.doing import WorkingOn
 from jess.commands.agent_keys.items import NewThing, ThingChanges, ThingsWanted, find_things, read_thing
@@ -42,6 +45,25 @@ class _Change(ThingChanges):
     once: Once
 
 
+class _Talk(BaseModel):
+    """A message to Jess, or the answer to one, asked for again."""
+
+    model_config = ConfigDict(extra="forbid")
+    text: Words | None = Field(default=None, description="What you ask or hand over, in plain words")
+    chat_id: UUID | None = Field(default=None, description="A chat you started, to go on in it")
+    once: Once | None = None
+    message_id: UUID | None = Field(default=None, description="Alone: the message whose answer you want")
+
+    @model_validator(mode="after")
+    def _one(self) -> Self:
+        says = self.text is not None and self.once is not None and self.message_id is None
+        asks_again = self.message_id is not None and self.text is None and self.chat_id is None
+        if not says and not asks_again:
+            msg = "Give text and once, or message_id alone"
+            raise ValueError(msg)
+        return self
+
+
 class _Finish(_Of):
     once: Once
 
@@ -52,21 +74,28 @@ class _Work(WorkingOn):
     stop: bool = Field(default=False, description="You no longer work on it")
 
 
+# The turn a call opened, in its session, to start once it is committed
+TURN = "jess.agents_turn"
+
+
 @dataclass(frozen=True)
 class AgentTool:
     name: str
     title: str
     description: str
-    right: Literal["read", "add", "update"]
+    right: Literal["read", "add", "update", "talk"]
     takes: type[BaseModel]
     run: Callable[[AsyncSession, Agent, Any], Awaitable[BaseModel]]
+    # Its work goes on once it is committed: what waits for it, from its answer
+    later: Callable[[FastAPI, UUID, Agent, dict[str, Any]], Awaitable[BaseModel]] | None = None
 
     @property
     def writes(self) -> bool:
         return self.right != "read"
 
     def is_open_to(self, agent: Agent) -> bool:
-        return {"read": agent.can_read, "add": agent.can_add, "update": agent.can_update}[self.right]
+        rights = {"read": agent.can_read, "add": agent.can_add, "update": agent.can_update} | {"talk": agent.can_talk}
+        return rights[self.right]
 
 
 async def _read(session: AsyncSession, agent: Agent, given: _Of) -> BaseModel:
@@ -90,6 +119,19 @@ async def _work(session: AsyncSession, agent: Agent, given: _Work) -> BaseModel:
     if given.stop:
         return await doing.stop_work(session, agent, given.item_id)
     return await doing.work_on(session, agent, given.item_id, WorkingOn(link=given.link, minutes=given.minutes))
+
+
+async def _talk(session: AsyncSession, agent: Agent, given: _Talk) -> BaseModel:
+    if given.message_id is not None:
+        return await read_answer(session, agent, given.message_id)
+    found, run_id = await say(session, agent, SaidToJess(text=given.text or "", chat_id=given.chat_id))
+    session.info[TURN] = run_id
+    return found
+
+
+async def _answered(app: FastAPI, user_id: UUID, agent: Agent, answer: dict[str, Any]) -> BaseModel:
+    message_id, within = UUID(answer["message_id"]), app.state.settings.agents.answer_within_seconds
+    return await answer_when_ready(app.state.database, app.state.turns, user_id, agent, message_id, within=within)
 
 
 TOOLS = (
@@ -142,12 +184,24 @@ TOOLS = (
         _Work,
         _work,
     ),
+    AgentTool(
+        "talk_to_jess",
+        "Talk to Jess",
+        "Ask Jess, the user's assistant, what it knows in this key's spaces, or give it work to do. Give `text` and"
+        " `once`, with `chat_id` to go on in a chat you started. While the answer's state is working or"
+        " waiting_for_user, call this again with only its `message_id`. What would reach someone waits for the user's yes:"
+        " `asked` says what waits, and what came of it when you ask again.",
+        "talk",
+        _Talk,
+        _talk,
+        _answered,
+    ),
 )
 
 
 async def call(session: AsyncSession, agent: Agent, tool: AgentTool, given: BaseModel) -> dict[str, Any]:
     """The tool's answer, in the agent's transaction. A change sent again answers what it did the first time."""
-    if not tool.writes:
+    if not tool.writes or getattr(given, "message_id", None) is not None:
         return (await tool.run(session, agent, given)).model_dump(mode="json")
     asked = given.model_dump_json(exclude_unset=True, exclude={"once"})
     key = idempotency_key(agent, getattr(given, "once"))  # noqa: B009 - each tool that writes takes it
