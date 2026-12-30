@@ -11,6 +11,7 @@ from sqlalchemy import exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from jess.chat.runs_of import of_chat
 from jess.commands.changes import RecordedChange, read_changes
 from jess.commands.decisions.templates import Template
 from jess.commands.decisions.views import DecisionState, DecisionView, read_decision
@@ -42,8 +43,8 @@ def not_undone() -> Any:  # noqa: ANN401 - a condition
 
 
 def approvals_of(chat_id: UUID) -> Any:  # noqa: ANN401 - a query
-    """The approvals the chat's turns raised, and those asked again since, by the job that found their target changed."""
-    raised = select(ToolCall.decision_id).join(Run, Run.id == ToolCall.run_id).where(Run.chat_id == chat_id)
+    """The approvals the chat's turns, and the work they handed over, raised, and those asked again since, by the job that found their target changed."""
+    raised = select(ToolCall.decision_id).join(Run, Run.id == ToolCall.run_id).where(of_chat(chat_id))
     approve = Decision.payload["template"].astext == Template.APPROVE.value
     again = Decision.action["arguments"]["chat_id"].astext == str(chat_id)
     return select(Decision.id).where(or_(Decision.id.in_(raised), again), approve)
@@ -64,9 +65,9 @@ async def needs_yes(session: AsyncSession, chat_id: UUID) -> bool:
 
 async def read_changed(session: AsyncSession, chat_id: UUID) -> list[ChangedTask]:
     """In the order they were first changed. What you undid isn't there."""
-    turns = select(Run.change_set_id).where(Run.chat_id == chat_id, not_undone()).order_by(Run.id.desc())
-    ids = [each for each in (await session.execute(turns.limit(_TURNS))).scalars() if each is not None]
-    recorded = await read_changes(session, ids)
+    turns = select(Run.change_set_id).where(of_chat(chat_id), not_undone()).order_by(Run.id.desc())
+    ids = {each for each in (await session.execute(turns.limit(_TURNS))).scalars() if each is not None}
+    recorded = await read_changes(session, sorted(ids))
     changes = [each for turn in sorted(ids) for each in recorded.get(turn, [])]
     blocks = await _by_item(session, [each for each in changes if each.table_name == "blocks"])
     items = {each.row_id: each for each in reversed(changes) if each.table_name == "items"}

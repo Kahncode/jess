@@ -8,11 +8,21 @@ import { activityQuery, type Entry, type Who } from "@/routes/activity/data";
 import { useShortcut } from "@/shell/shortcut-registry";
 import { showAllSpaces, useSpace } from "@/shell/space";
 
+/** What the address says: the entry open, and the key of the other agent of yours whose entries alone are shown. */
+export interface ActivitySearch {
+  open?: string;
+  agent?: string;
+}
+
 /** Show `entry` in the pane: a new place in the history, or this one again when moving with the keys. */
-function useShow() {
+function useShow(agent: string | undefined) {
   const navigate = useNavigate();
   return (entry: Entry | null, replace = false) => {
-    void navigate({ to: "/activity", search: entry ? { open: entry.id } : {}, replace });
+    void navigate({
+      to: "/activity",
+      search: { ...(entry && { open: entry.id }), ...(agent && { agent }) },
+      replace,
+    });
   };
 }
 
@@ -34,19 +44,31 @@ function useMoving(entries: Entry[], shown: Entry | undefined, show: ReturnType<
   });
 }
 
-/** `open`: the entry of the address, if any. */
-export function useActivity(open: string | undefined) {
+/** Whose entries are shown: the filter's, or one agent's as the address says, until another filter is pressed. */
+function useWho(agent: string | undefined) {
+  const navigate = useNavigate();
+  const [chosen, setChosen] = useState<Who>("jess");
+  const setWho = (who: Who) => {
+    setChosen(who);
+    if (agent) void navigate({ to: "/activity", search: {} });
+  };
+  return { who: agent ? "agents" : chosen, setWho } as const;
+}
+
+export function useActivity({ open, agent }: ActivitySearch) {
   const space = useSpace();
-  const [who, setWho] = useState<Who>("jess");
+  const { who, setWho } = useWho(agent);
   const [failed, setFailed] = useState(false);
   const [search, setSearch] = useState("");
   const deferred = useDeferredValue(search.trim());
-  const query = useInfiniteQuery(activityQuery({ who, space, failed, search: deferred }));
+  const query = useInfiniteQuery(
+    activityQuery({ who, agent: agent ?? null, space, failed, search: deferred }),
+  );
   const entries = query.data?.pages.flatMap((page) => page.entries) ?? [];
   const opened = entries.find((entry) => entry.id === open);
   // On a computer something is always open: the newest entry, until another is chosen
   const shown = opened ?? entries[0];
-  const show = useShow();
+  const show = useShow(agent);
 
   useMoving(entries, shown, show);
   const clear = () => {
@@ -59,6 +81,7 @@ export function useActivity(open: string | undefined) {
   return {
     who,
     setWho,
+    agent,
     failed,
     setFailed,
     search,

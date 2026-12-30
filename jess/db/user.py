@@ -38,6 +38,8 @@ BOOKKEEPING_TABLES = frozenset(
         "events",
         "item_events",
         "sessions",
+        # The hash of an agent's key: an undo would bring back one you replaced or removed
+        "agent_tokens",
         "passkeys",
         "push_subscriptions",
         "push_messages",
@@ -62,6 +64,7 @@ BOOKKEEPING_TABLES = frozenset(
         "messages",
         "message_pictures",
         "chat_items",
+        "handed_work",
         "secrets",
         "secret_uses",
         "connection_reads",

@@ -14,7 +14,7 @@ export interface paths {
         };
         /**
          * Get Activity
-         * @description Newest first. `actor` may be given several times: any of them.
+         * @description Newest first. `actor` may be given several times: any of them. `agent_key_id`: what the agent of a key did.
          */
         get: operations["get_activity_api_activity_get"];
         put?: never;
@@ -81,6 +81,75 @@ export interface paths {
          * @description A claimed address is theirs: it is known from now on.
          */
         post: operations["confirm_address_api_addresses__address_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Keys
+         * @description Every key, the oldest first, never with its secret.
+         */
+        get: operations["get_keys_api_agents_get"];
+        put?: never;
+        /**
+         * Make Key
+         * @description Its secret is in this answer alone.
+         */
+        post: operations["make_key_api_agents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agents/{key_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Key
+         * @description One key, with what its agent did lately.
+         */
+        get: operations["get_key_api_agents__key_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove Key
+         * @description It opens nothing from now on. It can't be undone.
+         */
+        delete: operations["remove_key_api_agents__key_id__delete"];
+        options?: never;
+        head?: never;
+        /** Change Key */
+        patch: operations["change_key_api_agents__key_id__patch"];
+        trace?: never;
+    };
+    "/api/agents/{key_id}/replace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace Key
+         * @description A new secret, in this answer alone. The one before opens nothing from now on.
+         */
+        post: operations["replace_key_api_agents__key_id__replace_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1014,7 +1083,7 @@ export interface paths {
         post?: never;
         /**
          * Remove Chat
-         * @description Its messages go, and its turn stops. What it changed and cost stays.
+         * @description Its messages go, and its turn and the work it handed over stop. What it changed and cost stays.
          */
         delete: operations["remove_chat_api_chats__chat_id__delete"];
         options?: never;
@@ -1077,6 +1146,26 @@ export interface paths {
         get: operations["get_picture_api_chats__chat_id__pictures__picture_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chats/{chat_id}/work/{work_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Handed Work
+         * @description Stop work this chat handed over: what it had not done yet is refused, and the chat says it was stopped.
+         */
+        post: operations["stop_handed_work_api_chats__chat_id__work__work_id__stop_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2644,6 +2733,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mcp/configurations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Configuration
+         * @description Add the servers of a configuration other assistants take, the body as it is. Its keys go to the vault.
+         *
+         *     Nothing runs yet: look for each one's version, then accept it. `refused` has those that can't run here, and why.
+         */
+        post: operations["read_configuration_api_mcp_configurations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mcp/look": {
         parameters: {
             query?: never;
@@ -2732,6 +2843,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mcp/servers/{server_id}/hosts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Hosts
+         * @description All it may reach, and its keys with it.
+         */
+        put: operations["set_hosts_api_mcp_servers__server_id__hosts_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/servers/{server_id}/keys/{variable}/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Key
+         * @description A secure field for one of its keys, by the variable it is in.
+         */
+        post: operations["open_key_api_mcp_servers__server_id__keys__variable__fields_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mcp/servers/{server_id}/sign-in": {
         parameters: {
             query?: never;
@@ -2804,8 +2955,50 @@ export interface paths {
         /**
          * Try One
          * @description Have it list its tools now. Its `problem` says what is wrong, if anything lasting is.
+         *
+         *     One in the sandbox is started for it, with no transaction open meanwhile.
          */
         post: operations["try_one_api_mcp_servers__server_id__try_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/servers/{server_id}/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look For
+         * @description Look for the newest version of its package that may be used. `local.offered` is what waits for your yes, if any.
+         */
+        post: operations["look_for_api_mcp_servers__server_id__version_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/servers/{server_id}/version/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Version
+         * @description Your yes to run it, as `offered` names what you saw.
+         */
+        post: operations["accept_version_api_mcp_servers__server_id__version_accept_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5810,6 +6003,11 @@ export interface components {
             /** Offered */
             offered: string;
         };
+        /** AcceptedVersion */
+        AcceptedVersion: {
+            /** Offered */
+            offered: string;
+        };
         /**
          * AccountKind
          * @description Whose account it is, which says what app it needs (D69). Stored: never rename one.
@@ -5842,7 +6040,7 @@ export interface components {
          * Actor
          * @enum {string}
          */
-        Actor: "you" | "jess" | "system";
+        Actor: "you" | "jess" | "system" | "agent";
         /**
          * AddConnection
          * @description An account to connect, in a space. It has nothing to read until its first sign-in.
@@ -5880,7 +6078,11 @@ export interface components {
              * Format: uuid
              */
             space_id: string;
-            way: components["schemas"]["Way-Input"];
+            /**
+             * Way
+             * @enum {string}
+             */
+            way: "open" | "registration" | "key" | "app";
         };
         /** AddressView */
         AddressView: {
@@ -5923,6 +6125,144 @@ export interface components {
             unit: components["schemas"]["Unit"];
             /** @default follows_me */
             zone_mode: components["schemas"]["ZoneMode"];
+        };
+        /** AgentAtWork */
+        AgentAtWork: {
+            /**
+             * Key Id
+             * Format: uuid
+             */
+            key_id: string;
+            /** Link */
+            link: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Until
+             * Format: date-time
+             */
+            until: string;
+        };
+        /**
+         * AgentBeside
+         * @description What an agent of yours added that waits for your yes: its words, as text.
+         */
+        AgentBeside: {
+            /** Items */
+            items: components["schemas"]["ItemRef"][];
+            /**
+             * Key Id
+             * Format: uuid
+             */
+            key_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "agent";
+            /** Name */
+            name: string;
+        };
+        /** AgentDid */
+        AgentDid: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Summary */
+            summary: string;
+            /** Waiting */
+            waiting: boolean;
+        };
+        /**
+         * AgentKeyChanges
+         * @description What to change; the rest stays. `ends_on` given as null: it doesn't end any more.
+         */
+        AgentKeyChanges: {
+            /** Can Add */
+            can_add?: boolean | null;
+            /** Can Read */
+            can_read?: boolean | null;
+            /** Can Update */
+            can_update?: boolean | null;
+            /** Ends On */
+            ends_on?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Space Ids */
+            space_ids?: string[] | null;
+            /** Trusted */
+            trusted?: boolean | null;
+        };
+        /** AgentKeyPage */
+        AgentKeyPage: {
+            /** Can Add */
+            can_add: boolean;
+            /** Can Read */
+            can_read: boolean;
+            /** Can Update */
+            can_update: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Ended */
+            ended: boolean;
+            /** Ends On */
+            ends_on: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Lately */
+            lately: components["schemas"]["AgentDid"][];
+            /** Name */
+            name: string;
+            /** Space Ids */
+            space_ids: string[];
+            /** Trusted */
+            trusted: boolean;
+        };
+        /** AgentKeyView */
+        AgentKeyView: {
+            /** Can Add */
+            can_add: boolean;
+            /** Can Read */
+            can_read: boolean;
+            /** Can Update */
+            can_update: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Ended */
+            ended: boolean;
+            /** Ends On */
+            ends_on: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Name */
+            name: string;
+            /** Space Ids */
+            space_ids: string[];
+            /** Trusted */
+            trusted: boolean;
         };
         /**
          * AllowBeside
@@ -6178,7 +6518,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["ModelBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["ModelBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -6513,6 +6853,12 @@ export interface components {
             name: string;
             why: components["schemas"]["WhyAsk"];
         };
+        /**
+         * CannotRun
+         * @description Why a server of a configuration can't be connected from it. In the API: never rename one.
+         * @enum {string}
+         */
+        CannotRun: "on_the_web" | "your_files" | "docker" | "unknown_command" | "key_in_command" | "too_many";
         /**
          * CaptureBeside
          * @description What you added that a question is about, so that all of its questions are shown together.
@@ -6908,7 +7254,7 @@ export interface components {
              */
             id: string;
             /** State */
-            state: ("question" | "replying" | "needs_yes" | "stopped" | "failed" | "interrupted") | null;
+            state: ("question" | "replying" | "needs_yes" | "working" | "reported_back" | "stopped" | "failed" | "interrupted") | null;
             /** Title */
             title: string;
             /**
@@ -6938,6 +7284,7 @@ export interface components {
             id: string;
             /** Items */
             items: components["schemas"]["ItemRef"][];
+            made: components["schemas"]["Made"] | null;
             /** Messages */
             messages: components["schemas"]["MessageView"][];
             /** Model */
@@ -6948,6 +7295,8 @@ export interface components {
             replying: string | null;
             /** Title */
             title: string;
+            /** Work */
+            work: components["schemas"]["WorkView"][];
         };
         /** CheckCode */
         CheckCode: {
@@ -7051,7 +7400,11 @@ export interface components {
              * @default Bearer
              */
             key_prefix: string;
-            way: components["schemas"]["Way-Input"];
+            /**
+             * Way
+             * @enum {string}
+             */
+            way: "open" | "registration" | "key" | "app";
         };
         /**
          * Claim
@@ -7965,6 +8318,8 @@ export interface components {
         /** EntryOut */
         EntryOut: {
             actor: components["schemas"]["Actor"];
+            /** Agent */
+            agent?: string | null;
             /** Changed Since */
             changed_since: components["schemas"]["ChangedSinceOut"][];
             /** Changes */
@@ -8913,6 +9268,7 @@ export interface components {
         };
         /** ItemDetail */
         ItemDetail: {
+            agent_at_work: components["schemas"]["AgentAtWork"] | null;
             /** Body */
             body: string;
             /** Body Revision Id */
@@ -9275,6 +9631,13 @@ export interface components {
             kept_at: string;
             theme_json: components["schemas"]["ThemeJson"];
         };
+        /** KeyView */
+        KeyView: {
+            /** Name */
+            name: string;
+            /** Secret Id */
+            secret_id: string | null;
+        };
         /** Keys */
         Keys: {
             /** Keys */
@@ -9593,6 +9956,30 @@ export interface components {
             /** Version */
             version: string;
         };
+        /**
+         * LocalView
+         * @description What Jess runs for it, apart from everything else, and all it reaches.
+         */
+        LocalView: {
+            /**
+             * Ecosystem
+             * @enum {string}
+             */
+            ecosystem: "python" | "node";
+            /** Hosts */
+            hosts: string[];
+            /** Key Missed */
+            key_missed: boolean;
+            /** Keys */
+            keys: components["schemas"]["KeyView"][];
+            offered: components["schemas"]["OfferedVersion"] | null;
+            /** Package */
+            package: string;
+            /** Variables */
+            variables: string[];
+            /** Version */
+            version: string | null;
+        };
         /** LogEntry */
         LogEntry: {
             /**
@@ -9675,6 +10062,18 @@ export interface components {
          * @enum {string}
          */
         LooseEndSaid: "wait" | "step" | "done" | "next_week" | "not_next_week" | "leave_alone" | "first_step" | "avoiding" | "something_else";
+        /**
+         * Made
+         * @description What it makes, beside the chat.
+         */
+        Made: {
+            /** Name */
+            name: string;
+            /** So Far */
+            so_far: boolean;
+            /** Text */
+            text: string;
+        };
         /**
          * MailChoice
          * @description What Jess may do in an account's mailbox (D141): nothing, or read and write drafts, and only then the rest.
@@ -10125,6 +10524,35 @@ export interface components {
             address: string;
             channel: components["schemas"]["Channel"];
         };
+        /** NewAgentKey */
+        NewAgentKey: {
+            /**
+             * Can Add
+             * @default true
+             */
+            can_add: boolean;
+            /**
+             * Can Read
+             * @default true
+             */
+            can_read: boolean;
+            /**
+             * Can Update
+             * @default true
+             */
+            can_update: boolean;
+            /** Ends On */
+            ends_on?: string | null;
+            /** Name */
+            name: string;
+            /** Space Ids */
+            space_ids: string[];
+            /**
+             * Trusted
+             * @default false
+             */
+            trusted: boolean;
+        };
         /** NewChat */
         NewChat: {
             guide?: components["schemas"]["GuideContext"] | null;
@@ -10434,6 +10862,15 @@ export interface components {
              */
             starts: string;
         };
+        /**
+         * NotConnected
+         * @description One of the configuration that can't run here, and why.
+         */
+        NotConnected: {
+            /** Name */
+            name: string;
+            why: components["schemas"]["CannotRun"];
+        };
         /** NoteLine */
         NoteLine: {
             source: components["schemas"]["NoteSource"];
@@ -10582,6 +11019,13 @@ export interface components {
              */
             starts_at: string;
         };
+        /** OfferedVersion */
+        OfferedVersion: {
+            /** Digest */
+            digest: string;
+            /** Version */
+            version: string;
+        };
         /**
          * OnCondition
          * @description When a condition comes true, or at its deadline, whichever comes first: it fires once.
@@ -10679,7 +11123,7 @@ export interface components {
          * OriginKind
          * @enum {string}
          */
-        OriginKind: "you" | "jess_breakdown" | "extracted" | "import";
+        OriginKind: "you" | "jess_breakdown" | "extracted" | "import" | "agent";
         /**
          * OverLimit
          * @description You are over this limit: the turn was answered all the same (D99).
@@ -11566,6 +12010,13 @@ export interface components {
             /** Time Zone */
             time_zone: string;
         };
+        /** ReadConfiguration */
+        ReadConfiguration: {
+            /** Refused */
+            refused: components["schemas"]["NotConnected"][];
+            /** Servers */
+            servers: components["schemas"]["ServerView"][];
+        };
         /** Readiness */
         Readiness: {
             /**
@@ -11930,6 +12381,8 @@ export interface components {
          * @description What a reply took, behind "Show work".
          */
         ReplyWork: {
+            /** Background */
+            background: boolean;
             /** Change Set Id */
             change_set_id: string | null;
             /** Cost */
@@ -12585,16 +13038,21 @@ export interface components {
             /** Space Id */
             space_id?: string | null;
         };
+        /** ServerHosts */
+        ServerHosts: {
+            /** Hosts */
+            hosts: string[];
+        };
         /**
          * ServerProblem
          * @description Why a server can't be used. Stored: never rename one.
          * @enum {string}
          */
-        ServerProblem: "not_signed_in" | "sign_in_ended" | "client_refused" | "key_refused";
+        ServerProblem: "not_signed_in" | "sign_in_ended" | "client_refused" | "key_refused" | "not_accepted";
         /** ServerView */
         ServerView: {
             /** Address */
-            address: string;
+            address: string | null;
             /** Broken Since */
             broken_since: string | null;
             /** Ends At */
@@ -12609,6 +13067,7 @@ export interface components {
             key_header: string;
             /** Key Prefix */
             key_prefix: string;
+            local: components["schemas"]["LocalView"] | null;
             /** Name */
             name: string;
             /** Only You Write */
@@ -12777,6 +13236,19 @@ export interface components {
              * @default []
              */
             off: string[];
+        };
+        /**
+         * ShownKey
+         * @description A new key, with its secret: shown once, and kept nowhere.
+         */
+        ShownKey: {
+            /** Api Address */
+            api_address: string;
+            key: components["schemas"]["AgentKeyView"];
+            /** Mcp Address */
+            mcp_address: string;
+            /** Secret */
+            secret: string;
         };
         /** ShownPart */
         ShownPart: {
@@ -13886,12 +14358,6 @@ export interface components {
             untrusted: boolean;
         };
         /**
-         * Way
-         * @description How Jess signs in to a server, in the order they are offered. Stored: never rename one.
-         * @enum {string}
-         */
-        "Way-Input": "open" | "registration" | "key" | "app";
-        /**
          * WayOutKind
          * @enum {string}
          */
@@ -14077,6 +14543,32 @@ export interface components {
             /** Windows */
             windows: components["schemas"]["NamedWindow"][];
         };
+        /**
+         * WorkView
+         * @description Stopped by `POST /api/chats/{chat_id}/work/{id}/stop`.
+         */
+        WorkView: {
+            /** Doing */
+            doing: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            question: components["schemas"]["DecisionView"] | null;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "working" | "waiting";
+            /** Title */
+            title: string;
+        };
         /** WorkingText */
         WorkingText: {
             /**
@@ -14156,6 +14648,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["AddressView"];
+        };
+        /** Written[AgentKeyView] */
+        Written_AgentKeyView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["AgentKeyView"];
         };
         /** Written[Answered] */
         Written_Answered_: {
@@ -14421,6 +14921,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["SettingsView"];
+        };
+        /** Written[ShownKey] */
+        Written_ShownKey_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["ShownKey"];
         };
         /** Written[SlowBurnSpace] */
         Written_SlowBurnSpace_: {
@@ -14707,7 +15215,7 @@ export interface components {
          * @description How Jess signs in to a server, in the order they are offered. Stored: never rename one.
          * @enum {string}
          */
-        shared__mcp_contract__Way: "open" | "registration" | "key" | "app";
+        shared__mcp_contract__Way: "open" | "registration" | "key" | "app" | "local";
         /**
          * Kind
          * @description What a secret is (tech §6.1). Part of its associated data: never rename one.
@@ -14727,6 +15235,7 @@ export interface operations {
         parameters: {
             query?: {
                 actor?: components["schemas"]["Actor"][] | null;
+                agent_key_id?: string | null;
                 space_id?: string | null;
                 failed?: boolean | null;
                 q?: string | null;
@@ -14877,6 +15386,257 @@ export interface operations {
                 content?: never;
             };
             /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_keys_api_agents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentKeyView"][];
+                };
+            };
+        };
+    };
+    make_key_api_agents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewAgentKey"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ShownKey_"];
+                };
+            };
+            /** @description No such key, or no such space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `ends_before_today`, or `shown_once`: this request made its key already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_key_api_agents__key_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentKeyPage"];
+                };
+            };
+            /** @description No such key, or no such space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `ends_before_today`, or `shown_once`: this request made its key already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_key_api_agents__key_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such key, or no such space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `ends_before_today`, or `shown_once`: this request made its key already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_key_api_agents__key_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentKeyChanges"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_AgentKeyView_"];
+                };
+            };
+            /** @description No such key, or no such space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `ends_before_today`, or `shown_once`: this request made its key already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_key_api_agents__key_id__replace_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ShownKey_"];
+                };
+            };
+            /** @description No such key, or no such space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `ends_before_today`, or `shown_once`: this request made its key already */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -17282,6 +18042,45 @@ export interface operations {
                 };
                 content: {
                     "image/*": unknown;
+                };
+            };
+            /** @description No such chat, item or message */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_handed_work_api_chats__chat_id__work__work_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: string;
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description No such chat, item or message */
@@ -21219,6 +22018,60 @@ export interface operations {
             };
         };
     };
+    read_configuration_api_mcp_configurations_post: {
+        parameters: {
+            query: {
+                space_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadConfiguration"];
+                };
+            };
+            /** @description No such server in the sandbox, or no such key of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_accepted`: no version yet. `version_changed`: another was found since your look */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_a_configuration`, `host_refused`, or why its package can't be used */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault or the sandbox doesn't answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     look_at_api_mcp_look_post: {
         parameters: {
             query?: never;
@@ -21578,6 +22431,111 @@ export interface operations {
             };
         };
     };
+    set_hosts_api_mcp_servers__server_id__hosts_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServerHosts"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ServerView_"];
+                };
+            };
+            /** @description No such server in the sandbox, or no such key of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_accepted`: no version yet. `version_changed`: another was found since your look */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_a_configuration`, `host_refused`, or why its package can't be used */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault or the sandbox doesn't answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    open_key_api_mcp_servers__server_id__keys__variable__fields_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+                variable: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecureField"];
+                };
+            };
+            /** @description No such server in the sandbox, or no such key of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_accepted`: no version yet. `version_changed`: another was found since your look */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_a_configuration`, `host_refused`, or why its package can't be used */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault or the sandbox doesn't answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     sign_in_api_mcp_servers__server_id__sign_in_post: {
         parameters: {
             query?: never;
@@ -21844,6 +22802,110 @@ export interface operations {
                 content?: never;
             };
             /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    look_for_api_mcp_servers__server_id__version_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ServerView_"];
+                };
+            };
+            /** @description No such server in the sandbox, or no such key of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_accepted`: no version yet. `version_changed`: another was found since your look */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_a_configuration`, `host_refused`, or why its package can't be used */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault or the sandbox doesn't answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    accept_version_api_mcp_servers__server_id__version_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptedVersion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ServerView_"];
+                };
+            };
+            /** @description No such server in the sandbox, or no such key of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_accepted`: no version yet. `version_changed`: another was found since your look */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_a_configuration`, `host_refused`, or why its package can't be used */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault or the sandbox doesn't answer */
             503: {
                 headers: {
                     [name: string]: unknown;

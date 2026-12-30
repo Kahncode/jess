@@ -63,6 +63,16 @@ class NotForRunsError(CommandError):
         super().__init__(f"A run can't do this by itself: {command or 'a write with no command'}")
 
 
+class NotForAgentsError(CommandError):
+    """Another agent asked, with its key, for a command that its rights don't open."""
+
+    status = 403
+    code = "not_for_agents"
+
+    def __init__(self, command: str | None) -> None:
+        super().__init__(f"This key can't do this: {command or 'a write with no command'}")
+
+
 class ReadAgainError(CommandError):
     """What a command read outside the database changed before it wrote: `execute` reads it again and starts over."""
 

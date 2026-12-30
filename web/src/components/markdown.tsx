@@ -1,4 +1,4 @@
-// Text Jess writes, as Markdown (D48): paragraphs, line breaks, lists, bold, italics, code and links. It becomes React
+// Text Jess writes, as Markdown (D48): paragraphs, line breaks, lists, headings, tables, bold, italics, code and links. It becomes React
 // elements, never HTML: whatever the text holds, a tag in it is shown as its characters and nothing in it runs. A link
 // is one only to an http or https address; any other is its text.
 
@@ -8,6 +8,9 @@ import { INLINE } from "@/lib/markdown";
 
 const BULLET = /^\s*[-*]\s+/;
 const NUMBER = /^\s*\d+[.)]\s+/;
+const HEADING = /^#{1,6}\s+/;
+// The line under a table's heads
+const RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 
 function link(text: string, href: string, key: number): ReactNode {
   if (!/^https?:\/\//i.test(href)) return text;
@@ -42,7 +45,51 @@ function lines(block: string[]): ReactNode[] {
   );
 }
 
+const isTable = ([heads = "", rule = ""]: string[]) => heads.includes("|") && RULE.test(rule);
+
+/** A row's cells: a bar that is part of one is written `\\|`. */
+const cells = (row: string) =>
+  row
+    .trim()
+    .replace(/^\||(?<!\\)\|$/g, "")
+    .split(/(?<!\\)\|/)
+    .map((cell) => cell.trim().replaceAll("\\|", "|"));
+
+function table([heads = "", , ...rows]: string[], key: number): ReactNode {
+  const names = cells(heads);
+  return (
+    <div key={key} className="md-table">
+      <table>
+        <thead>
+          <tr>
+            {names.map((name, i) => (
+              <th key={i}>{inline(name)}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => {
+            const said = cells(row);
+            return (
+              <tr key={i}>
+                {names.map((_, at) => (
+                  <td key={at} className="num">
+                    {inline(said[at] ?? "")}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function blockOf(block: string[], key: number): ReactNode {
+  const [first = ""] = block;
+  if (HEADING.test(first)) return <h3 key={key}>{inline(first.replace(HEADING, ""))}</h3>;
+  if (isTable(block)) return table(block, key);
   for (const [marker, List] of [
     [BULLET, "ul"],
     [NUMBER, "ol"],
@@ -59,18 +106,39 @@ function blockOf(block: string[], key: number): ReactNode {
   return <p key={key}>{lines(block)}</p>;
 }
 
+/** A heading and a table each stand alone, also with no empty line around them. */
+function apart(block: string[]): string[][] {
+  const at = block.findIndex((line, i) => HEADING.test(line) || isTable(block.slice(i, i + 2)));
+  const found = block[at];
+  if (found === undefined) return [block];
+  const more = block.findIndex((line, i) => i > at && !line.includes("|"));
+  const end = HEADING.test(found) ? at + 1 : more < 0 ? block.length : more;
+  const [before, after] = [block.slice(0, at), block.slice(end)];
+  return [
+    ...(before.length ? [before] : []),
+    block.slice(at, end),
+    ...(after.length ? apart(after) : []),
+  ];
+}
+
+const isPlain = (block: string[]) =>
+  !HEADING.test(block[0] ?? "") &&
+  !isTable(block) &&
+  !block.some((line) => BULLET.test(line) || NUMBER.test(line));
+
 function blocks(text: string): string[][] {
   return text
     .trim()
     .split(/\n\s*\n/)
-    .map((block) => block.split("\n").map((line) => line.trimEnd()));
+    .map((block) => block.split("\n").map((line) => line.trimEnd()))
+    .flatMap(apart);
 }
 
 /** Markdown as elements: one paragraph is its text alone, to sit inside a line; more are blocks in a grid. */
 export function Markdown({ text, className }: { text: string; className?: string | undefined }) {
   const all = blocks(text);
   const only = all[0];
-  if (all.length === 1 && only && !only.some((l) => BULLET.test(l) || NUMBER.test(l))) {
+  if (all.length === 1 && only && isPlain(only)) {
     return className ? <p className={className}>{lines(only)}</p> : <>{lines(only)}</>;
   }
   return (

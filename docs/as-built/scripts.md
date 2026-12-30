@@ -35,13 +35,13 @@ Before either, code reads the shape of each module without running it (`describe
 
 ## Packages
 
-Any package of the public Python index, without asking (D163). `installing.py` and `published.py` in `jess/commands/library/`, `packages.py` in `jess/commands/workspaces/`.
+Any package of the public Python index, without asking (D163). `installing.py`, `at_the_index.py` (the run that reaches the index) and `published.py` in `jess/commands/library/`, `packages.py` in `jess/commands/workspaces/`.
 
 - **From what the modules declare,** code writes `dependencies`, and a run locks them with their hashes.
 - **A run of its own** looks them up, and another installs them. Each holds the project's two files alone, has no tool and no key, and reaches `pypi.org` and `files.pythonhosted.org` through [the proxy](egress.md), nothing else.
 - **Ready-made packages only,** wheels (D187): no code of a package runs while it is looked up or installed. One that must be built is refused.
 - **What is refused,** by Jess and not by the run (`published.py`): a package from elsewhere, a file without a hash or whose hash isn't the index's, a version published in the last 7 days, one with a known vulnerability, as the index itself lists them, and one the index says nothing of. The packages a package needs are held to the same.
-- **Where they are:** one read-only file for each lock, in `workspaces/library-packages/`. A run gets a copy, which never comes back. No backup has them: they are installed again from the lock when they are missing. One unused for 14 days goes with [the nightly tidying](workspaces.md#the-files-of-a-task).
+- **Where they are:** one read-only file for each lock, in `workspaces/library-packages/`, with those of [the MCP servers in the sandbox](services.md#in-the-sandbox). A run gets a copy, which never comes back. No backup has them: they are installed again from the lock when they are missing. One unused for 14 days goes with [the nightly tidying](workspaces.md#the-files-of-a-task).
 
 A library that needs nothing but Pydantic installs nothing: the image has it.
 
@@ -72,7 +72,7 @@ Each is a row of `runs` once it ended, of kind `script`, with its name (`script`
 - **`library/jess.py`** is generated from the tools' own types ([toolbox.py](../../jess/library/toolbox.py)), always this release's, and is no file of the library: it goes beside it in each check and each run, when a module names it. So pyright checks scripts against it. What runs it is [programs/toolbox.py](../../jess/library/programs/toolbox.py).
 - **The way back:** each call is a line of JSON on the connection Jess opened to run the program. The script holds no address, token or credential of Jess.
 - **The same executor:** a call goes through [the one of the run that started it](runs.md), with its grants, fence, trust ladder and change set, and is recorded in `tool_calls`. So undoing the turn takes back what its scripts changed in Jess, and an email raises [the card a chat's does](mail-replies.md).
-- **What it may call:** what it declares (`not_declared`), and the run that started it has (`not_granted`). `in_scripts.py` leaves out the tools that run programs or work on the task's files, those of [the web](web-research.md), and the one that proposes a planning rule in your own words. [The table of runs](runs.md#the-table-of-runs) has a row of the others.
+- **What it may call:** what it declares (`not_declared`), and the run that started it has (`not_granted`). `in_scripts.py` leaves out the tools that run programs or work on the task's files, those of [the web](web-research.md), the one that [hands work over](chat.md#work-in-the-background), and the one that proposes a planning rule in your own words. [The table of runs](runs.md#the-table-of-runs) has a row of the others.
 - **Other people's words:** a script that reads some taints its run, and what the run creates is marked so. One that has a way out, or whose task's files hold such words, taints it before its first call, as nobody can tell what it writes in Jess from what it reads there. The script itself gets the words without their marks; what it gives back is marked for the model.
 - **`jess.decide`** (`deciding.py`) is one typed answer of the `classifier` model, or of `research` when `careful`. The question must be written out in the script's code (`texts_in`), and what it is about is [checked and marked](outside-words.md) once the run read someone else's words. It is metered as the run's, and stops at the spending limit, in a chat too.
 

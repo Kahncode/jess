@@ -16,11 +16,12 @@ import { useUndo } from "@/shell/undo-context";
 import { CapCard } from "./cap-card";
 import { ChatCard } from "./chat-card";
 import { type Chat, type Message, sortOut } from "./data";
+import { HandedWork } from "./handed-work";
 import { CaughtCard } from "./key-cards";
 import { Sources } from "./sources";
 import { SentPictures } from "./attached";
 import type { Reply } from "./use-reply";
-import { answerWords, doing, endedWords, ranIn, workSteps } from "./words";
+import { answerWords, doing, endedWords, inBackground, ranIn, workSteps } from "./words";
 
 const REMOVED = "[key removed]";
 
@@ -46,10 +47,12 @@ function Replied({ message, last }: { message: Message; last: boolean }) {
   const undo = useUndo();
   const { text, work } = message;
   const ended = endedWords(message);
+  const background = inBackground(work);
   const changeSet = work?.change_set_id;
   return (
     <>
       <Bubble from="jess">
+        {background && <p className="small muted">{background}</p>}
         {text && <Markdown className="read" text={written(format, text)} />}
         {ended && (
           <p className="small muted flex items-center gap-2">
@@ -160,7 +163,8 @@ export function Thread(props: ThreadProps) {
   const { caught } = useChats();
   const lines = useLines(chat, opened);
   const { question } = chat;
-  const end = useFollowEnd(`${String(lines.length)}:${reply?.text ?? ""}:${sending ?? ""}`);
+  const at = chat.work.map(({ id, doing, question }) => `${id}${doing ?? ""}${question?.id ?? ""}`);
+  const end = useFollowEnd([lines.length, reply?.text, sending, ...at].join(":"));
   return (
     <>
       {lines.map(({ key, shown }) => (
@@ -179,6 +183,7 @@ export function Thread(props: ThreadProps) {
           }
         />
       )}
+      <HandedWork chat={chat} back={back} />
       {caught
         .filter(({ chatId }) => chatId === chat.id)
         .map((key) => (

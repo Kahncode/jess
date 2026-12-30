@@ -10,6 +10,8 @@ export type Chat = Schemas["ChatView"];
 export type Listed = Schemas["ChatListed"];
 export type Message = Schemas["MessageView"];
 export type Work = Schemas["ReplyWork"];
+/** Work it handed to the background, not reported yet. */
+export type Handed = Schemas["WorkView"];
 export type Changed = Schemas["ChangedTask"];
 
 // A chat's words, its cards, and what its turns changed or you undid

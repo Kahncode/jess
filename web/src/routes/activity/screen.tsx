@@ -3,6 +3,7 @@
 import { createRoute } from "@tanstack/react-router";
 
 import { ActivityScreen } from "@/routes/activity/activity";
+import type { ActivitySearch } from "@/routes/activity/use-activity";
 import { CostsScreen } from "@/routes/costs/costs";
 import { frameRoute } from "@/shell/frame-route";
 import type { Screen } from "@/shell/registry";
@@ -10,10 +11,12 @@ import type { Screen } from "@/shell/registry";
 const activityRoute = createRoute({
   getParentRoute: () => frameRoute,
   path: "/activity",
-  validateSearch: (search: Record<string, unknown>): { open?: string } =>
-    typeof search.open === "string" ? { open: search.open } : {},
+  validateSearch: (search: Record<string, unknown>): ActivitySearch => ({
+    ...(typeof search.open === "string" && { open: search.open }),
+    ...(typeof search.agent === "string" && { agent: search.agent }),
+  }),
   component: function Activity() {
-    return <ActivityScreen open={activityRoute.useSearch().open} />;
+    return <ActivityScreen {...activityRoute.useSearch()} />;
   },
 });
 

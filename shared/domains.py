@@ -14,6 +14,8 @@ _LIST = Path(__file__).with_name("public_suffix_list.dat")
 _PRIVATE = "===BEGIN PRIVATE DOMAINS==="
 _LABEL = re.compile(r"(?!-)[a-z0-9_-]{1,63}(?<!-)")
 _LONGEST = 253
+# Names that aren't on the web: a server must not send Jess to one, nor you by mistake
+_NOT_PUBLIC = (".ts.net", ".local", ".internal", ".localhost", ".lan", ".home.arpa")
 # IDNA 2003, which Python has, writes these as other letters: another domain than the one meant
 _WRITTEN_OTHERWISE = frozenset("\u00df\u03c2\u200c\u200d")
 
@@ -29,6 +31,12 @@ def in_dns(domain: str) -> str | None:
     labels = name.split(".")
     named = len(labels) > 1 and not labels[-1].isdigit() and all(_LABEL.fullmatch(each) for each in labels)
     return name if named and len(name) <= _LONGEST else None
+
+
+def is_public(host: str) -> bool:
+    """Whether this host is a name on the web, and not an address, a container or a machine of yours."""
+    name = in_dns(host.partition(":")[0])
+    return name is not None and not name.endswith(_NOT_PUBLIC)
 
 
 def registrable(domain: str, *, private: bool = False) -> str | None:

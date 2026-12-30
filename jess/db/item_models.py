@@ -68,10 +68,10 @@ class Item(Base):
             "(time_box_start IS NULL) = (time_box_end IS NULL) AND time_box_start <= time_box_end", name="time_box"
         ),
         CheckConstraint("review_rhythm IN ('weekly', 'monthly', 'quarterly', 'yearly')", name="review_rhythm"),
-        CheckConstraint("origin_kind IN ('you', 'jess_breakdown', 'extracted', 'import')", name="origin_kind"),
+        CheckConstraint("origin_kind IN ('you', 'jess_breakdown', 'extracted', 'import', 'agent')", name="origin_kind"),
         CheckConstraint("origin_kind <> 'extracted' OR tainted", name="extracted_is_tainted"),
-        # A candidate has no priority yet (features §3), but the one you typed with it (D109)
-        CheckConstraint("state = 'active' OR priority IS NULL OR origin_kind = 'you'", name="candidate"),
+        # A candidate has no priority yet (features §3), but the one you typed with it (D109), or your agent gave
+        CheckConstraint("state = 'active' OR priority IS NULL OR origin_kind IN ('you', 'agent')", name="candidate"),
         CheckConstraint("status <> 'done' OR done_at IS NOT NULL", name="done_at"),
         CheckConstraint(
             "(status = 'dropped') = (drop_id IS NOT NULL) AND (drop_id IS NULL) = (status_before_drop IS NULL)"
@@ -202,7 +202,7 @@ class ItemEvent(Base):
     __tablename__ = "item_events"
     __table_args__ = (
         CheckConstraint("kind IN ('status', 'note', 'comment')", name="kind"),
-        CheckConstraint("actor IN ('you', 'jess', 'system')", name="actor"),
+        CheckConstraint("actor IN ('you', 'jess', 'system', 'agent')", name="actor"),
         CheckConstraint(
             "CASE WHEN kind = 'status' THEN to_status IS NOT NULL AND text IS NULL"
             " ELSE from_status IS NULL AND to_status IS NULL AND length(text) BETWEEN 1 AND 10000 END",

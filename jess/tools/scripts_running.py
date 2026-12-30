@@ -209,7 +209,7 @@ async def _version(call: Call, library: Library, name: str) -> str:
         row = (await session.execute(query)).first()
         if row is None or path not in library.in_use or (version := library.version(path)) is None:
             raise NoSuchScriptError([name])
-        spaces = await spaces_of(session, item_id=call.held.item_id, chat_id=call.held.chat_id)
+        spaces = await spaces_of(session, item_id=call.held.item_id, chat_id=call.held.about_chat_id)
         if not is_for(row.space_id, spaces):
             raise OtherSpaceError
     return version

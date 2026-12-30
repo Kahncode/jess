@@ -17,6 +17,7 @@ from jess.commands.agreement.texts import how_to_work
 from jess.commands.brain.core import core_facts
 from jess.commands.costs.ledger import Purpose
 from jess.commands.injection.origins import outside_items, title_is_outside
+from jess.commands.items.at_work import leave_to_agents
 from jess.commands.items.common import OPEN_STATUSES
 from jess.commands.layer import Actor, CommandError, NotFoundError, execute
 from jess.commands.learning.lengths import UsualLengths, nearest_project, usual_lengths
@@ -61,6 +62,7 @@ class _Asked:
 async def start_split(session: AsyncSession, item_id: UUID, *, asked: bool = True) -> UUID:
     """Queue the run that splits it. Refused when it can't be split."""
     item = await to_split(session, item_id)
+    await leave_to_agents(session, [item.id])
     new = NewRun(
         RunKind.MODEL, "background", item_id=item.id, tainted=item.tainted, state=None if asked else _BY_ITSELF
     )

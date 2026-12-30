@@ -6,7 +6,8 @@ from typing import Annotated
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.api.guard import USER_STATE, WRITE_SESSION_STATE
+from jess.api.guard import AGENT_STATE, USER_STATE, WRITE_SESSION_STATE
+from jess.db.agent import enter_as_agent
 from jess.db.database import Database
 
 
@@ -18,6 +19,8 @@ async def _request_transaction(request: Request) -> AsyncIterator[AsyncSession]:
         return
     database: Database = request.app.state.database
     async with database.transaction(user_id=state.get(USER_STATE)) as session:
+        if (agent := state.get(AGENT_STATE)) is not None:
+            await enter_as_agent(session, agent)
         yield session
 
 

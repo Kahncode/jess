@@ -64,7 +64,12 @@ export function LogPart({ item }: { item: Detail }) {
 function Entries({ log }: { log: readonly Event[] }) {
   const format = useFormat();
   const { name } = useAssistant();
-  const who: Record<Event["actor"], string> = { you: "You", jess: name, system: name };
+  const who: Record<Event["actor"], string> = {
+    you: "You",
+    jess: name,
+    system: name,
+    agent: "Your other agent",
+  };
   return (
     <div>
       {[...log].reverse().map((entry) => (

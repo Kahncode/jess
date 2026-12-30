@@ -173,11 +173,13 @@ class Run(Base):
             " AND script_version ~ '^[0-9a-f]{40}$'",
             name="of_library",
         ),
+        CheckConstraint("chat_id IS NULL OR works_for_id IS NULL", name="works_for"),
         CheckConstraint("cost >= 0", name="cost"),
         CheckConstraint("fence_token >= 1", name="fence_token"),
         Index("ix_runs_change_set_id", "change_set_id", postgresql_where=text("change_set_id IS NOT NULL")),
         Index("ix_runs_parent_run_id", "parent_run_id", postgresql_where=text("parent_run_id IS NOT NULL")),
         Index("ix_runs_chat_id", "chat_id", postgresql_where=text("chat_id IS NOT NULL")),
+        Index("ix_runs_works_for_id", "works_for_id", postgresql_where=text("works_for_id IS NOT NULL")),
         # A run is resumed once
         Index(
             "uq_runs_resumes_run_id",
@@ -223,6 +225,8 @@ class Run(Base):
     resumes_run_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("runs.id"))
     # The chat it is a turn of, until the chat is deleted
     chat_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("chats.id", ondelete="SET NULL"))
+    # The chat that handed it its work, until the chat is deleted: it reports there (`jess.chat.work`)
+    works_for_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("chats.id", ondelete="SET NULL"))
     # Where it was (`jess.commands.runs.parking`): of a run that asked you, or of a chat's turn at work
     # JSON, as it holds what is sent to a model again, byte for byte
     state: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))

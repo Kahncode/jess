@@ -29,13 +29,16 @@ def metadata(name: str, version: str) -> str:
     return f"Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n"
 
 
-def wheel(name: str, version: str, code: str) -> bytes:
+def wheel(name: str, version: str, code: str, programs: str = "") -> bytes:
+    """`programs`: what it can be started by, as `entry_points.txt` has them."""
     about = f"{name}-{version}.dist-info"
     files = {
         f"{name}.py": code,
         f"{about}/METADATA": metadata(name, version),
         f"{about}/WHEEL": "Wheel-Version: 1.0\nGenerator: tests\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
     }
+    if programs:
+        files[f"{about}/entry_points.txt"] = f"[console_scripts]\n{programs}\n"
 
     def digest(text: str) -> str:
         return base64.urlsafe_b64encode(hashlib.sha256(text.encode()).digest()).rstrip(b"=").decode()
@@ -76,11 +79,18 @@ class FakeIndex:
     # Once true, each file is another than the one listed
     spoiled: bool = False
 
-    def publish(
-        self, name: str, version: str, *, days_ago: float = LONG_AGO, hole: dict[str, Any] | None = None
+    def publish(  # noqa: PLR0913 - a release
+        self,
+        name: str,
+        version: str,
+        *,
+        days_ago: float = LONG_AGO,
+        hole: dict[str, Any] | None = None,
+        code: str | None = None,
+        programs: str = "",
     ) -> None:
         uploaded = (datetime.now(UTC) - timedelta(days=days_ago)).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
-        content = wheel(name, version, f"VERSION = {version!r}\n")
+        content = wheel(name, version, code or f"VERSION = {version!r}\n", programs)
         self.releases.append(Release(name, version, content, uploaded, [hole] if hole else []))
 
     def answer(self, path: str) -> tuple[str, bytes] | None:

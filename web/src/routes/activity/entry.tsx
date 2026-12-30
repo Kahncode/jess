@@ -35,7 +35,10 @@ export function EntryPane({ entry, now }: { entry: Entry; now: Date }) {
     <section aria-label={entry.summary}>
       <div>
         <h2>{entry.summary}</h2>
-        <p className="muted num">{format.when(entry.created_at, now)}</p>
+        <p className="muted num">
+          {entry.agent && `${entry.agent}, `}
+          {format.when(entry.created_at, now)}
+        </p>
       </div>
       <div className="row">
         <UndoOrWhy entry={entry} />

@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 
-# The `sandbox` container (tech §1.6): Python with uv, git and bubblewrap, and what runs programs for Jess in them
+# The `sandbox` container (tech §1.6): Python with uv, Node with npm, git and bubblewrap, and what runs programs for Jess
+# in them
 # (`python -m jess_sandbox`). Build from the repository root:
 #   docker build -t jess-sandbox:local -f jess_sandbox/Dockerfile .
 # deploy/compose.yaml runs it with its seccomp and AppArmor profiles, without which it doesn't start.
@@ -26,6 +27,12 @@ COPY jess/library/seed/pyproject.toml jess/library/seed/uv.lock /tmp/library/
 RUN uv export --project /tmp/library --frozen --quiet --no-emit-project --output-file /tmp/library/requirements.txt \
     && uv pip install --system --no-cache --no-build --require-hashes --compile-bytecode --requirement /tmp/library/requirements.txt \
     && rm -rf /tmp/library
+# For the MCP servers written for Node: the Node and the npm that came with these checks
+RUN there="$(python -c 'import pathlib, nodejs_wheel; print(pathlib.Path(nodejs_wheel.__file__).parent)')" \
+    && chmod a+rx "$there/bin/node" "$there/lib/node_modules/npm/bin/npm-cli.js" \
+    && ln -s "$there/bin/node" /usr/local/bin/node \
+    && ln -s "$there/lib/node_modules/npm/bin/npm-cli.js" /usr/local/bin/npm \
+    && node --version && npm --version
 # What the programs Jess sends here use (`sandbox` in pyproject.toml), as uv.lock pins it, by its hashes
 COPY pyproject.toml uv.lock /tmp/locked/
 RUN uv export --project /tmp/locked --frozen --only-group sandbox --output-file /tmp/locked/requirements.txt \

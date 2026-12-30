@@ -150,6 +150,10 @@ jobs:
         with:
           lfs: true
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # As the sandbox's image has it, for tests/test_local_mcp.py: the runner's own may be too old to take a proxy
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
       - run: uv sync --locked
       # The sandbox's proxy as the stack runs it, for tests/test_egress_proxy.py and tests/test_code_egress.py
       - run: |
@@ -900,6 +904,8 @@ jobs:
           trap 'kill $bucket' EXIT
           # Which command failed, on the run's page: the restore's own last words too, which never hold the kit
           trap 'echo "::error::Failed: $BASH_COMMAND $(grep -h "^Stopped: " "$RUNNER_TEMP/restore.log" 2> /dev/null)"' ERR
+          # Saving the bucket tests it at once, so it has to take connections first
+          timeout 60 bash -c "until grep -qs '^Listening on ' '$RUNNER_TEMP/s3.log'; do sleep 0.2; done" || { cat "$RUNNER_TEMP/s3.log"; exit 1; }
           passkey bucket "$RUNNER_TEMP/passkey.json" "$BUCKET_IP:9443"
           echo last | sudo -u jess tee "$JESS_ROOT/data/ci-note.md"
           compose run --rm --no-TTY --no-deps worker data save

@@ -20,11 +20,11 @@ from jess.commands.mcp.views import read_server_row
 from jess.commands.secrets.refusals import AddressNotAllowedError
 from jess.commands.spaces import CreateSpace, SpaceNotFoundError
 from jess.db.effect_models import TrustRuleRow
-from jess.db.mcp_models import McpServerRow, McpToolRow, ServerProblem
+from jess.db.mcp_models import McpPackageRow, McpServerRow, McpToolRow, ServerProblem
 from jess.db.models import Space
 from jess.db.user import require_user
 from shared.addresses import https_address
-from shared.mcp_contract import LONGEST_ADDRESS, Address, HeaderName, HeaderPrefix, Way, mcp_connection
+from shared.mcp_contract import LONGEST_ADDRESS, Address, HeaderName, HeaderPrefix, Way, WebWay, mcp_connection
 
 ServerName = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60, pattern=r"^[^\x00-\x1f\x7f]+$")
@@ -34,6 +34,7 @@ _WHY = {
     ServerProblem.SIGN_IN_ENDED: "needs a new sign-in: the last one ended",
     ServerProblem.CLIENT_REFUSED: "stopped working: its client ID or secret is refused",
     ServerProblem.KEY_REFUSED: "stopped working: its key is refused",
+    ServerProblem.NOT_ACCEPTED: "waits for your yes to what it runs",
 }
 
 
@@ -44,12 +45,13 @@ class SignedInError(CommandError):
         super().__init__("It works already: remove it to sign in another way")
 
 
-async def change_row(session: AsyncSession, row: McpServerRow | McpToolRow, **values: Any) -> bool:  # noqa: ANN401
+async def change_row(session: AsyncSession, row: McpServerRow | McpToolRow | McpPackageRow, **values: Any) -> bool:  # noqa: ANN401
     """Write what differs. Whether anything did."""
     kind = type(row)
+    key = McpPackageRow.server_id == row.server_id if isinstance(row, McpPackageRow) else type(row).id == row.id
     changed = {name: value for name, value in values.items() if getattr(row, name) != value}
     if changed:
-        await session.execute(update(kind).where(kind.id == row.id).values(**changed))
+        await session.execute(update(kind).where(key).values(**changed))
     return bool(changed)
 
 
@@ -73,7 +75,7 @@ class AddServer(Command[UUID]):
     name: ServerName
     address: Address
     space_id: UUID
-    way: Way
+    way: WebWay
     key_header: HeaderName = "Authorization"
     key_prefix: HeaderPrefix = "Bearer "
 
@@ -136,13 +138,13 @@ class UseWay(Command[None]):
     final = True
     only_yours = True
     server_id: UUID
-    way: Way
+    way: WebWay
     key_header: HeaderName = "Authorization"
     key_prefix: HeaderPrefix = "Bearer "
 
     async def apply(self, session: AsyncSession) -> Done[None]:
         row = await read_server_row(session, self.server_id, lock=True)
-        if row.listed_at is not None:
+        if row.listed_at is not None or row.address is None:
             raise SignedInError
         problem = None if self.way is Way.OPEN else ServerProblem.NOT_SIGNED_IN
         await change_row(session, row, problem=problem, **self.model_dump(exclude={"server_id"}))
@@ -189,6 +191,7 @@ class RemoveServer(Command[None]):
         row = await read_server_row(session, self.server_id, lock=True)
         await forget_rules(session, row.id)
         await session.execute(delete(McpToolRow).where(McpToolRow.server_id == row.id))
+        await session.execute(delete(McpPackageRow).where(McpPackageRow.server_id == row.id))
         await session.execute(delete(McpServerRow).where(McpServerRow.id == row.id))
         return Done(f"Removed {row.name}", None, space_id=row.space_id)
 
