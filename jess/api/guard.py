@@ -15,25 +15,30 @@ The guard of every route under `/api` (tech §1.9, §1.16).
   read it, and it takes no idempotency key, which would store a hash of it: the route applies once by itself.
 - **Streamed:** an answer that `@streamed` declares passes as it comes, and nothing of it or of the request is stored. It
   takes no idempotency key: such a route changes nothing of Jess's but what it costs.
+- **Shown once:** the answer of a write declared `@shown_once` holds a secret, such as a new key: it isn't stored, and the
+  same request sent again answers 409 `shown_once`.
+- **Agents:** a route declared `@open_to_agents` takes the key of one of your other agents, and no session. A request with
+  a key is `jess.api.agent_guard`'s.
 - **Unlogged:** the request log keeps neither the query nor the bodies of a route declared `@unlogged`, even when the
   guard refuses the request.
 
 An address no route matches is left to the router, which answers 404 or 405.
 """
 
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from dataclasses import dataclass
 from http import HTTPStatus
-from typing import Any
+from typing import Any, Literal
 
 from fastapi.routing import RouteContext, iter_route_contexts
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Match
-from starlette.types import ASGIApp, Message, Receive, Scope, Send
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from jess.api import idempotency
+from jess.api.captured import read_body, replay, run_captured
 from jess.api.sessions import SESSION_COOKIE, signed_in_user
 from jess.api.web_app import is_api
 from jess.commands.captures.files import MAX_RECORDING_BYTES, MEGABYTE
@@ -48,12 +53,15 @@ SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 # Keys of the request's state: the signed-in user, and the write's open transaction (jess.api.dependencies)
 USER_STATE = "user_id"
 WRITE_SESSION_STATE = "write_session"
-# The most of a body too large that is read all the same: the largest `sources.max_file_mb` there is, and some more
-_HEARD_OUT = 210 * MEGABYTE
+# The agent let in with its key, in place of a session (jess.api.agent_guard)
+AGENT_STATE = "agent"
+type Right = Literal["any", "read", "add", "update"]
 _PUBLIC = "__jess_public__"
 _RELAYED = "__jess_relayed__"
 _STREAMED = "__jess_streamed__"
 _UNLOGGED = "__jess_unlogged__"
+_SHOWN_ONCE = "__jess_shown_once__"
+_AGENTS = "__jess_open_to_agents__"
 
 
 def public[F: Callable[..., Any]](endpoint: F) -> F:
@@ -84,7 +92,32 @@ def unlogged[F: Callable[..., Any]](endpoint: F) -> F:
     return endpoint
 
 
-def _matched_route(scope: Scope) -> RouteContext | None:
+def shown_once[F: Callable[..., Any]](endpoint: F) -> F:
+    """Declare a write whose answer holds a secret, shown once: it is never stored, nor logged. Below the decorator."""
+    setattr(endpoint, _SHOWN_ONCE, True)
+    return unlogged(endpoint)
+
+
+def open_to_agents(right: Right) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    """
+    Open a route to the keys of your other agents that have this right, and to them alone (tech §1.20).
+
+    Every other route answers a key as if it didn't exist. `tests/test_agent_reach.py` lists all that are open.
+    """
+
+    def mark(endpoint: Callable[..., Any]) -> Callable[..., Any]:
+        setattr(endpoint, _AGENTS, right)
+        return endpoint
+
+    return mark
+
+
+def agents_right(endpoint: Callable[..., Any] | None) -> Right | None:
+    """The right that opens a route to a key; None: no key opens it."""
+    return getattr(endpoint, _AGENTS, None)
+
+
+def matched_route(scope: Scope) -> RouteContext | None:
     # Every route, those of included routers too
     for route in iter_route_contexts(scope["app"].router.routes):
         match, _ = route.matches(scope)
@@ -93,26 +126,11 @@ def _matched_route(scope: Scope) -> RouteContext | None:
     return None
 
 
-def _error(status: HTTPStatus, error: str, detail: str) -> JSONResponse:
+def refusal(status: HTTPStatus, error: str, detail: str) -> JSONResponse:
     return JSONResponse({"error": error, "detail": detail}, status_code=status)
 
 
 _UNAUTHORIZED = ("signed_out", "Sign in first")
-
-
-@dataclass
-class _Captured:
-    status_code: int = 500
-    headers: list[tuple[bytes, bytes]] = field(default_factory=list)
-    body: bytearray = field(default_factory=bytearray)
-
-    def content_type(self) -> str | None:
-        return next((v.decode("latin-1") for k, v in self.headers if k.lower() == b"content-type"), None)
-
-    def response(self) -> Response:
-        response = Response(bytes(self.body), status_code=self.status_code)
-        response.raw_headers = self.headers
-        return response
 
 
 @dataclass(frozen=True)
@@ -122,6 +140,15 @@ class _Write:
     hashed: bytes
     # The request's body, already read, replayed to the route
     receive: Receive
+    # Its answer holds a secret: sent again, it says that it was shown
+    shown_once: bool = False
+
+
+_SHOWN_ALREADY = idempotency.StoredResponse(
+    HTTPStatus.CONFLICT,
+    "application/json",
+    b'{"error": "shown_once", "detail": "This was shown once already: make a new one"}',
+)
 
 
 class _AnswerError(Exception):
@@ -144,23 +171,34 @@ class ApiGuard:
         self.updating = updating
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        route = _matched_route(scope) if scope["type"] == "http" and is_api(scope["path"]) else None
+        route = matched_route(scope) if scope["type"] == "http" and is_api(scope["path"]) else None
         if route is None:
+            await self.app(scope, receive, send)
+            return
+        if AGENT_STATE in scope.get("state", {}):
+            # Let in by `jess.api.agent_guard`, which checked all that this one does
             await self.app(scope, receive, send)
             return
         request = Request(scope, receive)
         if getattr(route.endpoint, _UNLOGGED, False):
             keep_out_of_log(request)
+        if agents_right(route.endpoint) is not None:
+            await refusal(HTTPStatus.UNAUTHORIZED, "no_key", "This address takes the key of an agent")(
+                scope, receive, send
+            )
+            return
         write = request.method not in SAFE_METHODS
         if write and request.headers.get(CSRF_HEADER) != CSRF_VALUE:
-            response = _error(HTTPStatus.FORBIDDEN, "csrf", f"Writes need the {CSRF_HEADER} header")
+            response = refusal(HTTPStatus.FORBIDDEN, "csrf", f"Writes need the {CSRF_HEADER} header")
         elif write and request.headers.get("origin") != self.origin:
-            response = _error(HTTPStatus.FORBIDDEN, "origin", "Writes come only from Jess's own address")
+            response = refusal(HTTPStatus.FORBIDDEN, "origin", "Writes come only from Jess's own address")
         elif is_public(route.endpoint):
             await self.app(scope, receive, send)
             return
         elif write and not (getattr(route.endpoint, _RELAYED, False) or getattr(route.endpoint, _STREAMED, False)):
-            response = await self._write(request, scope, receive)
+            response = await self._write(
+                request, scope, receive, shown_once=getattr(route.endpoint, _SHOWN_ONCE, False)
+            )
         else:
             response = await self._pass(request, scope, receive, send)
         if response is not None:
@@ -174,21 +212,21 @@ class ApiGuard:
         except JessIsUpdatingError:
             return self.updating()
         if user_id is None:
-            return _error(HTTPStatus.UNAUTHORIZED, *_UNAUTHORIZED)
+            return refusal(HTTPStatus.UNAUTHORIZED, *_UNAUTHORIZED)
         scope.setdefault("state", {})[USER_STATE] = user_id
         await self.app(scope, receive, send)
         return None
 
-    async def _write(self, request: Request, scope: Scope, receive: Receive) -> Response:
+    async def _write(self, request: Request, scope: Scope, receive: Receive, *, shown_once: bool) -> Response:
         key = request.headers.get(idempotency.IDEMPOTENCY_HEADER, "")
         if not 0 < len(key) <= idempotency.MAX_KEY_LENGTH:
             detail = f"Writes need an {idempotency.IDEMPOTENCY_HEADER} header, of 1 to 255 characters"
-            return _error(HTTPStatus.BAD_REQUEST, "idempotency_key", detail)
+            return refusal(HTTPStatus.BAD_REQUEST, "idempotency_key", detail)
         limit = max(MAX_RECORDING_BYTES, scope["app"].state.settings.sources.max_file_mb * MEGABYTE)
-        if (body := await _read(request, limit)) is None:
+        if (body := await read_body(request, limit)) is None:
             detail = f"Over the {limit // MEGABYTE} MB a request may have"
-            return _error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "too_large", detail)
-        write = _Write(request, key, idempotency.request_hash(request, body), _replay(body, receive))
+            return refusal(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "too_large", detail)
+        write = _Write(request, key, idempotency.request_hash(request, body), replay(body, receive), shown_once)
         database: Database = scope["app"].state.database
         try:
             async with database.transaction() as session:
@@ -198,7 +236,7 @@ class ApiGuard:
         except _AnswerError as answer:
             return answer.response
         except idempotency.KeyReusedError as error:
-            return _error(HTTPStatus.UNPROCESSABLE_CONTENT, "idempotency_key_reused", str(error))
+            return refusal(HTTPStatus.UNPROCESSABLE_CONTENT, "idempotency_key_reused", str(error))
         except JessIsUpdatingError:
             return self.updating()
         return response
@@ -207,62 +245,17 @@ class ApiGuard:
         """The write's answer, and whether its transaction commits."""
         user_id = await signed_in_user(session, write.request.cookies.get(SESSION_COOKIE))
         if user_id is None:
-            return _error(HTTPStatus.UNAUTHORIZED, *_UNAUTHORIZED), False
+            return refusal(HTTPStatus.UNAUTHORIZED, *_UNAUTHORIZED), False
         await set_user(session, user_id)
         if (stored := await idempotency.claim(session, write.key, write.hashed)) is not None:
             return Response(stored.body, stored.status_code, media_type=stored.content_type), False
         scope = write.request.scope
         scope.setdefault("state", {}).update({USER_STATE: user_id, WRITE_SESSION_STATE: session})
-        captured = await self._run(scope, write.receive)
+        captured = await run_captured(self.app, scope, write.receive)
         if captured.status_code >= HTTPStatus.BAD_REQUEST:
             return captured.response(), False
         stored = idempotency.StoredResponse(captured.status_code, captured.content_type(), bytes(captured.body))
+        if write.shown_once:
+            stored = _SHOWN_ALREADY
         await idempotency.store(session, write.key, write.hashed, stored)
         return captured.response(), True
-
-    async def _run(self, scope: Scope, receive: Receive) -> _Captured:
-        """Run the route, keeping its answer until the transaction commits."""
-        captured = _Captured()
-
-        async def keep(message: Message) -> None:
-            if message["type"] == "http.response.start":
-                captured.status_code = message["status"]
-                captured.headers = list(message.get("headers", []))
-            elif message["type"] == "http.response.body":
-                captured.body.extend(message.get("body", b""))
-
-        await self.app(scope, receive, keep)
-        return captured
-
-
-async def _read(request: Request, limit: int) -> bytes | None:
-    """
-    The request's body; None when it is too large, which is known without holding it all.
-
-    What is over is heard out and thrown away, as far as any file may go: a browser cut off while it sends sees a
-    network that failed, never the 413, and would send it again.
-    """
-    body, came = bytearray(), 0
-    async for chunk in request.stream():
-        came += len(chunk)
-        if came <= limit:
-            body += chunk
-        elif came > _HEARD_OUT:
-            break
-        else:
-            body.clear()
-    return bytes(body) if came <= limit else None
-
-
-def _replay(body: bytes, receive: Receive) -> Callable[[], Awaitable[Message]]:
-    """The request's body, already read, then the client's messages, such as a disconnect."""
-    sent = False
-
-    async def replay() -> Message:
-        nonlocal sent
-        if not sent:
-            sent = True
-            return {"type": "http.request", "body": body, "more_body": False}
-        return await receive()
-
-    return replay

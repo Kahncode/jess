@@ -19,6 +19,7 @@ from jess.commands.decisions.planned import MovesBeside, NoFitBeside, PutOffBesi
 from jess.commands.decisions.recipient import RecipientBeside
 from jess.commands.decisions.templates import Fact
 from jess.commands.decisions.thread import ThreadBeside, ThreadRead
+from jess.commands.items.common import ItemRef
 from jess.commands.scheduling.kinds import Parameters
 from jess.commands.scheduling.scope import ScopeView
 from jess.db.mcp_models import ServerProblem
@@ -141,6 +142,16 @@ class CaptureBeside(_Beside):
     projects: int = 0
 
 
+class AgentBeside(_Beside):
+    """What an agent of yours added that waits for your yes: its words, as text."""
+
+    kind: Literal["agent"] = "agent"
+    key_id: UUID
+    # As you named its key
+    name: str
+    items: list[ItemRef]
+
+
 class LabelFor(_Beside):
     item_id: UUID
     title: str
@@ -256,6 +267,7 @@ type Beside = Annotated[
     | PutOffBeside
     | CaptureBeside
     | ThreadBeside
+    | AgentBeside
     | LabelBeside
     | AllowBeside
     | RuleBeside

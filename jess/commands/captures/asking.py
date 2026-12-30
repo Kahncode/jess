@@ -10,7 +10,7 @@ from hashlib import sha256
 from typing import Any, Self, override
 from uuid import UUID, uuid7
 
-from sqlalchemy import insert, select, update
+from sqlalchemy import insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -32,9 +32,10 @@ from jess.commands.decisions.templates import (
     Template,
 )
 from jess.commands.decisions.views import DecisionState, DecisionView, database_now
-from jess.commands.items.common import Preset
+from jess.commands.items.common import OriginKind, Preset
 from jess.commands.layer import Command, CommandError, Done, NotFoundError
 from jess.commands.planning.arriving import look_again
+from jess.db.agent import agent_of
 from jess.db.capture_models import Capture, CaptureThing
 from jess.db.models import Decision, Item
 
@@ -121,8 +122,17 @@ async def ask_again(session: AsyncSession, item_ids: Collection[UUID]) -> None:
         await ask(session, each.id, Reading.model_validate(each.reading), placed, again=True)
     # The item of a line sorted without it, as when you dropped it: nobody would sort it again
     ids = set(item_ids) - {each.item_id for each in things}
+    # So is one an agent added: opening it again is your yes, unless an agent does
+    if agent_of(session) is not None:
+        return
     left = select(Capture.item_id).where(Capture.item_id.in_(ids), Capture.state == CaptureState.SORTED, ~undone())
-    settled = update(Item).where(Item.id.in_(left), Item.state == "candidate").values(state="active")
+    settled = (
+        update(Item)
+        .where(
+            or_(Item.id.in_(left), Item.id.in_(ids) & (Item.origin_kind == OriginKind.AGENT)), Item.state == "candidate"
+        )
+        .values(state="active")
+    )
     for item_id in (await session.execute(settled.returning(Item.id))).scalars().all():
         await look_again(session, item_id)
 

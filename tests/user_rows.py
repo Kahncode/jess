@@ -59,6 +59,7 @@ from tests.writing_desk import fill_writing
 # Commands whose examples together write in every table that a command writes: running all of them takes ten times longer,
 # and `tests/test_commands.py` runs each one. For a new table, add one that writes in it
 FILLING = [
+    "agents.note_work",
     "agreement.save_soul",
     "backups.delete_old",
     "blocks.follow_google",

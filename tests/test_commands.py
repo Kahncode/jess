@@ -18,11 +18,11 @@ from jess.db.database import Database
 from jess.db.models import ChangeSet
 
 # With the devices, and whether they take notifications: commands write them, but nothing records them, as none can be brought back.
-# And the pieces of imports, of which only what was decided is recorded
+# And the pieces of imports, of which only what was decided is recorded, and the hashes of agents' keys, for the same reason as devices
 WRITTEN_TABLES: LiteralString = """
     SELECT c.relname::text FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
     WHERE t.tgname = 'record_change' UNION SELECT 'push_subscriptions' UNION SELECT 'sessions'
-    UNION SELECT 'import_pieces' ORDER BY 1
+    UNION SELECT 'import_pieces' UNION SELECT 'agent_tokens' ORDER BY 1
 """
 
 

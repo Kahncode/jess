@@ -45,8 +45,8 @@ class WhyCould(BaseModel):
 
 
 async def why_of(session: AsyncSession, entry: ChangeSet, effect: EffectRow | None) -> WhyCould | None:
-    """None: you did it, it undid something, or it failed before it did anything."""
-    if entry.actor == "you" or entry.undoes is not None or (entry.failure is not None and effect is None):
+    """None: you or an agent of yours did it, it undid something, or it failed before it did anything."""
+    if entry.actor in {"you", "agent"} or entry.undoes is not None or (entry.failure is not None and effect is None):
         return None
     if effect is not None:
         return await _of_effect(session, effect)

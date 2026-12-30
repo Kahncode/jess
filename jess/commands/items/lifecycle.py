@@ -31,7 +31,7 @@ from jess.commands.items.common import (
 )
 from jess.commands.items.create import example_item
 from jess.commands.items.waiting import SetWaiting
-from jess.commands.layer import Actor, Command, Done, execute
+from jess.commands.layer import Actor, AgentsRight, Command, Done, execute
 from jess.commands.series.engine import finish, oldest_open, said
 from jess.db.models import Item, WaitingOn
 
@@ -106,6 +106,7 @@ class Complete(Command[ItemView]):
     """
 
     command = "items.complete"
+    agents_right = AgentsRight.UPDATE
     item_id: UUID
     drop_open: bool = False
 
