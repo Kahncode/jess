@@ -51,7 +51,7 @@ function open(more: Record<string, Answer> = {}) {
         return took();
       },
       "GET /api/notifications/quiet": () => Response.json([]),
-      "GET /api/rituals": () => Response.json([]),
+      "GET /api/routines": () => Response.json([]),
       "GET /api/automations": () => Response.json([]),
       "GET /api/notifications/less": () => Response.json([]),
       ...more,

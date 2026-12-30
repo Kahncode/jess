@@ -4706,7 +4706,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/rituals": {
+    "/api/routines": {
         parameters: {
             query?: never;
             header?: never;
@@ -4714,20 +4714,20 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Rituals
+         * Get Routines
          * @description The oldest first.
          */
-        get: operations["get_rituals_api_rituals_get"];
+        get: operations["get_routines_api_routines_get"];
         put?: never;
-        /** Add Ritual */
-        post: operations["add_ritual_api_rituals_post"];
+        /** Add Routine */
+        post: operations["add_routine_api_routines_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/rituals/keep-shipped": {
+    "/api/routines/keep-shipped": {
         parameters: {
             query?: never;
             header?: never;
@@ -4740,14 +4740,14 @@ export interface paths {
          * Keep Shipped
          * @description The onboarding's card, kept: the morning brief and the evening wrap go on, but for those you turned off.
          */
-        post: operations["keep_shipped_api_rituals_keep_shipped_post"];
+        post: operations["keep_shipped_api_routines_keep_shipped_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/rituals/parts": {
+    "/api/routines/parts": {
         parameters: {
             query?: never;
             header?: never;
@@ -4755,7 +4755,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Built In Parts */
-        get: operations["get_built_in_parts_api_rituals_parts_get"];
+        get: operations["get_built_in_parts_api_routines_parts_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4764,7 +4764,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/rituals/parts/tries/{run_id}": {
+    "/api/routines/parts/tries/{run_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4775,7 +4775,7 @@ export interface paths {
          * Get Tried Part
          * @description What the try gives, once it ended.
          */
-        get: operations["get_tried_part_api_rituals_parts_tries__run_id__get"];
+        get: operations["get_tried_part_api_routines_parts_tries__run_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4784,7 +4784,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/rituals/parts/try": {
+    "/api/routines/parts/try": {
         parameters: {
             query?: never;
             header?: never;
@@ -4797,14 +4797,14 @@ export interface paths {
          * Try Own Part
          * @description Try a part of your own before you save it. It only reads: nothing is kept, changed or sent.
          */
-        post: operations["try_own_part_api_rituals_parts_try_post"];
+        post: operations["try_own_part_api_routines_parts_try_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/rituals/runs/{run_id}": {
+    "/api/routines/runs/{run_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4812,10 +4812,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Ritual Run
+         * Get Routine Run
          * @description What one run showed, as it was then.
          */
-        get: operations["get_ritual_run_api_rituals_runs__run_id__get"];
+        get: operations["get_routine_run_api_routines_runs__run_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4824,7 +4824,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/rituals/runs/{run_id}/parts/{part_id}/chat": {
+    "/api/routines/runs/{run_id}/parts/{part_id}/chat": {
         parameters: {
             query?: never;
             header?: never;
@@ -4837,36 +4837,36 @@ export interface paths {
          * Open Part Chat
          * @description The chat of a part of your own, where you left it. The first time, Jess starts it.
          */
-        post: operations["open_part_chat_api_rituals_runs__run_id__parts__part_id__chat_post"];
+        post: operations["open_part_chat_api_routines_runs__run_id__parts__part_id__chat_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/rituals/{ritual_id}": {
+    "/api/routines/{routine_id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Get One Ritual */
-        get: operations["get_one_ritual_api_rituals__ritual_id__get"];
+        /** Get One Routine */
+        get: operations["get_one_routine_api_routines__routine_id__get"];
         /**
-         * Change Ritual
-         * @description The ritual as it is from now on. A part with its `id` stays, one without is new, one left out goes.
+         * Change Routine
+         * @description The routine as it is from now on. A part with its `id` stays, one without is new, one left out goes.
          */
-        put: operations["change_ritual_api_rituals__ritual_id__put"];
+        put: operations["change_routine_api_routines__routine_id__put"];
         post?: never;
-        /** Remove Ritual */
-        delete: operations["remove_ritual_api_rituals__ritual_id__delete"];
+        /** Remove Routine */
+        delete: operations["remove_routine_api_routines__routine_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/rituals/{ritual_id}/runs": {
+    "/api/routines/{routine_id}/runs": {
         parameters: {
             query?: never;
             header?: never;
@@ -4874,10 +4874,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Ritual Runs
+         * Get Routine Runs
          * @description What its last runs showed, the latest first.
          */
-        get: operations["get_ritual_runs_api_rituals__ritual_id__runs_get"];
+        get: operations["get_routine_runs_api_routines__routine_id__runs_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -12926,117 +12926,6 @@ export interface components {
             /** Text */
             text: string;
         };
-        /** RitualListed */
-        RitualListed: {
-            /** Answered */
-            answered: boolean;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Is On */
-            is_on: boolean;
-            /** Name */
-            name: string;
-            /** Parts */
-            parts: components["schemas"]["RitualPartView"][];
-            /** Routine */
-            routine: string;
-            schedule: components["schemas"]["Schedule"];
-            shipped: components["schemas"]["Shipped"] | null;
-            /** Usual At */
-            usual_at: string | null;
-        };
-        /** RitualPartSpec */
-        RitualPartSpec: {
-            /** Id */
-            id?: string | null;
-            /**
-             * Is On
-             * @default true
-             */
-            is_on: boolean;
-            part: components["schemas"]["PartSpec"];
-        };
-        /** RitualPartView */
-        RitualPartView: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Is On */
-            is_on: boolean;
-            /** Name */
-            name: string;
-            /** Page Gone */
-            page_gone: boolean;
-            part: components["schemas"]["PartSpec"];
-        };
-        /** RitualRunView */
-        RitualRunView: {
-            /** Lines */
-            lines: string[] | null;
-            /** Name */
-            name: string;
-            /** Parts */
-            parts: components["schemas"]["ShownPart"][];
-            /**
-             * Ran At
-             * Format: date-time
-             */
-            ran_at: string;
-            /**
-             * Ritual Id
-             * Format: uuid
-             */
-            ritual_id: string;
-            /**
-             * Run Id
-             * Format: uuid
-             */
-            run_id: string;
-        };
-        /**
-         * RitualSpec
-         * @description The ritual as it is from now on: its parts are these, in this order.
-         */
-        RitualSpec: {
-            /**
-             * Answered
-             * @default false
-             */
-            answered: boolean;
-            /** Name */
-            name: string;
-            /**
-             * Parts
-             * @default []
-             */
-            parts: components["schemas"]["RitualPartSpec"][];
-            schedule: components["schemas"]["Schedule"];
-        };
-        /** RitualView */
-        RitualView: {
-            /** Answered */
-            answered: boolean;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Is On */
-            is_on: boolean;
-            /** Name */
-            name: string;
-            /** Parts */
-            parts: components["schemas"]["RitualPartView"][];
-            /** Routine */
-            routine: string;
-            schedule: components["schemas"]["Schedule"];
-            shipped: components["schemas"]["Shipped"] | null;
-        };
         /**
          * Role
          * @enum {string}
@@ -13057,6 +12946,117 @@ export interface components {
             role: components["schemas"]["jess__commands__models__roles__Role"];
             /** Voice */
             voice?: string | null;
+        };
+        /** RoutineListed */
+        RoutineListed: {
+            /** Answered */
+            answered: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is On */
+            is_on: boolean;
+            /** Name */
+            name: string;
+            /** Parts */
+            parts: components["schemas"]["RoutinePartView"][];
+            /** Runs As */
+            runs_as: string;
+            schedule: components["schemas"]["Schedule"];
+            shipped: components["schemas"]["Shipped"] | null;
+            /** Usual At */
+            usual_at: string | null;
+        };
+        /** RoutinePartSpec */
+        RoutinePartSpec: {
+            /** Id */
+            id?: string | null;
+            /**
+             * Is On
+             * @default true
+             */
+            is_on: boolean;
+            part: components["schemas"]["PartSpec"];
+        };
+        /** RoutinePartView */
+        RoutinePartView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is On */
+            is_on: boolean;
+            /** Name */
+            name: string;
+            /** Page Gone */
+            page_gone: boolean;
+            part: components["schemas"]["PartSpec"];
+        };
+        /** RoutineRunView */
+        RoutineRunView: {
+            /** Lines */
+            lines: string[] | null;
+            /** Name */
+            name: string;
+            /** Parts */
+            parts: components["schemas"]["ShownPart"][];
+            /**
+             * Ran At
+             * Format: date-time
+             */
+            ran_at: string;
+            /**
+             * Routine Id
+             * Format: uuid
+             */
+            routine_id: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+        };
+        /**
+         * RoutineSpec
+         * @description The routine as it is from now on: its parts are these, in this order.
+         */
+        RoutineSpec: {
+            /**
+             * Answered
+             * @default false
+             */
+            answered: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Parts
+             * @default []
+             */
+            parts: components["schemas"]["RoutinePartSpec"][];
+            schedule: components["schemas"]["Schedule"];
+        };
+        /** RoutineView */
+        RoutineView: {
+            /** Answered */
+            answered: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is On */
+            is_on: boolean;
+            /** Name */
+            name: string;
+            /** Parts */
+            parts: components["schemas"]["RoutinePartView"][];
+            /** Runs As */
+            runs_as: string;
+            schedule: components["schemas"]["Schedule"];
+            shipped: components["schemas"]["Shipped"] | null;
         };
         /**
          * RowLink
@@ -13406,7 +13406,7 @@ export interface components {
         SendList: {
             /** Messages */
             messages: components["schemas"]["PartRow"][];
-            ritual: components["schemas"]["RitualView"] | null;
+            routine: components["schemas"]["RoutineView"] | null;
         };
         /** SendListTime */
         SendListTime: {
@@ -15371,13 +15371,13 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["ReviewView"];
         };
-        /** Written[RitualView] */
-        Written_RitualView_: {
+        /** Written[RoutineView] */
+        Written_RoutineView_: {
             /** Change Set Id */
             change_set_id: string | null;
             /** Summary */
             summary?: string | null;
-            value: components["schemas"]["RitualView"];
+            value: components["schemas"]["RoutineView"];
         };
         /** Written[RuleView] */
         Written_RuleView_: {
@@ -15520,13 +15520,13 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["DecisionView"] | null;
         };
-        /** Written[Union[RitualView, NoneType]] */
-        Written_Union_RitualView__NoneType__: {
+        /** Written[Union[RoutineView, NoneType]] */
+        Written_Union_RoutineView__NoneType__: {
             /** Change Set Id */
             change_set_id: string | null;
             /** Summary */
             summary?: string | null;
-            value: components["schemas"]["RitualView"] | null;
+            value: components["schemas"]["RoutineView"] | null;
         };
         /** Written[WeeklyReviewView] */
         Written_WeeklyReviewView_: {
@@ -26996,7 +26996,7 @@ export interface operations {
             };
         };
     };
-    get_rituals_api_rituals_get: {
+    get_routines_api_routines_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -27011,12 +27011,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RitualListed"][];
+                    "application/json": components["schemas"]["RoutineListed"][];
                 };
             };
         };
     };
-    add_ritual_api_rituals_post: {
+    add_routine_api_routines_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -27025,7 +27025,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RitualSpec"];
+                "application/json": components["schemas"]["RoutineSpec"];
             };
         };
         responses: {
@@ -27035,10 +27035,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Written_RitualView_"];
+                    "application/json": components["schemas"]["Written_RoutineView_"];
                 };
             };
-            /** @description No such ritual, part, run or page */
+            /** @description No such routine, part, run or page */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -27054,7 +27054,7 @@ export interface operations {
             };
         };
     };
-    keep_shipped_api_rituals_keep_shipped_post: {
+    keep_shipped_api_routines_keep_shipped_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -27094,7 +27094,7 @@ export interface operations {
             };
         };
     };
-    get_built_in_parts_api_rituals_parts_get: {
+    get_built_in_parts_api_routines_parts_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -27114,7 +27114,7 @@ export interface operations {
             };
         };
     };
-    get_tried_part_api_rituals_parts_tries__run_id__get: {
+    get_tried_part_api_routines_parts_tries__run_id__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -27134,7 +27134,7 @@ export interface operations {
                     "application/json": components["schemas"]["TriedPart"];
                 };
             };
-            /** @description No such ritual, part, run or page */
+            /** @description No such routine, part, run or page */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -27152,7 +27152,7 @@ export interface operations {
             };
         };
     };
-    try_own_part_api_rituals_parts_try_post: {
+    try_own_part_api_routines_parts_try_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -27174,7 +27174,7 @@ export interface operations {
                     "application/json": components["schemas"]["TriedPart"];
                 };
             };
-            /** @description No such ritual, part, run or page */
+            /** @description No such routine, part, run or page */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -27190,7 +27190,7 @@ export interface operations {
             };
         };
     };
-    get_ritual_run_api_rituals_runs__run_id__get: {
+    get_routine_run_api_routines_runs__run_id__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -27207,10 +27207,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RitualRunView"];
+                    "application/json": components["schemas"]["RoutineRunView"];
                 };
             };
-            /** @description No such ritual, part, run or page */
+            /** @description No such routine, part, run or page */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -27228,7 +27228,7 @@ export interface operations {
             };
         };
     };
-    open_part_chat_api_rituals_runs__run_id__parts__part_id__chat_post: {
+    open_part_chat_api_routines_runs__run_id__parts__part_id__chat_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -27249,7 +27249,7 @@ export interface operations {
                     "application/json": components["schemas"]["PartChat"];
                 };
             };
-            /** @description No such ritual, part, run or page */
+            /** @description No such routine, part, run or page */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -27274,12 +27274,12 @@ export interface operations {
             };
         };
     };
-    get_one_ritual_api_rituals__ritual_id__get: {
+    get_one_routine_api_routines__routine_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                ritual_id: string;
+                routine_id: string;
             };
             cookie?: never;
         };
@@ -27291,10 +27291,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RitualView"];
+                    "application/json": components["schemas"]["RoutineView"];
                 };
             };
-            /** @description No such ritual, part, run or page */
+            /** @description No such routine, part, run or page */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -27312,18 +27312,18 @@ export interface operations {
             };
         };
     };
-    change_ritual_api_rituals__ritual_id__put: {
+    change_routine_api_routines__routine_id__put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                ritual_id: string;
+                routine_id: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RitualSpec"];
+                "application/json": components["schemas"]["RoutineSpec"];
             };
         };
         responses: {
@@ -27333,10 +27333,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Written_RitualView_"];
+                    "application/json": components["schemas"]["Written_RoutineView_"];
                 };
             };
-            /** @description No such ritual, part, run or page */
+            /** @description No such routine, part, run or page */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -27352,12 +27352,12 @@ export interface operations {
             };
         };
     };
-    remove_ritual_api_rituals__ritual_id__delete: {
+    remove_routine_api_routines__routine_id__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                ritual_id: string;
+                routine_id: string;
             };
             cookie?: never;
         };
@@ -27372,7 +27372,7 @@ export interface operations {
                     "application/json": components["schemas"]["Written_NoneType_"];
                 };
             };
-            /** @description No such ritual, part, run or page */
+            /** @description No such routine, part, run or page */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -27390,14 +27390,14 @@ export interface operations {
             };
         };
     };
-    get_ritual_runs_api_rituals__ritual_id__runs_get: {
+    get_routine_runs_api_routines__routine_id__runs_get: {
         parameters: {
             query?: {
                 limit?: number;
             };
             header?: never;
             path: {
-                ritual_id: string;
+                routine_id: string;
             };
             cookie?: never;
         };
@@ -27409,10 +27409,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RitualRunView"][];
+                    "application/json": components["schemas"]["RoutineRunView"][];
                 };
             };
-            /** @description No such ritual, part, run or page */
+            /** @description No such routine, part, run or page */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -27975,7 +27975,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Written_Union_RitualView__NoneType__"];
+                    "application/json": components["schemas"]["Written_Union_RoutineView__NoneType__"];
                 };
             };
             /** @description `no_wrap`: you removed the wrap */

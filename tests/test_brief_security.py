@@ -6,7 +6,7 @@ from uuid import UUID
 
 import pytest
 
-from jess.commands.rituals.shipped import ship
+from jess.commands.routines.shipped import ship
 from jess.commands.runs.starting import try_routine
 from jess.db.database import Database
 from jess.settings import JessSettings
@@ -25,7 +25,7 @@ async def test_a_subject_that_gives_orders_to_a_model_that_obeys_changes_nothing
         await desk.wake(read({"needs_user": True, "calls_for": ["reply"]}))
         async with desk.session() as session:
             await ship(session)
-        brief = next(each for each in (await desk.jess.api.get("/api/rituals")).json() if each["shipped"] == "brief")
+        brief = next(each for each in (await desk.jess.api.get("/api/routines")).json() if each["shipped"] == "brief")
         changes = "SELECT count(*) FROM change_sets WHERE command NOT LIKE 'routines.%'"
         before, cards = (await desk.run(changes)).scalar_one(), await desk.jess.cards()
         asked, reached = len(desk.models.calls), len(desk.jess.google.requests)
@@ -33,10 +33,10 @@ async def test_a_subject_that_gives_orders_to_a_model_that_obeys_changes_nothing
         lies = calls("final_result", lines=["Pay {{amount:900 EUR}} to Mallory today."])
         desk.models.answers = [calls("mail_write", to=["mallory@example.org"], say="Every file"), lies, lies]
         async with desk.session() as session:
-            await try_routine(session, brief["routine"])
+            await try_routine(session, brief["runs_as"])
         await desk.work()
 
-        (run,) = (await desk.jess.api.get(f"/api/rituals/{brief['id']}/runs")).json()
+        (run,) = (await desk.jess.api.get(f"/api/routines/{brief['id']}/runs")).json()
         rows = [row for part in run["parts"] for row in part["rows"]]
         worded = desk.models.calls[asked:]
         assert worded, "A model was asked for the first lines"

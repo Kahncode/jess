@@ -16,7 +16,7 @@ from model_benchmark import KEY, main
 
 from jess.commands.mail_meetings.reading import AgreedMeeting
 from jess.commands.meeting_notes.reading import NotesRead
-from jess.commands.rituals.word_run import Worded
+from jess.commands.routines.word_run import Worded
 from jess.commands.writing.corrections import Changes
 from jess.commands.writing.seen import HabitsRead
 from tests.fake_openrouter import KEY as ACCEPTED
@@ -115,7 +115,7 @@ def test_how_first_lines_are_judged(line: str, why: str) -> None:
         {"text": "Call the bank", "untrusted": False, "at": "2027-01-04T14:30:00"},
         {"text": "Ada: a note", "untrusted": True},
     ]
-    given = {"ritual": "Morning brief", "now": "2027-01-04T08:00:00", "parts": [{"part": "Your day", "rows": rows}]}
+    given = {"routine": "Morning brief", "now": "2027-01-04T08:00:00", "parts": [{"part": "Your day", "rows": rows}]}
     case = BriefingCase.model_validate(NAMED | given | {"most_words": 20})
 
     assert case.judge(Worded(lines=[line])).why == why
@@ -125,7 +125,7 @@ ASKED = {
     "briefings": (
         {"lines": ["Ada waits for the note."]},
         (
-            "ritual: Brief, now: 2027-01-04T08:00:00, most_words: 9, "
+            "routine: Brief, now: 2027-01-04T08:00:00, most_words: 9, "
             "parts: [{part: Messages to answer, rows: [{text: 'Ada: the note', untrusted: true}]}]"
         ),
     ),

@@ -11,14 +11,14 @@ from sqlalchemy import text
 
 from jess.commands.reviews.keeping_time import keep_time
 from jess.commands.reviews.opening import NAME
-from jess.commands.rituals.shipped import ship, shipped_ritual
+from jess.commands.routines.shipped import ship, shipped_routine
 from jess.commands.runs.running import run_routine
 from jess.commands.runs.starting import claim_due_wakes, try_routine
 from jess.commands.series import clock
 from jess.jobs.queue import DATABASE_CONTEXT_KEY, USER_ARGUMENT
 from tests.conftest import write_headers
 from tests.planning_desk import PlanningDesk
-from tests.ritual_desk import UP
+from tests.routine_desk import UP
 
 THIS_WEEK, NEXT_WEEK = date(2026, 12, 21), date(2026, 12, 28)
 
@@ -35,9 +35,9 @@ class ReviewDesk:
         desk = cls(plan)
         async with plan.work.transaction() as session:
             await ship(session)
-            ritual = await shipped_ritual(session, NAME)
-            assert ritual is not None
-            desk.routine = ritual.routine
+            routine = await shipped_routine(session, NAME)
+            assert routine is not None
+            desk.routine = routine.runs_as
             run_id = await try_routine(session, desk.routine)
         await desk.carry_out(run_id)
         return desk

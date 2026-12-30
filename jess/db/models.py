@@ -5,7 +5,7 @@ Change sets are in `jess.db.change_models`, the keys of your agents in `jess.db.
 `jess.db.decision_models`, the onboarding's progress in `jess.db.onboarding_models`, planning's in `jess.db.planning_models` and `jess.db.passed_models`,
 your windows and scheduling rules in `jess.db.scheduling_models`, models and what they cost in `jess.db.model_models`, the
 soul file in `jess.db.agreement_models`, repeating series in `jess.db.series_models`, conditions and reminders in
-`jess.db.reminder_models`, rituals in `jess.db.ritual_models`, the weekly review in `jess.db.review_models`, runs in `jess.db.time_models`, what each did in `jess.db.run_models`, updates in
+`jess.db.reminder_models`, routines in `jess.db.routine_models`, the weekly review in `jess.db.review_models`, runs in `jess.db.time_models`, what each did in `jess.db.run_models`, updates in
 `jess.db.update_models`, going back in `jess.db.go_back_models`, the secret inventory in `jess.db.secret_models`, connected accounts in
 `jess.db.connection_models`, MCP servers in `jess.db.mcp_models`, what Jess keeps of your mail in `jess.db.mail_models`, what Jess writes in their calendars in `jess.db.calendar_write_models`,
 what Jess does outside and what you allow in `jess.db.effect_models`, what it learns from in `jess.db.learning_models`,
@@ -80,7 +80,7 @@ from jess.db.people_models import ContactAddress, ItemPerson, Organisation, Pers
 from jess.db.place_models import Place
 from jess.db.planning_models import Measure, MeasureReading, PlannedBlock, WeekObjective
 from jess.db.reminder_models import Condition, ConditionState, Reminder
-from jess.db.ritual_models import Ritual, RitualPart, RitualRun, RitualRunPart, SendListLeft
+from jess.db.routine_models import MadeRoutine, RoutinePart, RoutineRun, RoutineRunPart, SendListLeft
 from jess.db.run_models import RunEvent, RunReached, RunSource, ToolCall
 from jess.db.scheduling_models import (
     OpeningHours,
@@ -144,6 +144,7 @@ __all__ = [
     "LibraryDraftFile",
     "LibraryFile",
     "LibraryRead",
+    "MadeRoutine",
     "Measure",
     "MeasureReading",
     "Occurrence",
@@ -159,11 +160,10 @@ __all__ = [
     "ProposalAnswer",
     "Reminder",
     "RestoreTest",
-    "Ritual",
-    "RitualPart",
-    "RitualRun",
-    "RitualRunPart",
     "Routine",
+    "RoutinePart",
+    "RoutineRun",
+    "RoutineRunPart",
     "RuleAnswer",
     "RuleWindow",
     "Run",

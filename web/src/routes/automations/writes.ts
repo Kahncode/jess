@@ -1,5 +1,5 @@
 // Every change Automations makes: stop the one running, run now (or try it once), skip or move the next one, pause and resume one, remove a
-// ritual of yours or a reminder, pause and resume a space. Each goes through the undo line with Jess's summary and Undo; a try changes
+// routine of yours or a reminder, pause and resume a space. Each goes through the undo line with Jess's summary and Undo; a try changes
 // nothing of yours, so its line has no Undo. A refusal says why on the line. The list follows the live stream, and
 // this tab refetches at once.
 
@@ -74,9 +74,9 @@ function holdWrites(send: Send) {
         }),
       );
     },
-    removeRitual: (id: string) =>
+    removeRoutine: (id: string) =>
       send((init) =>
-        api.DELETE("/api/rituals/{ritual_id}", { params: { path: { ritual_id: id } }, ...init }),
+        api.DELETE("/api/routines/{routine_id}", { params: { path: { routine_id: id } }, ...init }),
       ),
     removeReminder: (id: string) =>
       send((init) =>
@@ -112,7 +112,7 @@ export function useAutomationWrites() {
       } catch (error) {
         say(refusal(error));
       }
-      for (const key of ["automations", "spaces", "rituals"])
+      for (const key of ["automations", "spaces", "routines"])
         void queryClient.invalidateQueries({ queryKey: [key] });
     };
     const stop = async (runId: string) => {

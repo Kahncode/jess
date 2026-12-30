@@ -12,7 +12,7 @@ import { timeOrWhen } from "@/routes/inbox/time-words";
 import { itemQuery } from "@/routes/projects/data";
 import { useFinish } from "@/routes/projects/use-finish";
 import { listed } from "@/routes/projects/when/words";
-import type { PartRow } from "@/routes/rituals/runs";
+import type { PartRow } from "@/routes/routines/runs";
 import { useFormat } from "@/shell/format";
 import { useSay, useUndo, useWrite } from "@/shell/undo-context";
 import { DidIt, Finishing } from "./did-it";

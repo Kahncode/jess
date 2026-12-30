@@ -33,7 +33,7 @@ In `research/`, tags such as [hermes], [nod] and [themes] mean the research file
 | Wakes, recurrence, conditions, late wakes | [03-time.md](technical/03-time.md) | §3.1–3.4 |
 | Solver, windows, travel, estimates, capacity | [03-time.md](technical/03-time.md) | §3.5–3.9 |
 | Time zones, trips, time off | [03-time.md](technical/03-time.md) | §3.10–3.11 |
-| Notifications, rituals and slow burn | [03-time.md](technical/03-time.md) | §3.12–3.13 |
+| Notifications, routines and slow burn | [03-time.md](technical/03-time.md) | §3.12–3.13 |
 | Agent harness, model roles, checker, context, skills and scripts, import, office files | [04-ai.md](technical/04-ai.md) | §4.1–4.9 |
 | Google, Drive, MCP, Slack, web search, browser, setup guides, WhatsApp and LinkedIn, any API | [05-connectors.md](technical/05-connectors.md) | §5.1–5.8 |
 | Vault, brain, speech to text, wallet, spoken replies | [06-providers.md](technical/06-providers.md) | §6.1–6.5 |
@@ -48,7 +48,7 @@ In `research/`, tags such as [hermes], [nod] and [themes] mean the research file
 | Onboarding, capture and triage, ingesting outside sources | [02-onboarding-and-capture.md](features/02-onboarding-and-capture.md) | §4b, §5, §5b |
 | Method, scheduling, trips and time off, time engine | [03-planning-and-time.md](features/03-planning-and-time.md) | §6, §7, §7b, §8 |
 | Delegation and trust, working sessions, decisions and chats, capacity and coaching | [04-delegation.md](features/04-delegation.md) | §9, §9a, §9b, §9c |
-| Rituals, slow burn, following what you do, follow-ups and the send list, email, files | [05-rituals-and-daily-work.md](features/05-rituals-and-daily-work.md) | §10–15 |
+| Routines, slow burn, following what you do, follow-ups and the send list, email, files | [05-routines-and-daily-work.md](features/05-routines-and-daily-work.md) | §10–15 |
 | Brain, always-on context, people (light CRM), skills and scripts | [06-brain-and-skills.md](features/06-brain-and-skills.md) | §16, §16b, §16c, §17 |
 | Security, connectors, help with setup outside Jess | [07-security-and-connectors.md](features/07-security-and-connectors.md) | §18, §18b, §18c |
 | Purchases, budget | [08-purchases-and-budget.md](features/08-purchases-and-budget.md) | §19, §21 |

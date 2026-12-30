@@ -86,7 +86,7 @@ class SkillUse(Base):
     # The version in use as the run last read it, and your change by hand beside it, which a run never writes over unseen
     digest: Mapped[str | None] = mapped_column(Text)
     seen: Mapped[str | None] = mapped_column(Text)
-    # The routine whose run it is, or of whose ritual the chat is a part
+    # The routine whose run it is, or whose chat
     routine: Mapped[str | None] = mapped_column(Text)
     # It tried again after you corrected the run before it: that it ended proves nothing yet
     retry: Mapped[bool] = mapped_column(Boolean, server_default=false())

@@ -35,7 +35,7 @@ from jess.commands.planning.result import (
     RemovedBlock,
     UnansweredRule,
 )
-from jess.commands.rituals.kinds import PartRow, RowLink
+from jess.commands.routines.kinds import PartRow, RowLink
 from jess.commands.scheduling.kinds import OwnWordsRule
 from jess.commands.scheduling.parts import NamedPerson, ReachedPerson
 from jess.commands.scheduling.scope import ScopeView

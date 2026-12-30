@@ -7,9 +7,9 @@ import pytest
 
 from jess.commands.notifications.gate import AFTER_CHECK_IN, Candidate, Moment, judge
 from jess.commands.notifications.quiet import quiet_times, quiet_until
-from jess.commands.rituals.schedule import NamedHours, YourHours
+from jess.commands.routines.schedule import NamedHours, YourHours
 from jess.db.notification_models import NotificationKind, NotificationReason
-from tests.test_ritual_schedule import EVENINGS, NEW_YORK, OFF, ROME, WORK, at, hours
+from tests.test_routine_schedule import EVENINGS, NEW_YORK, OFF, ROME, WORK, at, hours
 
 LATE = NamedHours(hours((4, "20:00", "00:00"), (5, "00:00", "02:00")), ROME, work=False)
 SUNDAYS = NamedHours(hours((6, "02:30", "12:00")), ROME, work=False)

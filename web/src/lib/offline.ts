@@ -57,13 +57,13 @@ export async function loadDay(): Promise<SavedDay | undefined> {
 }
 
 /** The last run of the brief or the wrap; null once there is none. */
-export async function saveShown(which: string, last: Schemas["RitualRunView"] | null) {
+export async function saveShown(which: string, last: Schemas["RoutineRunView"] | null) {
   await run([SAVED], "readwrite", (t) => t.objectStore(SAVED).put(last, which));
 }
 
 export async function loadShown(which: string) {
   return (await run([SAVED], "readonly", (t) => t.objectStore(SAVED).get(which))) as
-    Schemas["RitualRunView"] | null | undefined;
+    Schemas["RoutineRunView"] | null | undefined;
 }
 
 /** Your projects and labels, for the suggestions while you type. */

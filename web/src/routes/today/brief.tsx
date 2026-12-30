@@ -10,19 +10,19 @@ import { usePhone } from "@/lib/phone";
 import { written } from "@/lib/markers";
 import type { Shown } from "@/routes/inbox/data";
 import { useFinish } from "@/routes/projects/use-finish";
-import type { PartRow, RitualRun, ShownPart } from "@/routes/rituals/runs";
+import type { PartRow, RoutineRun, ShownPart } from "@/routes/routines/runs";
 import { addDays } from "@/routes/week/data";
 import { useFormat } from "@/shell/format";
 import { Listen } from "@/shell/listen";
-import { RitualPart } from "./ritual-part";
-import { toRead } from "./ritual-rows";
+import { RoutinePart } from "./routine-part";
+import { toRead } from "./routine-rows";
 import { columnsOf, partsOf } from "./brief-parts";
 import { DidIt, Finishing } from "./did-it";
 import { slippedQuery } from "./slipped";
 import { type Brief as BriefState, dayOfRun } from "./use-brief";
 
 /** "I did it", on what slipped and isn't done since. */
-function useDidIt(run: RitualRun) {
+function useDidIt(run: RoutineRun) {
   const finish = useFinish();
   const { data } = useQuery(slippedQuery(addDays(dayOfRun(useFormat(), run), -1)));
   const open = new Set(data?.tasks.flatMap(({ done, item_id: id }) => (done ? [] : [id])));
@@ -60,7 +60,7 @@ export function Brief({ brief, opened, onClose, cards, readOnly }: BriefProps) {
   const parts = partsOf(run);
   const lines = run.lines?.length ? run.lines.join(" ") : "";
   const drawn = (part: ShownPart) => (
-    <RitualPart
+    <RoutinePart
       key={part.id}
       runId={run.run_id}
       part={part}
@@ -77,7 +77,7 @@ export function Brief({ brief, opened, onClose, cards, readOnly }: BriefProps) {
         </h2>
         <div className="flex flex-wrap items-center gap-2">
           <Listen
-            id={`ritual ${run.run_id}`}
+            id={`routine ${run.run_id}`}
             text={toRead(format, run.lines, parts)}
             what="your morning brief"
           />

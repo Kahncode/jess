@@ -44,6 +44,6 @@ async def test_a_sub_run_cannot_start_another_ask_you_or_cause_an_effect(desk: M
                 with pytest.raises(NotForRunsError):
                     async with held.work(RUN_COMMANDS).transaction() as session:
                         await execute(session, command, actor=Actor.JESS)
-    for name in ("web_research", "ask_user", "web_download", "event_move", "mail_write", "rituals_propose"):
+    for name in ("web_research", "ask_user", "web_download", "event_move", "mail_write", "routines_propose"):
         assert not TOOLS[name].given_to & SUB_RUNS
     assert desk.outside.calls == []

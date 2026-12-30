@@ -22,7 +22,7 @@ from jess.commands.items.common import OPEN_STATUSES, Owner, Priority, Status
 from jess.commands.items.next_step import Step, Tree, read_tree
 from jess.commands.objectives.weeks import in_formats, same_week
 from jess.commands.pauses import is_paused
-from jess.commands.rituals.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
+from jess.commands.routines.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
 from jess.db.item_models import Item
 from jess.db.models import Space, WeekObjective
 from jess.db.planning_models import PlannedBlock

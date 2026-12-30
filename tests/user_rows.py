@@ -97,7 +97,7 @@ FILLING = [
     "plan.write",
     "reviews.keep",
     "reviews.keep_time",
-    "rituals.keep",
+    "routines.keep",
     "routines.turn_on",
     "send_list.leave",
     "series.advance",

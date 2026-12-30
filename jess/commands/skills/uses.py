@@ -21,7 +21,7 @@ from jess.commands.layer import CommandError
 from jess.commands.runs.leases import HeldRun
 from jess.commands.runs.registry import RunResult, every_routine
 from jess.commands.skills.recorded import content_of
-from jess.db.ritual_models import RitualRun, RitualRunPart
+from jess.db.routine_models import RoutineRun, RoutineRunPart
 from jess.db.skill_models import SkillRow, SkillUse
 from jess.db.time_models import Run
 from jess.db.user import require_user
@@ -55,14 +55,16 @@ class WentWrong:
 
 
 async def routine_of(session: AsyncSession, held: HeldRun) -> str | None:
-    """The routine a run works for: its own, or the ritual its chat is a part of."""
+    """The routine a run works for: its own, or the one its chat is a part of."""
     if held.routine is not None or held.chat_id is None:
         return held.routine
-    from jess.commands.rituals.rows import routine_of as routine_of_ritual  # noqa: PLC0415 - rituals use the runs
+    from jess.commands.routines.rows import routine_of as name_of_made  # noqa: PLC0415 - routines use the runs
 
-    mine = select(RitualRun.ritual_id).join(RitualRunPart, RitualRunPart.run_id == RitualRun.run_id)
-    ritual_id = (await session.execute(mine.where(RitualRunPart.chat_id == held.chat_id).limit(1))).scalar_one_or_none()
-    return None if ritual_id is None else routine_of_ritual(ritual_id)
+    mine = select(RoutineRun.routine_id).join(RoutineRunPart, RoutineRunPart.run_id == RoutineRun.run_id)
+    routine_id = (
+        await session.execute(mine.where(RoutineRunPart.chat_id == held.chat_id).limit(1))
+    ).scalar_one_or_none()
+    return None if routine_id is None else name_of_made(routine_id)
 
 
 async def note_use(session: AsyncSession, held: HeldRun, row: SkillRow) -> None:

@@ -14,9 +14,9 @@ from jess.commands.day.finished import read_finished
 from jess.commands.day.views import read_day
 from jess.commands.injection.origins import outside_items
 from jess.commands.items.common import Status
-from jess.commands.rituals.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
-from jess.commands.rituals.shipped import quiet_when
-from jess.commands.rituals.spec import Shipped
+from jess.commands.routines.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
+from jess.commands.routines.shipped import quiet_when
+from jess.commands.routines.spec import Shipped
 from jess.commands.scheduling.spans import Span
 from jess.db.item_models import Item
 

@@ -29,7 +29,7 @@ from jess.commands.tidying.written import only_jess_wrote
 from jess.db.brain_models import BrainPage
 from jess.db.contact_models import KeepInTouch
 from jess.db.people_models import ContactAddress, Organisation, Person
-from jess.db.ritual_models import RitualPart, RitualRunPart
+from jess.db.routine_models import RoutinePart, RoutineRunPart
 from jess.db.scheduling_models import OpeningHours
 
 
@@ -69,7 +69,7 @@ class MergePages(BrainCommand[PageView]):
         if self.path == self.gone or kind_of(self.path) is not kind_of(self.gone):
             raise NotTheSameError
         await _refuse_unless_mine(session, pages, {self.gone, *merged(pages, self.gone, self.path).pages})
-        await self._refuse_for_rituals(session)
+        await self._refuse_for_routines(session)
         if (kind := kind_of(self.path)) is PageKind.PERSON:
             await self._join_people(session)
         elif kind is PageKind.COMPANY:
@@ -78,10 +78,10 @@ class MergePages(BrainCommand[PageView]):
         await merge_pages(session, pages, self.gone, self.path, summary)
         return Done(summary, await page_view(session, self.path))
 
-    async def _refuse_for_rituals(self, session: AsyncSession) -> None:
-        """A page a ritual writes on, or copies, is one you chose."""
+    async def _refuse_for_routines(self, session: AsyncSession) -> None:
+        """A page a routine writes on, or copies, is one you chose."""
         gone = select(BrainPage.id).where(BrainPage.path == self.gone).scalar_subquery()
-        for column in (RitualPart.page_id, RitualRunPart.page_id, RitualRunPart.template_id):
+        for column in (RoutinePart.page_id, RoutineRunPart.page_id, RoutineRunPart.template_id):
             if (await session.execute(select(column).where(column == gone).limit(1))).first():
                 raise YoursTooError
 

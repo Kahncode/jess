@@ -28,7 +28,7 @@ Talking with Jess, in the API: the agent loop, chats and their turns, questions,
 - **Over a limit** (D99) the turn answers, and its reply says which limit (`over_limit`).
 - **Others' words** reach it [checked and marked](outside-words.md): titles, tools' answers, and the summary a compaction leaves in a chat that read some. When something couldn't be checked, or the brain or [the web](web-research.md#searching) couldn't be searched, its reply ends by saying so.
 - **A chat that read others' words** stays tainted: its later turns start tainted, with the sources of those before.
-- **A part of a ritual** you answer is a chat too, with its own block in the stable part and its own tools ([rituals](rituals.md#a-run)).
+- **A part of a routine** you answer is a chat too, with its own block in the stable part and its own tools ([routines](routines.md#a-run)).
 - **The interview about how you write** is a chat with its own prompt and two tools of its own ([how you write](writing.md#the-interview)).
 
 ## Work in the background

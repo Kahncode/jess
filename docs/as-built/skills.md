@@ -23,14 +23,14 @@ The version in use is kept in its row, so what a run reads never depends on a fi
 ## In a run
 
 - **The index** is in the stable part of a chat, and of a run outside one: each name with when to use it, in 4 KB at most. When they don't all fit, those read the most are kept, and it says how many more there are. The rest is read on demand.
-- **The tools:** `skills_find`, `skills_read` and `skills_write`, and `skills_corrected` in a chat or a part of a ritual. A [chat of another agent](agent-keys.md#talking-to-jess) has none of them, and no index, and a [script](scripts.md#the-tools) can't call them. A skill comes back as guidance, never as your words. It gives a run no tool: a run has those of its grants, whatever it reads.
+- **The tools:** `skills_find`, `skills_read` and `skills_write`, and `skills_corrected` in a chat or a part of a routine. A [chat of another agent](agent-keys.md#talking-to-jess) has none of them, and no index, and a [script](scripts.md#the-tools) can't call them. A skill comes back as guidance, never as your words. It gives a run no tool: a run has those of its grants, whatever it reads.
 - **From outside:** what a run fetches is someone else's words, so the skill Jess writes from it, with its scripts, is a draft. Nothing is in use before your yes.
 
 ## Before a routine or an effect relies on one
 
 `relying.py`. The example is one recorded input, with typed answers it must come to. A model without tools follows the skill on it, and code compares the answers. The result is kept for each version in `skill_checks`, so a change is checked again, and only once.
 
-- **A routine:** `skills_read` checks it first, in any run without a chat and in a ritual's chat. No example, or one that fails: `skill_not_ready`, and the run goes on without the skill.
+- **A routine:** `skills_read` checks it first, in any run without a chat and in a routine's chat. No example, or one that fails: `skill_not_ready`, and the run goes on without the skill.
 - **An effect:** every tool that can ask for one checks what the run read, and what its chat read before, or the chat that [handed it its work](chat.md#work-in-the-background). The command that asks for the effect refuses too, by itself.
 
 ## When it goes wrong

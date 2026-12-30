@@ -151,13 +151,13 @@ What's acceptable during time off differs for every person and every trip (a ski
 - Each notification opens its card directly. "Less of this" is a row for that kind of card, or that routine or connection for a failure: from then on, what it covers goes to the check-in instead (D154). It is a command, with undo.
 - Every notification, held or sent, is recorded in `notifications` with its reason, so Activity can answer "why did you ping me?".
 
-### 3.13 Rituals
-- **A ritual is a routine** (§3.1) with an ordered list of parts (D156). A part is of a kind built in code, with typed settings, or your own: a name, what you want in your words, and optionally a brain page to keep it on.
+### 3.13 Routines
+- **A routine of yours** (§3.1) is an ordered list of parts (D156, D165). A part is of a kind built in code, with typed settings; your own: a name, what you want in your words, and optionally a brain page to keep it on; or a script or a skill of the library, with its settings (§4.6).
 - **Built-in parts are queries.** Each returns typed rows and their links, or nothing, and then isn't shown. One call of a model per brief or wrap words them (typed output, §4.2), from those rows only. Rows that came from outside words, such as an email's subject, go in as outside text (§1.3), and make no tool call possible. If the call fails or the spending limit is reached, the rows are shown as they are.
 - **Your own part** is an agent run with your words as its instructions, the tools of a chat and its limits (§1.3): in the review it is a chat you answer, elsewhere it ends in a few lines. Its effects follow the trust ladder. It can't change its own words, schedule or tools.
 - **A page from your template:** a copy of a brain page you named, a new one per time. Jess writes only inside the parts marked for it; code refuses a write that changes anything else.
-- **Default times** come from the windows, and work ends with those that are for work (§3.6): a ritual keeps `follows hours` or a time and days of its own. A change of windows moves the next wake.
-- **What a ritual showed is kept** with its run, so an earlier brief can be read again. What was answered in it is on the cards and items themselves.
+- **Default times** come from the windows, and work ends with those that are for work (§3.6): a routine keeps `follows hours` or a time and days of its own. A change of windows moves the next wake.
+- **What a routine showed is kept** with its run, so an earlier brief can be read again. What was answered in it is on the cards and items themselves.
 - **The weekly review** keeps where you stopped and what you settled. Its objectives are proposals until you keep them (`week_objectives`, §3.5). One that is open or skipped for a week is one row, and its card follows it (D125).
 - **Slow burn** (D158) is a query: open items of yours in a space that has it on, with no block, objective, step done or edit of yours for 4 weeks, not waiting, blocked or left alone. How often each was passed over is kept with it.
 - **Put off** (D159) counts, for an item, the times a block of its passed without it being done and was moved, by Jess or by you, since it was last worked on. An event that took its place doesn't count.

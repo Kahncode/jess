@@ -28,7 +28,7 @@ from jess.agents.prompts import prompt
 from jess.ai.failures import RequestRefusedError
 from jess.assistant import assistant_name
 from jess.chat.pictures import with_pictures
-from jess.chat.rituals import ritual_part
+from jess.chat.routines import routine_part
 from jess.chat.runs_of import live_work
 from jess.chat.store import linked_items, touch
 from jess.commands.agreement.soul import read_soul
@@ -59,7 +59,7 @@ async def stable_part(session: AsyncSession, chat: Chat, data: Path | None, core
     name = await assistant_name(session, data)
     interview = await interview_of(session, chat.id) is not None
     stable = prompt("interview" if interview else "chat", name)
-    if part := await ritual_part(session, chat.id, name):
+    if part := await routine_part(session, chat.id, name):
         stable += f"\n\n{part}"
     if chat.agent_key_id is not None:
         stable += f"\n\n{prompt('agents-chat', name)}"

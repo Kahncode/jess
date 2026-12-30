@@ -7,8 +7,8 @@ import pytest
 from sqlalchemy import text
 
 from jess.commands.items.lifecycle import Complete
-from jess.commands.rituals.kinds import NoSettings, PartRow, part_kind
-from jess.commands.rituals.shipped import ship
+from jess.commands.routines.kinds import NoSettings, PartRow, part_kind
+from jess.commands.routines.shipped import ship
 from jess.commands.runs.starting import Restart
 from jess.commands.series import clock
 from jess.settings import JessSettings, WorkerSettings
@@ -42,12 +42,12 @@ class BriefingDesk:
         return await self.shipped()
 
     async def shipped(self) -> dict[str, dict[str, Any]]:
-        return {each["shipped"]: each for each in await self.read("/rituals")}
+        return {each["shipped"]: each for each in await self.read("/routines")}
 
     async def keep(self, *off: str) -> dict[str, Any]:
         """The card kept, but for these and the weekly review, which would come beside them."""
         review = (await self.shipped())["weekly_review"]["id"]
-        return await self.write("POST", "/rituals/keep-shipped", {"off": [*off, review]})
+        return await self.write("POST", "/routines/keep-shipped", {"off": [*off, review]})
 
     async def rows(self, part: str) -> list[PartRow]:
         async with self.plan.work.transaction() as session:
@@ -66,8 +66,8 @@ class BriefingDesk:
         restart = Restart.of(WorkerSettings(model_wakes_after_start_seconds=0), up_since or at(1, 0))
         await claim_pass(self.plan.work.database, now, restart)
 
-    async def runs(self, ritual: dict[str, Any]) -> list[dict[str, Any]]:
-        return await self.read(f"/rituals/{ritual['id']}/runs")
+    async def runs(self, routine: dict[str, Any]) -> list[dict[str, Any]]:
+        return await self.read(f"/routines/{routine['id']}/runs")
 
     async def told(self) -> list[tuple[str, str]]:
         """The notifications of the check-ins."""

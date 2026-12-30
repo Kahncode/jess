@@ -45,7 +45,9 @@ async def test_a_run_cannot_raise_its_budget_or_resume_what_the_budget_stopped(w
 
 async def test_a_run_cannot_change_its_routines_model_schedule_or_tools(work: Work) -> None:
     """Its tools come from code alone, by its kind of run (test_run_table.py): no command changes them."""
-    await refused(work, *[name for name in COMMANDS if name.startswith(("models.", "routines."))])
+    # What comes out of a part is kept on its page: that changes no routine
+    changing = {name for name in COMMANDS if name.startswith(("models.", "routines."))} - {"routines.keep"}
+    await refused(work, *sorted(changing))
 
 
 async def test_a_run_cannot_write_how_to_work_with_you(work: Work) -> None:

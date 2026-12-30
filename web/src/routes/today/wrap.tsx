@@ -8,15 +8,15 @@ import { usePhone } from "@/lib/phone";
 import { written } from "@/lib/markers";
 import type { Shown } from "@/routes/inbox/data";
 import { isHandOff, isMailDraft } from "@/routes/inbox/mail-data";
-import type { RitualRun, ShownPart } from "@/routes/rituals/runs";
+import type { RoutineRun, ShownPart } from "@/routes/routines/runs";
 import { addDays } from "@/routes/week/data";
 import { useFormat } from "@/shell/format";
 import { Listen } from "@/shell/listen";
 import { Answers } from "./answers";
 import { otherDayQuery } from "./data";
 import { Tomorrow } from "./parts";
-import { PartRows, RitualPart } from "./ritual-part";
-import { isThere, partOf, toRead } from "./ritual-rows";
+import { PartRows, RoutinePart } from "./routine-part";
+import { isThere, partOf, toRead } from "./routine-rows";
 import { slippedQuery } from "./slipped";
 import { dayOfRun } from "./use-brief";
 import type { TodayState } from "./use-today";
@@ -34,10 +34,10 @@ const PLACED = new Set([
 // Said by the rows of the day itself
 const IN_THE_DAY = new Set(["First", "At any time"]);
 
-const rowsOf = (run: RitualRun, kind: string) => partOf(run, kind)?.rows ?? [];
+const rowsOf = (run: RoutineRun, kind: string) => partOf(run, kind)?.rows ?? [];
 
 /** The day as it stands: what was done since the wrap came has moved on. */
-function useTasks(run: RitualRun, readOnly: boolean) {
+function useTasks(run: RoutineRun, readOnly: boolean) {
   const day = dayOfRun(useFormat(), run);
   const there = partOf(run, "wrap.slipped")?.state === "shown";
   const { data } = useQuery({ ...slippedQuery(day), enabled: there && !readOnly });
@@ -58,7 +58,7 @@ function useTasks(run: RitualRun, readOnly: boolean) {
 }
 
 /** What must be answered: the questions it came with, and what needs you today. What you send is in its own list. */
-function questionsOf(run: RitualRun, cards: readonly Shown[]) {
+function questionsOf(run: RoutineRun, cards: readonly Shown[]) {
   const ids = new Set(rowsOf(run, "wrap.questions").map(({ link }) => link?.id));
   const own = new Set(run.parts.map((part) => part.decision_id));
   return cards.filter(
@@ -75,7 +75,7 @@ function TomorrowPart({ part, state, day }: { part: ShownPart; state: TodayState
     ...otherDayQuery(addDays(day, 1), state.zone),
     enabled: !state.offline,
   });
-  if (!data) return <RitualPart runId="" part={part} cards={[]} readOnly={state.readOnly} />;
+  if (!data) return <RoutinePart runId="" part={part} cards={[]} readOnly={state.readOnly} />;
   const rest = part.rows.filter(({ note }) => !IN_THE_DAY.has(note ?? ""));
   return (
     <Tomorrow view={data.view}>
@@ -84,7 +84,7 @@ function TomorrowPart({ part, state, day }: { part: ShownPart; state: TodayState
   );
 }
 
-function Top({ run, count }: { run: RitualRun; count: { done: number; slipped: number } }) {
+function Top({ run, count }: { run: RoutineRun; count: { done: number; slipped: number } }) {
   const format = useFormat();
   const when = `${dateLine(format, format.dayKey(run.ran_at))}, ${format.time(run.ran_at)}`;
   const title = wrapTitle(count);
@@ -95,12 +95,12 @@ function Top({ run, count }: { run: RitualRun; count: { done: number; slipped: n
         <h1 tabIndex={-1}>{title ?? "Your evening wrap"}</h1>
         <p className="muted">{title ? `${when}. Your evening wrap.` : `${when}.`}</p>
       </div>
-      <Listen id={`ritual ${run.run_id}`} text={text} what="your evening wrap" />
+      <Listen id={`routine ${run.run_id}`} text={text} what="your evening wrap" />
     </div>
   );
 }
 
-export function Wrap({ run, state }: { run: RitualRun; state: TodayState }) {
+export function Wrap({ run, state }: { run: RoutineRun; state: TodayState }) {
   const format = useFormat();
   const phone = usePhone();
   const { readOnly } = state;
@@ -113,7 +113,7 @@ export function Wrap({ run, state }: { run: RitualRun; state: TodayState }) {
     <SlippedList tasks={tasks.slipped} zone={state.zone} readOnly={readOnly} />
   ) : (
     asItWas &&
-    isThere(asItWas) && <RitualPart runId={run.run_id} part={asItWas} cards={[]} readOnly />
+    isThere(asItWas) && <RoutinePart runId={run.run_id} part={asItWas} cards={[]} readOnly />
   );
   const done = <DoneToday rows={rowsOf(run, "wrap.done")} late={tasks.late} readOnly={readOnly} />;
   const toSend = (
@@ -123,7 +123,7 @@ export function Wrap({ run, state }: { run: RitualRun; state: TodayState }) {
     <TomorrowPart part={ahead} state={state} day={tasks.day} />
   );
   const own = others.map((part) => (
-    <RitualPart
+    <RoutinePart
       key={part.id}
       runId={run.run_id}
       part={part}

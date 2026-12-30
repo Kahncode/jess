@@ -1,0 +1,227 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import { renderAt } from "@/test/app";
+import { automationOf, type FakeRoutines, own, review, routineAnswers } from "@/test/fake-routines";
+import { fakeEventSource, serve } from "@/test/fakes";
+
+function jess(held: Partial<FakeRoutines> = {}) {
+  const fake: FakeRoutines = {
+    routines: [review()],
+    tried: { state: "shown", text: "How did the week feel?", problem: null },
+    refusals: [],
+    writes: [],
+    ...held,
+  };
+  const spaces = [
+    { id: "w", name: "Work", on: false },
+    { id: "p", name: "Personal", on: true },
+  ];
+  serve({
+    ...routineAnswers(fake),
+    "GET /api/session": () => Response.json({ id: "s" }),
+    "GET /api/settings": () =>
+      Response.json({ shortcuts: {}, region_override: "GB", slow_burn_a_week: 1 }),
+    "GET /api/spaces": () => Response.json([]),
+    "GET /api/brain": () =>
+      Response.json({
+        core_facts: "Core facts.md",
+        folders: [
+          {
+            path: "Journal",
+            kind: "note",
+            count: 1,
+            pages: [{ path: "Journal/Template.md", name: "Template", kind: "note" }],
+          },
+        ],
+      }),
+    "GET /api/slow-burn/spaces": () => Response.json(spaces),
+    "PUT /api/slow-burn/spaces/*": (url, { body }) => {
+      fake.writes.push([url.pathname, body]);
+      return Response.json({ change_set_id: "c2", summary: "Done", value: null });
+    },
+    "PATCH /api/settings": (_, { body }) => {
+      fake.writes.push(["settings", body]);
+      const value = { shortcuts: {}, region_override: "GB", ...(body as object) };
+      return Response.json({ change_set_id: "c3", summary: "Done", value });
+    },
+    "GET /api/automations": () =>
+      Response.json(fake.routines.map((routine) => automationOf(routine))),
+    "POST /api/automations/routines/*/run-now": (url) => {
+      fake.writes.push([url.pathname, undefined]);
+      return Response.json({ change_set_id: null, summary: "Trying it once", value: null });
+    },
+  });
+  return fake;
+}
+
+beforeEach(() => {
+  fakeEventSource();
+  localStorage.clear();
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const press = (name: string | RegExp) => {
+  fireEvent.click(button(name));
+};
+const type = (label: string, value: string) => {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+};
+const order = () =>
+  screen
+    .getAllByRole("button", { name: /^Move .* up$/ })
+    .map((each) => each.getAttribute("aria-label")?.slice(5, -3));
+
+it("moves a part and keeps the focus on it, turns parts off, and says when none is left", async () => {
+  const fake = jess();
+  renderAt("/automations");
+  expect(await screen.findByText(/^Two hours before .* ends: Fridays 16:00\./)).toBeInTheDocument();
+  expect(await screen.findByText("Your objectives")).toBeInTheDocument();
+
+  press("Move Last week down");
+  await waitFor(() => {
+    expect(order()).toEqual(["Emotional check-in", "Last week", "Plan my week"]);
+  });
+  expect(button("Move Last week down")).toHaveFocus();
+  press("Move Last week down");
+  // At the end, only up is left
+  await waitFor(() => {
+    expect(button("Move Last week up")).toHaveFocus();
+  });
+
+  for (const name of ["Last week", "Emotional check-in", "Plan my week"])
+    fireEvent.click(screen.getByRole("switch", { name }));
+  expect(await screen.findByText(/^Every part is off, so it doesn't run/)).toBeInTheDocument();
+  expect(fake.routines[0]?.parts.map((part) => part.is_on)).toEqual([false, false, false]);
+  expect(screen.queryByRole("button", { name: "Run now" })).toBeNull();
+});
+
+it("shows what a part gives before it is saved, keeps its lines, and names what is refused", async () => {
+  const fake = jess({ refusals: ["no_place_marked"] });
+  renderAt("/automations");
+  fireEvent.click(await screen.findByRole("button", { name: "Edit Emotional check-in" }));
+
+  const words = 'Ask me <img src=x onerror="x()">\n\nThen stop.';
+  type("What you want", words);
+  fireEvent.click(screen.getByRole("switch", { name: "Keep what comes out of it" }));
+  await screen.findByRole("option", { name: "Template" });
+  type("Template", "Journal/Template.md");
+  press("Try it now");
+  expect(await screen.findByText("How did the week feel?")).toBeInTheDocument();
+  const part = {
+    type: "own",
+    name: "Emotional check-in",
+    words,
+    kept_on: { page: "Journal/Template.md", new: "each_week" },
+  };
+  expect(fake.writes).toEqual([["try", part]]);
+
+  press("Save");
+  expect(await screen.findByText(/has no part marked for me/)).toBeInTheDocument();
+  press("Save");
+  await screen.findByRole("button", { name: "Add a part" });
+  expect(fake.routines[0]?.parts[1]?.part).toEqual(part);
+  expect(screen.getByText(/Yours: "Ask me <img/)).toBeInTheDocument();
+  expect(document.querySelector("img[src=x]")).toBeNull();
+});
+
+it("asks before words not saved are lost", async () => {
+  const money = review({
+    shipped: null,
+    id: "money",
+    runs_as: "routines.rmoney",
+    name: "Money",
+    parts: [own("spent", "Spending", "Go through it with me")],
+  });
+  jess({ routines: [review(), money] });
+  const { router } = renderAt("/automations?open=routine:routines.review");
+  fireEvent.click(await screen.findByRole("button", { name: "Add a part" }));
+  type("What you want", "Push me a little");
+
+  press(/^Money/);
+  const asked = await screen.findByRole("dialog", { name: "Leave without saving?" });
+  fireEvent.click(within(asked).getByRole("button", { name: "Stay here" }));
+  expect(screen.getByLabelText("What you want")).toHaveValue("Push me a little");
+
+  press("Leave it");
+  fireEvent.click(await screen.findByRole("button", { name: "Leave it unsaved" }));
+  await screen.findByRole("button", { name: "Add a part" });
+  press(/^Money/);
+  await screen.findByRole("region", { name: "Money" });
+  expect(router.state.location.search).toEqual({ open: "routine:routines.rmoney" });
+});
+
+it("can't delete a routine while a part of it is being written", async () => {
+  const parts = [own("spent", "Spending", "Go through it with me")];
+  jess({ routines: [review({ shipped: null, is_on: false, parts })] });
+  renderAt("/automations");
+  fireEvent.click(await screen.findByRole("button", { name: "Add a part" }));
+  expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+
+  press("Leave it");
+  await screen.findByRole("button", { name: "Add a part" });
+  expect(button("Delete")).toBeInTheDocument();
+});
+
+it("adds a routine with a part and a time, runs it once and opens it, off until then", async () => {
+  const fake = jess();
+  renderAt("/automations");
+  fireEvent.click(await screen.findByRole("button", { name: "Add a routine" }));
+  await screen.findByRole("region", { name: "A routine of your own" });
+  type("Name", "Look at money");
+  type("Every", "first:5");
+  press("Try it now");
+  expect(await screen.findByText("Add a part first, and leave it on.")).toBeInTheDocument();
+
+  press("Add a part");
+  const part = within(screen.getByRole("form", { name: "A part of your own" }));
+  fireEvent.change(part.getByLabelText("Name"), { target: { value: "Spending" } });
+  type("What you want", "Go through my list");
+  press("Save");
+  press("Try it now");
+
+  const pane = await screen.findByRole("region", { name: "Look at money" });
+  expect(within(pane).getByText(/^Not yet\. It stays off/)).toBeInTheDocument();
+  await waitFor(() => {
+    expect(fake.writes.at(-1)?.[0]).toBe("/api/automations/routines/routines.radded/run-now");
+  });
+  expect(fake.writes[0]?.[1]).toMatchObject({
+    name: "Look at money",
+    schedule: { kind: "at_time", at: "10:00", days: [5], monthly: true },
+    parts: [{ is_on: true, part: { name: "Spending", words: "Go through my list" } }],
+  });
+});
+
+it("gives a routine a time of its own, and sets what you never get to on the review", async () => {
+  const fake = jess();
+  renderAt("/automations");
+  fireEvent.click(await screen.findByRole("button", { name: "At a time I set" }));
+  type("At", "09:30");
+  press("Save the time");
+  await screen.findByRole("option", { name: "Friday", selected: true });
+  await waitFor(() => {
+    expect(fake.routines[0]?.schedule).toEqual({
+      kind: "at_time",
+      at: "09:30",
+      days: [4],
+      monthly: false,
+    });
+  });
+
+  fireEvent.click(await screen.findByRole("switch", { name: "In Work" }));
+  const many = screen.getByRole("textbox", { name: "How many a week" });
+  fireEvent.change(many, { target: { value: "9" } });
+  fireEvent.blur(many);
+  expect(await screen.findByText("Type a number from 1 to 7.")).toBeInTheDocument();
+  fireEvent.change(many, { target: { value: "2" } });
+  fireEvent.blur(many);
+  await waitFor(() => {
+    expect(fake.writes.slice(1)).toEqual([
+      ["/api/slow-burn/spaces/w", { on: true }],
+      ["settings", { slow_burn_a_week: 2 }],
+    ]);
+  });
+});

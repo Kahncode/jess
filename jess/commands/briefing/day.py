@@ -14,8 +14,8 @@ from jess.commands.calendars.views import CalendarEventView
 from jess.commands.day.views import DayTask, DayView, read_day
 from jess.commands.injection.origins import outside_items
 from jess.commands.planning.offer_words import length_words
-from jess.commands.rituals.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
-from jess.commands.rituals.words import counted
+from jess.commands.routines.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
+from jess.commands.routines.words import counted
 from jess.commands.travel.views import TripView
 from jess.providers.events import Reply
 
