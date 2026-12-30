@@ -5,12 +5,14 @@ from typing import Any
 
 import pytest
 
-from jess.commands.mcp.local.configuration import Found, NotAConfigurationError, Refused, read_configuration
+from jess.commands.mcp.local.configuration import read_configuration
+from jess.commands.mcp.local.taken import Found, FoundOnTheWeb, NotAConfigurationError, Refused
 
 KEY = "sk-invented-8c1e44aa91"
+ADDRESS = "https://tools.example.com/mcp"
 
 
-def read(server: dict[str, Any]) -> Found | Refused:
+def read(server: dict[str, Any]) -> Found | FoundOnTheWeb | Refused:
     [found] = read_configuration(json.dumps({"mcpServers": {"Ledger": server}}))
     return found
 
@@ -39,7 +41,10 @@ def test_the_package_is_taken_from_the_ways_others_start_it(
 @pytest.mark.parametrize(
     ("server", "why"),
     [
-        ({"url": "https://tools.example.com/mcp"}, "on_the_web"),
+        ({"url": "http://tools.example.com/mcp"}, "on_the_web"),
+        ({"url": "https://192.168.1.4/mcp"}, "on_the_web"),
+        ({"url": "https://tools.example.com/mcp?token=abc123"}, "key_in_command"),
+        ({"url": ADDRESS, "headers": {"X-Key": KEY, "X-Team": "7"}}, "too_many"),
         ({"command": "docker", "args": ["run", "ledger"]}, "docker"),
         ({"command": "python", "args": ["/home/me/server.py"]}, "your_files"),
         ({"command": "uvx", "args": ["files", "/home/me/Documents"]}, "your_files"),
@@ -53,6 +58,23 @@ def test_the_package_is_taken_from_the_ways_others_start_it(
 )
 def test_what_can_not_run_here_is_said(server: dict[str, Any], why: str) -> None:
     assert read(server) == Refused("Ledger", why)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("headers", "header", "prefix", "key"),
+    [
+        ({}, "Authorization", "Bearer ", None),
+        ({"Authorization": f"Bearer {KEY}"}, "Authorization", "Bearer ", KEY),
+        ({"X-Api-Key": "plain words"}, "X-Api-Key", "", "plain words"),
+        ({"Authorization": "Bearer <your token>"}, "Authorization", "Bearer ", ""),
+    ],
+)
+def test_of_one_on_the_web_its_address_and_its_key_are_taken(
+    headers: dict[str, str], header: str, prefix: str, key: str | None
+) -> None:
+    found = read({"type": "http", "url": ADDRESS, "headers": headers})
+    assert found == FoundOnTheWeb("Ledger", ADDRESS, header, prefix, key)
+    assert KEY not in repr(found)
 
 
 @pytest.mark.parametrize(

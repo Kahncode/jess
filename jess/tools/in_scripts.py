@@ -39,7 +39,9 @@ _NEVER = frozenset(
         "theme_read",
         "theme_write",
         "web_download",
-        # A run of its own is the model's to start
+        # A run of its own is the model's to start, and what it found is the model's to choose from
+        "connections_find",
+        "connections_propose",
         "work_hand_over",
         # A question for the web is the run's own to ask, and its two tools are the researcher's alone
         "web_open",

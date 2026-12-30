@@ -29,6 +29,7 @@ from jess.commands.home_route.state import turn_on
 from jess.commands.items.create import example_item
 from jess.commands.items.log import EntryKind, write_to_log
 from jess.commands.layer import ChangeSetRow, record_failure, recording
+from jess.commands.mcp.finding.rows import add_found
 from jess.commands.models.listing import keep_listed
 from jess.commands.models.roles import Role
 from jess.commands.people.looking_back import queue_looking_back
@@ -230,7 +231,8 @@ async def fill_planning_tables(session: AsyncSession, item_id: UUID) -> None:
 async def fill_run_tables(session: AsyncSession, item_id: UUID) -> None:
     """A run with what it did, written as its executor would, in transactions of its own."""
     run_id = await open_run(session, NewRun(RunKind.AGENT, "chat"))
-    await create_chat(session, NewChat(text="Run 10 km", item_ids=[item_id]))
+    await create_chat(session, FakeVault([]), NewChat(text="Run 10 km", item_ids=[item_id]))
+    await add_found(session, "Connect my Ledger")
     picture = "INSERT INTO message_pictures (id, user_id, message_id, media_type, content)"
     await session.execute(text(f"{picture} SELECT uuidv7(), user_id, id, 'image/png', ''::bytea FROM messages LIMIT 1"))  # noqa: S608 - no input
     await add_event(session, run_id, "status", {"status": "running"})

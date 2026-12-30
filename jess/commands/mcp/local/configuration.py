@@ -1,27 +1,34 @@
 """
 The `mcpServers` configuration other assistants take, pasted as it is (tech §5.2), read without a model.
 
-Of a server made for one's own computer it takes the package and never the command: what runs is what the package index
-has, at a version you accept. What can't work in the sandbox is said, one reason for each server.
+Of a server on the web it takes the address, and the key in its header. Of one made for one's own computer it takes the
+package and never the command: what runs is what the package index has, at a version you accept. What can't be connected
+is said, one reason for each server.
 """
 
 import json
 import re
-from dataclasses import dataclass, field
-from enum import StrEnum
-from typing import Any, Literal
+from dataclasses import dataclass
+from typing import Any
 
 from pydantic import TypeAdapter, ValidationError
 
-from jess.commands.layer import CommandError
 from jess.commands.library.published import BadRequirementError, name_of
 from jess.commands.mcp.local.keys import holds_key, is_key, key_in_command
+from jess.commands.mcp.local.taken import (
+    CannotRun,
+    Ecosystem,
+    Found,
+    FoundOnTheWeb,
+    NotAConfigurationError,
+    Refused,
+)
 from jess.commands.mcp.pins import one_line
 from shared.addresses import https_address
-from shared.mcp_contract import MOST_HOSTS, MOST_KEYS, Variable
+from shared.domains import is_public
+from shared.mcp_contract import LONGEST_ADDRESS, MOST_HOSTS, MOST_KEYS, Variable
 from shared.secrets_contract import Host
 
-type Ecosystem = Literal["python", "node"]
 _MOST_SERVERS, _MOST_ARGUMENTS, _LONGEST_VALUE, _LONGEST_NAME = 20, 50, 4000, 214
 # An option of a launcher that takes a value, and means nothing in the sandbox or is read apart
 _WITH_VALUE = {"--python", "-p", "--from", "--package", "--spec"}
@@ -33,52 +40,8 @@ _NOT_USED = {"PATH", "HOME"}
 _EXAMPLE = re.compile(r"\s*|<.*>|\$?\{.*\}|.*\byour?\b.*|.*your[-_ ].*|[xX*.]+", re.IGNORECASE)
 # A file or a folder of the computer it was made for
 _A_PATH = re.compile(r"~|/(?!/)|\.{1,2}([/\\]|$)|[A-Za-z]:[/\\]|\\\\|file:|\$\{?(HOME|USERPROFILE)")
+_HEADER = re.compile(r"[A-Za-z0-9-]{1,64}")
 _VARIABLE, _HOST = TypeAdapter(Variable), TypeAdapter(Host)
-
-
-class CannotRun(StrEnum):
-    """Why a server of a configuration can't be connected from it. In the API: never rename one."""
-
-    # It is reached by its address, not run
-    ON_THE_WEB = "on_the_web"
-    # What it runs, or what it works on, is on your computer
-    YOUR_FILES = "your_files"
-    # It needs Docker, which code in the sandbox never gets
-    DOCKER = "docker"
-    # Not a package of Python's index or Node's, started in a way Jess knows
-    UNKNOWN_COMMAND = "unknown_command"
-    # A key in its command, or inside a longer variable, where no placeholder can stand for it
-    KEY_IN_COMMAND = "key_in_command"
-    TOO_MANY = "too_many"
-
-
-class NotAConfigurationError(CommandError):
-    status = 422
-    code = "not_a_configuration"
-
-    def __init__(self) -> None:
-        super().__init__("This isn't a configuration of MCP servers, such as other assistants take")
-
-
-@dataclass(frozen=True)
-class Refused:
-    name: str
-    why: CannotRun
-
-
-@dataclass(frozen=True)
-class Found:
-    """One to run. `keys`: their values, for the vault alone, never kept nor shown. Empty: you type it in."""
-
-    name: str
-    ecosystem: Ecosystem
-    package: str
-    asked: str
-    program: str | None
-    arguments: tuple[str, ...]
-    variables: dict[str, str]
-    hosts: tuple[str, ...]
-    keys: dict[str, str] = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -96,19 +59,23 @@ class _CannotRunError(Exception):
         self.why = why
 
 
-def read_configuration(text: str) -> list[Found | Refused]:
+def read_configuration(text: str) -> list[Found | FoundOnTheWeb | Refused]:
     """In its order. NotAConfigurationError never quotes it: it may hold keys."""
     try:
         said = json.loads(text)
     except ValueError, RecursionError:
         raise NotAConfigurationError from None
-    servers = _servers_in(said)
+    return read_servers(said)
+
+
+def read_servers(said: object) -> list[Found | FoundOnTheWeb | Refused]:
+    servers = servers_in(said)
     if not servers or len(servers) > _MOST_SERVERS:
         raise NotAConfigurationError
     return [_read(one_line(name)[:60] or "Server", server) for name, server in servers.items()]
 
 
-def _servers_in(said: object) -> dict[str, dict[str, Any]]:
+def servers_in(said: object) -> dict[str, dict[str, Any]]:
     """Those of the file, of its `mcp` part, or one alone."""
     if not isinstance(said, dict):
         return {}
@@ -123,16 +90,39 @@ def _servers_in(said: object) -> dict[str, dict[str, Any]]:
     }
 
 
-def _read(name: str, server: dict[str, Any]) -> Found | Refused:
+def _read(name: str, server: dict[str, Any]) -> Found | FoundOnTheWeb | Refused:
     try:
-        return _found(name, server)
+        return _found(name, server) if "command" in server else _on_the_web(name, server)
     except _CannotRunError as error:
         return Refused(name, error.why)
 
 
+def _on_the_web(name: str, server: dict[str, Any]) -> FoundOnTheWeb:
+    if not isinstance(address := server.get("url"), str):
+        raise _CannotRunError(CannotRun.UNKNOWN_COMMAND)
+    if holds_key(address):
+        raise _CannotRunError(CannotRun.KEY_IN_COMMAND)
+    try:
+        url, host = https_address(address)
+    except ValueError:
+        raise _CannotRunError(CannotRun.ON_THE_WEB) from None
+    if not is_public(host) or len(str(url)) > LONGEST_ADDRESS:
+        raise _CannotRunError(CannotRun.ON_THE_WEB)
+    headers = server.get("headers") or {}
+    if not isinstance(headers, dict) or len(headers) > 1:
+        # Only the one its key goes in is sent
+        raise _CannotRunError(CannotRun.TOO_MANY)
+    if not headers:
+        return FoundOnTheWeb(name, str(url))
+    [(header, given)] = headers.items()
+    # A header is there for a key, whatever it is named: any other is refused at its first use, never shown
+    prefix, key = ("Bearer ", str(given)[7:]) if str(given).lower().startswith("bearer ") else ("", str(given))
+    if not _HEADER.fullmatch(header) or not _is_plain(key):
+        raise _CannotRunError(CannotRun.KEY_IN_COMMAND)
+    return FoundOnTheWeb(name, str(url), header, prefix, "" if _EXAMPLE.fullmatch(key) else key.strip())
+
+
 def _found(name: str, server: dict[str, Any]) -> Found:
-    if "command" not in server:
-        raise _CannotRunError(CannotRun.ON_THE_WEB if "url" in server else CannotRun.UNKNOWN_COMMAND)
     package = _package_of([str(server["command"]), *_texts(server.get("args"))])
     if any(_is_path(each) for each in package.arguments):
         raise _CannotRunError(CannotRun.YOUR_FILES)

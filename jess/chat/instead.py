@@ -11,7 +11,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.chat.sending import NewChat, create_chat
+from jess.chat.sending import open_chat
 from jess.chat.store import add_message, close_lost, lock_chat, open_turn, touch, turn_at_work
 from jess.commands.decisions.templates import ANSWER, PAYLOAD, ApproveAnswer
 from jess.commands.effects.approving import asked_of
@@ -66,7 +66,7 @@ async def _chat(session: AsyncSession, chat_id: UUID | None, title: str, *, tain
     """The one that asked, or a new one."""
     chat_id = chat_id if chat_id and await session.get(Chat, chat_id) else None
     if chat_id is None:
-        chat_id = (await create_chat(session, NewChat())).chat_id
+        chat_id = await open_chat(session)
         # The card may quote words of someone else
         await touch(session, chat_id, title=title[:_TITLE_LENGTH], tainted=tainted)
     return chat_id

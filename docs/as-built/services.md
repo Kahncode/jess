@@ -1,6 +1,6 @@
 # Services
 
-Any MCP server, on the web by its address or [in the sandbox](#in-the-sandbox) from its configuration, and [any API](#an-api) from its description, with no code for any one of them (M14). The target: [tech §5.2 and §5.8](../spec/technical/05-connectors.md), [features §18b](../spec/features/07-security-and-connectors.md), [D179 and D182](../spec/decisions.md). Servers on the web and APIs are in Jess's API only, those in the sandbox have [their screens](frontend.md) too. Migrations 0094, 0102 and 0104. Not yet: finding how a service connects, and the screens of servers on the web and of APIs.
+Any MCP server, on the web by its address or [in the sandbox](#in-the-sandbox) from its configuration, and [any API](#an-api) from its description, with no code for any one of them (M14). The target: [tech §5.2 and §5.8](../spec/technical/05-connectors.md), [features §18b](../spec/features/07-security-and-connectors.md), [D179 and D182](../spec/decisions.md). [Finding how a service connects](#finding-one) starts from what you ask. The screens: [frontend.md](frontend.md). Migrations 0094, 0102, 0104 and 0109.
 
 | Where | What |
 | --- | --- |
@@ -8,10 +8,23 @@ Any MCP server, on the web by its address or [in the sandbox](#in-the-sandbox) f
 | [shared/mcp_contract.py](../../shared/mcp_contract.py), [shared/tool_use.py](../../shared/tool_use.py) | what `jess` and `secrets` say to each other, and one exact use of a tool |
 | [jess/commands/mcp/](../../jess/commands/mcp/__init__.py) | the servers, their tools as accepted, the client, the cards, a read and an action |
 | [jess/commands/mcp/local/](../../jess/commands/mcp/local/__init__.py) | those that run in the sandbox: the configuration, the package, the process, the hosts |
+| [jess/commands/mcp/finding/](../../jess/commands/mcp/finding/__init__.py), [jess/agents/finding_connections.py](../../jess/agents/finding_connections.py), [jess/tools/connections.py](../../jess/tools/connections.py) | what you asked to connect: looking it up, what code keeps of it, its card, your yes |
 | [jess/commands/mcp/apis/](../../jess/commands/mcp/apis/__init__.py), [jess/agents/describing_apis.py](../../jess/agents/describing_apis.py) | an API: reading or drafting its description, the proposal, your yes, one use |
 | [shared/api_contract.py](../../shared/api_contract.py), [shared/api_requests.py](../../shared/api_requests.py) | an API's operations, and how one with its arguments becomes a request |
 | [jess/tools/services.py](../../jess/tools/services.py), [jess/tools/services_in_scripts.py](../../jess/tools/services_in_scripts.py) | the tools as a run gets them, and as a script does |
-| [jess/api/mcp.py](../../jess/api/mcp.py), [jess/api/mcp_local.py](../../jess/api/mcp_local.py), [jess/api/mcp_apis.py](../../jess/api/mcp_apis.py), [jess/api/oauth.py](../../jess/api/oauth.py) | `/api/mcp`, and `/oauth/callback`, where a service sends the browser back |
+| [jess/api/mcp.py](../../jess/api/mcp.py), [jess/api/mcp_found.py](../../jess/api/mcp_found.py), [jess/api/mcp_local.py](../../jess/api/mcp_local.py), [jess/api/mcp_apis.py](../../jess/api/mcp_apis.py), [jess/api/oauth.py](../../jess/api/oauth.py) | `/api/mcp`, and `/oauth/callback`, where a service sends the browser back |
+
+## Finding one
+
+"Connect my X" is enough, in Settings (`POST /api/mcp/found`) or in a chat (`connections_find`). No service is named in the code: `tests/test_finding_connections.py` searches it for names.
+
+- **How it is looked for:** a [researcher](web-research.md) follows the [skill](skills.md) `connect`, your version when you changed it, and writes down each way as typed fields: a server's address, a package's command, or an API's documentation, the page that says so, the service's own site, the hosts, whether it is a gateway. The address of a server, given as it is, is asked directly, with no search and no model. In Settings the first way is shown; in a chat, up to five are compared and one is shown.
+- **What code keeps** (`found.py`): only what is word for word on the page it names, and only a page that the researcher opened. An address that isn't there is refused, and the reason is said. A package's command is read as a pasted configuration is. The name of a key's variable and a host that no page has are left out.
+- **What code adds:** how the server lets Jess in, asked by `secrets` with no key and no sign-in. The domains that aren't the page's own (`other_domains`), those registered in the last 30 days (`new_domains`) and those that couldn't be checked (`unchecked_domains`).
+- **Your yes** (`POST /api/mcp/found/{id}/connect`) makes it a connection, with its space, whether only you write there, and another way to sign in if you chose one. It then goes on as any other: its sign-in, its key, the version of its package or the operations of its API. Nothing with a key or a sign-in is sent before.
+- **Its card** (`mcp.found`, `connections_propose`) opens what was found, and connects nothing by itself. It is raised once for each address or package. After "Not now" it comes back only when you ask in a chat; any other run is told `proposed_before`. No sub-run proposes one.
+- **What is kept:** a row of `found_connections` for each, which no command writes: `looking`, `found`, `nothing` with why, or `connected`. A chat's are in `connections` of the chat, and its state is `question` while a card waits.
+- **A configuration pasted in a chat** (`pasted.py`) is taken out of the text by code before anything is stored, logged or read by a model. Its keys go to the vault, a few words stand in its place, and each of its servers has its card, in the space of the chat's first item or in your first one. One that can't be read is refused with `not_a_configuration`, and nothing of the message is kept. The field in Settings takes none: it goes to `POST /api/mcp/configurations`.
 
 ## Requests
 
@@ -52,8 +65,8 @@ After a sign-in, or `POST …/try`, the tools are listed. When a new vault lost 
 
 A server made to run on your own computer runs in [the sandbox](sandbox.md) instead (tech §5.2). From there it is a server like any other: its tools are picked, pinned and checked at each use, its answers are someone else's words, its actions ask.
 
-- **What you paste** (`configuration.py`): `POST /api/mcp/configurations`, the `mcpServers` other assistants take, as bytes, since it may hold keys: no log and no idempotency key has it. Code reads it, never a model. It takes the package, not the command: `uvx`, `pipx run`, `uv tool run`, `npx`, `npm exec`, `pnpm dlx`, `yarn dlx` and `bunx`. A variable whose name or value looks like a key's is one: its value goes straight to the vault, and only its name is kept (`keys.py`).
-- **What can't run is said**, one reason for each: it is on the web, it needs your files or a program of yours, it needs Docker, it isn't a package Jess knows how to start, its key is in its command or inside a longer variable, such as a header in JSON or a parameter of an address: a placeholder stands for a whole variable only. One that asks an accepted site for something without its placeholder in a header or the address is noted when it happens (`key_missed`), and its page says so. That is judged by the hosts its run was started with (`mcp_hosts` in the run's state): a site you allow meanwhile counts from its next start.
+- **What you paste** (`configuration.py`): `POST /api/mcp/configurations`, the `mcpServers` other assistants take, as bytes, since it may hold keys: no log and no idempotency key has it. Code reads it, never a model. It takes the package, not the command: `uvx`, `pipx run`, `uv tool run`, `npx`, `npm exec`, `pnpm dlx`, `yarn dlx` and `bunx`. A variable whose name or value looks like a key's is one: its value goes straight to the vault, and only its name is kept (`keys.py`). Of a server on the web it takes the address and one header, which holds its key: it is then a connection as in [Requests](#requests), whose key is saved already.
+- **What can't run is said**, one reason for each: its address isn't an HTTPS one of the public web, it needs your files or a program of yours, it needs Docker, it isn't a package Jess knows how to start, its key is in its command or inside a longer variable, such as a header in JSON or a parameter of an address: a placeholder stands for a whole variable only. One that asks an accepted site for something without its placeholder in a header or the address is noted when it happens (`key_missed`), and its page says so. That is judged by the hosts its run was started with (`mcp_hosts` in the run's state): a site you allow meanwhile counts from its next start.
 - **Its package** (`packages.py`, `npm.py`): looked up on `POST …/version`, by the rules of [the script library's packages](scripts.md#packages): the public index, by hash, a week old, no known hole, no code run. Node's are npm's, with its install scripts off. What was found is `offered`, and nothing runs before `POST …/version/accept` names its digest, which covers all it needs. A newer one is looked for when you ask, and the accepted one runs until your yes.
 - **Its run** (`runs.py`, `programs/serve.py`): one of its own, under the run that asked, with no tool of Jess's. It holds its packages and its folder. Its environment is the sandbox's few variables, those of its configuration, and a placeholder for each key. The sandbox's own win, so the `PATH` and `HOME` of your computer are never used.
 - **Its process** (`process.py`, `kept.py`): started at its first use in a run, spoken to over the connection `jess` opened, ended with the run. One unused for a minute ends before, since it holds one of the sandbox's places, and starts again when it is needed. One that stops or doesn't answer in 3 minutes ends its call alone, `server_stopped` or `server_silent`, and the next use starts another.
@@ -82,7 +95,13 @@ A service with no MCP server is connected from what its API's description says (
 
 Removing a server deletes its secrets first, then its tools, your rules about them and its cards. None of this can be undone.
 
+## Searching the web with one
+
+In Tools and models, tools that only read can search the web in the place of Jess's own search (`PUT /api/mcp/search`, `searching.py`). The [researcher](web-research.md#searching) gets them as they are, whatever they are called and whatever their space, and no other tool of yours.
+
 ## Tests
+
+`tests/test_finding_connections.py` connects an invented service from "Connect my Ledgerly" to a use of its tools, on an invented web (`tests/finding_desk.py`), and holds each refusal and warning. `tests/test_pasted_configurations.py` holds that a pasted key reaches no model, no log and no row, and `tests/test_searching_with_a_connection.py` the search.
 
 `tests/fake_mcp.py` is a server with its own sign-in, as a function of a request. `tests/test_secrets_mcp.py` holds what `secrets` refuses, `tests/test_mcp_sse.py` the older transport over real connections, `tests/test_mcp.py` the ways to connect, the pins, the spaces and the health, and `tests/test_mcp_actions.py` what no run gets around.
 

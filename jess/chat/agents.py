@@ -25,6 +25,7 @@ from jess.commands.agent_keys.views import AgentKeyNotFoundError, get_key
 from jess.commands.costs.ledger import Purpose, limit_reached
 from jess.commands.decisions.templates import ApproveAnswer, Template
 from jess.commands.decisions.views import DecisionState, DecisionView, read_decision
+from jess.commands.mcp.finding.pasted import take_configurations
 from jess.commands.models.roles import Role
 from jess.commands.runs.questions import open_question_of
 from jess.db.agent import Agent, may_talk
@@ -82,7 +83,7 @@ async def say(session: AsyncSession, agent: Agent, said: SaidToJess) -> tuple[An
         if chat.agent_key_id != agent.key_id:
             raise ChatNotFoundError
         await close_lost(session, chat.id)
-    message_id = await add_agents_message(session, chat, without_keys(said.text, find_keys(said.text)))
+    message_id = await add_agents_message(session, chat, _without_secrets(said.text))
     run_id = None if await turn_at_work(session, chat.id) else await open_turn(session, chat)
     await touch(session, chat.id)
     return AnswerToAgent(chat_id=chat.id, message_id=message_id, state="working"), run_id
@@ -172,3 +173,9 @@ async def answer_when_ready(  # noqa: PLR0913 - who asks, for what, and how long
             await asyncio.wait_for(news.wait(), left)
         except TimeoutError:
             return found
+
+
+def _without_secrets(text: str) -> str:
+    """An agent connects nothing: a configuration it pastes goes whole, with what it holds."""
+    text = take_configurations(text).text
+    return without_keys(text, find_keys(text))

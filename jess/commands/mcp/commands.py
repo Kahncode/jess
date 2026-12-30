@@ -197,6 +197,9 @@ class RemoveServer(Command[None]):
         for its in (McpPackageRow, McpApiRow):
             await session.execute(delete(its).where(its.server_id == row.id))
         await session.execute(delete(McpServerRow).where(McpServerRow.id == row.id))
+        from jess.commands.mcp.searching import search_by_itself_again  # noqa: PLC0415 - which uses this module
+
+        await search_by_itself_again(session)
         return Done(f"Removed {row.name}", None, space_id=row.space_id)
 
     @classmethod

@@ -19,19 +19,35 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.mcp.acting import UseTool
 from jess.commands.mcp.apis.asking import check_arguments
 from jess.commands.mcp.client import ToolRefusedError
+from jess.commands.mcp.searching import check_given
 from jess.commands.mcp.using import ServiceAnswer, Usable, read, usable_tools
+from jess.commands.refused import CommandError
 from jess.commands.runs.leases import HeldRun
+from jess.commands.runs.on_the_web import OnTheWeb
+from jess.commands.settings import WebSearch, read_settings
 from jess.db.chat_models import ChatItem
 from jess.db.item_models import Item
 from jess.db.time_models import Routine, Run
 from jess.outside.sources import Whose, declare
 from jess.tools.effects import EffectResult, run_effect
-from jess.tools.registry import SERVICE_ACTIONS, SERVICE_COMMANDS, SERVICE_READS, Call, Result, Tool, tool
+from jess.tools.registry import (
+    SERVICE_ACTIONS,
+    SERVICE_COMMANDS,
+    SERVICE_READS,
+    SERVICE_SEARCH,
+    Call,
+    Result,
+    Tool,
+    tool,
+)
+from jess.web.addresses import addresses_in
 
 # In characters: about 6,000 tokens for them all
 MOST_OFFERED = 24_000
 _FOUND_AT_ONCE = 8
 _FIND = "services_find"
+# Jess's own search, in whose place those you picked are offered
+_SEARCH = "web_search"
 # As a model's service takes a tool's name, with what tells it from another of the same words
 _SERVICE, _TOOL, _ID = 20, 32, 8
 
@@ -59,15 +75,26 @@ class ServiceTool(Tool):
 
 async def service_tools(held: HeldRun) -> list[ServiceTool]:
     """All that the run may use, offered or not: nothing past its grants and its space."""
+    if SERVICE_SEARCH in held.grants:
+        return await _that_search(held)
     if not held.grants & {SERVICE_READS, SERVICE_ACTIONS}:
         return []
     async with held.record.transaction() as session:
         try:
-            space_id = await _space_of(session, held.id)
+            space_id = await space_of_run(session, held.id)
         except NoResultFound:
             return []  # its item was removed meanwhile: no space is known to be its own
         usable = await usable_tools(session, space_id=space_id)
     return [_as_tool(each) for each in usable if (SERVICE_ACTIONS if each.pin.acts else SERVICE_READS) in held.grants]
+
+
+async def _that_search(held: HeldRun) -> list[ServiceTool]:
+    """Those you picked to search the web, whatever their space: only a researcher has them, and it knows no space."""
+    async with held.record.transaction() as session:
+        if (await read_settings(session)).web_search is not WebSearch.CONNECTION:
+            return []
+        usable = await usable_tools(session, searches=True)
+    return [_as_tool(each) for each in usable if not each.pin.acts]
 
 
 async def service_tool(held: HeldRun, name: str) -> ServiceTool | None:
@@ -78,6 +105,8 @@ async def service_tool(held: HeldRun, name: str) -> ServiceTool | None:
 async def with_services(held: HeldRun, own: list[Tool]) -> list[Tool]:
     """What the model is told of: Jess's own, those of the services within the limit, and those it found."""
     services, shown, left = await service_tools(held), [], MOST_OFFERED
+    if held.web is not None and services:
+        own = [each for each in own if each.name != _SEARCH]
     for each in services:
         if each.name in held.found or each.size() <= left:
             left -= 0 if each.name in held.found else each.size()
@@ -86,7 +115,7 @@ async def with_services(held: HeldRun, own: list[Tool]) -> list[Tool]:
     return [each for each in own if each.name != _FIND or not all_shown] + shown
 
 
-async def _space_of(session: AsyncSession, run_id: UUID) -> UUID | None:
+async def space_of_run(session: AsyncSession, run_id: UUID) -> UUID | None:
     """
     That of its task, else of what its chat was opened on, else of its routine. A sub-run's is that of its run.
 
@@ -94,7 +123,7 @@ async def _space_of(session: AsyncSession, run_id: UUID) -> UUID | None:
     """
     run = await session.get_one(Run, run_id)
     if run.parent_run_id is not None:
-        return await _space_of(session, run.parent_run_id)
+        return await space_of_run(session, run.parent_run_id)
     if run.item_id is not None:
         return (await session.execute(select(Item.space_id).where(Item.id == run.item_id))).scalar_one()
     if (chat_id := run.chat_id or run.works_for_id) is not None:
@@ -126,12 +155,30 @@ def _function(usable: Usable) -> Any:  # noqa: ANN401 - a tool's function
         if isinstance(required, list) and any(each not in given.root for each in required):
             raise ToolRefusedError
         check_arguments(usable.pin, given.root)
+        if call.held.web is not None:
+            return await _search(call, call.held.web, usable, given.root)
         if usable.pin.acts:
             return await run_effect(call, UseTool.of(usable, given.root))
         answer = await read(call.held.record, call.held.client, usable, given.root)
         return Result(f"Read from {usable.service}", answer)
 
     return use
+
+
+async def _search(call: Call, web: OnTheWeb, usable: Usable, arguments: dict[str, Any]) -> Result:
+    """For a researcher: what it answers gives the addresses it may open next, as any search's results do."""
+    check_given(web, arguments)
+    try:
+        answer = await read(call.held.record, call.held.client, usable, arguments)
+    except CommandError:
+        web.refused += 1
+        raise
+    if answer.failed:
+        web.refused += 1
+    else:
+        web.searched += 1
+        web.given |= addresses_in(answer.text)
+    return Result(f"Searched with {usable.service}", answer)
 
 
 def _slug(text: str, length: int) -> str:

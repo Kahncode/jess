@@ -9,6 +9,8 @@ The MCP servers you connected (tech §5.2) and their tools, written by commands.
   what you accepted. Its operations are its tools.
 - `mcp_tools`: each tool as you accepted it (`pin`), and as the server describes it now when that differs (`offered`).
   Runs get a tool only while the two agree.
+- `found_connections`: what you asked to connect, and what Jess found of it, before there is a
+  server. No command writes it: nothing changed yet.
 """
 
 from datetime import datetime
@@ -54,6 +56,14 @@ TOOL_CHECKS = {
         " AND (pin IS NOT NULL OR (NOT is_on AND offered IS NOT NULL))"
     ),
     "deletes": "acts OR NOT deletes",
+    "searches": "NOT searches OR NOT acts",
+}
+FOUND_CHECKS = {
+    "asked": "length(asked) BETWEEN 1 AND 2000",
+    "state": "state IN ('looking', 'found', 'nothing', 'connected')",
+    "found": "found IS NOT NULL OR state IN ('looking', 'nothing')",
+    "why": "(state = 'nothing') = (why IS NOT NULL)",
+    "connected": "state <> 'connected' OR server_id IS NOT NULL",
 }
 
 
@@ -171,6 +181,36 @@ class McpToolRow(Base):
     offered: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     # You let Jess use it
     is_on: Mapped[bool] = mapped_column(Boolean)
+    # The researcher searches the web with it, while the settings say that a connection does
+    searches: Mapped[bool] = mapped_column(Boolean, server_default=false())
     # The server no longer has it
     gone: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class FoundRow(Base):
+    """What Jess found to connect, for your yes (`jess.commands.mcp.finding`). Nothing of it is connected yet."""
+
+    __tablename__ = "found_connections"
+    __table_args__ = tuple(CheckConstraint(check, name=name) for name, check in FOUND_CHECKS.items())
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    # As you, or the run that needs it, said it. Never a key
+    asked: Mapped[str] = mapped_column(Text)
+    state: Mapped[str] = mapped_column(Text)
+    # Why there is nothing
+    why: Mapped[str | None] = mapped_column(Text)
+    # `jess.commands.mcp.finding.found.Found`, as code checked it
+    found: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # The run that looks, or did
+    run_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("runs.id"))
+    # The chat it was found for, which shows its card
+    chat_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("chats.id", ondelete="SET NULL"), index=True)
+    # That of what it was found for. None: nothing in particular
+    space_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("spaces.id", ondelete="SET NULL"))
+    # Once you said yes; or from the start, for one of a configuration you pasted
+    server_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("mcp_servers.id", ondelete="CASCADE"))
+    # The card that shows it, or did
+    decision_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("decisions.id"))
     created_at: Mapped[datetime] = created_at_column()

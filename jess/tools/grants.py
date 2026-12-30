@@ -5,7 +5,17 @@ What is granted is kept with the run, and `jess.tools.executor` checks each call
 """
 
 from jess.commands.runs.leases import HeldRun, RunKind
-from jess.tools.registry import EVERY_RUN, NOT_SUB_RUNS, SERVICE_ACTIONS, SERVICE_READS, TOOLS, GivenTo, Tool
+from jess.tools.registry import (
+    EVERY_RUN,
+    NOT_SUB_RUNS,
+    RESEARCHERS,
+    SERVICE_ACTIONS,
+    SERVICE_READS,
+    SERVICE_SEARCH,
+    TOOLS,
+    GivenTo,
+    Tool,
+)
 
 _BY_TRIGGER = {
     "chat": GivenTo.CHAT,
@@ -97,7 +107,7 @@ def grants_for(kind: RunKind, trigger: str) -> frozenset[str]:
         own = {name for name, each in TOOLS.items() if GivenTo.AGENT in each.given_to}
         return _IN_AN_AGENTS_CHAT | own
     purpose = _BY_TRIGGER[trigger]
-    services = {SERVICE_READS: EVERY_RUN, SERVICE_ACTIONS: NOT_SUB_RUNS}
+    services = {SERVICE_READS: EVERY_RUN, SERVICE_ACTIONS: NOT_SUB_RUNS, SERVICE_SEARCH: RESEARCHERS}
     given = {name: each.given_to for name, each in TOOLS.items()} | services
     return frozenset(name for name, given_to in given.items() if purpose in given_to)
 

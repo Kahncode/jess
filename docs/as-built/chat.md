@@ -55,7 +55,7 @@ The tool `ask_user` raises a card of kind `runs.choose`, `runs.confirm` or `runs
 
 ## Pasted keys
 
-`jess/parsing/keys.py` finds them, and `jess/commands/keys.py` has the refusals (D96): a key of a known format is taken out of what you write before it is stored, logged or read by a model, and the answer says where it was in the text, so that the app can offer to save it. A string that only looks random is refused with 409 `might_be_a_key` and nothing is kept; the same text goes with `send_anyway`. An answer to a card that holds a key is refused (422 `key_in_answer`).
+A [configuration of another assistant](services.md#finding-one) is taken out first, whole, whatever its keys look like. Then `jess/parsing/keys.py` finds the others, and `jess/commands/keys.py` has the refusals (D96): a key of a known format is taken out of what you write before it is stored, logged or read by a model, and the answer says where it was in the text, so that the app can offer to save it. A string that only looks random is refused with 409 `might_be_a_key` and nothing is kept; the same text goes with `send_anyway`. An answer to a card that holds a key is refused (422 `key_in_answer`).
 
 ## Tests
 

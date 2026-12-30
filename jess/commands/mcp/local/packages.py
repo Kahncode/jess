@@ -15,7 +15,7 @@ from jess.commands.library import installing, published
 from jess.commands.library.at_the_index import at_the_index
 from jess.commands.library.published import PackageRefusedError
 from jess.commands.mcp.local import npm
-from jess.commands.mcp.local.configuration import Ecosystem
+from jess.commands.mcp.local.taken import Ecosystem
 from jess.commands.workspaces import packages as kept
 from jess.library import checks
 from jess.library.bench import Bench

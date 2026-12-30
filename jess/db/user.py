@@ -66,6 +66,8 @@ BOOKKEEPING_TABLES = frozenset(
         "workspaces",
         "chats",
         "messages",
+        # What was looked up to connect: the connection it becomes is yours to change, not this
+        "found_connections",
         "message_pictures",
         "chat_items",
         "handed_work",

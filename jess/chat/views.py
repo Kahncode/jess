@@ -20,6 +20,7 @@ from jess.commands.brain.read import PageName, named
 from jess.commands.costs.limits import Target
 from jess.commands.decisions.views import DecisionView, read_decision
 from jess.commands.items.common import ItemRef
+from jess.commands.mcp.finding.rows import FoundView, found_in_chat, waits_in_chat
 from jess.commands.runs.questions import open_question
 from jess.db.agent_models import AgentKeyRow
 from jess.db.chat_models import Chat, ChatItem, Message
@@ -120,6 +121,8 @@ class ChatView(BaseModel):
     question: DecisionView | None
     # What its turns asked your yes for, answered or not
     approvals: list[DecisionView]
+    # What was found to connect, and shown in it
+    connections: list[FoundView]
     # What its turns changed, less what you undid
     changed: list[ChangedTask]
 
@@ -163,6 +166,8 @@ async def _listed(session: AsyncSession, chat: Chat) -> ChatListed:
         state = "replying"
     elif await needs_yes(session, chat.id):
         state = "needs_yes"
+    elif await waits_in_chat(session, chat.id):
+        state = "question"
     elif work:
         state, gist = "working", work[-1].doing or work[-1].title
     elif ended == "answer":
@@ -207,6 +212,7 @@ async def read_chat(session: AsyncSession, chat_id: UUID) -> ChatView:
         replying=await turn_at_work(session, chat_id),
         question=None if card is None else await read_decision(session, card),
         approvals=await read_approvals(session, chat_id),
+        connections=await found_in_chat(session, chat_id),
         changed=await read_changed(session, chat_id),
     )
 

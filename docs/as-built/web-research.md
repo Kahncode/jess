@@ -41,6 +41,7 @@ Each search and each page goes out from your home when the [home route](home-rou
 - **When all refuse,** the search is refused (`no_search`), and nothing paid is asked.
 - **When no search of a run worked,** whatever stopped them (the engines, the sandbox, the provider), the report says so and code adds it to the chat's reply. A page that couldn't be reached is in the report as unread, with why.
 - **The model provider's search** is the other choice, in Settings, Tools and models (`settings.web_search`). It is [a model call](models.md), counted and stopped at the same limits.
+- **Or a connection's tools** that only read, picked there too (`connection`). The researcher has them in the place of `web_search`, and an address in their arguments must be one it was given, as for a page (`jess/commands/mcp/searching.py`). The addresses in what they answer can be opened next. A refusal is said, and nothing else searches instead. When the last of them is removed, Jess searches by itself again.
 
 Tried on 28/12/26 through the real proxy with its certificate, once, from one connection: two engines gave ten results each, one gave none and two refused.
 
@@ -54,7 +55,7 @@ Tried on 28/12/26 through the real proxy with its certificate, once, from one co
 
 Under an answer, the pages its claims are from. In Show work, each search and page, and what was refused. No search and no page raises a card, but for the one that [proposes the home route](home-route.md#the-card), once ever and in Jess's own words.
 
-**Not built yet:** a script's step that asks a researcher, the tools of a connection as a search, and research before a task's slot.
+**Not built yet:** a script's step that asks a researcher, and research before a task's slot.
 
 ## Tests
 

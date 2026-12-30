@@ -261,6 +261,14 @@ class HomeRouteBeside(_Beside):
     kind: Literal["home_route"] = "home_route"
 
 
+class FoundBeside(_Beside):
+    """What Jess found to connect (`GET /api/mcp/found/{id}`), and the chat it was found in."""
+
+    kind: Literal["found_connection"] = "found_connection"
+    found_id: UUID
+    chat_id: UUID | None
+
+
 type Beside = Annotated[
     ReminderBeside
     | MissedBeside
@@ -285,6 +293,7 @@ type Beside = Annotated[
     | MessageBeside
     | UncertainBeside
     | HomeRouteBeside
+    | FoundBeside
     | ModelBeside,
     Field(discriminator="kind"),
 ]

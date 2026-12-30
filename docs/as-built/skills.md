@@ -5,7 +5,7 @@ A written way of doing what code can't decide: Jess reads one, follows it with c
 | Where | What |
 | --- | --- |
 | [jess/skills/](../../jess/skills/__init__.py) | what works on the text alone: how a skill is written and its limits, its recorded example, and a release's version put together with yours |
-| [jess/skills/shipped/](../../jess/skills/shipped/theme/SKILL.md) | the skills that come with Jess: `theme`, so far |
+| [jess/skills/shipped/](../../jess/skills/shipped/theme/SKILL.md) | the skills that come with Jess: `theme`, and `connect`, how something connects ([services.md](services.md#finding-one)) |
 | [jess/commands/skills/](../../jess/commands/skills/__init__.py) | the files with the rows that record them, what became of each use, the example's check, the card and the fix |
 
 ## A skill

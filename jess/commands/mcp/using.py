@@ -71,15 +71,17 @@ class Usable:
 
 
 async def usable_tools(
-    session: AsyncSession, *, space_id: UUID | None = None, tool_id: UUID | None = None
+    session: AsyncSession, *, space_id: UUID | None = None, tool_id: UUID | None = None, searches: bool = False
 ) -> list[Usable]:
-    """Of the servers that work, in one order: those of the space when it is given, or that one alone."""
+    """Of the servers that work, in one order: those of the space, that one, or those that search, when it is given."""
     tools = select(McpServerRow, McpToolRow).join(McpToolRow, McpToolRow.server_id == McpServerRow.id)
     tools = tools.where(McpServerRow.problem.is_(None)).order_by(McpServerRow.id, McpToolRow.name)
     if space_id is not None:
         tools = tools.where(McpServerRow.space_id == space_id)
     if tool_id is not None:
         tools = tools.where(McpToolRow.id == tool_id)
+    if searches:
+        tools = tools.where(McpToolRow.searches)
     user_id = await require_user(session)
     rows = (await session.execute(tools.execution_options(populate_existing=True))).all()
     return [

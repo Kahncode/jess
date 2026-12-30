@@ -25,10 +25,12 @@ class UpdateMode(StrEnum):
 
 
 class WebSearch(StrEnum):
-    """What searches the web (tech §5.4): Jess itself, for free, or the model provider, paid with your key there."""
+    """What searches the web (tech §5.4): Jess itself, for free, the model provider, paid with your key there, or tools you picked."""
 
     JESS = "jess"
     PROVIDER = "provider"
+    # Those of `mcp_tools` that say so (`jess.commands.mcp.searching`)
+    CONNECTION = "connection"
 
 
 @cache
