@@ -6,6 +6,7 @@ that nothing in its name says does something. The description's own word for it 
 """
 
 import hashlib
+import json
 import re
 from typing import Annotated, Any
 
@@ -109,7 +110,9 @@ class Proposal(BaseModel):
 
     def digest(self) -> str:
         """What your yes names: exactly these hosts, this key's place and these operations."""
-        return hashlib.sha256(self.model_dump_json().encode()).hexdigest()
+        # Sorted: PostgreSQL keeps the keys of JSON in an order of its own
+        said = json.dumps(self.model_dump(mode="json"), sort_keys=True)
+        return hashlib.sha256(said.encode()).hexdigest()
 
 
 class Described(BaseModel):

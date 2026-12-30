@@ -1,6 +1,6 @@
 # Services
 
-Any MCP server, on the web by its address or [in the sandbox](#in-the-sandbox) from its configuration, with no code for any one of them (M14). The target: [tech §5.2](../spec/technical/05-connectors.md), [features §18b](../spec/features/07-security-and-connectors.md), [D179 and D182](../spec/decisions.md). Those on the web are in the API only, those in the sandbox have [their screens](frontend.md) too. Migrations 0094 and 0102. Not yet: finding how a service connects, and the screens of those on the web.
+Any MCP server, on the web by its address or [in the sandbox](#in-the-sandbox) from its configuration, and [any API](#an-api) from its description, with no code for any one of them (M14). The target: [tech §5.2 and §5.8](../spec/technical/05-connectors.md), [features §18b](../spec/features/07-security-and-connectors.md), [D179 and D182](../spec/decisions.md). Servers on the web and APIs are in Jess's API only, those in the sandbox have [their screens](frontend.md) too. Migrations 0094, 0102 and 0103. Not yet: finding how a service connects, and the screens of servers on the web and of APIs.
 
 | Where | What |
 | --- | --- |
@@ -8,8 +8,10 @@ Any MCP server, on the web by its address or [in the sandbox](#in-the-sandbox) f
 | [shared/mcp_contract.py](../../shared/mcp_contract.py), [shared/tool_use.py](../../shared/tool_use.py) | what `jess` and `secrets` say to each other, and one exact use of a tool |
 | [jess/commands/mcp/](../../jess/commands/mcp/__init__.py) | the servers, their tools as accepted, the client, the cards, a read and an action |
 | [jess/commands/mcp/local/](../../jess/commands/mcp/local/__init__.py) | those that run in the sandbox: the configuration, the package, the process, the hosts |
-| [jess/tools/services.py](../../jess/tools/services.py) | the tools as a run gets them |
-| [jess/api/mcp.py](../../jess/api/mcp.py), [jess/api/mcp_local.py](../../jess/api/mcp_local.py), [jess/api/oauth.py](../../jess/api/oauth.py) | `/api/mcp`, and `/oauth/callback`, where a service sends the browser back |
+| [jess/commands/mcp/apis/](../../jess/commands/mcp/apis/__init__.py), [jess/agents/describing_apis.py](../../jess/agents/describing_apis.py) | an API: reading or drafting its description, the proposal, your yes, one use |
+| [shared/api_contract.py](../../shared/api_contract.py), [shared/api_requests.py](../../shared/api_requests.py) | an API's operations, and how one with its arguments becomes a request |
+| [jess/tools/services.py](../../jess/tools/services.py), [jess/tools/services_in_scripts.py](../../jess/tools/services_in_scripts.py) | the tools as a run gets them, and as a script does |
+| [jess/api/mcp.py](../../jess/api/mcp.py), [jess/api/mcp_local.py](../../jess/api/mcp_local.py), [jess/api/mcp_apis.py](../../jess/api/mcp_apis.py), [jess/api/oauth.py](../../jess/api/oauth.py) | `/api/mcp`, and `/oauth/callback`, where a service sends the browser back |
 
 ## Requests
 
@@ -59,6 +61,20 @@ A server made to run on your own computer runs in [the sandbox](sandbox.md) inst
 - **Its hosts** (`reached.py`): those its configuration names in an address, then those you add, 20 at most. `secrets` holds its keys to exactly these (`local_keys.py`), and refuses one that isn't on the web. The proxy refuses any other, and one card offers it (`mcp.host`): a yes adds it, from its next start, and a no, or a week without an answer, isn't asked again. Each of its keys, 5 at most, must be in every request ([egress.md](egress.md#keys)).
 - **Each use is allowed by `secrets` first** (`POST /mcp/uses`), by the same rules as a request to one on the web, though `jess` makes the call itself. Code Jess writes never gets these keys.
 
+## An API
+
+A service with no MCP server is connected from what its API's description says (tech §5.8). From your yes on it is a server like any other: its operations are tools, picked and pinned, its answers are someone else's words, its actions ask.
+
+- **Adding one:** `POST /api/mcp/apis`, with an `address` or the file itself (`description`). At an address, a run of its own fetches the page in the sandbox, with no key and nothing of yours (`connections.describe_api`). `POST …/read` reads it again, until you accepted.
+- **An OpenAPI file** (`openapi.py`), 3.0 or later, in JSON or YAML, is read by code, never by a model. An operation that Jess can't make, or that is too long, is left out and counted (`left_out`). Swagger 2 is refused, and says so (`not_an_api`).
+- **Anything else is documentation:** a [researcher](web-research.md) follows it and drafts the operations (`drafting.py`), 60 at most. Code keeps only what the pages it read say: the address, and each operation's method and path. `pages` names those pages.
+- **What is a read:** a GET whose name has no word for doing something, such as "send" or "delete". Everything else is an action that may delete, whatever the description says.
+- **Your yes** (`mcp.accept_api`): the proposal shows the hosts, where the key goes and the operations, and which hosts are on a domain registered in the last 30 days or that couldn't be checked. `POST …/accept` names the digest you saw, and may say another place for the key. Until then `secrets` knows nothing of the API, so it has no field for a key and no request leaves. Its hosts never change afterwards: for a new description, remove the API and connect it again.
+- **Its key** goes in the secure field, bound to those hosts, and `secrets` puts it in a header, in the address's query or as basic authentication. A token of an API that signs in with OAuth is pasted like a key. A key in a cookie isn't supported.
+- **A request is written by `secrets`** (`jess_secrets/mcp/apis.py`), from the operation it kept: `jess` names it with its arguments, never an address. It refuses an operation that wasn't picked, an action without its effect, and an argument that would lead elsewhere: a part of the path with a slash, `%`, `?`, `#`, a dot part or nothing in it, one that spells another operation's path, a header that changes the host or the method, a `_method` field. Redirects aren't followed. Files can't be sent.
+- **The test call** (`POST …/try`, and after the key is saved) is a picked read that needs no argument. With none, nothing is tried, and a wrong key shows at the first use.
+- **In a script,** `services_use` calls a tool of any connected service, an API's or a server's, by its name. It is [one of Jess's tools](scripts.md#jesss-tools-in-a-script): the script has no key and reaches no host for it, a read taints its run, and an action raises the card a chat's does.
+
 ## Health
 
 `working`, `expiring` or `broken`, as for an account. A refused sign-in or key is recorded by whatever met it, a run or a try: its tools leave every run at once, and one card says it (`mcp.ended`), with Reconnect. The run goes on. No answer changes nothing. The card closes once it works.
@@ -70,3 +86,5 @@ Removing a server deletes its secrets first, then its tools, your rules about th
 `tests/fake_mcp.py` is a server with its own sign-in, as a function of a request. `tests/test_secrets_mcp.py` holds what `secrets` refuses, `tests/test_mcp_sse.py` the older transport over real connections, `tests/test_mcp.py` the ways to connect, the pins, the spaces and the health, and `tests/test_mcp_actions.py` what no run gets around.
 
 `tests/test_local_mcp.py` connects a small Python server and a small Node one (`tests/local_servers.py`) from a pasted configuration, with the real `uv` and `npm` on invented indexes, and holds what they can't do. A stand-in for the proxy (`tests/egress_stand_in.py`) follows what the real `secrets` answers it; the proxy's own refusals are `tests/test_egress_proxy.py`, and what keeps runs apart is `jess sandbox-probe`. `tests/test_local_mcp_configuration.py` holds what is read from a configuration, `tests/test_local_mcp_secrets.py` what `secrets` refuses.
+
+`tests/fake_api.py` is an API with its file and its documentation. `tests/test_secrets_apis.py` holds what `secrets` refuses of one, `tests/test_api_descriptions.py` what is read from a file and kept of a draft, and `tests/test_apis.py` connects one each way, up to a read, an action's card and a script.

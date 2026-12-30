@@ -1,5 +1,6 @@
 """What `secrets` keeps of a server: where it goes or what it reaches, and the tools you picked. Passed on whole."""
 
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import select
@@ -18,7 +19,8 @@ from shared.mcp_contract import LocalKey, McpServer, Way, mcp_connection
 async def tell_secrets(session: AsyncSession, client: SecretsClient, server_id: UUID) -> None:
     row, tools = await read_server_row(session, server_id), await tool_rows(session, server_id)
     usable = [each for each in tools if is_usable(each)]
-    connection, more = mcp_connection(row.id), {}
+    connection = mcp_connection(row.id)
+    more: dict[str, Any] = {}
     if row.transport == "api":
         if row.problem == ServerProblem.NOT_ACCEPTED:
             return  # you haven't said yes to its hosts, so it has none

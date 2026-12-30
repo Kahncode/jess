@@ -4,15 +4,12 @@ import json
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid7
 
 import httpx2
 import pytest
-from jess.commands.effects.approved import carry_out_due
 
 from jess.commands import Actor, execute
-from jess.commands.decisions.answering import answer_card
-from jess.commands.decisions.templates import ApproveAnswer
 from jess.commands.decisions.views import read_decision
 from jess.commands.runs import agents
 from jess.commands.spaces import CreateSpace
@@ -22,6 +19,7 @@ from jess.tools.executor import Answered, call_tool
 from jess.worker.main import run_worker
 from tests.agent_run import agent_run
 from tests.connected_jess import VALUE_HEADERS
+from tests.effect_desk import EffectDesk, Things
 from tests.fake_api import DESCRIPTION, DOCS, HOST, KEY, FakeApi
 from tests.fake_openrouter import FakeOpenRouter, calls
 from tests.mcp_desk import offered, use
@@ -59,12 +57,13 @@ class ApiDesk:
         await self.give_key(server)
         return (await self.chat.write("POST", f"/mcp/servers/{server['id']}/try"))["value"]
 
-    async def yes(self, asked: Answered) -> None:
-        work, client = self.chat.work, self.chat.models.secrets
-        async with work.transaction() as session:
+    async def yes(self, asked: Answered) -> str:
+        """Your yes, and what became of it."""
+        effects = EffectDesk(self.chat.work, self.chat.models.secrets, Things(), self.chat.outside, self.space, uuid7())
+        async with self.chat.work.transaction() as session:
             card = await read_decision(session, UUID(str(asked.content["decision_id"])))
-            await answer_card(session, client, card.id, card.version, ApproveAnswer(approved=True))
-        await carry_out_due(work, client)
+        await effects.answer(card)
+        return (await effects.carry_out()).state
 
 
 @pytest.fixture
@@ -118,7 +117,7 @@ async def test_an_api_is_connected_from_its_openapi_file_and_a_post_asks_first(d
         asked = await use(held, "addnote", body={"text": "Call Ada"})
         assert asked.content["state"] == "asked", asked.content
         assert {method for method, _ in desk.api.asked()} == {"GET"}
-    await desk.yes(asked)
+    assert await desk.yes(asked) == "done"
     assert desk.api.notes["2"] == "Call Ada"
     assert [method for method, _ in desk.api.asked()].count("POST") == 1
 

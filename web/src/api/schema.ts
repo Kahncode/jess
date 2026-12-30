@@ -2664,6 +2664,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mcp/apis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add
+         * @description Add one to connect. `api.state` says when what it can do was read, and `api.offered` is what waits for your yes.
+         */
+        post: operations["add_api_mcp_apis_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/apis/{server_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept
+         * @description Your yes to its hosts and operations, as `offered` names what you saw. Its key can be given from then on.
+         */
+        post: operations["accept_api_mcp_apis__server_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/apis/{server_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Again
+         * @description Read its address again, as when it didn't answer. Until you accepted it.
+         */
+        post: operations["read_again_api_mcp_apis__server_id__read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mcp/configurations": {
         parameters: {
             query?: never;
@@ -5929,6 +5989,12 @@ export interface components {
             /** Thing Ids */
             thing_ids?: string[] | null;
         };
+        /** AcceptedApi */
+        AcceptedApi: {
+            key?: components["schemas"]["ApiKey"] | null;
+            /** Offered */
+            offered: string;
+        };
         /** AcceptedTool */
         AcceptedTool: {
             /** Offered */
@@ -6118,6 +6184,55 @@ export interface components {
          * @enum {string}
          */
         Api: "calendars" | "contacts" | "mail";
+        /** ApiHost */
+        ApiHost: {
+            /** Domain */
+            domain: string | null;
+            /** Host */
+            host: string;
+            /** Is New */
+            is_new: boolean | null;
+            /** Same Site */
+            same_site: boolean | null;
+        };
+        /**
+         * ApiKey
+         * @description Where an API takes its key.
+         */
+        ApiKey: {
+            /**
+             * At
+             * @default header
+             * @enum {string}
+             */
+            at: "header" | "query" | "basic";
+            /**
+             * Name
+             * @default Authorization
+             */
+            name: string;
+            /**
+             * Prefix
+             * @default Bearer
+             */
+            prefix: string;
+        };
+        /** ApiView */
+        ApiView: {
+            /** Address */
+            address: string | null;
+            /** Hosts */
+            hosts: string[];
+            key: components["schemas"]["ApiKey"] | null;
+            offered: components["schemas"]["OfferedApi"] | null;
+            /** Problem */
+            problem: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "reading" | "failed" | "offered" | "accepted";
+        };
         /** ApproveAnswer */
         ApproveAnswer: {
             /** Approved */
@@ -10314,6 +10429,20 @@ export interface components {
             address: string;
             channel: components["schemas"]["Channel"];
         };
+        /** NewApi */
+        NewApi: {
+            /** Address */
+            address?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
+        };
         /** NewChat */
         NewChat: {
             guide?: components["schemas"]["GuideContext"] | null;
@@ -10765,6 +10894,23 @@ export interface components {
             status: components["schemas"]["OccurrenceStatus"];
         };
         /**
+         * OfferedApi
+         * @description What to say yes to, whole.
+         */
+        OfferedApi: {
+            /** Digest */
+            digest: string;
+            /** Hosts */
+            hosts: components["schemas"]["ApiHost"][];
+            key: components["schemas"]["ApiKey"] | null;
+            /** Left Out */
+            left_out: number;
+            /** Operations */
+            operations: components["schemas"]["OfferedOperation"][];
+            /** Pages */
+            pages: string[] | null;
+        };
+        /**
          * OfferedException
          * @description The one firm rule to break for the task to fit, and when it would start.
          */
@@ -10779,6 +10925,19 @@ export interface components {
              * Format: date-time
              */
             starts_at: string;
+        };
+        /** OfferedOperation */
+        OfferedOperation: {
+            /** Acts */
+            acts: boolean;
+            /** Description */
+            description: string;
+            /** Name */
+            name: string;
+            /** Route */
+            route: string;
+            /** Title */
+            title: string;
         };
         /** OfferedVersion */
         OfferedVersion: {
@@ -11045,7 +11204,7 @@ export interface components {
             text: string;
         };
         /** @enum {string} */
-        "Part-Output": "title" | "description" | "input" | "acts" | "deletes";
+        "Part-Output": "title" | "description" | "input" | "acts" | "deletes" | "request";
         /** PartChat */
         PartChat: {
             /**
@@ -12814,6 +12973,7 @@ export interface components {
         ServerView: {
             /** Address */
             address: string | null;
+            api: components["schemas"]["ApiView"] | null;
             /** Broken Since */
             broken_since: string | null;
             /** Ends At */
@@ -12844,7 +13004,7 @@ export interface components {
             /** Tools */
             tools: components["schemas"]["ToolView"][];
             /** Transport */
-            transport: ("http" | "sse") | null;
+            transport: ("http" | "sse" | "api") | null;
             way: components["schemas"]["shared__mcp_contract__Way"];
         };
         /**
@@ -21491,6 +21651,141 @@ export interface operations {
             };
             /** @description No built app */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    add_api_mcp_apis_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewApi"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ServerView_"];
+                };
+            };
+            /** @description No such API or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `api_changed`: it was read again since your look. `api_accepted`: it is connected already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_an_api`: why its description can't be used, in `detail` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    accept_api_mcp_apis__server_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptedApi"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ServerView_"];
+                };
+            };
+            /** @description No such API or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `api_changed`: it was read again since your look. `api_accepted`: it is connected already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_an_api`: why its description can't be used, in `detail` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    read_again_api_mcp_apis__server_id__read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ServerView_"];
+                };
+            };
+            /** @description No such API or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `api_changed`: it was read again since your look. `api_accepted`: it is connected already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_an_api`: why its description can't be used, in `detail` */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
