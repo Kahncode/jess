@@ -10,13 +10,13 @@ from pathlib import Path
 from typing import TextIO
 
 from jess_host.image_signature import verify_image
-from jess_host.install import brain_image, host_tools, layout, release, release_note, stack
+from jess_host.install import host_tools, layout, part_images, release, release_note, stack
 from jess_host.install.actions import Action, apply_all
 from jess_host.install.machine import InstallError
 from jess_host.install.system import SystemMachine
 from jess_host.update import api, config_folder, database, folders, registry, vault_file
 from jess_host.update.context import updates_folder
-from jess_host.update.images import parse_images, unused_brains
+from jess_host.update.images import parse_images, unused_parts
 from jess_host.update.ports import Answer, Checked, Disk, Health, LocalImage, Mode, PauseStatus, Release, UpdateError
 from jess_host.update.state import timestamp
 
@@ -95,7 +95,7 @@ class SystemInstance:
         try:
             with release.image_files(self.machine, target.image) as files:
                 compose = (files / "deploy" / "compose.yaml").read_text(encoding="utf-8")
-                brain_image.fetch(self.machine, compose, _signed)
+                part_images.fetch(self.machine, compose, _signed)
                 shutil.rmtree(staged, ignore_errors=True)
                 staged.mkdir(mode=0o700, parents=True)
                 shutil.copytree(files / "deploy", staged / "deploy")
@@ -239,9 +239,9 @@ class SystemInstance:
         listed = self._command("docker", "image", "ls", "--digests", "--no-trunc", "--format", "{{json .}}", repository)
         return parse_images(listed, repository)
 
-    def unused_brain_images(self, kept: list[Release]) -> list[str]:
+    def unused_part_images(self, kept: list[Release]) -> list[str]:
         try:
-            return unused_brains(self.machine, kept, self.images)
+            return unused_parts(self.machine, kept, self.images)
         except InstallError as error:
             raise UpdateError(str(error)) from error
 

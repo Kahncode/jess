@@ -188,7 +188,7 @@ class _Planning:
 
     async def _gather(self, now: datetime) -> Gathered:
         async with self.work.transaction() as session:
-            return await gather(session, now, self._held, self._focus)
+            return await gather(session, now, self._held, self._focus, self.of.week)
 
     async def _with_travel(self, gathered: Gathered) -> Week:
         """The week with the time to get around. What Google Maps doesn't tell counts for nothing: never a guess."""
@@ -202,7 +202,7 @@ class _Planning:
                 if (calendar := await jess_calendar(session)) is None:
                     raise RefusedError(Refusal(why=WhyRefused.NO_JESS_CALENDAR))
                 await hold_syncs(session, {calendar.account_id})
-                if await gather(session, now, self._held, self._focus) != gathered:
+                if await gather(session, now, self._held, self._focus, self.of.week) != gathered:
                     return False
                 await self._record(session, calendar, replace(gathered, week=week), plan)
                 # The trips of the blocks as they are now

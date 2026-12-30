@@ -5,7 +5,8 @@ None is outside `secrets`: not in an environment, a setting, a file mounted in a
 known by the form their service gives them, so one is found under any name. The message says where, never what.
 
 In the files, only text is searched. Not in `vault/`, whose values are encrypted, nor in `db/`, `index/` and `backups/`,
-which are databases' own and compressed: what `index/` holds is in `data/` too.
+which are databases' own and compressed: what `index/` holds is in `data/` too. Nor in `imports/`: a dump may well hold
+keys, which code takes out before a model reads any of it, and it is deleted after a time (tech §4.8).
 """
 
 import re
@@ -16,7 +17,7 @@ from jess_host.doctor.core import Result, Status, check
 from jess_host.doctor.facts import Context
 
 _CONFIG = ("config", "config/secrets")
-_NOT_SEARCHED = ("vault", "db", "index", "backups")
+_NOT_SEARCHED = ("vault", "db", "index", "backups", "imports")
 
 
 @dataclass(frozen=True)

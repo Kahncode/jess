@@ -41,6 +41,7 @@ export const VOICES: Schemas["VoiceModelView"][] = [
 
 const ROLES: Choices["roles"] = [
   { role: "chat", follows: "main", own: null },
+  { role: "research", follows: "main", own: null },
   { role: "classifier", follows: "cheap", own: null },
   { role: "speech_to_text", follows: "cheapest_speech", own: null },
   { role: "embeddings", follows: null, own: null },

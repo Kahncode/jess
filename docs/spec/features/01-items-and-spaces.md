@@ -42,8 +42,10 @@ Jess's behaviour follows facets, not type names: measure → tracked (script whe
 **Waiting** is a status, never an owner. It comes with who you're waiting on, for what, and when to chase. The owner stays who it was, so when the wait ends it's clear who continues.
 
 **Repeating (D55, D56).** Something repeats in one of two ways:
-- **On a schedule:** every 2 years from a date (the car's inspection), every Monday, the 1st of each month. Doing one late doesn't move the next.
+- **On a schedule:** every 2 years from a date (the car's inspection), every Monday, the 1st of each month. It comes every so many days, weeks, months or years; on chosen days of the week, on days of the month (the last included) or on its first, second, third, fourth or last Monday, say; in chosen months of a year. It goes on until you stop it, until a date, or for a number of times. Doing one late doesn't move the next.
 - **After you last did it:** 12 months after the last oil change. The next date counts from the day you did it, so there is only ever one open.
+
+Either way it can have a time of day; without one, it is some time that day. Before you save how it repeats, Jess says the next dates back.
 
 Each time it comes is an **occurrence**, which can be moved, skipped or changed alone. Ticking it finishes that occurrence; the item stays, with the next one. For a schedule, you choose once what a missed one does: **still needed** (the default) keeps it open, marked late, until you do it, while the next comes on its own date; **skip if missed** records it as missed when the next one comes, so a chore like watering never piles up. Jess doesn't ask about each missed one. Times follow you when you travel (§7b), unless you fix their time zone.
 

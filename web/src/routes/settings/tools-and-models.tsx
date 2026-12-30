@@ -1,6 +1,5 @@
 // Settings, Tools and models (setup-notices.js; features §21, tech §4.3): the two models, brain search's, speech's, reading aloud's and the
-// one of each job, each with its price, what the month cost, its limit, and the limits by space and project. Web search, reading pages and the
-// browser come with the parts of Jess that use them.
+// one of each job, each with its price, what searches the web, what the month cost, its limit, and the limits by space and project.
 
 import { useQuery } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
@@ -27,6 +26,7 @@ import { ModelLine } from "@/routes/models/picker";
 import { TwoModels } from "@/routes/models/two-models";
 import { JOBS, needsTools, SLOTS } from "@/routes/models/words";
 import { Section } from "@/routes/settings/section";
+import { Tools } from "@/routes/settings/web-search";
 import { stepAddress } from "@/routes/setup/data";
 import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
@@ -229,6 +229,7 @@ export function ToolsAndModels() {
     <div className="two">
       <div className="page">
         <Models />
+        <Tools />
       </div>
       <div className="page">
         <ThisMonth />

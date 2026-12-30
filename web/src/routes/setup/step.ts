@@ -33,6 +33,8 @@ export interface SetupStep {
   title: string;
   /** How it knows it is done. Without one, it is done once you are signed in: signing in itself. */
   done: DoneWhen | null;
+  /** Who it is for, when not everyone: it isn't in the wizard, the count nor Settings until the data says so. */
+  when?: DoneWhen;
   /** Skip, with its words when not "Skip for now" and a note beside it; `false` when it can't be skipped. */
   skip: false | { label?: string; note?: string };
   /** Jess's words and the card, then `<StepEnd>`: the wizard gives the count, Skip and Back around it. */

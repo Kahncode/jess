@@ -10,7 +10,7 @@ from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -19,6 +19,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.layer import Actor, Command, Executed, execute
 from jess.commands.runs.leases import HeldRun
 from jess.jobs import Work
+
+if TYPE_CHECKING:
+    # Its model is found through the commands
+    from jess.outside.gate import Gate
 
 # Everything a run may do by itself: your items and labels, the brain, the blocks on the Jess calendar and replans; and ask you.
 # Your scheduling rules, your settings and the spending cap change only on your tap (D93): never add a command that writes
@@ -46,6 +50,13 @@ RUN_COMMANDS = frozenset(
         "brain.forget",
         # What comes out of a part of a ritual, on the page you gave it: the marked parts of one that has any
         "rituals.keep",
+        # The weekly review, opened and settled in a chat, as you say there
+        "reviews.open",
+        "reviews.correct",
+        "reviews.answer",
+        "reviews.keep",
+        "reviews.finish",
+        "reviews.skip",
         # Who it is with. When a person can be reached, and what is known of them, is yours to say
         "items.set_people",
         "people.start_page",
@@ -59,6 +70,9 @@ RUN_COMMANDS = frozenset(
         "blocks.unpin",
         "plan.write",
         "plan.next_week",
+        # The scripts Jess writes, once they passed their checks. From a run that read someone else's words, only a draft
+        "library.keep",
+        "library.keep_draft",
         # Questions to you: each has its own change set
         "plan.close_cards",
         "decisions.raise",
@@ -70,6 +84,12 @@ RUN_COMMANDS = frozenset(
         "own_events.record_told",
     }
 )
+
+
+# The grants for the tools of the servers you connected (`services`), which are no tools of code's: to read, and to act
+SERVICE_READS, SERVICE_ACTIONS = "services.read", "services.act"
+# What each may run, as a tool's `commands`
+SERVICE_COMMANDS = {SERVICE_READS: frozenset[str](), SERVICE_ACTIONS: frozenset({"effects.request"})}
 
 
 class GivenTo(StrEnum):
@@ -84,17 +104,30 @@ class GivenTo(StrEnum):
     INTERVIEW = "interview"
     # A run another run started
     SUB_RUN = "sub_run"
+    # One that searches and reads the web: it has nothing of yours but its question
+    RESEARCHER = "researcher"
 
 
 IN_INTERVIEWS = frozenset({GivenTo.INTERVIEW})
-EVERY_RUN = frozenset(GivenTo) - IN_INTERVIEWS
+RESEARCHERS = frozenset({GivenTo.RESEARCHER})
+EVERY_RUN = frozenset(GivenTo) - IN_INTERVIEWS - RESEARCHERS
 # A sub-run never asks you anything: only the run that started it does (tech §1.4)
 NOT_SUB_RUNS = EVERY_RUN - {GivenTo.SUB_RUN}
+SUB_RUNS = RESEARCHERS | {GivenTo.SUB_RUN}
 # Only you start a replan or move a block, by saying so
 CHAT_ONLY = frozenset({GivenTo.CHAT})
 # A part of a ritual has the tools of a chat, as its words are yours (tech §3.13). Not those that change a ritual
 IN_RITUALS = frozenset({GivenTo.RITUAL})
 CHATS = CHAT_ONLY | IN_RITUALS
+
+
+@dataclass(frozen=True)
+class Stopped:
+    """A script asked you something, and stopped: the card, and where it was, as JSON, to go on from with your answer."""
+
+    decision_id: UUID
+    title: str
+    state: dict[str, Any]
 
 
 @dataclass(frozen=True)
@@ -105,6 +138,10 @@ class Result:
     content: BaseModel
     # The card it raised for you
     decision_id: UUID | None = None
+    # What the program it ran printed, for Show work: the model reads `content` alone
+    output: str | None = None
+    # It hasn't ended: `content` is only for the record
+    stopped: Stopped | None = None
 
 
 @dataclass(frozen=True)
@@ -114,6 +151,10 @@ class Call:
     held: HeldRun
     commands: frozenset[str]
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
+    # What words from outside go through, as the run's own calls. None: the run's by itself
+    gate: Gate | None = None
+    # Of a script that asked you something: where it was, with your answer
+    goes_on: dict[str, Any] | None = None
 
     @property
     def work(self) -> Work:

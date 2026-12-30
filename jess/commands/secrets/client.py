@@ -12,15 +12,11 @@ from uuid import UUID
 import httpx2
 from pydantic import AwareDatetime, TypeAdapter
 
-from jess.commands.layer import NotForRunsError
 from jess.commands.secrets.calling import Sent
 from jess.commands.secrets.egress import EgressCalls
+from jess.commands.secrets.mcp import McpCalls
 from jess.commands.secrets.push import PushCalls
-from jess.commands.secrets.refusals import (
-    SecretsLostError,
-    SecretsUnavailableError,
-)
-from jess.commands.secrets.streaming import OpenedStream, opened
+from jess.commands.secrets.streaming import OpenedStream
 from jess.settings import SecretsSettings
 from shared.approval_contract import Approve
 from shared.calendar_contract import UseCalendar
@@ -29,6 +25,7 @@ from shared.effect_contract import Claim, Grant, TrustRules
 from shared.forward_contract import ForwardRequest, ForwardResponse, RevokeRun, RunLease
 from shared.heartbeat_contract import Heartbeat, HeartbeatView
 from shared.mail_contract import SendProbe
+from shared.mcp_contract import MCP_STREAM_PATH, McpRequest
 from shared.secrets_contract import (
     VALUE_MEDIA_TYPE,
     BucketView,
@@ -63,15 +60,15 @@ _SIGN_SECONDS = 20
 _SIGN_IN_SECONDS = 30
 # Longer than the broker waits for the service, after refreshing a sign-in
 _FORWARD_SECONDS = 90
-# What a run asked for, as its refusal says it
-_YOURS = "what you allowed"
+# Longer than a server's tool may take to begin its answer, after renewing a sign-in
+_TOOL_SECONDS = 150
 _READS = frozenset({"GET", "HEAD"})
 _HELD: TypeAdapter[list[Held]] = TypeAdapter(list[Held])
 _HEARTBEAT: TypeAdapter[HeartbeatView | None] = TypeAdapter(HeartbeatView | None)
 _EVENTS: TypeAdapter[list[SecretEvent]] = TypeAdapter(list[SecretEvent])
 
 
-class SecretsClient(EgressCalls, PushCalls):
+class SecretsClient(EgressCalls, McpCalls, PushCalls):
     def __init__(self, settings: SecretsSettings, transport: httpx2.AsyncBaseTransport | None = None) -> None:
         """`transport`: tests give the service itself."""
         super().__init__(settings, transport)
@@ -104,21 +101,22 @@ class SecretsClient(EgressCalls, PushCalls):
 
     async def keep_grant(self, grant: Grant) -> None:
         """Pass your yes on. Never for a run, which can't make one."""
-        self._not_for_runs()
+        self.not_for_runs()
         await self._call("POST", "/grants", body=grant.model_dump_json())
 
     async def keep_rules(self, rules: TrustRules) -> None:
         """Pass your trust rules on, all of them. Never for a run."""
-        self._not_for_runs()
+        self.not_for_runs()
         await self._call("PUT", "/trust-rules", body=rules.model_dump_json())
-
-    def _not_for_runs(self) -> None:
-        if self.in_run:
-            raise NotForRunsError(_YOURS)
 
     @property
     def in_run(self) -> bool:
         return self._lease is not None
+
+    @property
+    def acting(self) -> bool:
+        """It is one effect's (`for_effect`)."""
+        return self._effect is not None
 
     async def revoke_run(self, run: RevokeRun) -> None:
         """Have `secrets` refuse whatever this run still asks for with this token, or an older one."""
@@ -160,19 +158,20 @@ class SecretsClient(EgressCalls, PushCalls):
         return ForwardResponse.model_validate_json(answer)
 
     async def stream(self, request: ForwardRequest) -> OpenedStream:
-        """
-        The same, with the answer as it arrives. Close it, whatever becomes of it: that ends the request.
+        """The same, with the answer as it arrives (`_open`)."""
+        return await self._open(STREAM_PATH, self._leased(request).model_dump_json(), _FORWARD_SECONDS)
 
-        SecretsLostError, or NoAnswerError but not NotSentError: the service may have got the request all the same.
+    async def stream_mcp(self, request: McpRequest, *, acts: bool) -> OpenedStream:
         """
-        body, headers = self._leased(request).model_dump_json(), await self._headers("application/json")
-        sent = self._client.build_request("POST", STREAM_PATH, content=body, headers=headers, timeout=_FORWARD_SECONDS)
-        try:
-            return await opened(await self._client.send(sent, stream=True))
-        except httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout:
-            raise SecretsUnavailableError from None
-        except httpx2.RequestError:
-            raise SecretsLostError from None
+        One request of the MCP client (tech §5.2). `acts`: it calls an action, so it names the effect it is.
+
+        ServerRefusedError: the server takes neither the key nor the sign-in any more.
+        """
+        says: dict[str, Any] = {} if self._lease is None else {"run": self._lease()}
+        sent = self._sent if acts else Sent()
+        body = request.model_copy(update=says | ({"effect": self._effect} if acts else {})).model_dump_json()
+        with sent.trying():
+            return await self._open(MCP_STREAM_PATH, body, _TOOL_SECONDS)
 
     def _leased(self, request: ForwardRequest) -> ForwardRequest:
         says: dict[str, Any] = {} if self._lease is None else {"run": self._lease()}
@@ -210,9 +209,13 @@ class SecretsClient(EgressCalls, PushCalls):
         """Your backup bucket, never its key. SecretNotFoundError: none is set up."""
         return BucketView.model_validate_json(await self._call("GET", f"/bucket?user={user}"))
 
-    async def copy_to_bucket(self, user: UUID) -> BucketView:
-        """Have `secrets` copy the local backups that changed. A long copy goes on after the answer."""
-        path = f"/bucket/copy?user={user}"
+    async def copy_to_bucket(self, user: UUID, saved_to: str | None = None) -> BucketView:
+        """
+        Have `secrets` copy the local backups that changed. A long copy goes on after the answer.
+
+        `saved_to`: the last file of the database's changes known to be whole, however new.
+        """
+        path = f"/bucket/copy?user={user}" + (f"&saved_to={saved_to}" if saved_to else "")
         return BucketView.model_validate_json(await self._call("POST", path, wait=_BUCKET_TIMEOUT_SECONDS))
 
     async def old_backups(self, asked: Cleanup) -> OldBackups:

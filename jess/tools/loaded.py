@@ -23,6 +23,7 @@ from jess.commands.injection.origins import event_is_outside, outside_items
 from jess.commands.items.common import ItemFields, ItemRef, QuotesItemError
 from jess.commands.items.next_step import StepWait
 from jess.commands.layer import CommandError
+from jess.commands.mcp.using import ServiceAnswer
 from jess.commands.sources.views import SourceFile, SourcePassage
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.connection_models import CalendarRow
@@ -47,6 +48,8 @@ class Loaded:
     sources: dict[UUID, set[UUID]] = field(default_factory=dict)
     # Of an account's mail
     threads: set[ThreadRef] = field(default_factory=set)
+    # The servers that answered
+    servers: dict[UUID, bool] = field(default_factory=dict)
     untrusted: bool = False
 
 
@@ -69,6 +72,8 @@ def loaded_in(content: BaseModel) -> Loaded:
             found.sources.setdefault(model.source_id, set()).add(model.passage_id)
         elif isinstance(model, ThreadRef):
             found.threads.add(model)
+        elif isinstance(model, ServiceAnswer):
+            found.servers[model.server_id] = model.untrusted
         for name in _ITEM_FIELDS & type(model).model_fields.keys():
             found.items.update(_ids(getattr(model, name)))
         found.whole.update(_whole(model))
@@ -138,6 +143,10 @@ async def record_sources(session: AsyncSession, run_id: UUID, loaded: Loaded) ->
     # Someone else is in it
     rows += [
         {"kind": "thread", **none, **each.model_dump(), "untrusted": True} for each in sorted(loaded.threads, key=str)
+    ]
+    rows += [
+        {"kind": "server", **none, "connection_id": server_id, "untrusted": untrusted}
+        for server_id, untrusted in sorted(loaded.servers.items())
     ]
     if rows:
         values = [{"id": uuid.uuid7(), **shared, **row} for row in rows]

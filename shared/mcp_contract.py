@@ -1,0 +1,155 @@
+"""
+Connecting an MCP server on the web (tech §5.2), as `jess` and the `secrets` container say it to each other.
+
+`jess` speaks MCP and knows the tools; `secrets` is the only way to the server. It keeps where the connection goes and
+which of its tools were picked (`McpServer`), signs in, and adds the key or the token to each request (`McpRequest`),
+which it reads first: a call of any other tool, or of an action nothing allowed, isn't sent.
+"""
+
+from enum import StrEnum
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import Base64Bytes, Field, StringConstraints
+
+from shared.effect_contract import Claim
+from shared.forward_contract import RunLease
+from shared.secrets_contract import Connection, Data
+from shared.sign_in_contract import AccountRef
+from shared.tool_use import ToolName
+
+# Where a service sends the browser back, under Jess's address. It is typed at a service for an app made there
+MCP_REDIRECT_PATH = "/oauth/callback"
+MCP_STREAM_PATH = "/mcp/stream"
+MCP_REFUSED = "mcp_refused"
+_PREFIX = "mcp:"
+MAX_TOOLS = 500
+LONGEST_ADDRESS = 2048
+
+Address = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=LONGEST_ADDRESS)]
+HeaderName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9-]{1,64}$")]
+HeaderPrefix = Annotated[str, StringConstraints(pattern=r"^[A-Za-z ]{0,32}$")]
+_Tools = Annotated[tuple[ToolName, ...], Field(max_length=MAX_TOOLS)]
+
+
+def mcp_connection(connection_id: UUID) -> str:
+    """How the vault names a server's connection."""
+    return f"{_PREFIX}{connection_id}"
+
+
+def is_mcp(connection: str) -> bool:
+    return connection.startswith(_PREFIX)
+
+
+class Way(StrEnum):
+    """How Jess signs in to a server, in the order they are offered. Stored: never rename one."""
+
+    # It lets anyone in
+    OPEN = "open"
+    # Jess registers itself there, and you sign in
+    REGISTRATION = "registration"
+    KEY = "key"
+    # You make an app at the service, and sign in with it
+    APP = "app"
+
+
+class McpRefusal(StrEnum):
+    """Why a server can't be connected, or a request to it wasn't answered. The `refusal` `secrets` answers."""
+
+    # What answers there isn't an MCP server
+    NOT_A_SERVER = "not_a_server"
+    # It asks for a sign-in and doesn't say where, in a form Jess trusts
+    NO_SIGN_IN = "no_sign_in"
+    REGISTRATION_REFUSED = "registration_refused"
+    CLIENT_REFUSED = "client_refused"
+    STATE_REFUSED = "state_refused"
+    CANCELLED = "sign_in_cancelled"
+    SIGN_IN_REFUSED = "sign_in_refused"
+    ENDED = "sign_in_ended"
+    KEY_REFUSED = "key_refused"
+    # `secrets` doesn't know Jess's address, so there is nowhere to come back to
+    NO_ADDRESS = "no_address"
+    # Nothing to sign in with yet
+    NOT_SIGNED_IN = "not_signed_in"
+
+
+class McpServer(Data):
+    """A connection as `secrets` keeps it: where it goes, how it signs in, and the tools that were picked."""
+
+    user: UUID
+    connection: Connection
+    # Never another one: a new address is a new connection
+    address: Address
+    way: Way
+    # Where its key goes: `<header>: <prefix><key>`
+    key_header: HeaderName = "Authorization"
+    key_prefix: HeaderPrefix = "Bearer "
+    reads: _Tools = ()
+    actions: _Tools = ()
+
+
+class LookAt(Data):
+    address: Address
+
+
+class McpLook(Data):
+    """What a server asks for: nothing (`open`), or a sign-in, in the ways it leaves."""
+
+    ways: tuple[Way, ...]
+
+
+class OpenApp(Data):
+    """A secure field for the client ID and secret of the app you made at the service, in JSON (`AppTyped`)."""
+
+    account: AccountRef
+
+
+class AppTyped(Data):
+    client_id: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[\x21-\x7e]{1,500}$")]
+    # None: the service gave none
+    client_secret: Annotated[
+        str | None, StringConstraints(strip_whitespace=True, pattern=r"^[\x21-\x7e]{1,2000}$"), Field(repr=False)
+    ] = None
+
+
+class StartMcpSignIn(Data):
+    account: AccountRef
+
+
+class StartedMcpSignIn(Data):
+    """The service's address to open: good once, within `seconds`."""
+
+    address: str
+    seconds: int
+
+
+_Brought = Annotated[str, Field(max_length=8192)]
+
+
+class FinishMcpSignIn(Data):
+    """What the redirect brought, as it came: `secrets` checks it."""
+
+    state: _Brought
+    code: Annotated[_Brought | None, Field(repr=False)] = None
+    error: _Brought | None = None
+    # Who says it answers (RFC 9207)
+    iss: _Brought | None = None
+
+
+class SignedInServer(Data):
+    user: UUID
+    connection: Connection
+
+
+class McpRequest(Data):
+    """One HTTP request of the MCP client. `body` is one JSON-RPC message, which `secrets` reads."""
+
+    user: UUID
+    connection: Connection
+    run: RunLease | None = None
+    # The effect a call of an action makes; None for all the rest
+    effect: Claim | None = None
+    method: Literal["GET", "POST", "DELETE"]
+    url: Annotated[str, StringConstraints(max_length=8192)]
+    headers: dict[str, str] = Field(default_factory=dict)
+    body: Base64Bytes = b""

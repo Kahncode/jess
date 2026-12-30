@@ -31,6 +31,8 @@ _PRIORITIES = {
     "wake": Priority.ROUTINE,
     "test_fire": Priority.ROUTINE,
     "ritual": Priority.ROUTINE,
+    # You wait for it
+    "ritual_try": Priority.CHAT,
     "background": Priority.BACKGROUND,
 }
 

@@ -20,14 +20,18 @@ export const quietQuery = liveQuery({
   tables: ["windows", "time_ranges", "settings"],
 });
 
-export const ritualsQuery = liveQuery({
-  queryKey: ["rituals"],
-  queryFn: async () => dataOf(await api.GET("/api/rituals")),
+/** What starts the key of every query on push. */
+export const PUSH_KEY = ["push"];
+
+/** Whether this device gets notifications. */
+export const pushHereQuery = liveQuery({
+  queryKey: [...PUSH_KEY, "here"],
+  queryFn: async () => dataOf(await api.GET("/api/push")).on,
   tables: ["change_sets"],
 });
 
 export const pushDevicesQuery = liveQuery({
-  queryKey: ["push", "devices"],
+  queryKey: [...PUSH_KEY, "devices"],
   queryFn: async () => dataOf(await api.GET("/api/push/devices")),
   tables: ["change_sets"],
 });

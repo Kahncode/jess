@@ -21,6 +21,7 @@ import {
   isKit,
   isRestoreTest,
   isUncertain,
+  isWeeklyReview,
 } from "@/routes/inbox/data";
 import { FoundThings } from "@/routes/inbox/found-card";
 import { InjectionWarning, Uncertain } from "@/routes/inbox/effect-cards";
@@ -188,6 +189,38 @@ function Failed({ card, ...on }: { card: Card } & Answering) {
   );
 }
 
+/** The weekly review: Start opens it and answers nothing, so the card stays until the review is done or skipped. */
+function WeeklyReview({ card, ...on }: { card: Card } & Answering) {
+  const keys = useCardKeys();
+  const router = useRouter();
+  const payload = card.payload;
+  if (payload.template !== "choose") return null;
+  const buttons = payload.options.map(({ key: id, label }, i): ButtonAnswer => {
+    const answer = { id, label, shortcut: keys.question[i] };
+    return id === "start"
+      ? {
+          ...answer,
+          action: "run",
+          primary: true,
+          onOpen: () => void router.navigate({ href: "/review" }),
+        }
+      : { ...answer, action: "skip" };
+  });
+  return (
+    <DecisionCard
+      question={payload.title}
+      why={payload.line && <Markdown className="muted" text={payload.line} />}
+      decideBy={{ text: "It stays here until you do it or skip it." }}
+      answers={{ kind: "confirm", buttons }}
+      onAnswer={(id) => {
+        const label = buttons.find((button) => button.id === id)?.label ?? id;
+        on.onAnswer({ template: "choose", option: id }, label);
+      }}
+      onDone={on.onDone}
+    />
+  );
+}
+
 const KNOWN: readonly string[] = ["choose", "confirm", "fill_in", "approve"];
 
 function Account({ card, soon, ...on }: { card: Card; soon: boolean } & Answering) {
@@ -233,6 +266,7 @@ export function InboxCard({
   if (isUncertain(card)) return <Uncertain card={card} {...on} />;
   if (isKit(card)) return <KitCard card={card} />;
   if (isAccount(card)) return <Account card={card} soon={soon} {...on} />;
+  if (isWeeklyReview(card)) return <WeeklyReview card={card} {...on} />;
   if (card.kind === FAILED || isRestoreTest(card)) return <Failed card={card} {...on} />;
   const asked = <Question card={card} soon={soon} across={across} onLater={onLater} {...on} />;
   return isFound(card) ? (

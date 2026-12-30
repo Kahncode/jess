@@ -16,6 +16,7 @@
 @import "./screens.css" layer(components);
 @import "./plan.css" layer(components);
 @import "./today.css" layer(components);
+@import "./review.css" layer(components);
 @import "./chats.css" layer(components);
 @import "./capture.css" layer(components);
 @import "./added.css" layer(components);

@@ -109,6 +109,13 @@ class Routine:
     # One of your check-ins, by its title: what can wait does until then, and it may notify you when it has something to
     # tell (tech §3.12)
     check_in: str | None = None
+    # The check-in's notification says its run's output, "Two done, three slipped.", rather than that it is there. Words
+    # of code alone: nothing of what it read
+    tells_output: bool = False
+    # Whether it should start a little later, for what it would tell is still being worked out: a few minutes at most
+    holds_back: Callable[[AsyncSession, datetime], Awaitable[bool]] | None = None
+    # It has nothing to do as it is, as a ritual with every part off: it has no next time, and isn't run now
+    empty: bool = False
 
 
 ROUTINES: dict[str, Routine] = {}

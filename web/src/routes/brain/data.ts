@@ -7,10 +7,13 @@ export type Page = Schemas["PageView"];
 export type PageName = Schemas["PageName"];
 export type Folder = Schemas["FolderView"];
 export type Fact = Schemas["FactView"];
+export type Conflict = Schemas["ConflictView"];
 export type Answer = Schemas["AnswerView"];
 export type Kind = Schemas["PageKind"];
 
 const TABLES = ["brain_pages"];
+// With the questions about its facts
+const OF_A_PAGE = [...TABLES, "fact_conflicts"];
 
 export const brainQuery = liveQuery({
   queryKey: ["brain", "tree"],
@@ -22,7 +25,7 @@ export const pageQuery = (path: string) =>
   liveQuery({
     queryKey: ["brain", "page", path],
     queryFn: async () => dataOf(await api.GET("/api/brain/page", { params: { query: { path } } })),
-    tables: TABLES,
+    tables: OF_A_PAGE,
   });
 
 /** Its latest changes, the newest first. */

@@ -8,17 +8,17 @@ import { useRouter } from "@tanstack/react-router";
 import { Button, LinkButton } from "@/components/button";
 import { Line, Lines } from "@/components/surfaces";
 import { Section } from "@/routes/settings/parts";
-import { setupSteps, stepAddress, useStepsDone } from "@/routes/setup/data";
+import { stepAddress, useSetupSteps, useStepsDone } from "@/routes/setup/data";
 import { onboardingQuery } from "@/routes/setup/progress";
 
 const HERE = "/settings/you";
 
 export function SetupPart() {
   const router = useRouter();
-  const steps = setupSteps();
-  const done = useStepsDone(steps);
+  const steps = useSetupSteps();
+  const done = useStepsDone(steps ?? []);
   const { data: progress } = useQuery(onboardingQuery);
-  if (!progress || done.includes(undefined)) return null;
+  if (!steps || !progress || done.includes(undefined)) return null;
   const go = (href: string) => () => void router.navigate({ href });
   const skipped = (id: string) => progress.marks[id] === "skipped";
   const left = steps.filter((step, i) => !done[i] && (skipped(step.id) || progress.finished_at));

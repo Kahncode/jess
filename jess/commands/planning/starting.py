@@ -1,7 +1,7 @@
 """Starting a run of the planner, on your word: its row and its job, in the request's transaction."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from sqlalchemy import select
@@ -61,23 +61,23 @@ class NoSuchPlanError(NotFoundError):
         super().__init__("No such plan to keep")
 
 
-async def start_replan(session: AsyncSession) -> PlanRunView:
-    """The replan under way, if there is one."""
+async def start_replan(session: AsyncSession, week: date | None = None) -> PlanRunView:
+    """The replan under way, if there is one. `week`: only from that week on, by its first day."""
     await end_interrupted(session)
     if (now := await running(session)) is not None:
-        if now.kind is PlanRunKind.REPLAN:
+        if now.kind is PlanRunKind.REPLAN and week in (None, now.week):
             return now
         raise PlanningNowError
-    return await _start(session, PlanRunKind.REPLAN)
+    return await _start(session, PlanRunKind.REPLAN, week=week)
 
 
-async def replan_in_run(session: AsyncSession, run_id: UUID) -> UUID:
+async def replan_in_run(session: AsyncSession, run_id: UUID, week: date | None = None) -> UUID:
     """A replan that an agent run carries out itself, with no job: it writes in the run's lease and change set."""
     await end_interrupted(session)
     if await running(session) is not None:
         raise PlanningNowError
     plan_id = uuid.uuid7()
-    await new_run(session, plan_id, PlanRunKind.REPLAN, asked_by_run_id=run_id)
+    await new_run(session, plan_id, PlanRunKind.REPLAN, asked_by_run_id=run_id, week=week)
     return plan_id
 
 
@@ -129,7 +129,7 @@ async def allow_exception(session: AsyncSession, item_id: UUID, rule_id: UUID, s
     return await _start(session, PlanRunKind.EXCEPTION, item_id=item_id, rule_id=rule_id, place_at=starts_at)
 
 
-async def _start(session: AsyncSession, kind: PlanRunKind, **what: UUID | datetime) -> PlanRunView:
+async def _start(session: AsyncSession, kind: PlanRunKind, **what: UUID | datetime | date | None) -> PlanRunView:
     run_id = uuid.uuid7()
     job_id = await defer(session, run_plan, run_id=str(run_id))
     await new_run(session, run_id, kind, job_id=job_id, **what)

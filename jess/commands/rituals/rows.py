@@ -25,6 +25,7 @@ from jess.commands.rituals.spec import (
     RitualPartView,
     RitualSpec,
     RitualView,
+    Shipped,
 )
 from jess.db.brain_models import BrainPage
 from jess.db.ritual_models import Ritual, RitualPart
@@ -91,6 +92,7 @@ async def list_rituals(session: AsyncSession) -> list[RitualView]:
             routine=routine_of(row.id),
             is_on=routine_of(row.id) in on,
             name=row.name,
+            shipped=Shipped(row.shipped) if row.shipped else None,
             schedule=schedule_of(row),
             answered=row.answered,
             parts=tuple(_part(each, paths) for each in parts if each.ritual_id == row.id),
@@ -123,13 +125,15 @@ def _part(row: RitualPart, paths: dict[UUID, str]) -> RitualPartView:
     return RitualPartView(id=row.id, is_on=row.is_on, name=part.name, part=part, page_gone=gone)
 
 
-async def write_ritual(session: AsyncSession, spec: RitualSpec, was: RitualView | None) -> UUID:
+async def write_ritual(
+    session: AsyncSession, spec: RitualSpec, was: RitualView | None, shipped: Shipped | None = None
+) -> UUID:
     """The ritual's rows as the spec says. A part that stays keeps its row; one left out goes."""
     user_id = await require_user(session)
     ritual_id = was.id if was else uuid.uuid7()
     values = {"name": spec.name, "answered": spec.answered, **_time_values(spec.schedule)}
     if was is None:
-        await session.execute(insert(Ritual).values(id=ritual_id, user_id=user_id, **values))
+        await session.execute(insert(Ritual).values(id=ritual_id, user_id=user_id, shipped=shipped, **values))
     else:
         await session.execute(update(Ritual).where(Ritual.id == ritual_id).values(**values))
     values_of_parts = await part_values(session, spec, was)
@@ -169,7 +173,7 @@ async def _part_values(session: AsyncSession, spec: RitualPartSpec, was: RitualP
     if was is not None and was.page_gone and isinstance(was.part, OwnPart) and was.part.kept_on == spec.part.kept_on:
         return values  # as it was: the page may come back
     kept = spec.part.kept_on
-    page_id = None if kept is None else await _page_id(session, kept)
+    page_id = None if kept is None else await page_id_of(session, kept)
     return values | {"page_id": page_id, "new_page": kept.new if kept else None}
 
 
@@ -181,7 +185,8 @@ def _settings(part: BuiltInPart) -> dict[str, Any]:
         raise PartSettingsError(kind.label) from error
 
 
-async def _page_id(session: AsyncSession, kept: KeptOn) -> UUID:
+async def page_id_of(session: AsyncSession, kept: KeptOn) -> UUID:
+    """Refused when it isn't there, or can't be kept on."""
     if kept.page == CORE_FACTS:
         # Read in every conversation, whoever's words it holds
         raise BadPathError(kept.page)

@@ -35,6 +35,18 @@ export function useBrainWrites() {
           )
         ).value,
       ),
+    /** Which of two facts that contradict each other is right, or both; none leaves them as they are. */
+    choose: async (conflict: string, right: string[]) =>
+      show(
+        (
+          await write((init) =>
+            api.POST("/api/brain/page/facts/choose", {
+              body: { conflict_id: conflict, right },
+              ...init,
+            }),
+          )
+        ).value,
+      ),
     /** `base`: the version it started from. Throws `page_changed` when another was saved since. */
     save: async (path: string, text: string, base: string | null) =>
       show(

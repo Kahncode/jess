@@ -7,6 +7,8 @@ import pytest
 import yaml
 from jess_host.install import layout
 
+from jess_sandbox.checks import MOST_PROCESSES
+
 COMPOSE = Path(__file__).parents[1] / "deploy" / "compose.yaml"
 JESS = {"migrate", "api", "worker"}  # the services of the jess image
 
@@ -98,6 +100,17 @@ def test_the_database_s_backups_are_made_with_no_network_and_never_written_by_je
     assert files["read_only"]
 
 
+def test_only_jess_reaches_what_you_bring_to_import(services: dict[str, dict[str, Any]]) -> None:
+    """By its own mount, or by one of the whole folder, which no container has."""
+    holders = {
+        name
+        for name, service in services.items()
+        for mount in _mounts(service)
+        if mount["source"].rstrip("/").endswith(("/imports", "}"))
+    }
+    assert holders == {"api", "worker"}
+
+
 def test_only_jess_reaches_the_files_you_add(services: dict[str, dict[str, Any]]) -> None:
     holders = {
         (name, mount["source"].rsplit("}/", 1)[1])
@@ -159,6 +172,36 @@ def test_the_brain_reads_the_pages_writes_its_index_and_reaches_jess_alone(
     assert networks["brain"]["internal"] is True
 
 
+def test_the_sandbox_mounts_nothing_of_yours_and_shares_its_networks_with_jess_alone(
+    services: dict[str, dict[str, Any]],
+) -> None:
+    sandbox = services["sandbox"]
+    assert not {"ports", "cap_add", "env_file"} & set(sandbox)
+    # The proxy's certificate authority, which is public
+    assert [(each["target"], each["read_only"]) for each in sandbox["volumes"]] == [("/etc/jess/ca", True)]
+    assert (sandbox["secrets"], set(sandbox["environment"])) == (["sandbox_token"], {"JESS_SANDBOX_RUNS"})
+    assert set(sandbox["networks"]) == {"sandbox", "jess-sandbox"}
+    # What the container refuses to start above
+    assert sandbox["deploy"]["resources"]["limits"]["pids"] == MOST_PROCESSES
+    # No other container's user: what a run that got out could open is nobody's
+    assert sandbox["user"] not in {service.get("user") for name, service in services.items() if name != "sandbox"}
+    assert not [
+        option for option in sandbox["security_opt"] if option.endswith(("seccomp=unconfined", "apparmor=unconfined"))
+    ]
+    assert {name for name, service in services.items() if "jess-sandbox" in service.get("networks", [])} == {
+        "api",
+        "worker",
+        "sandbox",
+    }
+    assert {name for name, service in services.items() if "sandbox_token" in service.get("secrets", [])} == {
+        "api",
+        "worker",
+        "sandbox",
+    }
+    networks = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))["networks"]
+    assert all(networks[name]["internal"] for name in sandbox["networks"])
+
+
 def test_the_sandbox_s_way_out_shares_its_keys_with_nobody(services: dict[str, dict[str, Any]]) -> None:
     egress = services["egress"]
     assert (egress["networks"], egress["secrets"]) == (
@@ -181,6 +224,7 @@ def test_the_sandbox_s_way_out_shares_its_keys_with_nobody(services: dict[str, d
         ("egress-keys", "run-tokens", False),
         ("egress-keys", "sandbox-ca", False),
         ("egress", "egress-keys", True),
+        ("sandbox", "sandbox-ca", True),
         ("secrets", "run-tokens", True),
     }
     assert services["egress-keys"]["network_mode"] == "none"
@@ -188,7 +232,11 @@ def test_the_sandbox_s_way_out_shares_its_keys_with_nobody(services: dict[str, d
         network: {name for name, service in services.items() if network in service.get("networks", [])}
         for network in ("sandbox", "egress-secrets", "egress-internet")
     }
-    assert on_them == {"sandbox": {"egress"}, "egress-secrets": {"egress", "secrets"}, "egress-internet": {"egress"}}
+    assert on_them == {
+        "sandbox": {"egress", "sandbox"},
+        "egress-secrets": {"egress", "secrets"},
+        "egress-internet": {"egress"},
+    }
     assert {name for name, service in services.items() if "egress_token" in service.get("secrets", [])} == {
         "egress",
         "secrets",

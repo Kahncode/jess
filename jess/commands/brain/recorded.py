@@ -11,8 +11,7 @@ One transaction at a time changes the brain: each holds its lock until it ends.
 """
 
 from collections.abc import Callable, Mapping, Sequence
-from contextlib import suppress
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from uuid import UUID, uuid7
 from zoneinfo import ZoneInfo
@@ -20,7 +19,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import delete, insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.brain.files import FILES_FAILED, BrainFiles, BrainUnavailableError, Changes, version_of
+from jess.commands.brain.files import FILES_FAILED, BrainFiles, BrainUnavailableError, Changes, changing, version_of
 from jess.commands.brain.identity import id_of
 from jess.commands.brain.in_runs import run_at_work
 from jess.commands.brain.known import UNMARKED, Confidence, Fact, Known
@@ -31,11 +30,11 @@ from jess.commands.brain.page import Page
 from jess.commands.brain.paths import CORE_FACTS, name_of
 from jess.commands.brain.provenance import move_sources
 from jess.commands.changes import RecordedChange
-from jess.commands.layer import ACTOR_SETTING, Actor, ChangeSetRow, CommandError, ReadAgainError, recording
+from jess.commands.layer import ACTOR_SETTING, Actor, ChangeSetRow, CommandError, recording
 from jess.commands.settings import read_settings
 from jess.data_repo import Area, DataRepo
-from jess.db.brain_models import BrainPage
-from jess.db.database import data_root, in_thread_to_its_end, on_failure
+from jess.db.brain_models import BrainPage, FactConflict
+from jess.db.database import data_root, in_thread_to_its_end
 from jess.db.pause import refuse_while_read_only
 from jess.db.user import require_user
 
@@ -84,9 +83,14 @@ async def in_files[T](work: Callable[[], T]) -> T:
         raise BrainUnavailableError(msg) from error
 
 
-async def today(session: AsyncSession) -> date:
+async def day_of(session: AsyncSession, at: datetime) -> date:
+    """Where the user is at home."""
     settings = await read_settings(session)
-    return datetime.now(ZoneInfo(settings.home_time_zone or settings.time_zone or "UTC")).date()
+    return at.astimezone(ZoneInfo(settings.home_time_zone or settings.time_zone or "UTC")).date()
+
+
+async def today(session: AsyncSession) -> date:
+    return await day_of(session, datetime.now(UTC))
 
 
 async def known_by_writing(session: AsyncSession) -> Callable[[Fact], Known]:
@@ -168,6 +172,7 @@ async def _write_row(  # noqa: PLR0913 - the row and what it follows
     if version is None:
         if there is not None:
             await follow(session, there, None)
+            await session.execute(delete(FactConflict).where(FactConflict.page_id == there))
             await session.execute(delete(BrainPage).where(BrainPage.id == there))
         return
     if there is None:
@@ -200,16 +205,29 @@ async def write_page(  # noqa: PLR0913 - the page, and whose it is
 
     A new page's row has the id the page holds, if any. `person_id`: who it is about, when they had none.
     """
-    content = None if now is None else now.content()
-    if content == was:
-        return
-    if was is not None and not keeps_the_rest(was, now) and await run_at_work(session) is not None:
-        raise OutsideMarksError
-    if now is not None:
-        refuse_over_cap(path, now)
-    page_id = None if now is None else id_of(now)
-    await _write_row(session, path, version_of(content), page_id, person_id=person_id)
-    await _change_files(session, {path: (was, content)}, summary)
+    await write_pages(session, {path: (was, now)}, summary, person_id=person_id)
+
+
+async def write_pages(
+    session: AsyncSession,
+    pages: Mapping[str, tuple[bytes | None, Page | None]],
+    summary: str,
+    *,
+    person_id: UUID | None = None,
+) -> None:
+    """Several, in this order and in one commit: each as it was, and as it is from now on."""
+    contents = {path: (was, None if now is None else now.content()) for path, (was, now) in pages.items()}
+    changes = {path: (was, content) for path, (was, content) in contents.items() if content != was}
+    for path, (was, content) in changes.items():
+        now = pages[path][1]
+        if was is not None and not keeps_the_rest(was, now) and await run_at_work(session) is not None:
+            raise OutsideMarksError
+        if now is not None:
+            refuse_over_cap(path, now)
+        page_id = None if now is None else id_of(now)
+        await _write_row(session, path, version_of(content), page_id, person_id=person_id)
+    if changes:
+        await _change_files(session, changes, summary)
 
 
 async def rename_page(session: AsyncSession, path: str, to: str, linking: Mapping[str, Page], summary: str) -> None:
@@ -232,21 +250,7 @@ async def rename_page(session: AsyncSession, path: str, to: str, linking: Mappin
 
 
 async def _change_files(session: AsyncSession, changes: Changes, summary: str) -> None:
-    files = brain_files(session)
-
-    def take_back() -> None:
-        for path, (was, content) in changes.items():
-            # Changed since: it is someone else's now
-            with suppress(ReadAgainError):
-                files.write(path, was, was=content)
-        files.repo.commit(Area.BRAIN, "take back what was not kept", within=tuple(changes))
-
-    def change() -> None:
-        files.change(changes, summary)
-        # Here, not after the wait: a cancellation meanwhile is raised by it, and the file has changed
-        on_failure(session, take_back)
-
-    await in_files(change)
+    await in_files(changing(session, brain_files(session), changes, summary))
 
 
 def wrote_pages(changes: Sequence[RecordedChange]) -> bool:

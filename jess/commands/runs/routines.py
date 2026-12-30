@@ -55,6 +55,13 @@ class RoutineOffError(CommandError):
         super().__init__(f"The routine {name} is off")
 
 
+class NothingInItError(CommandError):
+    code = "nothing_in_it"
+
+    def __init__(self) -> None:
+        super().__init__("Every part of it is off, so there is nothing to run")
+
+
 async def label(session: AsyncSession, name: str, *, capital: bool = True) -> str:
     """The routine's name in plain words, as its cards say it: "The invoice check", or "the invoice check"."""
     words = await label_of(session, name)
@@ -167,6 +174,8 @@ async def run_or_try(session: AsyncSession, name: str) -> Executed[None]:
 
     A test-fire changes nothing of yours until it worked, so it is only an entry in Activity, never undone.
     """
+    if (await registered(session, name)).empty:
+        raise NothingInItError
     if await is_on(session, name):
         return await execute(session, RunRoutineNow(name=name), actor=Actor.YOU)
     from jess.commands.runs.starting import try_routine  # noqa: PLC0415 - starting runs routines

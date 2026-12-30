@@ -21,7 +21,7 @@ from jess.commands.automations import AutomationView, list_automations
 from jess.commands.conditions.pausing import PauseCondition, ResumeCondition
 from jess.commands.runs.pausing import MoveNextRoutine, PauseRoutine, ResumeRoutine, SetRoutineSpace, SkipNextRoutine
 from jess.commands.runs.registry import RoutineName
-from jess.commands.runs.routines import registered, run_or_try
+from jess.commands.runs.routines import run_or_try
 
 router = APIRouter(prefix="/automations", tags=["automations"])
 _REFUSED: dict[int | str, dict[str, Any]] = {
@@ -53,7 +53,6 @@ async def get_automations(session: Session) -> list[AutomationView]:
 @router.post("/routines/{name}/run-now", responses=_REFUSED)
 async def run_routine_now(session: Session, name: RoutineName) -> Written[None]:
     """Run it now; a routine never on is test-fired, and goes on once that run worked."""
-    await registered(session, name)
     return Written.of(await run_or_try(session, name))
 
 

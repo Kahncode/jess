@@ -10,8 +10,8 @@ type Check = keyof Schemas["BucketTest"];
 type Problem = Schemas["BucketProblem"];
 export type BucketGuide = Guide<BucketField, Check, Problem> & { test: GuideTest<Check, Problem> };
 
-const TEST: GuideTest<Check, Problem> = {
-  button: "Test the bucket",
+export const BUCKET_TEST: GuideTest<Check, Problem> = {
+  button: "Test and save the bucket",
   checks: {
     write_read: { text: "I can write and read it" },
   },
@@ -70,7 +70,7 @@ function guide(id: string, name: string, bucket: Sentence, key: Sentence): Bucke
       { title: "Make a key for this bucket only", line: key },
       { title: "Bring them here", fields: FIELDS },
     ],
-    test: TEST,
+    test: BUCKET_TEST,
   };
 }
 

@@ -211,6 +211,40 @@ it("adds a window, and says why one can't be removed", async () => {
   expect(await screen.findByRole("button", { name: /^Mornings, Monday/ })).toBeInTheDocument();
 });
 
+it("says which windows are for work, and keeps it through a move and a new name", async () => {
+  const jess = await open();
+  const before = jess.windows[0];
+  fireEvent.click(block("Work, Monday, 09:00 to 18:00"));
+  const card = within(await screen.findByRole("region", { name: "Work, Monday" }));
+  fireEvent.click(card.getByRole("switch", { name: "This is work", checked: false }));
+  expect(await card.findByRole("switch", { checked: true })).toBeInTheDocument();
+  await waitFor(() => {
+    expect(jess.windows[0]).toEqual({ ...before, work: true });
+  });
+  expect(await screen.findByRole("button", { name: /Undo/ })).toBeInTheDocument();
+
+  keys("Work, Monday, 09:00 to 18:00", "ArrowDown", 2);
+  await screen.findByRole("button", { name: "Work, Monday, 10:00 to 19:00" });
+  fireEvent.change(card.getByLabelText("Name"), { target: { value: "Office" } });
+  fireEvent.blur(card.getByLabelText("Name"));
+  await waitFor(() => {
+    expect(jess.windows[0]?.name).toBe("Office");
+  });
+  expect(jess.windows[0]?.work).toBe(true);
+});
+
+it.each([true, false])("adds a window that is for work only when you say so: %s", async (work) => {
+  const jess = await open();
+  fireEvent.click(screen.getByRole("button", { name: "Add a window" }));
+  const form = within(screen.getByRole("form", { name: "A new window" }));
+  fireEvent.change(form.getByLabelText("Name"), { target: { value: "Mornings" } });
+  if (work) fireEvent.click(form.getByRole("switch", { name: "This is work" }));
+  fireEvent.click(form.getByRole("button", { name: "Add it" }));
+  await waitFor(() => {
+    expect(jess.windows.at(-1)).toMatchObject({ name: "Mornings", work });
+  });
+});
+
 it("removes one of its times with a key, and the window with its last", async () => {
   const jess = await open({
     windows: [

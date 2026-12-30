@@ -36,7 +36,15 @@ const ask = (field: HTMLElement, text: string) => {
 /** The project "Ski week" on screen. */
 async function openProject() {
   const project = item("p1", { title: "Ski week", preset: "project" });
-  const around = { place: null, parent: null, children: [], links: [], waits: [], log: [] };
+  const around = {
+    place: null,
+    people: [],
+    parent: null,
+    children: [],
+    links: [],
+    waits: [],
+    log: [],
+  };
   const repeat = new FakeTimes().repeatOf("p1");
   const jess = fakeChats(
     {},

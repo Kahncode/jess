@@ -38,6 +38,11 @@ brain:
   token_file: "/run/secrets/brain_token"
   relay_host: "embeddings"
 
+# Where programs run, on the `jess-sandbox` network (tech §1.6)
+sandbox:
+  url: "http://runs:8085"
+  token_file: "/run/secrets/sandbox_token"
+
 # The local backups (tech §2.8), mounted by deploy/compose.yaml: the worker writes the data folder's, and both read when
 # the database's last one was
 backups:
@@ -56,3 +61,11 @@ captures:
 # The files you add, kept as they are, mounted by deploy/compose.yaml (tech §2.9)
 sources:
   root: "/srv/jess/sources"
+
+# The files of the tasks' runs (tech §1.7): no backup has them
+workspaces:
+  root: "/srv/jess/workspaces"
+
+# What you brought to be imported, for a time and in no backup, mounted by deploy/compose.yaml (tech §4.8)
+imports:
+  root: "/srv/jess/imports"

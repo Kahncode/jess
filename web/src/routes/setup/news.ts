@@ -5,16 +5,16 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
 import { write } from "@/lib/api";
-import { newsOf, setupSteps, useFeatures, useStepsDone } from "@/routes/setup/data";
+import { newsOf, useFeatures, useSetupSteps, useStepsDone } from "@/routes/setup/data";
 import { onboardingQuery } from "@/routes/setup/progress";
 
 /** Send what is new once per opening of the app, when there is something: what can't go now goes next time. */
 export function useSetupNews() {
-  const steps = setupSteps();
-  const done = useStepsDone(steps);
+  const steps = useSetupSteps();
+  const done = useStepsDone(steps ?? []);
   const features = useFeatures();
   const { data: progress } = useQuery(onboardingQuery);
-  const news = newsOf(steps, done, features, progress);
+  const news = steps ? newsOf(steps, done, features, progress) : null;
   const sent = useRef(false);
   const key = news && JSON.stringify(news);
   useEffect(() => {

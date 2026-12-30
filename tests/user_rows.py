@@ -16,6 +16,7 @@ from jess.commands.backups.going_back import ReportedGoBack, record_going_back
 from jess.commands.backups.restore_test import ReportedRestoreTest, record_restore_test
 from jess.commands.brain.in_runs import RunAtWork
 from jess.commands.brain.provenance import note_source
+from jess.commands.brain.recorded import brain_files, in_files
 from jess.commands.calendars import journal
 from jess.commands.calendars.reading import EventsRead, period_to_copy
 from jess.commands.calendars.saving import save_events
@@ -36,6 +37,7 @@ from jess.commands.runs.leases import NewRun, RunKind, open_run
 from jess.commands.scheduling.spans import Span
 from jess.commands.secrets.recording import record_secret_events
 from jess.commands.spaces import CreateSpace
+from jess.commands.tidying.looking import digests, note_looked_at
 from jess.commands.updates.results import ReportedResult, record_result
 from jess.db.connection_models import CalendarRow
 from jess.db.model_models import EmbeddingModel, SpeechModel, VoiceModel
@@ -46,10 +48,11 @@ from jess.providers.writing import EventContent
 from jess.tools.loaded import Loaded, record_sources
 from shared.approval_contract import Action
 from tests.conftest import signed_in_token
+from tests.import_desk import fill_imports
 from tests.mail_rows import fill_mail
 from tests.push_desk import fill_push
 from tests.secrets_service import FakeVault, added, used
-from tests.source_rows import fill_sources
+from tests.source_rows import fill_sources, fill_workspace
 from tests.writing_desk import fill_writing
 
 # Commands whose examples together write in every table that a command writes: running all of them takes ten times longer,
@@ -58,10 +61,12 @@ FILLING = [
     "agreement.save_soul",
     "backups.delete_old",
     "blocks.follow_google",
+    "brain.ask_which",
     "notifications.less",
     "calendars.keep_jess_calendar",
     "captures.skip",
     "captures.sort",
+    "code.allow_host",
     "connections.look_back",
     "costs.set_limit",
     "effects.ask_again",
@@ -70,9 +75,12 @@ FILLING = [
     "items.note_area",
     "items.set_hours",
     "items.split",
+    "library.keep",
+    "library.keep_draft",
     "mail.close_meeting",
     "mail.correct",
     "mail.record_move",
+    "mcp.save_tools",
     "models.set_role",
     "onboarding.raise_news",
     "own_events.record_told",
@@ -80,8 +88,11 @@ FILLING = [
     "people.ask_in_touch",
     "people.claim_address",
     "plan.write",
+    "reviews.keep",
+    "reviews.keep_time",
     "rituals.keep",
     "routines.turn_on",
+    "send_list.leave",
     "series.advance",
     "settings.change",
     "slow_burn.leave_alone",
@@ -89,9 +100,15 @@ FILLING = [
     "travel.follow_google",
     "trust.set_rule",
     "updates.offer",
+    "workspaces.more_room",
     "writing.add_part",
 ]
 
+# What a run read of the library, which its tools note
+_READ: LiteralString = (
+    "INSERT INTO library_reads (run_id, path, user_id, version)"
+    " SELECT id, 'library/shared/dates.py', user_id, repeat('a', 40) FROM runs LIMIT 1"
+)
 PLANNING_ROWS: list[LiteralString] = [
     "INSERT INTO measures (id, user_id, item_id, name, method) VALUES (uuidv7(), jess_user_id(), :item, 'km', 'asked')",
     (
@@ -123,8 +140,11 @@ async def fill(session: AsyncSession) -> None:
     item = await example_item(session, "Run 10 km")
     await write_to_log(session, item.id, EntryKind.NOTE, "6.5 km, slow but fine.", actor=Actor.YOU)
     await fill_sources(session, item.id)
+    await fill_workspace(session, item.id)
+    await fill_imports(session)
     await fill_planning_tables(session, item.id)
     await fill_run_tables(session, item.id)
+    await session.execute(text(_READ))
     await fill_writing(session)
     await fill_push(session)
     await start_replan(session)
@@ -208,3 +228,5 @@ async def fill_run_tables(session: AsyncSession, item_id: UUID) -> None:
         await note_source(
             session, "people/Marta.md", "Prefers email", (RunAtWork(run_id, tainted=False, chat_id=None), None)
         )
+    pages = await in_files(brain_files(session).pages)
+    await note_looked_at(session, digests(pages))

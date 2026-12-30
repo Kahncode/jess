@@ -121,3 +121,10 @@ export function progressLine(item: Pick<Item, "progress" | "done_kind">): {
 }
 
 export { plural };
+
+/** "2nd", "3rd", "21st". */
+export function ordinal(n: number): string {
+  const teen = n % 100 > 10 && n % 100 < 14;
+  const end = teen ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th");
+  return `${String(n)}${end}`;
+}

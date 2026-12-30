@@ -26,12 +26,13 @@ REPO = Path(__file__).resolve().parent.parent
 COMPOSE_FILE = REPO / "deploy" / "compose.yaml"
 DEFAULT_ROOT = REPO / ".tmp" / "jess"
 DEFAULT_IMAGE = "jess:local"
-# The one deploy/compose.yaml names, until a release puts its own there
+# Those deploy/compose.yaml names, until a release puts its own there
 BRAIN_IMAGE = "jess-brain:local"
+SANDBOX_IMAGE = "jess-sandbox:local"
 DEFAULT_ADDRESS = "http://localhost:8080"
 
 # Shared folders: setgid, so new files get the group; owner and group read and write; nothing for others (tech §1.14)
-SHARED_FOLDERS = ("data", "backups", "backups/data", "backups/sources", "captures", "sources", "workspaces")
+SHARED_FOLDERS = ("data", "backups", "backups/data", "backups/sources", "captures", "sources", "imports", "workspaces")
 SHARED_MODE = 0o2770
 # db/ belongs to the postgres image's user, which only needs to pass through it to its own data folder
 DB_MODE = 0o711
@@ -43,7 +44,9 @@ SECRETS_MODE = 0o700
 # `secrets-key` writes the key there on the first start
 VAULT_FOLDERS = ("vault", "config/vault-key", "backups/vault")
 # The keys of the sandbox's way out, which its one-shot `egress-keys` makes (tech §1.4)
-EGRESS_FOLDERS = ("config/egress-keys", "config/run-tokens", "config/sandbox-ca")
+EGRESS_FOLDERS = ("config/egress-keys", "config/run-tokens")
+# The certificate of the sandbox's way out, which the sandbox reads as a user of its own
+SANDBOX_CA, SANDBOX_CA_MODE = "config/sandbox-ca", 0o755
 VAULT_MODE = 0o700
 # The brain's search index, made again when it is missing (tech §6.2)
 INDEX, INDEX_MODE = "index", 0o700
@@ -55,8 +58,16 @@ SECRETS = {
     "updater_token": 0o400,
     "secrets_token": 0o400,
     "brain_token": 0o400,
+    # The sandbox reads it as a user of its own
+    "sandbox_token": 0o444,
     "egress_token": 0o400,
 }
+# The sandbox's AppArmor profile, where the server has AppArmor, as `jess layout` writes and loads it. AppArmor's own
+# service loads that folder at each boot
+PROFILE = REPO / "host" / "jess_host" / "install" / "jess-sandbox.apparmor"
+PROFILE_TARGET = Path("/etc/apparmor.d/jess-sandbox")
+APPARMOR_ON = Path("/sys/module/apparmor/parameters/enabled")
+APPARMOR_LOADED = Path("/sys/kernel/security/apparmor/profiles")
 
 
 def prepare(root: Path, image: str, address: str = DEFAULT_ADDRESS) -> Path:
@@ -68,6 +79,7 @@ def prepare(root: Path, image: str, address: str = DEFAULT_ADDRESS) -> Path:
     _folder(root / INDEX, INDEX_MODE)
     for name in VAULT_FOLDERS + EGRESS_FOLDERS:
         _folder(root / name, VAULT_MODE)
+    _folder(root / SANDBOX_CA, SANDBOX_CA_MODE)
     for name, mode in SECRETS.items():
         path = root / "config" / "secrets" / name
         if not path.exists():
@@ -81,7 +93,27 @@ def prepare(root: Path, image: str, address: str = DEFAULT_ADDRESS) -> Path:
         encoding="utf-8",
     )
     env_file.chmod(0o640)
+    load_profile()
     return env_file
+
+
+def load_profile() -> None:
+    """The sandbox doesn't start without its profile where there is AppArmor. Loading it takes root, so it asks sudo."""
+    if not APPARMOR_ON.exists() or APPARMOR_ON.read_text(encoding="utf-8").strip() != "Y":
+        return
+    if PROFILE_TARGET.exists() and PROFILE_TARGET.read_bytes() == PROFILE.read_bytes() and _profile_loaded():
+        return
+    print(f"Loading the sandbox's AppArmor profile, {PROFILE_TARGET}, with sudo")
+    install = ["sudo", "install", "--mode=644", str(PROFILE), str(PROFILE_TARGET)]
+    if run(install) or run(["sudo", "apparmor_parser", "--replace", "--write-cache", str(PROFILE_TARGET)]):
+        sys.exit("error: the sandbox's AppArmor profile isn't loaded, so the sandbox can't start")
+
+
+def _profile_loaded() -> bool:
+    try:
+        return "jess-sandbox (enforce)" in APPARMOR_LOADED.read_text(encoding="utf-8").splitlines()
+    except PermissionError:
+        return True  # Root alone reads the list. AppArmor's service loaded the file at boot
 
 
 def _folder(path: Path, mode: int) -> None:
@@ -99,9 +131,11 @@ def run(command: list[str]) -> int:
 
 
 def build(image: str) -> int:
-    """Jess's image, then the brain's. Returns the first failure's exit code."""
-    code = run(["docker", "build", "-t", image, "-f", "jess/Dockerfile", "."])
-    return code or run(["docker", "build", "-t", BRAIN_IMAGE, "-f", "jess_brain/Dockerfile", "."])
+    """Jess's image, the brain's and the sandbox's. Returns the first failure's exit code."""
+    code = 0
+    for tag, folder in ((image, "jess"), (BRAIN_IMAGE, "jess_brain"), (SANDBOX_IMAGE, "jess_sandbox")):
+        code = code or run(["docker", "build", "-t", tag, "-f", f"{folder}/Dockerfile", "."])
+    return code
 
 
 def main(argv: list[str] | None = None) -> int:

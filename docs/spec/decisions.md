@@ -809,6 +809,80 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Risk accepted:* a voice that takes less than 300 characters at once isn't offered, and with the phone locked the sound may pause, so the screen is kept on.
 *Became:* [tech §1.16, §6.5].
 
+## Import (28/12/26)
+
+**D177. Import is a skill Jess uses in a chat, whenever you have something to bring, in parts that each wait in the Inbox.** It takes a dump, from anywhere; a connection is another way to get one, never needed. Nothing is written for one assistant or one app. The dump is deleted 30 days after its last part is answered.
+*Why:* people move over in steps and from several places. A large import fits in no context and in no sitting: a run and a card per part solves both, and what you answer on one spares questions on the next. A dump is a copy of a whole life, which a kept source isn't.
+*Rejected:* a step of the onboarding, or a page in Settings; one screen to review it all; a limit on the number of questions, which would leave most imports half understood; reading an assistant's own backup, which holds its keys and changes with its versions; keeping dumps for good.
+*Became:* [features §4b], [tech §4.8].
+
+**D178. Notes you wrote count as said by you when imported.** Jess asks who wrote them. What another assistant remembered stays its claim.
+*Why:* a page with a claim taints every run that reads it (§1.3), so a whole vault of claims would make nearly every chat ask more.
+*Risk accepted:* outside words you once pasted in a note, and that the classifier missed, count as yours.
+*Rejected:* every imported page as `claimed`.
+*Became:* [features §4b], [tech §4.8].
+
+## The web, connections and other agents (28/12/26)
+
+**D179. Jess has no catalogue of services in its code.** How a service connects, and which one to recommend, is looked up on the spot, from its own pages, by a skill, and shown before anything is connected. The code keeps only what holds for all: keys in the vault, reads on and actions asking, pinned descriptions, results untrusted. Google's calendar and mail stay built in, since the product depends on them (D67).
+*Why:* services, gateways and their addresses change every week, like models (§4.3). A list in the code would be wrong soon, and would favour whoever is on it.
+*Rejected:* a curated catalogue with logos and checked addresses; a suggested search service; adapters for well-known services.
+*Risk accepted:* a page can lie about where a service is. The card shows both domains and warns when they differ or are new.
+*Became:* [features §18b], [tech §5.2, §5.4].
+
+**D180. Searching the web never asks. What is limited is which addresses may be opened.** Queries are no longer checked for confidentiality. A run opens only addresses it was given word for word.
+*Why:* a question before each search would make research useless, and other assistants don't ask either. A search goes to the service you chose; an address made up by a tricked run goes to whoever tricked it.
+*Rejected:* a card for a query that uses private notes; a list of allowed sites.
+*Risk accepted:* your search service sees what Jess looks for, private matters included; a hostile page can still learn a little from which of its links is opened.
+*Became:* [features §18, §18b], [tech §1.5, §5.4].
+
+**D181. Jess searches and reads pages by itself, from where it runs, and from your home when it can.** No key, no account, no cost. A connection or the model provider's search can take over if you choose it. The home route (D36) comes with web research instead of the browser. Jess suggests it, and once set up it is used by default for searches and pages.
+*Why:* the simplest thing that works, with nothing to sign up for. Search engines and sites often refuse a data center; Jess is in a tailnet already, so a home connection is a few minutes away, without giving Jess the home network.
+*Rejected:* the model provider's paid search as the default; a paid search or page-reading service as the default; moving to a paid search when the free one is refused; pages waiting for your computer to be on.
+*Risk accepted:* public engines may refuse, change their pages, or not allow automatic searches in their terms. Then search fails, says so, and you can choose another way.
+*Supersedes:* in D36, direct as the default, for searches and pages only. The browser keeps its rules.
+*Became:* [features §18b], [tech §5.4, §5.5], M14 in the plan.
+
+**D182. MCP servers that run locally are supported like the others, in the sandbox.** With the same configuration other assistants take.
+*Why:* many services have only that, and what works in another assistant should work in Jess.
+*Rejected:* web servers only, with local ones as an exception; running them in `jess`, beside the data.
+*Became:* [features §18b], [tech §5.2].
+
+**D183. Another agent can talk to Jess, by a right of its key that is off at first.** Its words count as that agent's, never as yours.
+*Why:* an agent at work has things to ask and to hand over that no route foresees. If its words counted as yours, whoever tricks it could make Jess act at once.
+*Rejected:* items only; a talking key that can approve, or that acts as you.
+*Risk accepted:* a key that can talk can learn anything Jess knows in its spaces.
+*Became:* [features §18b], [tech §1.20].
+
+**D184. Google can't limit Jess to a folder, so the vault does.** The token can read all of Drive; `secrets` lets through only what is under the folders you picked, and the screen says so.
+*Why:* Google's narrow permission doesn't cover what is in a folder, and picking files one by one is no way to share a project.
+*Rejected:* a service account the folder is shared with, one more long-lived key; copying the folder into Jess.
+*Became:* [features §18b], [tech §5.1].
+
+## A run's memory (28/12/26)
+
+**D185. A run's memory limit covers the memory its processes map, and the container's limit alone holds the rest.** (28/12/26) The kernel holds each process, and the service adds up all the run's processes every quarter of a second and ends the run when it is over. The rest is shared memory a program wrote then let go of, and what waits in sockets and pipes: only the container's 2 GB limits it. Files are in memory too: they count toward the 2 GB, under a size limit of their own for each folder. No kernel limit for each run is built now.
+*Why:* a run that fills the container can make the kernel end another run, but it reaches no data and not the server.
+*Later:* a cgroup for each run is the way to close it.
+*Became:* [tech §1.6].
+
+## Files of changes (28/12/26)
+
+**D186. PostgreSQL's file of changes is closed by each copy to the bucket, no longer every minute.** (28/12/26) An idle Jess made 1,440 files a day, each an upload kept for good. Now `jess` closes the file in use just before each copy, and Postgres does it by itself after 65 minutes at most. `backups`, a superuser, gives `jess` the right to, and to nothing else.
+*Accepted:* losing `db/` alone may lose about an hour, not a minute. The backups are on the same disk, so what loses one usually loses both, and that was an hour already. An idle Jess still makes one small file a copy.
+*Rejected:* keeping the minute and writing less: any committed write closes a file, one to an `UNLOGGED` table too (measured on Postgres 18), so every tick, heartbeat and poll would have to stop. Skipping a copy when only bookkeeping changed: a list of tables that don't count, and one wrong entry leaves changes out of the backups without a word.
+*Became:* [tech §2.8].
+
+## Packages of scripts (28/12/26)
+
+**D187. A script's packages are taken ready-made, never built.** (28/12/26) Only wheels are looked up and installed. One the index has as source alone is refused, and Jess says so.
+*Why:* building a package runs its code while it is installed, and that code could write the lock and the answers Jess checks the package by. Nearly every package in use has a wheel.
+*Narrows:* D163, "any published package".
+*Rejected:* building in the installing run, which reaches nothing of yours but would no longer be believed; a second run for building, for a few packages that would also need a compiler in the image.
+*Became:* [tech §4.6].
+
+---
+
 ## Visual direction (06–13/12/26)
 
 Input to the design gate (plan, gate D). Superseded in part: the accent's value and the nod mark by D37, the paper by D43, what amber means by D44, the motion by D45.

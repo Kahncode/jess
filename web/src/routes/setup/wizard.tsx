@@ -11,7 +11,14 @@ import { api } from "@/api/client";
 import { Warning } from "@/components/surfaces";
 import { returnTo } from "@/lib/return-to";
 import { refusalText } from "@/routes/settings/data";
-import { placeOf, setupKeys, setupSteps, stepAddress, useStepsDone } from "@/routes/setup/data";
+import {
+  placeOf,
+  setupKeys,
+  stepAddress,
+  stepsForAll,
+  useSetupSteps,
+  useStepsDone,
+} from "@/routes/setup/data";
 import { SetupFrame } from "@/routes/setup/frame";
 import { onboardingQuery } from "@/routes/setup/progress";
 import { type SetupStep, StepContext } from "@/routes/setup/step";
@@ -20,11 +27,11 @@ import { useWrite } from "@/shell/undo-context";
 
 /** `/setup`: where you stopped. */
 export function SetupPlace() {
-  const steps = setupSteps();
-  const done = useStepsDone(steps);
+  const steps = useSetupSteps();
+  const done = useStepsDone(steps ?? []);
   const progress = useQuery(onboardingQuery);
   if (progress.isError) return <Navigate to={NAVIGATION.home} replace />;
-  const place = placeOf(steps, done, progress.data);
+  const place = steps && placeOf(steps, done, progress.data);
   return place && <Navigate to="/setup/$step" params={{ step: place.id }} replace />;
 }
 
@@ -50,7 +57,8 @@ function Leave() {
 
 /** `/setup/<step>`: that step, in the wizard. */
 export function WizardStep({ id, then }: { id: string; then?: string | undefined }) {
-  const steps = setupSteps();
+  const steps = useSetupSteps();
+  if (!steps) return null;
   const at = steps.findIndex((step) => step.id === id);
   const step = steps[at];
   if (!step || step.open) return <Navigate to="/setup" replace />;
@@ -68,7 +76,7 @@ function useMoves(steps: SetupStep[], at: number, then: string | undefined) {
     setRefused(refusalText(error, {}));
   };
   const finish = async () => {
-    const body = { keys: setupKeys() };
+    const body = { keys: setupKeys(steps) };
     const written = await write((init) => api.POST("/api/onboarding/finish", { body, ...init }));
     queryClient.setQueryData(onboardingQuery.queryKey, written.value);
     go(NAVIGATION.home);
@@ -132,7 +140,7 @@ function StepView({
 /** `/setup/sign-in`: the step shown without a session, then on to where you stopped. */
 export function OpenStep() {
   const router = useRouter();
-  const steps = setupSteps();
+  const steps = stepsForAll();
   const at = steps.findIndex((step) => step.open);
   const step = steps[at];
   if (!step) return <Navigate to="/" replace />;

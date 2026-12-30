@@ -32,7 +32,7 @@ function Latest({ backups }: { backups: Backups }) {
   const { data: settings } = useQuery(settingsQuery);
   const { bucket, last_test } = backups;
   return (
-    <Section title="Latest backups" about="Nothing is sent when nothing changed.">
+    <Section title="Latest backups" about="Each copy sends only what is new.">
       <dl className="facts">
         <dt>On this server</dt>
         <dd>{onServerText(format, backups)}</dd>

@@ -53,6 +53,10 @@ def _parts(rule: str) -> dict[str, str]:
         # RFC 5545 would skip the months without the day: a monthly rule falls on their last day instead
         msg = "A rule on days of the month repeats monthly or yearly"
         raise RuleError(msg)
+    for name in ("INTERVAL", "COUNT"):
+        if name in parts and not (parts[name].isascii() and parts[name].isdigit() and int(parts[name]) > 0):
+            msg = f"The rule's {name} is a whole number, 1 or more"
+            raise RuleError(msg)
     if "COUNT" in parts and "UNTIL" in parts:
         msg = "The rule ends after a number of times or on a date, not both"
         raise RuleError(msg)

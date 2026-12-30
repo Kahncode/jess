@@ -148,7 +148,8 @@ async def _tell_check_in(session: AsyncSession, run: Run) -> None:
 
     routine = await routine_named(session, run.of_routine)
     if routine is not None and routine.check_in is not None:
-        await note_check_in(session, routine.name, routine.check_in, run.id)
+        line = run.output if routine.tells_output else None
+        await note_check_in(session, routine.name, routine.check_in, run.id, line)
 
 
 async def after_run(session: AsyncSession, run: Run, due_at: datetime | None) -> None:

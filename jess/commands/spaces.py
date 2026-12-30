@@ -17,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import Actor, Command, CommandError, Done, NotFoundError, execute
+from jess.db.mcp_models import McpServerRow
 from jess.db.model_models import Allowance
 from jess.db.models import Connection, Item, RuleWindow, SchedulingRule, Space, TrustRuleRow
 from jess.db.user import require_user
@@ -185,7 +186,7 @@ class RemoveSpace(Command[None]):
         target = spaces.get(self.move_to_space_id)
         if target is None or self.move_to_space_id == self.space_id:
             raise SpaceNotFoundError
-        for held in (Item, Connection):
+        for held in (Item, Connection, McpServerRow):
             moved = update(held).where(held.space_id == self.space_id).values(space_id=self.move_to_space_id)
             await session.execute(moved)
         return await self._remove(session, name, f', after moving everything in it to "{target}"')

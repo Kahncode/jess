@@ -54,6 +54,8 @@ class Whose(StrEnum):
     PART = "part"
     # Always someone else's, or nobody can tell
     OUTSIDE = "outside"
+    # The web's: someone else's too, by the page it names in `address`. No card ever asks about one (D180)
+    WEB = "web"
 
 
 @dataclass(frozen=True)

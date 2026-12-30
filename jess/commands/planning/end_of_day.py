@@ -10,12 +10,12 @@ import uuid
 from collections.abc import Mapping
 from datetime import datetime, timedelta
 
-from sqlalchemy import delete, insert, select, update
+from sqlalchemy import delete, insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.backups.first import try_first
 from jess.commands.followers import follow_tables
-from jess.commands.planning.arriving import is_planning
+from jess.commands.planning.arriving import JOB, is_planning
 from jess.commands.rituals.hours import your_hours
 from jess.commands.rituals.schedule import Follows, FollowsHours, YourHours
 from jess.commands.runs.holds import holds_of
@@ -56,6 +56,23 @@ async def _read(session: AsyncSession) -> Mapping[str, Routine]:
 
 
 register_kept(Kept(prefix=NAME, read=_read, gone=LABEL))
+
+
+# Its run is due or under way, or what it queued is: a wake whose run works moves on with it
+_LOOKING = text("""
+    SELECT EXISTS (
+        SELECT FROM wakes w JOIN routines r ON r.id = w.routine_id WHERE r.name = :routine AND w.due_at <= :now
+    ) OR EXISTS (
+        SELECT FROM procrastinate_jobs
+        WHERE task_name = :job AND status IN ('todo', 'doing') AND (args ->> 'slipped')::boolean
+            AND coalesce(scheduled_at <= :now, true)
+    )
+""")
+
+
+async def is_looking(session: AsyncSession, now: datetime) -> bool:
+    """Whether what slipped may still get its new times: the brief and the wrap, which show them, wait for it."""
+    return (await session.execute(_LOOKING, {"routine": NAME, "now": now, "job": JOB})).scalar_one()
 
 
 async def turn_on(session: AsyncSession, now: datetime) -> None:

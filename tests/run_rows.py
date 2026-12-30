@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 # Each tool, with the commands it runs
-READS = dict.fromkeys(
+READS: dict[str, frozenset[str]] = dict.fromkeys(
     (
         "brain_read",
         "brain_search",
@@ -76,6 +76,15 @@ PLAN = {
 OF_PEOPLE = {"people_keep_in_touch": {"people.keep_in_touch"}, "people_propose_hours": {"decisions.raise_approval"}}
 # What runs by itself changes on your yes. Only a chat asks, and never one that is a part of a ritual
 CHANGE_RITUALS = {"rituals_propose": {"decisions.raise_approval"}}
+# The weekly review is yours to settle: only in a chat, as you say there
+REVIEW = {
+    "review_answer": {"reviews.answer"},
+    "review_correct": {"reviews.correct"},
+    "review_end": {"reviews.finish", "reviews.skip"},
+    "review_keep_objectives": {"reviews.keep"},
+    "review_open": {"reviews.open"},
+    "review_plan": {"decisions.raise", "plan.close_cards", "plan.write"},
+}
 # Your mail, only in a chat: found, and written for you to approve. A message Jess can't send is a card
 MAIL = {
     "mail_find": set[str](),
@@ -84,6 +93,28 @@ MAIL = {
 }
 # Starts the reader on a file or a thread, which proposes on a card
 GO_THROUGH = {"sources_go_through": frozenset[str]()}
+# Code and the files of the task, in the sandbox. None is a way out by itself: a program reaches the hosts you allowed
+# alone, and only in a run that is given `web_download`. The one card is for more disk
+CODE = dict.fromkeys(("code_git", "code_run", "files_add", "files_write"), frozenset({"decisions.raise_approval"})) | {
+    "files_list": frozenset[str](),
+    "files_read": frozenset[str](),
+}
+# To a service you allowed (D167). Never for a sub-run
+REACHES = {
+    "code_hosts": frozenset[str](),
+    "code_propose_host": frozenset({"decisions.raise_approval"}),
+    "files_keep": frozenset[str](),
+    "web_download": frozenset({"decisions.raise_approval"}),
+}
+# The scripts Jess wrote, and what runs passed its checks. One reaches the hosts you allowed, or without a tool any it
+# declares, and its card is for a host you didn't allow yet
+SCRIPTS = {
+    "scripts_find": frozenset[str](),
+    "scripts_read": frozenset[str](),
+    "scripts_run": frozenset({"decisions.raise_approval"}),
+}
+# Kept once it passed, or waits for you after someone else's words (`library.keep` refuses it then)
+WRITES_SCRIPTS = {"scripts_write": frozenset({"decisions.raise_approval", "library.keep", "library.keep_draft"})}
 KEEP_IN_RITUAL = {"ritual_keep": {"rituals.keep"}}
 
 # The interview about how you write: a question, and a card with the page's changes. Nothing else, not even to read
@@ -92,22 +123,50 @@ INTERVIEW = {"writing_ask": {"decisions.raise"}, "writing_propose": {"decisions.
 # Finds times to offer, and remembers them until they are answered. Never for a sub-run, which writes to nobody
 OFFERS = {"calendar_free_times": frozenset[str]()}
 
+# The tools of the servers you connected, in the run's space: a sub-run only reads, and a tried part gets none
+SERVICE_READS = {"services.read": frozenset[str](), "services_find": frozenset[str]()}
+SERVICE_ACTIONS = {"services.act": frozenset({"effects.request"})}
+
+# A question for a researcher, which reads the web in this run's place. Never for a sub-run: it can't start another
+LOOKS_UP = {"web_research": frozenset[str]()}
+# The researcher: it reads what anyone wrote, so it has nothing of yours, not even to read
+RESEARCHER: Tools = dict.fromkeys(("web_open", "web_search"), frozenset[str]())
+
 type Tools = Mapping[str, set[str] | frozenset[str]]
-SUB_RUN: Tools = READS | ITEMS
-UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT | OFFERS
+SUB_RUN: Tools = READS | ITEMS | CODE | SCRIPTS | SERVICE_READS
+UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT | OFFERS | REACHES | WRITES_SCRIPTS | SERVICE_ACTIONS | LOOKS_UP
+# A script's own calls: these alone, of those it declares and the run that started it has. No program, and no file of
+# the task: its hosts are declared, never asked for by it
+IN_SCRIPTS: Tools = (
+    READS
+    | ITEMS
+    | ASKS
+    | BRAIN
+    | WAY_OUT
+    | OFFERS
+    | PLAN
+    | OF_PEOPLE
+    | CHANGE_RITUALS
+    | REVIEW
+    | KEEP_IN_RITUAL
+    | MAIL
+    | GO_THROUGH
+)
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
-    "chat": UNWATCHED | PLAN | OF_PEOPLE | CHANGE_RITUALS | MAIL | GO_THROUGH,
+    "chat": UNWATCHED | PLAN | OF_PEOPLE | CHANGE_RITUALS | REVIEW | MAIL | GO_THROUGH,
     # A part of your own in a ritual, by itself or as a chat
     "ritual": UNWATCHED | PLAN | OF_PEOPLE | KEEP_IN_RITUAL,
+    # A part tried before it is saved: it changes nothing
+    "ritual_try": READS,
     "wake": UNWATCHED,
     "test_fire": UNWATCHED,
     "background": UNWATCHED,
     "run": SUB_RUN,
     "answer": None,
 }
-# A chat's turn, by what the chat is for
-CHATS_OF_THEIR_OWN: dict[str, Tools] = {"interview": INTERVIEW}
+# A run with a purpose of its own: a chat's turn, by what the chat is for, and a sub-run
+OF_THEIR_OWN: dict[str, Tools] = {"interview": INTERVIEW, "researcher": RESEARCHER}
 
 
 @dataclass(frozen=True)
@@ -130,6 +189,12 @@ MODEL_RUNS = {
     ("agreement.read_strict", "yours"): ModelRun(frozenset({"decisions.raise"})),
     # A ritual's first lines, from its rows
     ("rituals.word_run", "yours"): ModelRun(frozenset()),
+    # The brain, a group of pages at a time: what it changes is Jess's own, and it asks on the page about the rest
+    ("brain.tidy_run", "yours"): ModelRun(frozenset({"brain.merge_pages", "brain.mend_link", "brain.ask_which"})),
+    # Someone else's claims among its facts: the same, and none of it makes a claim something you said
+    ("brain.tidy_run", "shared"): ModelRun(
+        frozenset({"brain.merge_pages", "brain.mend_link", "brain.ask_which"}), tainted=True
+    ),
     # Your sent emails: what it saw is for the interview, never for the page
     ("writing.read_sent", "yours"): ModelRun(frozenset()),
     # The reader again: what it files away is decided by the trust rules
@@ -164,5 +229,5 @@ OF_MAIL = {
 }
 # The two of a file, one after the other
 OF_SOURCES = {"sources.read_run", "sources.go_run"}
-# Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `ritual` row
-AGENT_JOBS = {"rituals.part_run"}
+# Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `ritual` and `ritual_try` rows
+AGENT_JOBS = {"rituals.part_run", "rituals.try_run"}

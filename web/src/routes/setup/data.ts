@@ -11,14 +11,33 @@ import { inOrder } from "@/shell/registry";
 
 export type News = Schemas["News"];
 
-/** The steps, in order: read when asked, so a step added in a test is in them. */
-export function setupSteps(): SetupStep[] {
-  return inOrder(SETUP_STEPS);
+/** The steps everyone has, in order: all that is known before you sign in. */
+export function stepsForAll(): SetupStep[] {
+  return inOrder(SETUP_STEPS).filter(({ when }) => !when);
 }
 
-/** Every step's and feature's key: what finishing marks as met. */
-export function setupKeys(): string[] {
-  return [...setupSteps().map((step) => step.id), ...FEATURES.map((f) => `feature:${f.id}`)];
+/**
+ * The steps that are for you, in order; undefined while that is read. One whose data can't be read is left out rather
+ * than hold up the others.
+ */
+export function useSetupSteps(): SetupStep[] | undefined {
+  // Read when asked, so a step added in a test is in them
+  const steps = inOrder(SETUP_STEPS);
+  const checks = steps.flatMap(({ when }) => (when ? [when] : []));
+  const results = useQueries({ queries: checks.map(({ query }) => query) });
+  const read = checks.map((check, i) => ({ check, result: results[i] }));
+  if (read.some(({ result }) => result?.isPending)) return undefined;
+  const forYou = new Set(
+    read.flatMap(({ check, result }) =>
+      result?.data !== undefined && check.is(result.data) ? [check] : [],
+    ),
+  );
+  return steps.filter(({ when }) => !when || forYou.has(when));
+}
+
+/** The keys of these steps and of every feature: what finishing marks as met. */
+export function setupKeys(steps: readonly SetupStep[]): string[] {
+  return [...steps.map((step) => step.id), ...FEATURES.map((f) => `feature:${f.id}`)];
 }
 
 /** What each check's data says, in their order: undefined while it is read, true for no check. */

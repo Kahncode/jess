@@ -1,11 +1,14 @@
 // Automations' list (jess-automations.js): the filters by space and kind, then the groups, each row with its kind's
 // icon, its name, a line under it and its next time.
 
+import { useQuery } from "@tanstack/react-query";
+
 import { LinkButton } from "@/components/button";
 import { Icon } from "@/components/icon";
 import { Segmented } from "@/components/segmented";
 import { useFormat } from "@/shell/format";
 import { SpaceSwitcher } from "@/shell/space-switcher";
+import { isEmpty, ritualsQuery } from "@/routes/rituals/data";
 import { type Automation, byGroup, idOf, type Kind, KINDS } from "./data";
 import type { AutomationsState } from "./use-automations";
 import { subLine } from "./words";
@@ -34,14 +37,17 @@ function Right({ automation }: { automation: Automation }) {
 function Row({
   automation,
   on,
+  empty,
   onOpen,
 }: {
   automation: Automation;
   on: boolean;
+  /** A ritual with every part off: it doesn't run. */
+  empty: boolean;
   onOpen: () => void;
 }) {
   const format = useFormat();
-  const sub = subLine(format, automation);
+  const sub = empty ? "Every part is off" : subLine(format, automation);
   return (
     <button
       type="button"
@@ -78,6 +84,8 @@ function Nothing({ state }: { state: AutomationsState }) {
 }
 
 export function AutomationList({ state }: { state: AutomationsState }) {
+  const { data: rituals = [] } = useQuery(ritualsQuery);
+  const empty = new Set(rituals.filter(isEmpty).map(({ routine }) => routine));
   return (
     <>
       <div className="filters">
@@ -99,6 +107,7 @@ export function AutomationList({ state }: { state: AutomationsState }) {
               key={idOf(automation)}
               automation={automation}
               on={automation === state.pane}
+              empty={empty.has(automation.routine ?? "")}
               onOpen={() => {
                 state.show(automation);
               }}

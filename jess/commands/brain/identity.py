@@ -10,7 +10,8 @@ their hours and addresses (features §16c). Under a key of Jess's own: an `id` t
 import re
 from uuid import UUID
 
-from jess.commands.brain.page import BOM, Page, line_break
+from jess.commands.brain.entries import line_break
+from jess.commands.brain.page import BOM, Page
 
 _KEY = re.compile(r"^jess_id:")
 _ID = re.compile(r"^jess_id:[ \t]*[\"']?([0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})[\"']?[ \t]*$")

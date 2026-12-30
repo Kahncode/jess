@@ -149,7 +149,8 @@ describe("a reply", () => {
   });
 
   it("keeps its work closed, undoes what it changed, and says what became of each task", async () => {
-    const tools = [{ tool: "items_search", status: "done" as const, said: 'searched "quote"' }];
+    const done = { status: "done" as const, code: null, output: null };
+    const tools = [{ tool: "items_search", said: 'searched "quote"', ...done }];
     const { jess } = open(
       chat("a", {
         messages: [

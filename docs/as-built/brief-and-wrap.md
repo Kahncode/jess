@@ -1,0 +1,60 @@
+# The morning brief and the evening wrap
+
+Two [rituals](rituals.md) Jess ships ([features §10](../spec/features/05-rituals-and-daily-work.md); `jess/commands/briefing/` for their parts, `jess/commands/rituals/shipped.py` for the rituals, `jess/api/send_list.py`). Code picks and orders everything they show. A model words the first lines at most.
+
+## How they come
+
+- **There, and off:** `rituals.ship` (actor Jess) adds them when the user is created, and from the worker's poll on an instance set up before. `rituals.shipped` says which each is, so one is never there twice, and one you removed isn't added again.
+- **On once their card is kept:** `POST /api/rituals/keep-shipped` (`rituals.keep_shipped`) turns on those that never were, but for the ones in `off`, and confirms the onboarding's step "Routines", as one undo. They need no try first, so `routines.tested_run_id` may be empty. An instance set up before gets the step on the card for something new.
+- **When:** the brief at the start of your first window, the wrap when work ends. From then on they are changed as any ritual.
+- **Late:** the brief is useful until noon, the wrap until midnight. Past that, it is on the [missed card](backend.md#time-engine).
+- **After what slipped:** at work's end `plan.slipped` looks for new times. The two wait for it and the job it queues (`Routine.holds_back`), three minutes at most.
+
+## The parts
+
+Each shows nothing when it has nothing. "Coming up", "To decide", "Waiting on others", the wrap's questions and the send list leave out what an earlier part showed (`PartKind.only_new`).
+
+| Brief | What |
+| --- | --- |
+| `brief.day` | the first thing, when to leave, conflicts, how much is planned |
+| `brief.matters` | three at most, each with its next step: what would miss its due date, then the week's objectives, then by priority. None is done, dropped, waiting, held by another, or Jess's to do. A project and what is under it count as one |
+| `brief.answers` | up to three emails that need an answer, people you know first; it opens the reply's card when it is written |
+| `brief.decide` | cards to decide today |
+| `brief.since` | since yesterday: what slipped and where it went, what came in, and what Jess did |
+| `brief.waiting` | who hasn't answered an email by [when they were due to](mail-follow-ups.md), with the follow-up when it is written, and the tasks that wait whose day to chase has come |
+| `brief.coming` | due dates of the next seven days that would be missed |
+
+| Wrap | What |
+| --- | --- |
+| `wrap.done` | what got done, in order |
+| `wrap.slipped` | what slipped, its new time, and the change set that Undo takes back |
+| `wrap.questions` | cards to decide by tomorrow, and what is asked of the tasks that slipped |
+| `wrap.send_list` | [the send list](#the-send-list) |
+| `wrap.tomorrow` | the first thing, and when to leave |
+
+- **Would miss its due date:** it is overdue, the last replan flagged it, or it is due within seven days with some of its work not planned before then.
+- **How long it took:** with three tasks done or more, up to three rows, never all, have `asks: "took"`: the longest that have an estimate. `POST /api/items/{id}/took` (`items.took`) keeps `quicker`, `about_right` or `longer` on the task (409 `not_done` before it is done). Nothing reads it yet.
+- **A day with nothing** planned, done or slipped is one line in the wrap, `silent`, with no notification. A calendar that can't be read isn't such a day. The built-in parts aren't asked, so an open question or a message to send isn't shown that evening. The parts of your own still run.
+- **The wrap's day** ends at 04:00, for work that ends past midnight. All its parts take it from `briefing/evening.py`: at midnight, tomorrow is the day that just began.
+
+## What they say
+
+- **The notification** counts what the parts show, in code (`rituals/result.py`): "Two done, three slipped. One question.". It never has a word of someone else's. When nothing it shows is counted, it says "It's ready."
+- **The first lines** may hold no date, time, number or amount that no row says (`rituals/facts.py`): asked again once, then the ritual has no lines. A fact in words, such as an invented weekday, isn't caught by code. The [model benchmark](../guides/model-benchmark.md)'s `briefings` job has invented days in three languages for that.
+- **Without a model,** both come on time with their rows.
+
+## The send list
+
+The messages only you can send: a message [handed to you for WhatsApp](mail-replies.md), and a draft in an account Jess doesn't send from, while its mail is connected.
+
+- **One leaves for good** once opened to send, or skipped: `POST /api/send-list/{decision_id}/leave` (`send_list.leave`) keeps it in `send_list_left`. A WhatsApp message's card is answered with it. A draft's stays in the Inbox until the mailbox says what became of it.
+- **In the wrap, or at its own time:** `PUT /api/send-list/time` (`send_list.set_time`) makes it a check-in of its own, on at once, and turns the wrap's part off. With no time it goes back (409 `no_wrap` when you removed the wrap).
+- `GET /api/send-list` gives the messages, the oldest first, and its own ritual if it has one.
+
+## Tests
+
+`tests/test_brief.py`, `tests/test_wrap.py` and `tests/test_send_list.py`, on `tests/briefing_desk.py`; `tests/test_brief_security.py` (a subject that gives orders to a model that obeys).
+
+Their screens are [Today's](frontend.md).
+
+**Not yet:** weather and news (M14), and learning from how long tasks took (M16).

@@ -8,7 +8,7 @@ why, and goes on. Only a stopped run ends: `RunStoppedError`, or its job cancell
 
 import asyncio
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -18,17 +18,20 @@ from pydantic import ValidationError
 from sqlalchemy import func, insert, update
 
 from jess.commands.layer import CommandError
+from jess.commands.refused import AskedYouError
 from jess.commands.runs.events import add_event
 from jess.commands.runs.leases import HeldRun
 from jess.db.fencing import RunStoppedError
 from jess.db.pause import JessIsUpdatingError
+from jess.db.plain import plain
 from jess.db.run_models import ToolCall
 from jess.db.user import require_user
 from jess.outside.gate import Gate
 from jess.outside.markers import unmarked
 from jess.outside.sources import Quoted
 from jess.tools.loaded import Loaded, loaded_in, loaded_in_refusal, record_sources
-from jess.tools.registry import TOOLS, Call, Result, Tool
+from jess.tools.registry import SUB_RUNS, TOOLS, Call, Result, Stopped, Tool
+from jess.tools.services import service_tool
 
 _NAME_LENGTH, _SAID_LENGTH = 100, 500
 type Status = Literal["done", "refused", "failed"]
@@ -40,6 +43,8 @@ class Answered:
 
     status: Status
     content: dict[str, Any]
+    # A script that waits for your answer: `go_on` gives it
+    stopped: Stopped | None = None
 
 
 @dataclass(frozen=True)
@@ -50,25 +55,34 @@ class _Ended:
     content: dict[str, Any]
     loaded: Loaded | None = None
     decision_id: UUID | None = None
+    output: str | None = None
+    stopped: Stopped | None = None
 
 
-async def call_tool(
+async def call_tool(  # noqa: PLR0913 - a call's parts
     held: HeldRun,
     name: str,
     arguments: dict[str, Any],
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     gate: Gate | None = None,
+    *,
+    only: Collection[str] | None = None,
+    goes_on: dict[str, Any] | None = None,
 ) -> Answered:
     """
     Run the tool a model asked for, with the arguments it gave.
 
-    `gate`: what words from outside go through in its answer, for a turn whose checks no spending limit stops.
+    `gate`: what words from outside go through in its answer, for a turn whose checks no spending limit stops. `only`:
+    the tools a script declared, for a call of its own: the run's grants still hold. `goes_on`: for a script that asked
+    you something, where it was with your answer.
     """
     # As PostgreSQL can keep them
     name, arguments = plain(name)[:_NAME_LENGTH], unmarked(plain(arguments))
     call_id = await _started(held, name, arguments)
+    may = only is None or name in only
+    call = Call(held, frozenset(), clock, gate or Gate(held), goes_on)
     try:
-        ended = await _run(held, name, arguments, clock, gate or Gate(held))
+        ended = await _run(call, name, arguments) if may else _NOT_DECLARED
     except RunStoppedError, asyncio.CancelledError:
         # Stop cancels the run's job too
         await _record_end(held, call_id, name, _Ended("refused", "run_stopped", {}))
@@ -77,23 +91,14 @@ async def call_tool(
         await _record_end(held, call_id, name, _Ended("failed", type(error).__name__, {}))
         raise
     await _record_end(held, call_id, name, ended)
-    return Answered(ended.status, ended.content)
+    return Answered(ended.status, ended.content, ended.stopped)
 
 
-def plain[T](value: T) -> T:
-    """As PostgreSQL can keep it: a model may write what isn't text, a NUL, or half of a surrogate pair."""
-    if isinstance(value, str):
-        return value.replace("\0", "").encode("utf-8", "replace").decode()  # pyright: ignore[reportReturnType]
-    if isinstance(value, dict):
-        return {plain(key): plain(each) for key, each in value.items()}  # pyright: ignore[reportReturnType]
-    return [plain(each) for each in value] if isinstance(value, list) else value  # pyright: ignore[reportReturnType]
-
-
-async def _run(
-    held: HeldRun, name: str, arguments: dict[str, Any], clock: Callable[[], datetime], gate: Gate
-) -> _Ended:
-    tool = TOOLS.get(name)
-    if tool is None or name not in held.grants:
+async def _run(call: Call, name: str, arguments: dict[str, Any]) -> _Ended:
+    held, gate = call.held, call.gate or Gate(call.held)
+    tool = TOOLS.get(name) if name in held.grants else await service_tool(held, name)
+    if tool is None or (held.is_sub_run and name in TOOLS and not tool.given_to & SUB_RUNS):
+        # On top of its grant: what is for no sub-run stays so, whatever it was granted (tech §1.4)
         return _stopped("refused", "not_granted", "This run has no such tool")
     try:
         given = tool.arguments.model_validate(arguments)
@@ -101,7 +106,7 @@ async def _run(
         problems = [{"where": list(each["loc"]), "problem": each["msg"]} for each in error.errors()]
         return _stopped("failed", "invalid_arguments", "These arguments aren't valid", problems=problems)
     try:
-        result = await tool.function(Call(held, tool.commands, clock), given)
+        result = await tool.function(replace(call, commands=tool.commands), given)
     except CommandError as error:
         return await _refused(error, gate)
     except JessIsUpdatingError as error:
@@ -115,12 +120,15 @@ async def _done(tool: Tool, result: Result, arguments: dict[str, Any], gate: Gat
     own = {form for each in _texts(arguments) for form in (each, each.strip())}
     shown = await gate.answer(result.content, loaded.items, loaded.whole, declared=declared, own=own)
     loaded.untrusted |= shown.untrusted
-    return _Ended("done", result.said[:_SAID_LENGTH], shown.content, loaded, result.decision_id)
+    said = result.said[:_SAID_LENGTH]
+    return _Ended("done", said, shown.content, loaded, result.decision_id, result.output, result.stopped)
 
 
 async def _refused(error: CommandError, gate: Gate) -> _Ended:
     """One that quotes an item holds its words: marked, or held back, with that item's."""
     refused = _stopped("refused", error.code, str(error), **error.details())
+    if isinstance(error, AskedYouError):
+        return replace(refused, decision_id=error.decision_id)
     if (loaded := loaded_in_refusal(error)) is None:
         return refused
     said = {name: each for name, each in refused.content.items() if name != "error"}
@@ -140,6 +148,9 @@ def _stopped(status: Status, code: str, words: str, **details: Any) -> _Ended:  
     return _Ended(status, code, {"error": code, "detail": words, **details})
 
 
+_NOT_DECLARED = _stopped("refused", "not_declared", "The script doesn't name this tool in its NEEDS")
+
+
 async def _started(held: HeldRun, name: str, arguments: dict[str, Any]) -> UUID:
     call_id = uuid.uuid7()
     async with held.record.transaction() as session:
@@ -157,6 +168,7 @@ async def _record_end(held: HeldRun, call_id: UUID, name: str, ended: _Ended) ->
 async def _write_end(held: HeldRun, call_id: UUID, name: str, ended: _Ended) -> None:
     column = "result" if ended.status == "done" else "refusal"
     values = {"status": ended.status, column: ended.said, "decision_id": ended.decision_id}
+    values["output"] = None if ended.output is None else plain(ended.output)
     async with held.record.transaction() as session:
         await session.execute(
             update(ToolCall).where(ToolCall.id == call_id).values(**values, finished_at=func.clock_timestamp())

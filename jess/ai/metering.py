@@ -5,6 +5,7 @@ A token is at least one byte of the request, so its size bounds what is read, an
 written is bounded by the request's own limit, or the model's. The provider says the real cost at the end of its
 answer. When it can't, as when the answer is cut, the cost is worked out from what was sent and what arrived. An answer
 that wasn't streamed is written before it is sent: without the whole of it, it counts as the longest there could be.
+A search of the web that goes with the request has its own fee, and what it finds is read too.
 """
 
 import json
@@ -19,6 +20,13 @@ from jess.commands.costs.ledger import Used
 _BYTES_A_TOKEN = 3
 _LIMITS = ("max_tokens", "max_completion_tokens")
 _WRITTEN = ("content", "reasoning", "arguments")
+
+# OpenRouter's search of the web: always one, before the model reads. The engine, its mode and the number of results
+# are all fixed, as they make the fee
+WEB_SEARCH = {"id": "web", "engine": "exa", "mode": "auto", "max_results": 5, "search_prompt": "Found on the web:"}
+_SEARCH_FEE = Decimal("0.007")
+# Of all its results: excerpts have no fixed limit, but are of 4,000 characters at most as a rule. Twice that for each
+_FOUND_TOKENS = 5 * 8_000
 
 
 @dataclass(frozen=True)
@@ -37,18 +45,28 @@ class Bounds:
     price: Price
     size: int
     most_written: int
+    # Read beside the request, and paid beside the tokens: a search of the web
+    found_tokens: int = 0
+    fee: Decimal = Decimal(0)
 
     @property
     def worst(self) -> Decimal:
-        return self.of(min(self.size, self.price.context_tokens), self.most_written)
+        return self.of(self.read(self.size), self.most_written)
+
+    def read(self, sent: int) -> int:
+        """The tokens read when that many were sent: with what a search found, no more than the context."""
+        return min(sent + self.found_tokens, self.price.context_tokens)
 
     def of(self, read: int, written: int) -> Decimal:
-        return self.price.read * read + self.price.written * written + self.price.call
+        return self.price.read * read + self.price.written * written + self.price.call + self.fee
 
 
 def bounds_of(price: Price, body: dict[str, Any], size: int) -> Bounds:
     asked = [body[name] for name in _LIMITS if isinstance(body.get(name), int) and body[name] > 0]
-    return Bounds(price, size, min([*asked, price.max_written_tokens]))
+    most_written = min([*asked, price.max_written_tokens])
+    if WEB_SEARCH in (body.get("plugins") or []):
+        return Bounds(price, size, most_written, _FOUND_TOKENS, _SEARCH_FEE)
+    return Bounds(price, size, most_written)
 
 
 class Meter:
@@ -77,7 +95,8 @@ class Meter:
         if self._usage is not None and (cost := cost_of(self._usage)) is not None:
             read, written = _count(self._usage.get("prompt_tokens")), _count(self._usage.get("completion_tokens"))
             return Used(cost, read, written)
-        if not self._readable:
+        if not self._readable or self._bounds.fee:
+            # What a search found, which was read, can't be told from the answer
             return self.unknown()
         return self._estimate(min(-(-self._written_bytes // _BYTES_A_TOKEN), self._bounds.most_written))
 
@@ -86,7 +105,7 @@ class Meter:
         return self._estimate(self._bounds.most_written)
 
     def _estimate(self, written: int) -> Used:
-        read = min(self._bounds.size // _BYTES_A_TOKEN + 1, self._bounds.price.context_tokens)
+        read = self._bounds.read(self._bounds.size // _BYTES_A_TOKEN + 1)
         return Used(self._bounds.of(read, written), read, written, estimated=True)
 
     def _read(self, data: bytes) -> bool:

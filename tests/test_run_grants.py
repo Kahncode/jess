@@ -47,6 +47,8 @@ YOURS = (
     "calendars",
     "calendar_events",
     "connections",
+    "mcp_servers",
+    "mcp_tools",
     # What you allow, and your yeses and noes
     "trust_rules",
     "approval_grants",
@@ -62,6 +64,9 @@ YOURS = (
     "routines",
     "rituals",
     "ritual_parts",
+    # What code may reach, and the disk its files may take
+    "code_hosts",
+    "workspace_rooms",
 )
 ALL_TOOLS = frozenset().union(*(each.commands for each in TOOLS.values()))
 

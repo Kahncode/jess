@@ -1,6 +1,6 @@
 # People and companies
 
-Who is around you, when you last spoke, where and when they can be reached ([features §16c](../spec/features/06-brain-and-skills.md), tech §1.5, §2.2, §3.6; D139, D140, D146; migrations 0062 and 0067). Part of the [backend](backend.md), in the API. [On screen](frontend.md): a person's page, and how far back to look. The rest has no screen yet. `jess/commands/people/`, `jess/db/people_models.py`, `jess/db/contact_models.py`, `jess/api/people.py`.
+Who is around you, when you last spoke, where and when they can be reached ([features §16c](../spec/features/06-brain-and-skills.md), tech §1.5, §2.2, §3.6; D139, D140, D146; migrations 0062, 0067 and 0093). Part of the [backend](backend.md), in the API. [On screen](frontend.md): a person's one page, in the Brain, or their name with the same parts while they have none (hours, last contact, keep in touch and addresses), who a task is with, and how far back to look. The rest has no screen yet. `jess/commands/people/`, `jess/db/people_models.py`, `jess/db/contact_models.py`, `jess/api/people.py`.
 
 ## One for each page
 
@@ -22,7 +22,7 @@ Everyone you wrote to is added, from the headers of what you sent: no model is c
 - **The look back** (`looking_back.py`, job `people.look_back`): 100 emails a job, from the newest. The people, the contacts and the place reached (`people_lookbacks`) are written in one transaction, so one cut short is taken up where it was. `GET /api/people/looking-back` says how far each is, how many emails it read and people it added, and what went wrong; a failure waits longer each time.
 - **Left out:** your own addresses, also those you send from; no-reply addresses by their name; mailing lists, and whoever's last 3 emails to you were all automatic (`List-Unsubscribe` or `Auto-Submitted`). Only `To` and `Cc` count, not `Bcc`. An email [Jess sent](mail-replies.md#in-your-mailbox) isn't one of yours.
 - **The address is known**, `by_mail`. One nearly the same as a known one, or as yours, is a claim until you confirm it (`alike.py`): one sign added, left out, changed or moved, in the address or its domain, once look-alike characters are read as one. Of two known only by mail, the one you wrote to first stays known, in whatever order they are found. Writing to an address someone claimed is a person's doesn't make it theirs: whoever it is comes beside them.
-- **The same person at two addresses** is one only when a contact of your account has both, or when you say so: `POST /api/people/{id}/join` moves the other's addresses, tasks and history, and hours, company and rhythm where this one has none. Two pages become one, and the links follow. Undo parts them again. The same name never joins two people.
+- **The same person at two addresses** is one only when a contact of your account has both, or when you say so: `POST /api/people/{id}/join` moves the other's addresses, tasks, history and passages of [files](sources.md), and hours, company and rhythm where this one has none. Two pages become one, and the links follow. Undo parts them again. The same name never joins two people. The brain's [weekly tidying](brain.md#kept-in-order) joins two whose pages Jess wrote and are about one person, unless each has a known address the other hasn't; `moving.py` moves the rows for both.
 - **The name** is as your contacts have it, or as the email's header says, so it counts as [someone else's words](outside-words.md) until you rename them. Joining two people keeps that with the name.
 
 ## When you last spoke
@@ -43,9 +43,10 @@ Everyone you wrote to is added, from the headers of what you sent: no model is c
 
 ## Known or claimed
 
-An address (`contact_addresses`: `email`, `phone`, `slack`, `whatsapp` or `linkedin`) and a person's hours say who claims them (`claimed_by`), or nothing once they are your word, or [an address you wrote to](#those-you-wrote-to).
+An address (`contact_addresses`: `email`, `phone`, `slack`, `whatsapp` or `linkedin`) and a person's hours say who claims them (`claimed_by`), or nothing once they are your word, or [an address you wrote to](#those-you-wrote-to), which the API marks `by_mail` until you confirm it.
 
 - **Only you make one known:** but for an address you wrote to, the commands that do are `only_yours`, so the command layer refuses them to Jess (`only_yours`), whatever run asks. What is read from outside goes through `people.claim_address` and `people.claim_hours`, which no route or run uses yet.
+- **The day** (`said_on`, `hours_said_on` for a person's hours): when you gave or confirmed it, else when it was claimed; for a claim an email you sent makes, the day of that email. An address known only by mail has none, nor has anything from before migration 0093.
 - **A claim counts for nothing:** the [check of a recipient](effects.md#is-it-really-them) treats its address as one you don't know, no recipient is [matched](effects.md#pages-of-the-brain) by one, and claimed hours are left out of planning. A run is told only that there are hours to confirm.
 - **Confirming** hours takes the id of the claim you saw: a newer one has another id (`404 claim_not_found`). An address already known stays so when it is claimed again.
 

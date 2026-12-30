@@ -10,9 +10,17 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
   canceled so. `event_guests`: their guests, invited and removed.
 - `mail`: your emails found, written as drafts, and a message handed over.
 - `rituals`: your rituals, asked to change by a card, and what comes out of their parts.
+- `reviews`: the weekly review, opened and settled in a chat.
 - `free_times`: three free times for a meeting, to offer someone.
 - `questions`: asks you something, and waits for the answer.
+- `code`: Python, a shell, git and a download, run in the sandbox (`sandboxed`), and what they may reach (`ways_out`).
+  `files`: the files of the task they work on.
+- `scripts`: the script library: found and read. `scripts_writing`: changed, once checked. `scripts_running`:
+  one of its scripts, run. `in_scripts`: the tools one may call, `script_calls`: its calls, answered, and `deciding`:
+  its typed questions to a model.
+- `services`: the tools of the servers you connected.
 - `sources`: the files you added, searched and read.
+- `web`: a question for a researcher, and that one's two tools, to search and open a page.
 - `writing`: the two tools of the interview about how you write.
 """
 
@@ -20,11 +28,15 @@ from jess.tools import (
     asking,
     brain,
     calendar,
+    code,
+    deciding,
     effects,
     event_guests,
     executor,
+    files,
     free_times,
     grants,
+    in_scripts,
     items,
     labels,
     mail,
@@ -33,8 +45,17 @@ from jess.tools import (
     plans,
     questions,
     registry,
+    reviews,
     rituals,
+    sandboxed,
+    script_calls,
+    scripts,
+    scripts_running,
+    scripts_writing,
+    services,
     sources,
+    ways_out,
+    web,
     writing,
 )
 
@@ -42,11 +63,15 @@ __all__ = [
     "asking",
     "brain",
     "calendar",
+    "code",
+    "deciding",
     "effects",
     "event_guests",
     "executor",
+    "files",
     "free_times",
     "grants",
+    "in_scripts",
     "items",
     "labels",
     "mail",
@@ -55,7 +80,16 @@ __all__ = [
     "plans",
     "questions",
     "registry",
+    "reviews",
     "rituals",
+    "sandboxed",
+    "script_calls",
+    "scripts",
+    "scripts_running",
+    "scripts_writing",
+    "services",
     "sources",
+    "ways_out",
+    "web",
     "writing",
 ]

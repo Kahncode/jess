@@ -98,6 +98,10 @@ class ApprovalKind(DecisionKind):
     @abstractmethod
     def describe(self, action: Command[Any]) -> ApprovePayload: ...
 
+    def describe_for(self, action: Command[Any], about: dict[str, Any] | None) -> ApprovePayload:  # noqa: ARG002
+        """The same, for a kind whose card also says why Jess asks, from what code kept with it."""
+        return self.describe(action)
+
     def approved(self, action: Command[Any], card: DecisionView, answer: ApproveAnswer) -> Command[Any]:  # noqa: ARG002
         """What the yes runs: the action as it was asked, for a kind that needs no more of the answer."""
         return action

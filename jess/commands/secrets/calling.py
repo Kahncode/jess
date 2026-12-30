@@ -12,11 +12,15 @@ from jess.commands.secrets.refusals import (
     EffectNotAllowedError,
     NotSentError,
     SecretNotFoundError,
+    SecretsLostError,
     SecretsUnavailableError,
+    ServerRefusedError,
     SignInFailedError,
     VaultCannotOpenError,
+    WrongConnectionError,
     refusal,
 )
+from jess.commands.secrets.streaming import OpenedStream, opened
 from jess.db.fencing import RunStoppedError
 from jess.settings import SecretsSettings
 from shared.core.logging import forward_request_id
@@ -31,8 +35,10 @@ _NEVER_LEFT = (
     NotSentError,
     RunStoppedError,
     SecretNotFoundError,
+    ServerRefusedError,
     SignInFailedError,
     VaultCannotOpenError,
+    WrongConnectionError,
 )
 
 
@@ -82,6 +88,21 @@ class SecretsCalls:
         if response.is_success:
             return response.content
         raise refusal(response)
+
+    async def _open(self, path: str, body: str, wait: float) -> OpenedStream:
+        """
+        The answer as it arrives. Close it, whatever becomes of it: that ends the request.
+
+        SecretsLostError, or NoAnswerError but not NotSentError: the service may have got the request all the same.
+        """
+        headers = await self._headers("application/json")
+        sent = self._client.build_request("POST", path, content=body, headers=headers, timeout=wait)
+        try:
+            return await opened(await self._client.send(sent, stream=True))
+        except httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout:
+            raise SecretsUnavailableError from None
+        except httpx2.RequestError:
+            raise SecretsLostError from None
 
     async def _headers(self, media_type: str) -> dict[str, str]:
         return {"Authorization": f"Bearer {await asyncio.to_thread(self._token)}", "Content-Type": media_type}

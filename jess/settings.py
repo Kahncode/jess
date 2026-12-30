@@ -99,6 +99,22 @@ class SourcesSettings(Section):
     max_file_mb: int = Field(default=64, ge=1, le=200)
 
 
+class WorkspacesSettings(Section):
+    """The files of the tasks' runs (tech §1.7). Past either limit, Jess asks you for more room."""
+
+    # Their folder: `/srv/jess/workspaces` in the image. None: no folder, and no run works with code and files
+    root: Path | None = None
+    # A run holds one whole in memory, on both sides: never more than twice this, whatever you allow
+    max_mb: int = Field(default=64, ge=1, le=128)
+    max_total_mb: int = Field(default=2048, ge=1)
+
+
+class ImportsSettings(Section):
+    # The folder of what you brought to be imported, until 30 days after your last answer (tech §4.8):
+    # `/srv/jess/imports` in the image. None: no folder, and Jess imports nothing
+    root: Path | None = None
+
+
 class BackupsSettings(Section):
     """The local backups' folders, in `backups/`, None as in development: Jess makes no backup; and the off-site copy (tech §2.8)."""
 
@@ -132,6 +148,15 @@ class BrainSettings(Section):
     relay_port: int = Field(default=8083, ge=0, le=65535)
 
 
+class SandboxSettings(Section):
+    """The `sandbox` container (tech §1.6). Without its address, no program is run."""
+
+    # http://<name>:<port>, on the network Jess shares with it alone
+    url: HttpUrl | None = None
+    # The file holding the token Jess calls it with
+    token_file: Path | None = None
+
+
 class TracingSettings(Section):
     """Traces of the agents' runs, to an OpenTelemetry collector of yours (tech §4.7). Off unless it has an address."""
 
@@ -151,9 +176,12 @@ class JessSettings(Settings):
     data: DataSettings = DataSettings()
     captures: CapturesSettings = CapturesSettings()
     sources: SourcesSettings = SourcesSettings()
+    workspaces: WorkspacesSettings = WorkspacesSettings()
+    imports: ImportsSettings = ImportsSettings()
     backups: BackupsSettings = BackupsSettings()
     secrets: SecretsSettings = SecretsSettings()
     brain: BrainSettings = BrainSettings()
+    sandbox: SandboxSettings = SandboxSettings()
     tracing: TracingSettings = TracingSettings()
 
 

@@ -1,10 +1,9 @@
 """
 Which model each role uses (tech §4.3, D100): the main or the cheap one you picked, unless the role has its own.
 
-Speech to text needs a model of another kind: the cheapest that transcribes, unless you set one (D107). Only the roles
-this release uses are offered. The others already follow the main model, and are offered by the milestone that uses
-them. Embeddings, the brain's search by meaning, and reading aloud follow none: without a model of their own they aren't
-used (D135, D132). Reading aloud has a voice of its model too.
+Speech to text needs a model of another kind: the cheapest that transcribes, unless you set one (D107). Embeddings, the
+brain's search by meaning, and reading aloud follow none: without a model of their own they aren't used (D135, D132).
+Reading aloud has a voice of its model too.
 """
 
 import uuid
@@ -39,21 +38,11 @@ class Role(StrEnum):
 
 type Slot = Literal["main", "cheap", "cheapest_speech"]
 _CHEAP = frozenset({Role.CLASSIFIER, Role.SUMMARIES})
-OFFERED = (
-    Role.CHAT,
-    Role.PLANNING,
-    Role.DRAFTING,
-    Role.VISION,
-    Role.CLASSIFIER,
-    Role.SUMMARIES,
-    Role.SPEECH_TO_TEXT,
-    Role.EMBEDDINGS,
-    Role.TEXT_TO_SPEECH,
-)
 WORDS = {
     Role.CHAT: "conversations",
     Role.PLANNING: "planning",
     Role.DRAFTING: "drafting",
+    Role.RESEARCH: "reading the web",
     Role.VISION: "pictures",
     Role.CLASSIFIER: "sorting",
     Role.SUMMARIES: "summaries",
@@ -66,14 +55,6 @@ WORDS = {
 # Not used without a model of their own
 _OPTIONAL = frozenset({Role.EMBEDDINGS, Role.TEXT_TO_SPEECH})
 _WITHOUT_ITS_OWN = {Role.SPEECH_TO_TEXT: "the cheapest model"} | dict.fromkeys(_OPTIONAL, "no model")
-
-
-class RoleNotOfferedError(CommandError):
-    status = 422
-    code = "role_not_offered"
-
-    def __init__(self, role: Role) -> None:
-        super().__init__(f"Nothing uses a model for {role.value} yet")
 
 
 class NoVoiceError(CommandError):
@@ -147,7 +128,7 @@ async def read_choices(session: AsyncSession) -> ChoicesView:
         main=chosen.get("main"),
         cheap=chosen.get("cheap"),
         cheapest_speech=await cheapest_speech(session),
-        roles=[_role_view(role, chosen, voice) for role in OFFERED],
+        roles=[_role_view(role, chosen, voice) for role in Role],
         gone=sorted(set(chosen.values()) - listed),
     )
 
@@ -210,8 +191,6 @@ class SetRoleModel(Command[ChoicesView]):
     voice: str | None = None
 
     async def apply(self, session: AsyncSession) -> Done[ChoicesView]:
-        if self.role not in OFFERED:
-            raise RoleNotOfferedError(self.role)
         if self.voice is not None and (self.role is not Role.TEXT_TO_SPEECH or self.model is None):
             raise NoVoiceError
         if self.model is None:
