@@ -1,9 +1,15 @@
 import type { ReactNode } from "react";
 
-/** A chat message: yours on sunken paper, Jess's as plain text. Jess's text arrives formatted from Markdown. */
-export function Message({ from, children }: { from: "you" | "jess"; children: ReactNode }) {
-  return from === "you" ? (
-    <div className="me" data-from="you">
+/** A chat message: yours, or another agent's, on sunken paper, Jess's as plain text. Jess's text arrives formatted from Markdown. */
+export function Message({
+  from,
+  children,
+}: {
+  from: "you" | "agent" | "jess";
+  children: ReactNode;
+}) {
+  return from !== "jess" ? (
+    <div className="me" data-from={from}>
       {children}
     </div>
   ) : (

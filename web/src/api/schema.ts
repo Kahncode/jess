@@ -6165,6 +6165,8 @@ export interface components {
         };
         /** AgentDid */
         AgentDid: {
+            /** Chat Id */
+            chat_id?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -6182,17 +6184,21 @@ export interface components {
         };
         /**
          * AgentKeyChanges
-         * @description What to change; the rest stays. `ends_on` given as null: it doesn't end any more.
+         * @description What to change; the rest stays. `ends_on` or `most_a_month` given as null: no end, or no limit, any more.
          */
         AgentKeyChanges: {
             /** Can Add */
             can_add?: boolean | null;
             /** Can Read */
             can_read?: boolean | null;
+            /** Can Talk */
+            can_talk?: boolean | null;
             /** Can Update */
             can_update?: boolean | null;
             /** Ends On */
             ends_on?: string | null;
+            /** Most A Month */
+            most_a_month?: number | string | null;
             /** Name */
             name?: string | null;
             /** Space Ids */
@@ -6206,6 +6212,8 @@ export interface components {
             can_add: boolean;
             /** Can Read */
             can_read: boolean;
+            /** Can Talk */
+            can_talk: boolean;
             /** Can Update */
             can_update: boolean;
             /**
@@ -6226,6 +6234,8 @@ export interface components {
             last_used_at: string | null;
             /** Lately */
             lately: components["schemas"]["AgentDid"][];
+            /** Most A Month */
+            most_a_month: number | null;
             /** Name */
             name: string;
             /** Space Ids */
@@ -6239,6 +6249,8 @@ export interface components {
             can_add: boolean;
             /** Can Read */
             can_read: boolean;
+            /** Can Talk */
+            can_talk: boolean;
             /** Can Update */
             can_update: boolean;
             /**
@@ -6257,6 +6269,8 @@ export interface components {
             id: string;
             /** Last Used At */
             last_used_at: string | null;
+            /** Most A Month */
+            most_a_month: number | null;
             /** Name */
             name: string;
             /** Space Ids */
@@ -6372,9 +6386,11 @@ export interface components {
         };
         /**
          * AskedIn
-         * @description What you wrote that an approval comes from, and in which chat.
+         * @description What you wrote, or an agent of yours, that an approval comes from, and in which chat.
          */
         AskedIn: {
+            /** Agent */
+            agent?: string | null;
             /**
              * At
              * Format: date-time
@@ -7246,6 +7262,8 @@ export interface components {
         Channel: "email" | "phone" | "slack" | "whatsapp" | "linkedin";
         /** ChatListed */
         ChatListed: {
+            /** Agent */
+            agent: string | null;
             /** Gist */
             gist: string;
             /**
@@ -7263,6 +7281,21 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * ChatOf
+         * @description The agent of yours that writes in a chat, with its key.
+         */
+        ChatOf: {
+            /**
+             * Key Id
+             * Format: uuid
+             */
+            key_id: string;
+            /** Name */
+            name: string;
+            /** Removed */
+            removed: boolean;
+        };
         /** ChatPage */
         ChatPage: {
             /** Chats */
@@ -7272,6 +7305,7 @@ export interface components {
         };
         /** ChatView */
         ChatView: {
+            agent: components["schemas"]["ChatOf"] | null;
             /** Approvals */
             approvals: components["schemas"]["DecisionView"][];
             /** Changed */
@@ -10274,7 +10308,7 @@ export interface components {
              * Author
              * @enum {string}
              */
-            author: "you" | "jess";
+            author: "you" | "agent" | "jess";
             /**
              * Created At
              * Format: date-time
@@ -10537,12 +10571,19 @@ export interface components {
              */
             can_read: boolean;
             /**
+             * Can Talk
+             * @default false
+             */
+            can_talk: boolean;
+            /**
              * Can Update
              * @default true
              */
             can_update: boolean;
             /** Ends On */
             ends_on?: string | null;
+            /** Most A Month */
+            most_a_month?: number | string | null;
             /** Name */
             name: string;
             /** Space Ids */
@@ -13088,7 +13129,7 @@ export interface components {
         };
         /**
          * SetLimit
-         * @description Set the most a month for everything, a space, a project or a routine; None: no limit of its own, or the default.
+         * @description Set the most a month for everything, a space, a project, a routine or an agent; None: no limit of its own, or the default.
          */
         SetLimit: {
             /** Amount */
@@ -13742,9 +13783,11 @@ export interface components {
         };
         /**
          * Target
-         * @description What a limit is on: a space, a project or a routine; none of them: everything.
+         * @description What a limit is on: a space, a project, a routine or an agent of yours, by its key; none of them: everything.
          */
         Target: {
+            /** Agent Key Id */
+            agent_key_id?: string | null;
             /** Project Id */
             project_id?: string | null;
             /** Routine */
@@ -14467,13 +14510,15 @@ export interface components {
         WhyAsk: "name" | "another_jess";
         /** WhyCould */
         WhyCould: {
+            /** Agent */
+            agent?: string | null;
             /** At */
             at?: string | null;
             /**
              * By
              * @enum {string}
              */
-            by: "message" | "rule" | "approval" | "capture" | "routine" | "itself";
+            by: "message" | "agent" | "rule" | "approval" | "capture" | "routine" | "itself";
             /** Chat Id */
             chat_id?: string | null;
             /** Does */

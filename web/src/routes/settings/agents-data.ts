@@ -2,6 +2,7 @@
 
 import { api, dataOf, type Schemas } from "@/api/client";
 import type { Formatter } from "@/lib/format";
+import { typedAmount } from "@/routes/costs/data";
 import { inSentence } from "@/routes/settings/device-names";
 import { liveQuery } from "@/shell/live";
 
@@ -39,9 +40,16 @@ export const agentQuery = (id: string) => ({
 /** Why a key wasn't made, changed or replaced. */
 export const REFUSED: Readonly<Record<string, string>> = {
   ends_before_today: "That day is over already. Pick a later one.",
+  talk_needs_read: "Turn on Read first: my answers say what it could read.",
   shown_once:
     "The key was made, but it got lost on its way here. Open the agent in the list, and press New key.",
 };
+
+/** What is typed as the most a month: null for none, undefined when it isn't an amount. */
+export function mostOf(typed: string): number | null | undefined {
+  const text = typed.trim();
+  return text ? (typedAmount(text) ?? undefined) : null;
+}
 
 /** At its row's end: when it was last here. */
 export function lastHere(key: AgentKey, format: Formatter): string {

@@ -74,9 +74,11 @@ it("lets another agent in: its key is shown once, then it is in the list", async
         can_read: true,
         can_add: true,
         can_update: false,
+        can_talk: false,
         trusted: false,
         space_ids: ["w"],
         ends_on: null,
+        most_a_month: null,
       },
     ],
   ]);
@@ -126,6 +128,45 @@ it("saves each change at once, never without a space, and a day only once it is 
       ["PATCH /api/agents/a", { space_ids: ["w", "p"] }],
       ["PATCH /api/agents/a", { ends_on: "2100-01-31" }],
       ["PATCH /api/agents/a", { ends_on: null }],
+    ]);
+  });
+});
+
+it("lets one talk to Jess only while it may read, for so much a month, and opens its chat", async () => {
+  const lately = [
+    { summary: "Asked “What did they decide?”", chat_id: "c1" },
+    { summary: 'Added "Renew the certificate"', chat_id: null },
+  ].map((did, i) => ({
+    ...did,
+    id: `d${String(i)}`,
+    created_at: "2026-12-02T08:00:00Z",
+    waiting: false,
+  }));
+  const { fake } = open("?open=a", [agentKey("a", "Codex", { lately })]);
+  const talk = () => screen.queryByRole("switch", { name: "Talk to me" });
+  expect(await screen.findByRole("switch", { name: "Talk to me" })).not.toBeChecked();
+  expect(screen.getByRole("link", { name: "Open the chat" })).toHaveAttribute(
+    "href",
+    "/chats?open=c1",
+  );
+  fireEvent.click(screen.getByRole("switch", { name: "Talk to me" }));
+  await waitFor(() => {
+    expect(fake.keys[0]?.can_talk).toBe(true);
+  });
+  fireEvent.click(screen.getByRole("switch", { name: "Read" }));
+  expect(talk()).toBeNull();
+  const most = screen.getByLabelText("Most a month, in dollars");
+  fireEvent.change(most, { target: { value: "lots" } });
+  fireEvent.blur(most);
+  expect(await screen.findByRole("alert")).toHaveTextContent("amount in dollars");
+  fireEvent.change(most, { target: { value: "2,50" } });
+  fireEvent.blur(most);
+
+  await waitFor(() => {
+    expect(fake.writes).toEqual([
+      ["PATCH /api/agents/a", { can_talk: true }],
+      ["PATCH /api/agents/a", { can_read: false, can_talk: false }],
+      ["PATCH /api/agents/a", { most_a_month: 2.5 }],
     ]);
   });
 });

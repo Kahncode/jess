@@ -231,6 +231,11 @@ describe("Activity", () => {
       "You asked me to in a chat. Open the chat",
       "/chats?open=c1",
     ],
+    [
+      why("agent", { agent: "Codex", chat_id: "c1" }),
+      "Codex asked me to in a chat, with its own key. Open the chat",
+      "/chats?open=c1",
+    ],
     [why("routine", { routine: "The morning brief" }), "one of your routines", null],
     [why("itself"), "It reaches nobody but you.", null],
   ])("says why it could: %o", async (reason, words, address) => {

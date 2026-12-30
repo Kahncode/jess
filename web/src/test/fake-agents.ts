@@ -12,10 +12,12 @@ export function agentKey(id: string, name: string, more: Partial<Page> = {}): Pa
     can_read: true,
     can_add: true,
     can_update: true,
+    can_talk: false,
     trusted: false,
     space_ids: ["w"],
     ends_on: null,
     ended: false,
+    most_a_month: null,
     last_used_at: null,
     created_at: "2026-12-02T08:00:00Z",
     lately: [],
@@ -52,7 +54,7 @@ export function agentAnswers(fake: FakeAgents): Record<string, Answer> {
     "GET /api/agents/*": (url) =>
       Response.json(find(url) ?? null, { status: find(url) ? 200 : 404 }),
     "POST /api/agents": recorded((_, body) => {
-      const { name, ...rest } = body as Schemas["NewAgentKey"];
+      const { name, ...rest } = body as Partial<Page> & Pick<Page, "name">;
       const made = agentKey("made", name, rest);
       fake.keys = [...fake.keys, made];
       return shown(made);

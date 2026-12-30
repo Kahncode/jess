@@ -71,6 +71,8 @@ export function footOf(
       text: `No answer means I skip ${several ? "them" : "it"}, ${spokenAt(format, card.expires_at)}`,
     };
   }
+  const agent = besideOf(card, "effect")?.asked?.agent;
+  if (agent) return { text: `${agent} asked for this. No answer means no.` };
   if (besideOf(card, "model") && !card.decide_by) return { text: "No rush. I look once a month" };
   if (besideOf(card, "rule")) return { text: "This is about one line of How to work with me." };
   const cleanup = besideOf(card, "cleanup");
