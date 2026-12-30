@@ -7,8 +7,8 @@ How Jess looks something up, with a link for each thing it says, and why a hosti
 | `jess/tools/web.py` | the three tools: `web_research` for a chat, a task or a ritual's part, `web_search` and `web_open` for the researcher alone |
 | `jess/agents/sub_runs.py` | a run that starts another and waits for its typed result |
 | `jess/agents/researcher.py` | the researcher: a sub-run on the `research` [role](models.md) |
-| `jess/web/` | the addresses it may open, the search, the reading of a page, the report |
-| `jess/web/in_sandbox/` | the two programs that go to the web, in the [sandbox](sandbox.md) |
+| `jess/web/` | the addresses it may open, the search, the reading of a page, the report, the [route](#the-route) |
+| `jess/web/in_sandbox/` | the programs that go to the web, in the [sandbox](sandbox.md): one searches, one reads a page, and one tries fixed addresses for [the home route's test](home-route.md#the-guide-and-its-test) |
 
 ## The researcher
 
@@ -51,7 +51,7 @@ Tried on 28/12/26 through the real proxy with its certificate, once, from one co
 
 ## What you see
 
-Under an answer, the pages its claims are from. In Show work, each search and page, and what was refused. No search and no page ever raises a card.
+Under an answer, the pages its claims are from. In Show work, each search and page, and what was refused. No search and no page raises a card, but for the one that [proposes the home route](home-route.md#the-card), once ever and in Jess's own words.
 
 **Not built yet:** a script's step that asks a researcher, the tools of a connection as a search, and research before a task's slot.
 

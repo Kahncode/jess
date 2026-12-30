@@ -41,7 +41,7 @@ So "on" means that the computer answered a few seconds ago. Tailscale's own flag
 
 1. `secrets` writes `vault/home-route.json`, on when it is given a key, off when you turn the route off.
 2. `jess-home-route.path`, a systemd path unit, sees it and runs `jess home-route`. That takes the updater's lock, waiting up to 15 minutes, then reads the file without following a link and deletes it, whatever it says.
-3. **On:** `COMPOSE_PROFILES=home-route` in `config/.env`, then both containers are started, Tailscale's image downloaded if it isn't there. Every later start of the stack, an update's included, takes them along. If they can't start, the line is emptied again, so the next update isn't stopped by them. While an interrupted update or going back to a time needs finishing, nothing is turned on.
+3. **On:** `COMPOSE_PROFILES=home-route` in `config/.env`, then both containers are started, Tailscale's image downloaded if it isn't there. Every later start of the stack, an update's included, takes them along. If they can't start and the route wasn't on before, it is turned off again as below, so the next update isn't stopped by them. While an interrupted update or going back to a time needs finishing, nothing is turned on.
 4. **Off:** `COMPOSE_PROFILES` is emptied, the containers are removed and what is in `state/home-exit/` is deleted. `jess-exit` stays in Tailscale's list until you remove it there.
 
 **When it can't,** the reason is in the journal, and the host leaves an empty file, `vault/home-route.failed`, unless you asked for something else meanwhile. `secrets` then deletes the key that waits, and the guide says to try again (`not_started`). It does the same with a key that nothing took within an hour. It looks at each read and every minute. While `home-exit` runs, it takes the key itself, whatever the host couldn't do.
@@ -89,5 +89,8 @@ One Inbox card proposes the route, once ever: at the end of a research in which 
 
 - `tests/test_home_route.py`: the route of pages and searches, the test and the card. `tests/test_home_route_security.py`: what holds whatever a page or a rule does.
 - `tests/test_home_exit.py`: the real `start.sh`, with a stand-in for Tailscale's programs (`tests/fake_tailscale/`). `tests/test_egress_proxy.py` puts the real second proxy before it: the same tokens and hosts, a tailnet that only Tailscale's rule hides, and nothing let through once the computer is off. [It needs the proxy's program](egress.md#tests).
+- `tests/test_secrets_home_exit.py`: `secrets`' side, a key that is kept nowhere and what Tailscale says, read with care. `tests/test_compose_egress.py`: both containers and their networks in the Compose file.
+- CI's `stack` job runs `tests/home_route_stack.py` on the production stack, with the same stand-in in `home-exit` (`tests/e2e/home-route.yaml`): a page by each route with the computer on, then off, and Jess's own address under a rule too wide.
+- In development, no `home-exit` runs: to see the screens, make the folder `home_exit.folder` names in `jess_secrets/config/config.local.yaml`, and write in it what `start.sh` would.
 - `host/tests/test_home_route.py`: `jess home-route`, on a fake server. `host/tests/test_doctor_home_route.py`: the self-check.
 - Not tried by a test: Tailscale itself with a real tailnet. What to try by hand is in [the spike](../research/home-route-spike.md#left-for-a-real-tailnet).
