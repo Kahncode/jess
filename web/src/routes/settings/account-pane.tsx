@@ -1,13 +1,12 @@
 // An account open in Connections (setup-connections.js, Google open), with how it is, Reconnect when its sign-in ended or
 // is about to, what Jess may use, its mail (connect/account-mail.tsx), how far back it looks
-// for people, its calendars, and Remove; and Add a connection. The rest of what it may use has no switch: each comes with
+// for people, its calendars, and Remove. The rest of what it may use has no switch: each comes with
 // what it switches.
 
 import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
 import { Button } from "@/components/button";
-import { Icon } from "@/components/icon";
 import { Line, Lines, Warning } from "@/components/surfaces";
 import { calendarApi } from "@/guides/google";
 import { JESS_CALENDAR } from "@/lib/jess-calendar";
@@ -206,45 +205,6 @@ export function AccountPane({ account, elsewhere, refused, onTest, onRemove }: P
           </div>
         </div>
       </div>
-    </section>
-  );
-}
-
-function AddLine({ name, note, onAdd }: { name: string; note: string; onAdd: () => void }) {
-  return (
-    <button type="button" className="line link-line" onClick={onAdd}>
-      <span>
-        {name}
-        <br />
-        <span className="small muted">{note}</span>
-      </span>
-      <Icon name="right" />
-    </button>
-  );
-}
-
-/** Add a connection: every service there is a way to connect. */
-export function AddPane({
-  onGoogle,
-  onMaps,
-  onConfiguration,
-}: {
-  onGoogle: () => void;
-  onMaps: () => void;
-  onConfiguration: () => void;
-}) {
-  return (
-    <section aria-label="Add a connection">
-      <h2>Add a connection</h2>
-      <Lines>
-        <AddLine name="Google" note="Calendars, mail, files and contacts" onAdd={onGoogle} />
-        <AddLine name="Google Maps" note="Places, with a key of yours" onAdd={onMaps} />
-        <AddLine
-          name="From a configuration"
-          note="An MCP server another assistant uses"
-          onAdd={onConfiguration}
-        />
-      </Lines>
     </section>
   );
 }

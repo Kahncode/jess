@@ -133,7 +133,12 @@ export function iconOf(card: Card): IconName | undefined {
   if (card.kind === MISSED) return "history";
   if (PLAN.includes(card.kind) || besideOf(card, "rule") || isWeeklyReview(card)) return "cal";
   if (besideOf(card, "model")) return "sliders";
-  if (besideOf(card, "home_route")) return "plug";
+  if (
+    besideOf(card, "home_route") ??
+    besideOf(card, "found_connection") ??
+    besideOf(card, "server")
+  )
+    return "plug";
   if (besideOf(card, "label") ?? besideOf(card, "allow") ?? besideOf(card, "agent")) return "plus";
   if (card.kind === FAILED || isRestoreTest(card) || isEnded(card)) return "warn";
   if (isInjection(card) || isUncertain(card)) return "warn";

@@ -6,7 +6,7 @@ import { Button } from "@/components/button";
 import { DecisionCard } from "@/components/decision";
 import { Fact } from "@/components/fact";
 import { FailureCard } from "@/components/failure";
-import { Field, JessBar, SecretField, SecretInput } from "@/components/field";
+import { CodeInput, Field, JessBar, SecretField, SecretInput } from "@/components/field";
 import { Icon } from "@/components/icon";
 import { GuideResults, SetupGuide } from "@/components/guide";
 import { InjectionCard } from "@/components/injection";
@@ -114,6 +114,7 @@ export function Fields() {
             onSave={() => Promise.resolve()}
             onClose={ignore}
           />
+          <CodeInput label="Client secret" ref={null} secret hint="Goes straight to your vault." />
         </div>
       </Part>
     </>

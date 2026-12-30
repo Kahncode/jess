@@ -1,18 +1,28 @@
-// An MCP server that runs on Jess's own server, open in Connections (setup-connect-app.js, Found, with a warning; tech
-// §5.2): what runs, all it reaches, its keys, its tools, and what it still needs from you first.
+// A service open in Connections (setup-connect-app.js, Pick its tools; tech §5.2, §5.8), on the web, on Jess's own server or
+// an API: what it is, its sign-in or its keys, what it still needs from you first, and its tools with a test.
 
 import { useState } from "react";
 
 import { Button } from "@/components/button";
 import { ConfirmDialog } from "@/components/confirm";
-import { Field } from "@/components/field";
 import { Working } from "@/components/progress";
-import { Warning } from "@/components/surfaces";
+import { Dot, Line, Lines, Warning } from "@/components/surfaces";
 import { useForSpace } from "@/routes/connect/data";
+import { WhoWrites } from "@/routes/settings/found-choices";
 import { Section } from "@/routes/settings/section";
+import { ApiOffer } from "@/routes/settings/service-api";
 import { ServiceKeys } from "@/routes/settings/service-keys";
-import { ServiceTools } from "@/routes/settings/service-tools";
-import { hostsIn, nextStep, type Service, serviceHealth } from "@/routes/settings/services-data";
+import { WhatRuns } from "@/routes/settings/service-local";
+import { MayDo, MayRead } from "@/routes/settings/service-tools";
+import { AppCodes, WhereItIs } from "@/routes/settings/service-web";
+import {
+  isApi,
+  isLocal,
+  nextStep,
+  type Service,
+  serviceHealth,
+  signInRefusal,
+} from "@/routes/settings/services-data";
 import { type ServiceWrites, useService } from "@/routes/settings/use-service";
 import { useSay } from "@/shell/undo-context";
 
@@ -21,162 +31,65 @@ interface Part {
   writes: ServiceWrites;
 }
 
-/** The one thing to do now. A key has its field, below. */
-function NextStep({ service, writes }: Part) {
-  const { offered, package: name } = service.local;
-  const step = nextStep(service);
-  const disabled = writes.busy !== null;
-  if (step === "find")
-    return (
-      <Button
-        action="show"
-        variant="primary"
-        disabled={disabled}
-        onClick={() => void writes.find()}
-      >
-        Find its version
-      </Button>
-    );
-  if (step === "accept" && offered)
-    return (
-      <Button
-        action="confirm"
-        variant="primary"
-        disabled={disabled}
-        onClick={() => void writes.accept(offered.digest)}
-      >
-        {`Use ${name} ${offered.version}`}
-      </Button>
-    );
-  if (step === "key") return null;
+/** The one thing to do now, and how. null: a field below asks for it, or it is under way. */
+function stepOf({ service, writes }: Part) {
+  const { local, name } = service;
+  switch (nextStep(service)) {
+    case "find":
+      return { action: "show", label: "Find its version", go: writes.find } as const;
+    case "accept": {
+      const offered = local?.offered;
+      if (!offered) return null;
+      const label = `Use ${local.package} ${offered.version}`;
+      return { action: "confirm", label, go: () => writes.accept(offered.digest) } as const;
+    }
+    case "read":
+      return { action: "run", label: "Read it again", go: writes.readApi } as const;
+    case "sign-in":
+      return { action: "connect", label: `Sign in at ${name}`, go: writes.signIn } as const;
+    case "try":
+      return { action: "run", label: "Connect it", go: writes.start } as const;
+    case null:
+      return { action: "run", label: "Test again", go: writes.start, done: true } as const;
+    default:
+      return null;
+  }
+}
+
+function NextStep(part: Part) {
+  const step = stepOf(part);
+  if (!step) return null;
   return (
     <Button
-      action="run"
-      variant={step ? "primary" : undefined}
-      disabled={disabled}
-      onClick={() => void writes.start()}
+      action={step.action}
+      variant={"done" in step ? undefined : "primary"}
+      disabled={part.writes.busy !== null}
+      onClick={() => void step.go()}
     >
-      {step ? "Connect it" : "Test again"}
+      {step.label}
     </Button>
   );
 }
 
-function Hosts({ service, writes }: Part) {
-  const { hosts } = service.local;
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState("");
-  if (!editing)
-    return (
-      <div>
-        <Button
-          action="edit"
-          small
-          onClick={() => {
-            setText(hosts.join(", "));
-            setEditing(true);
-          }}
-        >
-          Change what it reaches
-        </Button>
-      </div>
-    );
+/** Its test: it told me its tools. */
+function ItWorks({ service }: { service: Service }) {
+  const { status } = serviceHealth(service);
+  if (nextStep(service) !== null || (status !== "done" && status !== "soon")) return null;
+  const count = service.tools.filter(({ state }) => state !== "gone").length;
   return (
-    <form
-      className="grid gap-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void writes.setHosts(hostsIn(text)).then((saved) => {
-          if (saved) setEditing(false);
-        });
-      }}
-    >
-      <Field
-        label="Reaches only"
-        hint="The names of its sites, with a comma between. Its keys can go to each of them."
-        value={text}
-        autoCapitalize="none"
-        spellCheck={false}
-        autoFocus
-        onChange={(event) => {
-          setText(event.target.value);
-        }}
-      />
-      <div className="flex flex-wrap gap-2">
-        <Button action="confirm" variant="primary" type="submit" disabled={writes.busy !== null}>
-          Save
-        </Button>
-        <Button
-          action="close"
-          onClick={() => {
-            setEditing(false);
-          }}
-        >
-          Leave it
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-function WhatRuns({ service, writes }: Part) {
-  const { ecosystem, hosts, offered, package: name, version } = service.local;
-  const facts: [string, string][] = [
-    ["Package", [name, version ?? offered?.version].filter(Boolean).join(" ")],
-    ["Found on", ecosystem === "python" ? "pypi.org" : "npmjs.com"],
-    ["Runs", "On your server, apart from everything else"],
-    ["Reaches only", hosts.join(", ") || "Nothing"],
-  ];
-  return (
-    <Section title="What runs">
-      <dl className="facts">
-        {facts.map(([term, value]) => (
-          <div className="contents" key={term}>
-            <dt>{term}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <Hosts service={service} writes={writes} />
-      {version && <NewVersion service={service} writes={writes} />}
+    <Section title="It works">
+      <Lines>
+        <Line
+          main={
+            <span className="inline-flex items-center gap-2">
+              <Dot status="done" />
+              It answered me
+            </span>
+          }
+          note={count === 1 ? "It has 1 tool" : `It has ${String(count)} tools`}
+        />
+      </Lines>
     </Section>
-  );
-}
-
-/** The version in use stays until you say yes to another. */
-function NewVersion({ service, writes }: Part) {
-  const { offered, package: name, version } = service.local;
-  const [newest, setNewest] = useState(false);
-  if (!offered)
-    return (
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          action="show"
-          small
-          disabled={writes.busy !== null}
-          onClick={() => void writes.find().then(setNewest)}
-        >
-          Look for a newer version
-        </Button>
-        {newest && (
-          <span className="small muted">{`${version ?? ""} is the newest I may use`}</span>
-        )}
-      </div>
-    );
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Button
-        action="confirm"
-        variant="primary"
-        small
-        disabled={writes.busy !== null}
-        onClick={() => void writes.accept(offered.digest)}
-      >
-        {offered.version === version
-          ? `Use ${name} with its newer parts`
-          : `Use ${name} ${offered.version}`}
-      </Button>
-      <span className="small muted">{`${version ?? ""} runs until you do`}</span>
-    </div>
   );
 }
 
@@ -217,35 +130,96 @@ function Remove({ service, writes, onRemoved }: Part & { onRemoved: () => void }
   );
 }
 
-export function ServicePane({ service, onRemoved }: { service: Service; onRemoved: () => void }) {
-  const writes = useService(service);
-  const about = useForSpace(service.space_id);
-  const part = { service, writes };
+function WhatItIs(part: Part) {
+  const { service, writes } = part;
+  if (isLocal(service)) return <WhatRuns service={service} writes={writes} />;
   return (
-    <section aria-label={service.name}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2>{service.name}</h2>
-          <p className="muted">{`${serviceHealth(service).text}. ${about}`.trim()}</p>
-        </div>
-        <NextStep {...part} />
-      </div>
+    <>
+      <WhereItIs service={service} />
+      {isApi(service) && <ApiOffer service={service} writes={writes} />}
+      {nextStep(service) === "codes" && <AppCodes service={service} writes={writes} />}
+    </>
+  );
+}
+
+/** What went wrong, or what to look at. `back`: why the sign-in that just came back failed. */
+function Warnings({ service, writes, back }: Part & { back: string | undefined }) {
+  return (
+    <>
       {writes.busy && <Working words={writes.busy} />}
+      {back && !writes.busy && !writes.refused && <Warning>{signInRefusal(back)}</Warning>}
       {writes.refused && <Warning>{writes.refused}</Warning>}
-      {service.local.key_missed && (
+      {service.api?.state === "failed" && service.api.problem && (
+        <Warning>{service.api.problem}</Warning>
+      )}
+      {service.local?.key_missed && (
         <Warning>
           It asked a site for something without its key in a header or in the address. That is the
           only way I can use a key for it, so part of it can&apos;t work here.
         </Warning>
       )}
+    </>
+  );
+}
+
+export function ServicePane({
+  service,
+  back,
+  justNow = false,
+  onDone,
+}: {
+  service: Service;
+  /** Why its sign-in, just back, failed. */
+  back?: string | undefined;
+  /** Its sign-in just came back, and worked. */
+  justNow?: boolean;
+  /** Nothing is left to do here, or it is removed. */
+  onDone: () => void;
+}) {
+  const writes = useService(service);
+  const about = useForSpace(service.space_id);
+  const part = { service, writes };
+  const works = nextStep(service) === null;
+  const said =
+    justNow && works ? `${about} Connected just now.` : `${serviceHealth(service).text}. ${about}`;
+  // What is left to do comes first; once it works, its tools do
+  const itself = (
+    <>
+      <WhatItIs {...part} />
+      <ServiceKeys {...part} />
+    </>
+  );
+  return (
+    <section aria-label={service.name}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2>{service.name}</h2>
+          <p className="muted">{said.trim()}</p>
+        </div>
+        <NextStep {...part} />
+      </div>
+      <Warnings {...part} back={back} />
       <div className="two">
         <div className="page">
-          <WhatRuns {...part} />
-          <ServiceKeys {...part} />
+          <ItWorks service={service} />
+          {!works && itself}
+          <MayRead {...part} />
         </div>
         <div className="page">
-          <ServiceTools {...part} />
-          <Remove {...part} onRemoved={onRemoved} />
+          <MayDo {...part} />
+          {works && itself}
+          <WhoWrites
+            onlyYou={service.only_you_write}
+            onChange={(only_you_write) => void writes.change({ only_you_write })}
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            {justNow && works && (
+              <Button action="confirm" variant="primary" onClick={onDone}>
+                Done
+              </Button>
+            )}
+            <Remove {...part} onRemoved={onDone} />
+          </div>
         </div>
       </div>
     </section>

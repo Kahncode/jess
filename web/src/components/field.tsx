@@ -1,6 +1,7 @@
 import {
   type ComponentProps,
   type ReactNode,
+  type Ref,
   type SubmitEvent,
   useId,
   useRef,
@@ -108,6 +109,43 @@ export function SecretField({ label, saved, hint, onReplace }: SecretFieldProps)
         <Button action="connect" small onClick={onReplace} aria-label={`Replace ${label}`}>
           Replace
         </Button>
+      </span>
+      {hint && <span className="small muted">{hint}</span>}
+    </div>
+  );
+}
+
+/**
+ * A code of another service to type in a form of its own, `secret` when it is never shown. It is read from its field when
+ * the form is sent, and in no state; the browser neither corrects it nor offers to keep it.
+ */
+export function CodeInput({
+  label,
+  ref,
+  secret,
+  hint,
+}: {
+  label: string;
+  ref: Ref<HTMLInputElement>;
+  secret?: boolean;
+  hint?: string | undefined;
+}) {
+  const id = useId();
+  return (
+    <div className="grid gap-1">
+      <label className="label" htmlFor={id}>
+        {label}
+      </label>
+      <span className={secret ? "field secret" : "field"}>
+        {secret && <Icon name="lock" />}
+        <input
+          id={id}
+          ref={ref}
+          type={secret ? "password" : "text"}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+        />
       </span>
       {hint && <span className="small muted">{hint}</span>}
     </div>

@@ -16,13 +16,14 @@ import { Listen } from "@/shell/listen";
 import { useUndo } from "@/shell/undo-context";
 import { CapCard } from "./cap-card";
 import { ChatCard } from "./chat-card";
+import { ConnectCard, Connected } from "./connect-card";
 import { type Chat, type Message, sortOut } from "./data";
 import { HandedWork } from "./handed-work";
 import { CaughtCard } from "./key-cards";
 import { Sources } from "./sources";
 import { SentPictures } from "./attached";
 import type { Reply } from "./use-reply";
-import { answerWords, doing, endedWords, inBackground, ranIn, workSteps } from "./words";
+import { answerWords, doing, endedWords, inBackground, ranIn, toConnect, workSteps } from "./words";
 
 const REMOVED = "[key removed]";
 
@@ -217,6 +218,10 @@ export function Thread(props: ThreadProps) {
           }
         />
       )}
+      {toConnect(chat).map((view) => (
+        <ConnectCard key={view.id} view={view} back={back} />
+      ))}
+      <Connected chat={chat} />
       <HandedWork chat={chat} back={back} />
       {caught
         .filter(({ chatId }) => chatId === chat.id)

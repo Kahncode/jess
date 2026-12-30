@@ -27,6 +27,7 @@ const DOING: [RegExp, string][] = [
   [/^(calendar|day)/, "Reading your calendar"],
   [/^(settings|rules)_/, "Reading your rules"],
   [/^work_/, "Starting on it"],
+  [/^connections_/, "Looking up how it connects"],
   [/^web_(research|search|open)$/, "Reading the web"],
   [/^(code|files|web)_/, "Working it out with code"],
   [/^(items|labels|spaces)_/, "Going through your tasks"],
@@ -111,10 +112,15 @@ type Refused = Answers["refused"];
 export const forYourYes = ({ approvals }: Pick<Chat, "approvals">, refused: Refused) =>
   approvals.filter(({ id, state }) => state === "open" || refused[id]);
 
+/** What I found to connect, while its card waits for you. */
+export const toConnect = ({ connections }: Pick<Chat, "connections">) =>
+  connections.filter(({ card, state }) => state === "found" && card?.state === "open");
+
 /** What the chat makes, beside it: the name of the panel. null: nothing yet. */
 export function makes(chat: Chat, refused: Refused): string | null {
   const { changed, items, made, page } = chat;
   if (forYourYes(chat, refused).length) return "For your yes";
+  if (toConnect(chat).length) return "What I found";
   if (made) return made.name;
   if (changed.length) return "The changes";
   return items.length || page ? "About" : null;

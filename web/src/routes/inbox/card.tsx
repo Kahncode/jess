@@ -31,6 +31,8 @@ import { isHandOff, isMailDraft, isWriteReply } from "@/routes/inbox/mail-data";
 import { MailDay, Strangers } from "@/routes/inbox/mail-day";
 import { KitCard } from "@/routes/inbox/kit-card";
 import { besideOf, type BesideOf, FAILED, footOf } from "@/routes/inbox/time-words";
+import { ServiceCard } from "@/routes/inbox/service-card";
+import { serviceAddress } from "@/routes/inbox/service-words";
 import { OfferedRule } from "@/routes/rules/offered";
 import { BACKUPS, BUCKET_SETUP } from "@/routes/settings/backups-data";
 import { useFormat } from "@/shell/format";
@@ -237,6 +239,11 @@ function Added({
   return <AgentAdded decideBy={when} {...rest} />;
 }
 
+function Service({ soon, onLater, ...rest }: { card: Card } & Asking & Answering) {
+  const when = { ...decideBy(rest.card, soon, useFormat()), onLater };
+  return <ServiceCard decideBy={when} {...rest} />;
+}
+
 function Found({
   soon,
   onLater,
@@ -278,6 +285,7 @@ export function InboxCard({
   if (isAccount(card)) return <Account card={card} soon={soon} {...on} />;
   if (isWeeklyReview(card)) return <WeeklyReview card={card} {...on} />;
   if (card.kind === FAILED || isRestoreTest(card)) return <Failed card={card} {...on} />;
+  if (serviceAddress(card)) return <Service card={card} soon={soon} onLater={onLater} {...on} />;
   const added = besideOf(card, "agent");
   if (added) return <Added card={card} beside={added} soon={soon} onLater={onLater} {...on} />;
   const asked = <Question card={card} soon={soon} across={across} onLater={onLater} {...on} />;

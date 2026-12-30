@@ -19,11 +19,11 @@ import {
 } from "@/routes/connect/data";
 import { MAPS_KEY, NEW_GOOGLE } from "@/routes/connect/search";
 import { ReconnectedPage } from "@/routes/settings/account-back";
-import { AccountPane, AddPane } from "@/routes/settings/account-pane";
+import { AccountPane } from "@/routes/settings/account-pane";
 import { RemovePage } from "@/routes/settings/account-remove";
+import { AddPane } from "@/routes/settings/add-pane";
 import { OpenAgent } from "@/routes/settings/agent-open";
 import { type AgentKey, agentsQuery, NEW_AGENT } from "@/routes/settings/agents-data";
-import { ConfigurationPage } from "@/routes/settings/configuration-page";
 import { ConnectPage } from "@/routes/settings/connect-page";
 import { DrivePage } from "@/routes/settings/drive-page";
 import {
@@ -34,11 +34,12 @@ import {
   serviceOf,
 } from "@/routes/settings/connections-data";
 import { Accounts, AgentList, SecretList } from "@/routes/settings/connections-list";
+import { FoundPane } from "@/routes/settings/found-pane";
 import { MapsKeyPage } from "@/routes/settings/maps-key";
 import { ReconnectPage } from "@/routes/settings/reconnect";
 import { SecretPane } from "@/routes/settings/secret-pane";
 import { ServicePane } from "@/routes/settings/service-pane";
-import { CONFIGURATION, type Service, servicesQuery } from "@/routes/settings/services-data";
+import { type Service, servicesQuery } from "@/routes/settings/services-data";
 import type { SettingsSearch } from "@/shell/settings-routes";
 
 const ADD = "add";
@@ -78,8 +79,9 @@ function useAddress({ secrets = [], connections = [], services = [] }: Partial<H
 function openedIn({ secrets, connections, services, agents }: Held, search: SettingsSearch) {
   const replacing = search.replace === true;
   const adding = search.open === ADD;
+  const { found } = search;
   const lettingIn = search.open === NEW_AGENT;
-  const asked = search.open ?? search.connection;
+  const asked = search.open ?? search.server ?? search.connection;
   const chosen = [...connections, ...services, ...agents, ...secrets].find(
     ({ id }) => id === asked,
   );
@@ -90,13 +92,14 @@ function openedIn({ secrets, connections, services, agents }: Held, search: Sett
     accounts[0] ??
     services[0] ??
     secrets.find((each) => each.standalone);
-  const id = (chosen ?? (replacing || adding || lettingIn ? undefined : first))?.id;
+  const id = (chosen ?? (replacing || adding || found || lettingIn ? undefined : first))?.id;
   return {
     id: lettingIn ? NEW_AGENT : id,
     adding,
+    found,
     lettingIn,
     /** You opened it, rather than it being the first. */
-    asked: chosen !== undefined || adding || lettingIn,
+    asked: chosen !== undefined || adding || lettingIn || found !== undefined,
     replacing: chosen !== undefined && replacing,
     account: connections.find((each) => each.id === id),
     service: services.find((each) => each.id === id),
@@ -113,18 +116,33 @@ function OpenPane({
   search,
   show,
 }: Address & { opened: Opened; connections: readonly Connection[] }) {
-  const { adding, lettingIn, account, service, agent, secret, asked, replacing } = opened;
+  const { adding, found, lettingIn, account, service, agent, secret, asked, replacing } = opened;
+  const openService = (id: string) => {
+    show({ server: id });
+  };
+  if (found)
+    return (
+      <FoundPane
+        key={found}
+        id={found}
+        onOpen={openService}
+        onAgain={() => {
+          show({ open: ADD });
+        }}
+      />
+    );
   if (adding)
     return (
       <AddPane
+        onFound={(id) => {
+          show({ found: id });
+        }}
+        onOpen={openService}
         onGoogle={() => {
           show({ open: NEW_GOOGLE });
         }}
         onMaps={() => {
           show({ open: MAPS_KEY });
-        }}
-        onConfiguration={() => {
-          show({ open: CONFIGURATION });
         }}
       />
     );
@@ -151,7 +169,9 @@ function OpenPane({
       <ServicePane
         key={service.id}
         service={service}
-        onRemoved={() => {
+        back={asked ? search.sign_in : undefined}
+        justNow={search.server === service.id && !search.sign_in}
+        onDone={() => {
           show();
         }}
       />
@@ -256,17 +276,8 @@ function Page({ held, search, show }: Address & { held: Held }) {
         }}
       />
     );
-  if (search.open === CONFIGURATION)
-    return (
-      <ConfigurationPage
-        onBack={done}
-        onOpen={(id) => {
-          show({ open: id });
-        }}
-      />
-    );
   // Unless a sign-in just came back, refused: the account says why. A service's own page takes its key back
-  const atService = services.some(({ id }) => id === search.open);
+  const atService = services.some(({ id }) => id === (search.open ?? search.server));
   if (secrets.some(isWaiting) && !search.sign_in && !atService)
     return <ReconnectPage secrets={[...secrets]} />;
   return <Panes held={held} search={search} show={show} />;

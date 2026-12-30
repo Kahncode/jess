@@ -1,4 +1,4 @@
-// What a chat makes, beside it (daily-4-chats.js): what waits for your yes, what its work makes, the tasks it changed, and the tasks and
+// What a chat makes, beside it (daily-4-chats.js): what waits for your yes, what I found to connect, what its work makes, the tasks it changed, and the tasks and
 // projects it is about. On a phone, the other side of the chat.
 
 import { useQuery } from "@tanstack/react-query";
@@ -15,8 +15,9 @@ import { useAnswers } from "@/shell/answers-context";
 import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
 import { ChatCard } from "./chat-card";
+import { AboutFound } from "./connect-card";
 import type { Chat } from "./data";
-import { changeWords, forYourYes } from "./words";
+import { changeWords, forYourYes, toConnect } from "./words";
 
 // The first ones: a chat that went over a whole project is about more than a panel shows
 const MOST_ITEMS = 5;
@@ -66,6 +67,9 @@ export function Panel({ chat, back }: { chat: Chat; back: string }) {
     <>
       {forYourYes(chat, refused).map((card) => (
         <ChatCard key={card.id} card={card} back={back} />
+      ))}
+      {toConnect(chat).map((view) => (
+        <AboutFound key={view.id} view={view} />
       ))}
       {made && (
         <section className="sec">
