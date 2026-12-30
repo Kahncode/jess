@@ -6,7 +6,8 @@ nightly snapshot of what it keeps, copies the local backups to your bucket (`off
 (`cleanup`), pings the heartbeat service (`heartbeat`), checks the recovery kit's code, and writes the
 approval of going back to a time (`approvals`). It signs in to Google accounts and keeps their tokens (`google`), and asks
 what is publicly known of a domain (`domains`). It sends notifications to your devices (`push`). It signs in to the MCP
-servers you connect, and is the only way to them (`mcp`).
+servers you connect, and is the only way to them (`mcp`). It hands your Tailscale key to `home-exit`, and says what that one
+answers (`home_exit`).
 
 Every request but `GET /health` needs the service credential, `Authorization: Bearer <token>`, from the Compose secret
 `secrets_token` that only `jess` and `secrets` mount: any other caller is refused with 401, whatever the address. The
@@ -17,6 +18,7 @@ Requests are logged without their bodies, and a refused body is answered without
 reaches a log or comes back out.
 """
 
+import asyncio
 import shutil
 import sqlite3
 from collections.abc import AsyncIterator
@@ -45,14 +47,15 @@ from jess_secrets.egress.routes import add_egress
 from jess_secrets.egress.tokens import RunTokens
 from jess_secrets.elsewhere import mounts
 from jess_secrets.errors import InvalidValueError, NotBackedUpError, State
-from jess_secrets.fields import Fields, NewClient, NewSecret, NewSetup, NewValue
+from jess_secrets.fields import Fields, NewClient, NewHomeKey, NewSecret, NewSetup, NewValue, Purpose
 from jess_secrets.google import oauth
 from jess_secrets.google.access import AccessTokens
 from jess_secrets.google.maps import save_key
 from jess_secrets.google.routes import add_send_probe, add_sign_ins
 from jess_secrets.google.sign_ins import SignIns
 from jess_secrets.heartbeat import FILE as HEARTBEAT_FILE
-from jess_secrets.heartbeat import Heartbeats
+from jess_secrets.heartbeat import Heartbeats, add_heartbeat
+from jess_secrets.home_exit import HomeExitDesk, add_home_exit
 from jess_secrets.mcp.routes import add_mcp
 from jess_secrets.mcp.sign_ins import McpSignIns, NewApp
 from jess_secrets.off_site import OffSite
@@ -62,7 +65,6 @@ from jess_secrets.settings import GoogleSettings, OpenRouterSettings, PushSettin
 from jess_secrets.vault import Vault
 from shared.backups import nightly_file
 from shared.core.logging import RequestIDLoggerMiddleware, get_logger
-from shared.heartbeat_contract import Heartbeat, HeartbeatView, Sign
 from shared.secrets_contract import (
     MAX_VALUE_BYTES,
     BucketView,
@@ -105,13 +107,15 @@ def create_app(  # noqa: PLR0913 - what the service runs with
     openrouter: OpenRouterSettings | None = None,
     push: PushSettings | None = None,
     proxy: Proxy | None = None,
+    home_exit: Path | None = None,
 ) -> FastAPI:
     """
     The service.
 
     `backups`: the local ones. `client` is what sends outside: tests give their own. `origin`: Jess's address, which
     Google sends the browser back to. `google`, `openrouter`, `push`: others than their own, in the
-    end-to-end tests' stack alone. `proxy`: None, and no run gets a way out of the sandbox.
+    end-to-end tests' stack alone. `proxy`: None, and no run gets a way out of the sandbox. `home_exit`:
+    the folder shared with that container; None, and it never runs.
     """
     client = client or new_client(mounts(google, openrouter, push))
     heartbeats = Heartbeats(vault, client)
@@ -120,7 +124,9 @@ def create_app(  # noqa: PLR0913 - what the service runs with
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        watching = asyncio.create_task(home.watch())
         yield
+        watching.cancel()
         await off_site.stop()
         await cleaner.stop()
         await client.aclose()
@@ -131,13 +137,14 @@ def create_app(  # noqa: PLR0913 - what the service runs with
     tokens, fields = AccessTokens(vault, client), Fields(vault)
     page = str(google.sign_in) if google else oauth.ADDRESS
     sign_ins = SignIns(vault, tokens, origin, page)
-    _add_field_routes(app, fields, _Setups(client, sign_ins, add_mcp(app, vault, client, fields, origin)))
+    home = add_home_exit(app, fields, HomeExitDesk(vault, home_exit, origin))
+    _add_field_routes(app, fields, _Setups(client, sign_ins, add_mcp(app, vault, client, fields, origin), home))
     _add_setup_fields(app, fields)
     add_sign_ins(app, sign_ins, fields)
     add_send_probe(app, vault, tokens)
     _add_bucket(app, off_site)
     add_cleanup(app, cleaner)
-    _add_heartbeat(app, heartbeats)
+    add_heartbeat(app, heartbeats)
     _add_kit_routes(app, vault)
     add_approvals(app, vault)
     add_broker(app, Broker(vault, client, tokens))
@@ -216,27 +223,6 @@ def _add_bucket(app: FastAPI, off_site: OffSite) -> None:
         return await off_site.copy(user, saved_to)
 
 
-def _add_heartbeat(app: FastAPI, heartbeats: Heartbeats) -> None:
-    @app.get("/heartbeat")
-    async def heartbeat() -> HeartbeatView | None:
-        """Where each sign goes and when it last arrived. None: none is set up."""
-        return await heartbeats.view()
-
-    @app.put("/heartbeat", status_code=status.HTTP_204_NO_CONTENT)
-    async def set_up(body: Heartbeat) -> None:
-        """Save the two addresses, once a test ping reached each."""
-        await heartbeats.save(body)
-
-    @app.post("/heartbeat/alive", status_code=status.HTTP_204_NO_CONTENT)
-    async def alive() -> None:
-        """
-        The worker's checks pass: say that Jess is running, at the address kept here.
-
-        It takes nothing, so no caller chooses where the ping goes. The other sign is sent by the copy alone.
-        """
-        await heartbeats.send(Sign.ALIVE)
-
-
 @dataclass(frozen=True)
 class _Setups:
     """What saves a value of its own kind."""
@@ -244,6 +230,7 @@ class _Setups:
     client: httpx2.AsyncClient
     sign_ins: SignIns
     servers: McpSignIns
+    home: HomeExitDesk
 
 
 def _add_field_routes(app: FastAPI, fields: Fields, setups: _Setups) -> None:
@@ -264,16 +251,21 @@ def _add_field_routes(app: FastAPI, fields: Fields, setups: _Setups) -> None:
             if len(content) > MAX_VALUE_BYTES:
                 raise InvalidValueError
         purpose, value = await run_in_threadpool(fields.take, token, bytes(content))
-        if isinstance(purpose, NewClient):
-            save_client = setups.sign_ins.save_client
-            return Saved(id=await run_in_threadpool(save_client, purpose.account, value, purpose.secret_id))
-        if isinstance(purpose, NewApp):
-            return Saved(id=await run_in_threadpool(setups.servers.save_app, purpose, value))
-        if not isinstance(purpose, NewSetup):
-            return Saved(id=await run_in_threadpool(fields.save, purpose, value))
-        if purpose.kind is Kind.MAPS_KEY:
-            return Saved(id=await save_key(fields.vault, setups.client, purpose.user, value, purpose.secret_id))
-        return Saved(id=await save_bucket(fields.vault, setups.client, purpose.user, value, purpose.secret_id))
+        return Saved(id=await _save(fields, setups, purpose, value))
+
+
+async def _save(fields: Fields, setups: _Setups, purpose: Purpose, value: str) -> UUID:
+    if isinstance(purpose, NewClient):
+        return await run_in_threadpool(setups.sign_ins.save_client, purpose.account, value, purpose.secret_id)
+    if isinstance(purpose, NewApp):
+        return await run_in_threadpool(setups.servers.save_app, purpose, value)
+    if isinstance(purpose, NewHomeKey):
+        return await run_in_threadpool(setups.home.join, value)
+    if not isinstance(purpose, NewSetup):
+        return await run_in_threadpool(fields.save, purpose, value)
+    if purpose.kind is Kind.MAPS_KEY:
+        return await save_key(fields.vault, setups.client, purpose.user, value, purpose.secret_id)
+    return await save_bucket(fields.vault, setups.client, purpose.user, value, purpose.secret_id)
 
 
 def _add_setup_fields(app: FastAPI, fields: Fields) -> None:

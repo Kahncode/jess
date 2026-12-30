@@ -1,5 +1,6 @@
 # Jess in production: PostgreSQL, its backups, the migrations, the API, the worker, `secrets`, `brain`, `sandbox` and
-# `egress`, the sandbox's way out (tech §1.2, §1.4, §1.6, §1.8, §1.13, §1.14, §2.8, §6.2).
+# `egress`, the sandbox's way out (tech §1.2, §1.4, §1.6, §1.8, §1.13, §1.14, §2.8, §6.2). And, while the home route is
+# on, `egress-home` and `home-exit`, the way out from your home (tech §5.5).
 #
 # Its variables come from config/.env, which the installer writes:
 #   JESS_ROOT   the instance's folder (default /srv/jess); development and CI use another one
@@ -12,12 +13,13 @@
 #   JESS_SANDBOX_RUNS  optional, how many programs run at once in `sandbox`, at least 2 (default 4): background work
 #                      gets half of them, so a chat always finds a place
 #   JESS_BACKUP_EVERY_MINUTES  optional, how often backups go to your bucket, 15 to 1440 (default 60)
+#   COMPOSE_PROFILES  `home-route` while the home route is on, empty otherwise: `jess home-route` writes it
 #   JESS_APP_PORT, JESS_ADMIN_PORT  optional, the host ports on 127.0.0.1 (default 8080 and 8081)
 # and the secrets from files in config/secrets/: db_owner_password, db_app_password, updater_token, secrets_token,
 # brain_token, sandbox_token, egress_token.
 # The vault's master key is in config/vault-key/, which only `secrets` and its one-shots `secrets-key` and
 # `secrets-rotate` mount. The keys of the sandbox's way out are in config/egress-keys/, config/run-tokens/ and
-# config/sandbox-ca/, which `egress-keys` makes and one container each mounts.
+# config/sandbox-ca/, which `egress-keys` makes: the proxies mount the first, and one container each of the others.
 #
 # Start it with (`uv run scripts/stack.py up` prepares a development folder, builds the image and runs this):
 #   docker compose --env-file "$JESS_ROOT/config/.env" -f deploy/compose.yaml up --detach --wait
@@ -489,6 +491,8 @@ services:
         source: ${JESS_ROOT:-/srv/jess}/backups/vault
         target: /srv/jess/backups/vault
         bind: {create_host_path: false}
+      # What it tells `home-exit`, and hears: no network joins them. Empty while the home route is off
+      - home-exit-desk:/run/jess/home-exit
     networks: [secrets, secrets-internet, egress-secrets]
     depends_on:
       secrets-key: {condition: service_completed_successfully}
@@ -624,7 +628,7 @@ services:
   # The sandbox's only way out (tech §1.4): iron-proxy, the official image pinned by digest. It asks `secrets` what each
   # run may reach, puts the keys in the place of their placeholders, and calls no private address (egress/config.yaml).
   # A new release is a change of its own: tests/test_egress_proxy.py tries it, and says what Jess relies on
-  egress:
+  egress: &egress
     image: ironsh/iron-proxy:0.65.0@sha256:f27364d022e255a3454f997679f1d8a0eb103eeac56bd58735e20a46ac9488fe
     entrypoint: ["sh", "/etc/jess/egress/start.sh"]
     user: "${JESS_UID:?set JESS_UID in config/.env}:${JESS_GID:?set JESS_GID in config/.env}"
@@ -659,6 +663,65 @@ services:
     restart: unless-stopped
     logging: *logging
 
+  # The same proxy, with the same policies and keys, for the pages that go out from your home (tech §5.5). It reaches
+  # `home-exit`, and no internet of its own (egress/start.sh)
+  egress-home:
+    <<: *egress
+    profiles: [home-route]
+    environment:
+      JESS_HOME_ROUTE: "yes"
+    networks:
+      sandbox: {}
+      egress-secrets: {}
+      home-exit:
+        # Fixed, so that it never takes the one of `home-exit`
+        ipv4_address: 192.0.2.2
+    depends_on:
+      egress-keys: {condition: service_completed_successfully}
+      # Starting this one starts both
+      home-exit: {condition: service_started}
+
+  # Tailscale, the official image pinned by digest: a device of your tailnet that nobody can call, and that goes out by
+  # the computer you chose at your home (home-exit/start.sh). In userspace: no privilege, no network interface of its own
+  home-exit:
+    image: tailscale/tailscale:v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
+    profiles: [home-route]
+    entrypoint: ["sh", "/etc/jess/home-exit/start.sh"]
+    user: "${JESS_UID:?set JESS_UID in config/.env}:${JESS_GID:?set JESS_GID in config/.env}"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      # It sends its logs to nobody
+      TS_NO_LOGS_NO_SUPPORT: "true"
+    volumes:
+      - ./home-exit/start.sh:/etc/jess/home-exit/start.sh:ro
+      # What makes it the same device after a restart: in no backup and no snapshot
+      - type: bind
+        source: ${JESS_ROOT:-/srv/jess}/state/home-exit
+        target: /var/lib/tailscale
+        bind: {create_host_path: false}
+      - home-exit-desk:/run/jess/home-exit
+    networks:
+      home-exit:
+        ipv4_address: 192.0.2.3
+      home-exit-internet: {}
+    healthcheck:
+      # Healthy while Tailscale runs, in your tailnet or not, your computer on or not
+      test: ["CMD-SHELL", "tailscale --socket=/tmp/tailscaled.sock status --json > /dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    deploy:
+      resources:
+        limits: {cpus: "0.5", memory: 256M}
+    restart: unless-stopped
+    logging: *logging
+
 # Each network joins only the containers that table §1.2 lets talk. Docker networks go both ways, so each pair that
 # talks gets its own network, and a container on several never forwards between them. `internal` networks have no
 # way out of the host.
@@ -676,7 +739,18 @@ networks:
     internal: true
   # egress → the open web: external policy
   egress-internet: {}
-  # sandbox → egress, its only way out. The host has no address on it, as on `brain`
+  # egress-home → home-exit. The host has no address on it. The addresses are those kept for documentation: no network of
+  # yours has them
+  home-exit:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.inhibit_ipv4: "true"
+    ipam:
+      config:
+        - subnet: 192.0.2.0/29
+  # home-exit → Tailscale, and your computer at home
+  home-exit-internet: {}
+  # sandbox → egress and egress-home, its only ways out. The host has no address on it, as on `brain`
   sandbox:
     internal: true
     driver_opts:
@@ -703,6 +777,12 @@ volumes:
   wal-g: {}
   # PostgreSQL's socket, for `backups`
   postgres-socket: {}
+  # What `secrets` and `home-exit` say to each other, in memory: a key for Tailscale never touches the disk
+  home-exit-desk:
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "size=8m,mode=0700,uid=${JESS_UID:?set JESS_UID in config/.env},gid=${JESS_GID:?set JESS_GID in config/.env}"
 
 secrets:
   db_owner_password:

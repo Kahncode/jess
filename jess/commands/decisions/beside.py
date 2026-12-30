@@ -255,6 +255,12 @@ class UncertainBeside(_Beside):
     page: str | None
 
 
+class HomeRouteBeside(_Beside):
+    """The offer to go out from your home: what changes is the same for everyone, so the app says it."""
+
+    kind: Literal["home_route"] = "home_route"
+
+
 type Beside = Annotated[
     ReminderBeside
     | MissedBeside
@@ -278,6 +284,7 @@ type Beside = Annotated[
     | EffectBeside
     | MessageBeside
     | UncertainBeside
+    | HomeRouteBeside
     | ModelBeside,
     Field(discriminator="kind"),
 ]

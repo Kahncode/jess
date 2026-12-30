@@ -34,7 +34,7 @@ it("shows the rituals this release has, with their times, and keeps them", async
   const { router } = renderAt("/setup/routines");
 
   expect(await screen.findByRole("heading", { name: "A moment together" })).toBeInTheDocument();
-  expect(screen.getByText("10 of 12")).toBeInTheDocument();
+  expect(screen.getByText("10 of 13")).toBeInTheDocument();
   expect(screen.queryByText("Money")).toBeNull();
   expect(await screen.findByRole("switch", { name: "Weekly review" })).toBeChecked();
   press("Weekly review: Fri 16:00");

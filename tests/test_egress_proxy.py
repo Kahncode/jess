@@ -11,7 +11,8 @@ import pytest
 
 from shared.egress_contract import Reach, ReachResult
 from shared.secrets_contract import Used
-from tests.egress_bench import CREDENTIAL, VALUE, Bench, egress_bench
+from tests.egress_bench import CREDENTIAL, NAMES, VALUE, Bench, egress_bench
+from tests.fake_tailscale import SERVER, HomeExitContainer, home_exit
 
 API, OTHER = "api.example.com", "other.example.org"
 METADATA = "169.254.169.254"
@@ -24,7 +25,7 @@ def bench(tmp_path: Path) -> Iterator[Bench]:
 
 @pytest.fixture
 def asking_each_time(tmp_path: Path) -> Iterator[Bench]:
-    """Its proxy uses an answer of `secrets` once. The shipped one, for a second (test_compose)."""
+    """Its proxy uses an answer of `secrets` once. The shipped one, for a second (test_compose_egress)."""
     yield from _bench(tmp_path, answers_last="1ns")
 
 
@@ -167,3 +168,49 @@ def test_a_connection_can_t_stay_open_as_a_websocket(bench: Bench) -> None:
     [received] = bench.outside.received
     assert "upgrade" not in received.headers
     assert received.headers["user-agent"] == "a run"
+
+
+@pytest.fixture
+def home(tmp_path: Path) -> Iterator[HomeExitContainer]:
+    with home_exit(tmp_path / "home") as container:
+        container.tailnet(hosts=NAMES, patience=0.5)
+        container.choose()
+        yield container
+
+
+def test_from_home_a_run_has_the_same_limits_and_only_tailscale_s_rule_hides_the_tailnet(
+    tmp_path: Path, home: HomeExitContainer
+) -> None:
+    folder = tmp_path / "way out"
+    folder.mkdir()
+    jess = f"{SERVER}:443"
+    with egress_bench(folder, home=home, by_home=True) as bench:
+        host, other = bench.outside.at(API), bench.outside.at(OTHER)
+        run = bench.run(host, jess)
+        assert [run.get(host).status, run.get(other).status, run.get(host, token="").status] == [200, 403, 407]
+        assert run.get_in_clear(other).status == 403
+        # The page saw the computer at home, and nothing else was asked of it
+        assert [(each.host, each.caller) for each in bench.outside.received] == [(host, "127.0.0.2")]
+        assert home.forwarded() == [("home", host)]
+
+        assert run.get_in_clear(jess).status == 502
+        home.tailnet(rule="wide")
+        # Jess's own address answers: the proxy's list can't refuse it, which is why Jess tries it (tech §5.5)
+        assert run.get_in_clear(jess).status == 400
+
+        home.tailnet(computer_on=False)
+        home.until(lambda: not (home.desk / "answered").exists())
+        assert run.get(host).status == 502
+        assert len(bench.outside.received) == 1
+
+
+def test_the_first_proxy_can_t_be_sent_to_the_way_out_from_home(tmp_path: Path, home: HomeExitContainer) -> None:
+    folder = tmp_path / "way out"
+    folder.mkdir()
+    door = f"{home.door}:1055"
+    with egress_bench(folder, home=home) as bench:
+        host = bench.outside.at(API)
+        run = bench.run(host, door)
+        assert [run.get_in_clear(door).status, run.get(host).status] == [502, 200]
+        assert [each.caller for each in bench.outside.received] == ["127.0.0.1"]
+    assert home.forwarded() == []

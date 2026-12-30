@@ -4,6 +4,7 @@ import { BUCKET_GUIDES } from "@/guides/bucket";
 import type { Guide } from "@/guides/guide";
 import { googleGuide } from "@/guides/google";
 import { heartbeatGuide } from "@/guides/heartbeat";
+import { homeRouteGuide } from "@/guides/home-route";
 import { mapsGuide } from "@/guides/maps";
 import { OPENROUTER_GUIDE } from "@/guides/openrouter";
 
@@ -19,5 +20,6 @@ export const GUIDES: readonly Guide[] = [
   googleGuide("personal", GOOGLE),
   googleGuide("work", { ...GOOGLE, project: "123456789012", mail: false }),
   mapsGuide(null),
+  homeRouteGuide(),
   OPENROUTER_GUIDE,
 ];

@@ -13,6 +13,7 @@ _KEY = re.compile(r"JESS_KEY(_[A-Z0-9_]{1,40})?")
 _PLACEHOLDER = re.compile(r"jess-placeholder-[\w-]{20,80}", re.ASCII)
 _TOKEN = re.compile(r"[\w.-]{1,4096}", re.ASCII)
 _MOST_ARGUMENTS = 256
+_ROUTES = frozenset({"direct", "home"})
 
 
 class RefusedError(Exception):
@@ -42,6 +43,8 @@ class Asked:
     for_chat: bool
     # The run's token for the proxy, which the program never sees. None: it has no network at all
     way_out: str | None = field(default=None, repr=False)
+    # Which proxy its requests are taken to (`way_out.PROXIES`)
+    route: str = "direct"
 
     @classmethod
     def read(cls, content: bytes) -> Self:
@@ -49,7 +52,7 @@ class Asked:
             said = json.loads(content)
             program, environment = said["program"], said.get("environment", {})
             limits, for_chat = _limits(said.get("limits", {})), said.get("for_chat", False)
-            way_out = said.get("way_out")
+            way_out, route = said.get("way_out"), said.get("route", "direct")
         except (ValueError, KeyError, TypeError, AttributeError) as error:
             msg = "not a run"
             raise RefusedError(msg) from error
@@ -66,7 +69,10 @@ class Asked:
         if way_out is not None and not (_text(way_out) and _TOKEN.fullmatch(way_out)):
             msg = "not a token"
             raise RefusedError(msg)
-        return cls(tuple(program), environment, limits, for_chat, way_out)
+        if not isinstance(route, str) or route not in _ROUTES:
+            msg = "not a route"
+            raise RefusedError(msg)
+        return cls(tuple(program), environment, limits, for_chat, way_out, route)
 
 
 def _given(name: str, value: object) -> bool:

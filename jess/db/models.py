@@ -40,6 +40,7 @@ from jess.db import (  # noqa: F401 - so `Base.metadata` holds every table
     agent_models,
     agreement_models,
     contact_models,
+    home_models,
     injection_models,
     mail_follow_models,
     mail_meeting_models,

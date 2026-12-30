@@ -16,6 +16,7 @@ from sqlalchemy.orm import aliased
 
 from jess.agents.prompts import prompt
 from jess.agents.sub_runs import SubTask, in_sub_run
+from jess.commands.home_route.suggesting import Refused, suggest_home_route
 from jess.commands.injection.origins import outside_items
 from jess.commands.models.roles import Role
 from jess.commands.runs.leases import HeldRun, RunKind
@@ -32,12 +33,14 @@ _NOT_YOURS = "It came from something someone else wrote: only the user can have 
 
 
 async def research(held: HeldRun, question: str, clock: Callable[[], datetime]) -> Report:
+    web = OnTheWeb()
     async with held.work().transaction() as session:
         asked = addresses_in(question, bare=True)
         given = await _yours(session, held, asked) if asked else asked
 
     def prepare(researcher: HeldRun) -> None:
-        researcher.web = OnTheWeb(given=set(given), unread=_unread(question, asked - given))
+        web.given, web.unread = set(given), _unread(question, asked - given)
+        researcher.web = web
 
     task = SubTask(
         Role.RESEARCH,
@@ -50,7 +53,11 @@ async def research(held: HeldRun, question: str, clock: Callable[[], datetime]) 
         prepare,
         clock=clock,
     )
-    return await in_sub_run(held, task)
+    report = await in_sub_run(held, task)
+    if refused := Refused.of(web):
+        async with held.record.transaction() as session:
+            await suggest_home_route(session, refused)
+    return report
 
 
 def _unread(question: str, refused: set[str]) -> dict[str, str]:

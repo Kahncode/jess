@@ -1,4 +1,5 @@
-// What searches the web (setup-notices.js, Tools; tech §5.4): Jess itself, for free, or the model provider, paid.
+// Settings, Tools and models, Tools (setup-notices.js; tech §5.4, §5.5): what searches the web, Jess itself, for free, or the
+// model provider, paid; and where Jess goes out from.
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -8,6 +9,7 @@ import { Button } from "@/components/button";
 import { Option } from "@/components/decision";
 import { Line, Lines, Warning } from "@/components/surfaces";
 import { refusalText, useChangeSettings } from "@/routes/settings/data";
+import { WhereOut } from "@/routes/settings/home-route-row";
 import { Section } from "@/routes/settings/section";
 import { settingsQuery } from "@/shell/queries";
 
@@ -104,6 +106,7 @@ export function Tools() {
     <Section title="Tools">
       <Lines>
         <WebSearch used={settings.web_search} />
+        <WhereOut />
       </Lines>
     </Section>
   );

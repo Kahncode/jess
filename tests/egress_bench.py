@@ -1,7 +1,7 @@
 """
 The sandbox's proxy for tests: the real one, between the real `secrets` and a client in the place of a run.
 
-It runs with the files of `deploy/egress/`.
+It runs with the files of `deploy/egress/`: as `egress`, or as `egress-home` in front of a `home-exit` (tests/fake_tailscale).
 
 The program is the one of the image `deploy/compose.yaml` pins, which CI takes out of it: its path in
 `JESS_TEST_EGRESS_PROXY`, or `iron-proxy` on the PATH. Without either, the tests are skipped.
@@ -9,7 +9,6 @@ The program is the one of the image `deploy/compose.yaml` pins, which CI takes o
 
 import json
 import os
-import re
 import shlex
 import shutil
 import ssl
@@ -20,14 +19,12 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from http.client import HTTPConnection, HTTPResponse, HTTPSConnection
-from ipaddress import ip_network
 from pathlib import Path
 from queue import SimpleQueue
 from uuid import UUID, uuid7
 
 import httpx2
 import pytest
-import yaml
 from fastapi import FastAPI, Request, Response
 from pydantic import SecretStr
 
@@ -38,11 +35,12 @@ from jess_secrets.egress.keys import CA_CERTIFICATE, TOKENS_KEY, create_keys
 from jess_secrets.vault import Vault
 from shared.egress_contract import Egress, Reach, Reached, RunKey
 from shared.forward_contract import RunLease
+from tests.egress_files import Changes
 from tests.egress_outside import PUBLIC, Outside, names_server, outside
+from tests.fake_tailscale import HomeExitContainer
 from tests.secrets_service import TOKEN, details
 from tests.serving import served
 
-SHIPPED = Path(__file__).parents[1] / "deploy" / "egress"
 CREDENTIAL = "the-proxy-s-credential"
 USER = UUID("01900000-0000-7000-8000-000000000001")
 VALUE = "sk-invented.8c1e-aa"
@@ -167,8 +165,14 @@ class Bench:
 
 
 @contextmanager
-def egress_bench(folder: Path, answers_last: str | None = None) -> Iterator[Bench]:
-    """`answers_last`: how long the proxy uses an answer of `secrets`, in the place of what is shipped."""
+def egress_bench(
+    folder: Path, answers_last: str | None = None, *, home: HomeExitContainer | None = None, by_home: bool = False
+) -> Iterator[Bench]:
+    """
+    `answers_last`: how long the proxy uses an answer of `secrets`, in the place of what is shipped.
+
+    `home`: what stands at the address of `home-exit`. `by_home`: the proxy is `egress-home`, which goes out by it.
+    """
     binary = program()
     keys = {name: folder / name for name in ("proxy", "tokens", "sandbox")}
     for each in keys.values():
@@ -185,7 +189,8 @@ def egress_bench(folder: Path, answers_last: str | None = None) -> Iterator[Benc
         with httpx2.Client(base_url=address, headers=headers, timeout=10) as jess:
             port = int(address.rpartition(":")[2])
             bench = Bench(vault, jess, port, stop, stopped, reports, service, folder)
-            with _proxy(bench, binary, address, names, answers_last):
+            changes = Changes(address, names, answers_last, home.door if home else None, by_home=by_home)
+            with _proxy(bench, binary, changes):
                 yield bench
 
 
@@ -226,20 +231,13 @@ def _secrets(app: FastAPI) -> Iterator[tuple[str, threading.Event, threading.Eve
 
 
 @contextmanager
-def _proxy(bench: Bench, binary: str, secrets: str, names: str, answers_last: str | None) -> Iterator[None]:
-    """The shipped files, with the container's paths and addresses replaced, and `answers_last` if given."""
+def _proxy(bench: Bench, binary: str, changes: Changes) -> Iterator[None]:
+    """The shipped files, with the container's paths and addresses replaced."""
     credential = bench.folder / "egress_token"
     credential.write_text(CREDENTIAL, encoding="utf-8")
-    config = (SHIPPED / "config.yaml").read_text(encoding="utf-8")
-    if answers_last:
-        config, replaced = re.subn(r'(fresh_for|stale_for): "\w+"', rf'\1: "{answers_last}"', config)
-        assert replaced == 2
     ours = bench.folder / "config.yaml"
-    ours.write_text(
-        config.replace("/run/jess/egress-keys", str(bench.folder / "proxy")).replace("http://secrets:8082", secrets),
-        encoding="utf-8",
-    )
-    start = (SHIPPED / "start.sh").read_text(encoding="utf-8").replace("http://secrets:8082", secrets)
+    ours.write_text(changes.config(bench.folder / "proxy"), encoding="utf-8")
+    start = changes.start(bench.folder)
     for path, here in (
         ("/run/secrets/egress_token", credential),
         ("/run/jess/egress-keys/run-tokens.pub", bench.folder / "proxy" / "run-tokens.pub"),
@@ -248,14 +246,14 @@ def _proxy(bench: Bench, binary: str, secrets: str, names: str, answers_last: st
         assert path in start
         start = start.replace(path, shlex.quote(str(here)))
     start = start.replace("exec iron-proxy", f"exec {shlex.quote(binary)}")
-    denied = yaml.safe_load(config)["proxy"]["upstream_deny_cidrs"]
     environment = {
         "PATH": os.environ["PATH"],
         "SSL_CERT_FILE": str(bench.folder / "outside.crt"),
-        "IRON_DNS_UPSTREAM_RESOLVER": names,
-        "IRON_PROXY_UPSTREAM_DENY_CIDRS": ",".join(_without_the_outside(denied)),
+        "IRON_DNS_UPSTREAM_RESOLVER": changes.names,
         "IRON_LOG_LEVEL": "debug",
         "OTEL_BLRP_SCHEDULE_DELAY": "50",
+        # As deploy/compose.yaml sets it
+        **({"JESS_HOME_ROUTE": "yes"} if changes.by_home else {}),
     } | dict.fromkeys(
         ("IRON_PROXY_TUNNEL_LISTEN", "IRON_PROXY_HTTP_LISTEN", "IRON_PROXY_HTTPS_LISTEN", "IRON_METRICS_LISTEN"),
         "127.0.0.1:0",
@@ -282,10 +280,3 @@ def _proxy(bench: Bench, binary: str, secrets: str, names: str, answers_last: st
         finally:
             process.terminate()
             reader.join(10)
-
-
-def _without_the_outside(denied: list[str]) -> list[str]:
-    """The shipped list, but for the one address that stands for the public ones."""
-    loopback, public = ip_network("127.0.0.0/8"), ip_network(f"{PUBLIC}/32")
-    assert str(loopback) in denied
-    return [each for each in denied if each != str(loopback)] + [str(each) for each in loopback.address_exclude(public)]  # type: ignore[arg-type]

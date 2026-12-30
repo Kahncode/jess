@@ -9,6 +9,7 @@ import { CalendarStep } from "@/routes/setup/calendar-step";
 import { FirstPlanStep } from "@/routes/setup/first-plan-step";
 import { firstPlanQuery } from "@/routes/setup/first-plan/data";
 import { HelpStep } from "@/routes/setup/help-step";
+import { HomeRouteStep } from "@/routes/setup/home-route-step";
 import { KitStep } from "@/routes/setup/kit-step";
 import { ModelsStep } from "@/routes/setup/models-step";
 import { RoutinesStep } from "@/routes/setup/routines-step";
@@ -20,6 +21,7 @@ import { WindowsStep } from "@/routes/setup/windows-step";
 import { connectionsQuery, isConnected } from "@/routes/connect/data";
 import { choicesQuery, isPicked } from "@/routes/models/data";
 import { backupsQuery } from "@/routes/settings/backups-data";
+import { homeRouteQuery } from "@/routes/settings/home-route-data";
 import { kitQuery } from "@/routes/settings/recovery-kit";
 import { isShipped, ritualsQuery } from "@/routes/rituals/data";
 import { settingsQuery, spacesQuery } from "@/shell/queries";
@@ -152,6 +154,16 @@ export const SETUP_STEPS: SetupStep[] = [
       title: "When do I ask you first?",
       line: "What I do by myself, and what waits for you.",
     },
+  },
+  {
+    id: "home-route",
+    order: 105,
+    title: "Browse from home",
+    done: doneWhen(homeRouteQuery, (route) => route.turned_on),
+    skip: {},
+    screen: HomeRouteStep,
+    // Jess proposes it by itself, once a site refused it (jess/commands/home_route/suggesting.py)
+    news: false,
   },
   {
     id: "backups",

@@ -22,3 +22,7 @@ class OnTheWeb:
     # Searches that were answered, and those that failed
     searched: int = 0
     refused: int = 0
+    # Going out from the server: the sites that answered, those of them that refused, and whether no engine answered
+    answered_direct: set[str] = field(default_factory=set)
+    refused_direct: set[str] = field(default_factory=set)
+    engines_refused_direct: bool = False

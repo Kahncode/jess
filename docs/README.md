@@ -33,6 +33,7 @@ Two conventions are deliberate here: reasons live in one log, [spec/decisions.md
 | [others.md](research/others.md)               | Short profiles of other products                               |
 | [google-setup.md](research/google-setup.md)   | Google scopes, OAuth apps, token expiry and terms              |
 | [connecting-services.md](research/connecting-services.md) | MCP servers, web search and Google's meeting notes, on 28/12/26 |
+| [home-route-spike.md](research/home-route-spike.md) | Tailscale and iron-proxy tried together, for going out from home |
 
 Anonymized analyses of real setups:
 

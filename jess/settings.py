@@ -61,6 +61,9 @@ class WebSettings(Section):
     # config/.env, which the installer writes. Passkeys are bound to it, and the API refuses a write from any other
     # origin (tech §1.9). None: the API doesn't start
     address: HttpUrl | None = None
+    # A page that shows the address it is asked from, for the test of the home route (tech §5.5): either in a line `ip=…`,
+    # or alone
+    seen_at: HttpUrl = HttpUrl("https://www.cloudflare.com/cdn-cgi/trace")
 
     @field_validator("address")
     @classmethod

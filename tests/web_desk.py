@@ -29,16 +29,17 @@ from jess_secrets.key_file import write_key
 from tests import model_desk
 from tests.chat_desk import ChatDesk, chat_desk
 from tests.fake_openrouter import Reply, calls
+from tests.home_desk import FakeHomeExit, fake_home_exit
 from tests.sandbox_desk import running_sandbox
 from tests.secrets_service import service
 
 _SEARCH = f"""
 import json, sys, urllib.parse, urllib.request
-query, names, found = sys.argv[1], sys.argv[2:], {{}}
+query, seconds, names, found = sys.argv[1], int(sys.argv[2]), sys.argv[3:], {{}}
 for name in names:
     try:
         asked = "http://" + {ENGINES!r}[name] + "/?" + urllib.parse.urlencode({{"q": query}})
-        found[name] = json.loads(urllib.request.urlopen(asked, timeout=10).read())
+        found[name] = json.loads(urllib.request.urlopen(asked, timeout=seconds).read())
     except OSError:
         found[name] = None
 print(json.dumps(found))
@@ -90,7 +91,10 @@ class Web:
 @dataclass
 class WebDesk:
     chat: ChatDesk
+    # As it answers the server, and as it answers your home
     web: Web
+    from_home: Web
+    home: FakeHomeExit
 
     async def ask(self, question: str, *steps: Reply | Callable[[str], Reply], then: Reply, says: str = "") -> Any:  # noqa: ANN401
         """You ask in a new chat, or with `says` other words; Jess has this question researched, in these steps."""
@@ -112,18 +116,20 @@ def reports(answer: str, *claims: tuple[str, str, str]) -> Reply:
 async def web_desk(
     settings: JessSettings, database: Database, user: UUID, folder: Path, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[WebDesk]:
-    web, key = Web(), folder / TOKENS_KEY
+    web, from_home, key = Web(), Web(), folder / TOKENS_KEY
     write_key(key, new_key())
     proxy = Proxy(SecretStr("the-proxy-s-credential"), key)
     monkeypatch.setattr(model_desk, "service", lambda vault, outside: service(vault, outside, proxy=proxy))
     programs = {"search": _SEARCH, "read_page": in_sandbox.program("read_page")}
     monkeypatch.setattr(outing, "program", programs.__getitem__)
-    server = await asyncio.start_server(web.answer, "127.0.0.1", 0)
+    servers = [await asyncio.start_server(each.answer, "127.0.0.1", 0) for each in (web, from_home)]
+    egress, egress_home = (("127.0.0.1", each.sockets[0].getsockname()[1]) for each in servers)
     async with (
-        server,
-        running_sandbox(folder, ("127.0.0.1", server.sockets[0].getsockname()[1])) as sandbox,
+        servers[0],
+        servers[1],
+        running_sandbox(folder, egress, home=egress_home) as sandbox,
         chat_desk(settings, database, user, folder) as chat,
     ):
         ours = settings.model_copy(update={"sandbox": sandbox.settings})
         monkeypatch.setattr(outing, "get_settings", lambda: ours)
-        yield WebDesk(chat, web)
+        yield WebDesk(chat, web, from_home, fake_home_exit(monkeypatch))

@@ -17,6 +17,7 @@ from jess_host.install.machine import InstallError
 from jess_host.recovery_kit import FIRST_LINE
 from jess_host.restore.ports import Found, Release
 from jess_host.update.context import updates_folder
+from jess_host.update.folders import empty
 from jess_host.update.ports import UpdateError
 from jess_host.update.system import SystemInstance
 
@@ -40,8 +41,8 @@ class NewServer:
     def begin(self) -> None:
         if self._work.exists():
             # A restore cut short, which only began with these empty: what they hold is what it brought
-            _empty(self._root / "data")
-            _empty(self._root / layout.DATABASE_BACKUPS)
+            empty(self._root / "data")
+            empty(self._root / layout.DATABASE_BACKUPS)
             shutil.rmtree(self._work)
         self._work.mkdir(mode=0o700)
 
@@ -155,11 +156,3 @@ def _pasted(out: TextIO) -> str:
 
 def _holds_something(folder: Path) -> bool:
     return folder.is_dir() and any(folder.iterdir())
-
-
-def _empty(folder: Path) -> None:
-    for path in folder.iterdir():
-        if path.is_dir() and not path.is_symlink():
-            shutil.rmtree(path)
-        else:
-            path.unlink()

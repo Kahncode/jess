@@ -11,6 +11,7 @@ import { projectsScreen } from "@/routes/projects/screen";
 import { alonePage } from "@/routes/settings/alone-page";
 import { backupsPage } from "@/routes/settings/backups-page";
 import { connectionsPage } from "@/routes/settings/connections-page";
+import { homeRoutePage } from "@/routes/settings/home-route-page";
 import { howToWorkPage } from "@/routes/settings/how-to-work-page";
 import { howYouWritePage } from "@/routes/settings/how-you-write-page";
 import { notificationsPage } from "@/routes/settings/notifications-page";
@@ -38,7 +39,7 @@ export const SCREENS = [
 
 // In the order of the Settings list (setup-settings.js): You, How to work with me, How you write, Spaces,
 // Schedule rules, What I can do alone, Connections, Notifications, Keys and formats, Theme, Tools and models, Devices,
-// Updates, Backups
+// Updates, Backups. Browse from home is reached from Tools and models
 export const SETTINGS_PAGES: readonly SettingsPage[] = [
   you,
   howToWorkPage,
@@ -51,6 +52,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
   keys,
   themePage,
   toolsAndModelsPage,
+  homeRoutePage,
   devices,
   updatesPage,
   backupsPage,

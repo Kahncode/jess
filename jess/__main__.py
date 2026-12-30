@@ -12,6 +12,8 @@
 - `confined [PATH…]`: tries to get out of the process that reads files, for CI and for you (`jess.parsing.probe`).
 - `sandbox-probe`: what a run in the `sandbox` container could reach, tried from inside runs, for `jess doctor --security`
   and CI (`jess.sandbox.probe`).
+- `home-probe`: whether the route through your home still keeps out of your tailnet, for `jess doctor --security`
+  (`jess.web.home.probe`).
 - `data save|go-back TIME|return-to COMMIT|restore BUNDLE`: the data repository while Jess is stopped, for the host tools
   (`jess.data_command`).
 - `secrets [serve|create-key|recovery-kit|rotate-key|new-vault|fetch|write-rules|
@@ -93,6 +95,7 @@ def _parser() -> argparse.ArgumentParser:
     confined = commands.add_parser("confined", help="try to get out of the process that reads the files you add")
     confined.add_argument("paths", nargs="*", help="files this process can read, for that one to try")
     commands.add_parser("sandbox-probe", help="try to get out of a run in the sandbox, and say which rules hold")
+    commands.add_parser("home-probe", help="try the route through your home, and say which of its rules hold")
     data = commands.add_parser("data", help="the data repository while Jess is stopped, for the host tools")
     data.add_argument("action", choices=["save", "go-back", "return-to", "restore"])
     data.add_argument("given", nargs="?", help="the time, the commit or the bundle")
@@ -122,6 +125,11 @@ def _told(args: argparse.Namespace) -> int:
             from jess.send_probe import print_send_probe  # noqa: PLC0415
 
             return print_send_probe(get_settings(), sys.stdout)
+        case "home-probe":
+            from jess.web.home.probe import print_home_probe  # noqa: PLC0415
+            from shared.core.event_loop import run  # noqa: PLC0415
+
+            return run(print_home_probe(get_settings(), sys.stdout, sys.stderr))
         case "brain-search":
             from jess.commands.brain.command import print_search  # noqa: PLC0415
 
@@ -145,7 +153,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             from jess.settings import get_settings  # noqa: PLC0415
 
             sys.exit(healthcheck_main(args.process, get_settings()))
-        case "routes" | "setup-code" | "send-probe" | "brain-search" | "data":
+        case "routes" | "setup-code" | "send-probe" | "home-probe" | "brain-search" | "data":
             sys.exit(_told(args))
         case "confined":
             from jess.parsing.probe import print_probe  # noqa: PLC0415

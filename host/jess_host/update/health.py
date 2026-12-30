@@ -12,8 +12,9 @@ from jess_host.update.ports import Checked, Health, Instance, UpdateError
 TIMEOUT_SECONDS = 300
 POLL_SECONDS = 5
 FAILURE = "failure"
-# What a sign-in at Google may do, which no release changes: going back would mend nothing
-_NOT_OF_A_RELEASE = frozenset({"mail-sending"})
+# What a sign-in at Google may do, and what your access rule in Tailscale lets through, seen only while your computer is
+# awake. No release changes them: going back would mend nothing
+_NOT_OF_A_RELEASE = frozenset({"mail-sending", "home-route:rules"})
 
 
 def problem(health: Health, version: str, elapsed: float) -> str | None:

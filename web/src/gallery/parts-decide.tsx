@@ -15,6 +15,7 @@ import { OutsideLink } from "@/components/outside-link";
 import { Outside } from "@/components/surfaces";
 import { UndoLine } from "@/components/undo-line";
 import { BUCKET_GUIDES } from "@/guides/bucket";
+import { homeRouteGuide } from "@/guides/home-route";
 import { Answerable, Part } from "@/gallery/frame";
 import {
   DENTIST,
@@ -120,6 +121,7 @@ export function Fields() {
 }
 
 const [R2] = BUCKET_GUIDES;
+const HOME = homeRouteGuide();
 
 /** A setup guide, and its test in each state. */
 export function Guides() {
@@ -128,6 +130,9 @@ export function Guides() {
     <>
       <Part name="Setup guide">
         <SetupGuide guide={R2} values={{ name: "jess-backups", limit: "5 GB" }} onTest={ignore} />
+      </Part>
+      <Part name="Setup guide: a step that ends with what Jess has to show">
+        <SetupGuide guide={HOME} inside={{ 3: <p>desk-computer</p> }} onTest={ignore} />
       </Part>
       <Part name="Its test: a failure names the step that fixes it">
         <div className="card">

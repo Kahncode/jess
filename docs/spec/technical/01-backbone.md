@@ -26,7 +26,7 @@ Seven containers, all started by Docker Compose. Nothing is spawned at runtime. 
 **On the host, outside Docker:**
 - the **host updater** (Python script on a systemd timer, §1.10), which also runs restores (§2.8), permission checks (§1.14) and the security self-check (§1.18);
 
-Optional: `home-exit`, a Tailscale container that sends home-route traffic out through your home computer, reached only by the home route's own proxy (§5.5). Optional later: `claude-bridge` / `codex-bridge` containers (§4.3). `whatsapp-bridge`, the WhatsApp connection on your own server, reached only by `secrets` (§5.7).
+Optional, started only once you set up the home route: `home-exit`, a Tailscale container that sends home-route traffic out through your home computer, and `egress-home`, the route's own proxy, which alone reaches it (§5.5). Optional later: `claude-bridge` / `codex-bridge` containers (§4.3). `whatsapp-bridge`, the WhatsApp connection on your own server, reached only by `secrets` (§5.7).
 
 - Postgres is separate for operations (independent upgrades, health check, clean dumps), not as a security boundary.
 - Containers talk over plain HTTP on separate Docker networks. `jess` authenticates to `secrets` with a service credential. Sandbox runs get a short-lived per-run credential.
@@ -74,11 +74,11 @@ Optional: `home-exit`, a Tailscale container that sends home-route traffic out t
 Granted per run, checked three times:
 1. **Offered:** code builds the run's tool list from its job type; that list is all the model sees.
 2. **Executed:** every tool call goes through `jess`'s executor, which rejects anything outside the grant.
-3. **Network:** `egress` applies the run's policy: `none` (no network at all), `named` (only the hosts listed for this run, with placeholders for their keys), or `external` (open web, no tokens, and none of Jess's tools). Google and what else Jess holds are never reached this way: code in the sandbox calls Jess's tools, over the connection `jess` opened to run it, and the executor checks each call (D166). An `external` run also has a **route**: `direct` (from the VPS) or `home` (through a second proxy with the same checks, whose only way out is `home-exit`, §5.5).
+3. **Network:** `egress` applies the run's policy: `none` (no network at all), `named` (only the hosts listed for this run, with placeholders for their keys), or `external` (open web, no tokens, and none of Jess's tools). Google and what else Jess holds are never reached this way: code in the sandbox calls Jess's tools, over the connection `jess` opened to run it, and the executor checks each call (D166). An `external` run also has a **route**: `direct` (from the VPS) or `home` (through a second proxy, whose only way out is `home-exit`, §5.5). The second proxy checks the run's token and hosts like the first, but not the address a name resolves to: Tailscale's rule does that part (D191).
 
 - **Sub-runs have a fixed denylist on top of their grant:** a sub-run can never start further sub-runs, message you or post anywhere, sign in, pay, or create or change routines and schedules (nod, Hermes). Only the parent run can.
 - **Credentials for sandbox code: placeholders, not keys.** A script that calls an authenticated API gets a sealed placeholder in its environment, never the real value. `egress` swaps the placeholder for the real secret (resolved through `secrets`) in headers and URLs **only when the destination is one of that secret's allowed hosts** (recorded in the secret inventory, §6.1); otherwise the request is refused. A run given a key reaches only hosts of that key's list: `secrets` refuses any other (D174). A request to one of them without its right placeholder is refused; placeholders stop working when the run ends. Every swap is logged as a secret use. The proxy is iron-proxy (D169): each run has a signed token, and `secrets` answers what that token may reach, for a second at most, so ending a run closes its way out.
-- **SSRF guard in `egress`**, on the address a name resolves to: private, loopback, link-local and cloud-metadata addresses are always refused; the sandbox can't change its proxy or CA settings.
+- **SSRF guard in `egress`**, on the address a name resolves to: private, loopback, link-local and cloud-metadata addresses are always refused; the sandbox can't change its proxy or CA settings. The home route has no such guard of Jess's own (§5.5, D191).
 
 ### 1.5 Effects, credentials, confidentiality and the checker
 - **`secrets` holds every credential, not the logic.** The MCP client lives in `jess`. Its HTTP requests go through `secrets`, which injects the token, refreshes it, and checks the tool name (for a REST API such as Google's, the method and address) against the connection's allowlist. Google and OpenRouter go the same way, web search included. MCP servers that run locally (stdio) run in the sandbox, with placeholders for their keys (§5.2).
@@ -190,7 +190,7 @@ Containers can be replaced at any time; these folders are the instance. All unde
 | Folder | What | Version history | Backed up off-site |
 |---|---|---|---|
 | `db/` | Postgres data: items, plans, decisions, Activity, ledger, purchases, trust rules, settings, and the **secret inventory** (§6.1) | Point-in-time via WAL (§2.8) | Yes |
-| `vault/` | The vault's encrypted store: tokens, keys, website logins. Beside it, the heartbeat's addresses (§1.15) | Nightly snapshots | Yes, the store still encrypted with the vault master key |
+| `vault/` | The vault's encrypted store: tokens, keys, website logins. Beside it, the heartbeat's addresses (§1.15) and, for a moment, what `secrets` asks of the host: going back to a time (§2.8), the home route on or off (§5.5) | Nightly snapshots | Yes, the store still encrypted with the vault master key |
 | `data/` | **One git repo** with `brain/` (knowledge), `skills/` (prose skills and the script library, §4.6), `files/` (project files areas [features §15]), `theme/` (the user's theme, §1.19) and `writing/` (how you write, §5.1) | Git | Yes |
 | `sources/` | Raw copies of outside sources kept as snapshots (§2.9), stored by content hash; not in git, not indexed by GBrain | None needed: files never change, new ones are added | Yes |
 | `captures/` | The recordings and pictures you add, until they are read (§1.16) | None | No (temporary) |
@@ -200,6 +200,7 @@ Containers can be replaced at any time; these folders are the instance. All unde
 | `backups/` | Local backup tier (§2.8) | n/a | Is the source of the off-site copy |
 | `config/` | Compose file, `.env`, settings; the vault master key (root-only file) | n/a | **Never.** The master key is only on the VPS and in your recovery kit |
 | `recovery-kit.txt` | The recovery kit as last written by `jess recovery-kit` (§2.8); root-only, in no snapshot | n/a | **Never** |
+| `state/` | `home-exit/`: what makes `home-exit` a device of your tailnet (§5.5) | None | No: on a new server, the home route is set up again with a new key |
 | `updates/` | The host updater's state and its pre-update snapshots (§1.10); root-only | The last 3 snapshots | No |
 
 - **Adding a space needs no setup:** it's a row in the database. Its skills or rules, if any are limited to it, are tagged; everything else is shared.
@@ -211,8 +212,8 @@ Problem seen with Hermes: files written by a container appear owned by the conta
 
 - **One host user, `jess`, owns `/srv/jess/`.** The install script creates it and writes its UID and GID to `config/.env`.
 - **Everything that writes shared folders runs as that UID:GID:** the `jess` and `secrets` containers, and `brain` for its index (`user:` in Compose, from `.env`). Images are built to run under any UID: no user hard-coded in the image, `HOME` and caches pointed at writable paths.
-- **Humans get access through the group.** Your own login user joins the `jess` group. Shared folders (`data/`, `backups/`, `captures/`, `sources/`, `imports/`, `workspaces/`) have the setgid bit, so new files inherit the group, and processes run with umask `002`, so files are group-readable and group-writable. The vault master key and `vault/` stay owner-only.
-- **Sandbox runs never write host files.** They write only to per-run folders inside the `sandbox` container; `jess` copies results back into `workspaces/` as itself. Only `jess`, `secrets` and `brain` mount host folders (`brain`: `index/`, and `data/` read-only), beside the proxy's public certificate, which `sandbox` reads, and for the database, `postgres` and `backups` (§2.8).
+- **Humans get access through the group.** Your own login user joins the `jess` group. Shared folders (`data/`, `backups/`, `captures/`, `sources/`, `imports/`, `workspaces/`) have the setgid bit, so new files inherit the group, and processes run with umask `002`, so files are group-readable and group-writable. The vault master key, `vault/` and `state/home-exit/` stay owner-only.
+- **Sandbox runs never write host files.** They write only to per-run folders inside the `sandbox` container; `jess` copies results back into `workspaces/` as itself. Only `jess`, `secrets` and `brain` mount host folders (`brain`: `index/`, and `data/` read-only), beside the proxy's public certificate, which `sandbox` reads, `state/home-exit/`, which `home-exit` alone mounts, and for the database, `postgres` and `backups` (§2.8).
 - **`db/` stays owned by the Postgres image's user.** Nobody needs to open those files directly; you reach the data through Jess or `psql`. `backups/db/` is written by that user too (wal-g), and read by the `jess` group.
 - **Checks:** the host updater verifies owner, group and mode of the shared folders at every start and repairs them, logging a warning in Activity when it had to. CI has a test that writes a file from each container and asserts it comes out owned by `jess` and group-readable (§1.17).
 
@@ -267,7 +268,7 @@ Runs in fact. Strawman, to be adapted to what fact already provides.
   - permissions of the vault, the master key file and the shared folders (§1.14, §6.1);
   - the send probe: a drafts-only Gmail token can't send (§1.5);
   - that the tailnet is the only listener (§1.9): Jess listening publicly is a failure, another program or SSH doing so is a warning;
-  - when the home route is on: `home-exit` reachable only from the home route's proxy, no other tailnet address reachable through it, and its public IP different from the VPS's (§5.5).
+  - when the home route is on: `home-exit` reachable only from the home route's proxy, Jess's own tailnet address not reachable through it, and its public IP different from the VPS's (§5.5). An address reached is a failure that names the step of the guide to follow again: Tailscale's rule is what holds here (D191).
 - Failures go to Activity and notify as "a failure of something you depend on" [features §22].
 - **No insecure defaults** [features §2]: every security setting ships in its safe position; a setting that weakens protection must be turned on explicitly, and the self-check reports it while it's on.
 

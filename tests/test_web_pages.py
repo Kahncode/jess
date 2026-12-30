@@ -58,7 +58,7 @@ def test_a_redirect_is_told_and_never_followed_and_a_page_has_a_most(outside: st
 def _read(address: str) -> dict[str, Any]:
     code = program("read_page")
     ran = subprocess.run(  # noqa: S603 - our own program
-        [sys.executable, "-I", "-c", code, address, "100000", "5000"], capture_output=True, check=True, timeout=30
+        [sys.executable, "-I", "-c", code, address, "100000", "5000", "20"], capture_output=True, check=True, timeout=30
     )
     return json.loads(ran.stdout)
 
