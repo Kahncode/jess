@@ -108,8 +108,18 @@ async def _note_edit(session: AsyncSession, name: str, now: Content) -> None:
     try:
         await write_row(session, name, now)
     except BadSkillError as error:
-        problem = {"problem": "; ".join(error.problems)[:2_000].replace("\0", ""), "seen": now.digest}
+        problem = _problem(now, error)
         await save(session, name, problem if row else problem | {"changed_at": await database_now(session)})
+
+
+def _problem(now: Content, error: BadSkillError) -> dict[str, str]:
+    return {"problem": "; ".join(error.problems)[:2_000].replace("\0", ""), "seen": now.digest}
+
+
+async def keep_aside(session: AsyncSession, name: str, now: Content, error: BadSkillError, summary: str) -> None:
+    """Your change to one there is, which can't be used: it is in the folder, and the version before is in use."""
+    await save(session, name, _problem(now, error))
+    await _write_files(session, {name: now}, summary)
 
 
 def _commit(files: SkillFiles, edited: Sequence[str], folder: Mapping[str, Content]) -> None:

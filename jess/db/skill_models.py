@@ -49,6 +49,10 @@ class SkillRow(Base):
     seen: Mapped[str | None] = mapped_column(Text)
     # You keep it in the index, however long nothing uses it
     pinned: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    # Only you change it: neither Jess nor a release does
+    locked: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    # When you last took it out of those parked: it counts as used then
+    brought_back_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # The version of Jess's own it started from. None: it isn't one of Jess's
     shipped_text: Mapped[str | None] = mapped_column(Text)
     shipped_example: Mapped[str | None] = mapped_column(Text)
