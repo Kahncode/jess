@@ -3,7 +3,7 @@ The run that drafts a fix for a skill that failed twice in a row (tech §4.6): o
 
 It reads the skill, and what became of the two runs that followed it: what they gave, and what you said of it. What a
 run gave after reading someone else's words is checked and marked, and so is the draft it leads to. Nothing in use
-changes: the draft waits for you.
+changes: the draft waits for you. When the skill changed while the model wrote, there is none: it was written on the old one.
 """
 
 from typing import Annotated
@@ -20,6 +20,7 @@ from jess.commands.models.roles import Role
 from jess.commands.runs.agents import agent_job, queue_run
 from jess.commands.runs.leases import HeldRun, NewRun, RunKind
 from jess.commands.runs.registry import Outcome, RunResult
+from jess.commands.skills.recorded import content_of, settle
 from jess.commands.skills.uses import WentWrong, failing, rows_named
 from jess.db.chat_models import Message
 from jess.db.library_models import LibraryDraft, LibraryDraftFile
@@ -90,14 +91,14 @@ async def fix(held: HeldRun) -> Outcome:
 
     name = str((held.state or {})[_SKILL])
     async with held.record.transaction() as session:
-        row = (await rows_named(session, [name])).get(name)
-        wrong = await failing(session, row) if row is not None else []
+        row = (await settle(session)).rows.get(name)
+        wrong = await failing(session, row) if row is not None and row.text is not None else []
         if row is None or not wrong:
-            return Outcome(result=RunResult.SILENT, output=f"The skill {name} changed meanwhile")
+            return _changed_meanwhile(name)
         told = ToFix(skill=str(row.text), attempts=[await _attempt(session, each) for each in reversed(wrong)])
-        example = row.example
+        read = content_of(row)
     try:
-        fixed = await _ask(held, name, told, example)
+        fixed = await _ask(held, name, told, read.example)
     except ModelCallError as error:
         return Outcome(result=RunResult.FAILED, output=f"No fix for the skill {name}: {error}")
     if fixed.text is None:
@@ -105,8 +106,15 @@ async def fix(held: HeldRun) -> Outcome:
     said = fixed.model_dump(include={"why", "different", "before", "after"})
     draft = KeepDraft(kind=DraftKind.SKILL, files={text_path(name): fixed.text}, **said)
     async with held.work(frozenset({KeepDraft.command})).transaction() as session:
+        # Its whole text is the model's: on another version, it would take away what you wrote meanwhile
+        if (await settle(session)).in_use(name) != read:
+            return _changed_meanwhile(name)
         await execute(session, draft, actor=Actor.JESS)
     return Outcome(result=RunResult.PROGRESS, output=f"Drafted a fix for the skill {name}")
+
+
+def _changed_meanwhile(name: str) -> Outcome:
+    return Outcome(result=RunResult.SILENT, output=f"The skill {name} changed meanwhile")
 
 
 async def _attempt(session: AsyncSession, wrong: WentWrong) -> Attempt:

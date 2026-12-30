@@ -1,5 +1,6 @@
 """A routine relies on a skill only once its example passed, and asks you before it runs with one that keeps failing."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -143,6 +144,20 @@ async def test_corrected_twice_in_a_row_a_fix_waits_and_its_routine_asks_first(
     await desk.use(draft)
     assert "in one line" in await run(desk, ritual, answers(PASSES))
     assert await rituals.rows("SELECT id FROM decisions WHERE state = 'open'") == []
+
+
+async def test_a_fix_never_takes_what_you_wrote_while_it_was_drafted(desk: SkillDesk) -> None:
+    await corrected_twice(desk)
+    gate = asyncio.Event()
+    reply = calls("final_result", gate=gate, **FIXED)
+    desk.rituals.chats.outside.answers = [reply]
+    async with asyncio.timeout(30), asyncio.TaskGroup() as group:
+        group.create_task(desk.rituals.work())
+        await reply.asked.wait()
+        desk.path().write_text(skill("Start with what was decided.\n\nAnd mine."), encoding="utf-8")
+        gate.set()
+    assert await desk.drafts() == []
+    assert (await desk.settle())["minutes"].text == skill("Start with what was decided.\n\nAnd mine.")
 
 
 async def test_only_your_own_words_correct_a_skill(desk: SkillDesk) -> None:

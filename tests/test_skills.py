@@ -97,6 +97,31 @@ async def test_what_you_change_by_hand_is_yours_and_in_use_once_it_can_be(desk: 
     assert desk.path().read_text(encoding="utf-8") == skill("Mine.")
 
 
+async def test_one_you_add_with_a_mistake_is_found_with_why_and_can_be_mended(desk: SkillDesk) -> None:
+    desk.path().parent.mkdir(parents=True)
+    desk.path().write_text("Mine, without a header.\n", encoding="utf-8")
+    desk.path(file="example.json").write_text(EXAMPLE, encoding="utf-8")
+    listed = await desk.listed()
+    assert listed is not None
+    assert "between two lines" in listed["problem"]
+    assert "minutes" not in await index(desk)
+
+    chats = desk.rituals.chats
+    mended = skill("Mine, without a header.")
+    chats.outside.answers = [
+        calls("skills_read", name="minutes"),
+        calls("skills_write", name="minutes", text=mended, why="It lacked its header"),
+        says("OK"),
+    ]
+    await chats.talk("Mend my skill")
+    told = str(chats.asked(-2)["messages"][-1])
+    assert "Mine, without a header." in told
+    assert "between two lines" in told
+    row = (await desk.settle())["minutes"]
+    # Your example stays, though Jess said nothing of it
+    assert (row.text, row.example, row.problem) == (mended, EXAMPLE, None)
+
+
 async def test_one_nothing_used_for_90_days_is_parked_until_it_is_used(desk: SkillDesk) -> None:
     await desk.write(skill())
     assert "minutes" not in await index(desk, timedelta(days=91))
@@ -157,6 +182,60 @@ async def test_a_release_never_takes_a_line_of_yours(desk: SkillDesk, monkeypatc
     assert now == skill("One, better.\n\nTwo, my way.\n\nThree.\n\nFour.\n\nAnd mine.")
     await desk.settle()
     assert await desk.drafts() == []
+
+
+async def test_a_draft_never_takes_a_change_by_hand_that_is_not_in_use(
+    desk: SkillDesk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ships(monkeypatch, FIRST)
+    await desk.settle()
+    await desk.write(YOURS)
+    ships(monkeypatch, RELEASE)
+    await desk.settle()
+    (draft,) = await desk.drafts()
+
+    desk.path().write_text("Rewritten, without a header.\n", encoding="utf-8")
+    refused = await desk.use(draft, status=409)
+    assert (refused["error"], "between two lines" in refused["detail"]) == ("edit_waits", True)
+    assert desk.path().read_text(encoding="utf-8") == "Rewritten, without a header.\n"
+    assert await desk.drafts() == [draft]
+
+
+async def undo_last(desk: SkillDesk, summary: str) -> None:
+    (last,) = await desk.rituals.rows(f"SELECT id FROM change_sets WHERE summary LIKE '{summary}%'")  # noqa: S608
+    async with desk.rituals.chats.work.transaction() as session:
+        await undo(session, last["id"], actor=Actor.YOU)
+
+
+async def test_what_you_undo_of_a_release_stays_undone_until_a_later_one(
+    desk: SkillDesk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ships(monkeypatch, FIRST)
+    await desk.settle()
+    ships(monkeypatch, RELEASE)
+    await desk.settle()
+    await undo_last(desk, "Updated the skill minutes")
+    assert (await desk.settle())["minutes"].text == FIRST
+    assert desk.path().read_text(encoding="utf-8") == FIRST
+    assert await desk.drafts() == []
+
+    # A later release's changes wait beside what you kept, and undoing that sets them aside too
+    ships(monkeypatch, RELEASE.replace("Three.", "Three, at last."))
+    await desk.settle()
+    (draft,) = await desk.drafts()
+    assert "Three, at last." in draft["different"]
+    await undo_last(desk, "Kept an update of the skill minutes")
+    assert (await desk.settle())["minutes"].text == FIRST
+    assert await desk.drafts() == []
+
+
+async def test_a_skill_you_undo_the_adding_of_stays_away(desk: SkillDesk, monkeypatch: pytest.MonkeyPatch) -> None:
+    ships(monkeypatch, FIRST)
+    await desk.settle()
+    await undo_last(desk, "Added the skill minutes")
+    assert (await desk.settle())["minutes"].text is None
+    assert not desk.path().exists()
+    assert await desk.listed() is None
 
 
 async def test_dropping_a_release_s_changes_loses_none_of_a_later_one(

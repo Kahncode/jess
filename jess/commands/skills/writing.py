@@ -13,7 +13,7 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.brain.in_runs import run_at_work
-from jess.commands.layer import Actor, Command, Done, NotForRunsError, execute
+from jess.commands.layer import Actor, Command, CommandError, Done, NotForRunsError, execute
 from jess.commands.library.changing import ClaimedChangeError
 from jess.commands.library.drafts import BadDraftError, DraftKind, KeepDraft, Why, read_draft, remove_draft
 from jess.commands.library.files import in_files
@@ -30,6 +30,15 @@ EXAMPLE = Content(
     "---\nname: minutes\ndescription: Turning the notes of a meeting into minutes.\n---\nStart with what was decided.\n",
     '{"given": "We chose the blue one.", "answer": {"decided": {"asks": "How many things were decided", "is": 1}}}\n',
 )
+
+
+class EditWaitsError(CommandError):
+    """Your change by hand isn't in use, and the draft would write over it: the draft stays, and nothing changed."""
+
+    code = "edit_waits"
+
+    def __init__(self, name: str, problem: str) -> None:
+        super().__init__(f"Your own change to the skill {name} isn't in use yet, so mend it first: {problem}")
 
 
 class SkillCommand[T](Command[T]):
@@ -117,7 +126,10 @@ class UseSkillDraft(SkillCommand[None]):
         if view.kind is not DraftKind.SKILL:
             raise BadDraftError(view.paths[0])
         name = str(skill_of(view.paths[0]))
-        now = content_of((await read_rows(session)).get(name))
+        row = (await read_rows(session)).get(name)
+        if row is not None and row.problem is not None:
+            raise EditWaitsError(name, row.problem)
+        now = content_of(row)
         held = {path: each.encode() for path, each in now.files(name).items() if each is not None}
         repo = skill_files(session).repo
         wanted = await in_files(lambda: on_what_is_in_use(repo, files, held))

@@ -85,7 +85,10 @@ async def write(call: Call, wanted: WriteWanted) -> Result:
         if row is not None and there and not _was_read(read, now, row):
             raise SkillReadFirstError(name)
         waits = await is_tainted(session, call.held)
-    content = Content(text, wanted.example or now.example) if text is not None else Content()
+    # With a change by hand that isn't in use, the user's own example beside it, which this write takes the place of
+    edit = skills.folder.get(name, Content()) if row is not None and row.problem else Content()
+    example = wanted.example or edit.example or now.example
+    content = Content(text, example) if text is not None else Content()
     if text is not None:
         read_skill(name, content)
     needs_example = text is not None and content.example is None

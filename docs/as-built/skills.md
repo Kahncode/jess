@@ -18,7 +18,7 @@ Refused with why (`bad_skill`), whoever writes it:
 - more than two lines with "never", "IMPORTANT" or "MUST": this belongs in code;
 - a header with anything else in it, a space there isn't, or an example that can't be checked.
 
-The version in use is kept in its row, so what a run reads never depends on a file half written. **A change by hand** is committed and recorded as yours at the next use. If it can be a skill, it is in use at once. If it can't, your file stays as you left it, the version before goes on being used, and `skills_find` and `skills_read` say why. Undo, past versions and drafts are as for scripts.
+The version in use is kept in its row, so what a run reads never depends on a file half written. **A change by hand** is committed and recorded as yours at the next use. If it can be a skill, it is in use at once. If it can't, your file stays as you left it, the version before goes on being used, and `skills_find` and `skills_read` say why. A new one of yours with a mistake is found too, so Jess can mend it, but no run follows it. A draft isn't used meanwhile (`edit_waits`): it would write over your file. Undo, past versions and drafts are as for scripts.
 
 ## In a run
 
@@ -37,7 +37,7 @@ The version in use is kept in its row, so what a run reads never depends on a fi
 
 A run that followed a skill went wrong when it failed, or when you corrected what it gave. The correction must be your own words, found in the chat. After two in a row on the version in use:
 
-- **A fix is written,** once, by `skills.fix_run`: a model without tools that reads the skill and what became of both runs. It is a draft. Nothing in use changes.
+- **A fix is written,** once, by `skills.fix_run`: a model without tools that reads the skill and what became of both runs. It is a draft. Nothing in use changes. If you changed the skill meanwhile, there is no draft.
 - **A routine that uses it asks first:** its next run ends `blocked`, with a card, **Run it anyway** or **Skip this time**. A yes is for one run. It stops once the skill changes or a run goes well. The try right after a correction proves nothing by itself.
 
 A routine uses a skill once one of its runs read it, for as long as there is such a routine.
@@ -48,7 +48,7 @@ Nothing read it for 90 days: it is out of the index, still found by `skills_find
 
 ## Those that come with Jess
 
-Copied at the first use after a release (`shipping.py`). One you never changed is updated. One you changed is put together with the release: what is new is added to yours, and where both changed the same thing, yours stays. It waits as a draft that says what is new and what stays yours. The draft is made again when either version changes, and goes once there is nothing left to put together; dropping it sets aside that release's changes only, never a later one's. One you removed stays away, and a skill of yours with the same name is left alone.
+Copied at the first use after a release (`shipping.py`). One you never changed is updated. One you changed is put together with the release: what is new is added to yours, and where both changed the same thing, yours stays. It waits as a draft that says what is new and what stays yours. The draft is made again when either version changes, and goes once there is nothing left to put together; dropping it sets aside that release's changes only, never a later one's. What you undo of a release is set aside the same way: an update, a draft, or a skill it added. One you removed stays away, and a skill of yours with the same name is left alone.
 
 **The theme:** with `theme_read` and `theme_write`, in a chat only, Jess writes the files of `data/theme/draft/`, never the live ones. What the draft held is committed first. You preview it and keep it in Settings, Theme ([the theme](frontend.md)).
 

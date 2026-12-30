@@ -22268,7 +22268,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description What it changes was changed since, in the same place: it goes on waiting */
+            /** @description What it changes was changed since, in the same place, or by hand and isn't in use yet: it goes on waiting */
             409: {
                 headers: {
                     [name: string]: unknown;

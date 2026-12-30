@@ -24,7 +24,7 @@ _HEAD = (
 
 class SkillFound(BaseModel):
     name: str
-    # When to use it
+    # When to use it. Empty: none is in use yet, and `problem` says why
     description: str
     scripts: list[str]
     # The one space it is for
@@ -44,10 +44,10 @@ class SkillFound(BaseModel):
 async def list_skills(
     session: AsyncSession, skills: Skills, spaces: Collection[UUID] | None, now: datetime
 ) -> list[SkillFound]:
-    """Those in use, by name, but those of another space. `spaces`: None for all."""
+    """By name, those you added that can't be in use too, but those of another space. `spaces`: None for all."""
     used, found = await standings(session), list[SkillFound]()
     for name, row in skills.rows.items():
-        if row.text is None or (spaces is not None and not is_for(row.space_id, spaces)):
+        if (row.text is None and row.problem is None) or (spaces is not None and not is_for(row.space_id, spaces)):
             continue
         standing = used.get(name, Standing())
         found.append(

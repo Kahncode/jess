@@ -3,19 +3,21 @@ The skills that come with Jess (tech §4.6, D173): copied for use, and what a ne
 
 One you never changed is updated. One you changed is put together with the release's, and waits as a draft that says what
 is new and what stays yours: until you use it, yours is used, and it is made again when you change yours meanwhile. One
-you removed stays away.
+you removed stays away, and what you undo of a release isn't brought again.
 """
 
 import asyncio
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.changes import RecordedChange
+from jess.commands.decisions.views import database_now
 from jess.commands.layer import Actor, ChangeSetRow, recording
 from jess.commands.library.drafts import DraftKind, Said, keep_draft_rows, remove_draft
-from jess.commands.skills.recorded import Skills, content_of, shipped_of, write
+from jess.commands.skills.recorded import Skills, content_of, save, shipped_of, write
 from jess.db.library_models import LibraryDraft
 from jess.db.skill_models import SkillRow
 from jess.skills import written
@@ -128,8 +130,28 @@ async def write_shipped(session: AsyncSession, row: SkillRow, release: Content) 
 async def settled_with_release(session: AsyncSession, draft_id: UUID) -> None:
     """You drop a release's changes: they aren't offered again. Those of a release since then still are."""
     query = select(LibraryDraft.release).where(LibraryDraft.id == draft_id)
-    name, digest, _ = str((await session.execute(query)).scalar_one()).split(":")
+    await _set_aside(session, str((await session.execute(query)).scalar_one()))
+
+
+async def _set_aside(session: AsyncSession, offer: str) -> None:
+    name, digest, _ = offer.split(":")
     row = (await session.execute(select(SkillRow).where(SkillRow.name == name))).scalar_one_or_none()
     release = written.shipped().get(name)
     if row is not None and row.shipped_text is not None and release is not None and release.digest == digest:
         await write_shipped(session, row, release)
+
+
+async def stays_undone(session: AsyncSession, changes: Sequence[RecordedChange]) -> None:
+    """After an undo of what a release brought: that version isn't brought again. A later one still is."""
+    for change in changes:
+        after = change.after or {}
+        if change.table_name == LibraryDraft.__tablename__ and change.before is None and after.get("release"):
+            await _set_aside(session, after["release"])
+        shipped = {name: after[name] for name in ("shipped_text", "shipped_example") if name in after}
+        if change.table_name != SkillRow.__tablename__ or not shipped:
+            continue
+        if change.before is None:
+            # Added: as one you removed
+            await save(session, after["name"], shipped | {"changed_at": await database_now(session)})
+        else:
+            await session.execute(update(SkillRow).where(SkillRow.id == change.row_id).values(**shipped))

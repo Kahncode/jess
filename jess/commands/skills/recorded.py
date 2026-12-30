@@ -109,7 +109,7 @@ async def _note_edit(session: AsyncSession, name: str, now: Content) -> None:
         await write_row(session, name, now)
     except BadSkillError as error:
         problem = {"problem": "; ".join(error.problems)[:2_000].replace("\0", ""), "seen": now.digest}
-        await _save(session, name, problem if row else problem | {"changed_at": await database_now(session)})
+        await save(session, name, problem if row else problem | {"changed_at": await database_now(session)})
 
 
 def _commit(files: SkillFiles, edited: Sequence[str], folder: Mapping[str, Content]) -> None:
@@ -127,7 +127,7 @@ async def read_rows(session: AsyncSession) -> dict[str, SkillRow]:
     return {row.name: row for row in (await session.execute(query)).scalars()}
 
 
-async def _save(session: AsyncSession, name: str, values: Mapping[str, Any]) -> None:
+async def save(session: AsyncSession, name: str, values: Mapping[str, Any]) -> None:
     changed = update(SkillRow).where(SkillRow.name == name).values(**values).returning(SkillRow.id)
     if (await session.execute(changed)).first() is None:
         new = {"id": uuid7(), "user_id": await require_user(session), "name": name, **values}
@@ -148,7 +148,7 @@ async def write_row(session: AsyncSession, name: str, content: Content, **more: 
         "seen": None,
         "changed_at": await database_now(session),
     }
-    await _save(session, name, values | more)
+    await save(session, name, values | more)
 
 
 async def _space(session: AsyncSession, name: str, said: Header, row: SkillRow | None) -> UUID | None:
@@ -171,7 +171,7 @@ async def remove_row(session: AsyncSession, name: str) -> None:
         await session.execute(delete(SkillRow).where(SkillRow.name == name))
         return
     gone = dict.fromkeys(("text", "example", "description", "space_id", "problem", "seen"))
-    await _save(session, name, gone | {"scripts": [], "changed_at": await database_now(session)})
+    await save(session, name, gone | {"scripts": [], "changed_at": await database_now(session)})
 
 
 async def write(session: AsyncSession, name: str, content: Content, summary: str, **more: Any) -> None:  # noqa: ANN401

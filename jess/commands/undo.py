@@ -18,6 +18,7 @@ from jess.commands.changes import ChangedSince, RecordedChange, changed_since, r
 from jess.commands.layer import COMMANDS, Actor, ChangeSetRow, CommandError, NotFoundError, recording
 from jess.commands.library import recorded as library
 from jess.commands.skills import recorded as skills
+from jess.commands.skills.shipping import stays_undone
 from jess.commands.writing import kept as writing
 from jess.db.calendar_write_models import CalendarWrite
 from jess.db.models import ChangeSet, Run
@@ -167,6 +168,8 @@ async def undo(session: AsyncSession, change_set_id: UUID, *, actor: Actor, even
                 await library.put_back(session, changes, row.summary)
             if skills.wrote(changes):
                 await skills.put_back(session, changes, row.summary)
+            if original.actor == Actor.SYSTEM:
+                await stays_undone(session, changes)
     except IntegrityError as error:
         raise ConflictsError from error
     return row.id
