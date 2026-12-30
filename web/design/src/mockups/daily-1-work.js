@@ -27,7 +27,11 @@
     'Stop asking?': { key: 'trust', group: 'No rush', ic: 'sliders', title: 'Compare offers without asking first?', gist: 'You said yes five times in a row', right: '', main: trust,
       context: part('Your last answers', facts([['Car insurance', 'Yes, 15/12'], ['Boiler quotes', 'Yes, 02/12'], ['Phone plan', 'Yes, 20/11'], ['Trains for ski week', 'Yes, 14/11'], ['Desk lamp', 'Yes, 03/11']])) + '<p class="small muted" data-from="fixed">You can take it back in <button class="d-link" data-go="settings:What I can do alone">What I can do alone</button>.</p>' },
   });
+  MOMENTS['A change from an email'] = { key: 'skill', group: 'No rush', ic: 'edit', title: 'Give prices with and without tax?', gist: 'For the quotes I write', right: '',
+    main: question({ q: 'Give prices with and without tax in quotes?', why: "Marta wrote that prices without tax confuse her accounting. I learned this from her email, so I ask first.", options: ['Do it from now on', 'Leave it as it is'], by: 'No rush' }),
+    context: part('What would be different', facts([['Before', 'Total: €4,800'], ['After', 'Total: €4,800, €5,760 with tax']])) + '<p class="small muted" data-from="fixed">It changes <button class="d-link" data-go="brain:A draft of a skill">Write a quote</button>, a skill.</p>' };
   Object.assign(LINES, {
+    'Do it from now on': ['Quotes give both prices from now on'], 'Leave it as it is': ['Quotes stay as they are'],
     'Compare them': ["I'm on it. The best two come here."], "I'll do it myself": ['It stays yours'], 'Not this one': ["All right. I'll offer this less."],
     'The first, €480 a year': ['The first one. I fill in the form.'], 'The second, €455 a year': ['The second one. I fill in the form.'], 'Keep mine, €612': ['Yours stays. The task is done.'],
     'Yes, he does': ['Noted. I go on with two drivers.'], 'No, only me': ['Noted. I go on with you alone.'], "I'll call them": ['The task is yours, with the numbers on it'],

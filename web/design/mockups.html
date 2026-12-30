@@ -2233,7 +2233,11 @@ DAILY.INBOX = (() => {
     'Stop asking?': { key: 'trust', group: 'No rush', ic: 'sliders', title: 'Compare offers without asking first?', gist: 'You said yes five times in a row', right: '', main: trust,
       context: part('Your last answers', facts([['Car insurance', 'Yes, 15/12'], ['Boiler quotes', 'Yes, 02/12'], ['Phone plan', 'Yes, 20/11'], ['Trains for ski week', 'Yes, 14/11'], ['Desk lamp', 'Yes, 03/11']])) + '<p class="small muted" data-from="fixed">You can take it back in <button class="d-link" data-go="settings:What I can do alone">What I can do alone</button>.</p>' },
   });
+  MOMENTS['A change from an email'] = { key: 'skill', group: 'No rush', ic: 'edit', title: 'Give prices with and without tax?', gist: 'For the quotes I write', right: '',
+    main: question({ q: 'Give prices with and without tax in quotes?', why: "Marta wrote that prices without tax confuse her accounting. I learned this from her email, so I ask first.", options: ['Do it from now on', 'Leave it as it is'], by: 'No rush' }),
+    context: part('What would be different', facts([['Before', 'Total: €4,800'], ['After', 'Total: €4,800, €5,760 with tax']])) + '<p class="small muted" data-from="fixed">It changes <button class="d-link" data-go="brain:A draft of a skill">Write a quote</button>, a skill.</p>' };
   Object.assign(LINES, {
+    'Do it from now on': ['Quotes give both prices from now on'], 'Leave it as it is': ['Quotes stay as they are'],
     'Compare them': ["I'm on it. The best two come here."], "I'll do it myself": ['It stays yours'], 'Not this one': ["All right. I'll offer this less."],
     'The first, €480 a year': ['The first one. I fill in the form.'], 'The second, €455 a year': ['The second one. I fill in the form.'], 'Keep mine, €612': ['Yours stays. The task is done.'],
     'Yes, he does': ['Noted. I go on with two drivers.'], 'No, only me': ['Noted. I go on with you alone.'], "I'll call them": ['The task is yours, with the numbers on it'],
@@ -2370,7 +2374,7 @@ DAILY.INBOX = (() => {
   screen({
     id: 'inbox', group: 'Every day', name: 'Inbox', tab: 'Inbox', desktop, phone: phoneView,
     note: 'One tap answers and the next one opens, with everything needed to decide beside it. Keys: 1, 2, 3 answer a question; y, e, n an approval, so going fast never approves one; Talk about it opens a chat with the card in it; j and k move, z undoes. Change them in Settings.',
-    states: ['Questions', 'Approval open', 'An approval you can allow', 'A service a script wants', "An address that isn't Anna's", 'An address that looks wrong', 'A first email', 'May I write replies?', 'A reply is ready', 'A reply, drafts only', "The day's mail", 'A long thread', 'What a thread holds', 'Tasks you bring over', 'Notes you bring over', 'A routine you bring over', 'A meeting agreed by email', 'A message for WhatsApp', 'Work I can take', 'My work is ready', 'I need to know something', "I couldn't do it", 'Stop asking?', 'Orders from strangers', 'Prompt injection warning', 'Not sure it happened', 'After an answer', "A task that doesn't fit", 'An update', 'Something new', 'Sites refuse me', 'A new label', 'Weekly review', 'A better model', 'A reminder', 'A late reminder', 'Missed while offline', 'A routine failed', 'Kit not saved', 'A backup failed', 'Backups near the limit', 'Google sign-in ended', 'Offline', 'Updating', 'Empty'],
+    states: ['Questions', 'Approval open', 'An approval you can allow', 'A service a script wants', "An address that isn't Anna's", 'An address that looks wrong', 'A first email', 'May I write replies?', 'A reply is ready', 'A reply, drafts only', "The day's mail", 'A long thread', 'What a thread holds', 'Tasks you bring over', 'Notes you bring over', 'A routine you bring over', 'A meeting agreed by email', 'A message for WhatsApp', 'Work I can take', 'My work is ready', 'I need to know something', "I couldn't do it", 'Stop asking?', 'A change from an email', 'Orders from strangers', 'Prompt injection warning', 'Not sure it happened', 'After an answer', "A task that doesn't fit", 'An update', 'Something new', 'Sites refuse me', 'A new label', 'Weekly review', 'A better model', 'A reminder', 'A late reminder', 'Missed while offline', 'A routine failed', 'Kit not saved', 'A backup failed', 'Backups near the limit', 'Google sign-in ended', 'Offline', 'Updating', 'Empty'],
     ready(root, state) { frames(root).forEach(frame => run(frame, state)); DAILY.start = null; },
   });
 })();
@@ -2804,6 +2808,7 @@ J.guide = (() => {
       made: [['Book the room for the workshop', 'Northwind workshop'], ['Ask for the list of attendees', 'Northwind workshop'], ['Order the printed handouts', 'Northwind workshop'], ['Check the second price tier', 'Northwind pricing page']],
       work: [['Read your note', '10:31 · 1 page'], ['Compared it with 23 open tasks', '2 were already there, so I left them out'], ['Added the other 4', 'Each links back to its line in the note']] },
     { day: 'Today', id: 'draft', t: '09:50', name: 'Drafted a reply to Marta', sub: 'Work · not sent', space: 'Work', why: `You let me draft replies. Sending asks you. ${alone}`, cost: '$0.02', acts: ['Open the draft', 'Delete the draft'], made: [['"Thursday 09:00 works. I will bring the revised quote."', 'In your Gmail drafts']], work: [['Read the thread', '3 emails'], ['Checked Thursday', 'Free until 10:30']] },
+    { day: 'Today', id: 'mended', t: '09:31', name: 'Changed how I write quotes', sub: 'A skill · you corrected me twice', space: 'Work', why: 'You said twice that my quotes were too long, so I changed how I write them. It is in use.', cost: '$0.03', acts: ['Undo', 'Open the skill'], made: [['Before', 'Three options, with a paragraph each'], ['Now', 'One price. An option only when they asked']], work: [['Read the skill and your two corrections', ''], ['Tried it on its example', 'Passed']] },
     { day: 'Today', id: 'filed', t: '09:12', name: 'Archived 3 emails that need nothing', sub: 'Personal', space: 'Personal', why: `You let me archive newsletters and receipts. ${alone}`, cost: '$0.01', acts: ['Undo all 3'], made: [['Your parcel is being packed', 'Receipts'], ['Two newsletters', 'Reading']], work: [['Sorted 3 new emails', 'Two matched a rule, so only one needed a model']] },
     { day: 'Today', id: 'brief', t: '07:00', name: 'Wrote your morning brief', sub: 'Work and Personal', space: 'Both', why: 'It is one of your routines, every day at 07:00.', cost: '$0.06', acts: ['Open the brief'], made: [], work: [['Read 5 calendars, 41 open tasks and 12 emails', ''], ['Wrote the brief', '9 lines']] },
     { day: 'Today', id: 'slack', t: '06:10', name: "Couldn't read Slack for Contoso", sub: 'Work · tried 4 times since', space: 'Work', failed: true, why: 'You asked me to read their channels every hour.', cost: '$0', acts: [], made: [], work: [['06:10, 06:25, 07:10 and 10:10', 'Slack gave the same answer each time']] },
@@ -3058,17 +3063,18 @@ J.brain = (() => {
     title: 'One change waits for you', why: 'Marta wrote that prices without tax confuse her accounting. I learned this from her email, so I ask first.',
     change: '<p>3. Give one price<ins>, with and without tax</ins>. Offer an option only when they asked.</p>', note: 'Until you choose, I use the page below as it is.',
   }) + FILES.skill.page;
-  /* A skill that came with Jess, changed by you and by an update: put together, yours first. */
+  /* A skill that came with Jess, changed by you and by an update: both changed the same line, so it waits. */
   FILES.theme = { path: 'Skills', name: 'Write a theme', kind: 'Skill, came with me. You changed it on 02/12/26', links: [],
     page: '<div class="j-md" data-from="jess"><p>How I write or change a theme: both modes, the phone too, and approvals always readable.</p></div>' };
-  J.brain.skillUpdate = () => `<div class="card"><div><h3>I put the update into your version</h3><p class="muted" data-from="fixed">Until you choose, I use yours as it was.</p></div>
+  J.brain.skillUpdate = () => `<div class="card"><div><h3>You and the update changed the same line</h3><p class="muted" data-from="fixed">Until you choose, I use yours as it was.</p></div>
     <div data-from="jess">${J.lines([J.line('New', 'I check the contrast of each pair of colors'), J.line('Stays yours', 'I always start from your green. The update wanted to ask each time')])}</div>
     <div class="row" data-from="fixed"><button class="btn">${icon('check')}Use it</button><button class="btn">${icon('edit')}Edit</button><button class="btn">${icon('close')}Keep mine as it was</button></div></div>` + FILES.theme.page;
   /* Two facts that can't both be true, on the page they are on. */
   J.brain.contradiction = page => `<div class="card" data-from="fixed"><div><h3>Which is right?</h3><p class="muted">Two lines on this page say different things.</p></div><button class="opt" aria-pressed="false"><i></i><span class="grow">Prefers email over calls<br><span class="small muted">You said so, 03/11/26</span></span></button><button class="opt" aria-pressed="false"><i></i><span class="grow">Prefers a call for anything urgent<br><span class="small muted">Her email says so, 10/12/26</span></span></button><button class="opt" aria-pressed="false"><i></i><span class="grow">Both</span></button></div>${page}`;
-  J.brain.scriptDraft = () => `<div class="card"><div><h3>One change waits for you</h3><p class="muted" data-from="jess">You asked twice this month about an invoice I hadn't mentioned yet. I could tell you earlier.</p></div>
-    <div data-from="jess">${J.lines([J.line('Now', 'I tell you a week before an invoice is due'), J.line('With the change', 'I tell you two weeks before'), J.line('This week', 'You would also have heard about Northwind, €480, due 28/12')])}</div>
-    <div class="row" data-from="fixed"><button class="btn">${icon('check')}Use it</button><button class="btn">${icon('trash')}Drop it</button></div></div>` + FILES.invoice.page;
+  /* A change of Jess's own is in use at once: its page says so, with Undo. */
+  J.brain.scriptChanged = () => `<div class="card"><div><h3>I changed this yesterday</h3><p class="muted" data-from="jess">You asked twice this month about an invoice I hadn't mentioned yet, so I tell you earlier.</p></div>
+    <div data-from="jess">${J.lines([J.line('Before', 'I told you a week before an invoice is due'), J.line('Now', 'I tell you two weeks before'), J.line('This week', 'You also hear about Northwind, €480, due 28/12')])}</div>
+    <div class="row" data-from="fixed"><button class="btn">${icon('undo')}Undo</button></div></div>` + FILES.invoice.page;
 })();
 </script>
 <script>
@@ -3100,8 +3106,8 @@ J.brain = (() => {
 
   const typing = `<section class="j-sec"><h2>3 files</h2><div class="j-group" data-from="setup" style="margin:0 -10px">${HITS.map(hit).join('')}</div><p class="small muted">Press Enter to ask me instead.</p></section>`;
   const items = { ...Object.fromEntries(Object.entries(FILES).map(([id, f]) => [id, doc(f)])), search, typing, create: J.brain.create() };
-  const ON = { Browse: 'contoso', 'A page': 'contoso', 'A skill': 'skill', 'A draft of a skill': 'skill', 'A script': 'invoice', 'A draft of a script': 'invoice', 'A skill with an update': 'theme', 'Two facts disagree': 'marta', Search: 'search', 'Core facts': 'core', 'Search, typing': 'typing', 'No search model': 'typing', 'A person': 'marta', "A person's hours": 'marta', Editing: 'contoso', 'New page': 'create' };
-  const CHANGED = { 'No search model': () => ({ typing: typing + noModel }), "A person's hours": () => ({ marta: doc({ ...FILES.marta, page: J.brain.person(true) }) }), Editing: () => ({ contoso: J.brain.write(FILES.contoso) }), 'A draft of a skill': () => ({ skill: doc({ ...FILES.skill, page: J.brain.skillDraft() }) }), 'A skill with an update': () => ({ theme: doc({ ...FILES.theme, page: J.brain.skillUpdate() }) }), 'Two facts disagree': () => ({ marta: doc({ ...FILES.marta, page: J.brain.contradiction(FILES.marta.page) }) }), 'A draft of a script': () => ({ invoice: doc({ ...FILES.invoice, page: J.brain.scriptDraft() }) }) };
+  const ON = { Browse: 'contoso', 'A page': 'contoso', 'A skill': 'skill', 'A draft of a skill': 'skill', 'A script': 'invoice', 'A script I changed': 'invoice', 'A skill with an update': 'theme', 'Two facts disagree': 'marta', Search: 'search', 'Core facts': 'core', 'Search, typing': 'typing', 'No search model': 'typing', 'A person': 'marta', "A person's hours": 'marta', Editing: 'contoso', 'New page': 'create' };
+  const CHANGED = { 'No search model': () => ({ typing: typing + noModel }), "A person's hours": () => ({ marta: doc({ ...FILES.marta, page: J.brain.person(true) }) }), Editing: () => ({ contoso: J.brain.write(FILES.contoso) }), 'A draft of a skill': () => ({ skill: doc({ ...FILES.skill, page: J.brain.skillDraft() }) }), 'A skill with an update': () => ({ theme: doc({ ...FILES.theme, page: J.brain.skillUpdate() }) }), 'Two facts disagree': () => ({ marta: doc({ ...FILES.marta, page: J.brain.contradiction(FILES.marta.page) }) }), 'A script I changed': () => ({ invoice: doc({ ...FILES.invoice, page: J.brain.scriptChanged() }) }) };
   const TYPED = { Search: 'What did the bank say about the rate?', 'Search, typing': 'bank rate', 'No search model': 'bank rate' };
   const noModel = `<div class="card" data-from="fixed" style="margin-top:24px"><p>These hold the exact words you typed. With a search model, I also find files that say it another way.</p><div><button class="btn" data-go="settings:Tools and models">Pick a model</button></div></div>`;
   const top_ = state => `<div class="j-top"><h1>Brain</h1><div class="field grow" style="max-width:640px;min-width:240px">${icon('search')}<input aria-label="Ask or search" placeholder="Ask, or search every file" value="${TYPED[state] || ''}"></div><span class="grow j-wide-only"></span><button class="btn">${icon('plus')}New page</button></div>`;
@@ -3109,7 +3115,7 @@ J.brain = (() => {
   screen({
     id: 'brain', group: 'Jess', name: 'Brain', tab: null,
     note: 'Every file Jess knows from, to browse, read and correct: people, projects, notes, skills, scripts and sources.',
-    states: ['Browse', 'A skill', 'A draft of a skill', 'A script', 'A draft of a script', 'A skill with an update', 'Two facts disagree', 'Search', 'Core facts', 'A page', 'A person', "A person's hours", 'Editing', 'New page', 'Search, typing', 'No search model'],
+    states: ['Browse', 'A skill', 'A draft of a skill', 'A script', 'A script I changed', 'A skill with an update', 'Two facts disagree', 'Search', 'Core facts', 'A page', 'A person', "A person's hours", 'Editing', 'New page', 'Search, typing', 'No search model'],
     desktop: state => `<div class="body full">${whole(state, ON[state])}</div>`,
     phone: state => whole(state, state === 'Browse' ? '' : ON[state]),
   });
@@ -4719,9 +4725,9 @@ KEYS.now = { ...KEYS.defaults };
 (() => {
   const open = state => `<button class="btn sm" data-go="brain:${state}">Open</button>`;
   J.pages['Skills and scripts'] = () => `<div class="j-two"><div class="j-page">
-    ${J.section('Waiting for you', J.from('setup', J.lines([J.line('Write a quote', 'A skill. Learned from an email, so I ask first', open('A draft of a skill')), J.line('Invoice check', 'A script. It would do something new', open('A draft of a script')), J.line('Write a theme', 'A skill that came with me. I put the update into your version', open('A skill with an update'))])), 'Changes I want to make. What is in use stays as it is until you choose.')}
+    ${J.section('Waiting for you', J.from('setup', J.lines([J.line('Write a quote', 'A skill. Learned from an email, so I ask first', open('A draft of a skill')), J.line('Write a theme', 'A skill that came with me. You and the update changed the same line', open('A skill with an update'))])), 'I use my own changes at once. These need you, and are in your Inbox too.')}
     ${J.section('Keeping things in order', J.from('fixed', J.lines([
-      J.line('Skills and scripts', 'Sundays 04:00. I merge what is double, update and test. Nothing changes what they do', J.seg(['Weekly', 'Monthly', 'Off'], 'Weekly'), true),
+      J.line('Skills and scripts', 'Sundays 04:00. I merge what is double, update and test. Activity says what changed', J.seg(['Weekly', 'Monthly', 'Off'], 'Weekly'), true),
       J.line('The brain', 'Sundays 05:00. I mend links and merge double pages. I never change a line you wrote', J.seg(['Weekly', 'Monthly', 'Off'], 'Weekly'), true),
       J.line('Learn from our work', 'When you correct me, or when something took several tries', J.onOff(true, 'Learn from our work')),
     ])) + J.from('setup', `<p class="small muted">Last time, Sun 13/12: 2 scripts now share one part, 1 package updated, 312 tests pass. ${J.link('See what changed', 'activity')}</p>`))}</div>

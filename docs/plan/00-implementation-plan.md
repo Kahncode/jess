@@ -417,6 +417,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - **Taking work:** Jess offers work on your tasks and on what comes in, names the kinds itself, learns from your answers, and offers once to stop asking; prepared up to the first effect that needs you [features §9; tech §2.6; D124, D195].
 - **Slow burn, Jess's part:** it prepares what it may on what you never get to, so that your slot holds only human steps (the slots come in M11) [features §11; D196].
 - **"Talk about it" on every Inbox card,** with the next card following, and no model called until you write [features §9a; D194].
+- **Jess uses its own fixes at once:** changes to skills and scripts, said in Activity with Undo; only those from outside words, or that can't be put together with yours, are an Inbox card [features §17; tech §4.6; D198].
 - **Tasks you do together:** prepared before their time, a notification when it comes, and a chat on the task; no polling [features §8, §9a, §22].
 
 **Onboarding and settings:** Settings → What I can do alone lists the kinds of work Jess learned; Settings → Notifications has "A task we do together starts".

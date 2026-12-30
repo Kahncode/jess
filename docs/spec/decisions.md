@@ -946,6 +946,12 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Rejected:* a ceiling for each task, after which Jess asks whether to go on.
 *Became:* [features §9]. The idea stays parked in [budget-notes.md](backlog/budget-notes.md).
 
+**D198. Jess uses its own changes to skills and scripts at once, and asks only for those from outside words or that can't be put together.** (31/12/26) A fix, what it learned looking back, the weekly tidying and a release put together with your version are in use once their checks pass. Activity says in plain words what is different, with Undo. A fix is written from the skill, your corrections and how it failed, never from what the run had read, so an email in between doesn't make it wait. What still waits is a card in the Inbox. Amends D173, and the curators of D22. D23 stands.
+*Why:* you corrected Jess, so it should simply get better. Nothing said that a change waited, so a skill that failed stayed as it was. Asking someone to judge Jess's instructions to itself is the review that D171 already rules out.
+*Rejected:* a card for each change; changes that wait in the Brain until you look.
+*Risk accepted:* a bad change is in use until you notice or it fails again. Undo takes it back, a routine uses a changed skill only once its example passes, and after three fixes in a row that didn't help, Jess stops and asks.
+*Became:* [features §17], [tech §4.6].
+
 ## Visual direction (06–13/12/26)
 
 Input to the design gate (plan, gate D). Superseded in part: the accent's value and the nod mark by D37, the paper by D43, what amber means by D44, the motion by D45.
