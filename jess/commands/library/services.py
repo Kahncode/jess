@@ -6,8 +6,10 @@ or a key you save for the host, puts every script that needed it in use, and tak
 """
 
 from collections.abc import Collection
+from datetime import datetime
 from typing import Self
 
+from pydantic import BaseModel
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -80,6 +82,36 @@ async def ask_for_hosts(session: AsyncSession, tree: Tree, names: Collection[str
             if host not in cards and (card := await propose_host(session, host, wants)) is not None:
                 cards[host] = card
     return list(cards.values())
+
+
+class ServiceAllowed(BaseModel):
+    """A service scripts may reach, and why."""
+
+    host: str
+    # When you allowed it. None: only a key you saved says so
+    allowed_at: datetime | None
+    # The key you saved for it, which allows it too: while there is one, it can't be taken back
+    key: str | None
+    # The scripts that would stop without it, in use now
+    stops: list[str]
+
+
+async def list_services(session: AsyncSession) -> list[ServiceAllowed]:
+    """By host."""
+    tree = (await settle(session)).in_use
+    allowed = {row.host: row.created_at for row in (await session.execute(select(CodeHost))).scalars()}
+    keys = {host: key.name for key, _ in await code_keys(session) for host in key.hosts}
+    now = await waiting(session, tree)
+    needs = {script_name(path): _needs_your_yes(all_needs(path, tree)) for path in tree if is_script(path)}
+    return [
+        ServiceAllowed(
+            host=host,
+            allowed_at=allowed.get(host),
+            key=keys.get(host),
+            stops=sorted(name for name, hosts in needs.items() if host in hosts and name not in now),
+        )
+        for host in sorted(allowed.keys() | keys.keys())
+    ]
 
 
 class TakeBackHost(LibraryCommand[list[str]]):

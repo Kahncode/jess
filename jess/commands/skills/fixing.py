@@ -69,9 +69,11 @@ async def after_failed_run(session: AsyncSession, run_id: object) -> None:
 
 
 async def fix_if_failing(session: AsyncSession, row: SkillRow) -> bool:
-    """Whether it fails twice in a row. Its fix is queued, unless one is on its way or waits for you."""
+    """Whether it fails twice in a row. Its fix is queued, unless one is on its way or waits for you, or you locked it."""
     if not (wrong := await failing(session, row)):
         return False
+    if row.locked:
+        return True  # only you mend it
     waits = select(LibraryDraft.id).join(LibraryDraftFile, LibraryDraftFile.draft_id == LibraryDraft.id)
     waits = waits.where(LibraryDraftFile.path == text_path(row.name), LibraryDraft.release.is_(None))
     under_way = select(Run.id).where(Run.status == "running", Run.state[_SKILL].as_string() == row.name)
@@ -93,7 +95,7 @@ async def fix(held: HeldRun) -> Outcome:
     async with held.record.transaction() as session:
         row = (await settle(session)).rows.get(name)
         wrong = await failing(session, row) if row is not None and row.text is not None else []
-        if row is None or not wrong:
+        if row is None or row.locked or not wrong:
             return _changed_meanwhile(name)
         told = ToFix(skill=str(row.text), attempts=[await _attempt(session, each) for each in reversed(wrong)])
         read = content_of(row)
@@ -107,7 +109,8 @@ async def fix(held: HeldRun) -> Outcome:
     draft = KeepDraft(kind=DraftKind.SKILL, files={text_path(name): fixed.text}, **said)
     async with held.work(frozenset({KeepDraft.command})).transaction() as session:
         # Its whole text is the model's: on another version, it would take away what you wrote meanwhile
-        if (await settle(session)).in_use(name) != read:
+        now = await settle(session)
+        if now.in_use(name) != read or now.rows[name].locked:
             return _changed_meanwhile(name)
         await execute(session, draft, actor=Actor.JESS)
     return Outcome(result=RunResult.PROGRESS, output=f"Drafted a fix for the skill {name}")

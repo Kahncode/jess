@@ -1,6 +1,5 @@
 // One automation, open in the pane (jess-automations.js): its name, kind and space, its buttons by kind, what opens
-// under them, then what it does, what a ritual is made of and its last runs beside its facts. The links of Uses to skills and scripts come with
-// M12.
+// under them, then what it does, what a ritual is made of and its last runs beside its facts.
 
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
