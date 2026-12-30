@@ -19,6 +19,7 @@ from jess.db.secret_models import SecretRow
 from jess.db.user import require_user
 from jess.db.workspace_models import CodeHost
 from shared.maps_contract import MAPS_CONNECTION
+from shared.mcp_contract import MCP_PREFIX
 from shared.models_contract import MODELS_CONNECTION
 from shared.secrets_contract import Host, Kind
 
@@ -53,6 +54,8 @@ async def code_keys(session: AsyncSession) -> list[tuple[CodeKey, str]]:
     query = select(SecretRow).where(
         SecretRow.kind.in_((Kind.API_KEY, Kind.BOT_TOKEN)),
         SecretRow.connection.not_in(_JESS_S_OWN),
+        # A server's is for its tools, whose actions ask: code never gets it
+        SecretRow.connection.not_like(f"{MCP_PREFIX}%"),
         SecretRow.missing_since.is_(None),
     )
     rows = (await session.execute(query.order_by(SecretRow.name, SecretRow.id))).scalars()

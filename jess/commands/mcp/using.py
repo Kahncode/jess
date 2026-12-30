@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import CommandError
 from jess.commands.mcp.client import Listing, Server, Session, session
+from jess.commands.mcp.local.kept import local_session
 from jess.commands.mcp.managing import ToolWithheldError, noting, server_of
 from jess.commands.mcp.pins import Pin
 from jess.commands.mcp.views import is_usable
@@ -104,8 +105,9 @@ async def read_usable(session: AsyncSession, tool_id: UUID) -> Usable:
 @asynccontextmanager
 async def opened(work: Work, client: SecretsClient, tool: Usable) -> AsyncIterator[Session]:
     """The server, once it said that the tool is still what you accepted. What is wrong with it is kept."""
-    transport = tool.server.transport or "http"
-    async with noting(work, client, tool.server_id), session(client, tool.server, transport) as server:
+    transport = None if tool.server.address is None else tool.server.transport or "http"
+    road = local_session(work, client, tool.server) if transport is None else session(client, tool.server, transport)
+    async with noting(work, client, tool.server_id), road as server:
         tools = await server.tools()
         if next((each.pin for each in tools if each.name == tool.name), None) != tool.pin:
             raise ToolWithheldError(Listing(tools, transport))

@@ -52,7 +52,7 @@ _NOT_BACK: dict[int | str, dict[str, Any]] = {
     HTTPStatus.UNPROCESSABLE_CONTENT: {"description": "`key_refused`: the service refused it"},
     HTTPStatus.BAD_GATEWAY: {"description": "`no_answer`: the service didn't answer"},
 }
-_VALUE_BODY = {
+VALUE_BODY = {
     "requestBody": {
         "required": True,
         "content": {VALUE_MEDIA_TYPE: {"schema": {"type": "string", "format": "binary"}}},
@@ -170,14 +170,11 @@ async def delete_secret(request: Request, session: Session, secret_id: UUID) -> 
     return Written(change_set_id=None, value=None)
 
 
-@router.post(f"{_FIELDS}/{{token}}", responses=_REFUSED | _TEST_FAILED, openapi_extra=_VALUE_BODY)
+@router.post(f"{_FIELDS}/{{token}}", responses=_REFUSED | _TEST_FAILED, openapi_extra=VALUE_BODY)
 @relayed
 async def save_value(request: Request, token: Token) -> SecretView:
     """Save the value typed into a secure field: the body, as it is. The answer says what was saved, not the value."""
-    # Checked before a byte is read: a JSON body would reach the request's log
-    if request.headers.get("content-type", "").lower() != VALUE_MEDIA_TYPE:
-        raise InvalidValueError
-    content = await _value(request)
+    content = await read_value(request)
     database: Database = request.app.state.database
     client = _client(request)
     async with database.transaction(user_id=request.scope["state"][USER_STATE]) as session:
@@ -190,7 +187,11 @@ async def save_value(request: Request, token: Token) -> SecretView:
         return secret
 
 
-async def _value(request: Request) -> bytes:
+async def read_value(request: Request) -> bytes:
+    """The body of a route declared `relayed`, as it came."""
+    # Checked before a byte is read: a JSON body would reach the request's log
+    if request.headers.get("content-type", "").lower() != VALUE_MEDIA_TYPE:
+        raise InvalidValueError
     content = bytearray()
     async for chunk in request.stream():
         content += chunk

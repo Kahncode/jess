@@ -35,13 +35,13 @@ Before either, code reads the shape of each module without running it (`describe
 
 ## Packages
 
-Any package of the public Python index, without asking (D163). `installing.py` and `published.py` in `jess/commands/library/`, `packages.py` in `jess/commands/workspaces/`.
+Any package of the public Python index, without asking (D163). `installing.py`, `at_the_index.py` (the run that reaches the index) and `published.py` in `jess/commands/library/`, `packages.py` in `jess/commands/workspaces/`.
 
 - **From what the modules declare,** code writes `dependencies`, and a run locks them with their hashes.
 - **A run of its own** looks them up, and another installs them. Each holds the project's two files alone, has no tool and no key, and reaches `pypi.org` and `files.pythonhosted.org` through [the proxy](egress.md), nothing else.
 - **Ready-made packages only,** wheels (D187): no code of a package runs while it is looked up or installed. One that must be built is refused.
 - **What is refused,** by Jess and not by the run (`published.py`): a package from elsewhere, a file without a hash or whose hash isn't the index's, a version published in the last 7 days, one with a known vulnerability, as the index itself lists them, and one the index says nothing of. The packages a package needs are held to the same.
-- **Where they are:** one read-only file for each lock, in `workspaces/library-packages/`. A run gets a copy, which never comes back. No backup has them: they are installed again from the lock when they are missing. One unused for 14 days goes with [the nightly tidying](workspaces.md#the-files-of-a-task).
+- **Where they are:** one read-only file for each lock, in `workspaces/library-packages/`, with those of [the MCP servers in the sandbox](services.md#in-the-sandbox). A run gets a copy, which never comes back. No backup has them: they are installed again from the lock when they are missing. One unused for 14 days goes with [the nightly tidying](workspaces.md#the-files-of-a-task).
 
 A library that needs nothing but Pydantic installs nothing: the image has it.
 

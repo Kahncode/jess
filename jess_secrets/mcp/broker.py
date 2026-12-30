@@ -17,12 +17,12 @@ from jess_secrets.effects import AllowedEffects
 from jess_secrets.errors import EffectNotAllowedError, RefusedAddressError
 from jess_secrets.mcp.access import McpAccess
 from jess_secrets.mcp.errors import McpRefusedError
-from jess_secrets.mcp.requests import Checked, checked
-from jess_secrets.mcp.servers import McpServers
+from jess_secrets.mcp.requests import Checked, checked, checked_use
+from jess_secrets.mcp.servers import McpServers, on_the_web
 from jess_secrets.runs import RevokedRuns
 from jess_secrets.streaming import StreamedAnswer
 from shared.core.logging import get_logger
-from shared.mcp_contract import McpRefusal, McpRequest, McpServer, Way
+from shared.mcp_contract import McpRefusal, McpRequest, McpServer, McpUse, Way
 from shared.stream_contract import StreamHead
 
 # As long as a tool may take to begin its answer
@@ -50,7 +50,7 @@ class McpBroker:
         self._vault.check_open()
         server = await run_in_threadpool(self._servers.of, request.user, request.connection)
         url, host = address_of(request.url)
-        if host != address_of(server.address)[1]:
+        if host != address_of(on_the_web(server))[1]:
             get_logger().warning("Refused to send a secret", connection=request.connection, host=host)
             raise RefusedAddressError
         asked = checked(request, server)
@@ -73,6 +73,23 @@ class McpBroker:
         value = secret[1] if secret else None
         head = StreamHead(status=answer.status_code, headers=masked_headers(answer, value))
         return StreamedAnswer(answer, head, value, connection=request.connection, limit=MAX_RESPONSE_BYTES)
+
+    def allow(self, use: McpUse) -> None:
+        """
+        One use of a server in the sandbox, which never comes through here: raise unless it may be made.
+
+        Held to what any other is: a tool you picked, a run that still goes on, and your yes or your rule for an action.
+        """
+        self._vault.check_open()
+        server = self._servers.of(use.user, use.connection)
+        if server.way is not Way.LOCAL:
+            raise RefusedAddressError
+        acts = checked_use(use, server)
+        self._runs.check(use.run)
+        if acts:
+            if use.effect is None:
+                raise EffectNotAllowedError
+            self._effects.take(use, use.effect)
 
     async def _again(self, server: McpServer, host: str, refused: tuple[UUID, str] | None) -> tuple[UUID, str]:
         if server.way is Way.KEY:

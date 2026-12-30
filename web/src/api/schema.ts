@@ -2690,6 +2690,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mcp/configurations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Configuration
+         * @description Add the servers of a configuration other assistants take, the body as it is. Its keys go to the vault.
+         *
+         *     Nothing runs yet: look for each one's version, then accept it. `refused` has those that can't run here, and why.
+         */
+        post: operations["read_configuration_api_mcp_configurations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mcp/look": {
         parameters: {
             query?: never;
@@ -2778,6 +2800,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mcp/servers/{server_id}/hosts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Hosts
+         * @description All it may reach, and its keys with it.
+         */
+        put: operations["set_hosts_api_mcp_servers__server_id__hosts_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/servers/{server_id}/keys/{variable}/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Key
+         * @description A secure field for one of its keys, by the variable it is in.
+         */
+        post: operations["open_key_api_mcp_servers__server_id__keys__variable__fields_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mcp/servers/{server_id}/sign-in": {
         parameters: {
             query?: never;
@@ -2850,8 +2912,50 @@ export interface paths {
         /**
          * Try One
          * @description Have it list its tools now. Its `problem` says what is wrong, if anything lasting is.
+         *
+         *     One in the sandbox is started for it, with no transaction open meanwhile.
          */
         post: operations["try_one_api_mcp_servers__server_id__try_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/servers/{server_id}/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look For
+         * @description Look for the newest version of its package that may be used. `local.offered` is what waits for your yes, if any.
+         */
+        post: operations["look_for_api_mcp_servers__server_id__version_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/servers/{server_id}/version/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Version
+         * @description Your yes to run it, as `offered` names what you saw.
+         */
+        post: operations["accept_version_api_mcp_servers__server_id__version_accept_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5856,6 +5960,11 @@ export interface components {
             /** Offered */
             offered: string;
         };
+        /** AcceptedVersion */
+        AcceptedVersion: {
+            /** Offered */
+            offered: string;
+        };
         /**
          * AccountKind
          * @description Whose account it is, which says what app it needs (D69). Stored: never rename one.
@@ -5926,7 +6035,11 @@ export interface components {
              * Format: uuid
              */
             space_id: string;
-            way: components["schemas"]["Way-Input"];
+            /**
+             * Way
+             * @enum {string}
+             */
+            way: "open" | "registration" | "key" | "app";
         };
         /** AddressView */
         AddressView: {
@@ -6560,6 +6673,12 @@ export interface components {
             why: components["schemas"]["WhyAsk"];
         };
         /**
+         * CannotRun
+         * @description Why a server of a configuration can't be connected from it. In the API: never rename one.
+         * @enum {string}
+         */
+        CannotRun: "on_the_web" | "your_files" | "docker" | "unknown_command" | "key_in_command" | "too_many";
+        /**
          * CaptureBeside
          * @description What you added that a question is about, so that all of its questions are shown together.
          */
@@ -7100,7 +7219,11 @@ export interface components {
              * @default Bearer
              */
             key_prefix: string;
-            way: components["schemas"]["Way-Input"];
+            /**
+             * Way
+             * @enum {string}
+             */
+            way: "open" | "registration" | "key" | "app";
         };
         /**
          * Claim
@@ -9355,6 +9478,13 @@ export interface components {
             kept_at: string;
             theme_json: components["schemas"]["ThemeJson"];
         };
+        /** KeyView */
+        KeyView: {
+            /** Name */
+            name: string;
+            /** Secret Id */
+            secret_id: string | null;
+        };
         /** Keys */
         Keys: {
             /** Keys */
@@ -9672,6 +9802,30 @@ export interface components {
             status: "ok";
             /** Version */
             version: string;
+        };
+        /**
+         * LocalView
+         * @description What Jess runs for it, apart from everything else, and all it reaches.
+         */
+        LocalView: {
+            /**
+             * Ecosystem
+             * @enum {string}
+             */
+            ecosystem: "python" | "node";
+            /** Hosts */
+            hosts: string[];
+            /** Key Missed */
+            key_missed: boolean;
+            /** Keys */
+            keys: components["schemas"]["KeyView"][];
+            offered: components["schemas"]["OfferedVersion"] | null;
+            /** Package */
+            package: string;
+            /** Variables */
+            variables: string[];
+            /** Version */
+            version: string | null;
         };
         /** LogEntry */
         LogEntry: {
@@ -10526,6 +10680,15 @@ export interface components {
              */
             starts: string;
         };
+        /**
+         * NotConnected
+         * @description One of the configuration that can't run here, and why.
+         */
+        NotConnected: {
+            /** Name */
+            name: string;
+            why: components["schemas"]["CannotRun"];
+        };
         /** NoteLine */
         NoteLine: {
             source: components["schemas"]["NoteSource"];
@@ -10673,6 +10836,13 @@ export interface components {
              * Format: date-time
              */
             starts_at: string;
+        };
+        /** OfferedVersion */
+        OfferedVersion: {
+            /** Digest */
+            digest: string;
+            /** Version */
+            version: string;
         };
         /**
          * OnCondition
@@ -11664,6 +11834,13 @@ export interface components {
             name: string;
             /** Time Zone */
             time_zone: string;
+        };
+        /** ReadConfiguration */
+        ReadConfiguration: {
+            /** Refused */
+            refused: components["schemas"]["NotConnected"][];
+            /** Servers */
+            servers: components["schemas"]["ServerView"][];
         };
         /** Readiness */
         Readiness: {
@@ -12686,16 +12863,21 @@ export interface components {
             /** Space Id */
             space_id?: string | null;
         };
+        /** ServerHosts */
+        ServerHosts: {
+            /** Hosts */
+            hosts: string[];
+        };
         /**
          * ServerProblem
          * @description Why a server can't be used. Stored: never rename one.
          * @enum {string}
          */
-        ServerProblem: "not_signed_in" | "sign_in_ended" | "client_refused" | "key_refused";
+        ServerProblem: "not_signed_in" | "sign_in_ended" | "client_refused" | "key_refused" | "not_accepted";
         /** ServerView */
         ServerView: {
             /** Address */
-            address: string;
+            address: string | null;
             /** Broken Since */
             broken_since: string | null;
             /** Ends At */
@@ -12710,6 +12892,7 @@ export interface components {
             key_header: string;
             /** Key Prefix */
             key_prefix: string;
+            local: components["schemas"]["LocalView"] | null;
             /** Name */
             name: string;
             /** Only You Write */
@@ -13988,12 +14171,6 @@ export interface components {
             untrusted: boolean;
         };
         /**
-         * Way
-         * @description How Jess signs in to a server, in the order they are offered. Stored: never rename one.
-         * @enum {string}
-         */
-        "Way-Input": "open" | "registration" | "key" | "app";
-        /**
          * WayOutKind
          * @enum {string}
          */
@@ -14835,7 +15012,7 @@ export interface components {
          * @description How Jess signs in to a server, in the order they are offered. Stored: never rename one.
          * @enum {string}
          */
-        shared__mcp_contract__Way: "open" | "registration" | "key" | "app";
+        shared__mcp_contract__Way: "open" | "registration" | "key" | "app" | "local";
         /**
          * Kind
          * @description What a secret is (tech §6.1). Part of its associated data: never rename one.
@@ -21480,6 +21657,60 @@ export interface operations {
             };
         };
     };
+    read_configuration_api_mcp_configurations_post: {
+        parameters: {
+            query: {
+                space_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadConfiguration"];
+                };
+            };
+            /** @description No such server in the sandbox, or no such key of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_accepted`: no version yet. `version_changed`: another was found since your look */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_a_configuration`, `host_refused`, or why its package can't be used */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault or the sandbox doesn't answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     look_at_api_mcp_look_post: {
         parameters: {
             query?: never;
@@ -21839,6 +22070,111 @@ export interface operations {
             };
         };
     };
+    set_hosts_api_mcp_servers__server_id__hosts_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServerHosts"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ServerView_"];
+                };
+            };
+            /** @description No such server in the sandbox, or no such key of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_accepted`: no version yet. `version_changed`: another was found since your look */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_a_configuration`, `host_refused`, or why its package can't be used */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault or the sandbox doesn't answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    open_key_api_mcp_servers__server_id__keys__variable__fields_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+                variable: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecureField"];
+                };
+            };
+            /** @description No such server in the sandbox, or no such key of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_accepted`: no version yet. `version_changed`: another was found since your look */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_a_configuration`, `host_refused`, or why its package can't be used */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault or the sandbox doesn't answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     sign_in_api_mcp_servers__server_id__sign_in_post: {
         parameters: {
             query?: never;
@@ -22105,6 +22441,110 @@ export interface operations {
                 content?: never;
             };
             /** @description The vault doesn't answer, or can't be opened */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    look_for_api_mcp_servers__server_id__version_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ServerView_"];
+                };
+            };
+            /** @description No such server in the sandbox, or no such key of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_accepted`: no version yet. `version_changed`: another was found since your look */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_a_configuration`, `host_refused`, or why its package can't be used */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault or the sandbox doesn't answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    accept_version_api_mcp_servers__server_id__version_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptedVersion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ServerView_"];
+                };
+            };
+            /** @description No such server in the sandbox, or no such key of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_accepted`: no version yet. `version_changed`: another was found since your look */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not_a_configuration`, `host_refused`, or why its package can't be used */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The vault or the sandbox doesn't answer */
             503: {
                 headers: {
                     [name: string]: unknown;
