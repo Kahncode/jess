@@ -74,7 +74,14 @@ from jess.db.go_back_models import GoBack
 from jess.db.import_models import ImportFile, ImportPiece, ImportRow
 from jess.db.item_models import BodyRevision, Item, ItemEvent, ItemLabel, ItemLink, Label, WaitingOn
 from jess.db.learning_models import ItemArea, ProposalAnswer
-from jess.db.library_models import LibraryCheck, LibraryDraft, LibraryDraftFile, LibraryFile, LibraryRead
+from jess.db.library_models import (
+    LibraryCheck,
+    LibraryDraft,
+    LibraryDraftFile,
+    LibraryFile,
+    LibraryLook,
+    LibraryRead,
+)
 from jess.db.onboarding_models import Onboarding, OnboardingMark
 from jess.db.people_models import ContactAddress, ItemPerson, Organisation, Person
 from jess.db.place_models import Place
@@ -143,6 +150,7 @@ __all__ = [
     "LibraryDraft",
     "LibraryDraftFile",
     "LibraryFile",
+    "LibraryLook",
     "LibraryRead",
     "Measure",
     "MeasureReading",

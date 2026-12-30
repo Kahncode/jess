@@ -68,12 +68,16 @@ def _about(index: str, name: str, version: str) -> dict[str, object] | None:
     }
 
 
-def main(index: str, before: str) -> None:
-    """`before`: only what was published by then. Empty: the versions stay as they are locked."""
+def main(index: str, before: str, newer: str = "") -> None:
+    """
+    `before`: only what was published by then. Empty: the versions stay as they are locked.
+
+    `newer`: anything, to leave the versions locked before for the newest there are.
+    """
     # Apart from what goes back
     with tempfile.TemporaryDirectory() as cache:
         if before:
-            _uv(cache, index, "lock", "--exclude-newer", before)
+            _uv(cache, index, "lock", "--exclude-newer", before, *(["--upgrade"] if newer else []))
         listed = _uv(cache, index, "export", "--frozen", "--no-dev", "--no-emit-project", "--no-hashes", "--no-header")
     with ThreadPoolExecutor(_AT_ONCE) as several:
         found = several.map(lambda each: _about(index, *each), _PINNED.findall(listed))

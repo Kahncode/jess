@@ -1,6 +1,6 @@
 # Skills
 
-A written way of doing what code can't decide: Jess reads one, follows it with care, and keeps your own changes to it (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D173](../spec/decisions.md). `jess/skills/`, `jess/commands/skills/`, `jess/tools/skills.py`, `skills_writing.py` and `theme.py`, `jess/api/skills.py`; migration 0108; tables `skills`, `skill_checks` and `skill_uses`, and the drafts of [the script library](scripts.md#changes-that-wait).
+A written way of doing what code can't decide: Jess reads one, follows it with care, and keeps your own changes to it (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D173](../spec/decisions.md). `jess/skills/`, `jess/commands/skills/`, `jess/tools/skills.py`, `skills_writing.py` and `theme.py`, `jess/api/skills.py`; migrations 0108 and 0109; tables `skills`, `skill_checks` and `skill_uses`, and the drafts of [the script library](scripts.md#changes-that-wait).
 
 | Where | What |
 | --- | --- |
@@ -46,6 +46,10 @@ A routine uses a skill once one of its runs read it, for as long as there is suc
 
 Nothing read it for 90 days, and it didn't change: it is out of the index, still found by `skills_find`, and back once it is read. Never when a routine uses it or you pinned it. It is worked out each time, not stored, and nothing is ever deleted.
 
+## Kept in order
+
+[The upkeep](upkeep.md) makes one of two skills that ask for the same, each week. A draft may do so too, with the text of the one that stays and those that go. Whoever reads a name that went gets the one left. A skill you locked is changed by you alone (403 `locked`): not by a run, nor by a release.
+
 ## Those that come with Jess
 
 Copied at the first use after a release (`shipping.py`). One you never changed is updated, unless a change of yours by hand isn't in use: the update would write over it. One you changed is put together with the release: what is new is added to yours, and where both changed the same thing, yours stays. It waits as a draft that says what is new and what stays yours. When the two together would be over a limit, there is no draft: yours stays, and that release's changes are set aside. The draft is made again when either version changes, and goes once there is nothing left to put together; dropping it sets aside that release's changes only, never a later one's. What you undo of a release is set aside the same way: an update, a draft, or a skill it added. One you removed stays away, and a skill of yours with the same name is left alone.
@@ -54,9 +58,9 @@ Copied at the first use after a release (`shipping.py`). One you never changed i
 
 ## The API
 
-`GET /api/library/skills` (each with when it was used, by which routines, and whether it is parked, failing or pinned) and `PUT /api/library/skills/{name}/pinned`. The changes that wait are in `/api/library/drafts`.
+`GET /api/library/skills` (each with when it was used, by which routines, and whether it is parked, failing, pinned or locked), `PUT /api/library/skills/{name}/pinned` and `PUT /api/library/skills/{name}/locked`. The changes that wait are in `/api/library/drafts`.
 
-**Not yet:** the screens, the other skills that come with Jess, learning by itself and the weekly curator.
+**Not yet:** the screens, the other skills that come with Jess and learning by itself.
 
 ## Tests
 

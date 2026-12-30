@@ -2629,6 +2629,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/library/kept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Keep As It Is */
+        put: operations["keep_as_it_is_api_library_kept_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/library/services/take-back": {
         parameters: {
             query?: never;
@@ -2669,6 +2686,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/library/skills/{name}/locked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Lock
+         * @description A locked one is changed by you alone.
+         */
+        put: operations["lock_api_library_skills__name__locked_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/library/skills/{name}/pinned": {
         parameters: {
             query?: never;
@@ -2679,7 +2716,7 @@ export interface paths {
         get?: never;
         /**
          * Pin
-         * @description A pinned one is never parked.
+         * @description A pinned one is never parked, and the weekly upkeep leaves it alone.
          */
         put: operations["pin_api_library_skills__name__pinned_put"];
         post?: never;
@@ -7373,6 +7410,8 @@ export interface components {
             theme_enabled: boolean;
             /** @default auto */
             update_mode: components["schemas"]["UpdateMode"];
+            /** @default weekly */
+            upkeep: components["schemas"]["Upkeep"];
             /** @default jess */
             web_search: components["schemas"]["WebSearch"];
         };
@@ -9999,6 +10038,21 @@ export interface components {
              */
             left: string[];
         };
+        /** KeptAsItIs */
+        KeptAsItIs: {
+            /**
+             * Locked
+             * @default false
+             */
+            locked: boolean;
+            /** Path */
+            path: string;
+            /**
+             * Pinned
+             * @default false
+             */
+            pinned: boolean;
+        };
         /**
          * KeptOn
          * @description The brain page a part of your own keeps what came out of it on.
@@ -10370,6 +10424,11 @@ export interface components {
             variables: string[];
             /** Version */
             version: string | null;
+        };
+        /** Locked */
+        Locked: {
+            /** Locked */
+            locked: boolean;
         };
         /** LogEntry */
         LogEntry: {
@@ -13656,6 +13715,8 @@ export interface components {
             time_zone?: string | null;
             /** @default auto */
             update_mode: components["schemas"]["UpdateMode"];
+            /** @default weekly */
+            upkeep: components["schemas"]["Upkeep"];
             /** @default jess */
             web_search: components["schemas"]["WebSearch"];
         };
@@ -13769,6 +13830,8 @@ export interface components {
             failing: boolean;
             /** Last Used */
             last_used: string | null;
+            /** Locked */
+            locked: boolean;
             /** Name */
             name: string;
             /** Parked */
@@ -14732,6 +14795,12 @@ export interface components {
             version: string;
             waiting: components["schemas"]["WaitingVersion"] | null;
         };
+        /**
+         * Upkeep
+         * @description How often Jess keeps your scripts and skills in order (tech §4.6).
+         * @enum {string}
+         */
+        Upkeep: "weekly" | "monthly" | "off";
         /**
          * UsualHours
          * @description In your time zone, the same hours on each of these days (0 is Monday). An end at 00:00 is the day's end.
@@ -22291,6 +22360,46 @@ export interface operations {
             };
         };
     };
+    keep_as_it_is_api_library_kept_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeptAsItIs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such script or shared module */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     take_back_api_library_services_take_back_post: {
         parameters: {
             query?: never;
@@ -22354,6 +22463,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SkillFound"][];
+                };
+            };
+        };
+    };
+    lock_api_library_skills__name__locked_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Locked"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such skill */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

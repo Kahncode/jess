@@ -4,6 +4,7 @@ The script library as Jess keeps it (tech §4.6): its files in `skills/` of the 
 - `files`: which files, and how they are read and written. `recorded`: the files, the rows that record their versions
   and the commits, kept together; what you change there by hand.
 - `changing`: a change with its checks, and the command that keeps it. `drafts`, `using_drafts`: changes that wait.
+- `locking`: those you pin or lock.
 - `services`: the hosts scripts wait for, the card for each, and taking one back.
 - `ran`: the row of `runs` that a run of a script leaves. `listing`: which scripts there are, the index every conversation reads, and what each one's runs came to.
 
@@ -12,6 +13,6 @@ The script library as Jess keeps it (tech §4.6): its files in `skills/` of the 
 What checks them: `jess.library`. As built: docs/as-built/scripts.md.
 """
 
-from jess.commands.library import changing, drafts, services
+from jess.commands.library import changing, drafts, locking, services
 
-__all__ = ["changing", "drafts", "services"]
+__all__ = ["changing", "drafts", "locking", "services"]

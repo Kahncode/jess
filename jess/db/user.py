@@ -94,6 +94,7 @@ BOOKKEEPING_TABLES = frozenset(
         # The checks of the script library, and what runs read of it
         "library_checks",
         "library_reads",
+        "library_looks",
         "source_segments",
         "source_reviews",
         # What was in a dump that is gone since (`jess.db.import_models`). Of a piece, only what was decided and what it

@@ -79,11 +79,13 @@ async def packages_of_lock(bench: Bench, tree: Tree) -> dict[str, bytes]:
     return files
 
 
-async def looked_up(bench: Bench, tree: Tree, *, relock: bool) -> bytes:
-    """The project's lock, once every package in it may be used."""
+async def looked_up(bench: Bench, tree: Tree, *, relock: bool, newest: bool = False) -> bytes:
+    """The project's lock, once every package in it may be used. `newest`: made again without the versions it had."""
     now = datetime.now(UTC)
     before = (now - published.MIN_AGE).isoformat(timespec="seconds") if relock else ""
-    ended = await _in_a_run(bench, tree, "lock", published.INDEX, before, does="Looked up packages")
+    ended = await _in_a_run(
+        bench, tree, "lock", published.INDEX, before, "newest" if newest else "", does="Looked up packages"
+    )
     made = {**tree, LOCK: ended.files.get(LOCK, b"")}
     judge(made, ended.files.get(_REPORT, b""), now)
     return made[LOCK]

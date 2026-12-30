@@ -148,19 +148,20 @@ async def read(call: Call, wanted: ReadSkill) -> Result:
         _, row = await _named(session, call, wanted.name, to_mend=True)
         # Nobody watches what a routine does with it
         relies = call.held.chat_id is None or await routine_of(session, call.held) is not None
-        content = content_of(row)
+        # Another than the one asked for, once that one became part of it
+        name, content = row.name, content_of(row)
         if relies and row.text is None:
-            raise SkillNotReadyError(wanted.name, f"it isn't in use. {row.problem}")
+            raise SkillNotReadyError(name, f"it isn't in use. {row.problem}")
     if relies:
-        await check(call.held, wanted.name, content)
+        await check(call.held, name, content)
     async with call.transaction() as session:
         skills, row = await _named(session, call, wanted.name, to_mend=True)
-        if content_of(row) != content:
+        if row.name != name or content_of(row) != content:
             # Changed while its example was checked
-            raise NoSuchSkillError(wanted.name) if row.text is None else ChangedMeanwhileError
+            raise NoSuchSkillError(name) if row.text is None else ChangedMeanwhileError
         await note_use(session, call.held, row)
         shown = await _shown(session, skills, row)
-    return Result(f"Read the skill {wanted.name}", shown)
+    return Result(f"Read the skill {name}", shown)
 
 
 class ChangedMeanwhileError(CommandError):
@@ -216,6 +217,6 @@ async def corrected(call: Call, wanted: Corrected) -> Result:
         if found is None:
             raise NotSaidError
         _, row = await _named(session, call, wanted.name)
-        await note_correction(session, call.held, wanted.name, found.sentences[:2_000])
+        await note_correction(session, call.held, row.name, found.sentences[:2_000])
         fixing = await fix_if_failing(session, row)
-    return Result(f"Noted a correction of the skill {wanted.name}", CorrectionNoted(fix_on_its_way=fixing))
+    return Result(f"Noted a correction of the skill {row.name}", CorrectionNoted(fix_on_its_way=fixing))

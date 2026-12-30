@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.brain.in_runs import run_at_work
 from jess.commands.layer import Actor, ChangeSetRow, Done, execute, recording
 from jess.commands.library.installing import installed, vet, with_packages
+from jess.commands.library.locking import refuse_locked
 from jess.commands.library.published import PackageRefusedError
 from jess.commands.library.recorded import (
     Library,
@@ -116,6 +117,7 @@ class KeepFiles(LibraryCommand[list[str]]):
         run = await run_at_work(session)
         if run is not None and run.tainted:
             raise ClaimedChangeError
+        await refuse_locked(session, self.files)
         files = {path: None if text is None else text.encode() for path, text in self.files.items()}
         await write_files(session, files, self.scripts, self.summary)
         await limit(session, self.limited, self.space_id)
@@ -161,6 +163,15 @@ async def checked(bench: Bench, library: Library, files: Mapping[str, bytes | No
     async with bench.record.transaction() as session:
         await record_check(session, digest_of(result.tree), passed=result.passed)
     return result
+
+
+async def checked_whole(bench: Bench, library: Library) -> Checked:
+    """Everything in use, checked again: what checks it may have changed since. Nothing stops being used for it."""
+    try:
+        packages = await installed(bench, library.in_use)
+    except PackageRefusedError as error:
+        return Checked(library.in_use, (str(error),))
+    return await check(bench, library.in_use, library.in_use.keys(), packages)
 
 
 def differences(library: Library, tree: Tree) -> dict[str, bytes | None]:

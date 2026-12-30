@@ -48,6 +48,8 @@ async def take_in_release(session: AsyncSession, skills: Skills) -> bool:
             if offers[name] in waiting:
                 continue
             await _put_together(session, name, row, release)
+        elif row.locked:
+            continue
         elif _is_as_shipped(row) and shipped_of(row) != release and row.problem is None:
             # With a problem, your change by hand waits in the folder: the update would write over it
             await _use(session, name, release, f"Updated the skill {name} with this release of Jess")
@@ -61,7 +63,7 @@ def _changed_by_both(skills: Skills) -> Iterator[tuple[str, SkillRow, Content]]:
     """Those of Jess's that you changed, and this release too. Not one you removed, nor one of yours with such a name."""
     for name, release in written.shipped().items():
         row = skills.rows.get(name)
-        if row is None or row.shipped_text is None or row.text is None:
+        if row is None or row.shipped_text is None or row.text is None or row.locked:
             continue
         if not _is_as_shipped(row) and shipped_of(row) != release:
             yield name, row, release

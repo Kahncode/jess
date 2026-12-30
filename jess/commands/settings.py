@@ -31,6 +31,14 @@ class WebSearch(StrEnum):
     PROVIDER = "provider"
 
 
+class Upkeep(StrEnum):
+    """How often Jess keeps your scripts and skills in order (tech §4.6)."""
+
+    WEEKLY = "weekly"
+    MONTHLY = "monthly"
+    OFF = "off"
+
+
 @cache
 def _time_zones() -> frozenset[str]:
     return frozenset(zoneinfo.available_timezones())
@@ -88,6 +96,7 @@ LABELS = {
     "notify_sessions": "notifications of our sessions",
     "notify_limit": "most notifications a day",
     "web_search": "web search",
+    "upkeep": "keeping your scripts and skills in order",
 }
 
 
@@ -122,6 +131,7 @@ class SettingsView(BaseModel):
     notify_limit: int | None = None
     # Never the paid one but by your choice (D181)
     web_search: WebSearch = WebSearch.JESS
+    upkeep: Upkeep = Upkeep.WEEKLY
 
 
 async def read_settings(session: AsyncSession) -> SettingsView:
@@ -157,6 +167,7 @@ class ChangeSettings(Command[SettingsView]):
     notify_sessions: bool = True
     notify_limit: NotifyLimit | None = None
     web_search: WebSearch = WebSearch.JESS
+    upkeep: Upkeep = Upkeep.WEEKLY
 
     @field_validator("shortcuts")
     @classmethod
@@ -201,6 +212,7 @@ class ChangeSettings(Command[SettingsView]):
             notify_failures=False,
             notify_limit=5,
             web_search=WebSearch.PROVIDER,
+            upkeep=Upkeep.MONTHLY,
             # inbox.open goes, items.new takes its key, items.done is new
             shortcuts={"items.new": "i", "items.done": "d"},
         )

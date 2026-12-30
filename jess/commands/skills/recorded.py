@@ -49,10 +49,19 @@ class Skills:
         return content_of(self.rows.get(name))
 
     def named(self, name: str) -> SkillRow:
-        """One in use. `NoSuchSkillError` otherwise."""
-        if (row := self.rows.get(name)) is None or row.text is None:
+        """One in use, or the one it became part of. `NoSuchSkillError` otherwise."""
+        now = now_named(name, {each.name: each.merged_into for each in self.rows.values() if each.merged_into})
+        if (row := self.rows.get(now)) is None or row.text is None:
             raise NoSuchSkillError(name)
         return row
+
+
+def now_named(name: str, merged: Mapping[str, str]) -> str:
+    """The skill that one is part of, however many times they became one. `merged`: what each became part of."""
+    left = dict(merged)
+    while name in left:
+        name = left.pop(name)
+    return name
 
 
 def content_of(row: SkillRow | None) -> Content:
@@ -146,6 +155,7 @@ async def write_row(session: AsyncSession, name: str, content: Content, **more: 
         "space_id": await _space(session, name, said, row),
         "problem": None,
         "seen": None,
+        "merged_into": None,
         "changed_at": await database_now(session),
     }
     await save(session, name, values | more)
@@ -164,14 +174,16 @@ async def _space(session: AsyncSession, name: str, said: Header, row: SkillRow |
     return found
 
 
-async def remove_row(session: AsyncSession, name: str) -> None:
-    """One of Jess's own leaves its row, so that no release brings it back."""
+async def remove_row(session: AsyncSession, name: str, *, merged_into: str | None = None) -> None:
+    """One of Jess's own leaves its row, so that no release brings it back, and so does one that became part of another."""
     row = (await read_rows(session)).get(name)
-    if row is None or row.shipped_text is None:
+    if row is None or (row.shipped_text is None and merged_into is None):
         await session.execute(delete(SkillRow).where(SkillRow.name == name))
         return
     gone = dict.fromkeys(("text", "example", "description", "space_id", "problem", "seen"))
-    await save(session, name, gone | {"scripts": [], "changed_at": await database_now(session)})
+    await save(
+        session, name, gone | {"scripts": [], "merged_into": merged_into, "changed_at": await database_now(session)}
+    )
 
 
 async def write(session: AsyncSession, name: str, content: Content, summary: str, **more: Any) -> None:  # noqa: ANN401
@@ -181,6 +193,14 @@ async def write(session: AsyncSession, name: str, content: Content, summary: str
     else:
         await write_row(session, name, content, **more)
     await _write_files(session, {name: content}, summary)
+
+
+async def write_merged(session: AsyncSession, name: str, content: Content, gone: Sequence[str], summary: str) -> None:
+    """The skill from now on, with those that became part of it: whoever reads one of them reads this one. One commit."""
+    await write_row(session, name, content)
+    for each in gone:
+        await remove_row(session, each, merged_into=name)
+    await _write_files(session, {name: content} | dict.fromkeys(gone, Content()), summary)
 
 
 async def _write_files(session: AsyncSession, contents: Mapping[str, Content], summary: str) -> None:

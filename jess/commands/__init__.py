@@ -60,6 +60,7 @@ from jess.commands import (
     tidying,
     travel,
     updates,
+    upkeep,
     workspaces,
     writing,
 )
@@ -131,6 +132,7 @@ __all__ = [
     "travel",
     "undo",
     "updates",
+    "upkeep",
     "workspaces",
     "writing",
 ]

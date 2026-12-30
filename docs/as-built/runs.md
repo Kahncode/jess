@@ -50,11 +50,12 @@ Each invariant of tech §1.17 that applies today, and those of the brain (D136),
 | ask you for more disk from a sub-run | `tests/test_code_tools.py` |
 | read or write outside the files of its task, by a name or a link | `tests/test_code_tools.py`, `tests/test_sandbox.py` |
 | pass off as clean what a program gave back once it reached a host, or its files hold someone else's words | `tests/test_code_tools.py`, `tests/test_code_egress.py` |
-| use a script or a change to one that didn't pass its checks, or change the library but by `scripts_write` or the writing of [a file's reader](sources.md#any-other-kind) | `tests/test_library.py`, `tests/test_library_checks.py` |
+| use a script or a change to one that didn't pass its checks, or change the library but by `scripts_write` the writing of [a file's reader](sources.md#any-other-kind) or [the upkeep](upkeep.md) | `tests/test_library.py`, `tests/test_library_checks.py` |
 | call from a script a tool it didn't declare, or that the run which started it hasn't | `tests/test_script_tools.py`, `tests/test_run_table.py` |
 | send an email from a script but as the same run could: by your yes, or a rule for it | `tests/test_script_mail.py` |
 | reach from a script with Jess's tools a host you didn't allow, or allow one from it | `tests/test_script_services.py` |
 | change a script after reading someone else's words, or use a change that waits | `tests/test_library.py`, `tests/test_library_drafts.py` |
+| change what a script does, a test or what a skill asks for in the weekly upkeep, or touch what you pinned or locked | `tests/test_upkeep.py` |
 | tell the run that writes a file's reader a word of the file | `tests/test_readers.py` |
 | write over a change you made by hand to the script library, before it read it | `tests/test_library_by_hand.py` |
 | get a tool from a skill, use one from outside before your yes, or ask for an effect after one whose example wasn't checked | `tests/test_skills_security.py` |

@@ -113,6 +113,12 @@ def read_skill(name: str, content: Content) -> Header:
     return header
 
 
+def body_of(text: str) -> str:
+    """How to do it, without what comes between the two lines of ---."""
+    found = _HEADER.fullmatch(text.replace("\r\n", "\n"))
+    return found[2].strip() if found else ""
+
+
 def _over(name: str, header: Header, content: Content) -> Iterator[str]:
     """The limits of what every conversation reads, and of the whole."""
     if header.name != name or not re.fullmatch(NAME, name):

@@ -19,8 +19,9 @@ _DIGEST = "~ '^[0-9a-f]{64}$'"
 _NAME = "~ '^[a-z0-9][a-z0-9-]{0,63}$'"
 SKILL_CHECKS = {
     "name": f"name {_NAME}",
-    # In use, not in use with why, or one of Jess's that you removed, which isn't added again
-    "somewhere": "num_nonnulls(text, problem, shipped_text) > 0",
+    # In use, not in use with why, one of Jess's that you removed, which isn't added again, or part of another
+    "somewhere": "num_nonnulls(text, problem, shipped_text, merged_into) > 0",
+    "merged": f"merged_into IS NULL OR (merged_into {_NAME} AND merged_into <> name AND text IS NULL)",
     "in_use": "(text IS NULL) = (description IS NULL) AND (text IS NOT NULL OR example IS NULL)",
     "problem": f"(problem IS NULL) = (seen IS NULL) AND seen {_DIGEST}",
     "shipped": "shipped_text IS NOT NULL OR shipped_example IS NULL",
@@ -49,6 +50,10 @@ class SkillRow(Base):
     seen: Mapped[str | None] = mapped_column(Text)
     # You keep it in the index, however long nothing uses it
     pinned: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    # Nothing of Jess's changes it
+    locked: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    # The skill it became part of, which is read in its place. None: it didn't
+    merged_into: Mapped[str | None] = mapped_column(Text)
     # The version of Jess's own it started from. None: it isn't one of Jess's
     shipped_text: Mapped[str | None] = mapped_column(Text)
     shipped_example: Mapped[str | None] = mapped_column(Text)

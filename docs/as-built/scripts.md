@@ -88,6 +88,10 @@ Each is a row of `runs` once it ended, of kind `script`, with its name (`script`
 - **Taking one back:** `POST /api/library/services/take-back` answers with the scripts that stop. It is yours alone. A host that a saved key is for is refused (409 `key_for_host`): delete the key. Undo allows it again.
 - **A sub-run** starts no script that declares hosts.
 
+## Kept in order
+
+[The upkeep](upkeep.md) merges duplicates, takes newer packages and mends what fails, each week. A script or a shared module you locked (`locking.py`) is changed by you alone: `scripts_write` is refused (`locked`).
+
 ## Changes that wait
 
 `drafts.py`, `using_drafts.py`. A change is a draft, and nothing in use moves, when its run had read someone else's words: `scripts_write` then checks it all the same, and asks what would be different in plain words, with an example of before and after. The command that keeps a change refuses such a run too.
@@ -104,7 +108,7 @@ Each is a row of `runs` once it ended, of kind `script`, with its name (`script`
 
 ## Not yet
 
-The list of the services you allowed has no screen yet. Offering to keep how something was done, repairing a script that breaks, the weekly curator and the screens aren't built.
+The list of the services you allowed has no screen yet. Offering to keep how something was done, repairing a script as soon as it breaks, and the screens aren't built.
 
 ## Tests
 

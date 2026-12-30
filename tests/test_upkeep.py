@@ -1,0 +1,285 @@
+"""Scripts and skills kept in order each week (tech §4.6): what it does alone, what waits for you, and what it leaves."""
+
+import json
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from jess.commands.runs.leases import HeldRun
+from jess.commands.settings import Upkeep as Often
+from jess.commands.upkeep import asking, scripts
+from jess.commands.upkeep.asking import NAME
+from jess.commands.upkeep.routine import next_upkeep, turn_on
+from jess.db.database import Database
+from jess.jobs import Work
+from jess.settings import DataSettings, JessSettings
+from jess.tools.executor import call_tool
+from tests import library_desk as checks
+from tests.brain_desk import data_folder
+from tests.conftest import ScratchDatabase
+from tests.fake_openrouter import calls
+from tests.library_desk import FILES, SCRIPT, TOTAL
+from tests.ritual_desk import own
+from tests.run_rows import MODEL_RUNS, OF_UPKEEP
+from tests.skill_desk import EXAMPLE, FAILS, PASSES, answers, skill
+from tests.upkeep_desk import SHARED, WAITS, Upkeep, adding, mended, sharing, tidied, upkeep_desk
+
+LETTER, NOTE = "library/scripts/letter.py", "library/scripts/note.py"
+RECAP = skill(name="recap", description="Turning notes into short minutes")
+OTHER_EXAMPLE = EXAMPLE.replace("the blue one", "the red one")
+
+
+@pytest.fixture
+def settings(migrated_database: ScratchDatabase, tmp_path: Path) -> JessSettings:
+    return migrated_database.settings().model_copy(update={"data": DataSettings(root=data_folder(tmp_path))})
+
+
+@pytest.fixture
+async def desk(  # noqa: PLR0913, PLR0917 - what stands around it
+    request: pytest.FixtureRequest,
+    settings: JessSettings,
+    database: Database,
+    user_id: UUID,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> AsyncIterator[Upkeep]:
+    """With the real checks for the test marked so, and a stand-in for the others."""
+    real = getattr(request, "param", None) == "real"
+    async with upkeep_desk(settings, database, user_id, tmp_path, monkeypatch, real_checks=real) as desk:
+        yield desk
+
+
+async def count(desk: Upkeep, name: str) -> Any:  # noqa: ANN401
+    async with desk.library.code.run() as held:
+        ran = await desk.library.run(held, name, text="the blue-green one")
+        return ran.content["answer"]["words"]
+
+
+@pytest.mark.parametrize("desk", ["real"], indirect=True)
+async def test_two_helpers_that_are_the_same_become_one_and_one_undo_brings_them_back(desk: Upkeep) -> None:
+    await desk.write(*adding("letter"), *adding("note", "_words_of"))
+    before, commits = await desk.in_use(), desk.library.commits()
+
+    note = sharing("note")
+    await desk.sunday(tidied(*SHARED, sharing("letter"), note))
+    after = await desk.in_use()
+    assert b"def _" not in after[LETTER] + after[NOTE]
+    assert [each for each in before if "_test" in each and before[each] != after[each]] == []
+    assert (await count(desk, "letter"), await count(desk, "note")) == (4, 4)
+    assert len(desk.library.commits()) == len(commits) + 1
+    assert len(await desk.lines()) == 1
+    assert await desk.skills.drafts() == []
+
+    await desk.undo()
+    assert await desk.in_use() == before
+    # Nothing runs from a library that didn't pass its checks as a whole
+    assert await count(desk, "note") == 4
+
+
+async def test_a_merge_that_changes_a_test_waits_for_you(desk: Upkeep) -> None:
+    await desk.write(*adding("letter"), *adding("note"))
+    before = await desk.in_use()
+    test = {**adding("note")[1], "text": adding("note")[1]["text"].replace("== 5", "== 4")}
+    files = [*SHARED, sharing("letter"), sharing("note"), test]
+    # Without what you would see, it is asked for
+    await desk.sunday(tidied(*files), tidied(*files, **WAITS))
+    assert "the tests in library/scripts/note_test.py changed" in str(desk.rituals.chats.asked()["messages"])
+    assert await desk.in_use() == before
+    (draft,) = await desk.skills.drafts()
+    assert test["path"] in draft["paths"]
+    # And it isn't asked about again while it waits
+    await desk.sunday()
+
+
+@pytest.mark.parametrize("how", ["pinned", "locked"])
+async def test_what_you_pinned_or_locked_is_the_same_after_it(desk: Upkeep, how: str) -> None:
+    chats = desk.rituals.chats
+    await desk.write(*adding("letter"), *adding("note"))
+    await desk.skills.write(skill())
+    await desk.skills.write(RECAP, OTHER_EXAMPLE, "recap")
+    await chats.write("PUT", "/library/kept", {"path": NOTE, how: True})
+    await chats.write("PUT", f"/library/skills/minutes/{how}", {how: True})
+    before, skills = await desk.in_use(), await desk.skills.settle()
+
+    def about_the_other(told: str) -> Any:  # noqa: ANN401
+        assert "The skill `recap`" in told
+        assert "The skill `minutes`" not in told
+        # One it wasn't shown isn't its to change
+        return mended(name="recap", gone="minutes", why="They ask for the same")
+
+    await desk.sunday(about_the_other, mended())
+    assert await desk.in_use() == before
+    assert (await desk.skills.settle())["minutes"].text == skills["minutes"].text
+
+    # A run you asked changes a pinned one, never a locked one
+    async with desk.library.code.run() as held:
+        await call_tool(held, "scripts_read", {"names": ["note"]})
+        wrote = await desk.library.write(held, [sharing("note"), *SHARED])
+    assert (wrote.content or {}).get("error") == ("locked" if how == "locked" else None), wrote
+
+
+async def test_a_routine_whose_skill_became_part_of_another_uses_the_one_left(desk: Upkeep) -> None:
+    await desk.skills.write(skill())
+    await desk.skills.write(RECAP, OTHER_EXAMPLE, "recap")
+    outside = desk.skills.outside
+    ritual = await desk.rituals.add(own("Minutes", "Write my minutes"))
+    read = calls("skills_read", name="recap")
+    outside.answers = [read, answers(PASSES), calls("final_result", text="Here")]
+    await desk.rituals.run(ritual)
+
+    text = skill(description="Turning notes into minutes, short ones too")
+    merge = mended(name="minutes", gone="recap", text=text, why="They ask for the same")
+    await desk.sunday(merge, answers(PASSES), answers(PASSES))
+    assert await desk.skills.listed("recap") is None
+    listed = await desk.skills.listed()
+    assert listed is not None
+    assert (listed["description"], listed["routines"]) == (
+        "Turning notes into minutes, short ones too",
+        [ritual["routine"]],
+    )
+    assert not desk.skills.path("recap").exists()
+
+    outside.answers = [calls("skills_read", name="recap"), calls("final_result", text="Here")]
+    await desk.rituals.run(ritual)
+    assert "short ones too" in str(desk.rituals.chats.asked()["messages"][-1])
+
+    await desk.sunday()
+    await desk.undo()
+    assert (await desk.skills.settle())["recap"].text == RECAP
+    assert desk.skills.path("recap").read_text(encoding="utf-8") == RECAP
+
+
+async def test_a_merge_of_skills_that_changes_what_they_ask_for_waits_for_you(desk: Upkeep) -> None:
+    await desk.skills.write(skill())
+    await desk.skills.write(RECAP, OTHER_EXAMPLE, "recap")
+    # The other's example doesn't come out: something it asked for would be lost
+    same = mended(name="minutes", gone="recap", why="They ask for the same")
+    both = skill("Start with what was decided, in one line.")
+    asked = mended(name="minutes", gone="recap", text=both, why="They nearly ask for the same", **WAITS)
+    await desk.sunday(same, answers(PASSES), answers(FAILS), asked)
+    rows = await desk.skills.settle()
+    assert (rows["minutes"].text, rows["recap"].text) == (skill(), RECAP)
+    (draft,) = await desk.skills.drafts()
+    desk.skills.outside.answers = [answers(PASSES), answers(PASSES)]
+    await desk.skills.use(draft)
+    rows = await desk.skills.settle()
+    assert (rows["minutes"].text, rows["recap"].text, rows["recap"].merged_into) == (both, None, "minutes")
+
+
+async def test_what_code_can_do_of_a_skill_becomes_a_script_and_its_text_waits_for_you(desk: Upkeep) -> None:
+    await desk.skills.write(skill("Count the words, then start with what was decided."))
+    script, test = (each["text"] for each in adding("letter"))
+    text = skill("Run `letter` for the count, then start with what was decided.", scripts=["letter"])
+    new = {"name": "letter", "code": script, "tests": test}
+    await desk.sunday(mended(name="minutes", text=text, script=new, why="A script counts better", **WAITS))
+    assert (await desk.in_use())[LETTER].decode() == script
+    assert (await desk.skills.settle())["minutes"].text != text
+    (draft,) = await desk.skills.drafts()
+    assert draft["paths"] == ["prose/minutes/SKILL.md"]
+    assert len(await desk.lines()) == 1
+
+
+async def test_it_stops_at_its_own_limit_and_goes_on_from_there(desk: Upkeep, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(asking, "MOST_EACH_TIME", Decimal("0.00001"))
+    await desk.skills.write(skill())
+    await desk.skills.write(skill("Say please.", "letters", description="Writing to a shop"), None, "letters")
+    asked: list[str] = []
+
+    def fine(told: str) -> Any:  # noqa: ANN401
+        asked.append("minutes" if "The skill `minutes`" in told else "letters")
+        return mended()
+
+    await desk.sunday(fine)
+    assert "may cost each time" in (await desk.ended())[-1][1]
+    await desk.sunday(fine)
+    assert sorted(asked) == ["letters", "minutes"]
+    await desk.sunday()
+
+
+async def test_what_fails_its_checks_is_mended_and_what_nothing_used_is_offered_to_go(
+    desk: Upkeep, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await desk.write(*FILES)
+    await desk.library.rows("DELETE FROM library_checks RETURNING 1")
+    monkeypatch.setattr(checks, "FAILS", "Decimal()))\n")
+    fixed = SCRIPT.replace("Decimal()))\n", "Decimal(0)))\n")
+    await desk.sunday(tidied({"path": TOTAL, "text": fixed}, why="add up from zero"))
+    assert (await desk.in_use())[TOTAL].decode() == fixed
+
+    # As if it were a day longer than that later
+    monkeypatch.setattr(scripts, "UNUSED_AFTER", timedelta(days=-1))
+    await desk.sunday()
+    (draft,) = await desk.skills.drafts()
+    assert (draft["paths"], draft["why"]) == ([each["path"] for each in FILES], "Nothing used it for 90 days")
+    assert TOTAL in await desk.in_use()
+
+
+async def test_it_comes_on_with_the_first_skill_at_the_time_you_chose(desk: Upkeep) -> None:
+    chats, now = desk.rituals.chats, datetime(2026, 9, 9, 12, tzinfo=UTC)
+
+    async def due() -> datetime | None:
+        async with chats.work.transaction() as session:
+            await turn_on(session, now)
+        await desk.rituals.work()
+        found = await desk.library.rows(
+            "SELECT due_at FROM wakes w JOIN routines r ON r.id = w.routine_id WHERE r.name = :name", name=NAME
+        )
+        return found[0]["due_at"] if found else None
+
+    assert await due() is None
+    await desk.skills.write(skill())
+    desk.skills.outside.answers = [mended()]
+    first = await due()
+    assert first is not None
+    await chats.write("PATCH", "/settings", {"upkeep": "off"})
+    assert await due() is None
+
+    zone = ZoneInfo("Europe/Paris")
+    weekly, monthly = (next_upkeep(each, now, zone) for each in (Often.WEEKLY, Often.MONTHLY))
+    assert (weekly, monthly) == (
+        datetime(2026, 9, 13, 4, tzinfo=zone),
+        datetime(2026, 10, 4, 4, tzinfo=zone),
+    )
+
+
+async def test_a_week_with_no_change_asks_no_model_and_what_you_undid_isnt_done_again(desk: Upkeep) -> None:
+    await desk.write(*adding("letter"), *adding("note"))
+    await desk.skills.write(skill())
+    before = await desk.in_use()
+    await desk.sunday(tidied(*SHARED, sharing("letter"), sharing("note")), mended())
+    await desk.sunday()
+    assert [result for result, _ in await desk.ended()] == ["silent", "silent"]
+    await desk.undo()
+    await desk.sunday()
+    assert await desk.in_use() == before
+
+
+async def test_its_runs_have_no_tool_and_only_the_commands_of_their_rows(
+    desk: Upkeep, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await desk.write(*adding("letter"), *adding("note"))
+    await desk.skills.write(skill())
+    asked: set[str] = set()
+    work = HeldRun.work
+
+    def noted(held: HeldRun, commands: frozenset[str] = frozenset()) -> Work:
+        asked.update(commands)
+        return work(held, commands)
+
+    monkeypatch.setattr(HeldRun, "work", noted)
+    text = skill("Start with what was decided, in one line.")
+    files = [*SHARED, sharing("letter"), sharing("note")]
+    await desk.sunday(tidied(*files), mended(name="minutes", text=text, why="Short is better", **WAITS))
+    rows = [MODEL_RUNS[job, "yours"] for job in sorted(OF_UPKEEP)]
+    assert asked == rows[0].commands | rows[1].commands
+    for request in desk.skills.outside.calls:
+        tools = json.loads(request.content)["tools"]
+        assert [each["function"]["name"] for each in tools] == ["final_result"]
+    runs = await desk.library.rows("SELECT grants, tainted FROM runs WHERE kind = 'model'")
+    assert runs == [{"grants": [], "tainted": False}] * 2

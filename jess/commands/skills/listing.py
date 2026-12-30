@@ -30,6 +30,7 @@ class SkillFound(BaseModel):
     # The one space it is for
     space_id: UUID | None
     pinned: bool
+    locked: bool
     # Unused for 90 days: out of the index, and back once it is read
     parked: bool
     last_used: datetime | None
@@ -57,6 +58,7 @@ async def list_skills(
                 scripts=row.scripts,
                 space_id=row.space_id,
                 pinned=row.pinned,
+                locked=row.locked,
                 parked=is_parked(row, standing, now),
                 last_used=standing.last_used,
                 routines=list(standing.routines),

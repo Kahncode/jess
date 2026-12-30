@@ -20,7 +20,7 @@ from jess.commands.costs.ledger import Purpose
 from jess.commands.layer import CommandError
 from jess.commands.library.changing import Wanted, checked, keep
 from jess.commands.library.installing import installed
-from jess.commands.library.listing import offered
+from jess.commands.library.listing import shared_offers
 from jess.commands.library.recorded import Library
 from jess.commands.models.roles import Role
 from jess.commands.readers.kinds import FileKind
@@ -33,7 +33,7 @@ from jess.db.fencing import RunStoppedError, check_fence
 from jess.db.user import require_user
 from jess.library.bench import Bench
 from jess.library.described import misshapen
-from jess.library.tree import SHARED, Tree, is_test, script_path, test_of
+from jess.library.tree import Tree, script_path, test_of
 from jess.parsing.shapes import Shape
 
 TRIES = 3
@@ -179,8 +179,7 @@ def _told(kind: FileKind, shape: Shape, tree: Tree) -> str:
         f"The file: {kind.start.replace('_', ' ') or 'empty'}. {ending} How it is built, as code found it:",
         json.dumps(shape.model_dump(exclude_defaults=True), separators=(",", ":")),
     ]
-    shared = [path for path in sorted(tree) if path.startswith(SHARED) and not is_test(path)]
-    offers = [f"- {path}: {'; '.join(said)}" for path in shared if (said := offered(tree[path]))]
+    offers = shared_offers(tree)
     return "\n".join([*lines, *(["", "What library/shared/ offers:", *offers] if offers else [])])
 
 

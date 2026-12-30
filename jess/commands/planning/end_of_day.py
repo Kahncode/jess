@@ -6,11 +6,10 @@ planned later that evening, or on a day that had no end, before the morning brie
 routine's wake moves with them.
 """
 
-import uuid
 from collections.abc import Mapping
 from datetime import datetime, timedelta
 
-from sqlalchemy import delete, insert, select, text, update
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.backups.first import try_first
@@ -18,12 +17,8 @@ from jess.commands.followers import follow_tables
 from jess.commands.planning.arriving import JOB, is_planning
 from jess.commands.rituals.hours import your_hours
 from jess.commands.rituals.schedule import Follows, FollowsHours, YourHours
-from jess.commands.runs.holds import holds_of
+from jess.commands.runs.next_time import keep_next_time
 from jess.commands.runs.registry import Kept, Outcome, Routine, RunResult, register_kept
-from jess.commands.series import clock
-from jess.db.time_models import Routine as RoutineRow
-from jess.db.time_models import Wake
-from jess.db.user import require_user
 from jess.jobs import defer
 
 NAME = "plan.slipped"
@@ -82,24 +77,9 @@ async def turn_on(session: AsyncSession, now: datetime) -> None:
 
 
 async def follow_hours(session: AsyncSession) -> None:
-    """Its wake moves with your windows, but for one you moved or skipped, and one that is due or runs."""
-    row = (await session.execute(select(RoutineRow.id).where(RoutineRow.name == NAME))).scalar_one_or_none()
-    if row is None:
-        return
-    query = select(Wake).where(Wake.routine_id == row).with_for_update()
-    wake = (await session.execute(query.execution_options(populate_existing=True))).scalar_one_or_none()
-    now, holds = clock.now(), await holds_of(session, row)
-    if wake is not None and (
-        wake.run_id is not None or wake.due_at <= now or wake.due_at in (holds.moved_to, holds.skipped_at)
-    ):
-        return
-    due_at = next_end(await your_hours(session), now)
-    if wake is not None:
-        this = Wake.id == wake.id
-        await session.execute(update(Wake).where(this).values(due_at=due_at) if due_at else delete(Wake).where(this))
-    elif due_at is not None:
-        ids = {"id": uuid.uuid7(), "user_id": await require_user(session)}
-        await session.execute(insert(Wake).values(**ids, kind="routine", routine_id=row, due_at=due_at))
+    """Its wake moves with your windows."""
+    hours = await your_hours(session)
+    await keep_next_time(session, NAME, lambda after: next_end(hours, after))
 
 
 follow_tables({"windows", "time_ranges", "settings"}, follow_hours)
