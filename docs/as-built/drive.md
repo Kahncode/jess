@@ -15,14 +15,14 @@ What Jess sees in an account's Drive, as you choose it, and what it does there (
 - **Folders** are kept by Google's ids, at most 50, given by their links: a list of all your folders is what the vault keeps from Jess (D191). Their names are read at Google each time, by `GET /api/connections/{id}/drive`, and stored nowhere.
 - **More** works once you signed in for it: what isn't allowed yet is in the connection's `missing`. A wider permission stands for those within it (`lacking` in [`shared/sign_in_contract.py`](../../shared/sign_in_contract.py)).
 - **Less** is so at once, whatever Google still allows: `secrets` is told before the choice is committed, and when it doesn't answer, nothing changes. It is told again each time a Drive is opened (`opening.py`), with the account's row locked, so an undo or going back to a time reaches it too.
-- **The setup's test** (`POST /api/connections/{id}/test`) checks each permission of the choice, asks Drive once, and looks for each folder. What it finds never breaks the connection.
+- **The setup's test** (`POST /api/connections/{id}/test`) checks each permission of the choice, asks Drive once, and looks for each folder. What it finds never breaks the connection. The Google guide has you turn on the Drive API for every account, as the files Jess makes are always asked for; one switched off is said, with its link.
 
 ## What the vault lets through
 
 `secrets` keeps your choice in the vault's file (`drive_choices`). With none, only the files Jess makes are seen. [`drive.py`](../../jess_secrets/google/drive.py) writes every request to Google itself: of what `jess` asks, it takes only the file, the words and the event.
 
 - **Where a file is,** [`drive_limits.py`](../../jess_secrets/google/drive_limits.py) reads at Google for each request. A file passes when it is:
-  - in a folder you picked, however deep. A moved file counts where it is now;
+  - in a folder you picked, however deep. A moved file counts where it is now. One request looks up 200 files and folders at most: past that, what isn't known to be inside counts as outside;
   - attached to an event of a calendar you own that isn't cancelled. `jess` names the event, and `secrets` reads it;
   - made by Jess: `secrets` puts a mark on it (`appProperties`, private to your Google app), and refuses to let `jess` write one.
 - **A shortcut** passes only when its file does, as its name is its file's.
@@ -38,7 +38,7 @@ What Jess sees in an account's Drive, as you choose it, and what it does there (
 - **`drive_read`** gives ten passages from a position, with the file's link. Google's documents and slides are exported as text, a spreadsheet's first sheet as CSV. All of it goes through [the process that reads documents](sources.md#the-process-that-reads-a-document).
 - **Not read:** pictures, scans, recordings, kinds that need [a reader of their own](sources.md#any-other-kind), and files over 10 MB. The answer says so.
 - **All of it is [someone else's words](outside-words.md),** also in files you own (D192): it taints the run. Each file is in `run_sources` (kind `file`), and a text for someone else says on its card that a file of your Drive was used (`sharing.py`).
-- **Kept:** nothing. A file's text goes to no table and no log.
+- **Kept:** nothing but excerpts. A file's text goes to no table and no log; a passage that seems to give Jess orders is quoted on its [warning card](outside-words.md), and what Jess writes from a file is kept where it writes it.
 
 ## Changing files
 
