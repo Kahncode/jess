@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from starlette.responses import Response
 
-from jess.api import guard
+from jess.api import captured, guard
 from jess.api.guard import CSRF_HEADER, public
 from jess.api.main import create_app
 from jess.api.sessions import SESSION_COOKIE, set_session_cookie
@@ -105,7 +105,7 @@ async def test_a_body_too_large_is_heard_out_but_not_for_ever(
     limit = app.state.settings.sources.max_file_mb
     monkeypatch.setattr(guard, "MEGABYTE", 1)
     monkeypatch.setattr(guard, "MAX_RECORDING_BYTES", 1)
-    monkeypatch.setattr(guard, "_HEARD_OUT", 4 * limit)
+    monkeypatch.setattr(captured, "_HEARD_OUT", 4 * limit)
     came = 0
 
     async def body() -> AsyncIterator[bytes]:

@@ -14,7 +14,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 - **Identity:** `id`, `space_id`, `parent_id` (*contains*), `title`, `body` (markdown, rewritten over time), `preset`.
 - **Lifecycle:** `state` (candidate / active), separate from `status` (not started, planned, in progress, waiting, done, paused, dropped). Nothing is deleted or archived: an unwanted item is dropped, with its children, in one change set.
 - **Facets as columns:** `priority`, `owner`, `done_kind` (finite / ongoing), `due`, `estimate_min`, `mode`, `place_id`, `splittable`, `fixed`, `time_box`, `review_rhythm`, `jess_paused` (no work, chasing or reminders from Jess on this item).
-- **Origin (immutable):** `origin_kind` (you, Jess breakdown, extracted, import), `origin_ref` (for extracted items, the source segment it came from, §2.9), `tainted`. Later links to sources (an item updated or supported by another source) go in `source_links`.
+- **Origin (immutable):** `origin_kind` (you, Jess breakdown, extracted, import, another agent), `origin_ref` (for extracted items, the source segment it came from, §2.9; for an agent's, its key, §1.20), `tainted`. Later links to sources (an item updated or supported by another source) go in `source_links`.
 
 **Hierarchy:** at most one parent per item, so *contains* forms a tree and progress rolls up simply. Anything cross-cutting uses *serves*. Links work across spaces; *contains* doesn't: an item always has its parent's space, and moving it to another space moves everything under it.
 
@@ -40,7 +40,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 | `slow_burn` | how often an item was brought up and passed over, and whether you want it left alone (§3.13) |
 | `plan_exceptions`, `avoided_times` | your yes to one rule not holding for one task, until a time; where a task had a block you deleted in Google (§3.6) |
 | `captures` | what you add until it is sorted: its text or file, where it came from, whether it is outside material, its state, and what you said beside it (§1.16) |
-| `item_events` | update log, append-only: status changes, progress notes, comments; actor (you / Jess / system) and `run_id` |
+| `item_events` | update log, append-only: status changes, progress notes, comments; actor (you / Jess / system / another agent) and `run_id` |
 | `body_revisions` | previous bodies, for undo. A save names the revision it started from; if that is no longer the current one, it is refused and the app shows both versions. Never merged automatically |
 
 An item can have **many blocks** (splittable and multi-session work), unlike Hermes's one row = one slot [user-c §3.7].

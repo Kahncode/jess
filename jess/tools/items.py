@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.days import zone_or_utc
 from jess.commands.captures.matching import maybe_same, open_items
+from jess.commands.items.at_work import leave_to_agents
 from jess.commands.items.body import SaveBody
 from jess.commands.items.change import ChangeItem
 from jess.commands.items.common import ItemRef, ItemView, Owner, Preset, Status
@@ -160,6 +161,7 @@ async def _is_tainted(session: AsyncSession, call: Call) -> bool:
 async def split(call: Call, wanted: SplitWanted) -> Result:
     async with call.transaction() as session:
         tainted = await _is_tainted(session, call)
+        await leave_to_agents(session, [wanted.item_id])
     done = await call.execute(SplitItem(item_id=wanted.item_id, steps=wanted.steps, tainted=tainted))
     return Result(done.summary or "", done.value)
 

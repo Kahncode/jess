@@ -85,6 +85,13 @@ class DataSettings(Section):
     root: Path | None = None
 
 
+class AgentsSettings(Section):
+    """Your other agents, each with its key (tech §1.20)."""
+
+    # Of one key, by MCP and the API together: past it, it is told to wait
+    requests_per_minute: int = Field(default=120, ge=1)
+
+
 class CapturesSettings(Section):
     # The folder of the recordings and pictures you add, until they are read (tech §1.13): `/srv/jess/captures` in the
     # image. None: no folder, and Jess takes in text only
@@ -174,6 +181,7 @@ class JessSettings(Settings):
     worker: WorkerSettings = WorkerSettings()
     web: WebSettings = WebSettings()
     data: DataSettings = DataSettings()
+    agents: AgentsSettings = AgentsSettings()
     captures: CapturesSettings = CapturesSettings()
     sources: SourcesSettings = SourcesSettings()
     workspaces: WorkspacesSettings = WorkspacesSettings()

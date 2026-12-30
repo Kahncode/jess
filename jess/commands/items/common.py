@@ -79,6 +79,8 @@ class OriginKind(StrEnum):
     JESS_BREAKDOWN = "jess_breakdown"
     EXTRACTED = "extracted"
     IMPORT = "import"
+    # Another agent of yours, whose key `origin_ref` is
+    AGENT = "agent"
 
 
 class Took(StrEnum):

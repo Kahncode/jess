@@ -18,7 +18,6 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
-from enum import StrEnum
 from typing import Any, ClassVar, Self
 from uuid import UUID
 
@@ -28,6 +27,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.actors import Actor, AgentsRight, check_agent
 from jess.commands.followers import followers_of
 from jess.commands.refused import (  # noqa: F401 - with what a command raises, for those that write one
     RULE_KEYS,
@@ -38,6 +38,7 @@ from jess.commands.refused import (  # noqa: F401 - with what a command raises, 
     ReadAgainError,
     RuleBrokenError,
 )
+from jess.db.agent import agent_of
 from jess.db.fencing import check_fence, fence_of
 from jess.db.models import Change, ChangeSet
 from jess.db.user import require_user
@@ -50,12 +51,6 @@ SUMMARY_MAX_LENGTH = 500
 _READS = 3
 # The SQLSTATE of a write the trigger refused because no command runs
 OUTSIDE_THE_COMMAND_LAYER = "JS001"
-
-
-class Actor(StrEnum):
-    YOU = "you"
-    JESS = "jess"
-    SYSTEM = "system"
 
 
 @dataclass(frozen=True)
@@ -92,6 +87,8 @@ class Command[T](BaseModel):
     final: ClassVar[bool] = False
     # Only your word makes it so, such as an address someone claims: refused to Jess, whatever asks for it
     only_yours: ClassVar[bool] = False
+    # The right of a key that opens it to another agent of yours; None: no agent may, as for a new command
+    agents_right: ClassVar[AgentsRight | None] = None
 
     @classmethod
     def __pydantic_init_subclass__(cls, **kwargs: Any) -> None:  # noqa: ANN401
@@ -177,6 +174,8 @@ async def recording(session: AsyncSession, row: ChangeSetRow) -> AsyncIterator[C
     All in a savepoint: if the block raises, nothing stays, the change set's name included.
     """
     user_id = await require_user(session)
+    right = None if row.command is None or row.undoes is not None else COMMANDS[row.command].agents_right
+    check_agent(session, row.actor, right, row.command)
     await _enter_run(session, row)
     current = (
         await session.execute(text("SELECT current_setting(:name, true)"), {"name": CHANGE_SET_SETTING})
@@ -226,6 +225,7 @@ async def _written(session: AsyncSession, change_set_id: UUID) -> dict[str, str]
 
 
 async def _write_change_set(session: AsyncSession, user_id: UUID, row: ChangeSetRow) -> None:
+    agent = agent_of(session) if row.actor is Actor.AGENT else None
     new = insert(ChangeSet).values(
         id=row.id,
         user_id=user_id,
@@ -235,6 +235,8 @@ async def _write_change_set(session: AsyncSession, user_id: UUID, row: ChangeSet
         space_id=row.space_id,
         undoes=row.undoes,
         failure=row.failure,
+        agent_key_id=None if agent is None else agent.key_id,
+        outside=agent is not None and not agent.trusted,
     )
     if not row.of_turn:
         await session.execute(new)

@@ -130,6 +130,7 @@ export function connectionAnswers(fake: FakeConnections): Record<string, Answer>
     return fake.connections.find((each) => each.id === id);
   };
   return {
+    "GET /api/agents": () => Response.json([]),
     "GET /api/connections": () => Response.json(fake.connections),
     "GET /api/mcp/servers": () => Response.json([]),
     "GET /api/calendar/ahead": () =>
