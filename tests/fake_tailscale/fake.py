@@ -24,6 +24,8 @@ import socket
 import socketserver
 import sys
 import threading
+import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -162,7 +164,12 @@ class _Forwarding(socketserver.StreamRequestHandler):
                 first, rest = head.replace(address.encode(), f"/{path}".encode(), 1).split(b"\r\n", 1)
                 mark = b"X-Went-Out-By: home\r\n" if by_home else b""
                 to.sendall(first + b"\r\n" + mark + b"Connection: close\r\n" + rest)
-            relay(self.connection.fileno(), self.connection.fileno(), to)
+            relay(self.connection.fileno(), self.connection.fileno(), to, _from_home if by_home else None)
+
+
+def _from_home() -> bool:
+    """Whether the computer still passes on what an open connection sends: the proxies keep some for the next request."""
+    return DAEMON[0].by_home() and tailnet()["computer_on"]
 
 
 def _connected(host: str, port: int, *, by_home: bool) -> socket.socket:
@@ -176,11 +183,14 @@ def _record(by: str, to: str) -> None:
         file.write(json.dumps({"by": by, "to": to}) + "\n")
 
 
-def relay(come: int, go: int, to: socket.socket) -> None:
-    """Both ways, until the other end closes."""
+def relay(come: int, go: int, to: socket.socket, passes: Callable[[], bool] | None = None) -> None:
+    """Both ways, until the other end closes. What comes once nothing `passes` gets no answer."""
     listened = [come, to.fileno()]
     while True:
         ready, _, _ = select.select(listened, [], [])
+        if passes and not passes():
+            time.sleep(tailnet()["patience"])
+            return
         if to.fileno() in ready:
             if not (content := to.recv(65536)):
                 return

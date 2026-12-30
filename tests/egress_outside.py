@@ -49,6 +49,8 @@ def outside(folder: Path, names: list[str], *, tls: bool = True) -> Iterator[Out
 
     class Service(BaseHTTPRequestHandler):
         timeout = 5
+        # It keeps connections open, as sites do
+        protocol_version = "HTTP/1.1"
 
         def do_GET(self) -> None:
             headers = {name.lower(): value for name, value in self.headers.items()}
