@@ -1,4 +1,4 @@
-"""What the runs a chat's turns started left for you to see: their cost, and the pages of the web they used."""
+"""What the runs behind a chat's replies left for you to see: their cost, and the pages of the web they used."""
 
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -8,8 +8,8 @@ from uuid import UUID
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased
 
+from jess.chat.runs_of import runs_behind
 from jess.db.time_models import Run
 from jess.outside.markers import unmarked
 
@@ -30,17 +30,16 @@ class Started:
 
 
 async def read_started(session: AsyncSession, chat_id: UUID) -> dict[UUID, Started]:
-    """By the turn that started them."""
-    turn = aliased(Run)
+    """By the turn that started them, or the work they are of."""
+    behind = runs_behind(chat_id)
     query = (
-        select(Run.parent_run_id, Run.cost, Run.state["result"]["pages"], Run.finished_at)
-        .join(turn, turn.id == Run.parent_run_id)
-        .where(turn.chat_id == chat_id)
+        select(behind.c.said_by, Run.cost, Run.state["result"]["pages"], Run.finished_at)
+        .join(Run, Run.id == behind.c.id)
+        .where(Run.id != behind.c.said_by)
         .order_by(Run.id)
     )
     started: dict[UUID, Started] = {}
     for turn_id, cost, pages, at in (await session.execute(query)).all():
-        assert turn_id is not None  # noqa: S101 - joined on it
         theirs = started.setdefault(turn_id, Started())
         theirs.cost += cost
         known = {each.address for each in theirs.pages}

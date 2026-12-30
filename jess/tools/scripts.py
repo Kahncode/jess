@@ -159,7 +159,7 @@ def _text(content: bytes) -> str:
 
 
 async def modules_for(session: AsyncSession, call: Call, library: Library) -> list[ScriptFound]:
-    spaces = await spaces_of(session, item_id=call.held.item_id, chat_id=call.held.chat_id)
+    spaces = await spaces_of(session, item_id=call.held.item_id, chat_id=call.held.about_chat_id)
     waits = await waiting(session, library.in_use)
     found = await list_modules(session, library.in_use, spaces)
     return [each.model_copy(update={"waits_for": waits.get(each.name or "", [])}) for each in found]

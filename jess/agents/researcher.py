@@ -72,10 +72,10 @@ async def _yours(session: AsyncSession, held: HeldRun, asked: set[str]) -> set[s
     if not run.tainted:
         return asked
     texts: list[str] = []
-    if held.chat_id is not None:
+    if held.about_chat_id is not None:
         # What you wrote in it, less what Jess wrote around your answers
         words = select(func.coalesce(Message.own_words, Message.text))
-        words = words.where(Message.chat_id == held.chat_id, Message.author == "you")
+        words = words.where(Message.chat_id == held.about_chat_id, Message.author == "you")
         texts += (await session.execute(words)).scalars()
     if held.item_id is not None and not await outside_items(session, {held.item_id}, {held.item_id}):
         item = (await session.execute(select(Item.title, Item.body).where(Item.id == held.item_id))).first()
@@ -85,9 +85,10 @@ async def _yours(session: AsyncSession, held: HeldRun, asked: set[str]) -> set[s
 
 
 async def _read_before(session: AsyncSession, held: HeldRun) -> set[str]:
-    """The pages opened for this run, or for the turns of its chat."""
+    """The pages opened for this run, or for its chat."""
     parent = aliased(Run)
-    of_chat = and_(parent.chat_id.is_not(None), parent.chat_id == held.chat_id)
+    chat_of = func.coalesce(parent.chat_id, parent.works_for_id)
+    of_chat = and_(chat_of.is_not(None), chat_of == held.about_chat_id)
     query = (
         select(ToolCall.arguments["address"].astext)
         .join(Run, Run.id == ToolCall.run_id)

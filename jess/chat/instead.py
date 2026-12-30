@@ -1,7 +1,8 @@
 """
 "No, because…" (features §9, D16): what you say with a no to an approval is a new instruction, not a final no.
 
-It goes in the chat that asked, as if you had written it there, or in a new one when a routine or background work asked.
+It goes in the chat that asked, as if you had written it there, or in a new one when a routine or background work asked. Work a
+chat handed over goes on with it itself (`work_waiting`).
 Its turn revises what was asked, and shows a new card. "Change it" on a draft (`change_in`), or on a message you send
 yourself (`change_message`), has the same card say the new text.
 """
