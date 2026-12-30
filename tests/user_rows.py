@@ -82,6 +82,7 @@ FILLING = [
     "mail.close_meeting",
     "mail.correct",
     "mail.record_move",
+    "mcp.add_api",
     "mcp.add_local",
     "mcp.save_tools",
     "models.set_role",

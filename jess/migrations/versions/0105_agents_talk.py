@@ -1,8 +1,8 @@
 """
 Another agent talks to Jess: a right of its key, its chats, the runs it asks for and what they cost
 
-Revision ID: 0104
-Revises: 0103
+Revision ID: 0105
+Revises: 0104
 Create Date: 2026-12-30
 """
 
@@ -13,8 +13,8 @@ from alembic import op
 
 from jess.migrations.user_data import run_sql_script
 
-revision: str = "0104"
-down_revision: str | None = "0103"
+revision: str = "0105"
+down_revision: str | None = "0104"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

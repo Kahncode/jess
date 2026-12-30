@@ -194,6 +194,8 @@ class Tool:
     answers: Answers | None = None
     # It waits for you: the model gets your answer, not what the function returns
     waits: bool = False
+    # A model has another way to it, so it isn't told of this one
+    only_in_scripts: bool = False
 
     def schema(self) -> dict[str, Any]:
         """What the model is told of its arguments, as JSON Schema."""
@@ -212,6 +214,7 @@ def tool[A: BaseModel](  # noqa: PLR0913 - a tool's fields
     given_to: frozenset[GivenTo] = EVERY_RUN,
     commands: Iterable[type[Command[Any]]] = (),
     waits: bool = False,
+    only_in_scripts: bool = False,
 ) -> Callable[[ToolFunction[A]], ToolFunction[A]]:
     """
     Register the function as a tool. `name` is stored with each call. `commands`: those it runs, if it writes.
@@ -227,7 +230,7 @@ def tool[A: BaseModel](  # noqa: PLR0913 - a tool's fields
         raise ValueError(msg)
 
     def register(function: ToolFunction[A]) -> ToolFunction[A]:
-        TOOLS[name] = Tool(name, description, arguments, function, given_to, may_run, answers, waits)
+        TOOLS[name] = Tool(name, description, arguments, function, given_to, may_run, answers, waits, only_in_scripts)
         return function
 
     return register

@@ -15,6 +15,7 @@ How Jess looks something up, with a link for each thing it says, and why a hosti
 - **It knows nothing of yours but its question:** no chat, item, space, name, time zone or way of working. It has two tools and no command. Its first message is today's date and the question.
 - **A sub-run** has a run's lease and is stopped with the run that waits for it. Whatever it was granted, it is refused a tool that isn't for sub-runs, any question or card to you, any effect, and a sub-run of its own (`NEVER_IN_A_SUB_RUN`, and the executor). It gets 25 requests and 10 minutes.
 - **The report** is typed: the answer, each claim with its page and that page's words, the pages used, and what couldn't be read with why. Code drops a claim whose page wasn't read in this run, and then the answer is only what the claims left say. With no claim left, or none made, the answer is empty. It doesn't check that a page says what the claim quotes.
+- **Another task of its own:** drafting [an API's description](services.md#an-api) from its documentation (`jess/agents/describing_apis.py`), with the same tools and limits, other instructions and another typed result. It starts from the page you gave and the addresses on it, and is told nothing but that page's address.
 - **It taints** the run and the chat that read it, even when it is empty.
 
 ## Which addresses
@@ -38,7 +39,7 @@ Tried on 28/12/26 through the real proxy with its certificate, once, from one co
 ## Reading a page
 
 - `read_page.py` fetches it without cookies or keys, runs no script, and gives its text with its links, each to be opened as it is shown. What a page hides, its menus and a form's controls are left out. A PDF goes to [the process that reads files](sources.md#the-process-that-reads-a-document).
-- **Limits:** 10 MB, 200,000 characters, 45 seconds for each address. The model reads 30,000 characters at a time.
+- **Limits:** 10 MB, 200,000 characters (6 million for the description of an API, which code reads), 45 seconds for each address. The model reads 30,000 characters at a time.
 - **A page that seems to give orders** is held back and counts as unread. [No card asks you](outside-words.md) about it.
 
 ## What you see

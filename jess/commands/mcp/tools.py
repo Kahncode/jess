@@ -37,13 +37,15 @@ class SaveTools(Command[int]):
     server_id: UUID
     tools: tuple[ListedTool, ...]
     # None: it runs in the sandbox
-    transport: Literal["http", "sse"] | None
+    transport: Literal["http", "sse", "api"] | None
 
     async def apply(self, session: AsyncSession) -> Done[int]:
         row = await read_server_row(session, self.server_id, lock=True)
         first = row.listed_at is None
         known = {each.name: each for each in await tool_rows(session, row.id)}
-        waiting = [each for each in self.tools if await self._save(session, each, known.get(each.name), first=first)]
+        waiting = [
+            each for each in self.tools if await save_tool(session, row.id, each, known.get(each.name), first=first)
+        ]
         for gone in known.keys() - {each.name for each in self.tools}:
             await change_row(session, known[gone], gone=True)
         listed_at = row.listed_at or await database_now(session)
@@ -53,24 +55,27 @@ class SaveTools(Command[int]):
             said += f". Changed or new, so I don't use them until you say yes: {len(waiting)}"
         return Done(said, len(waiting), space_id=row.space_id)
 
-    async def _save(self, session: AsyncSession, tool: ListedTool, row: McpToolRow | None, *, first: bool) -> bool:
-        """Whether it waits for a yes."""
-        now = tool.pin.model_dump(mode="json")
-        if row is not None:
-            same = row.pin == now
-            await change_row(session, row, offered=None if same else now, gone=False)
-            return not same
-        accepted = {"pin": now, "acts": tool.pin.acts, "deletes": tool.pin.deletes} if first else {"offered": now}
-        ids = {"id": uuid.uuid7(), "user_id": await require_user(session), "server_id": self.server_id}
-        named = {"name": tool.name, "action": tool_action(tool.name), "is_on": first}
-        await session.execute(insert(McpToolRow).values(**ids, **named, **accepted))
-        return not first
-
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
         pin = Pin(title="Add a note", description="Adds a note", input={"type": "object"}, acts=True, deletes=False)
         tools = (ListedTool(name="add_note", pin=pin),)
         return cls(server_id=await example_server(session), tools=tools, transport="http")
+
+
+async def save_tool(
+    session: AsyncSession, server_id: UUID, tool: ListedTool, row: McpToolRow | None, *, first: bool
+) -> bool:
+    """`first`: it is part of what you connect, so it is on. Whether it waits for a yes instead."""
+    now = tool.pin.stored()
+    if row is not None:
+        same = row.pin == now
+        await change_row(session, row, offered=None if same else now, gone=False)
+        return not same
+    accepted = {"pin": now, "acts": tool.pin.acts, "deletes": tool.pin.deletes} if first else {"offered": now}
+    ids = {"id": uuid.uuid7(), "user_id": await require_user(session), "server_id": server_id}
+    named = {"name": tool.name, "action": tool_action(tool.name), "is_on": first}
+    await session.execute(insert(McpToolRow).values(**ids, **named, **accepted))
+    return not first
 
 
 class PickTool(Command[None]):
