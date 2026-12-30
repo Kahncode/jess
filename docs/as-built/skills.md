@@ -56,7 +56,7 @@ Copied at the first use after a release (`shipping.py`). One you never changed i
 
 `GET /api/library/skills` (each with when it was used, by which routines, and whether it is parked, failing or pinned) and `PUT /api/library/skills/{name}/pinned`. The changes that wait are in `/api/library/drafts`.
 
-**Not yet:** the screens, the other skills that come with Jess, learning by itself and the weekly curator.
+**Not yet:** the screens, the other skills that come with Jess and the weekly curator. What Jess learns by itself is in [learning](learning.md#looking-back).
 
 ## Tests
 

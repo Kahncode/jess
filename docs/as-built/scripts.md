@@ -104,7 +104,7 @@ Each is a row of `runs` once it ended, of kind `script`, with its name (`script`
 
 ## Not yet
 
-The list of the services you allowed has no screen yet. Offering to keep how something was done, repairing a script that breaks, the weekly curator and the screens aren't built.
+The list of the services you allowed has no screen yet. The weekly curator and the screens aren't built. A script that breaks is mended, and what is repeated is offered to be kept: [learning](learning.md).
 
 ## Tests
 
