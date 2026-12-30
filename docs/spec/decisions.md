@@ -904,6 +904,18 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Rejected:* `BYHOUR` and `BYMINUTE` in the rule, which multiply (08:00 and 20:30 can't be said) and put the time in two places; an interval kept beside the list, two ways to say the same thing; hours counted from the last one, which drift across summer time and midnight; several series on one item; intervals under an hour.
 *Became:* [features §3], [tech §3.2].
 
+## Drive (30/12/26)
+
+**D191. You pick a folder in Drive by its link.** (30/12/26) The screen has no list of your folders to choose from: you paste the address of one, and Jess reads its name once it is picked.
+*Why:* a list would show Jess the names of everything you didn't pick, and the vault answers nothing outside your choice (D184).
+*Rejected:* a list the vault lets through for the screen alone, since `jess` asks for it either way; Google's own picker, which loads its code in the app and needs one more key.
+*Became:* [features §18b].
+
+**D192. Everything read in Drive is someone else's words, also in files you own.** (30/12/26)
+*Why:* a file of yours may be a paper you saved or the notes of a meeting, and Google says whose a file is, never who wrote what is in it. Files you add to Jess are treated the same way.
+*Rejected:* trusting files you own and never shared.
+*Became:* [tech §5.1].
+
 ## Visual direction (06–13/12/26)
 
 Input to the design gate (plan, gate D). Superseded in part: the accent's value and the nod mark by D37, the paper by D43, what amber means by D44, the motion by D45.

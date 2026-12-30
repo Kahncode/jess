@@ -94,7 +94,7 @@ An effect is anything a run does outside Jess's own database: an event of yours 
 class MoveEvent(Effect):
     action = "calendar.move"  # stored: never rename it
     provider = Provider.GOOGLE  # whose connections have it; None: none is needed
-    limit = Limit.NONE  # MONEY always asks, DELETES is told at least
+    limit = Limit.NONE  # MONEY and EACH_TIME always ask, DELETES is told at least
     does = "move events"  # "Don't ask again to move events in Work"
     does_for = None  # "email": the tick is then for the recipients, "Don't ask again to email Marta (marta@…)"
     happened, did_not = "It moved", "It didn't"  # what you answer when Jess can't tell
