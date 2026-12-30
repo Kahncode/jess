@@ -20,7 +20,7 @@
     ['19:00 to 21:00', 'Up to 3 small tasks, 30 min each at most.'],
     ['Client calls', 'Only urgent ones, and I ask you first.'],
     ['Can reach you', 'Failures, and reminders you asked for.'],
-    ['Paused', 'Morning brief, weekly review, session with Jess.'],
+    ['Paused', 'Morning brief, weekly review.'],
     ['Keeps running', 'Backups, and chasing Marta and Mr. Brandt. Anything to send waits for your yes.'],
     ['Invitations', 'I never accept for you. They wait in your brief on Thu 11/02.'],
   ]);

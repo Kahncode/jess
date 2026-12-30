@@ -407,21 +407,20 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Onboarding and settings:** an onboarding step that suggests the home route, optional; search works without anything. Settings → Connections (add by name, address or configuration; keys of other agents). **Settings → Tools, first version:** what searches, the route of pages and its guide, health, monthly cost (speech to text shown with a link to its model role) [features §18b].
 **Done when:** Jess connects two services it has no code for, one on the web and one local, with reads on and actions set to ask; a research task returns a sourced report without the researcher ever seeing private data, and an address a page made up isn't opened; with the home route on, a site sees the home IP, and with the computer off the page is still read; the notes of a meeting are split into topics and routed to existing projects after it; another agent adds a task, asks Jess a question and can't send an email through it.
 
-## M15 — Jess's own work: delegation, working sessions, slow burn
-**Goal:** Jess works its own queue between your slots and meets you in regular sessions, like a human assistant.
+## M15 — Jess's own work: delegation, working together, slow burn
+**Goal:** Jess finds what it can do for you, learns what it may take, and works on it by itself, like a human assistant.
 **Depends on:** M14.
 **Scope:**
-- Jess takes work by itself, where its trust allows it; until here, an item is Jess's only when you say so.
-- Work queue for Jess-owned items: background agent runs per item with isolated context, typed outcomes (progressed / needs you / waiting on third party / joint session), parent-owned writes; approvals parked as cards without holding a worker (from M6) [user-c §11; tech §4.1, §1.8].
+- **Jess works on its own tasks:** background agent runs per task with isolated context and typed outcomes (done / progress / needs you / waiting on someone / failed), parent-owned writes; approvals and questions parked as cards without holding a worker (from M6) [user-c §11; features §9; tech §4.1, §1.8].
+- It asks only what it can't settle itself, says when it can't do the work and gives it back, and does it again when you correct it [features §9].
 - Jess never marks your tasks done without telling you; anything it closes is listed for a check [features §9].
-- **Jess's backlog** (proposals, suggested tasks, candidate routines, trust promotions, skill and script changes, code-curator refactors) and **working sessions**: scheduled in your windows, prepped, run jointly, waking Jess at their slot; length and frequency adapt; accepted kinds move to autonomy over time [features §9a].
-- Joint sessions as items (owner "together") with wakes, no polling [features §8].
-- **Slow burn, Jess's part:** Jess does everything between your slots (the slots come in M11) [features §11].
-- Recovery-kit and other standing reminders in the weekly session [features §4b].
-- **Taking work**, with a trust level per kind, prepared up to the first effect that needs you [features §9; D124].
+- **Taking work:** Jess offers work on your tasks and on what comes in, names the kinds itself, learns from your answers, and offers once to stop asking; prepared up to the first effect that needs you [features §9; tech §2.6; D124, D195].
+- **Slow burn, Jess's part:** it prepares what it may on what you never get to, so that your slot holds only human steps (the slots come in M11) [features §11; D196].
+- **"Talk about it" on every Inbox card,** with the next card following, and no model called until you write [features §9a; D194].
+- **Tasks you do together:** prepared before their time, a notification when it comes, and a chat on the task; no polling [features §8, §9a, §22].
 
-**Onboarding and settings:** Settings → Sessions (frequency bounds).
-**Done when:** a delegated research-and-draft item is worked by Jess overnight and appears in the next session with one decision; the session shrinks after kinds of proposals are accepted repeatedly.
+**Onboarding and settings:** Settings → What I can do alone lists the kinds of work Jess learned; Settings → Notifications has "A task we do together starts".
+**Done when:** a delegated research-and-draft task is worked on by Jess overnight and ends as one Inbox card, which can be talked about; after five yeses to one kind of work Jess offers to stop asking, and then takes the next one by itself; a task done together opens at its time with Jess's part ready.
 
 ## M16 — Capacity, coaching, goals and progress
 **Goal:** plans match what the user actually gets done, and goals show real progress.
@@ -430,7 +429,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - **Capacity statistics:** nightly script comparing planned vs done per weekday, mode and window; outside-event slips separated from overcommitment; trip and time-off days excluded [tech §3.9].
 - Estimate learning from signals (blocks moved, split, extended, edited in Google; time to done; wrap feedback), ratio per mode and project, bigger buffer for more uncertainty [tech §3.8].
 - Solver uses realistic capacity plus buffer, replacing the conservative default; learning month ends [features §9c].
-- Drift raised in the working session with the coaching skill, which ships here, with the numbers it rests on (factual, dated evidence, never shaming) [features §9c].
+- Drift raised on an Inbox card, with the coaching skill, which ships here, with the numbers it rests on (factual, dated evidence, never shaming) [features §9c].
 - **Goals and objectives:** measures with targets and readings (script where possible, derived from tasks, or asked in review), serves-links, review rhythm, time boxes, key results as child items [features §3].
 - **Progress:** finite projects against their backlog with a growth indicator; ongoing projects as throughput; goals by measures [features §3].
 - Quarterly objectives review, booked by itself, with its prep: measures, at-risk items and stalled key results [features §10].

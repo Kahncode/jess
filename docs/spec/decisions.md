@@ -924,6 +924,28 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Rejected:* trusting files you own and never shared.
 *Became:* [tech §5.1].
 
+## Jess's own work (31/12/26)
+
+**D194. No session with Jess: the Inbox holds what can wait, and every card can be talked about.** (31/12/26) "Talk about it" opens a chat with the card in it, and once it is answered the next card follows. Code opens the chat and moves it on. A model is called only when you write, or when your answer gives Jess work. Replaces the working sessions of features §9a. The fifth reason to notify (D157) is now a task you do together starting.
+*Why:* the session was there so that Jess wouldn't interrupt. The Inbox already does that: its cards wait without a sound, and can be left for later. A session would show the same cards twice.
+*Rejected:* a weekly session, as a chat or as a page of cards; moving what can wait into the weekly review, which is about your week.
+*Became:* [features §9a, §22], [tech §3.12].
+
+**D195. Jess names the kinds of work it may take, and learns them from your answers.** (31/12/26) It offers work, says in plain words what kind it is, and after five yeses in a row to one kind in one space offers once to stop asking. A no or a correction makes it offer that kind less. Builds on D124 and D134.
+*Why:* the goal is an assistant that finds where it helps you. A list made in advance would hold what everyone needs, and miss what you do.
+*Rejected:* a fixed list of kinds; one permission for all work, which would say nothing you could check.
+*Risk accepted:* Jess may put work under the wrong kind and start something you didn't want. It only prepares: sending, paying, booking, sharing and deleting keep their own rules.
+*Became:* [features §9], [tech §2.6].
+
+**D196. On your own tasks, Jess prepares what it may and offers the rest.** (31/12/26) The rule of D195 holds there too, also for what you never get to. What is left for you comes up in the weekly review and the plan. The task stays yours.
+*Rejected:* preparing everything on your slow tasks without asking; a card of its own for each step left to you.
+*Became:* [features §9, §11].
+
+**D197. No budget per task.** (31/12/26) The limits there are, by month and by space, project, routine and key, hold what Jess does by itself.
+*Why:* one more limit to understand and set, for a problem nobody has had yet.
+*Rejected:* a ceiling for each task, after which Jess asks whether to go on.
+*Became:* [features §9]. The idea stays parked in [budget-notes.md](backlog/budget-notes.md).
+
 ## Visual direction (06–13/12/26)
 
 Input to the design gate (plan, gate D). Superseded in part: the accent's value and the nod mark by D37, the paper by D43, what amber means by D44, the motion by D45.
