@@ -28,7 +28,7 @@ from jess.agents.prompts import prompt
 from jess.ai.failures import RequestRefusedError
 from jess.assistant import assistant_name
 from jess.chat.pictures import with_pictures
-from jess.chat.routines import routine_part
+from jess.chat.routines import before_part, routine_part
 from jess.chat.runs_of import live_work
 from jess.chat.store import linked_items, touch
 from jess.commands.agreement.soul import read_soul
@@ -38,6 +38,7 @@ from jess.commands.brain.loaded import pages_now
 from jess.commands.decisions.views import item_space
 from jess.commands.items.read import read_item
 from jess.commands.library.listing import script_index, spaces_of
+from jess.commands.runs.leases import HeldRun
 from jess.commands.scheduling.rules import list_rules
 from jess.commands.settings import read_settings
 from jess.commands.skills.listing import skill_index
@@ -130,7 +131,7 @@ def core_facts_changed(stable: str, core_facts: str | None, history: Sequence[Mo
 async def true_now(
     session: AsyncSession, chat: Chat, about: Sequence[str], history: Sequence[ModelMessage], now: datetime
 ) -> list[str]:
-    """What changed since it was last given, the time always. `about`: what the chat is on (`items_now`, `page_now`)."""
+    """What changed since it was last given, the time always. `about`: what the chat is on (`about_now`)."""
     zone = ZoneInfo((await read_settings(session)).home_time_zone or "UTC")
     given = [now.astimezone(zone).strftime(f"It is %A %Y-%m-%d %H:%M, {zone.key}.")]
     # A rule may name anyone, or a calendar of any space
@@ -149,6 +150,12 @@ async def _work_now(session: AsyncSession, chat_id: UUID) -> str:
     """By the names a turn gave it: where it is may be someone else's words."""
     how = {"working": "at work", "waiting": "waits for the user"}
     return "\n".join(f"- {each.title}: {how[each.state]}" for each in await live_work(session, chat_id)) or "None"
+
+
+async def about_now(held: HeldRun, gate: Gate, chat: Chat) -> list[str]:
+    """What the chat is on: its items, the page it was opened on, and for a part of a routine what came before it."""
+    items = await items_now(held.work(), gate, chat.id)
+    return [items, *await page_now(held.work(), gate, chat.page), *await before_part(held, gate, chat.id)]
 
 
 async def items_now(work: Work, gate: Gate, chat_id: UUID) -> str:

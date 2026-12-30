@@ -127,8 +127,8 @@ async def test_the_chat_of_a_part_you_answer_gets_what_came_before_it(desk: Desk
     routines, chats = desk.routines, desk.routines.chats
     routine = await routines.add(built_in(MAIL), own("Talk", "Ask me about it"), answered=True)
     chats.outside.answers = [says("Shall we?")]
-    opened = await routines.open(await routines.run(routine), 1)
-    await chats.answered(opened["run_id"])
+    await routines.open(await routines.run(routine), 1)
+    await chats.replied()
     assert "An email about the move" in read_by_models(chats.outside.calls)
     assert "An email about the move" not in unmarked_in(chats.outside.calls)
     assert "Two to answer" in unmarked_in(chats.outside.calls)

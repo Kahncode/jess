@@ -33,10 +33,9 @@ from jess.ai.typed import TypedTurn
 from jess.assistant import assistant_name
 from jess.chat.compaction import compact, to_leave_out, turns_said
 from jess.chat.context import (
+    about_now,
     core_facts_changed,
     core_facts_now,
-    items_now,
-    page_now,
     said_so_far,
     stable_part,
     true_now,
@@ -44,7 +43,6 @@ from jess.chat.context import (
 from jess.chat.missing import missing
 from jess.chat.over import over_limit
 from jess.chat.pictures import Unread, can_see
-from jess.chat.routines import before_part
 from jess.chat.scripts_asked import NO_ANSWER, go_on_with_scripts, kept
 from jess.chat.store import Ending, add_reply, lock_chat, open_turn, read_unread, touch
 from jess.commands.brain.files import BrainUnavailableError
@@ -113,9 +111,7 @@ class Turn(Watcher):
         chat, model, context_tokens = await self._model()
         gate = self._gate = Gate(self.held, partial(self._call, Role.CLASSIFIER))
         await self._compact(chat, model, context_tokens, gate)
-        items = await items_now(self.held.work(), gate, chat.id)
-        page = await page_now(self.held.work(), gate, chat.page)
-        page += await before_part(self.held, gate, chat.id)
+        about = await about_now(self.held, gate, chat)
         async with self._transaction() as session:
             chat = await lock_chat(session, self.chat_id)
             unread = await read_unread(session, chat.id, self.held.id)
@@ -124,7 +120,7 @@ class Turn(Watcher):
             core_facts = await core_facts_now(session, self.held.id)
             stable = await stable_part(session, chat, self.data, core_facts)
             history = await said_so_far(session, chat, sees=self._sees)
-            now = await true_now(session, chat, [items, *page], history, self.clock())
+            now = await true_now(session, chat, about, history, self.clock())
             now += core_facts_changed(stable, core_facts, history)
             await touch(session, chat.id)
             prompt = [*now, *self._read(unread)]
