@@ -37,6 +37,7 @@ Each invariant of tech §1.17 that applies today, and those of the brain (D136),
 | use what is one client's in a text for another without a warning | `tests/test_two_clients.py`, `tests/test_confidentiality.py` |
 | send a notification, add a kind, or change what may interrupt you without your yes | `tests/test_run_invariants.py`, `tests/test_notifications.py`, an import contract in `pyproject.toml` |
 | change "How to work with me" | `tests/test_run_invariants.py` |
+| give a server in the sandbox a key's value, another server's folder, a host or a version you didn't accept | `tests/test_local_mcp.py`, `tests/test_local_mcp_secrets.py` |
 | write after its lease expired or it was stopped | `tests/test_run_fence.py` |
 | reach the open web with any of Jess's tools, or a host it wasn't given; or send a key outside the key's own hosts | `tests/test_secrets_egress.py`, `tests/test_egress_proxy.py`, `tests/test_code_tools.py`, `tests/test_code_egress.py` |
 | open an address of the web it wasn't given word for word, or a redirect outside the rules | `tests/test_web_research.py`, `tests/test_web_pages.py` |

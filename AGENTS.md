@@ -35,7 +35,7 @@ jess/
 ├── jess_secrets/          the `secrets` container: the encrypted vault, the broker, the sign-ins to Google accounts and to MCP servers, the backups' copy to an S3 bucket, the outside heartbeat's pings, the lookups of domains, what each run may reach from the sandbox and their service, in the image; never imports `jess`
 ├── shared/                settings and logging, under the app; never imports `jess`
 ├── host/                  the host tools (`jess` command), an independent package; never imports `jess`; tests in host/tests
-├── tests/                 the app's tests, with the fake Google (`fake_google/`), the fake OpenRouter, the fake push service (`fake_push.py`), the fake MCP server (`fake_mcp.py`) and the end-to-end stack's Compose override (`e2e/`)
+├── tests/                 the app's tests, with the fake Google (`fake_google/`), the fake OpenRouter, the fake push service (`fake_push.py`), the fake MCP servers (`fake_mcp.py`, on the web; `local_servers.py`, in the sandbox) and the end-to-end stack's Compose override (`e2e/`)
 ├── dev/postgres/          the database accounts and database, for development and tests
 ├── scripts/               Python development scripts and their tests; `benchmark/` is the model benchmark's parts and cases
 ├── brand/pencil/          the generated pencil images, sources of their masks (scripts/pencil_masks.py); never shipped

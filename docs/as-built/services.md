@@ -1,14 +1,15 @@
-# Services by their address
+# Services
 
-Any MCP server on the web, connected by its address, with no code for any one of them (M14). The target: [tech §5.2](../spec/technical/05-connectors.md), [features §18b](../spec/features/07-security-and-connectors.md), [D179 and D182](../spec/decisions.md). In the API only. Migration 0094. Not yet: finding how a service connects, a pasted configuration, the screens, and servers that run locally.
+Any MCP server, on the web by its address or [in the sandbox](#in-the-sandbox) from its configuration, with no code for any one of them (M14). The target: [tech §5.2](../spec/technical/05-connectors.md), [features §18b](../spec/features/07-security-and-connectors.md), [D179 and D182](../spec/decisions.md). Those on the web are in the API only, those in the sandbox have [their screens](frontend.md) too. Migrations 0094 and 0101. Not yet: finding how a service connects, and the screens of those on the web.
 
 | Where | What |
 | --- | --- |
 | [jess_secrets/mcp/](../../jess_secrets/mcp/__init__.py) | in `secrets`: how a server signs in, its keys and tokens, and the check of each request |
 | [shared/mcp_contract.py](../../shared/mcp_contract.py), [shared/tool_use.py](../../shared/tool_use.py) | what `jess` and `secrets` say to each other, and one exact use of a tool |
 | [jess/commands/mcp/](../../jess/commands/mcp/__init__.py) | the servers, their tools as accepted, the client, the cards, a read and an action |
+| [jess/commands/mcp/local/](../../jess/commands/mcp/local/__init__.py) | those that run in the sandbox: the configuration, the package, the process, the hosts |
 | [jess/tools/services.py](../../jess/tools/services.py) | the tools as a run gets them |
-| [jess/api/mcp.py](../../jess/api/mcp.py), [jess/api/oauth.py](../../jess/api/oauth.py) | `/api/mcp`, and `/oauth/callback`, where a service sends the browser back |
+| [jess/api/mcp.py](../../jess/api/mcp.py), [jess/api/mcp_local.py](../../jess/api/mcp_local.py), [jess/api/oauth.py](../../jess/api/oauth.py) | `/api/mcp`, and `/oauth/callback`, where a service sends the browser back |
 
 ## Requests
 
@@ -45,6 +46,19 @@ After a sign-in, or `POST …/try`, the tools are listed. When a new vault lost 
 - **An action** is an effect, `mcp.call` or `mcp.call_deletes`. Code can't tell whom it reaches, so it counts as reaching someone and as not undoable: a run that read outside words always asks, whatever you allowed. Its card shows every argument: the short ones as facts, the others quoted whole. The safety checker is told their lengths, never their words. The run learns that it was done, not what the server answered. A call the server doesn't take, by MCP's own error, failed and did nothing.
 - **What I can do alone** lists each action by itself, "use "Add a note" in Notes". A rule is for one tool in one space, never for a recipient. It is forgotten when you accept a change to the tool, or its server moves to another space.
 
+## In the sandbox
+
+A server made to run on your own computer runs in [the sandbox](sandbox.md) instead (tech §5.2). From there it is a server like any other: its tools are picked, pinned and checked at each use, its answers are someone else's words, its actions ask.
+
+- **What you paste** (`configuration.py`): `POST /api/mcp/configurations`, the `mcpServers` other assistants take, as bytes, since it may hold keys: no log and no idempotency key has it. Code reads it, never a model. It takes the package, not the command: `uvx`, `pipx run`, `uv tool run`, `npx`, `npm exec`, `pnpm dlx`, `yarn dlx` and `bunx`. A variable whose name or value looks like a key's is one: its value goes straight to the vault, and only its name is kept.
+- **What can't run is said**, one reason for each: it is on the web, it needs your files or a program of yours, it needs Docker, it isn't a package Jess knows how to start, its key is in its command. One that asks an accepted site for something without its placeholder in a header or the address is noted when it happens (`key_missed`), and its page says so.
+- **Its package** (`packages.py`, `npm.py`): looked up on `POST …/version`, by the rules of [the script library's packages](scripts.md#packages): the public index, by hash, a week old, no known hole, no code run. Node's are npm's, with its install scripts off. What was found is `offered`, and nothing runs before `POST …/version/accept` names its digest, which covers all it needs. A newer one is looked for when you ask, and the accepted one runs until your yes.
+- **Its run** (`runs.py`, `programs/serve.py`): one of its own, under the run that asked, with no tool of Jess's. It holds its packages and its folder. Its environment is the sandbox's few variables, those of its configuration, and a placeholder for each key; a path or a home of your computer is left out.
+- **Its process** (`process.py`, `kept.py`): started at its first use in a run, spoken to over the connection `jess` opened, ended with the run. One unused for a minute ends before, since it holds one of the sandbox's places, and starts again when it is needed. One that stops or doesn't answer in 3 minutes ends its call alone, `server_stopped` or `server_silent`, and the next use starts another.
+- **Its folder** is `workspaces/server-folders/<id>`, 32 MB at most: beyond that, what a run changed isn't kept. It is written back when the process ends by itself, and deleted with the connection.
+- **Its hosts** (`reached.py`): those its configuration names in an address, then those you add, 20 at most. `secrets` holds its keys to exactly these (`local_keys.py`), and refuses one that isn't on the web. The proxy refuses any other, and one card offers it (`mcp.host`): a yes adds it, and a no isn't asked again. Each of its keys, 5 at most, must be in every request ([egress.md](egress.md#keys)).
+- **Each use is allowed by `secrets` first** (`POST /mcp/uses`), by the same rules as a request to one on the web, though `jess` makes the call itself. Code Jess writes never gets these keys.
+
 ## Health
 
 `working`, `expiring` or `broken`, as for an account. A refused sign-in or key is recorded by whatever met it, a run or a try: its tools leave every run at once, and one card says it (`mcp.ended`), with Reconnect. The run goes on. No answer changes nothing. The card closes once it works.
@@ -54,3 +68,5 @@ Removing a server deletes its secrets first, then its tools, your rules about th
 ## Tests
 
 `tests/fake_mcp.py` is a server with its own sign-in, as a function of a request. `tests/test_secrets_mcp.py` holds what `secrets` refuses, `tests/test_mcp_sse.py` the older transport over real connections, `tests/test_mcp.py` the ways to connect, the pins, the spaces and the health, and `tests/test_mcp_actions.py` what no run gets around.
+
+`tests/test_local_mcp.py` connects a small Python server and a small Node one (`tests/local_servers.py`) from a pasted configuration, with the real `uv` and `npm` on invented indexes, and holds what they can't do. A stand-in for the proxy (`tests/egress_stand_in.py`) follows what the real `secrets` answers it; the proxy's own refusals are `tests/test_egress_proxy.py`, and what keeps runs apart is `jess sandbox-probe`. `tests/test_local_mcp_configuration.py` holds what is read from a configuration, `tests/test_local_mcp_secrets.py` what `secrets` refuses.
