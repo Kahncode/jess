@@ -18,7 +18,7 @@ Claude Code, or any other agent of yours, finds, adds and updates Jess's items w
 - **Its secret** starts with `jess_`. Only its SHA-256 is kept, in `agent_tokens`, apart from the key: no change set records it, so no undo brings an old one back. `POST /api/agents` and `POST /api/agents/{id}/replace` answer it once, with the addresses to use. The same request sent again answers 409 `shown_once`.
 - **Replaced or removed:** the secret before opens nothing from the next request on. Neither can be undone. A removed key keeps its row, for its name in Activity. What it added still waits for your answer, and what it said it was working on goes.
 - **Changed:** `PATCH /api/agents/{id}` takes effect at the next request, and can be undone.
-- **What it did:** `GET /api/agents/{id}` has its last ten entries, what it asked Jess included, and `GET /api/activity?agent_key_id=` all of them. The actor is `agent`, with the key's name. You can undo what it did; it can undo nothing.
+- **What it did:** `GET /api/agents/{id}` has the last ten, what it asked Jess in [its chats](#talking-to-jess) included, and `GET /api/activity?agent_key_id=` all the changes it made: a message to Jess is not an entry of Activity. The actor is `agent`, with the key's name. You can undo what it did; it can undo nothing.
 
 ## What it reaches
 
