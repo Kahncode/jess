@@ -25,7 +25,7 @@ from jess.providers.google.contacts import one_line
 from jess.providers.link import Answer, Link
 from jess.providers.problems import Api
 from jess.providers.writing import WriteRefusedError
-from shared.drive_contract import ChangeRequest, DriveAction, FileChange
+from shared.drive_contract import ChangeRequest, DriveAction, FileChange, FolderCount
 from shared.sign_in_contract import Permission
 
 _FILES = "https://www.googleapis.com/drive/v3/files"
@@ -118,6 +118,10 @@ class GoogleDrive:
         if answer.status != HTTPStatus.OK:
             self._got(answer, _File)
         return answer.body
+
+    async def count(self, folder_id: str) -> FolderCount | None:
+        answer = await self._link.get(_FILES, {"within": folder_id})
+        return None if answer.status == HTTPStatus.NOT_FOUND else self._got(answer, FolderCount)
 
     async def change(self, change: FileChange, text: str | None) -> str | None:
         """The version goes with the effect, and `secrets` compares it: Google has no such check."""

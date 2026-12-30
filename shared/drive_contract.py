@@ -125,6 +125,13 @@ class FileChange(Data):
         return f"new_file:{hashlib.sha256(f'{self.folder}/{self.name}'.encode()).hexdigest()}"
 
 
+class FolderCount(Data):
+    """How many files are in a folder and those below it. `more`: there are others, not counted."""
+
+    files: int
+    more: bool
+
+
 class ChangeRequest(Data):
     """The body of the one write `jess` asks for: `secrets` writes the provider's own from it."""
 

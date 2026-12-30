@@ -140,7 +140,10 @@ function triedDrive(fake: FakeConnections, account: Connection): Schemas["DriveT
   const picked = sees === "folders" ? folders : [];
   return {
     problem,
-    folders: picked.map((id) => ({ id, name: problem ? null : (fake.folders[id] ?? null) })),
+    folders: picked.map((id) => {
+      const name = problem ? null : (fake.folders[id] ?? null);
+      return { id, name, files: name === null ? null : 23, more: false };
+    }),
   };
 }
 

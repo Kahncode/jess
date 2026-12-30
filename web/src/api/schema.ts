@@ -11947,8 +11947,15 @@ export interface components {
         };
         /** PickedFolder */
         PickedFolder: {
+            /** Files */
+            files?: number | null;
             /** Id */
             id: string;
+            /**
+             * More
+             * @default false
+             */
+            more: boolean;
             /** Name */
             name?: string | null;
         };

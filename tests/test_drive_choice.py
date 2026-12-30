@@ -130,6 +130,10 @@ async def test_a_vault_that_does_not_answer_leaves_the_choice_as_it_was(
     assert (await desk.view())["drive"]["sees"] == "all"
 
 
+def _folder(folder_id: str, name: str | None = None, files: int | None = None) -> dict[str, Any]:
+    return {"id": folder_id, "name": name, "files": files, "more": False}
+
+
 async def test_the_test_says_what_drive_lacks_and_names_the_folders(desk: Desk) -> None:
     async def tested() -> dict[str, Any]:
         tried = await desk.jess.test(str(desk.account))
@@ -139,14 +143,14 @@ async def test_the_test_says_what_drive_lacks_and_names_the_folders(desk: Desk) 
 
     assert await tested() == {"problem": None, "folders": []}
     await desk.choose(**FOLDERS)
-    unnamed = [{"id": "ski", "name": None}, {"id": "gone", "name": None}]
+    unnamed = [_folder("ski"), _folder("gone")]
     found = await tested()
     assert (found["problem"]["permission"], found["folders"]) == ("drive_read", unnamed)
     await desk.sign_in(without="drive.readonly")
     assert (await tested())["problem"]["permission"] == "drive_read"
 
     await desk.sign_in()
-    named = [{"id": "ski", "name": "Ski week"}, {"id": "gone", "name": None}]
+    named = [_folder("ski", "Ski week", 1), _folder("gone")]
     assert await tested() == await desk.shown() == {"problem": None, "folders": named}
 
     desk.jess.google.switched_off.add("drive")

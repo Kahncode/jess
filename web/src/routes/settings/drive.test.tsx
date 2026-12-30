@@ -84,6 +84,7 @@ it("takes less at once, without Google, and says that Google would still allow m
     granted: [...PERMISSIONS, "drive_write"],
     drive: { ...FOLDERS, folders: [SKI, HOUSE], write: true },
   });
+  expect(await screen.findAllByText("With what is in it, 23 files")).toHaveLength(2);
   await press("Remove: Ski week");
   await waitFor(() => {
     expect(screen.queryByText("Ski week")).toBeNull();

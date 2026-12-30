@@ -27,6 +27,7 @@ from shared.drive_contract import DriveChoice, DriveSees, KeepDrive
 from shared.forward_contract import ForwardResponse
 
 FOLDER = "application/vnd.google-apps.folder"
+SHORTCUT = "application/vnd.google-apps.shortcut"
 # Private to your app at Google: nobody else can write it, nor see it. `jess` can't name it either
 MARK = "jess"
 FIELDS = (
@@ -109,6 +110,11 @@ class DriveChoices:
                 (asked.connection, str(asked.user), asked.choice.model_dump_json()),
             )
 
+    def forget(self, user: UUID, connection: str) -> None:
+        with transaction(self._path) as db:
+            query = "DELETE FROM drive_choices WHERE connection = ? AND user_id = ?"
+            _ready(db).execute(query, (connection, str(user)))
+
     def of(self, user: UUID, connection: str) -> DriveChoice:
         with transaction(self._path) as db:
             query = "SELECT content FROM drive_choices WHERE connection = ? AND user_id = ?"
@@ -131,7 +137,7 @@ class Limits:
     def __init__(self, choice: DriveChoice, user: UUID, ask: Ask) -> None:
         self.choice = choice
         self._user = user
-        self._ask = ask
+        self.ask = ask
         self._read: dict[str, File | None] = {}
 
     async def find(self, file_id: str) -> File | None:
@@ -139,7 +145,7 @@ class Limits:
         if file_id not in self._read:
             if len(self._read) >= _MOST_LOOKS:
                 return None
-            answer = await self._ask(address_of_file(file_id))
+            answer = await self.ask(address_of_file(file_id))
             self._read[file_id] = file_in(answer)
         return self._read[file_id]
 
@@ -190,12 +196,12 @@ class Limits:
     async def _is_attached(self, file: File, named: EventNamed) -> bool:
         calendar = quote(named.calendar, safe="")
         if named.calendar != MAIN:
-            answer = await self._ask(f"{_CALENDARS}/users/me/calendarList/{calendar}")
+            answer = await self.ask(f"{_CALENDARS}/users/me/calendarList/{calendar}")
             entry = _read(Entry, answer)
             if entry is None or entry.id != named.calendar or entry.access_role != "owner":
                 return False
         fields = "fields=status,attachments(fileId)"
-        answer = await self._ask(f"{_CALENDARS}/calendars/{calendar}/events/{quote(named.event, safe='')}?{fields}")
+        answer = await self.ask(f"{_CALENDARS}/calendars/{calendar}/events/{quote(named.event, safe='')}?{fields}")
         event = _read(_Event, answer)
         return event is not None and event.status != "cancelled" and file.id in {each.id for each in event.attachments}
 

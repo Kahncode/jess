@@ -20,6 +20,14 @@ const ENDING = 4;
 /** What Google says of the folders: `waiting` before it answers, `signIn` while it isn't allowed. */
 export type Names = readonly Schemas["PickedFolder"][] | "waiting" | "signIn" | "failed";
 
+/** "With what is in it, 23 files": without the number when Google didn't tell. */
+function insideSaid({ files, more }: Schemas["PickedFolder"]): string {
+  const about = "With what is in it";
+  if (files === null) return about;
+  const count = `${String(files)} file${files === 1 ? "" : "s"}`;
+  return `${about}, ${more ? "more than " : ""}${count}`;
+}
+
 function folderWords(id: string, names: Names): { name: string; note: string } {
   const unnamed = `A folder whose link ends in ${id.slice(-ENDING)}`;
   if (names === "waiting") return { name: unnamed, note: "Reading its name" };
@@ -29,7 +37,7 @@ function folderWords(id: string, names: Names): { name: string; note: string } {
   const found = names.find((each) => each.id === id);
   if (!found) return { name: unnamed, note: "Reading its name" };
   return found.name
-    ? { name: found.name, note: "With what is in it" }
+    ? { name: found.name, note: insideSaid(found) }
     : { name: unnamed, note: "I can't find it. It was deleted, or this account can't open it" };
 }
 

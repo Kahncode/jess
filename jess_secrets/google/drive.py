@@ -3,6 +3,7 @@ The only requests the broker sends to Drive (tech §5.1, D184), each held to wha
 
 - a file's name, kind and page; what is in it, as it is or as text for Google's own documents;
 - a search, whose results are only those `jess` may read. It says neither how many it left out, nor that it did;
+- how many files are in a folder it may read (`drive_counts`);
 - one change to one file, only as the very effect that something allows (`drive_writes`).
 
 What is sent is written here: of what `jess` asks, only the file, the words and the event it names are taken. A file
@@ -23,6 +24,7 @@ from starlette.concurrency import run_in_threadpool
 
 from jess_secrets.errors import RefusedAddressError
 from jess_secrets.google.allowlist import CALENDAR_HOST, Address
+from jess_secrets.google.drive_counts import counted
 from jess_secrets.google.drive_limits import (
     FIELDS,
     FILES,
@@ -46,6 +48,7 @@ _CALENDAR = re.compile(r"(?!\.{1,2}$)[A-Za-z0-9._@#+&'=~!-]{1,255}")
 _FILES = ("drive", "v3", "files")
 _EVENT = frozenset({"calendar", "event"})
 _LIST = Address(CALENDAR_HOST, _FILES, frozenset({"q"}))
+_WITHIN = Address(CALENDAR_HOST, _FILES, frozenset({"within"}))
 _FILE = Address(CALENDAR_HOST, (*_FILES, _ID), _EVENT | {"alt"})
 _EXPORT = Address(CALENDAR_HOST, (*_FILES, _ID, "export"), _EVENT | {"mimeType"})
 _CHANGE = Address(CALENDAR_HOST, _FILES, frozenset())
@@ -107,6 +110,11 @@ class Drive:
             except ValidationError:
                 # Without its cause, which quotes names
                 raise RefusedAddressError from None
+        if _WITHIN.allows(url) and _ID.fullmatch(asked.get("within", "")):
+            folder = await limits.find(asked["within"])
+            if folder is None or not folder.is_folder or not await limits.lets_read(folder):
+                return not_there()
+            return await counted(folder.id, limits.ask)
         if _FILE.allows(url) or _EXPORT.allows(url):
             return await _read(url, asked, limits, send)
         raise RefusedAddressError

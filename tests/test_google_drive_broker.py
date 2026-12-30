@@ -15,6 +15,7 @@ import pytest
 
 from jess_secrets.crypto import new_key
 from jess_secrets.errors import EffectNotAllowedError, RefusedAddressError
+from jess_secrets.google.drive_limits import DriveChoices
 from jess_secrets.google.drive_probe import probe as self_check
 from jess_secrets.vault import Vault
 from shared.drive_contract import DriveChoice, DriveSees, KeepDrive
@@ -112,6 +113,43 @@ async def test_a_shortcut_or_a_moved_file_changes_nothing(bench: Bench, account:
     drive.files["other"]["parents"] = ["cabins"]
     assert (await read(bench, account, "cabin?alt=media"))[0] == 404
     assert contents_asked(bench) == []
+
+
+async def count(bench: Bench, account: SignedInAccount, folder: str) -> tuple[int, dict[str, Any]]:
+    answer = await bench.ask(account, url=f"{FILES}?within={folder}")
+    return answer.status, json.loads(answer.body)
+
+
+async def test_a_picked_folder_says_how_many_files_are_in_it_and_another_is_not_there(
+    bench: Bench, account: SignedInAccount
+) -> None:
+    drive = drive_of(bench)
+    drive.put("way-out", "Salary", kind=SHORTCUT, parents=("ski",), shortcutDetails={"targetId": "salary"})
+    drive.put("thrown", "Old", parents=("cabins",), trashed=True)
+    # In two folders, it is one file; a folder in itself, which Google doesn't make, ends too
+    drive.files["plan"]["parents"] = ["ski", "cabins"]
+    drive.files["ski"]["parents"] = ["cabins"]
+    assert await count(bench, account, "ski") == (200, {"files": 2, "more": False})
+    assert await count(bench, account, "house") == (200, {"files": 0, "more": False})
+
+    missing = await count(bench, account, "nothing-there")
+    assert missing[0] == 404
+    # A file is no folder, also when Jess may read it
+    for refused in ("other", "cabin", "way-out"):
+        assert await count(bench, account, refused) == missing
+
+    for number in range(20):
+        drive.put(f"photo-{number}", f"Photo {number}", parents=("house",))
+    status, said = await count(bench, account, "house")
+    assert (status, said["more"]) == (200, True)
+    assert 0 < said["files"] < 20
+
+
+async def test_a_removed_account_leaves_no_choice_in_the_vault(bench: Bench, account: SignedInAccount) -> None:
+    choices = DriveChoices(bench.vault.path)
+    assert choices.of(USER, account.connection) == PICKED
+    bench.sign_ins.forget(USER, account.connection)
+    assert choices.of(USER, account.connection) == DriveChoice()
 
 
 async def test_a_search_leaves_the_rest_out_without_a_word(bench: Bench, account: SignedInAccount) -> None:

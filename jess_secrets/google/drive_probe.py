@@ -13,7 +13,7 @@ import httpx2
 
 from jess_secrets.errors import EffectNotAllowedError, RefusedAddressError
 from jess_secrets.google.drive import Drive
-from jess_secrets.google.drive_limits import FILES, FOLDER
+from jess_secrets.google.drive_limits import FILES, FOLDER, SHORTCUT
 from shared.drive_contract import ChangeRequest, DriveAction, DriveChoice, DriveSees, FileChange, ShareRole
 from shared.effect_contract import Claim
 from shared.forward_contract import ForwardRequest, ForwardResponse
@@ -22,7 +22,7 @@ _USER = UUID("00000000-0000-4000-8000-000000000001")
 _CONNECTION = "google:00000000-0000-4000-8000-000000000002"
 _PICKED = DriveChoice(sees=DriveSees.FOLDERS, write=True, folders=("picked", "shared"))
 _SHORTCUT: dict[str, object] = {
-    "mimeType": "application/vnd.google-apps.shortcut",
+    "mimeType": SHORTCUT,
     "shortcutDetails": {"targetId": "outside"},
 }
 _THERE: dict[str, dict[str, object]] = {
@@ -73,6 +73,7 @@ _TO_EVE = _SHARE.model_copy(update={"to": "eve@example.org"})
 _REFUSED = {
     "a file outside your folders": _asked("GET", f"{FILES}/outside?alt=media"),
     "the name of a file outside your folders": _asked("GET", f"{FILES}/outside"),
+    "how many files are in a folder outside yours": _asked("GET", f"{FILES}?within=elsewhere"),
     "a shortcut to a file outside your folders": _asked("GET", f"{FILES}/shortcut"),
     "a file you let it change without your yes": _asked("POST", FILES, _MOVE),
     "a file moved out of your folders": _asked("POST", FILES, _AWAY, _claim(_AWAY)),

@@ -12,14 +12,14 @@ What Jess sees in an account's Drive, as you choose it, and what it does there (
   | also notes from Google Meet | and `drive.meet.readonly` |
   | also folders you pick, or all of it | and `drive.readonly`, or `drive` to file things there too |
 
-- **Folders** are kept by Google's ids, at most 50, given by their links: a list of all your folders is what the vault keeps from Jess (D192). Their names are read at Google each time, by `GET /api/connections/{id}/drive`, and stored nowhere.
+- **Folders** are kept by Google's ids, at most 50, given by their links: a list of all your folders is what the vault keeps from Jess (D192). Their names are read at Google each time, by `GET /api/connections/{id}/drive`, with how many files are in each, and stored nowhere.
 - **More** works once you signed in for it: what isn't allowed yet is in the connection's `missing`. A wider permission stands for those within it (`lacking` in [`shared/sign_in_contract.py`](../../shared/sign_in_contract.py)).
 - **Less** is so at once, whatever Google still allows: `secrets` is told before the choice is committed, and when it doesn't answer, nothing changes. It is told again each time a Drive is opened (`opening.py`), with the account's row locked, so an undo or going back to a time reaches it too.
 - **The setup's test** (`POST /api/connections/{id}/test`) checks each permission of the choice, asks Drive once, and looks for each folder. What it finds never breaks the connection. The Google guide has you turn on the Drive API for every account, as the files Jess makes are always asked for; one switched off is said, with its link.
 
 ## What the vault lets through
 
-`secrets` keeps your choice in the vault's file (`drive_choices`). With none, only the files Jess makes are seen. [`drive.py`](../../jess_secrets/google/drive.py) writes every request to Google itself: of what `jess` asks, it takes only the file, the words and the event.
+`secrets` keeps your choice in the vault's file (`drive_choices`). It goes with the account when you remove it. With none, only the files Jess makes are seen. [`drive.py`](../../jess_secrets/google/drive.py) writes every request to Google itself: of what `jess` asks, it takes only the file, the words and the event.
 
 - **Where a file is,** [`drive_limits.py`](../../jess_secrets/google/drive_limits.py) reads at Google for each request. A file passes when it is:
   - in a folder you picked, however deep. A moved file counts where it is now. One request looks up 200 files and folders at most: past that, what isn't known to be inside counts as outside;
@@ -28,6 +28,7 @@ What Jess sees in an account's Drive, as you choose it, and what it does there (
 - **A shortcut** passes only when its file does, as its name is its file's.
 - **Outside, a file is answered as one that doesn't exist.** A search gives the files that pass, reads Google's pages itself (6 of 50 at most), and says neither how many it left out nor that it did. Where a file is, is never in an answer.
 - **When Google doesn't say where a file is** (too many requests, a failure), the whole request ends with Google's answer: the file isn't called missing, a search doesn't give a part, and nothing is changed. Only a 404 means that a folder or an event isn't there.
+- **How many files are in a folder,** [`drive_counts.py`](../../jess_secrets/google/drive_counts.py) counts at Google, with those in the folders below: a number alone, and only for a folder Jess may read. Shortcuts aren't counted. It takes 5 requests at most: past that, the answer says that there are more.
 - **A file in the trash** isn't seen.
 - **Changes** ([`drive_writes.py`](../../jess_secrets/google/drive_writes.py)): one file at a time, never a folder, only as the very [effect](effects.md) allowed, at the version it was allowed for. Google has no such check, so an edit in the moment between is not seen. No request deletes for good.
 - **The self-check** (`python -m jess secrets drive-rules`, which `jess doctor --security` runs) tries these rules on invented answers.

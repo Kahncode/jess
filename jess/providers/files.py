@@ -7,7 +7,7 @@ from typing import Protocol
 from pydantic import BaseModel, ConfigDict
 
 from jess.providers.writing import WriteError
-from shared.drive_contract import FileChange
+from shared.drive_contract import FileChange, FolderCount
 
 # Of what is in one file: the broker of `secrets` passes on no more
 MOST_BYTES = 10 * 1024 * 1024
@@ -77,6 +77,10 @@ class FilesProvider(Protocol):
 
     async def read(self, file: StoredFile, event: OfEvent | None = None) -> bytes | None:
         """What is in it, as text for the provider's own documents. None: as above."""
+        ...
+
+    async def count(self, folder_id: str) -> FolderCount | None:
+        """How many files are in a folder, however deep. None: as above."""
         ...
 
     async def change(self, change: FileChange, text: str | None) -> str | None:

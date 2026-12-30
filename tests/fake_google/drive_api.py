@@ -124,6 +124,7 @@ def _list(request: httpx2.Request, drive: FakeDrive, _file: Item, granted: set[s
     query = asked.get("q", "")
     has = re.search(r"fullText contains '((?:[^'\\]|\\.)*)'", query)
     named = re.search(r"name = '((?:[^'\\]|\\.)*)'", query)
+    folders = set(re.findall(r"'([^']+)' in parents", query))
     words = re.sub(r"\\(.)", r"\1", has[1]).lower().split() if has else []
 
     def matches(file: Item) -> bool:
@@ -132,6 +133,7 @@ def _list(request: httpx2.Request, drive: FakeDrive, _file: Item, granted: set[s
             _reaches(file, granted)
             and not ("trashed = false" in query and file["trashed"])
             and all(word in text for word in words)
+            and (not folders or not folders.isdisjoint(file["parents"]))
             and (named is None or file["name"] == named[1])
         )
 
