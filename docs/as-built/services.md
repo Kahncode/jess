@@ -1,6 +1,6 @@
 # Services
 
-Any MCP server, on the web by its address or [in the sandbox](#in-the-sandbox) from its configuration, and [any API](#an-api) from its description, with no code for any one of them (M14). The target: [tech §5.2 and §5.8](../spec/technical/05-connectors.md), [features §18b](../spec/features/07-security-and-connectors.md), [D179 and D182](../spec/decisions.md). Servers on the web and APIs are in Jess's API only, those in the sandbox have [their screens](frontend.md) too. Migrations 0094, 0102 and 0103. Not yet: finding how a service connects, and the screens of servers on the web and of APIs.
+Any MCP server, on the web by its address or [in the sandbox](#in-the-sandbox) from its configuration, and [any API](#an-api) from its description, with no code for any one of them (M14). The target: [tech §5.2 and §5.8](../spec/technical/05-connectors.md), [features §18b](../spec/features/07-security-and-connectors.md), [D179 and D182](../spec/decisions.md). Servers on the web and APIs are in Jess's API only, those in the sandbox have [their screens](frontend.md) too. Migrations 0094, 0102 and 0104. Not yet: finding how a service connects, and the screens of servers on the web and of APIs.
 
 | Where | What |
 | --- | --- |

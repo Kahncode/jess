@@ -14,7 +14,7 @@ export interface paths {
         };
         /**
          * Get Activity
-         * @description Newest first. `actor` may be given several times: any of them.
+         * @description Newest first. `actor` may be given several times: any of them. `agent_key_id`: what the agent of a key did.
          */
         get: operations["get_activity_api_activity_get"];
         put?: never;
@@ -81,6 +81,75 @@ export interface paths {
          * @description A claimed address is theirs: it is known from now on.
          */
         post: operations["confirm_address_api_addresses__address_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Keys
+         * @description Every key, the oldest first, never with its secret.
+         */
+        get: operations["get_keys_api_agents_get"];
+        put?: never;
+        /**
+         * Make Key
+         * @description Its secret is in this answer alone.
+         */
+        post: operations["make_key_api_agents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agents/{key_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Key
+         * @description One key, with what its agent did lately.
+         */
+        get: operations["get_key_api_agents__key_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove Key
+         * @description It opens nothing from now on. It can't be undone.
+         */
+        delete: operations["remove_key_api_agents__key_id__delete"];
+        options?: never;
+        head?: never;
+        /** Change Key */
+        patch: operations["change_key_api_agents__key_id__patch"];
+        trace?: never;
+    };
+    "/api/agents/{key_id}/replace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace Key
+         * @description A new secret, in this answer alone. The one before opens nothing from now on.
+         */
+        post: operations["replace_key_api_agents__key_id__replace_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6037,7 +6106,7 @@ export interface components {
          * Actor
          * @enum {string}
          */
-        Actor: "you" | "jess" | "system";
+        Actor: "you" | "jess" | "system" | "agent";
         /**
          * AddConnection
          * @description An account to connect, in a space. It has nothing to read until its first sign-in.
@@ -6122,6 +6191,144 @@ export interface components {
             unit: components["schemas"]["Unit"];
             /** @default follows_me */
             zone_mode: components["schemas"]["ZoneMode"];
+        };
+        /** AgentAtWork */
+        AgentAtWork: {
+            /**
+             * Key Id
+             * Format: uuid
+             */
+            key_id: string;
+            /** Link */
+            link: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Until
+             * Format: date-time
+             */
+            until: string;
+        };
+        /**
+         * AgentBeside
+         * @description What an agent of yours added that waits for your yes: its words, as text.
+         */
+        AgentBeside: {
+            /** Items */
+            items: components["schemas"]["ItemRef"][];
+            /**
+             * Key Id
+             * Format: uuid
+             */
+            key_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "agent";
+            /** Name */
+            name: string;
+        };
+        /** AgentDid */
+        AgentDid: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Summary */
+            summary: string;
+            /** Waiting */
+            waiting: boolean;
+        };
+        /**
+         * AgentKeyChanges
+         * @description What to change; the rest stays. `ends_on` given as null: it doesn't end any more.
+         */
+        AgentKeyChanges: {
+            /** Can Add */
+            can_add?: boolean | null;
+            /** Can Read */
+            can_read?: boolean | null;
+            /** Can Update */
+            can_update?: boolean | null;
+            /** Ends On */
+            ends_on?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Space Ids */
+            space_ids?: string[] | null;
+            /** Trusted */
+            trusted?: boolean | null;
+        };
+        /** AgentKeyPage */
+        AgentKeyPage: {
+            /** Can Add */
+            can_add: boolean;
+            /** Can Read */
+            can_read: boolean;
+            /** Can Update */
+            can_update: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Ended */
+            ended: boolean;
+            /** Ends On */
+            ends_on: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Lately */
+            lately: components["schemas"]["AgentDid"][];
+            /** Name */
+            name: string;
+            /** Space Ids */
+            space_ids: string[];
+            /** Trusted */
+            trusted: boolean;
+        };
+        /** AgentKeyView */
+        AgentKeyView: {
+            /** Can Add */
+            can_add: boolean;
+            /** Can Read */
+            can_read: boolean;
+            /** Can Update */
+            can_update: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Ended */
+            ended: boolean;
+            /** Ends On */
+            ends_on: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Name */
+            name: string;
+            /** Space Ids */
+            space_ids: string[];
+            /** Trusted */
+            trusted: boolean;
         };
         /**
          * AllowBeside
@@ -6426,7 +6633,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["ModelBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["ModelBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -8226,6 +8433,8 @@ export interface components {
         /** EntryOut */
         EntryOut: {
             actor: components["schemas"]["Actor"];
+            /** Agent */
+            agent?: string | null;
             /** Changed Since */
             changed_since: components["schemas"]["ChangedSinceOut"][];
             /** Changes */
@@ -9174,6 +9383,7 @@ export interface components {
         };
         /** ItemDetail */
         ItemDetail: {
+            agent_at_work: components["schemas"]["AgentAtWork"] | null;
             /** Body */
             body: string;
             /** Body Revision Id */
@@ -10429,6 +10639,35 @@ export interface components {
             address: string;
             channel: components["schemas"]["Channel"];
         };
+        /** NewAgentKey */
+        NewAgentKey: {
+            /**
+             * Can Add
+             * @default true
+             */
+            can_add: boolean;
+            /**
+             * Can Read
+             * @default true
+             */
+            can_read: boolean;
+            /**
+             * Can Update
+             * @default true
+             */
+            can_update: boolean;
+            /** Ends On */
+            ends_on?: string | null;
+            /** Name */
+            name: string;
+            /** Space Ids */
+            space_ids: string[];
+            /**
+             * Trusted
+             * @default false
+             */
+            trusted: boolean;
+        };
         /** NewApi */
         NewApi: {
             /** Address */
@@ -11043,7 +11282,7 @@ export interface components {
          * OriginKind
          * @enum {string}
          */
-        OriginKind: "you" | "jess_breakdown" | "extracted" | "import";
+        OriginKind: "you" | "jess_breakdown" | "extracted" | "import" | "agent";
         /**
          * OverLimit
          * @description You are over this limit: the turn was answered all the same (D99).
@@ -13158,6 +13397,19 @@ export interface components {
              */
             off: string[];
         };
+        /**
+         * ShownKey
+         * @description A new key, with its secret: shown once, and kept nowhere.
+         */
+        ShownKey: {
+            /** Api Address */
+            api_address: string;
+            key: components["schemas"]["AgentKeyView"];
+            /** Mcp Address */
+            mcp_address: string;
+            /** Secret */
+            secret: string;
+        };
         /** ShownPart */
         ShownPart: {
             /** Chat Id */
@@ -14557,6 +14809,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["AddressView"];
         };
+        /** Written[AgentKeyView] */
+        Written_AgentKeyView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["AgentKeyView"];
+        };
         /** Written[Answered] */
         Written_Answered_: {
             /** Change Set Id */
@@ -14821,6 +15081,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["SettingsView"];
+        };
+        /** Written[ShownKey] */
+        Written_ShownKey_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["ShownKey"];
         };
         /** Written[SlowBurnSpace] */
         Written_SlowBurnSpace_: {
@@ -15127,6 +15395,7 @@ export interface operations {
         parameters: {
             query?: {
                 actor?: components["schemas"]["Actor"][] | null;
+                agent_key_id?: string | null;
                 space_id?: string | null;
                 failed?: boolean | null;
                 q?: string | null;
@@ -15277,6 +15546,257 @@ export interface operations {
                 content?: never;
             };
             /** @description Refused: `error` says why, such as `page_exists` for a name that is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_keys_api_agents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentKeyView"][];
+                };
+            };
+        };
+    };
+    make_key_api_agents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewAgentKey"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ShownKey_"];
+                };
+            };
+            /** @description No such key, or no such space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `ends_before_today`, or `shown_once`: this request made its key already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_key_api_agents__key_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentKeyPage"];
+                };
+            };
+            /** @description No such key, or no such space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `ends_before_today`, or `shown_once`: this request made its key already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_key_api_agents__key_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such key, or no such space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `ends_before_today`, or `shown_once`: this request made its key already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_key_api_agents__key_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentKeyChanges"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_AgentKeyView_"];
+                };
+            };
+            /** @description No such key, or no such space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `ends_before_today`, or `shown_once`: this request made its key already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_key_api_agents__key_id__replace_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ShownKey_"];
+                };
+            };
+            /** @description No such key, or no such space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `ends_before_today`, or `shown_once`: this request made its key already */
             409: {
                 headers: {
                     [name: string]: unknown;

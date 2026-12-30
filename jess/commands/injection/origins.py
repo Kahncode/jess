@@ -2,7 +2,7 @@
 Which items, labels, events and pages' names hold words that may be someone else's (tech §1.3).
 
 Those that came from outside (`items.tainted`), and those a tainted run wrote in since: its title, its notes, whom it
-waits on, or its log. A label is one whose name a tainted run wrote. Taint only spreads, so rewriting them yourself doesn't clear one.
+waits on, or its log. An agent whose key isn't trusted writes as a tainted run does (`change_sets.outside`). A label is one whose name a tainted run wrote. Taint only spreads, so rewriting them yourself doesn't clear one.
 An event is one its calendar says so of, or one of yours whose words a tainted run wrote.
 A page's name, so a person's or a company's, is one a tainted run gave; the words in a page say themselves whose they are (`jess.commands.brain.loaded`).
 """
@@ -14,12 +14,13 @@ from uuid import UUID
 from sqlalchemy import ColumnElement, exists, or_, select, union
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.db.agent_models import AgentNote
 from jess.db.brain_models import BrainPage
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.calendar_write_models import EventChangeRow
 from jess.db.connection_models import CalendarRow
 from jess.db.effect_models import EffectRow
-from jess.db.models import Change, Item, ItemEvent, Label, WaitingOn
+from jess.db.models import Change, ChangeSet, Item, ItemEvent, Label, WaitingOn
 from jess.db.people_models import Organisation, Person
 from jess.db.time_models import Run
 from shared.calendar_contract import OwnEventAction
@@ -35,7 +36,8 @@ _WRITES_WORDS = (
 
 def _changed(table: str, *columns: str) -> Any:  # noqa: ANN401 - a query of ids
     """The rows of a table whose words a tainted run wrote."""
-    tainted = select(Run.change_set_id).where(Run.tainted, Run.change_set_id.is_not(None))
+    runs = select(Run.change_set_id).where(Run.tainted, Run.change_set_id.is_not(None))
+    tainted = union(runs, select(ChangeSet.id).where(ChangeSet.outside))
     wrote = or_(*(Change.after.has_key(name) for name in columns))
     return select(Change.row_id).where(Change.change_set_id.in_(tainted), Change.table_name == table, wrote)
 
@@ -66,8 +68,9 @@ def event_is_outside() -> ColumnElement[bool]:
 def _whole_is_outside() -> ColumnElement[bool]:
     waits = select(WaitingOn.item_id).where(WaitingOn.id.in_(_changed("waiting_on", "who", "what")))
     noted = select(ItemEvent.item_id).join(Run, Run.id == ItemEvent.run_id).where(Run.tainted, ItemEvent.text != "")
+    working = select(AgentNote.item_id).where(AgentNote.id.in_(_changed("agent_notes", "link")))
     wrote = _changed("items", "title", "body")
-    return or_(Item.tainted, Item.id.in_(wrote), Item.id.in_(waits), Item.id.in_(noted))
+    return or_(Item.tainted, Item.id.in_(wrote), Item.id.in_(waits), Item.id.in_(noted), Item.id.in_(working))
 
 
 async def outside_items(session: AsyncSession, titles: Collection[UUID], whole: Collection[UUID] = ()) -> set[UUID]:

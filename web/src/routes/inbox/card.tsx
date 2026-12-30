@@ -11,6 +11,7 @@ import { FailureCard } from "@/components/failure";
 import { Markdown } from "@/components/markdown";
 import type { Formatter } from "@/lib/format";
 import { AccountCard } from "@/routes/inbox/account-card";
+import { AgentAdded } from "@/routes/inbox/agent-card";
 import { ApproveCard } from "@/routes/inbox/approve-card";
 import { type Answer, type Answering, useCardKeys } from "@/routes/inbox/answering";
 import {
@@ -29,7 +30,7 @@ import { HandOff, MailDraft, WriteReply } from "@/routes/inbox/mail-cards";
 import { isHandOff, isMailDraft, isWriteReply } from "@/routes/inbox/mail-data";
 import { MailDay, Strangers } from "@/routes/inbox/mail-day";
 import { KitCard } from "@/routes/inbox/kit-card";
-import { besideOf, FAILED, footOf } from "@/routes/inbox/time-words";
+import { besideOf, type BesideOf, FAILED, footOf } from "@/routes/inbox/time-words";
 import { OfferedRule } from "@/routes/rules/offered";
 import { BACKUPS, BUCKET_SETUP } from "@/routes/settings/backups-data";
 import { useFormat } from "@/shell/format";
@@ -227,6 +228,15 @@ function Account({ card, soon, ...on }: { card: Card; soon: boolean } & Answerin
   return <AccountCard card={card} decideBy={decideBy(card, soon, useFormat())} {...on} />;
 }
 
+function Added({
+  soon,
+  onLater,
+  ...rest
+}: { card: Card; beside: BesideOf<"agent"> } & Asking & Answering) {
+  const when = { ...decideBy(rest.card, soon, useFormat()), onLater };
+  return <AgentAdded decideBy={when} {...rest} />;
+}
+
 function Found({
   soon,
   onLater,
@@ -268,6 +278,8 @@ export function InboxCard({
   if (isAccount(card)) return <Account card={card} soon={soon} {...on} />;
   if (isWeeklyReview(card)) return <WeeklyReview card={card} {...on} />;
   if (card.kind === FAILED || isRestoreTest(card)) return <Failed card={card} {...on} />;
+  const added = besideOf(card, "agent");
+  if (added) return <Added card={card} beside={added} soon={soon} onLater={onLater} {...on} />;
   const asked = <Question card={card} soon={soon} across={across} onLater={onLater} {...on} />;
   return isFound(card) ? (
     <Found card={card} soon={soon} onLater={onLater} otherwise={asked} {...on} />

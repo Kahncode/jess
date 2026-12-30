@@ -1,8 +1,8 @@
 """
 APIs connected from their description: where it was read, what waits for your yes, and what you accepted
 
-Revision ID: 0103
-Revises: 0102
+Revision ID: 0104
+Revises: 0103
 Create Date: 2026-12-30
 """
 
@@ -21,8 +21,8 @@ from jess.migrations.user_data import (
     user_id_column,
 )
 
-revision: str = "0103"
-down_revision: str | None = "0102"
+revision: str = "0104"
+down_revision: str | None = "0103"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
