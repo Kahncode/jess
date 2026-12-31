@@ -35,6 +35,11 @@ class ImportRow(Base):
         CheckConstraint("(state = 'failed') = (failure IS NOT NULL) AND (failure IS NULL) = (why IS NULL)", name="why"),
         CheckConstraint("(state = 'ready') = (read_at IS NOT NULL)", name="read_at"),
         CheckConstraint("tries >= 0", name="tries"),
+        CheckConstraint(
+            "going IS NULL OR (going IN ('grouping', 'parts', 'paused', 'stopped', 'done') AND state = 'ready')",
+            name="going",
+        ),
+        CheckConstraint("(stuck IS NULL) = (stuck_why IS NULL) AND go_tries >= 0", name="stuck"),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
@@ -51,6 +56,16 @@ class ImportRow(Base):
     lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     tries: Mapped[int] = mapped_column(Integer, server_default="0")
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Going through it (`jess.commands.importing`): `grouping` its pieces, then its `parts`. None: not started
+    going: Mapped[str | None] = mapped_column(Text)
+    # A short page on all of it, which each part's run is told: a model's words, so someone else's
+    page: Mapped[str | None] = mapped_column(Text)
+    # The run that groups it, and of its last try, when it failed, why and when it is tried again
+    go_run_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("runs.id"))
+    stuck: Mapped[str | None] = mapped_column(Text)
+    stuck_why: Mapped[str | None] = mapped_column(Text)
+    go_tries: Mapped[int] = mapped_column(Integer, server_default="0")
+    next_try_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # You asked to delete the dump; its rows stay
     delete_asked: Mapped[bool] = mapped_column(Boolean, server_default=false())
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -85,7 +100,10 @@ class ImportPiece(Base):
         CheckConstraint("(compared = 'new') = (earlier_id IS NULL)", name="earlier"),
         # One that holds only secrets has no hash: there is nothing to guess them from
         CheckConstraint("left_out = (sha256 IS NULL) AND left_out = (compared IS NULL)", name="left_out"),
-        CheckConstraint("decision IS NULL OR (decision IN ('kept', 'refused') AND NOT left_out)", name="decision"),
+        CheckConstraint(
+            "decision IS NULL OR (decision IN ('kept', 'refused', 'left_out') AND NOT left_out)", name="decision"
+        ),
+        CheckConstraint("(decision IS NOT DISTINCT FROM 'left_out') = (reason IS NOT NULL)", name="reason"),
         CheckConstraint("(decision IS NULL) = (decided_at IS NULL)", name="decided_at"),
         CheckConstraint("num_nulls(became_kind, became_ref, became_version) IN (0, 3)", name="became"),
         Index("ix_import_pieces_import_id_id", "import_id", "id"),
@@ -113,9 +131,11 @@ class ImportPiece(Base):
     compared: Mapped[str | None] = mapped_column(Text)
     earlier_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("import_pieces.id"), index=True)
     # The part of the import it is asked about in
-    part: Mapped[str | None] = mapped_column(Text)
+    part_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("import_parts.id"), index=True)
     # What was decided, and what it became: carried over from the earlier one while it stays the same
     decision: Mapped[str | None] = mapped_column(Text)
+    # Of one that Jess left out: why
+    reason: Mapped[str | None] = mapped_column(Text)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     became_kind: Mapped[str | None] = mapped_column(Text)
     became_ref: Mapped[str | None] = mapped_column(Text)

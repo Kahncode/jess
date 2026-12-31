@@ -82,6 +82,8 @@ RUN_COMMANDS = frozenset(
         "plan.close_cards",
         "decisions.raise",
         "decisions.raise_approval",
+        # An import that is gone through ends, as you say in its chat
+        "imports.stop",
         # An effect outside Jess: the command itself decides whether it begins, or a card asks (`jess.commands.effects`)
         "effects.request",
         # What an effect did to an event of yours, which the turn's undo puts back: the write itself is the effect's
@@ -113,13 +115,16 @@ class GivenTo(StrEnum):
     RESEARCHER = "researcher"
     # A turn that answers another agent of yours, in its chat
     AGENT = "agent"
+    # One that looks at a dump and groups it: only the tools that read it
+    IMPORT = "import"
 
 
 IN_INTERVIEWS = frozenset({GivenTo.INTERVIEW})
 RESEARCHERS = frozenset({GivenTo.RESEARCHER})
 # What it asks for is done as the key's own, never as yours
 FOR_AGENTS = frozenset({GivenTo.AGENT})
-EVERY_RUN = frozenset(GivenTo) - IN_INTERVIEWS - RESEARCHERS - FOR_AGENTS
+IMPORTERS = frozenset({GivenTo.IMPORT})
+EVERY_RUN = frozenset(GivenTo) - IN_INTERVIEWS - RESEARCHERS - FOR_AGENTS - IMPORTERS
 # A sub-run never asks you anything: only the run that started it does (tech §1.4)
 NOT_SUB_RUNS = EVERY_RUN - {GivenTo.SUB_RUN}
 SUB_RUNS = RESEARCHERS | {GivenTo.SUB_RUN}

@@ -10,6 +10,7 @@ import pytest
 from jess.commands import Actor, undo
 from jess.commands.skills.listing import skill_index
 from jess.db.database import Database
+from jess.library.tree import script_path, seed
 from jess.settings import DataSettings, JessSettings
 from jess.skills import written
 from jess.skills.written import BadSkillError, Content, read_skill
@@ -65,7 +66,8 @@ def test_a_skill_over_a_limit_is_refused_with_why(text: str, example: str | None
 def test_the_skills_that_come_with_jess_are_within_the_limits() -> None:
     for name, content in written.shipped().items():
         assert content.example
-        read_skill(name, content)
+        # A script it names is one a new instance has
+        assert {script_path(each) for each in read_skill(name, content).scripts} <= seed().keys()
 
 
 async def test_what_you_change_by_hand_is_yours_and_in_use_once_it_can_be(desk: SkillDesk) -> None:

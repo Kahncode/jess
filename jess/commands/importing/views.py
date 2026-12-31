@@ -1,0 +1,123 @@
+"""The parts of an import as the API shows them (features §4b)."""
+
+from datetime import date, datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jess.commands.importing.becoming import BECOMES, KeptOption, Outcome, PartKind, RuleBecomes, TaskBecomes
+from jess.commands.importing.moving import parts_of
+from jess.commands.importing.proposing import get_part, paths_of, pieces_of, questions_of, things_of
+from jess.commands.imports.views import get_import
+from jess.db.import_models import ImportPiece
+from jess.db.import_part_models import ImportPart, ImportThing
+from jess.db.models import Item
+
+
+class ImportPartView(BaseModel):
+    id: UUID
+    import_id: UUID
+    kind: PartKind
+    # In someone else's words
+    title: str
+    # `waiting` for its turn; for good, for a kind nothing goes through yet. `prepared`: its card waits for room
+    state: Literal["waiting", "preparing", "prepared", "asked"]
+    pieces: int
+    # Of its last try, when it failed
+    failure: str | None
+    why: str | None
+    answer: Literal["kept", "skipped"] | None
+    answered_at: datetime | None
+
+
+class ImportedTaskNow(BaseModel):
+    """The task it is already, as it is now in Jess."""
+
+    id: UUID
+    title: str
+    notes: str
+    due: date | None
+    priority: str | None
+    status: str
+
+
+class ImportThingView(BaseModel):
+    id: UUID
+    # Where it is in the dump
+    paths: list[str]
+    # None: nothing was made of it
+    becomes: TaskBecomes | RuleBecomes | None
+    there: ImportedTaskNow | None
+    why: str
+    outcome: Outcome
+
+
+class ImportQuestionView(BaseModel):
+    id: UUID
+    title: str
+    options: list[str]
+    # The number of the one you picked, from 0
+    answer: int | None
+
+
+class ImportPartDetail(ImportPartView):
+    things: list[ImportThingView]
+    questions: list[ImportQuestionView]
+
+
+async def list_parts(session: AsyncSession, import_id: UUID) -> list[ImportPartView]:
+    """In the order they are gone through."""
+    await get_import(session, import_id)
+    query = select(ImportPiece.part_id, func.count()).where(ImportPiece.import_id == import_id)
+    counts = {each[0]: each[1] for each in await session.execute(query.group_by(ImportPiece.part_id))}
+    # Of one gone through, what its card is about: a file may be on several
+    each_one = select(ImportThing.part_id, func.unnest(ImportThing.piece_ids).label("piece_id")).join(ImportPart)
+    shown = each_one.where(ImportPart.import_id == import_id).distinct().subquery()
+    query = select(shown.c.part_id, func.count()).group_by(shown.c.part_id)
+    counts |= {each[0]: each[1] for each in await session.execute(query)}
+    return [_part(each, counts.get(each.id, 0)) for each in await parts_of(session, import_id)]
+
+
+def _part(part: ImportPart, pieces: int) -> ImportPartView:
+    names = ("id", "import_id", "kind", "title", "state", "failure", "why", "answer", "answered_at")
+    return ImportPartView.model_validate({name: getattr(part, name) for name in names} | {"pieces": pieces})
+
+
+async def read_part(session: AsyncSession, part_id: UUID) -> ImportPartDetail:
+    part = await get_part(session, part_id)
+    found = await things_of(session, part_id)
+    path_of = await paths_of(session, found)
+    pieces = path_of or await pieces_of(session, part_id)
+    things = [(each, None if each.becomes is None else BECOMES.validate_python(each.becomes)) for each in found]
+    same = {each.same_as for _, each in things if isinstance(each, TaskBecomes) and each.same_as}
+    there = {each.id: _there(each) for each in (await session.execute(select(Item).where(Item.id.in_(same)))).scalars()}
+    questions = [
+        ImportQuestionView(
+            id=each.id,
+            title=each.title,
+            options=[KeptOption.model_validate(option).label for option in each.options],
+            answer=each.answer,
+        )
+        for each in await questions_of(session, part_id)
+    ]
+    shown = [
+        ImportThingView(
+            id=each.id,
+            paths=list(dict.fromkeys(path_of[piece_id] for piece_id in each.piece_ids if piece_id in path_of)),
+            becomes=becomes,
+            there=there.get(becomes.same_as) if isinstance(becomes, TaskBecomes) and becomes.same_as else None,
+            why=each.why,
+            outcome=Outcome(each.outcome),
+        )
+        for each, becomes in things
+    ]
+    return ImportPartDetail(**dict(_part(part, len(pieces))), things=shown, questions=questions)
+
+
+def _there(item: Item) -> ImportedTaskNow:
+    return ImportedTaskNow(
+        id=item.id, title=item.title, notes=item.body, due=item.due, priority=item.priority, status=item.status
+    )

@@ -20,6 +20,7 @@ const PLACES: Record<FoundIn["place"], [named: string, unnamed: string]> = {
   email: ["The email", "An email"],
   source: ["The file", "A file"],
   web: ["The web page", "A web page"],
+  import: ["What you brought over,", "Something you brought over"],
   tool: ["Something I looked up", "Something I looked up"],
 };
 
