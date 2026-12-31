@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.decisions.answering import open_card
 from jess.commands.decisions.beside import Beside
 from jess.commands.decisions.effects import close
-from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
+from jess.commands.decisions.kinds import AnyAnswer, CardWords, DecisionKind, register_kind
 from jess.commands.decisions.templates import ChooseAnswer, Template
 from jess.commands.decisions.views import Answered, DecisionState, DecisionView, card_view, database_now, item_space
 from jess.commands.items.common import quoted
@@ -132,6 +132,7 @@ def _items_of(about: Offer | NoPlace) -> dict[UUID, str]:
 
 class _PlanCard(DecisionKind):
     template = Template.CHOOSE
+    words = CardWords.ITEMS
 
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:
         if isinstance(answer, ChooseAnswer) and answer.option in (WayOutKind.NEXT_WEEK, WayOutKind.DROP):

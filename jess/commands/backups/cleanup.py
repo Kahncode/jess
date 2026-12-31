@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.beside import Beside, CleanupBeside
 from jess.commands.decisions.effects import ActionRef
-from jess.commands.decisions.kinds import AnyAnswer, ApprovalKind, register_kind
+from jess.commands.decisions.kinds import AnyAnswer, ApprovalKind, CardWords, register_kind
 from jess.commands.decisions.raising import RaiseApproval, approval
 from jess.commands.decisions.templates import ApproveAnswer, ApprovePayload, Fact, PlainText
 from jess.commands.decisions.views import DecisionView, database_now
@@ -146,6 +146,7 @@ def _backups(count: int) -> str:
 
 class CleanupKind(ApprovalKind):
     name = "backups.delete_old"
+    words = CardWords.OURS
     this_week = True
     undated = "The backups go on, over the limit you set, until you say yes"
 

@@ -5,7 +5,7 @@ What a chat's model reads (tech §4.5), in one order, so that the provider's cac
    chat's item, your soul file, the indexes of the scripts and the skills, the core facts, then the tools. Kept with the chat until it is compacted, so it is byte for byte the same in every
    turn: what you save meanwhile is read from then on.
 2. The boundary of the cache (`jess.agents.loop`).
-3. What was said, then what is true now: the time, the chat's items or page of the brain, your scheduling rules, how the
+3. What was said, then what is true now: the time, the chat's items, card of the Inbox or page of the brain, your scheduling rules, how the
    interview about your writing goes, the work it handed over, the guide you are on, and the core facts once they aren't those of the stable part.
    Each is given again only once it changed, so nothing said before is rewritten.
 """
@@ -28,6 +28,7 @@ from jess.agents.history import restored, settled
 from jess.agents.prompts import prompt
 from jess.ai.failures import RequestRefusedError
 from jess.assistant import assistant_name
+from jess.chat.cards_told import tell_cards
 from jess.chat.pictures import with_pictures
 from jess.chat.routines import before_part, routine_part
 from jess.chat.runs_of import live_work
@@ -153,9 +154,14 @@ async def _work_now(session: AsyncSession, chat_id: UUID) -> str:
 
 
 async def about_now(held: HeldRun, gate: Gate, chat: Chat) -> list[str]:
-    """What the chat is on: its items, the page it was opened on, and for a part of a routine what came before it."""
+    """What the chat is on: its items, its card of the Inbox, the page it was opened on, and for a part of a routine what came before it."""
     items = await items_now(held.work(), gate, chat.id)
-    return [items, *await page_now(held.work(), gate, chat.page), *await before_part(held, gate, chat.id)]
+    return [
+        items,
+        *await cards_now(held.work(), gate, chat.id),
+        *await page_now(held.work(), gate, chat.page),
+        *await before_part(held, gate, chat.id),
+    ]
 
 
 async def items_now(work: Work, gate: Gate, chat_id: UUID) -> str:
@@ -168,6 +174,14 @@ async def items_now(work: Work, gate: Gate, chat_id: UUID) -> str:
         about = (await linked_items(session, chat_id))[:_MOST_ITEMS]
     said = await tell_items(work, gate, about)
     return _block("items of this chat", "\n".join(said) or "None")
+
+
+async def cards_now(work: Work, gate: Gate, chat_id: UUID) -> list[str]:
+    """The card of the Inbox the chat is about, and what was answered in it: sources of its run, checked and marked."""
+    if (told := await tell_cards(work, gate, chat_id)) is None:
+        return []
+    in_hand, closed = told
+    return [_block("inbox card", in_hand), _block("inbox cards before it", closed)]
 
 
 async def page_now(work: Work, gate: Gate, path: str | None) -> list[str]:

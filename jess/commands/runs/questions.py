@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
 from jess.commands.decisions.answering import AnswerDecision, DismissDecision
-from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
+from jess.commands.decisions.kinds import AnyAnswer, CardWords, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import (
     ANSWER,
@@ -80,6 +80,7 @@ def answered(card: Decision) -> Answer | None:
 
 
 class _Question(DecisionKind):
+    words = CardWords.RUN
     undated = "Its run says when it needs an answer, if at all, and waits until then"
 
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:  # noqa: ARG002
@@ -147,9 +148,14 @@ async def drop_questions(session: AsyncSession, *, run_id: UUID | None = None, c
         await execute(session, DismissDecision(decision_id=card.id, version=card.version), actor=Actor.SYSTEM)
 
 
+def asked_in(chat_id: UUID) -> ColumnElement[bool]:
+    """The card is a question of the chat's turns."""
+    return Decision.kind.in_(_NAMES) & (Decision.about["chat_id"].astext == str(chat_id))
+
+
 async def open_question(session: AsyncSession, chat_id: UUID) -> UUID | None:
     """What the chat's turn asks."""
-    return await _open(session, Decision.about["chat_id"].astext == str(chat_id))
+    return await _open(session, asked_in(chat_id))
 
 
 async def open_question_of(session: AsyncSession, run_id: UUID) -> UUID | None:
