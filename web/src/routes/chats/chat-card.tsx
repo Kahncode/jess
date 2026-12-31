@@ -14,7 +14,18 @@ const NO_KEYS = {};
 const always = () => true;
 
 /** A card to answer here; gone once it is, and back with the reason when the answer is refused. */
-export function ChatCard({ card, back, foot }: { card: Card; back: string; foot?: ReactNode }) {
+export function ChatCard({
+  card,
+  back,
+  foot,
+  armed = always,
+}: {
+  card: Card;
+  back: string;
+  foot?: ReactNode;
+  /** Whether a press counts now; see `ApprovalCard`. */
+  armed?: (() => boolean) | undefined;
+}) {
   const answerCard = useAnswerCard(back);
   const { queued, refused, forget } = useAnswers();
   const [answered, setAnswered] = useState(false);
@@ -46,7 +57,7 @@ export function ChatCard({ card, back, foot }: { card: Card; back: string; foot?
           key={now.version}
           card={now}
           soon={false}
-          armed={always}
+          armed={armed}
           onAnswer={(value, label) => {
             answerCard(now, value, label, () => {
               setAnswered(false);
