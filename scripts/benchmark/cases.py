@@ -18,6 +18,7 @@ from benchmark.briefing_cases import BriefingCase
 from benchmark.import_cases import ImportCase
 from benchmark.judging import Case, Data, Ended, Verdict
 from benchmark.mail_cases import MailCase
+from benchmark.offer_cases import OfferCase
 from benchmark.research_cases import ResearchCase
 from benchmark.source_cases import SourceCase
 from benchmark.text_cases import DraftingCase, TextCase, Worded
@@ -215,6 +216,7 @@ JOBS: dict[str, type[_File]] = {
     "mail": _File[MailCase],
     "sources": _File[SourceCase],
     "import": _File[ImportCase],
+    "offers": _File[OfferCase],
     "research": _File[ResearchCase],
     "meetings": _File[MeetingCase],
     "follow-ups": _File[FollowUpCase],
