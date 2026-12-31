@@ -80,6 +80,8 @@ async def test_an_app_of_tasks_comes_in_whole(tasks: AppImport) -> None:
     assert (await tasks.importing.desk.run(count)).scalar_one() == 300
     assert row["counts"] == [{"kind": "tasks", "came": 300, "said": 300, "unread": 0}]
     assert "Tasks: 300, all of them" in (await tasks.said())[0]
+    # You added no file: the chat never shows one as yours
+    assert (await tasks.get(f"/api/imports/{import_id}"))["from_app"] is True
     # It was gone through by itself, up to the cards
     assert await tasks.cards()
 

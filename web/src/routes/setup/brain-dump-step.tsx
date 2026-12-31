@@ -3,7 +3,7 @@
 
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import { type SubmitEvent, useEffect, useEffectEvent, useState } from "react";
+import { type SubmitEvent, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { api } from "@/api/client";
 import { Card, Warning } from "@/components/surfaces";
@@ -11,6 +11,7 @@ import { Review } from "@/routes/added/review";
 import { choicesQuery, isPicked } from "@/routes/models/data";
 import { refusalText } from "@/routes/settings/data";
 import { Say, StepEnd } from "@/routes/setup/frame";
+import { BringItOver } from "@/routes/setup/bring-it-over";
 import { onboardingQuery } from "@/routes/setup/progress";
 import { StepContext, useStep, useStepSubmit } from "@/routes/setup/step";
 import { useAdding } from "@/shell/adding/context";
@@ -95,10 +96,13 @@ interface DumpProps {
   onSorted: () => void;
 }
 
-function Dump({ typed: { text, pasted }, onType, some, recorded, onSorted }: DumpProps) {
+function Dump({ typed, onType, some, recorded, onSorted }: DumpProps) {
+  const { text, pasted } = typed;
   const { view, addText } = useAdding();
   const [refused, setRefused] = useState("");
   const [saving, setSaving] = useState(false);
+  // Trying again to bring things over doesn't add it twice
+  const kept = useRef("");
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const said = text.trim();
@@ -156,6 +160,17 @@ function Dump({ typed: { text, pasted }, onType, some, recorded, onSorted }: Dum
             </p>
           )}
           {refused && <Warning>{refused}</Warning>}
+          <Card>
+            <BringItOver
+              before={async () => {
+                // What is typed already is sorted meanwhile, and its questions wait in the Inbox
+                const said = text.trim();
+                if (!said || said === kept.current) return;
+                await addText(said, pasted ? "pasted" : "typed", NOTHING_BESIDE);
+                kept.current = said;
+              }}
+            />
+          </Card>
           <StepEnd go="Sort it" action="sort" busy={saving} />
         </form>
       )}

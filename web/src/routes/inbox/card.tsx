@@ -25,6 +25,7 @@ import {
   isUncertain,
   isWeeklyReview,
 } from "@/routes/inbox/data";
+import { PartToKeep } from "@/routes/imports/part-in-inbox";
 import { FoundThings } from "@/routes/inbox/found-card";
 import { InjectionWarning, Uncertain } from "@/routes/inbox/effect-cards";
 import { HandOff, MailDraft, WriteReply } from "@/routes/inbox/mail-cards";
@@ -286,6 +287,8 @@ export function InboxCard({
   const added = besideOf(card, "agent");
   if (added) return <Added card={card} beside={added} soon={soon} onLater={onLater} {...on} />;
   const asked = <Question card={card} soon={soon} across={across} onLater={onLater} {...on} />;
+  const part = besideOf(card, "import_part");
+  if (part) return <PartToKeep key={card.id} beside={part} otherwise={asked} {...on} />;
   return isFound(card) ? (
     <Found card={card} soon={soon} onLater={onLater} otherwise={asked} {...on} />
   ) : (

@@ -48,6 +48,11 @@ class LeftOutSaid(_Said):
     reason: Why
 
 
+class TaskLeftOutSaid(LeftOutSaid):
+    # What it would be called: the user can take it back
+    title: Annotated[Title, BeforeValidator(storable)] | None = None
+
+
 class ChangeSaid(_Said):
     # The numbers of the tasks it changes, in the order of `tasks`, from 0
     tasks: Annotated[list[_Number], Field(min_length=1, max_length=_MOST_SAID)]
@@ -85,7 +90,7 @@ class TaskSaid(_Said):
 
 class TasksSaid(_Said):
     tasks: Annotated[list[TaskSaid], Field(max_length=_MOST_SAID)]
-    left_out: Annotated[list[LeftOutSaid], Field(max_length=MOST_THINGS)] = []
+    left_out: Annotated[list[TaskLeftOutSaid], Field(max_length=MOST_THINGS)] = []
     questions: Annotated[list[QuestionSaid], Field(max_length=3)] = []
 
 
@@ -190,4 +195,11 @@ def rules_as_things(said: RulesSaid, pieces: Mapping[int, UUID]) -> list[NewThin
 
 def _out(said: Sequence[LeftOutSaid], pieces: Mapping[int, UUID], used: Collection[int]) -> list[NewThing]:
     """One whose text led to something isn't left out too: what was said of it is on that."""
-    return [left_out([pieces[each.of]], each.reason) for each in said if each.of not in used]
+    return [_left_out(each, pieces[each.of]) for each in said if each.of not in used]
+
+
+def _left_out(said: LeftOutSaid, piece_id: UUID) -> NewThing:
+    if not isinstance(said, TaskLeftOutSaid) or said.title is None:
+        return left_out([piece_id], said.reason)
+    becomes = TaskBecomes(title=said.title)
+    return NewThing(piece_ids=(piece_id,), becomes=becomes, why=said.reason, outcome=Outcome.LEFT_OUT)

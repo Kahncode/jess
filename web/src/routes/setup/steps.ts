@@ -182,6 +182,15 @@ export const SETUP_STEPS: SetupStep[] = [
 
 export const FEATURES: Feature[] = [
   {
+    id: "import",
+    title: "Bring your things from another assistant?",
+    line: "Tasks and how to work with you come over one part at a time, and you say yes to each.",
+    // Its card has Bring it over beside the brain dump
+    step: "brain-dump",
+    // Going through what you bring takes a model
+    when: doneWhen(choicesQuery, isPicked),
+  },
+  {
     // Marked as met once you choose what Jess may do in a mailbox (jess/commands/mail/choosing.py)
     id: "mail",
     title: "Connect your mail too?",
