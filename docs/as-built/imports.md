@@ -93,7 +93,7 @@ However large the dump, each run reads one part of it, and you answer one part a
 
 Nothing of the old code runs, and none is copied: each is read, and written again from what it does.
 
-- **A part is read in one call** (`work_run.py`), with the scripts, skills and routines you have, and what a routine shows by itself. For each thing it says what it does and what it becomes, with why, in plain words: code in them is refused.
+- **A part is read in one call** (`work_run.py`), with the scripts, skills and routines you have, and what a routine shows by itself. For each thing it says what it does and what it becomes, with why, in plain words: code in them is refused. A text of over 100,000 characters is left out, with that as its reason.
 
 | It becomes | When |
 | --- | --- |
@@ -106,8 +106,8 @@ Nothing of the old code runs, and none is copied: each is read, and written agai
 - **Keep** (`keeping_work.py`) adds the routine at once, off, with its time and its parts, and the reminder. A time Jess has no word for becomes the nearest, and the card says so. A name that is taken gets a number.
 - **Then its scripts and skills are written** (`making.py`, `writing_run.py`), one at a time, those of a routine first. A model with [no tools and no grant](runs.md) gets what the card said, the old text, checked for orders and marked, and what the library has to build on; never your data, since what it writes may reach the web. Code refuses an answer that is mostly the old one's lines (`written.py`). A script passes [the checks](scripts.md#the-checks), a skill its example, and it is then [a change that waits](scripts.md#changes-that-wait), as anything from outside.
 - **Your yes to the card was the yes to it,** so code then uses it (`imports.use_written`), once it is checked again. While the sandbox or the vault doesn't answer, or the library goes on changing, what was written is kept and its use is tried again every minute: you aren't asked. A service it wants to reach still [asks](scripts.md#services).
-- **Until all of a routine's parts are in use,** it can't be tried or turned on (409 `part_not_ready`). Once they are, and no service waits for you, one card says so (`imports.routine_ready`, `made.py`): **Try it** runs it once, and what it gave comes with **Turn it on**, as for [any you asked for](routines.md#asked-for-in-a-chat).
-- **After 3 tries** a card says what is missing, about the task and never about code (`imports.cant_make`, `making_cards.py`). **Leave it out** takes the part out of its routine, or the routine away when that was all of it. **Try again** starts over.
+- **Until all of a routine's parts are in use,** it can't be tried or turned on (409 `part_not_ready`). Once they are, and no service waits for you, one card says so, once for the parts it has (`imports.routine_ready`, `made.py`): **Try it** runs it once, and what it gave comes with **Turn it on**, as for [any you asked for](routines.md#asked-for-in-a-chat).
+- **After 3 tries** a card says what is missing, about the task and never about code (`imports.cant_make`, `making_cards.py`). **Leave it out** takes the part out of its routine, or the routine away when that was all of it. **Try again** starts over. A run that was cut, or that a failure or a spending limit stopped, isn't one of those tries: it is done again later, and the card comes only after 5 failures that cost something, or when trying again can't help.
 - **Where each is,** `GET /api/imports/parts/{part_id}` says for each thing: `making` (`waiting`, `writing`, `written`, `made`, `failed`), and what is `missing`.
 - **Undo of Keep** takes the routine back, and what isn't written yet isn't. A script or a skill already in use has an Undo of its own, in Activity.
 - **Again:** a job, a script or a skill that didn't change isn't asked about. One that did changes what it became. If you changed that in Jess meanwhile, or removed the routine, the card proposes to leave it. A routine that gets a part that isn't in use yet goes off until you tried it.
@@ -115,7 +115,7 @@ Nothing of the old code runs, and none is copied: each is read, and written agai
 ### When it stops
 
 - **A failure or a spending limit** is noted on the part, or on the import while grouping, with why. That part alone is tried again, later each time. After 5 failures that cost something, or when trying again can't help, it pauses and waits for you.
-- **Pause:** the run at work ends, and nothing starts after it. **Stop** is for good: the run is cut and the open cards close. What you kept stays.
+- **Pause:** the run at work ends, and nothing starts after it. **Stop** is for good: the run is cut and the open cards close. What you kept stays, and its scripts and skills are still written. Once every part is answered there is nothing to pause or stop: both are refused, also while those are written.
 - **An undo** of an answer brings its card back, even as a fourth.
 - **At the end,** once every part but those of notes is answered, and if you kept any, a card (`imports.cleanup`) offers a task to clean up where it came from: what came over and from where, the old job of each routine, to stop there once Jess runs it, and a message to paste there. It is asked once for an import. When it came from an app that has an action, the task says that Jess [can do it](#cleaning-up-there). While the task is open, each routine you turn on adds its old job to its notes, once.
 
