@@ -77,7 +77,7 @@ However large the dump, each run reads one part of it, and you answer one part a
 | You | What happens |
 | --- | --- |
 | answer a question, `POST /api/imports/questions/{id}/answer` with `option` | what the card proposes changes; to answer again, undo it |
-| skip a thing or take it back, `PUT /api/imports/things/{id}/skipped` | Keep leaves it out, or not. One Jess left out itself (`left_out`) can be taken back too, when it says what it would become: a task done already, or one that looks like a test |
+| skip a thing or take it back, `PUT /api/imports/things/{id}/skipped` | Keep leaves it out, or not. One Jess left out itself (`left_out`) can be taken back too, when it says what it would become: a task done already, or one that looks like a test, but not one that came over before, as it would be made twice |
 | **Keep**, the card's answer | all that is still proposed is made in one change, with one Undo |
 | **Skip**, the card's answer | nothing of it is made; it isn't asked about again while it stays the same |
 
