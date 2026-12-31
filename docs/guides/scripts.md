@@ -21,7 +21,7 @@ data/skills/
 
 - **Only `shared/` and `scripts/` are written in.** A module's name is in lower case, with digits and underscores, 60 characters at most. `library/needs.py` and the `__init__.py` files are Jess's own.
 - **`pyproject.toml`'s `dependencies` and `uv.lock` are written by code,** from what the modules declare. A package that no module needs any more goes.
-- **A new instance starts** with three shared modules: `amounts` (reads and writes an amount in any common form), `dates` (reads a date in English, French or Spanish) and `tables` (CSV with any separator).
+- **A new instance starts** with three shared modules: `amounts` (reads and writes an amount in any common form), `dates` (reads a date in English, French or Spanish) and `tables` (CSV with any separator); and one script, `export_prompt`, which the skill [import](../../jess/skills/shipped/import/SKILL.md) names.
 
 ## A script
 
@@ -155,7 +155,7 @@ It is [jess/library/seed/](../../jess/library/seed/pyproject.toml), a project of
 - **Check it:** `uv run pytest tests/test_library_checks.py -n 0` runs the library's own checks on it.
 - **Lock it again,** after changing its `pyproject.toml`: `uv lock --project jess/library/seed`. It takes no version under 7 days old.
 - **Its lock also makes the sandbox's image:** ruff, pyright, pytest and Pydantic are installed there from it, by hash. Dependabot proposes newer ones.
-- **It reaches new instances only.** One that has a library keeps its own.
+- **It reaches new instances only.** One that has a library keeps its own, so a skill that names a script of it also says what to do without.
 
 ## Changing a skill that comes with Jess
 

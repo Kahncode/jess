@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.db.library_models import LibraryFile
 from jess.library.checks import Checked
 from jess.library.described import description_of, packages_of
+from jess.library.graph import users_of
 from jess.library.needing import all_needs
 from jess.library.tree import Tree, is_script, is_test, script_name
 
@@ -25,6 +26,10 @@ class Types:
 
     takes: dict[str, Any] | None
     gives: dict[str, Any] | None
+
+
+# Of a script that came with Jess and was never checked here
+NOT_RECORDED = Types(None, None)
 
 
 async def types_of(session: AsyncSession) -> dict[str, Types]:
@@ -48,9 +53,12 @@ def _differences(before: Tree, was: Mapping[str, Types], checked: Checked) -> It
             yield f"the script {script_name(path)} says something else of what it does"
     if packages_of(now) != packages_of(before):
         yield "the library needs other packages"
+    touched = users_of([each for each in {*before, *now} if before.get(each) != now.get(each)], {**before, **now})
     for path in sorted(each for each in before if is_script(each) and each in now):
         if all_needs(path, now) != all_needs(path, before):
             yield f"the script {script_name(path)} needs other tools, services, keys or packages"
         said, types = checked.scripts.get(path), was.get(path)
+        if types == NOT_RECORDED and path not in touched:
+            continue  # Nothing to compare with, and nothing it is made of changed
         if said is not None and types is not None and types != Types(said.takes, said.gives):
             yield f"the script {script_name(path)} takes or gives something else"

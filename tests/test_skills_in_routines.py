@@ -17,8 +17,8 @@ from jess.settings import DataSettings, JessSettings
 from tests.brain_desk import data_folder
 from tests.conftest import ScratchDatabase
 from tests.fake_openrouter import calls, says
+from tests.model_run_rows import MODEL_RUNS
 from tests.routine_desk import own
-from tests.run_rows import MODEL_RUNS
 from tests.skill_desk import EXAMPLE, FAILS, PASSES, SkillDesk, answers, skill, skill_desk
 
 FIXED = {

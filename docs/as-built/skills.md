@@ -1,11 +1,11 @@
 # Skills
 
-A written way of doing what code can't decide: Jess reads one, follows it with care, and keeps your own changes to it (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D173](../spec/decisions.md). `jess/skills/`, `jess/commands/skills/`, `jess/tools/skills.py`, `skills_writing.py` and `theme.py`, `jess/api/skills.py`; migrations 0108, 0109 and 0111; tables `skills`, `skill_checks` and `skill_uses`, and the drafts of [the script library](scripts.md#changes-that-wait).
+A written way of doing what code can't decide: Jess reads one, follows it with care, and keeps your own changes to it (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D173](../spec/decisions.md). `jess/skills/`, `jess/commands/skills/`, `jess/tools/skills.py`, `skills_writing.py` and `theme.py`, `jess/api/skills.py`; migrations 0108, 0109 and 0112; tables `skills`, `skill_checks` and `skill_uses`, and the drafts of [the script library](scripts.md#changes-that-wait).
 
 | Where | What |
 | --- | --- |
 | [jess/skills/](../../jess/skills/__init__.py) | what works on the text alone: how a skill is written and its limits, its recorded example, and a release's version put together with yours |
-| [jess/skills/shipped/](../../jess/skills/shipped/theme/SKILL.md) | the skills that come with Jess: `theme`, so far |
+| [jess/skills/shipped/](../../jess/skills/shipped/theme/SKILL.md) | the skills that come with Jess: `theme`, and `import`, for [what you bring from elsewhere](imports.md#going-through-it) |
 | [jess/commands/skills/](../../jess/commands/skills/__init__.py) | the files with the rows that record them, what became of each use, the example's check, the card and the fix |
 
 ## A skill

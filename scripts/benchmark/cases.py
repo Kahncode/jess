@@ -15,6 +15,7 @@ from pydantic import Field
 from pydantic_ai.models import Model
 
 from benchmark.briefing_cases import BriefingCase
+from benchmark.import_cases import ImportCase
 from benchmark.judging import Case, Data, Ended, Verdict
 from benchmark.mail_cases import MailCase
 from benchmark.research_cases import ResearchCase
@@ -213,6 +214,7 @@ JOBS: dict[str, type[_File]] = {
     "sorting": _File[SortingCase],
     "mail": _File[MailCase],
     "sources": _File[SourceCase],
+    "import": _File[ImportCase],
     "research": _File[ResearchCase],
     "meetings": _File[MeetingCase],
     "follow-ups": _File[FollowUpCase],

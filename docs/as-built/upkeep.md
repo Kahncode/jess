@@ -1,6 +1,6 @@
 # The upkeep of scripts and skills
 
-What Jess wrote for you, kept small, tested and up to date without you (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md). `jess/commands/upkeep/`; migration 0111; table `library_looks`. It works on [the script library](scripts.md) and [the skills](skills.md).
+What Jess wrote for you, kept small, tested and up to date without you (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md). `jess/commands/upkeep/`; migration 0112; table `library_looks`. It works on [the script library](scripts.md) and [the skills](skills.md).
 
 ## When
 
@@ -22,7 +22,7 @@ Two runs, one after the other: `library.upkeep_scripts_run`, then `library.upkee
 3. **What code finds out of order** (`scripts.py`, `alike.py`): functions that are nearly the same in two modules, whatever they call their values; a function of a module's own that nothing names; a module over 300 lines.
 4. **What nothing used for 90 days,** nor changed: a draft that takes it away, at most 5 a week and once each. Used is run, imported by a script, named by a skill in use, or once run for a routine there still is.
 
-**What is used at once** (`same.py`): the change passed the checks, every test there was is there word for word, and each script says, takes, gives and needs what it did, with the same packages asked for. **Anything else is a [draft](scripts.md#changes-that-wait).** A script is never taken away but by such a draft.
+**What is used at once** (`same.py`): the change passed the checks, every test there was is there word for word, and each script says, takes, gives and needs what it did, with the same packages asked for. A script that came with Jess has nothing recorded of what it takes and gives until it is checked here: it counts as changed only when it, or a module it uses, is. **Anything else is a [draft](scripts.md#changes-that-wait).** A script is never taken away but by such a draft.
 
 ## Skills
 

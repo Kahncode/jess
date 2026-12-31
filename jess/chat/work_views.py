@@ -51,7 +51,8 @@ async def read_work(session: AsyncSession, chat_id: UUID) -> list[WorkView]:
 
 async def read_made(session: AsyncSession, chat_id: UUID) -> Made | None:
     """The last work's alone: what an earlier one made is no longer what the chat is about."""
-    query = select(HandedWork).where(HandedWork.chat_id == chat_id).order_by(HandedWork.id.desc()).limit(1)
+    query = select(HandedWork).where(HandedWork.chat_id == chat_id, HandedWork.import_id.is_(None))
+    query = query.order_by(HandedWork.id.desc()).limit(1)
     last = (await session.execute(query.execution_options(populate_existing=True))).scalar_one_or_none()
     if last is None or last.made is None:
         return None

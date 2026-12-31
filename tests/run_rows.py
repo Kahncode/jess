@@ -6,7 +6,6 @@ until its row says it.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
 
 # Each tool, with the commands it runs
 READS: dict[str, frozenset[str]] = dict.fromkeys(
@@ -148,6 +147,10 @@ SERVICES_IN_SCRIPTS = {"services_use": frozenset({"effects.request"})}
 LOOKS_UP = {"web_research": frozenset[str]()}
 # Long work handed to a run of the background, with its own tools or fewer: only a chat does, so no work hands over any
 HANDS_OVER = {"work_hand_over": frozenset[str]()}
+# An import of the chat, started, paused, gone on with or stopped as you say there
+IMPORTS = {"import_go": {"imports.stop"}, "import_look": set[str]()}
+# The run that looks at a dump and groups it: its two tools read that dump, and nothing leaves (test_importing_security.py)
+IMPORTER: Tools = dict.fromkeys(("import_list", "import_read"), frozenset[str]())
 # The researcher: it reads what anyone wrote, so it has nothing of yours, not even to read
 RESEARCHER: Tools = dict.fromkeys(("web_open", "web_search"), frozenset[str]())
 
@@ -203,7 +206,7 @@ AS_THE_KEY = {
 }
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
-    "chat": WATCHED | CHANGE_ROUTINES | REVIEW | MAIL | GO_THROUGH | HANDS_OVER | THEME,
+    "chat": WATCHED | CHANGE_ROUTINES | REVIEW | MAIL | GO_THROUGH | HANDS_OVER | THEME | IMPORTS,
     # A part of your own in a routine, by itself or as a chat
     "routine_part": WATCHED | KEEP_IN_ROUTINE,
     # A part tried before it is saved: it changes nothing
@@ -218,83 +221,8 @@ AGENT_RUNS: dict[str, Tools | None] = {
 OF_THEIR_OWN: dict[str, Tools] = {
     "interview": INTERVIEW,
     "researcher": RESEARCHER,
+    "import": IMPORTER,
     # In a chat of another agent of yours: what you ask for there, and what it asks for, as its key's own
     "agents_chat": AGENTS_CHAT | {name: each for name, each in ITEMS.items() if name in YOURS_THERE},
     "agent": AGENTS_CHAT | AS_THE_KEY,
 }
-
-
-@dataclass(frozen=True)
-class ModelRun:
-    """One typed answer of a model: no tool, no way out, and the commands its code runs with the answer."""
-
-    commands: frozenset[str]
-    tainted: bool = False
-
-
-MODEL_RUNS = {
-    # The reader: all it does is write down the text of a file
-    ("sources.read_run", "shared"): ModelRun(frozenset(), tainted=True),
-    # It goes through one: what it finds is proposed, and only what you allowed is added
-    ("sources.go_run", "shared"): ModelRun(frozenset({"sources.propose"}), tainted=True),
-    ("captures.sort_run", "yours"): ModelRun(frozenset({"captures.sort"})),
-    # The reader (tech §1.3): private data beside someone else's words
-    ("captures.sort_run", "shared"): ModelRun(frozenset({"captures.propose"}), tainted=True),
-    ("items.split_run", "yours"): ModelRun(frozenset({"items.split"})),
-    ("agreement.read_strict", "yours"): ModelRun(frozenset({"decisions.raise"})),
-    # A routine's first lines, from its rows
-    ("routines.word_run", "yours"): ModelRun(frozenset()),
-    # A fix for a skill that went wrong twice: a draft, which waits for you
-    ("skills.fix_run", "yours"): ModelRun(frozenset({"library.keep_draft"})),
-    # The same, from what a run gave after reading someone else's words
-    ("skills.fix_run", "shared"): ModelRun(frozenset({"library.keep_draft"}), tainted=True),
-    # The upkeep of the scripts and the skills, which are Jess's own: what changes how one works is a draft
-    ("library.upkeep_scripts_run", "yours"): ModelRun(frozenset({"library.keep", "library.keep_draft"})),
-    ("library.upkeep_skills_run", "yours"): ModelRun(frozenset({"library.keep", "library.keep_draft", "skills.merge"})),
-    # The brain, a group of pages at a time: what it changes is Jess's own, and it asks on the page about the rest
-    ("brain.tidy_run", "yours"): ModelRun(frozenset({"brain.merge_pages", "brain.mend_link", "brain.ask_which"})),
-    # Someone else's claims among its facts: the same, and none of it makes a claim something you said
-    ("brain.tidy_run", "shared"): ModelRun(
-        frozenset({"brain.merge_pages", "brain.mend_link", "brain.ask_which"}), tainted=True
-    ),
-    # Your sent emails: what it saw is for the interview, never for the page
-    ("writing.read_sent", "yours"): ModelRun(frozenset()),
-    # The reader again: what it files away is decided by the trust rules
-    ("mail.sort_run", "shared"): ModelRun(
-        frozenset(
-            {"mail.propose", "effects.request", "decisions.raise", "mail.close_meeting", "own_events.record_told"}
-        ),
-        tainted=True,
-    ),
-    # The reader once more: all it leaves is the notes, which no command writes and no tool answers
-    ("calendar.notes_run", "shared"): ModelRun(frozenset(), tainted=True),
-    # A reply you allowed: whether it is sent is decided by the trust rules, and the card of a draft sends nothing
-    ("mail.write_run", "shared"): ModelRun(frozenset({"effects.request", "decisions.raise"}), tainted=True),
-    # Which of your emails wait for an answer: it leaves nothing but that
-    ("mail.asks_run", "shared"): ModelRun(frozenset(), tainted=True),
-    # An email that asks again: always a card
-    ("mail.chase_run", "shared"): ModelRun(frozenset({"effects.request", "decisions.raise"}), tainted=True),
-    # What you changed in a draft: a line to offer for your page
-    ("mail.learn_run", "shared"): ModelRun(frozenset({"decisions.raise"}), tainted=True),
-}
-
-
-# Those that need an account
-OF_MAIL = {
-    "mail.sort_run",
-    "mail.write_run",
-    "mail.learn_run",
-    "mail.asks_run",
-    "mail.chase_run",
-    "writing.read_sent",
-    "calendar.notes_run",
-}
-OF_SKILLS = {"skills.fix_run"}  # tests/test_skills_in_routines.py
-OF_UPKEEP = {"library.upkeep_scripts_run", "library.upkeep_skills_run"}  # tests/test_upkeep.py
-# The two of a file, one after the other
-OF_SOURCES = {"sources.read_run", "sources.go_run"}
-TESTED_APART = OF_MAIL | OF_SKILLS | OF_UPKEEP | OF_SOURCES  # each has a test of its own
-# Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `routine` and `part_try` rows,
-# and for the work of a chat, those of the `background` row that its turn had too (test_handed_work_security.py). The one
-# that reads an API's description has none, and starts a researcher (test_apis.py)
-AGENT_JOBS = {"routines.part_run", "routines.try_run", "chats.work", "connections.describe_api"}

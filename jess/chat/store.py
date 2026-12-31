@@ -163,7 +163,10 @@ async def open_turn(session: AsyncSession, chat: Chat) -> UUID | None:
     if last is not None:
         # And of the work that reported since: its report is what this turn reads
         reported = select(HandedWork.run_id).where(
-            HandedWork.chat_id == chat.id, HandedWork.ended_at >= last.started_at
+            HandedWork.chat_id == chat.id,
+            HandedWork.ended_at >= last.started_at,
+            # What an import read is on its cards, not here
+            HandedWork.import_id.is_(None),
         )
         for each in (last.id, *(await session.execute(reported)).scalars()):
             await carry_sources(session, each, run_id)

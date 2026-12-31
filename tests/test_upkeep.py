@@ -25,8 +25,8 @@ from tests.brain_desk import data_folder
 from tests.conftest import ScratchDatabase
 from tests.fake_openrouter import calls
 from tests.library_desk import FILES, SCRIPT, TOTAL
+from tests.model_run_rows import MODEL_RUNS, OF_UPKEEP
 from tests.routine_desk import own
-from tests.run_rows import MODEL_RUNS, OF_UPKEEP
 from tests.skill_desk import EXAMPLE, FAILS, PASSES, answers, skill
 from tests.upkeep_desk import SHARED, WAITS, Upkeep, adding, all_passed, mended, sharing, tidied, upkeep_desk
 
