@@ -140,7 +140,7 @@ it("never lets a fast second tap approve what comes after a question", async () 
   const send = await screen.findByRole("button", { name: "Send it" });
   fireEvent.click(send);
   expect(document.querySelector("[data-answering]")).toBeNull();
-  expect(jess.chats["a"]?.cards.at(-1)?.state).toBe("open");
+  expect(jess.chats.a?.cards.at(-1)?.state).toBe("open");
 
   vi.setSystemTime(Date.now() + 1000);
   fireEvent.click(send);
