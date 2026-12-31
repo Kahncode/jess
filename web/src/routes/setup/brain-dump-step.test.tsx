@@ -4,7 +4,9 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { renderAt } from "@/test/app";
+import { fakeImports } from "@/test/fake-imports";
 import { fakeMicrophone } from "@/test/fake-captures";
+import { chat } from "@/test/fake-chats";
 import { fakeModels, modelAnswers, PICKED } from "@/test/fake-models";
 import { asking, fakeReview, thing } from "@/test/fake-review";
 import { fakeEventSource } from "@/test/fakes";
@@ -43,6 +45,17 @@ function fakeStep(picked = true) {
         jess.writes.push(["POST /api/onboarding/confirm", body]);
         return Response.json({ change_set_id: null, summary: null, value: progress });
       },
+      ...fakeImports().answers,
+      "GET /api/chats": () => Response.json({ chats: [], next_offset: null }),
+      "GET /api/chats/*": () => Response.json(chat("brought")),
+      "POST /api/chats": () =>
+        Response.json({
+          chat_id: "brought",
+          message_id: "sent",
+          run_id: "run",
+          waits: false,
+          keys: [],
+        }),
       "GET /api/plan/first": () => Response.json({ kept: false }),
       "POST /api/plan/first": () => Response.json({ error: "no_jess_calendar" }, { status: 409 }),
     },
@@ -117,5 +130,25 @@ it("says it needs a model, and comes back once there is one", async () => {
   press("Back");
   await waitFor(() => {
     expect(router.state.location.pathname).toBe(STEP);
+  });
+});
+
+it("brings over what you have elsewhere in a chat, which has the way back to the setup", async () => {
+  const jess = fakeStep();
+  const { router } = renderAt(STEP);
+  fireEvent.change(await screen.findByRole("textbox", { name: "Type it" }), {
+    target: { value: "Book the train" },
+  });
+  press("Bring it over");
+  await waitFor(() => {
+    expect(router.state.location.href).toBe("/chats?open=brought");
+  });
+  await waitFor(() => {
+    expect(jess.sent.map(({ body }) => body)).toMatchObject([{ text: "Book the train" }]);
+  });
+  expect(jess.writes).toEqual([["POST /api/onboarding/confirm", { key: "brain-dump" }]]);
+  fireEvent.click(await screen.findByRole("link", { name: "Go on with the setup" }));
+  await waitFor(() => {
+    expect(router.state.location.pathname).toBe("/setup");
   });
 });

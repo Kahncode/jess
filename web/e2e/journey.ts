@@ -22,6 +22,7 @@ export const STEPS = [
   "trust",
   "home-route",
   "backups",
+  "feature:import",
   "feature:mail",
 ];
 

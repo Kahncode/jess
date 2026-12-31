@@ -11,6 +11,7 @@ import { LessOfThis, NothingLeft } from "@/routes/inbox/interrupted";
 import { AccountAside } from "@/routes/inbox/account-card";
 import { HomeRouteAside } from "@/routes/inbox/home-route-aside";
 import { KitAside } from "@/routes/inbox/kit-card";
+import { ImportAside } from "@/routes/imports/part-in-inbox";
 import { type Shown, useInbox, useOnline } from "@/routes/inbox/data";
 import { Band, Keys, List, PhoneTop } from "@/routes/inbox/parts";
 import { CleanupAside } from "@/routes/inbox/backup-cards";
@@ -186,6 +187,7 @@ function Pane({ flow, shown }: { flow: ReturnType<typeof useFlow>; shown: Shown 
       {!closed && <LearningAside card={card} />}
       {!closed && <OwnRuleAside card={card} />}
       {!closed && <AddedAside card={card} />}
+      {!closed && <ImportAside card={card} />}
       {!closed && <CleanupAside card={card} />}
       {!closed && <AccountAside card={card} />}
       {!closed && <EffectAside card={card} />}

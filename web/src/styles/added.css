@@ -35,8 +35,23 @@
 .found :is(h3, .label, .name) {
   overflow-wrap: anywhere;
 }
+.file-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .nothing > summary {
   cursor: pointer;
+}
+/* A part of an import may have hundreds of rows: those out of view aren't drawn. What is drawn stays in its row, so the
+   row is a little wider than its text, for the focus ring */
+.part .captured {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 64px;
+  margin-inline: -6px;
+  padding-inline: 6px;
+}
+.part .more {
+  padding-top: 8px;
 }
 .added-page {
   display: grid;

@@ -115,7 +115,8 @@ export const inboxQuery = {
   ...liveQuery({
     queryKey: ["inbox"],
     queryFn: readInbox,
-    tables: ["decisions", "mail_corrections"],
+    // The last two: what a part of an import would add now, and what it still asks
+    tables: ["decisions", "mail_corrections", "import_things", "import_questions"],
   }),
   // Also offline: it then reads what the device kept
   networkMode: "always",

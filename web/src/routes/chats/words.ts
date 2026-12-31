@@ -112,9 +112,10 @@ export const forYourYes = ({ approvals }: Pick<Chat, "approvals">, refused: Refu
   approvals.filter(({ id, state }) => state === "open" || refused[id]);
 
 /** What the chat makes, beside it: the name of the panel. null: nothing yet. */
-export function makes(chat: Chat, refused: Refused): string | null {
+export function makes(chat: Chat, refused: Refused, brings = false): string | null {
   const { changed, items, made, page } = chat;
   if (forYourYes(chat, refused).length) return "For your yes";
+  if (brings) return "The parts";
   if (made) return made.name;
   if (changed.length) return "The changes";
   return items.length || page ? "About" : null;
