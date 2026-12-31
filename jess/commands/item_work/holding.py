@@ -61,11 +61,14 @@ class Known:
         now = self._occurrences.get(item_id)
         return None if now is None or now.due_at > clock.now() else now.id
 
-    def held_by(self, item_id: UUID) -> HeldBy | None:
-        """All but the spending limits, which change with each call."""
+    def repeats(self, item_id: UUID) -> bool:
+        return item_id in self._repeating
+
+    def held_by(self, item_id: UUID, *, off_schedule: bool = False) -> HeldBy | None:
+        """All but the spending limits, which change with each call. `off_schedule`: it waits for none of its times."""
         line = [self.tree.rows[each] for each in self.tree.line(item_id)]
         statuses = {row.status for row in line}
-        comes_later = item_id in self._repeating and self.occurrence(item_id) is None
+        comes_later = not off_schedule and self.repeats(item_id) and self.occurrence(item_id) is None
         found = {
             HeldBy.PAUSED: any(row.jess_paused for row in line),
             HeldBy.SPACE_PAUSED: line[0].space_id in self._paused_spaces,
@@ -109,7 +112,8 @@ async def held_by(session: AsyncSession, work: ItemWork) -> HeldBy | None:
     known = await read_known(session, [work.item_id])
     if work.item_id not in known.tree.rows:
         return None
-    return known.held_by(work.item_id) or (HeldBy.LIMIT if await at_limit(session, work) else None)
+    by = known.held_by(work.item_id, off_schedule=work.off_schedule)
+    return by or (HeldBy.LIMIT if await at_limit(session, work) else None)
 
 
 async def may_go_on(session: AsyncSession, work: ItemWork) -> bool:

@@ -6,15 +6,15 @@ What is built of Jess working on tasks (features §9, tech §1.8): `jess/command
 
 - **A task becomes Jess's:** its `owner` is `jess`, it is finite, open and kept. A follower of the command layer (`keeping_up.look`) runs at the end of every change set that touches a task or what holds one, so the run is queued in the same transaction.
 - **You ask in a chat:** `task_work` runs the command `items.work`, only with words you wrote in that chat. On a task of yours, Jess prepares what you asked.
-- **Only you give Jess a task.** `items_create` and `items_change` refuse `owner: jess` outside a chat, so no run starts another by itself.
-- **A repeating task** is worked on for each of its times, once it has come.
+- **Only you give Jess a task.** Outside a chat, `items_create` and `items_change` refuse `owner: jess`, and `items_split` refuses a task of Jess's, whose steps would be too. So no run starts another by itself.
+- **A repeating task** is worked on for each of its times, once it has come. Asked for beside them ("not right" after one is done, or before the next has come), it is worked on at once, finishes none of them (`off_schedule`), and the next still has its own run.
 - A change made by another agent of yours, which can't read all that may hold a task, is picked up by the worker's next pass, within a minute.
 
 ## What holds it
 
 `holding.py` says what: Jess paused on the task or anything it is in, its space paused, not kept yet, set aside, waiting, blocked, open tasks under it, another agent at work, or a spending limit. The task shows it (`jess_at_work` of `GET /api/items/{id}`). What starts to hold a task stops the run under way, in the same transaction, and it goes on from where it was, or anew, once nothing does. The worker's pass finds what only time ends.
 
-After a limit stopped a run, the next starts once the limit has more room than was left, or a day later.
+After a limit stopped a run, the next starts once the limit has more room than was left, or a day later. A run that had gone on from your answer is followed by one that goes on from where it was, so the answer isn't asked for again; any other starts anew.
 
 ## The run
 

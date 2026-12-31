@@ -77,8 +77,10 @@ async def _task(held: HeldRun) -> AgentTask[TaskEnd]:
 
     async def tell(doing: str, _: str) -> None:
         async with held.work().transaction() as session:
+            # The work before its run, as whatever stops them holds them
+            work = await held_work(session, held)
             await check_fence(session, hold=True)
-            await session.execute(update(ItemWork).where(ItemWork.run_id == held.id).values(doing=doing))
+            await session.execute(update(ItemWork).where(ItemWork.id == work.id).values(doing=doing))
 
     async def waits(end: TaskEnd) -> str | None:
         return await _waits_for(held, end)

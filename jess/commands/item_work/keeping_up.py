@@ -90,7 +90,7 @@ async def _take_on(session: AsyncSession) -> None:
         return
     known, user_id = await read_known(session, ids), await require_user(session)
     counted = select(ItemWork.item_id, ItemWork.occurrence_id)
-    counted = counted.where(ItemWork.item_id.in_(ids), ~ItemWork.let_go, ~ItemWork.prepares)
+    counted = counted.where(ItemWork.item_id.in_(ids), ~ItemWork.let_go, ~ItemWork.prepares, ~ItemWork.off_schedule)
     done = {(row.item_id, row.occurrence_id) for row in await session.execute(counted)}
     for item_id in ids:
         occurrence = known.occurrence(item_id)
@@ -104,13 +104,17 @@ async def _settle(session: AsyncSession, work: ItemWork, known: Known) -> None:
     item = known.tree.rows.get(work.item_id)
     is_ours = item is not None and item.owner == Owner.JESS
     over = item is None or item.status not in OPEN_STATUSES
-    over |= work.occurrence_id is not None and known.occurrence(work.item_id) != work.occurrence_id
+    over |= (
+        not work.off_schedule
+        and work.occurrence_id is not None
+        and known.occurrence(work.item_id) != work.occurrence_id
+    )
     if over or not (is_ours or work.prepares):
         await let_go(session, work)
         return
     if is_ours and work.prepares:
         await change(session, work, prepares=False)
-    by = known.held_by(work.item_id)
+    by = known.held_by(work.item_id, off_schedule=work.off_schedule)
     if work.state == "working" and by not in {None, HeldBy.STEPS} and work.run_id is not None:
         await stop_in(session, work.run_id)
         await change(session, work, state="held", doing=None)
@@ -143,14 +147,15 @@ async def _start(session: AsyncSession, work: ItemWork, *, tainted: bool) -> Non
     from jess.tools.grants import grants_for  # noqa: PLC0415 - tools use the commands
 
     last = None if work.run_id is None else await session.get(Run, work.run_id, populate_existing=True)
-    if last is not None and last.status in {"stopped", "interrupted"}:
-        if await may_have_acted(session, last.id):
-            await (await stuck(session, work, CUT_AFTER_ACTING)).apply(session)
-            await change(session, work, state="ended", ended_at=func.now())
-            return
-        if last.state is not None:
-            await go_on_from(session, last, {})
-            return
+    if last is not None and last.status in {"stopped", "interrupted"} and await may_have_acted(session, last.id):
+        await (await stuck(session, work, CUT_AFTER_ACTING)).apply(session)
+        await change(session, work, state="ended", ended_at=func.now())
+        return
+    if last is not None and last.state is not None:
+        # Cut, or stopped at a limit, after your answer: it still has it
+        await go_on_from(session, last, {})
+        await change(session, work, **_AS_NEW)
+        return
     grants = grants_for(RunKind.AGENT, "background") - _NOT_FOR_IT
     new = NewRun(RunKind.AGENT, "background", grants=grants, item_id=work.item_id, tainted=tainted)
     run_id = await queue_run(session, work_on_task, new)

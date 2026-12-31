@@ -18,10 +18,10 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from jess.agents.history import restored, stored
+from jess.agents.history import restored, settled, stored
 from jess.agents.loop import AgentLoop, Waiting, Watcher
 from jess.ai.client import ModelCalls
-from jess.ai.failures import ModelCallError
+from jess.ai.failures import ModelCallError, OverLimitError
 from jess.commands.agreement.texts import how_to_work
 from jess.commands.brain.core import core_facts
 from jess.commands.costs.ledger import Purpose
@@ -34,6 +34,10 @@ from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.skills.listing import skill_index
 from jess.db.plain import plain
 from jess.tools.loaded import CORE_LOADED, Loaded, record_sources
+
+_AFTER_LIMIT = (
+    "[a spending limit stopped you, and there is room again]\nGo on from where you were. What is done stays done."
+)
 
 
 @dataclass(frozen=True)
@@ -64,25 +68,25 @@ async def in_background[T: BaseModel](held: HeldRun, task: AgentTask[T]) -> Outc
 
 
 async def attempt[T: BaseModel](held: HeldRun, task: AgentTask[T]) -> T | Parked:
-    """Its answer, or what it waits for. Raises `ModelCallError` when a model gave none, or a limit stopped it."""
+    """
+    Its answer, or what it waits for. Raises `ModelCallError` when a model gave none, or a limit stopped it.
+
+    One that went on from your answer, and that a limit stopped, has in `held.state` where it was by then.
+    """
     user_id = held.record.user_id
     assert user_id is not None  # noqa: S101 - a run is someone's
     purpose = Purpose(task.role, item_id=held.item_id, routine=held.routine, run_id=held.id)
     model = await ModelCalls(held.record.database, held.client).model(user_id, purpose, name=task.model)
     stable = await _stable(held, task.stable) if held.state is None else held.state["stable"]
     loop = AgentLoop(held, model, stable, task.output, watcher=task.watcher, clock=task.clock)
-    if held.state is None:
-        ended = await loop.run(task.text)
-    elif "told" in held.state:
-        ended = await loop.run(held.state["told"], restored(held.state["history"]))
-    elif "call_id" not in held.state:
-        # Asked with its answer, not with a tool
-        answer = held.state["answer"]
-        said = f"[the user's answer]\n{answer['answer'] or answer['detail']}"
-        ended = await loop.run(said, restored(held.state["history"]))
-    else:
-        asked = Waiting(held.state["call_id"], held.id, "", held.state["others"], held.state["script"])
-        ended = await loop.go_on(asked, held.state["answer"], restored(held.state["history"]))
+    try:
+        ended = await _loop(held, loop, task.text)
+    except OverLimitError:
+        # Before anything more was exchanged, your answer is still to be given
+        if held.state is not None and stored(loop.messages) not in ([], held.state["history"]):
+            history = stored(settled(loop.messages))
+            held.state = {"job": held.state["job"], "stable": stable, "history": history, "told": _AFTER_LIMIT}
+        raise
     state: dict[str, Any] = {"stable": stable, "history": stored(loop.messages)}
     if not isinstance(ended, Waiting):
         title = None if task.waits is None else await task.waits(ended)
@@ -90,6 +94,21 @@ async def attempt[T: BaseModel](held: HeldRun, task: AgentTask[T]) -> T | Parked
     state |= {"call_id": ended.call_id, "others": ended.others}
     state["script"] = plain(ended.script)
     return Parked(ended.title, state)
+
+
+async def _loop[T: BaseModel](held: HeldRun, loop: AgentLoop[T], text: str) -> T | Waiting:
+    """From its start, or from where the run before it was."""
+    if held.state is None:
+        return await loop.run(text)
+    history = restored(held.state["history"])
+    if "told" in held.state:
+        return await loop.run(held.state["told"], history)
+    if "call_id" not in held.state:
+        # Asked with its answer, not with a tool
+        answer = held.state["answer"]
+        return await loop.run(f"[the user's answer]\n{answer['answer'] or answer['detail']}", history)
+    asked = Waiting(held.state["call_id"], held.id, "", held.state["others"], held.state["script"])
+    return await loop.go_on(asked, held.state["answer"], history)
 
 
 async def _stable(held: HeldRun, told: str) -> str:

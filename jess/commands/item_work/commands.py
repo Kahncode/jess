@@ -28,7 +28,8 @@ class StartWork(Command[ItemView]):
     """
     Work on a task now, or as soon as nothing holds it: finish it when it is Jess's, prepare what is asked when it is yours.
 
-    In the place of the work under way on it, if any. One that is done opens again.
+    In the place of the work under way on it, if any. One that is done opens again. A repeating one is worked on now too,
+    beside its times: the next still has its own work.
     """
 
     command = "items.work"
@@ -45,29 +46,39 @@ class StartWork(Command[ItemView]):
         if item.status == Status.DROPPED:
             raise ItemDroppedError(item)
         await leave_to_agents(session, [item.id])
-        await self._end_the_last(session)
+        last = await self._end_the_last(session)
         if item.status not in OPEN_STATUSES:
             await ChangeItem(item_id=item.id, status=Status.IN_PROGRESS).apply(session)
         fence = fence_of(session)
         values = {"id": uuid.uuid7(), "user_id": await require_user(session), "item_id": item.id}
-        values |= {"occurrence_id": (await read_known(session, [item.id])).occurrence(item.id)}
+        values |= await self._for_when(session, last)
         values |= {"asked_by_run_id": None if fence is None else fence.run_id, "asked": self.asked, "said": self.said}
         await session.execute(insert(ItemWork).values(**values, prepares=item.owner != Owner.JESS))
         await look(session)
         words = "Went back to" if self.not_right else "Started on"
         return Done(f"{words} {quoted(item.title)}", view(await get_item(session, item.id)), space_id=item.space_id)
 
-    async def _end_the_last(self, session: AsyncSession) -> None:
+    async def _for_when(self, session: AsyncSession, last: ItemWork | None) -> dict[str, object]:
+        """Of a repeating task: the time it is for, and whether that one is over, or none has come."""
+        known = await read_known(session, [self.item_id])
+        due, before = known.occurrence(self.item_id), None if last is None else last.occurrence_id
+        again = due is None or (self.not_right and before is not None and before != due)
+        if known.repeats(self.item_id) and again:
+            return {"occurrence_id": before, "off_schedule": True}
+        return {"occurrence_id": due}
+
+    async def _end_the_last(self, session: AsyncSession) -> ItemWork | None:
         query = select(ItemWork).where(ItemWork.item_id == self.item_id).order_by(ItemWork.id.desc()).limit(1)
         last = await session.scalar(query.with_for_update().execution_options(populate_existing=True))
         if last is None:
-            return
+            return None
         if self.not_right:
             await session.execute(update(ItemWork).where(ItemWork.id == last.id).values(corrected=self.said))
         if last.state == "ended":
             await close_cards(session, self.item_id, None)
         else:
             await let_go(session, last)
+        return last
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:

@@ -179,6 +179,9 @@ async def _is_tainted(session: AsyncSession, call: Call) -> bool:
 )
 async def split(call: Call, wanted: SplitWanted) -> Result:
     async with call.transaction() as session:
+        if (await get_item(session, wanted.item_id)).owner == Owner.JESS:
+            # Its steps would be Jess's too
+            await _refuse_unless_in_a_chat(session)
         tainted = await _is_tainted(session, call)
         await leave_to_agents(session, [wanted.item_id])
     done = await call.execute(SplitItem(item_id=wanted.item_id, steps=wanted.steps, tainted=tainted))

@@ -1,5 +1,6 @@
 """How a run on a task says it ended (features §9, tech §1.8), and what code does of it, all in one transaction."""
 
+from dataclasses import replace
 from datetime import date, timedelta
 from typing import Annotated, Literal, Self
 
@@ -100,7 +101,7 @@ async def apply_end(held: HeldRun, end: TaskEnd) -> None:
             case "done":
                 await _done(session, work)
             case "waiting" if end.wait is not None:
-                await _wait(session, work, end.wait)
+                await _wait(session, held, work, end.wait)
             case "progress":
                 await _further(session, work, repeats=repeats)
             case _:
@@ -121,7 +122,7 @@ async def _said_before(session: AsyncSession, work: ItemWork, text: str) -> bool
 async def _done(session: AsyncSession, work: ItemWork) -> None:
     # Ended first: finishing the task has nothing left to let go of
     await change(session, work, state="ended", ended_at=func.now(), doing=None)
-    if work.prepares or (await get_item(session, work.item_id)).owner != Owner.JESS:
+    if work.prepares or work.off_schedule or (await get_item(session, work.item_id)).owner != Owner.JESS:
         return
     try:
         finished = await execute(session, Complete(item_id=work.item_id), actor=Actor.JESS)
@@ -131,11 +132,13 @@ async def _done(session: AsyncSession, work: ItemWork) -> None:
     await change(session, work, finished_by=finished.change_set_id)
 
 
-async def _wait(session: AsyncSession, work: ItemWork, wait: Wait) -> None:
+async def _wait(session: AsyncSession, held: HeldRun, work: ItemWork, wait: Wait) -> None:
     on = max(await today(session) + timedelta(days=1), wait.look_again)
     await change(session, work, state="held", looks_on=on, in_a_row=0, doing=None)
     who, what = unmarked(plain(wait.who)), unmarked(plain(wait.what))
-    await execute(session, SetWaiting(item_id=work.item_id, who=who, what=what, chase_on=on), actor=Actor.JESS)
+    # As this run's: what it read marks these words as maybe someone else's
+    with fenced(session, replace(held.fence, commands=frozenset({SetWaiting.command}))):
+        await execute(session, SetWaiting(item_id=work.item_id, who=who, what=what, chase_on=on), actor=Actor.JESS)
 
 
 async def _further(session: AsyncSession, work: ItemWork, *, repeats: bool) -> None:
@@ -147,12 +150,14 @@ async def _further(session: AsyncSession, work: ItemWork, *, repeats: bool) -> N
 
 
 async def end_at_limit(held: HeldRun) -> None:
-    """A spending limit stopped it: it goes on once there is room."""
+    """A spending limit stopped it: it goes on once there is room, with your answer when it had one."""
     async with held.record.transaction() as session:
         work = await held_work(session, held)
         room = await room_left(session, purpose_of(work.item_id))
         await change(session, work, state="held", doing=None, limited_at=clock.now(), limit_room=room)
-        await finish_in(session, held, Outcome(result=RunResult.SILENT, output="Stopped at a spending limit"))
+        await finish_in(
+            session, held, Outcome(result=RunResult.SILENT, output="Stopped at a spending limit"), held.state
+        )
 
 
 async def end_failed(held: HeldRun, why: str) -> None:

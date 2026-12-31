@@ -7,6 +7,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 
+from jess.commands.injection.origins import outside_items
 from jess.commands.items.common import Owner
 from jess.commands.runs.leases import NewRun, RunKind, hold, open_run
 from jess.db.database import Database
@@ -74,6 +75,27 @@ async def test_no_run_gives_jess_a_task_by_itself(desk: ChatDesk) -> None:
         ):
             assert (await call_tool(held, name, {"owner": "jess", **more})).content["error"] == "not_given", name
     assert await runs_on(desk, item_id) == []
+
+
+async def test_no_run_splits_a_task_of_jess_into_more_for_itself(desk: ChatDesk) -> None:
+    item_id = await given(desk, "Big one")
+    steps = [{"title": "First", "estimate_min": 30}, {"title": "Second", "estimate_min": 30}]
+    desk.outside.answers = [calls("items_split", item_id=str(item_id), steps=steps), ends("done", "All of it")]
+    await work(desk)
+    assert await found(desk, "SELECT refusal FROM tool_calls") == [("not_given",)]
+    assert await found(desk, "SELECT title FROM items") == [("Big one",)]
+    assert await runs_on(desk, item_id) == ["deliver"]
+
+
+async def test_whom_a_run_that_read_outside_words_waits_on_may_be_someone_elses_words(desk: ChatDesk) -> None:
+    wait = {"who": "Eve", "what": ORDERS, "look_again": "2020-01-01"}
+    desk.outside.answers = [ends("waiting", wait=wait)]
+    item_id = await given(desk, "Get a quote")
+    async with desk.work.transaction() as session:
+        await session.execute(text("UPDATE runs SET tainted = true"))
+    await work(desk)
+    async with desk.work.transaction() as session:
+        assert await outside_items(session, titles=[], whole=[item_id]) == {item_id}
 
 
 async def test_a_chat_starts_work_only_with_words_you_wrote_in_it(desk: ChatDesk) -> None:

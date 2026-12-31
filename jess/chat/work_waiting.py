@@ -22,6 +22,7 @@ from jess.commands.decisions.views import DecisionState, DecisionView, card_view
 from jess.commands.item_work.holding import may_go_on
 from jess.commands.runs.parking import UNDO_FOR, go_on_from, go_on_with_answer
 from jess.commands.runs.questions import asked_by
+from jess.commands.runs.registry import RunResult
 from jess.db.change_models import Change, ChangeSet
 from jess.db.chat_models import HandedWork
 from jess.db.decision_models import Decision
@@ -44,12 +45,14 @@ def _not_told(runs: ColumnElement[bool]) -> CTE:
     The `id` of these runs, and of those before them whose approvals the work wasn't told the end of yet.
 
     A run that asked you a question ended there: the next was given that answer alone. One that waited for approvals had
-    the next told what came of them all, so nothing before it counts any more.
+    the next told what came of them all, so nothing before it counts any more. One that a spending limit stopped, the
+    only one gone on from that ended in silence, told the next nothing.
     """
     behind = select(Run.id, Run.resumes_run_id).where(runs).cte("not_told", recursive=True)
     before = aliased(Run)
     query = select(before.id, before.resumes_run_id).join(behind, before.id == behind.c.resumes_run_id)
-    return behind.union_all(query.where(select(Decision.id).where(asked_by(before.id)).exists()))
+    asked = select(Decision.id).where(asked_by(before.id)).exists()
+    return behind.union_all(query.where(or_(asked, before.result == RunResult.SILENT)))
 
 
 async def cards_waited_for(session: AsyncSession, run_id: UUID) -> list[DecisionView]:

@@ -40,6 +40,7 @@ def upgrade() -> None:
         user_id_column(),
         sa.Column("item_id", sa.Uuid(), nullable=False),
         sa.Column("occurrence_id", sa.Uuid(), nullable=True),
+        _flag("off_schedule"),
         _flag("prepares"),
         sa.Column("state", sa.Text(), server_default=sa.text("'held'"), nullable=False),
         sa.Column("run_id", sa.Uuid(), nullable=True),

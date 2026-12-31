@@ -51,6 +51,8 @@ class ItemWork(Base):
     item_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("items.id", ondelete="CASCADE"))
     # The time of a repeating task it is for. A plain reference: an occurrence may go
     occurrence_id: Mapped[UUID | None] = mapped_column(Uuid)
+    # Of a repeating task, asked for beside its times: what was made for one is made again, or none has come. It ends none
+    off_schedule: Mapped[bool] = mapped_column(Boolean, server_default=false())
     # The task is the user's: Jess prepares what was asked, and never closes it
     prepares: Mapped[bool] = mapped_column(Boolean, server_default=false())
     # `held`: it starts, or goes on, once nothing holds it. `waiting`: for an answer or a yes of the user's

@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from uuid import UUID
 
@@ -15,10 +15,13 @@ from jess.commands.items.change import ChangeItem
 from jess.commands.items.common import Owner
 from jess.commands.pauses import PauseSpace, ResumeSpace
 from jess.commands.routines.kinds import NoSettings
+from jess.commands.series.commands import OnSchedule, SetRepeat
+from jess.commands.settings import ChangeSettings
 from jess.db.database import Database
 from jess.settings import JessSettings
 from tests.chat_desk import ChatDesk
 from tests.fake_openrouter import Reply, calls, says
+from tests.series_desk import series_clock
 from tests.task_desk import cards, do, ends, given, notes, pass_over, runs_on
 from tests.test_chat_steering import WHICH, said
 from tests.work_desk import answer, found, work, work_desk
@@ -222,6 +225,69 @@ async def test_at_a_limit_no_run_starts_and_the_task_says_so(desk: ChatDesk) -> 
     await desk.write("PUT", "/costs/limits", {"target": {}, "amount": "20"})
     await pass_over(desk)
     assert await runs_on(desk, item_id) == ["running"]
+
+
+@pytest.mark.parametrize("in_the_middle", [False, True])
+async def test_an_answer_outlasts_the_limit_that_stops_the_run_it_started(
+    desk: ChatDesk, *, in_the_middle: bool
+) -> None:
+    desk.outside.answers = [ends("needs_you", "Two fit", question=WHICH)]
+    item_id = await given(desk, "Book the hall")
+    await work(desk)
+    (card,) = await cards(desk)
+    # Room for no call, though the limit isn't used up: the run starts, and is stopped
+    no_room = {"target": {}, "amount": "0.01"}
+    gate = asyncio.Event()
+    searches = calls("items_search", gate=gate, text="The big hall")
+    desk.outside.answers = [searches]
+    await answer(desk, card, option="fri")
+    if in_the_middle:
+        working = asyncio.create_task(work(desk))
+        await asyncio.wait_for(searches.asked.wait(), 20)
+        await desk.write("PUT", "/costs/limits", no_room)
+        gate.set()
+        await asyncio.wait_for(working, 20)
+    else:
+        await desk.write("PUT", "/costs/limits", no_room)
+        await work(desk)
+    assert await runs_on(desk, item_id) == ["needs_you", "silent"]
+    assert (await desk.read(f"/items/{item_id}"))["jess_at_work"]["held_by"] == "limit"
+
+    await desk.write("PUT", "/costs/limits", {"target": {}, "amount": "20"})
+    desk.outside.answers = [ends("done", "Friday it is")]
+    await work(desk)
+
+    assert "Friday" in said(desk.asked())
+    assert ("The big hall" in str(desk.asked())) is in_the_middle
+    assert (await desk.read(f"/items/{item_id}"))["status"] == "done"
+
+
+async def test_not_right_on_a_repeating_task_starts_again_now_and_its_next_time_has_its_own_run(
+    desk: ChatDesk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = series_clock(monkeypatch)
+    await do(desk, ChangeSettings(home_time_zone="Europe/Paris"))
+    weekly = OnSchedule(rule="FREQ=WEEKLY", starts_on=date(2027, 1, 4))
+    item_id = await given(desk, "Sum up the week", owner=Owner.YOU)
+    await do(desk, SetRepeat(item_id=item_id, repeat=weekly))
+    await do(desk, ChangeItem(item_id=item_id, owner=Owner.JESS))
+    desk.outside.answers = [ends("done", "Too long"), ends("done", "Short")]
+    await work(desk)
+    assert await runs_on(desk, item_id) == ["deliver"]
+    times = "SELECT status FROM occurrences ORDER BY due_at LIMIT 2"
+    assert await found(desk, times) == [("done",), ("open",)]
+
+    await do(desk, StartWork(item_id=item_id, said="It is too long", not_right=True))
+    await work(desk)
+    await work(desk)
+
+    assert await notes(desk, item_id) == ["Too long", "Short"]
+    assert await runs_on(desk, item_id) == ["deliver", "deliver"]
+    # The next one isn't taken for done
+    assert await found(desk, times) == [("done",), ("open",)]
+    clock.at += timedelta(days=7)
+    await pass_over(desk)
+    assert await runs_on(desk, item_id) == ["deliver", "deliver", "running"]
 
 
 async def test_a_task_works_once_at_a_time_and_stops_when_it_is_taken_back(desk: ChatDesk) -> None:
