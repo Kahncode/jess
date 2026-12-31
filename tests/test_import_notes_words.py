@@ -5,13 +5,18 @@ from uuid import UUID
 
 import pytest
 
+from jess.commands import COMMANDS
 from jess.commands.brain.adding import claimed, with_note
 from jess.commands.brain.known import Confidence
 from jess.commands.brain.loaded import holds_claim
 from jess.commands.brain.page import Page
+from jess.commands.importing.becoming import NoteBecomes
 from jess.commands.importing.links import Places, followed
 from jess.commands.importing.notes_files import clipped_from
 from jess.commands.importing.notes_said import Note, NotesSaid, PageSaid, notes_as_things, reworded
+from jess.db.database import Database
+from jess.jobs import Work
+from tests.test_run_invariants import refused
 
 ONE = Note(UUID(int=1), "One", "---\ntags: [a]\n---\nFirst <b>\n\nSecond\n- Fact\n")
 TWO = Note(UUID(int=2), "Two", "Third\nSecond\n")
@@ -123,3 +128,12 @@ def test_a_link_leads_to_the_nearest_note_of_its_name_and_keeps_its_words() -> N
         "[[Marta K|Marta]] [[Marta L#Work|her]] ![[x.png]] [[Marta K|us]] [x](https://e.org/Marta.md)\n"
         "```\n[[Marta]]\n```\n| Marta [[Marta K]] | her [[Marta K]] | us [[Marta K]] |\n"
     )
+
+
+async def test_a_run_cannot_mark_a_page_as_your_words(database: Database, user_id: UUID) -> None:
+    """An invariant (tech §1.17): who wrote a note is on no proposal, and only you answer it."""
+    asked = {name for name in COMMANDS if name.startswith("imports.") and COMMANDS[name].only_yours}
+    assert {"imports.answer", "imports.keep", "imports.skip_thing"} <= asked
+    await refused(Work(database, user_id), "imports.answer", "imports.keep", "imports.skip_thing")
+    with pytest.raises(ValueError, match="extra_forbidden"):
+        NoteBecomes.model_validate({"page": "note", "name": "A", "text": "A", "written_by_you": True})

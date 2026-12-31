@@ -26,7 +26,6 @@ from jess.commands.brain.recorded import brain_files, in_files, today, write_pag
 from jess.commands.importing.authors import written_by_you
 from jess.commands.importing.becoming import AnyBecomes, CoreBecomes, FileBecomes, NoteBecomes
 from jess.commands.importing.links import Places, followed, leads_nowhere, with_files
-from jess.commands.importing.proposing import paths_by_id
 from jess.commands.imports.content import piece_file
 from jess.commands.imports.deciding import Became
 from jess.commands.imports.views import get_import
@@ -129,7 +128,7 @@ class _Where:
     files: Places[tuple[str, str]]
     # Of the files, those kept with this part
     new_files: Places[tuple[str, str]]
-    # By page, where its notes were
+    # By page, where its notes were: for the rows of a table, the table
     paths_of: Mapping[str, list[str]]
     # The page of each note kept before, by its piece
     kept_on: Mapping[UUID, str]
@@ -140,21 +139,27 @@ async def _where(
 ) -> _Where:
     """`new_files`: by piece, the source that keeps it."""
     piece = ImportPiece
-    query = select(piece.id, piece.path, piece.became_kind, piece.became_ref).where(
-        piece.import_id == part.import_id, piece.row_number.is_(None), piece.became_ref.is_not(None)
+    here = {piece_id: note.path for note in notes for piece_id in note.piece_ids}
+    kept_before = piece.became_kind.in_(["page", "source"]) & piece.became_ref.is_not(None)
+    query = select(piece.id, piece.path, piece.row_number, piece.became_kind, piece.became_ref).where(
+        piece.import_id == part.import_id, kept_before | piece.id.in_([*here, *new_files])
     )
-    rows = (await session.execute(query)).all()
+    rows = (await session.execute(query.order_by(piece.id))).all()
     named = await session.execute(select(BrainPage.id, BrainPage.path))
     page_of = {str(page_id): path for page_id, path in named}
     kept_on = {each.id: page_of[each.became_ref] for each in rows if each.became_ref in page_of}
-    pages = {each.path: kept_on[each.id] for each in rows if each.id in kept_on}
-    here = {piece_id: note.path for note in notes for piece_id in note.piece_ids}
-    path_of = await paths_by_id(session, [*here, *new_files])
-    pages |= {path_of[piece_id]: path for piece_id, path in here.items()}
-    paths_of: dict[str, list[str]] = {}
-    for path, page in pages.items():
-        paths_of.setdefault(page, []).append(path)
-    new = {path_of[piece_id]: _file_link(path_of[piece_id], source_id) for piece_id, source_id in new_files.items()}
+    page_by_piece = kept_on | here
+    pages, paths_of = dict[str, str](), dict[str, list[str]]()
+    for each in rows:
+        if (page := page_by_piece.get(each.id)) is None:
+            continue
+        paths = paths_of.setdefault(page, [])
+        if each.path not in paths:
+            paths.append(each.path)
+        # The rows of a table share its path, so it names none of them
+        if each.row_number is None:
+            pages[each.path] = page
+    new = {each.path: _file_link(each.path, new_files[each.id]) for each in rows if each.id in new_files}
     kept = {each.path: _file_link(each.path, each.became_ref) for each in rows if each.became_kind == "source"}
     return _Where(Places.of(pages), Places.of(kept | new), Places.of(new), paths_of, kept_on)
 

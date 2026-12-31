@@ -10,22 +10,18 @@ from uuid import UUID
 import pytest
 
 from jess.chat.turns import Turns
-from jess.commands import COMMANDS
 from jess.commands.decisions.beside import FoundIn
 from jess.commands.importing import notes_run
-from jess.commands.importing.becoming import NoteBecomes
 from jess.commands.injection.warning import AnswerWarning, warn
 from jess.commands.layer import Actor, execute
 from jess.commands.models.prices import read_prices
 from jess.commands.sources import files as source_files
 from jess.db.database import Database
-from jess.jobs import Work
 from jess.settings import DataSettings, JessSettings, SourcesSettings
 from tests.brain_desk import data_folder, files, log
 from tests.conftest import ScratchDatabase
 from tests.fake_openrouter import LARGE, SMALL, calls, listed, says
 from tests.importing_desk import GoingThrough, going_through, note
-from tests.test_run_invariants import refused
 
 pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="files are read on Linux only")
 
@@ -283,10 +279,18 @@ async def test_a_later_part_changes_no_line_you_had(desk: GoingThrough, data: Pa
     assert "We sail from [[The harbour|Port]].\n" in page
 
 
-async def test_a_run_cannot_mark_a_page_as_your_words(database: Database, user_id: UUID) -> None:
-    """An invariant (tech §1.17): who wrote a note is on no proposal, and only you answer it."""
-    asked = {name for name in COMMANDS if name.startswith("imports.") and COMMANDS[name].only_yours}
-    assert {"imports.answer", "imports.keep", "imports.skip_thing"} <= asked
-    await refused(Work(database, user_id), "imports.answer", "imports.keep", "imports.skip_thing")
-    with pytest.raises(ValueError, match="extra_forbidden"):
-        NoteBecomes.model_validate({"page": "note", "name": "A", "text": "A", "written_by_you": True})
+async def test_each_row_of_a_table_is_a_note_with_links_of_its_own(desk: GoingThrough, data: Path) -> None:
+    table = b"title,text\nBoat,See [[Port]]\nCrew,Ask [[Boat]] or [[Port]]\nSails,Two\n"
+    desk.parts = {("a.csv",): "notes", ("b/",): "notes"}
+    names = ["Boat", "Crew", "Sails"]
+    desk.notes = lambda there: {
+        "pages": [note(*each, name="The harbour" if "Port" in each[1] else names[each[0]]) for each in there]
+    }
+    import_id = await desk.start({"a.csv": table, "b/Port.md": b"Deep.\n"})
+    for card in await desk.cards():
+        await desk.answer(card)
+    now = {path: content.decode() for path, content in files(data).items()}
+    assert "text: See [[The harbour|Port]]\n" in now["notes/Boat.md"]
+    assert "text: Ask [[Boat]] or [[The harbour|Port]]\n" in now["notes/Crew.md"]
+    assert "text: Two\n" in now["notes/Sails.md"]
+    assert await desk.decided(import_id) == {"kept": 4}
