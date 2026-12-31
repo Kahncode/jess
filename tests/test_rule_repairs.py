@@ -111,9 +111,11 @@ async def test_a_rule_that_cannot_be_mended_is_one_card_and_goes_when_you_plan_w
     [card] = await desk.library.rows("SELECT id FROM decisions WHERE kind = 'scripts.stuck'")
     assert await desk.library.rows(REPAIRS) == []
 
+    # How many tries a repair takes was tested above
+    monkeypatch.setattr(mending, "TRIES", 1)
     await _answer_card(desk, card, "try_again")
     await _mend(desk)
-    assert len(told) == 6
+    assert len(told) == 4
     [card] = await desk.library.rows(OPEN_CARDS)
     await _answer_card(desk, card, "leave_out")
     assert (await desk.plan.replan()).refusal is None
@@ -123,7 +125,7 @@ async def test_a_rule_that_cannot_be_mended_is_one_card_and_goes_when_you_plan_w
     await desk.change(rule, is_on=True)
     assert (await desk.plan.replan()).refusal is not None
     await _mend(desk)
-    assert len(told) == 9
+    assert len(told) == 5
 
 
 @pytest.mark.parametrize("cut", ["no model", "no sandbox"])
