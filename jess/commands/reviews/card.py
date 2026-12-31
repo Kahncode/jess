@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.effects import close
-from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
+from jess.commands.decisions.kinds import AnyAnswer, CardWords, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ChooseAnswer, ChoosePayload, Option, Template
 from jess.commands.decisions.views import Answered, DecisionState, DecisionView
@@ -27,6 +27,7 @@ _LINE = "Last week, the loose ends, then the objectives and the plan of next wee
 class WeeklyReviewCard(DecisionKind):
     name = KIND
     template = Template.CHOOSE
+    words = CardWords.OURS
     stays = True
     this_week = True
     undated = "It stays until the review is done or skipped"

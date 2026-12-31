@@ -1,5 +1,5 @@
 """
-`/api/decisions`: the Inbox's open cards, one card, and answering or dismissing it (features §9b, tech §1.16).
+`/api/decisions`: the Inbox's open cards, one card, the chat about it, and answering or dismissing it (features §9b, tech §1.16).
 
 Each answer is its own POST, with the card's version and an idempotency key. A card that changed, expired or was
 closed since refuses it with 409 `stale_decision`, the `reason` and the `current` card. Undo is the change set's
@@ -17,6 +17,7 @@ from pydantic import BaseModel
 from jess.api.dependencies import Session
 from jess.api.guard import unlogged
 from jess.api.written import Written
+from jess.chat.cards import open_about
 from jess.chat.in_the_way import open_in_the_way
 from jess.chat.turns import Turns
 from jess.commands import Actor, execute
@@ -46,6 +47,10 @@ class DismissIn(BaseModel):
     version: Version
 
 
+class ChatAbout(BaseModel):
+    chat_id: UUID
+
+
 @router.get("")
 async def get_inbox(session: Session) -> Inbox:
     """The open cards, each with what the Inbox shows beside it (`beside`), for the kinds that have one."""
@@ -55,6 +60,12 @@ async def get_inbox(session: Session) -> Inbox:
 @router.get("/{decision_id}", responses={HTTPStatus.NOT_FOUND: {"description": "No such decision"}})
 async def get_decision(session: Session, decision_id: UUID) -> DecisionView:
     return await read_decision(session, decision_id)
+
+
+@router.post("/{decision_id}/chat", responses=_REFUSED)
+async def talk_about(session: Session, decision_id: UUID) -> ChatAbout:
+    """The chat about this card, opened the first time. No model is called, and the card stays open."""
+    return ChatAbout(chat_id=await open_about(session, decision_id))
 
 
 @router.post("/{decision_id}/answer", responses=_REFUSED)

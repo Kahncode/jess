@@ -19,7 +19,7 @@ from sqlalchemy import insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.effects import ActionRef
-from jess.commands.decisions.kinds import AnyAnswer, ApprovalKind, register_kind
+from jess.commands.decisions.kinds import AnyAnswer, ApprovalKind, CardWords, register_kind
 from jess.commands.decisions.raising import approval
 from jess.commands.decisions.templates import ApproveAnswer, ApprovePayload, Fact
 from jess.commands.decisions.views import DecisionState, DecisionView, database_now, get_decision
@@ -116,6 +116,7 @@ class SkipUpdate(Command[None]):
 
 class UpdateKind(ApprovalKind):
     name = "updates.install"
+    words = CardWords.OURS
     undated = "The release you have goes on until you say yes"
 
     def describe(self, action: Command[Any]) -> ApprovePayload:

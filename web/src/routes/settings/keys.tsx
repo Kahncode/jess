@@ -23,6 +23,7 @@ const GROUPS: [ReactNode, Partial<Record<ShortcutAction, string>>][] = [
     <>Answering an approval</>,
     { yes: "Yes, send or do it", change: "Change it", no: "No, or wait" },
   ],
+  ["On an Inbox card", { talk: "Talk about it" }],
   ["On a task", { done: "Done", open: "Open its page" }],
   ["In the week", { today: "Back to today" }],
 ];

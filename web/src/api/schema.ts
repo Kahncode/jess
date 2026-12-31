@@ -1665,6 +1665,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/decisions/{decision_id}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Talk About
+         * @description The chat about this card, opened the first time. No model is called, and the card stays open.
+         */
+        post: operations["talk_about_api_decisions__decision_id__chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/decisions/{decision_id}/dismiss": {
         parameters: {
             query?: never;
@@ -7879,6 +7899,14 @@ export interface components {
          * @enum {string}
          */
         Channel: "email" | "phone" | "slack" | "whatsapp" | "linkedin";
+        /** ChatAbout */
+        ChatAbout: {
+            /**
+             * Chat Id
+             * Format: uuid
+             */
+            chat_id: string;
+        };
         /** ChatListed */
         ChatListed: {
             /** Agent */
@@ -7927,6 +7955,8 @@ export interface components {
             agent: components["schemas"]["ChatOf"] | null;
             /** Approvals */
             approvals: components["schemas"]["DecisionView"][];
+            /** Cards */
+            cards: components["schemas"]["DecisionView"][];
             /** Changed */
             changed: components["schemas"]["ChangedTask"][];
             guide: components["schemas"]["GuideContext"] | null;
@@ -20891,6 +20921,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Written_Answered_"];
+                };
+            };
+            /** @description No such decision */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `stale_decision` with its `reason` and the `current` card, or `standing_decision` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The answer doesn't fit the card */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    talk_about_api_decisions__decision_id__chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatAbout"];
                 };
             };
             /** @description No such decision */

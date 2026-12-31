@@ -13,14 +13,26 @@ import { KeysContext } from "@/shell/shortcut-registry";
 const NO_KEYS = {};
 const always = () => true;
 
-/** A card to answer here; gone once it is, and back with the reason when the answer is refused. */
-export function ChatCard({ card, back, foot }: { card: Card; back: string; foot?: ReactNode }) {
+/** A card to answer here; gone once it is, and back when the answer is refused, with the reason, or came too late. */
+export function ChatCard({
+  card,
+  back,
+  foot,
+  armed = always,
+}: {
+  card: Card;
+  back: string;
+  foot?: ReactNode;
+  /** Whether a press counts now; see `ApprovalCard`. */
+  armed?: (() => boolean) | undefined;
+}) {
   const answerCard = useAnswerCard(back);
   const { queued, refused, forget } = useAnswers();
-  const [answered, setAnswered] = useState(false);
+  // The version answered: one whose answer came too late stays open, as a newer one
+  const [answered, setAnswered] = useState(0);
   const refusal = refused[card.id];
   const waits = queued.some(({ decisionId }) => decisionId === card.id);
-  if ((answered || waits) && !refusal) return null;
+  if ((answered >= card.version || waits) && !refusal) return null;
   // A refusal says what the card is now, which this chat may not have read yet
   const now = refusal?.card && refusal.card.version > card.version ? refusal.card : card;
   if (now.state !== "open" && !refusal) return null;
@@ -46,14 +58,14 @@ export function ChatCard({ card, back, foot }: { card: Card; back: string; foot?
           key={now.version}
           card={now}
           soon={false}
-          armed={always}
+          armed={armed}
           onAnswer={(value, label) => {
             answerCard(now, value, label, () => {
-              setAnswered(false);
+              setAnswered(0);
             });
           }}
           onDone={() => {
-            setAnswered(true);
+            setAnswered(now.version);
           }}
         />
         {foot && <p className="small muted">{foot}</p>}
