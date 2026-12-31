@@ -50,6 +50,8 @@ RUN_COMMANDS = frozenset(
         "brain.remember",
         "brain.correct",
         "brain.forget",
+        # A page or a service to look at until something happens there, as you ask in a chat
+        "conditions.watch",
         # What comes out of a part of a routine, on the page you gave it: the marked parts of one that has any
         "routines.keep",
         # The weekly review, opened and settled in a chat, as you say there
@@ -119,6 +121,8 @@ class GivenTo(StrEnum):
     AGENT = "agent"
     # One that looks at a dump and groups it: only the tools that read it
     IMPORT = "import"
+    # One that reads an app you connected, by a script: only the tools of that script
+    IMPORT_APP = "import_app"
 
 
 IN_INTERVIEWS = frozenset({GivenTo.INTERVIEW})
@@ -126,7 +130,8 @@ RESEARCHERS = frozenset({GivenTo.RESEARCHER})
 # What it asks for is done as the key's own, never as yours
 FOR_AGENTS = frozenset({GivenTo.AGENT})
 IMPORTERS = frozenset({GivenTo.IMPORT})
-EVERY_RUN = frozenset(GivenTo) - IN_INTERVIEWS - RESEARCHERS - FOR_AGENTS - IMPORTERS
+APP_IMPORTERS = frozenset({GivenTo.IMPORT_APP})
+EVERY_RUN = frozenset(GivenTo) - IN_INTERVIEWS - RESEARCHERS - FOR_AGENTS - IMPORTERS - APP_IMPORTERS
 # A sub-run never asks you anything: only the run that started it does (tech §1.4)
 NOT_SUB_RUNS = EVERY_RUN - {GivenTo.SUB_RUN}
 SUB_RUNS = RESEARCHERS | {GivenTo.SUB_RUN}
@@ -205,6 +210,8 @@ class Tool:
     waits: bool = False
     # A model has another way to it, so it isn't told of this one
     only_in_scripts: bool = False
+    # What it is given is someone's content, kept elsewhere: the record of a call says only that it was made
+    unrecorded: bool = False
 
     def schema(self) -> dict[str, Any]:
         """What the model is told of its arguments, as JSON Schema."""
@@ -224,6 +231,7 @@ def tool[A: BaseModel](  # noqa: PLR0913 - a tool's fields
     commands: Iterable[type[Command[Any]]] = (),
     waits: bool = False,
     only_in_scripts: bool = False,
+    unrecorded: bool = False,
 ) -> Callable[[ToolFunction[A]], ToolFunction[A]]:
     """
     Register the function as a tool. `name` is stored with each call. `commands`: those it runs, if it writes.
@@ -239,7 +247,8 @@ def tool[A: BaseModel](  # noqa: PLR0913 - a tool's fields
         raise ValueError(msg)
 
     def register(function: ToolFunction[A]) -> ToolFunction[A]:
-        TOOLS[name] = Tool(name, description, arguments, function, given_to, may_run, answers, waits, only_in_scripts)
+        flags = (waits, only_in_scripts, unrecorded)
+        TOOLS[name] = Tool(name, description, arguments, function, given_to, may_run, answers, *flags)
         return function
 
     return register

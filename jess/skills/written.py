@@ -113,6 +113,11 @@ def read_skill(name: str, content: Content) -> Header:
     return header
 
 
+def body_of(text: str) -> str:
+    """How to do it, without what it says of itself."""
+    return split(text)[1].strip()
+
+
 def header_of(text: str) -> Header:
     """What it says of itself, whatever its limits. `BadSkillError` when that can't be read."""
     return _header(split(text)[0])

@@ -52,7 +52,7 @@ def _is_due(now: datetime) -> ColumnElement[bool]:
             ImportRow.delete_asked,
             # It is to be added again
             ImportRow.state == ImportState.FAILED,
-            and_(ImportRow.state == ImportState.UPLOADING, ImportRow.created_at < before),
+            and_(ImportRow.state.in_((ImportState.UPLOADING, ImportState.FETCHING)), ImportRow.created_at < before),
             and_(
                 ImportRow.state == ImportState.READY,
                 or_(~waits, stopped),

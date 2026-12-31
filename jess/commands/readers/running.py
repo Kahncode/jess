@@ -6,9 +6,7 @@ the limit it met, or the kind of the error and the line of the script, never the
 file's.
 """
 
-import builtins
 import json
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -16,6 +14,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from jess.library.bench import Bench
 from jess.library.checks import command
+from jess.library.failing import error_told
 from jess.library.needing import Needs, all_needs
 from jess.library.tree import Tree, script_path
 from jess.parsing import Limits as ParsingLimits
@@ -37,12 +36,6 @@ _BY_REASON = {
     Reason.OUTPUT: Problem.TOO_MUCH_INSIDE,
     Reason.FILES: Problem.TOO_MUCH_INSIDE,
 }
-_ERRORS = {name for name, each in vars(builtins).items() if isinstance(each, type) and issubclass(each, Exception)} | {
-    "BadZipFile",
-    "ParseError",
-    "ValidationError",
-}
-_ERROR = re.compile(r"^(?:[\w.]+\.)?(\w+)(?::|$)", re.MULTILINE | re.ASCII)
 
 
 class _Part(BaseModel):
@@ -103,7 +96,7 @@ def _parts(ended: Ended, reader: Reader) -> list[tuple[str, str]]:
         why = f"It was stopped at a limit: {ended.reason.value}"
         raise ReaderFailedError(why, _BY_REASON.get(ended.reason, Problem.STOPPED))
     if ended.exit_code != 0:
-        raise ReaderFailedError(_error(ended.err.decode("utf-8", "replace"), reader))
+        raise ReaderFailedError(error_told(ended.err.decode("utf-8", "replace"), reader.path, reader.tree))
     said = ended.files.get(f"{_BESIDE}answer.json", b"")
     if len(said) > _OURS.output_bytes:
         why = "It gave too much text"
@@ -122,13 +115,3 @@ def _parts(ended: Ended, reader: Reader) -> list[tuple[str, str]]:
         why = "It found no text in the file"
         raise ReaderFailedError(why)
     return [(each.label, each.text) for each in budget.parts]
-
-
-def _error(printed: str, reader: Reader) -> str:
-    """The kind of the error, of those there are, and the line of the script, as the script has it."""
-    names = [each for each in _ERROR.findall(printed) if each in _ERRORS]
-    said = f"It raised {names[-1]}" if names else "It failed"
-    lines = reader.tree[reader.path].decode().splitlines()
-    places = re.findall(rf'/{re.escape(_BESIDE + reader.path)}", line (\d{{1,6}})', printed, re.ASCII)
-    numbers = [number for each in places if 0 < (number := int(each)) <= len(lines)]
-    return f"{said} at this line: {lines[numbers[-1] - 1].strip()}" if numbers else said
