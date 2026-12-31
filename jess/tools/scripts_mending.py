@@ -180,10 +180,10 @@ async def mended(call: Call, given: dict[str, Any], script: str, first: Tried, r
     async with call.held.record.transaction() as session:
         if await is_locked(session, script):
             return first.result
-        repair_id = await begin(session, work, call.held.id)
+        repair_id = await begin(session, work, call.held.id, routine=call.held.routine)
         await record_entry(session, actor=Actor.JESS, summary=f"The script {script} broke. I'm fixing it")
     try:
-        done = await _in_its_run(repair, trouble)
+        done = await _in_its_run(repair, repair_id, trouble)
     except ModelCallError, NoSandboxError:
         await _ended(call, repair_id)
         return first.result
@@ -203,9 +203,9 @@ def _not_again(ran: BaseModel) -> BaseModel:
     return ran.model_copy(update={"errors": _AGAIN})
 
 
-async def _in_its_run(repair: _Repair, trouble: Trouble) -> Mended:
+async def _in_its_run(repair: _Repair, repair_id: UUID, trouble: Trouble) -> Mended:
     async with run_apart(repair.call.held) as held:
-        done = await mend(held, repair.last.library, trouble, repair.again)
+        done = await mend(held, repair_id, repair.last.library, trouble, repair.again)
         said = f"Mended {repair.script}, try {done.tries}" if done.works else f"Didn't mend {repair.script} in 3 tries"
         await finish(held, Outcome(result=RunResult.PROGRESS if done.works else RunResult.FAILED, output=said))
         return done

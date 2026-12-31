@@ -7096,6 +7096,11 @@ export interface components {
             paused?: components["schemas"]["PauseView"] | null;
             /** Reminder Id */
             reminder_id?: string | null;
+            /**
+             * Repairs
+             * @default []
+             */
+            repairs: components["schemas"]["RepairView"][];
             /** Routine */
             routine?: string | null;
             /**
@@ -13545,6 +13550,35 @@ export interface components {
             /** Path */
             path: string;
         };
+        /** @enum {string} */
+        RepairState: "mending" | "mended" | "stuck" | "ended";
+        /** RepairView */
+        RepairView: {
+            /**
+             * Broke At
+             * Format: date-time
+             */
+            broke_at: string;
+            /**
+             * Cost
+             * @default 0
+             */
+            cost: number;
+            /** Decision Id */
+            decision_id: string | null;
+            /** Does */
+            does: string;
+            /** Ended At */
+            ended_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            state: components["schemas"]["RepairState"];
+            /** Tries */
+            tries: number;
+        };
         Repeat: components["schemas"]["OnSchedule"] | components["schemas"]["AfterDone"];
         /** RepeatBody */
         RepeatBody: {
@@ -14109,6 +14143,10 @@ export interface components {
             in_use: boolean;
             /** Name */
             name: string;
+            /** Takes */
+            takes: {
+                [key: string]: unknown;
+            } | null;
         };
         /** ScriptPage */
         ScriptPage: {

@@ -10,6 +10,7 @@ went to its end. From the second try, a reader that can do nothing else looks at
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Annotated
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from pydantic_ai.models import Model
@@ -23,6 +24,7 @@ from jess.commands.library.installing import installed
 from jess.commands.library.mending import MendFiles
 from jess.commands.library.recorded import Library
 from jess.commands.models.roles import Role
+from jess.commands.repairs.kept import note_try
 from jess.commands.repairs.trouble import Seen, Trouble, told
 from jess.commands.runs.apart import run_apart
 from jess.commands.runs.leases import HeldRun, finish
@@ -71,7 +73,7 @@ class _Failed:
 type Again = Callable[[Library], Awaitable[Trouble | None]]
 
 
-async def mend(held: HeldRun, library: Library, trouble: Trouble, again: Again) -> Mended:
+async def mend(held: HeldRun, repair_id: UUID, library: Library, trouble: Trouble, again: Again) -> Mended:
     """
     In the run given, which is clean. Raises the `ModelCallError` or `NoSandboxError` that kept it from trying.
 
@@ -80,6 +82,8 @@ async def mend(held: HeldRun, library: Library, trouble: Trouble, again: Again) 
     seen: Seen | None = None
     failed: _Failed | None = None
     for number in range(1, TRIES + 1):
+        async with held.record.transaction() as session:
+            await note_try(session, repair_id, number)
         if number > 1 and seen is None:
             seen = await _look(held, trouble)
         fixed = await _try(held, library, trouble, _asked(trouble, library, seen, failed))

@@ -27,6 +27,7 @@ from jess.commands.library.used_by import Used, used_by_routines
 from jess.commands.mail_follow_ups.views import list_followed
 from jess.commands.money import Dollars
 from jess.commands.pauses import PauseView
+from jess.commands.repairs.of_routines import RepairView, repairs_of_routines
 from jess.commands.routines.rows import list_routines
 from jess.commands.routines.saying import what_starts_it
 from jess.commands.runs.holds import Holds, Pause, pause_of, routine_holds
@@ -106,6 +107,8 @@ class AutomationView(BaseModel):
     starts_on: str | None = None
     # A routine's last runs, the latest first
     runs: list[RunView] = []
+    # The scripts that broke in it, the latest first
+    repairs: list[RepairView] = []
     # The scripts and the skills in use that its parts name or its runs used
     uses: list[Used] = []
 
@@ -160,6 +163,7 @@ async def _routines(session: AsyncSession, now: datetime, today_ends: datetime) 
     rows = {row.name: row for row in (await session.execute(query.outerjoin(Wake, Wake.routine_id == RoutineRow.id)))}
     holds, runs, broken = await routine_holds(session), await last_runs(session), await _broken_accounts(session)
     costs, uses = await routine_costs(session), await used_by_routines(session)
+    repairs = await repairs_of_routines(session)
     made, views = {each.runs_as: each for each in await list_routines(session)}, []
     for name, routine in sorted((await every_routine(session)).items()):
         row, its_runs = rows.get(name), runs.get(name, [])
@@ -171,6 +175,7 @@ async def _routines(session: AsyncSession, now: datetime, today_ends: datetime) 
             routine=name,
             runs=its_runs,
             uses=uses.get(name, []),
+            repairs=repairs.get(name, []),
         )
         view.last_result, view.cost = _last_result(its_runs), costs.get(name, Decimal(0))
         if name in made:

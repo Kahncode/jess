@@ -58,6 +58,11 @@ export function isInjection(card: Card): boolean {
   return card.beside?.kind === "injection";
 }
 
+/** The card of a script that 3 tries didn't mend (jess/commands/repairs/cards.py). */
+export function isStuck(card: Card): boolean {
+  return card.kind === "scripts.stuck";
+}
+
 /** The card of an effect Jess can't tell the end of (jess/commands/effects/uncertain.py). */
 export function isUncertain(card: Card): boolean {
   return card.kind === "effects.uncertain";
