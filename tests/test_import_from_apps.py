@@ -105,7 +105,7 @@ async def test_stopped_halfway_it_goes_on_without_reading_all_again(tasks: AppIm
     app.fill(300)
 
     def cut(_name: str, _given: dict[str, object]) -> None:
-        if len(app.calls) == 5:
+        if len(app.calls) == 2:
             app.refusals = ["Something broke here"]
 
     app.before = cut
@@ -119,15 +119,15 @@ async def test_stopped_halfway_it_goes_on_without_reading_all_again(tasks: AppIm
     app.calls.clear()
     app.before = lambda _name, _given: None
     assert (await tasks.go(import_id, "go_on")).is_success
-    assert app.calls[0] == ("list_tasks", {"cursor": "160"})
-    assert len(app.calls) == 4
+    assert app.calls[0] == ("list_tasks", {"cursor": "100"})
+    assert len(app.calls) == 2
     row = await tasks.row(import_id)
     assert (row["state"], row["counts"][0]["came"]) == ("ready", 300)
 
 
 async def test_an_app_that_asks_for_time_is_left_alone_then_read_on(tasks: AppImport) -> None:
     app = tidy(tasks)
-    app.fill(100)
+    app.fill(200)
     app.before = lambda _name, _given: app.refusals.extend(
         ["HTTP 429: too many requests"] if len(app.calls) > 1 else []
     )
@@ -142,19 +142,19 @@ async def test_an_app_that_asks_for_time_is_left_alone_then_read_on(tasks: AppIm
     assert app.calls == []  # it isn't time
     await tasks.wait_over()
     assert (await tasks.row(import_id))["state"] == "ready"
-    assert app.calls[0] == ("list_tasks", {"cursor": "40"})
+    assert app.calls[0] == ("list_tasks", {"cursor": "100"})
 
 
 async def test_a_second_import_asks_only_about_what_changed(tasks: AppImport) -> None:
     app = tidy(tasks)
-    app.fill(120)
+    app.fill(6)
     await tasks.ask()
     await keep_all(tasks)
     app.tasks[1003]["name"] = "Task number 3, by Friday"
     app.tasks[5000] = {"id": 5000, "name": "A new one", "when": "2027-05-01", "note": None}
     import_id = await tasks.ask()
     view = await tasks.importing.get(import_id)
-    assert view["compared"] == {"same": 119, "changed": 1, "new": 1, "refused": 0}
+    assert view["compared"] == {"same": 5, "changed": 1, "new": 1, "refused": 0}
     (card,) = await tasks.cards()
     assert len((await tasks.part(card))["things"]) == 2
     # The script of the first time read it again
@@ -168,19 +168,19 @@ async def test_a_second_import_asks_only_about_what_changed(tasks: AppImport) ->
 
 async def test_a_script_that_stops_too_soon_is_mended_once_with_numbers_alone(tasks: AppImport) -> None:
     app = tidy(tasks)
-    app.fill(100)
+    app.fill(200)
     first_page_only = READS_TASKS.replace('page["next_cursor"] or "end"', '"end"')
     tasks.scripts = [(first_page_only, NO_TESTS), (READS_TASKS, NO_TESTS)]
     import_id = await tasks.ask()
-    assert "of 100 tasks, it kept 40" in tasks.asked_to_write[1]
-    assert (await tasks.row(import_id))["counts"][0]["came"] == 100
+    assert "of 200 tasks, it kept 100" in tasks.asked_to_write[1]
+    assert (await tasks.row(import_id))["counts"][0]["came"] == 200
 
 
 async def test_what_never_comes_is_said(tasks: AppImport) -> None:
-    tidy(tasks).fill(100)
+    tidy(tasks).fill(200)
     tasks.scripts = [(READS_TASKS.replace('page["next_cursor"] or "end"', '"end"'), NO_TESTS)]
     await tasks.ask()
-    assert "Tasks: 40, the app says there are 100" in (await tasks.said())[0]
+    assert "Tasks: 100, the app says there are 200" in (await tasks.said())[0]
 
 
 async def test_a_script_that_always_fails_waits_for_you(tasks: AppImport) -> None:

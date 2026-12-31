@@ -66,7 +66,7 @@ class TaskApp(InventedApp):
 
     tasks: dict[int, dict[str, Any]] = field(default_factory=dict)
     archived: list[int] = field(default_factory=list)
-    page: int = 40
+    page: int = 100
 
     def __post_init__(self) -> None:
         listed = [
@@ -96,7 +96,7 @@ class TaskApp(InventedApp):
 
 @dataclass
 class NoteApp(InventedApp):
-    """Lists names alone, by numbered pages. Notes are read ten at a time, and may have a picture. It says no count."""
+    """Lists names alone, by numbered pages. Notes are read fifty at a time, and may have a picture. It says no count."""
 
     notes: dict[str, str] = field(default_factory=dict)
     pictures: dict[str, bytes] = field(default_factory=dict)
@@ -126,7 +126,7 @@ class NoteApp(InventedApp):
             return {"result": {"content": [{"type": "image", "data": data, "mimeType": "image/png"}], "isError": False}}
         if name == "remove_note":
             return _said({"removed": self.notes.pop(given["note_id"])})
-        assert (name, len(given["note_ids"]) <= 10) == ("get_notes", True), name
+        assert (name, len(given["note_ids"]) <= 50) == ("get_notes", True), name
         return _said([self._note(each) for each in given["note_ids"]])
 
     def _note(self, note_id: str) -> dict[str, Any]:
@@ -206,7 +206,7 @@ from library.jess import import_app_keep, import_app_read, import_app_save, impo
 from library.needs import Needs
 
 NEEDS = Needs(tools=("import_app_keep", "import_app_read", "import_app_save", "import_app_where"))
-_AT_ONCE = 10
+_AT_ONCE = 50
 
 
 class Given(BaseModel):
