@@ -2,6 +2,8 @@
 # `setup` runs once per run, right after the workspace is prepared; `lint` and `test` are the `standard` workflow's
 # checks; `build` is for workflows that name it.
 # From AGENTS.md's Development Commands. The tests start their own PostgreSQL from the binaries on PATH (pg_ctl).
+# `test` runs the test files the change adds or edits and a few that check the whole app, as fact's own check does. CI
+# alone runs the full suite, before a merge, and fact fixes what fails there.
 setup:
   - [uv, sync, --locked]
 lint:
@@ -12,9 +14,8 @@ lint:
   - [uv, run, pyright, --threads, "4"]
   - [uv, run, scripts/design_system.py, --check]
   - [uv, run, scripts/app_icons.py, --check]
-  # Here, as in CI's `lint` job: the commands of a check share one time limit (project.yaml), and the app's tests need much
-  # of theirs on a busy machine
+  # Here, as in CI's `lint` job
   - [uv, run, --with, pytest, --with, pillow, --with, numpy, pytest, scripts/tests]
 test:
-  - [uv, run, pytest]
+  - [uv, run, scripts/change_tests.py]
 build: []
