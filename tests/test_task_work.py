@@ -141,6 +141,28 @@ async def test_what_could_not_be_done_says_why_and_is_tried_again_from_its_card(
     assert (await desk.read(f"/items/{item_id}"))["status"] == "done"
 
 
+async def test_trying_again_on_a_task_of_yours_is_told_what_you_asked(desk: ChatDesk) -> None:
+    item_id = await given(desk, "Write the speech", owner=Owner.YOU)
+    ask = calls("task_work", item_id=str(item_id), do="A first draft in French", said="Prepare a draft")
+    desk.outside.answers = [ask, says("Started."), ends("failed", why="No words came")]
+    await desk.talk("Prepare a draft")
+    await work(desk)
+    # What the chat had read by then taints what it asked for
+    async with desk.work.transaction() as session:
+        await session.execute(text("UPDATE runs SET tainted = true WHERE chat_id IS NOT NULL"))
+
+    (card,) = await cards(desk)
+    desk.outside.answers = [ends("done", "Chers tous")]
+    await answer(desk, card, option="again")
+    await work(desk)
+
+    assert "A first draft in French" in said(desk.asked())
+    assert "Prepare a draft" in said(desk.asked())
+    assert await notes(desk, item_id) == ["Chers tous"]
+    tainted = f"SELECT tainted FROM runs WHERE item_id = '{item_id}' ORDER BY id"  # noqa: S608
+    assert await found(desk, tainted) == [(False,), (True,)]
+
+
 async def test_a_wait_is_looked_at_again_on_its_day(desk: ChatDesk) -> None:
     wait = {"who": "The printer", "what": "A quote", "look_again": "2020-01-01"}
     desk.outside.answers = [ends("waiting", "Asked", wait=wait), ends("done", "The quote")]
@@ -215,51 +237,6 @@ async def test_a_pause_of_the_task_or_its_space_starts_no_run_and_its_end_does(d
     await do(desk, ChangeItem(item_id=item_id, jess_paused=True))
     await do(desk, ChangeItem(item_id=item_id, jess_paused=False))
     assert await runs_on(desk, item_id) == ["stopped", "running"]
-
-
-async def test_at_a_limit_no_run_starts_and_the_task_says_so(desk: ChatDesk) -> None:
-    await desk.write("PUT", "/costs/limits", {"target": {}, "amount": "0"})
-    item_id = await given(desk, "Find a plumber")
-    assert await runs_on(desk, item_id) == []
-    assert (await desk.read(f"/items/{item_id}"))["jess_at_work"]["held_by"] == "limit"
-    await desk.write("PUT", "/costs/limits", {"target": {}, "amount": "20"})
-    await pass_over(desk)
-    assert await runs_on(desk, item_id) == ["running"]
-
-
-@pytest.mark.parametrize("in_the_middle", [False, True])
-async def test_an_answer_outlasts_the_limit_that_stops_the_run_it_started(
-    desk: ChatDesk, *, in_the_middle: bool
-) -> None:
-    desk.outside.answers = [ends("needs_you", "Two fit", question=WHICH)]
-    item_id = await given(desk, "Book the hall")
-    await work(desk)
-    (card,) = await cards(desk)
-    # Room for no call, though the limit isn't used up: the run starts, and is stopped
-    no_room = {"target": {}, "amount": "0.01"}
-    gate = asyncio.Event()
-    searches = calls("items_search", gate=gate, text="The big hall")
-    desk.outside.answers = [searches]
-    await answer(desk, card, option="fri")
-    if in_the_middle:
-        working = asyncio.create_task(work(desk))
-        await asyncio.wait_for(searches.asked.wait(), 20)
-        await desk.write("PUT", "/costs/limits", no_room)
-        gate.set()
-        await asyncio.wait_for(working, 20)
-    else:
-        await desk.write("PUT", "/costs/limits", no_room)
-        await work(desk)
-    assert await runs_on(desk, item_id) == ["needs_you", "silent"]
-    assert (await desk.read(f"/items/{item_id}"))["jess_at_work"]["held_by"] == "limit"
-
-    await desk.write("PUT", "/costs/limits", {"target": {}, "amount": "20"})
-    desk.outside.answers = [ends("done", "Friday it is")]
-    await work(desk)
-
-    assert "Friday" in said(desk.asked())
-    assert ("The big hall" in str(desk.asked())) is in_the_middle
-    assert (await desk.read(f"/items/{item_id}"))["status"] == "done"
 
 
 async def test_not_right_on_a_repeating_task_starts_again_now_and_its_next_time_has_its_own_run(

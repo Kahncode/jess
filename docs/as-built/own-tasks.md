@@ -14,7 +14,7 @@ What is built of Jess working on tasks (features §9, tech §1.8): `jess/command
 
 `holding.py` says what: Jess paused on the task or anything it is in, its space paused, not kept yet, set aside, waiting, blocked, open tasks under it, another agent at work, or a spending limit. The task shows it (`jess_at_work` of `GET /api/items/{id}`). What starts to hold a task stops the run under way, in the same transaction, and another follows once nothing does. Open tasks under it are the exception: they keep a run from starting, but stop none, as they may be part of its work. A run stopped after it [may have acted outside Jess](#how-it-ends) isn't followed by another: the card says so. The worker's pass finds what only time ends.
 
-After a limit stopped a run, the next starts once the limit has more room than was left, or a day later. Whatever stopped it, a run that had gone on from your answer is followed by one that goes on from where it was, so the answer isn't asked for again; any other starts anew.
+After a limit stopped a run, the next starts once the limit has more room than was left, or a day later. It goes on from where the stopped one was, so nothing is done twice. After any other stop, only a run that had gone on from an earlier one, as with your answer, is followed by one that does; any other starts anew.
 
 ## The run
 
@@ -34,7 +34,7 @@ It parks on a question or an approval, and goes on, with the code of [a chat's w
 | `waiting` | The task waits on them, and Jess looks again on the day it said, tomorrow at the earliest |
 | `failed` | The card, with why |
 
-**The card** (`items.stuck`) gives the task back, tries again or sets it aside. For a task of yours: try again, or leave it to you.
+**The card** (`items.stuck`) gives the task back, tries again, with what was asked and your words, or sets it aside. For a task of yours: try again, or leave it to you.
 
 **Not right:** `task_work` with `not_right` keeps your words as a comment on the task, on the work they are about and on the skills it followed, then starts again with them.
 
@@ -44,4 +44,4 @@ It parks on a question or an approval, and goes on, with the code of [a chat's w
 
 ## Tests
 
-`tests/test_task_work.py` and `tests/test_task_work_security.py`, on `tests/task_desk.py`.
+`tests/test_task_work.py`, `tests/test_task_work_limits.py` and `tests/test_task_work_security.py`, on `tests/task_desk.py`.

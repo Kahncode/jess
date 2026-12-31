@@ -40,6 +40,8 @@ class StartWork(Command[ItemView]):
     said: Words | None = None
     # They say what is wrong with what Jess made
     not_right: bool = False
+    # What the last work on it was asked, in the same words and with what their chat had read
+    again: bool = False
 
     async def apply(self, session: AsyncSession) -> Done[ItemView]:
         item = await get_item(session, self.item_id, lock=True)
@@ -53,6 +55,8 @@ class StartWork(Command[ItemView]):
         values = {"id": uuid.uuid7(), "user_id": await require_user(session), "item_id": item.id}
         values |= await self._for_when(session, last)
         values |= {"asked_by_run_id": None if fence is None else fence.run_id, "asked": self.asked, "said": self.said}
+        if self.again and last is not None:
+            values |= {"asked_by_run_id": last.asked_by_run_id, "asked": last.asked, "said": last.said}
         await session.execute(insert(ItemWork).values(**values, prepares=item.owner != Owner.JESS))
         await look(session)
         words = "Went back to" if self.not_right else "Started on"
@@ -62,8 +66,9 @@ class StartWork(Command[ItemView]):
         """Of a repeating task: the time it is for, and whether that one is over, or none has come."""
         known = await read_known(session, [self.item_id])
         due, before = known.occurrence(self.item_id), None if last is None else last.occurrence_id
-        again = due is None or (self.not_right and before is not None and before != due)
-        if known.repeats(self.item_id) and again:
+        beside = due is None or (self.not_right and before is not None and before != due)
+        beside |= self.again and last is not None and last.off_schedule
+        if known.repeats(self.item_id) and beside:
             return {"occurrence_id": before, "off_schedule": True}
         return {"occurrence_id": due}
 

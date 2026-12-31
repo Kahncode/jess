@@ -17,6 +17,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from pydantic import BaseModel
+from pydantic_ai.messages import ModelMessage, ModelResponse
 
 from jess.agents.history import restored, settled, stored
 from jess.agents.loop import AgentLoop, Waiting, Watcher
@@ -73,7 +74,8 @@ async def attempt[T: BaseModel](held: HeldRun, task: AgentTask[T]) -> T | Parked
     """
     Its answer, or what it waits for. Raises `ModelCallError` when a model gave none, or a limit stopped it.
 
-    One that went on from your answer, and that a limit stopped, has in `held.state` where it was by then.
+    One that a limit stopped has in `held.state` where it was by then, for `go_on_from` once its job is named in it. None:
+    no model had answered yet, so it did nothing.
     """
     user_id = held.record.user_id
     assert user_id is not None  # noqa: S101 - a run is someone's
@@ -84,10 +86,8 @@ async def attempt[T: BaseModel](held: HeldRun, task: AgentTask[T]) -> T | Parked
     try:
         ended = await _loop(held, loop, task.text)
     except OverLimitError:
-        # Before anything more was exchanged, your answer is still to be given
-        if held.state is not None and stored(loop.messages) not in ([], held.state["history"]):
-            history = stored(settled(loop.messages))
-            held.state = {"job": held.state["job"], "stable": stable, "history": history, "told": _AFTER_LIMIT}
+        if _got_further(held, loop.messages):
+            held.state = {"stable": stable, "history": stored(settled(loop.messages)), "told": _AFTER_LIMIT}
         raise
     state: dict[str, Any] = {"stable": stable, "history": stored(loop.messages)}
     if not isinstance(ended, Waiting):
@@ -96,6 +96,13 @@ async def attempt[T: BaseModel](held: HeldRun, task: AgentTask[T]) -> T | Parked
     state |= {"call_id": ended.call_id, "others": ended.others}
     state["script"] = plain(ended.script)
     return Parked(ended.title, state)
+
+
+def _got_further(held: HeldRun, messages: list[ModelMessage]) -> bool:
+    """Whether anything was exchanged since it started. If not, what it was given is still to be given."""
+    if held.state is None:
+        return any(isinstance(each, ModelResponse) for each in messages)
+    return stored(messages) not in ([], held.state["history"])
 
 
 async def _loop[T: BaseModel](held: HeldRun, loop: AgentLoop[T], text: str) -> T | Waiting:

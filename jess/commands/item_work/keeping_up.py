@@ -152,7 +152,7 @@ async def _start(session: AsyncSession, work: ItemWork, *, tainted: bool) -> Non
         await change(session, work, state="ended", ended_at=func.now())
         return
     if last is not None and last.state is not None:
-        # Cut, or stopped at a limit, after your answer: it still has it
+        # Stopped at a limit, or cut after it had gone on: it still has where it was
         await go_on_from(session, last, {})
         await change(session, work, **_AS_NEW)
         return

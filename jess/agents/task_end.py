@@ -149,15 +149,14 @@ async def _further(session: AsyncSession, work: ItemWork, *, repeats: bool) -> N
         await change(session, work, state="held", in_a_row=many, doing=None)
 
 
-async def end_at_limit(held: HeldRun) -> None:
-    """A spending limit stopped it: it goes on once there is room, with your answer when it had one."""
+async def end_at_limit(held: HeldRun, job_name: str) -> None:
+    """A spending limit stopped it: once there is room it goes on from where it was, so nothing it did is done twice."""
+    state = None if held.state is None else {**held.state, "job": job_name}
     async with held.record.transaction() as session:
         work = await held_work(session, held)
         room = await room_left(session, purpose_of(work.item_id))
         await change(session, work, state="held", doing=None, limited_at=clock.now(), limit_room=room)
-        await finish_in(
-            session, held, Outcome(result=RunResult.SILENT, output="Stopped at a spending limit"), held.state
-        )
+        await finish_in(session, held, Outcome(result=RunResult.SILENT, output="Stopped at a spending limit"), state)
 
 
 async def end_failed(held: HeldRun, why: str) -> None:

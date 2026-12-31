@@ -42,7 +42,7 @@ class ItemStuck(DecisionKind):
         item_id = UUID(card.matter_key.partition(":")[2])
         match answer:
             case ChooseAnswer(option="again"):
-                return StartWork(item_id=item_id)
+                return StartWork(item_id=item_id, again=True)
             case ChooseAnswer(option="mine"):
                 return ChangeItem(item_id=item_id, owner=Owner.YOU)
             case ChooseAnswer(option="later"):

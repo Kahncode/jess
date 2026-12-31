@@ -56,7 +56,7 @@ async def work_on_task(held: HeldRun) -> None:
     except RunStoppedError, JessIsUpdatingError:
         raise
     except OverLimitError:
-        await end_at_limit(held)
+        await end_at_limit(held, _JOB)
     except ModelCallError as error:
         await end_failed(held, str(error))
     except Exception:  # noqa: BLE001 - whatever stops it, its card says so
