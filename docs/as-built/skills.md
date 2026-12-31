@@ -35,7 +35,7 @@ The version in use is kept in its row, so what a run reads never depends on a fi
 
 ## When it goes wrong
 
-A run that followed a skill went wrong when it failed, or when you corrected what it gave. The correction must be your own words, found in the chat. Saying that [a task's result isn't right](own-tasks.md#how-it-ends) is one too, for each skill its last run followed. After two in a row on the version in use:
+A run that followed a skill went wrong when it failed, or when you corrected what it gave. The correction must be your own words, found in the chat. Saying that [a task's result isn't right](own-tasks.md#how-it-ends) is one too, for each skill its last run followed. One of work that followed no skill is noted too, only for [the look back](learning.md#looking-back). After two in a row on the version in use:
 
 - **A fix is written,** unless you locked the skill, or one is on its way or waits for you, by `skills.fix_run`: a model without tools that reads the skill and what became of both runs. It is a draft. Nothing in use changes. If you changed the skill meanwhile, there is no draft.
 - **A routine that uses it asks first:** its next run ends `blocked`, with a card (`skills.failing`), **Run it anyway** or **Skip this time**. A yes is for one run. It stops once the skill changes or a run goes well. The try right after a correction proves nothing by itself.
@@ -62,7 +62,7 @@ Copied at the first use after a release (`shipping.py`). One you never changed i
 - **`PUT /{name}/pinned`, `/locked` and `/space`:** first in the index and never parked; changed by you only, not by a run, a draft or a release; for one space. The space is written in the skill's text, so it can't change while a change of yours is kept as `edit` (409 `edit_waits`): it would write over it.
 - **A change that waits:** `GET /api/library/drafts/{id}/skill` has its lines with what is new and what goes, without code, and the text to edit. `POST /api/library/drafts/{id}/use` takes that text as you edited it.
 
-**Not yet:** the other skills that come with Jess, learning by itself and the weekly curator.
+**Not yet:** the other skills that come with Jess and the weekly curator. What Jess learns by itself is in [learning](learning.md#looking-back).
 
 ## Tests
 

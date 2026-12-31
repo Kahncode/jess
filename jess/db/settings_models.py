@@ -55,6 +55,8 @@ class UserSettings(Base):
     notify_limit: Mapped[int | None] = mapped_column(Integer)
     # What searches the web: Jess itself, or the model provider
     web_search: Mapped[str] = mapped_column(Text, server_default=text("'jess'"))
+    # Whether Jess looks back on its work for what to do better
+    looks_back: Mapped[bool] = mapped_column(Boolean, server_default=true())
 
 
 class Shortcut(Base):
