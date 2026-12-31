@@ -27,6 +27,7 @@ Each invariant of tech §1.17 that applies today, and those of the brain (D136),
 | No run may | Test |
 | --- | --- |
 | give itself a grant or a trust rule, or answer for you | `tests/test_effect_invariants.py` |
+| answer a card or put it away, even the one its chat is about | `tests/test_run_invariants.py`, `tests/test_chat_cards.py` |
 | raise the spending limit, or go on past it | `tests/test_run_invariants.py`, `tests/test_background_agents.py` |
 | change a routine's model, schedule or tools, its own included | `tests/test_run_invariants.py` |
 | change a routine, its own included: its words, parts, time or tools | `tests/test_run_grants.py`, `tests/test_run_table.py` |
