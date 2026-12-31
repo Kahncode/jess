@@ -54,7 +54,7 @@ Any card of the Inbox can be talked about, and the whole Inbox gone through in o
 - **The card in hand** is the first of the chat's cards still open, given last in the chat's `cards`, with what is beside it, after those closed. It is the Inbox's own card, answered by the same command, and what you write doesn't drop it, unlike [a question](#questions) a turn asked. The list says `question` while there is one.
 - **The next one:** at the end of every change set that wrote a card, `follow_cards` looks at the chats whose cards changed. Once none of a chat's cards is open, the Inbox's first card that wasn't in it joins: whether the last was answered here, in the Inbox, or closed by itself. The kinds no answer closes come last. What the chat's own turns ask, or Jess asks there by itself, is left out: it is in the chat already. Undo opens the card again, so it is the one in hand again. A chat that reached the end isn't given the cards raised later.
 - **What a turn knows:** the card, what is beside it, and what was answered so far, in blocks of `context.py`. It can't answer a card or put it away: no run has those commands.
-- **Outside words:** a card taints its chat for good unless its kind says whose its words are ([`words`](../guides/backend.md#decision-cards)), or when its item holds someone else's. A turn reads such a card through the [gate](outside-words.md).
+- **Outside words:** a card taints its chat for good unless its kind says whose its words are ([`words`](../guides/backend.md#decision-cards)), or when its item holds someone else's. A turn reads such a card through the [gate](outside-words.md), once answered too: it is judged by every item it names, as while it was open.
 
 ## Questions
 

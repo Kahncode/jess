@@ -21,7 +21,12 @@ const answered = (card: Card, answer: Card["answer"]): Card => ({
 });
 
 /** Jess with these cards in its Inbox, and a chat about the first: an answer brings the next one, as Jess does. */
-function talking(cards: Card[], more: Partial<Schemas["ChatView"]> = {}) {
+function talking(
+  cards: Card[],
+  more: Partial<Schemas["ChatView"]> = {},
+  /** What a card is after an answer that came too late: still open. */
+  late: Record<string, Card> = {},
+) {
   const now = [...cards];
   const opened: string[] = [];
   let through = 1;
@@ -39,6 +44,13 @@ function talking(cards: Card[], more: Partial<Schemas["ChatView"]> = {}) {
       },
       "POST /api/decisions/*/answer": (url, { body }) => {
         const id = url.pathname.split("/")[3] ?? "";
+        const again = late[id];
+        if (again) {
+          now.splice(at(id), 1, again);
+          show();
+          const value = { card: again, summary: "Too late", held_s: 0, chat_id: null };
+          return Response.json({ change_set_id: null, summary: "Too late", value });
+        }
         const card = close(id, (body as { answer: Card["answer"] }).answer);
         const value = { card, summary: "Answered", held_s: 0, chat_id: null };
         return Response.json({ change_set_id: id, summary: "Answered", value });
@@ -115,6 +127,20 @@ it("keeps the card while you talk about it, then brings the next one, and undo t
   fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
   expect(await dentist()).toBeInTheDocument();
   expect(screen.queryByText(/^You answered/)).toBeNull();
+});
+
+it("keeps a card whose answer came too late, with what it asks now", async () => {
+  const title = "Which other time for the dentist?";
+  const again = {
+    ...DENTIST,
+    version: DENTIST.version + 1,
+    payload: { ...DENTIST.payload, title },
+  };
+  talking([DENTIST], {}, { dentist: again });
+  renderAt("/chats?open=a");
+  fireEvent.click(within(await dentist()).getByRole("button", { name: /^Thursday/ }));
+  expect(await screen.findByText("Too late")).toBeInTheDocument();
+  expect(await screen.findByRole("region", { name: title })).toBeInTheDocument();
 });
 
 it("shows a card answered elsewhere as it happens, and the end of the Inbox", async () => {

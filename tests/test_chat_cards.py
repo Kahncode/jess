@@ -1,6 +1,7 @@
 """The Inbox cards talked about in a chat (features §9a, D194): opened and moved on by code, answered by you alone."""
 
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -12,8 +13,14 @@ from jess.commands import Actor, execute
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import FillInField, FillInPayload
 from jess.commands.decisions.views import DecisionView
+from jess.commands.planning.cards import raise_about
+from jess.commands.planning.offers import Offer, OfferedMove, WhyOffered
+from jess.commands.planning.result import When
+from jess.commands.planning.saying import LEAVE
 from jess.commands.secrets.recovery_kit import KitNotSaved
+from jess.commands.settings import ChangeSettings
 from jess.db.database import Database
+from jess.db.run_models import RunSource
 from jess.db.time_models import Run
 from jess.settings import JessSettings
 from tests.chat_desk import ChatDesk, chat_desk
@@ -176,3 +183,33 @@ async def test_after_a_card_from_outside_words_the_chat_is_tainted_and_stays_so(
     # Opened on one, it is from the start
     (another,) = await asked(desk, "Mallory's offer", outside=True)
     assert await tainted(desk.work, await about(desk, another))
+
+
+async def test_an_answered_card_that_names_someone_elses_task_is_still_read_between_marks(desk: ChatDesk) -> None:
+    """Security (tech §1.3): it is about your own task, so only what was beside it says whose the other one is."""
+    day = datetime(2026, 12, 24, tzinfo=UTC)
+    async with desk.work.transaction() as session:
+        await execute(session, ChangeSettings(home_time_zone="Europe/Paris"), actor=Actor.YOU)
+        home = await space(session, "Home")
+        own = await item(session, "Boiler", space_id=home)
+        theirs = await item(session, "Mallory's invoice", space_id=home, tainted=True)
+        morning, noon = (
+            When(starts_at=day + timedelta(hours=at), ends_at=day + timedelta(hours=at + 1)) for at in (9, 12)
+        )
+        moves = (
+            OfferedMove(block_id=None, item_id=own.id, title=own.title, was=None, now=morning),
+            OfferedMove(block_id=None, item_id=theirs.id, title=theirs.title, was=morning, now=noon),
+        )
+        card = await raise_about(session, Offer(why=WhyOffered.ROOM, item_id=own.id, moves=moves), day)
+    assert card is not None
+    chat_id = await about(desk, card)
+    await answer(desk, card, LEAVE)
+    desk.outside.answers = [says("As you like")]
+
+    await desk.talk("Was that right?", chat_id)
+
+    assert "Mallory's invoice" in read_by_models(desk.outside.calls)
+    assert "Mallory's invoice" not in unmarked_in(desk.outside.calls)
+    async with desk.work.transaction() as session:
+        sources = select(RunSource.untrusted).where(RunSource.item_id == theirs.id)
+        assert (await session.execute(sources)).scalars().all() == [True]

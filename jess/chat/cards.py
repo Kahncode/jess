@@ -64,8 +64,19 @@ async def _bring(session: AsyncSession, chat_id: UUID, card: DecisionView) -> No
         await session.execute(update(Chat).where(Chat.id == chat_id).values(tainted=True))
 
 
+async def with_named(session: AsyncSession, card: DecisionView) -> DecisionView:
+    """To judge it by the items it names: a closed card says them in its text, but only what is beside it has their ids."""
+    kind = KINDS.get(card.kind)
+    by_items = kind is not None and kind.words is CardWords.ITEMS
+    return await with_beside(session, card) if by_items and card.beside is None else card
+
+
 async def is_outside(session: AsyncSession, card: DecisionView) -> bool:
-    """Whether some of its words, of what is beside it or of its item may be someone else's. When in doubt, they are."""
+    """
+    Whether some of its words, of what is beside it or of its item may be someone else's. When in doubt, they are.
+
+    Give it with what is beside it, or `with_named`.
+    """
     named = {card.item_id} if card.item_id else set[UUID]()
     if await outside_items(session, named, named):
         return True

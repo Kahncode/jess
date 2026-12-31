@@ -11,7 +11,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from jess.chat.cards import is_outside, read_cards
+from jess.chat.cards import is_outside, read_cards, with_named
 from jess.commands.decisions.templates import (
     ApproveAnswer,
     ApprovePayload,
@@ -54,8 +54,9 @@ async def tell_cards(work: Work, gate: Gate, chat_id: UUID) -> tuple[str, str] |
         cards = await read_cards(session, chat_id)
         in_hand = cards.pop() if cards and cards[-1].state is DecisionState.OPEN else None
         told = [*cards[-_MOST_ANSWERED:], *([in_hand] if in_hand else [])]
-        outside = {card.id for card in told if await is_outside(session, card)}
-        for card in told:
+        named = [await with_named(session, card) for card in told]
+        outside = {card.id for card in named if await is_outside(session, card)}
+        for card in named:
             loaded = loaded_in(card)
             loaded.untrusted |= card.id in outside
             await record_sources(session, gate.held.id, loaded)
