@@ -105,6 +105,7 @@ Each is a row of `runs` once it ended, of kind `script`, with its name (`script`
 - **A draft holds** why, what would be different, the example, whether it came from outside words, and what each file would hold with the version it was made on. Its files are in its rows, never in `skills/`. [Skills](skills.md) have the same drafts.
 - **In plain words:** what a draft says to you is refused if it has code in it (`jess/library/plain.py`), so no question shows any. What code writes of a release leaves such lines out.
 - **Using one is yours alone:** no run may. It is put on the version in use now, checked again, then written. When a file changed since, code puts the two together. Where both changed the same lines, it is refused (`draft_outdated`) and goes on waiting. A skill has no code to check: it is held to [its limits](skills.md#a-skill) again.
+- **From an import,** your yes was given on [its card](imports.md#jobs-scripts-and-skills), so code uses the draft by itself once it passed.
 - **The API:** `GET /api/library/drafts`, `POST /api/library/drafts/{id}/use`, which answers once the checks ran, and `POST /api/library/drafts/{id}/drop`. The [Brain](frontend.md#skills-and-scripts) shows each on its page, and Settings lists them.
 
 ## Undo, past versions and restore

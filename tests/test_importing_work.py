@@ -166,6 +166,21 @@ async def test_a_yes_taken_back_leaves_nothing_to_write(desk: WorkDesk) -> None:
     assert "library/scripts/fetch_bills.py" not in await desk.library()
 
 
+async def test_a_yes_taken_back_once_all_is_made_takes_the_routine_back(desk: WorkDesk) -> None:
+    await desk.start()
+    kept = await desk.keep()
+    undone = await desk.going.write("POST", f"/api/activity/{kept}/undo", {})
+    assert undone.status_code == 200, undone.text
+    assert await desk.routines() == {}
+    # In use already, each has an Undo of its own
+    assert "library/scripts/fetch_bills.py" in await desk.library()
+    # Kept again, they aren't written twice
+    written = len(desk.written)
+    await desk.keep()
+    assert len(desk.written) == written
+    assert not any(each["part_gone"] for each in (await desk.routines())["Bills"]["parts"])
+
+
 async def test_the_cleanup_task_names_the_job_of_each_routine_turned_on(desk: WorkDesk) -> None:
     await desk.start()
     await desk.keep()

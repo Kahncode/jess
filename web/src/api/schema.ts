@@ -6886,6 +6886,7 @@ export interface components {
             /** Summary */
             summary: string;
         };
+        AnyBecomes: components["schemas"]["TaskBecomes"] | components["schemas"]["RuleBecomes"] | components["schemas"]["WorkBecomes"];
         AnyParameters: components["schemas"]["HoursRule"] | components["schemas"]["GapRule"] | components["schemas"]["NoGoRule"] | components["schemas"]["LimitDayRule"] | components["schemas"]["LimitWeekRule"] | components["schemas"]["LongestTaskRule"] | components["schemas"]["PreferredRule"] | components["schemas"]["LongestWithoutBreakRule"] | components["schemas"]["BreakPerHourRule"] | components["schemas"]["OwnWordsRule"];
         /**
          * Api
@@ -10062,13 +10063,15 @@ export interface components {
         ImportState: "uploading" | "reading" | "ready" | "failed";
         /** ImportThingView */
         ImportThingView: {
-            /** Becomes */
-            becomes: components["schemas"]["TaskBecomes"] | components["schemas"]["RuleBecomes"] | null;
+            becomes: components["schemas"]["AnyBecomes"] | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
+            making: components["schemas"]["MakingState"] | null;
+            /** Missing */
+            missing: string | null;
             outcome: components["schemas"]["jess__commands__importing__becoming__Outcome"];
             /** Paths */
             paths: string[];
@@ -10116,6 +10119,8 @@ export interface components {
             /** Why */
             why: string | null;
         };
+        ImportedPart: components["schemas"]["OwnPart"] | components["schemas"]["ScriptPart"] | components["schemas"]["SkillPart"];
+        ImportedSchedule: components["schemas"]["AtTime"] | components["schemas"]["FollowsHours"] | components["schemas"]["StartsOnEvent"];
         /**
          * ImportedTaskNow
          * @description The task it is already, as it is now in Jess.
@@ -11153,6 +11158,8 @@ export interface components {
             last_read_at?: string | null;
             problem?: components["schemas"]["Problem"] | null;
         };
+        /** @enum {string} */
+        MakingState: "waiting" | "writing" | "written" | "made" | "failed";
         /**
          * MapsKeyRefused
          * @description The Google Maps key typed into its field failed its test: what is missing. It wasn't saved.
@@ -12421,7 +12428,7 @@ export interface components {
          * @description Stored: never rename one. In the order they are gone through.
          * @enum {string}
          */
-        PartKind: "tasks" | "rules" | "notes" | "jobs" | "scripts" | "skills";
+        PartKind: "tasks" | "rules" | "notes" | "work";
         /**
          * PartRow
          * @description One thing a part shows, whole without any model.
@@ -13387,6 +13394,30 @@ export interface components {
             news: components["schemas"]["News"][];
         };
         /**
+         * ReminderBecomes
+         * @description A job that was to run once.
+         */
+        ReminderBecomes: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Kind
+             * @default reminder
+             * @constant
+             */
+            kind: "reminder";
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Title */
+            title: string;
+        };
+        /**
          * ReminderBeside
          * @description A reminder's task, when the reminder was set, and, when it came late, until when Jess was offline.
          */
@@ -13633,6 +13664,32 @@ export interface components {
             role: components["schemas"]["jess__commands__models__roles__Role"];
             /** Voice */
             voice?: string | null;
+        };
+        /**
+         * RoutineBecomes
+         * @description What ran by itself. A part names a script or a skill of the same card, or one Jess has.
+         */
+        RoutineBecomes: {
+            /**
+             * Changed In Jess
+             * @default false
+             */
+            changed_in_jess: boolean;
+            /** Does */
+            does: string;
+            /**
+             * Kind
+             * @default routine
+             * @constant
+             */
+            kind: "routine";
+            /** Name */
+            name: string;
+            /** Parts */
+            parts: components["schemas"]["ImportedPart"][];
+            /** Same As */
+            same_as?: string | null;
+            schedule: components["schemas"]["ImportedSchedule"];
         };
         /** RoutineListed */
         RoutineListed: {
@@ -14029,6 +14086,34 @@ export interface components {
             name?: string | null;
             /** Space Id */
             space_id?: string | null;
+        };
+        /** ScriptBecomes */
+        ScriptBecomes: {
+            /**
+             * Changed In Jess
+             * @default false
+             */
+            changed_in_jess: boolean;
+            /** Does */
+            does: string;
+            /**
+             * Kind
+             * @default script
+             * @constant
+             */
+            kind: "script";
+            /** Name */
+            name: string;
+            /**
+             * Tools
+             * @default []
+             */
+            tools: string[];
+            /**
+             * Update
+             * @default false
+             */
+            update: boolean;
         };
         /**
          * ScriptEdit
@@ -14602,6 +14687,29 @@ export interface components {
              */
             other_device: boolean;
         };
+        /** SkillBecomes */
+        SkillBecomes: {
+            /**
+             * Changed In Jess
+             * @default false
+             */
+            changed_in_jess: boolean;
+            /** Does */
+            does: string;
+            /**
+             * Kind
+             * @default skill
+             * @constant
+             */
+            kind: "skill";
+            /** Name */
+            name: string;
+            /**
+             * Update
+             * @default false
+             */
+            update: boolean;
+        };
         /** SkillDraft */
         SkillDraft: {
             /** Lines */
@@ -15037,6 +15145,16 @@ export interface components {
             seconds: number;
         };
         StartsOn: components["schemas"]["NewMail"] | components["schemas"]["FileAdded"] | components["schemas"]["MeetingEnded"] | components["schemas"]["ConditionMet"];
+        /** StartsOnEvent */
+        StartsOnEvent: {
+            /** Event */
+            event: components["schemas"]["NewMail"] | components["schemas"]["FileAdded"] | components["schemas"]["MeetingEnded"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "when_happens";
+        };
         /**
          * Status
          * @enum {string}
@@ -16057,6 +16175,7 @@ export interface components {
             /** Windows */
             windows: components["schemas"]["NamedWindow"][];
         };
+        WorkBecomes: components["schemas"]["ScriptBecomes"] | components["schemas"]["SkillBecomes"] | components["schemas"]["RoutineBecomes"] | components["schemas"]["ReminderBecomes"];
         /**
          * WorkView
          * @description Stopped by `POST /api/chats/{chat_id}/work/{id}/stop`.

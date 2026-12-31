@@ -58,6 +58,7 @@ Each invariant of tech §1.17 that applies today, and those of the brain (D136),
 | tell the run that writes a file's reader a word of the file | `tests/test_readers.py` |
 | write over a change you made by hand to the script library, before it read it | `tests/test_library_by_hand.py` |
 | read what you [brought from elsewhere](imports.md#going-through-it) with a network, an effect or a write of its own, or do what a file of it orders | `tests/test_importing_security.py` |
+| run or copy an old script or skill of what you brought, or use one written again that didn't pass its checks | `tests/test_importing_work_security.py`, `tests/test_importing_work.py` |
 | get a tool from a skill, use one from outside before your yes, or ask for an effect after one whose example wasn't checked | `tests/test_skills_security.py` |
 | let a routine follow a skill whose example didn't pass | `tests/test_skills_in_routines.py` |
 | install a package while holding anything of the library or of yours, or reach more than the package index for it | `tests/test_library_packages.py` |

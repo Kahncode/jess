@@ -8,7 +8,7 @@ tried before they are, and so it can't be turned on.
 from collections.abc import Collection, Mapping, Sequence
 from uuid import UUID
 
-from sqlalchemy import delete, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.views import database_now
@@ -41,11 +41,15 @@ async def keep_work(session: AsyncSession, things: Sequence[ImportThing]) -> dic
     """Of each routine and reminder, what its pieces became. `things`: all of the part, those you skipped too."""
     kept = {each.id: BECOMES.validate_python(each.becomes) for each in things if each.outcome == Outcome.PROPOSED}
     there = await library_names(session)
-    names = _names(kept, there)
+    made = await _made(session, kept, there)
+    names = _names({key: each for key, each in kept.items() if key not in made}, there)
+    names |= {(each.kind, each.name): (each.kind, each.name) for each in made.values()}
     coming = {name for _, name in names.values()}
     found: dict[UUID, list[Became]] = {}
     for thing in things:
         becomes = kept.get(thing.id)
+        if thing.id in made:
+            continue
         if isinstance(becomes, ScriptBecomes | SkillBecomes):
             # A try of before, as when you took your yes back, is no try of this one
             await session.execute(delete(ImportMaking).where(ImportMaking.thing_id == thing.id))
@@ -63,6 +67,19 @@ async def keep_work(session: AsyncSession, things: Sequence[ImportThing]) -> dic
             await _note(session, thing, becomes.model_copy(update={"same_as": routine_id}))
             found[thing.id] = [Became(kind="routine", id=routine_id) for _ in thing.piece_ids]
     return found
+
+
+async def _made(
+    session: AsyncSession, kept: Mapping[UUID, AnyBecomes], there: Collection[_Named]
+) -> dict[UUID, ScriptBecomes | SkillBecomes]:
+    """Those in use since a yes of before that you took back: they aren't written twice."""
+    query = select(ImportMaking.thing_id).where(ImportMaking.thing_id.in_(kept), ImportMaking.state == "made")
+    found = {each: kept[each] for each in (await session.execute(query)).scalars()}
+    return {
+        thing_id: each
+        for thing_id, each in found.items()
+        if isinstance(each, ScriptBecomes | SkillBecomes) and (each.kind, each.name) in there
+    }
 
 
 async def library_names(session: AsyncSession) -> set[_Named]:

@@ -61,7 +61,7 @@ class NoteMade(Command[None]):
                 if each.became_kind in {None, kind} and each.decision == Decision.KEPT
             ]
             if decided:
-                await decide(session, decided)
+                await decide(session, decided, answers_too=False)
         return Done(f"Made the {kind} {name} from what you kept of an import", None)
 
     @classmethod
