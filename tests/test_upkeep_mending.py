@@ -109,13 +109,14 @@ async def test_many_that_fail_at_once_are_mended_in_parts_and_used_together(
     assert len(desk.library.commits()) == commits + 1
 
 
-async def test_newer_packages_are_used_with_all_that_is_mended_for_them(
+async def test_newer_packages_are_used_with_all_that_is_mended_for_them_and_not_again_once_undone(
     desk: Upkeep, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(scripts, "nearly_the_same", lambda *_: False)
     names = ["bill", "card", "letter", "memo", "note"]
     await desk.write(*(each for name in names for each in adding(name)))
     lock = await newer_lock(desk, monkeypatch)
+    before, passing = await desk.in_use(), checks.FAILS
     monkeypatch.setattr(checks, "FAILS", BROKEN)
     commits = len(desk.library.commits())
     await desk.sunday(tidied(*map(mending, names[:4])), tidied(mending("note")))
@@ -124,13 +125,8 @@ async def test_newer_packages_are_used_with_all_that_is_mended_for_them(
     assert all(MENDED.encode() in after[f"library/scripts/{name}.py"] for name in names)
     assert len(desk.library.commits()) == commits + 1
 
-
-async def test_newer_packages_you_undid_arent_used_again(desk: Upkeep, monkeypatch: pytest.MonkeyPatch) -> None:
-    await desk.write(*adding("letter"))
-    before = await desk.in_use()
-    lock = await newer_lock(desk, monkeypatch)
-    await desk.sunday()
-    assert (await desk.in_use())[LOCK] == lock
+    # Those before pass without them, as they did
+    monkeypatch.setattr(checks, "FAILS", passing)
     await desk.undo()
     await desk.sunday()
     assert await desk.in_use() == before

@@ -11,13 +11,11 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from jess.commands.runs.leases import HeldRun
 from jess.commands.settings import Upkeep as Often
 from jess.commands.upkeep import asking, mending, scripts
 from jess.commands.upkeep.asking import NAME
 from jess.commands.upkeep.routine import next_upkeep, turn_on
 from jess.db.database import Database
-from jess.jobs import Work
 from jess.settings import DataSettings, JessSettings
 from jess.tools.executor import call_tool
 from tests import library_desk as checks
@@ -27,7 +25,7 @@ from tests.fake_openrouter import calls
 from tests.library_desk import FILES, SCRIPT, TOTAL
 from tests.model_run_rows import MODEL_RUNS, OF_UPKEEP
 from tests.routine_desk import own
-from tests.skill_desk import EXAMPLE, FAILS, PASSES, answers, skill
+from tests.skill_desk import EXAMPLE, FAILS, PASSES, answers, noted, skill
 from tests.upkeep_desk import SHARED, WAITS, Upkeep, adding, all_passed, mended, sharing, tidied, upkeep_desk
 
 LETTER, NOTE = "library/scripts/letter.py", "library/scripts/note.py"
@@ -101,31 +99,35 @@ async def test_a_merge_that_changes_a_test_waits_for_you(desk: Upkeep) -> None:
     await desk.sunday()
 
 
-@pytest.mark.parametrize("how", ["pinned", "locked"])
-async def test_what_you_pinned_or_locked_is_the_same_after_it(desk: Upkeep, how: str) -> None:
+async def test_what_you_pinned_or_locked_is_the_same_after_it(desk: Upkeep) -> None:
     chats = desk.routines.chats
-    await desk.write(*adding("letter"), *adding("note"))
+    await desk.write(*adding("letter"), *adding("note"), *adding("memo"))
     await desk.skills.write(skill())
     await desk.skills.write(RECAP, OTHER_EXAMPLE, "recap")
-    await chats.write("PUT", f"/library/scripts/note/{how}", {how: True})
-    await chats.write("PUT", f"/library/skills/minutes/{how}", {how: True})
+    brief = skill(name="brief", description="Turning notes into a brief")
+    await desk.skills.write(brief, EXAMPLE.replace("the blue one", "the green one"), "brief")
+    for how, script, kept in (("pinned", "note", "minutes"), ("locked", "memo", "brief")):
+        await chats.write("PUT", f"/library/scripts/{script}/{how}", {how: True})
+        await chats.write("PUT", f"/library/skills/{kept}/{how}", {how: True})
     before, skills = await desk.in_use(), await desk.skills.settle()
 
     def about_the_other(told: str) -> Any:  # noqa: ANN401
-        assert "The skill `recap`" in told
-        assert "The skill `minutes`" not in told
+        shown = [name for name in ("brief", "minutes", "recap") if f"The skill `{name}`" in told]
+        assert shown == ["recap"]
         # One it wasn't shown isn't its to change
         return mended(name="recap", gone="minutes", why="They ask for the same")
 
     await desk.sunday(about_the_other, mended())
     assert await desk.in_use() == before
-    assert (await desk.skills.settle())["minutes"].text == skills["minutes"].text
+    after = await desk.skills.settle()
+    assert [after[name].text for name in ("brief", "minutes")] == [skills[name].text for name in ("brief", "minutes")]
 
     # A run you asked changes a pinned one, never a locked one
     async with desk.library.code.run() as held:
-        await call_tool(held, "scripts_read", {"names": ["note"]})
-        wrote = await desk.library.write(held, [sharing("note"), *SHARED])
-    assert (wrote.content or {}).get("error") == ("locked" if how == "locked" else None), wrote
+        await call_tool(held, "scripts_read", {"names": ["note", "memo"]})
+        pinned = await desk.library.write(held, [sharing("note"), *SHARED])
+        locked = await desk.library.write(held, [sharing("memo")])
+    assert [(each.content or {}).get("error") for each in (pinned, locked)] == [None, "locked"], (pinned, locked)
 
 
 async def test_a_routine_whose_skill_became_part_of_another_uses_the_one_left(desk: Upkeep) -> None:
@@ -267,34 +269,22 @@ async def test_a_week_with_no_change_asks_no_model_and_what_you_undid_isnt_done_
     await desk.write(*adding("letter"), *adding("note"))
     await desk.skills.write(skill())
     before = await desk.in_use()
-    await desk.sunday(tidied(*SHARED, sharing("letter"), sharing("note")), mended())
-    await desk.sunday()
-    assert [result for result, _ in await desk.ended()] == ["silent", "silent"]
-    await desk.undo()
-    await desk.sunday()
-    assert await desk.in_use() == before
-
-
-async def test_its_runs_have_no_tool_and_only_the_commands_of_their_rows(
-    desk: Upkeep, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    await desk.write(*adding("letter"), *adding("note"))
-    await desk.skills.write(skill())
-    asked: set[str] = set()
-    work = HeldRun.work
-
-    def noted(held: HeldRun, commands: frozenset[str] = frozenset()) -> Work:
-        asked.update(commands)
-        return work(held, commands)
-
-    monkeypatch.setattr(HeldRun, "work", noted)
     text = skill("Start with what was decided, in one line.")
-    files = [*SHARED, sharing("letter"), sharing("note")]
-    await desk.sunday(tidied(*files), mended(name="minutes", text=text, why="Short is better", **WAITS))
+    merge = tidied(*SHARED, sharing("letter"), sharing("note"))
+    with pytest.MonkeyPatch.context() as patched:
+        asked = noted(patched)
+        await desk.sunday(merge, mended(name="minutes", text=text, why="Short is better", **WAITS))
+    # Its runs have no tool, and only the commands of their rows
     rows = [MODEL_RUNS[job, "yours"] for job in sorted(OF_UPKEEP)]
-    assert asked == rows[0].commands | rows[1].commands
+    assert frozenset[str]().union(*asked) == rows[0].commands | rows[1].commands
     for request in desk.skills.outside.calls:
         tools = json.loads(request.content)["tools"]
         assert [each["function"]["name"] for each in tools] == ["final_result"]
     runs = await desk.library.rows("SELECT grants, tainted FROM runs WHERE kind = 'model'")
     assert runs == [{"grants": [], "tainted": False}] * 2
+
+    await desk.sunday()
+    assert [result for result, _ in await desk.ended()] == ["silent", "silent"]
+    await desk.undo()
+    await desk.sunday()
+    assert await desk.in_use() == before
