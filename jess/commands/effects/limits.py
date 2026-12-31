@@ -15,6 +15,8 @@ class Limit(StrEnum):
     EACH_TIME = "each_time"
     # Told at least
     DELETES = "deletes"
+    # Told at least too: work Jess takes for itself, which only prepares
+    WORK = "work"
 
     @property
     def ceiling(self) -> Level:
@@ -26,4 +28,5 @@ _CEILINGS = {
     Limit.MONEY: Level.ASK,
     Limit.EACH_TIME: Level.ASK,
     Limit.DELETES: Level.TELL,
+    Limit.WORK: Level.TELL,
 }

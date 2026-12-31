@@ -6602,6 +6602,8 @@ export interface components {
             does: string;
             /** Rules */
             rules: components["schemas"]["TrustRuleView"][];
+            /** Space Id */
+            space_id: string | null;
         };
         /** ActivityPage */
         ActivityPage: {
@@ -8036,6 +8038,8 @@ export interface components {
         };
         /** ChooseAnswer */
         ChooseAnswer: {
+            /** Dont Ask Again */
+            dont_ask_again?: boolean | null;
             /** Option */
             option: string;
             /**
@@ -8083,6 +8087,8 @@ export interface components {
              * @enum {string}
              */
             template: "choose";
+            /** Tick */
+            tick?: string | null;
             /** Title */
             title: string;
         };
@@ -13282,6 +13288,11 @@ export interface components {
              * @default
              */
             notes: string;
+            /**
+             * Offer
+             * @default false
+             */
+            offer: boolean;
             /** @default you */
             owner: components["schemas"]["Owner"];
             /**
@@ -16817,7 +16828,7 @@ export interface components {
          * @description What became of one thing found in a capture. Stored: never rename one.
          * @enum {string}
          */
-        jess__commands__captures__views__Outcome: "added" | "matched" | "asked" | "proposed" | "skipped" | "nothing" | "unsorted" | "remembered";
+        jess__commands__captures__views__Outcome: "added" | "matched" | "asked" | "proposed" | "skipped" | "nothing" | "unsorted" | "remembered" | "offered";
         /**
          * Level
          * @enum {string}

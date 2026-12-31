@@ -109,6 +109,7 @@ FILLING = [
     "travel.follow_google",
     "trust.set_rule",
     "updates.offer",
+    "work.offer",
     "workspaces.more_room",
     "writing.add_part",
 ]
@@ -128,6 +129,10 @@ _SKILLS: list[LiteralString] = [
         " VALUES (uuidv7(), jess_user_id(), 'skill', 'theme', repeat('a', 64))"
     ),
 ]
+# The state of a task that was looked at for work to offer
+_LOOKED: LiteralString = (
+    "INSERT INTO work_looks (id, user_id, item_id, words, seen_at) VALUES (uuidv7(), jess_user_id(), :item, '', now())"
+)
 # What Jess learns from its work: a script that broke, a task asked for in a chat, and a chat looked back on
 _LEARNED: list[LiteralString] = [
     (
@@ -181,6 +186,7 @@ async def fill(session: AsyncSession) -> None:
     await fill_imports(session)
     await fill_planning_tables(session, item.id)
     await fill_run_tables(session, item.id)
+    await session.execute(text(_LOOKED), {"item": item.id})
     for statement in (_READ, *_SKILLS, *_LEARNED):
         await session.execute(text(statement))
     await fill_writing(session)

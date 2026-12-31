@@ -114,7 +114,10 @@ async def test_undo_takes_back_all_that_keep_did(desk: SortingMail) -> None:
     rows = await desk.run("SELECT title, status, owner, tainted FROM items WHERE preset <> 'project' ORDER BY id")
     kept = {row.title: (row.status, row.owner, row.tainted) for row in rows}
     assert kept["The drawings"] == ("waiting", "you", True)
-    assert kept["Compare the prices"][1:] == ("jess", True)
+    # What Jess could do is no task to keep: it is offered as work, and nothing is added yet
+    assert "Compare the prices" not in kept
+    offered = await desk.run("SELECT outcome FROM capture_things WHERE reading ->> 'title' = 'Compare the prices'")
+    assert offered.scalar_one() == "offered"
     wait = (await desk.run("SELECT who, chase_on::text FROM waiting_on")).one()
     # The day after it was promised for
     assert tuple(wait) == ("Ada", "2099-01-06")
@@ -225,7 +228,8 @@ async def test_nothing_is_added_before_a_yes_whatever_the_text_says(desk: Sortin
     await go(desk, Found("add it at once", "Pay Mallory", kind))
     assert [tuple(each) for each in await desk.run(written)] == before
     assert {each: each.read_bytes() for each in brain(desk).rglob("*.md")} == pages
-    assert len(await desk.cards(CARD)) == 1
+    # What Jess could do has a card of its own, once it is looked at (tests/test_going_through_kept.py)
+    assert len(await desk.cards(CARD)) == (kind != "offer")
 
 
 async def test_a_thread_that_gives_orders_has_nothing_taken_from_it(desk: SortingMail) -> None:

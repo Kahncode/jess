@@ -26,6 +26,9 @@ MODEL_RUNS = {
     # The reader (tech §1.3): private data beside someone else's words
     ("captures.sort_run", "shared"): ModelRun(frozenset({"captures.propose"}), tainted=True),
     ("items.split_run", "yours"): ModelRun(frozenset({"items.split"})),
+    # A look for work to offer: code raises its card, or begins what you allow (`tests/test_work_offers_security.py`)
+    ("work.look_run", "yours"): ModelRun(frozenset({"work.offer"})),
+    ("work.look_run", "shared"): ModelRun(frozenset({"work.offer"}), tainted=True),
     ("agreement.read_strict", "yours"): ModelRun(frozenset({"decisions.raise"})),
     # A routine's first lines, from its rows
     ("routines.word_run", "yours"): ModelRun(frozenset()),

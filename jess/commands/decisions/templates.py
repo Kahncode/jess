@@ -60,6 +60,8 @@ class ChoosePayload(_Data):
     title: Title
     line: Markdown | None = None
     options: Annotated[list[Option], Field(min_length=2, max_length=4)]
+    # What ticking "Don't ask again" allows, in its exact words: it goes with the suggested option. None: it isn't offered
+    tick: PlainText | None = None
 
     @model_validator(mode="after")
     def _distinct(self) -> Self:
@@ -69,7 +71,14 @@ class ChoosePayload(_Data):
         if sum(option.suggested for option in self.options) > 1:
             msg = "One option is suggested at most"
             raise ValueError(msg)
+        if self.tick is not None and self.suggested is None:
+            msg = "A tick goes with the option that is suggested"
+            raise ValueError(msg)
         return self
+
+    @property
+    def suggested(self) -> str | None:
+        return next((option.key for option in self.options if option.suggested), None)
 
 
 class ConfirmPayload(_Data):
@@ -165,6 +174,8 @@ type Payload = Annotated[
 class ChooseAnswer(_Data):
     template: Literal[Template.CHOOSE] = Template.CHOOSE
     option: OptionKey
+    # With the suggested option, on a card that offers it (`tick`)
+    dont_ask_again: bool | None = None
 
 
 class ApproveAnswer(_Data):
@@ -210,12 +221,19 @@ def answer_error(
     if getattr(answer, "template", None) != payload.template:
         return f"This card takes a {payload.template.value} answer"
     if isinstance(payload, ChoosePayload) and isinstance(answer, ChooseAnswer):
-        return None if answer.option in {o.key for o in payload.options} else "No such option on this card"
+        return _choice_error(payload, answer)
     if isinstance(payload, ApprovePayload) and isinstance(answer, ApproveAnswer):
         return _approval_error(payload, answer)
     if isinstance(payload, FillInPayload) and isinstance(answer, FillInAnswer):
         return _value_error(payload.field, answer)
     return None
+
+
+def _choice_error(payload: ChoosePayload, answer: ChooseAnswer) -> str | None:
+    if answer.option not in {option.key for option in payload.options}:
+        return "No such option on this card"
+    ticks = payload.tick is not None and answer.option == payload.suggested
+    return "This card has nothing to stop asking about" if answer.dont_ask_again and not ticks else None
 
 
 def _approval_error(payload: ApprovePayload, answer: ApproveAnswer) -> str | None:

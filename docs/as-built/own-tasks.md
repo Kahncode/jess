@@ -6,6 +6,7 @@ What is built of Jess working on tasks (features §9, tech §1.8): `jess/command
 
 - **A task becomes Jess's:** its `owner` is `jess`, it is finite, open and kept. A follower of the command layer (`keeping_up.look`) runs at the end of every change set that touches a task or what holds one, so the run is queued in the same transaction.
 - **You ask in a chat:** `task_work` runs the command `items.work`, only with words you wrote in that chat. On a task of yours, Jess prepares what you asked. It takes the place of the work under way on that task, and opens again one that is done.
+- **You say yes to [work it offers](work-offers.md)**, or allow its kind: on a task of yours too. Once that yes is undone, the work is let go.
 - **Only you give Jess a task.** Outside a chat, `items_create` and `items_change` refuse `owner: jess`, and `items_split` refuses a task of Jess's, whose steps would be too. So no run starts another by itself.
 - **A repeating task** is worked on for each of its times, once it has come. Asked for beside them ("not right" after one is done, or before the next has come), it is worked on at once, finishes none of them (`off_schedule`), and the next still has its own run.
 - A change made by another agent of yours, which can't read all that may hold a task, is picked up by the worker's next pass, within a minute.
