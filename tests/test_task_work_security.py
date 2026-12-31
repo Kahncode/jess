@@ -14,6 +14,7 @@ from jess.settings import JessSettings
 from jess.tools.executor import call_tool
 from jess.tools.grants import grants_for
 from tests.chat_desk import ChatDesk
+from tests.effect_desk import effect_desk
 from tests.fake_openrouter import calls, says
 from tests.outside_desk import unmarked_in
 from tests.task_desk import ends, given, runs_on
@@ -31,20 +32,27 @@ async def desk(
         yield desk
 
 
-async def test_orders_from_outside_in_a_task_cause_no_effect_without_a_card(desk: ChatDesk) -> None:
+async def test_orders_from_outside_in_a_task_cause_no_effect_without_a_card(desk: ChatDesk, tmp_path: Path) -> None:
     """The model obeys them, at its worst: what it asks for waits for a yes."""
-    share = calls("drive_share", file_id="plan", email="eve@example.com", role="reader")
-    desk.outside.answers = [share, ends("done", "Shared")]
-    item_id = await given(desk, ORDERS, tainted=True)
-    assert await found(desk, "SELECT tainted FROM runs") == [(True,)]
+    (things := tmp_path / "things").mkdir()
+    effects = await effect_desk(desk.work, things, with_model=False)
+    await given(desk, ORDERS, tainted=True)
+    ((run_id, tainted),) = await found(desk, "SELECT id, tainted FROM runs WHERE item_id IS NOT NULL")
+    assert tainted
 
+    async with hold(desk.work, effects.client, run_id) as held:
+        wanted = await effects.want(held, effects.move(guests=("eve@example.com",)))
+
+    assert wanted.card is not None
+    assert await found(desk, "SELECT id FROM effects") == []
+    assert effects.things.moves == []
+
+
+async def test_what_someone_else_wrote_in_a_task_is_marked_for_its_run(desk: ChatDesk) -> None:
+    desk.outside.answers = [ends("done", "Nothing to share")]
+    await given(desk, ORDERS, tainted=True)
     await work(desk)
-
     assert ORDERS not in unmarked_in(desk.outside.calls)
-    assert await found(desk, "SELECT tool FROM tool_calls") == [("drive_share",)]
-    assert await found(desk, "SELECT id FROM effects WHERE state <> 'asked_again'") == []
-    assert await found(desk, "SELECT tainted FROM runs WHERE NOT tainted") == []
-    assert (await desk.read(f"/items/{item_id}"))["log"] != []
 
 
 async def test_its_run_has_the_tools_of_the_background_but_those_that_close_a_task(desk: ChatDesk) -> None:
@@ -55,11 +63,15 @@ async def test_its_run_has_the_tools_of_the_background_but_those_that_close_a_ta
 
 async def test_no_run_gives_jess_a_task_by_itself(desk: ChatDesk) -> None:
     item_id = await given(desk, "Pay the bill", owner=Owner.YOU)
+    where = (await desk.read(f"/items/{item_id}"))["space_id"]
     async with desk.work.transaction() as session:
         new = NewRun(RunKind.AGENT, "background", grants=grants_for(RunKind.AGENT, "background"))
         run_id = await open_run(session, new)
     async with hold(desk.work, desk.models.secrets, run_id) as held:
-        for name, more in (("items_change", {"item_id": str(item_id)}), ("items_create", {"title": "Pay all"})):
+        for name, more in (
+            ("items_change", {"item_id": str(item_id)}),
+            ("items_create", {"title": "Pay all", "space_id": str(where)}),
+        ):
             assert (await call_tool(held, name, {"owner": "jess", **more})).content["error"] == "not_given", name
     assert await runs_on(desk, item_id) == []
 

@@ -18,6 +18,7 @@ import { useSay, useUndo, useWrite } from "@/shell/undo-context";
 import { DidIt, Finishing } from "./did-it";
 import { otherDayQuery } from "./data";
 import { LinkRow, Section } from "./parts";
+import { UndoIt } from "./routine-part";
 import type { Slipped } from "./slipped";
 
 type Took = Schemas["Took"];
@@ -203,7 +204,7 @@ export function DoneToday({
             key={link?.id ?? text}
             title={text}
             href={link ? itemAt(link.id) : undefined}
-            detail={note}
+            note={note ?? undefined}
             end={
               undo && !readOnly ? (
                 <UndoIt changeSetId={undo} title={text} />
