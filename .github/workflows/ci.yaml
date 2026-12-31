@@ -171,8 +171,9 @@ jobs:
       - run: |
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install --yes --no-install-recommends postgresql-18
-      # Each process starts a server of its own: a test reads what is still running on the whole server
-      - run: uv run pytest -n 4 --shard ${{ matrix.shard }}/${{ strategy.job-total }} --postgresql-exec /usr/lib/postgresql/18/bin/pg_ctl --durations 30
+      # Each process starts a server of its own: a test reads what is still running on the whole server. The options take
+      # their values with `=`: pytest looks for its settings before it knows them, and would take a path apart for a test
+      - run: uv run pytest -n 4 --shard=${{ matrix.shard }}/${{ strategy.job-total }} --postgresql-exec=/usr/lib/postgresql/18/bin/pg_ctl --durations 30
         # Against a run that hangs, never a target: when a shard nears it, make the tests cost less
         timeout-minutes: 15
 
