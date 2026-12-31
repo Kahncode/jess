@@ -6,7 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from jess.commands.effects.requesting import RequestEffect
-from jess.commands.from_apps.cleaning import clean_up
+from jess.commands.from_apps.cleaning_asked import clean_up
 from jess.commands.from_apps.starting import start_reading
 from jess.commands.importing.starting import NotGoingError
 from jess.commands.imports.views import read_import
