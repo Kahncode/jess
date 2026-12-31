@@ -159,7 +159,9 @@ describe("Automations", () => {
     renderAt("/automations");
 
     const pane = await screen.findByRole("region", { name: "Call the bank" });
-    expect(pane).toHaveTextContent(/when Dentist ends, or .* at the latest\. I can't read it right/);
+    expect(pane).toHaveTextContent(
+      /when Dentist ends, or .* at the latest\. I can't read it right/,
+    );
   });
 
   it("says what it does when nobody answers, and gives it no pause of its own", async () => {
