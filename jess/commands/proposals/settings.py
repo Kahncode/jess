@@ -24,6 +24,7 @@ from jess.commands.settings import (
     SlowBurnNumber,
     TimeZone,
     UpdateMode,
+    Upkeep,
     read_settings,
 )
 
@@ -53,6 +54,8 @@ class SettingsWanted(BaseModel):
     notify_sessions: bool = True
     # Null: no limit
     notify_limit: NotifyLimit | None = None
+    # How often the scripts and skills are kept in order
+    upkeep: Upkeep = Upkeep.WEEKLY
 
     @model_validator(mode="after")
     def _something(self) -> Self:

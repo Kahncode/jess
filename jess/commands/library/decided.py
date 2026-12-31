@@ -8,7 +8,7 @@ from collections.abc import Collection, Sequence
 from typing import Self
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, select, update
+from sqlalchemy import ColumnElement, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import Actor, Done, execute
@@ -40,6 +40,12 @@ async def refuse_locked(session: AsyncSession, paths: Collection[str]) -> None:
     query = select(LibraryFile.path).where(LibraryFile.path.in_(scripts), LibraryFile.locked)
     if locked := sorted((await session.execute(query)).scalars()):
         raise LockedError([script_name(path) for path in locked])
+
+
+async def kept_as_they_are(session: AsyncSession) -> set[str]:
+    """The paths of the scripts you pinned or locked, which the weekly upkeep leaves alone."""
+    query = select(LibraryFile.path).where(or_(LibraryFile.pinned, LibraryFile.locked))
+    return set((await session.execute(query)).scalars())
 
 
 async def is_locked(session: AsyncSession, name: str) -> bool:
@@ -92,7 +98,7 @@ async def example_script(session: AsyncSession) -> str:
 
 
 class PinScript(LibraryCommand[None]):
-    """Pinned, it is in the index that conversations start with, before those that ran more. Only you do."""
+    """Pinned, it is in the index that conversations start with, before those that ran more. The upkeep leaves it alone. Only you do."""
 
     command = "library.pin"
     only_yours = True

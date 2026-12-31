@@ -98,6 +98,12 @@ Each is a row of `runs` once it ended, of kind `script`, with its name (`script`
 - **Taking one back:** `POST /api/library/services/take-back` answers with the scripts that stop. It is yours alone. A host that a saved key is for is refused (409 `key_for_host`): delete the key. Undo allows it again.
 - **A sub-run** starts no script that declares hosts.
 
+## Kept in order
+
+[The upkeep](upkeep.md) merges duplicates, takes newer packages and mends what fails, each week. It leaves alone what you [pinned or locked](#what-you-change-and-decide).
+
+A script that breaks is mended, and what is repeated is offered to be kept: [learning](learning.md). One that watches is mended [in its own way](watching.md#what-is-never-news).
+
 ## Changes that wait
 
 `drafts.py`, `using_drafts.py`. A change is a draft, and nothing in use moves, when its run had read someone else's words: `scripts_write` then checks it all the same, and asks what would be different in plain words, with an example of before and after. The command that keeps a change refuses such a run too. One kind of script is used at once all the same: [one that watches](watching.md#the-script), kept by a command of its own (D199).
@@ -112,10 +118,6 @@ Each is a row of `runs` once it ended, of kind `script`, with its name (`script`
 - **Undo** of a turn takes back its scripts with all else it did, in one more commit. It is refused when something in use depends since on what it would take back. When what it leaves never passed as a whole, everything is checked before the next run.
 - **An older version** is read with `scripts_read`, and put back by writing it again, or by you from [its page](#what-you-change-and-decide), checked like any change.
 - **Going back to a time, and a restore,** bring the files with the data repository and the rows with the database. The packages are installed again at the next use. A version that no commit holds is no longer in use, and the file in the folder is checked instead.
-
-## Not yet
-
-The weekly curator isn't built. A script that breaks is mended, and what is repeated is offered to be kept: [learning](learning.md). One that watches is mended [in its own way](watching.md#what-is-never-news).
 
 ## Tests
 

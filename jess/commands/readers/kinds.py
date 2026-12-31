@@ -69,6 +69,10 @@ def _short(media_type: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", said)[:_START_LENGTH].strip("_")
 
 
+def is_reader(script: str) -> bool:
+    return _READER.fullmatch(script) is not None
+
+
 def near(kind: FileKind, scripts: Iterable[str]) -> list[str]:
     """
     The readers of files that end the same, then of those that start the same: they may read this one too.

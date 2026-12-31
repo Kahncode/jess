@@ -159,12 +159,20 @@ async def checked(bench: Bench, library: Library, files: Mapping[str, bytes | No
         return Checked(tree, (str(error),))
     # On one that never passed as a whole, everything is checked again
     sound = await _is_sound(bench, library)
-    result = await check(
-        bench, tree, differences(library, tree) if sound else tree.keys(), packages, tidy=tidy and sound
-    )
+    changed = differences(library, tree) if sound else tree.keys()
+    result = await check(bench, tree, changed, packages, tidy=tidy and sound)
     async with bench.record.transaction() as session:
         await record_check(session, digest_of(result.tree), passed=result.passed)
     return result
+
+
+async def checked_whole(bench: Bench, library: Library) -> Checked:
+    """Everything in use, checked again: what checks it may have changed since. Nothing stops being used for it."""
+    try:
+        packages = await installed(bench, library.in_use)
+    except PackageRefusedError as error:
+        return Checked(library.in_use, (str(error),))
+    return await check(bench, library.in_use, library.in_use.keys(), packages)
 
 
 def differences(library: Library, tree: Tree) -> dict[str, bytes | None]:
