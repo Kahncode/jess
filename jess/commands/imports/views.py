@@ -22,6 +22,7 @@ _LISTED = 200
 
 
 class ImportState(StrEnum):
+    FETCHING = "fetching"
     UPLOADING = "uploading"
     READING = "reading"
     READY = "ready"
@@ -169,9 +170,8 @@ async def dump_state(row: ImportRow) -> DumpState:
     if row.deleted_at is not None:
         return "deleted"
     # Nothing came yet: the first piece makes the folder
-    if row.state == ImportState.UPLOADING or await asyncio.to_thread(Dumps.configured().of(row.id).is_there):
-        return "there"
-    return "missing"
+    is_coming = row.state in {ImportState.UPLOADING, ImportState.FETCHING}
+    return "there" if is_coming or await asyncio.to_thread(Dumps.configured().of(row.id).is_there) else "missing"
 
 
 async def read_import(session: AsyncSession, import_id: UUID) -> ImportView:

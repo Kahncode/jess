@@ -10,6 +10,7 @@ import asyncio
 import hashlib
 import time
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
@@ -19,9 +20,11 @@ from sqlalchemy import insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.views import database_now
+from jess.commands.importing import in_chat
 from jess.commands.imports.comparing import NewPiece, compare, one_at_a_time
 from jess.commands.imports.folder import Dump, Dumps
 from jess.commands.imports.views import MISSING, SAY_MISSING, ImportState
+from jess.db.import_app_models import ImportApp
 from jess.db.import_models import ImportFile, ImportPiece, ImportRow
 from jess.db.user import require_user
 from jess.jobs import Work, defer, long_job
@@ -75,7 +78,7 @@ async def read_dump(work: Work, import_id: str) -> None:
             return
         files = (
             await session.execute(
-                select(ImportFile.number, ImportFile.name, ImportFile.size_bytes)
+                select(ImportFile.number, ImportFile.name, ImportFile.size_bytes, ImportFile.external_id)
                 .where(ImportFile.import_id == this)
                 .order_by(ImportFile.number)
             )
@@ -83,11 +86,13 @@ async def read_dump(work: Work, import_id: str) -> None:
     held = _Lease(work, this, lease, time.monotonic())
     dump = Dumps.configured().of(this)
     try:
-        if not await asyncio.to_thread(lambda: all(dump.received(number) == size for number, _, size in files)):
+        if not await asyncio.to_thread(lambda: all(dump.received(number) == size for number, _, size, _ in files)):
             # Gone since, as after going back to a time
             await _fail(held, MISSING, SAY_MISSING)
             return
-        pieces = await _sift(dump, await _unpack(dump, [(number, name) for number, name, _ in files], held), held)
+        page_ids = {name: page_id for _, name, _, page_id in files if page_id is not None}
+        unpacked = await _unpack(dump, [(number, name) for number, name, _, _ in files], held)
+        pieces = await _sift(dump, unpacked, page_ids, held)
         await _write(held, pieces)
     except ParseError as error:
         await _fail(held, error.code, str(error))
@@ -103,6 +108,8 @@ async def queue_reading(session: AsyncSession, import_id: UUID) -> None:
 
 async def _take(session: AsyncSession, import_id: UUID) -> UUID | None:
     now = await database_now(session)
+    # The chat's row before the import's, as everywhere: a failure may be said there
+    await in_chat.hold(session, import_id)
     query = select(ImportRow).where(ImportRow.id == import_id).with_for_update()
     row = (await session.execute(query)).scalar_one_or_none()
     if row is None or row.state != ImportState.READING or row.delete_asked:
@@ -113,6 +120,7 @@ async def _take(session: AsyncSession, import_id: UUID) -> UUID | None:
         error = ParseError(Problem.STOPPED)
         values = {"state": ImportState.FAILED, "failure": error.code, "why": str(error)}
         await session.execute(update(ImportRow).where(ImportRow.id == import_id).values(**values))
+        await _say_failed(session, import_id, str(error))
         return None
     lease = uuid.uuid7()
     values = {"lease": lease, "lease_until": now + LEASE, "tries": row.tries + 1}
@@ -122,9 +130,24 @@ async def _take(session: AsyncSession, import_id: UUID) -> UUID | None:
 
 async def _fail(held: _Lease, code: str, why: str) -> None:
     async with held.work.transaction() as session:
+        await in_chat.hold(session, held.import_id)
         await held.hold(session)
         values = {"state": ImportState.FAILED, "failure": code, "why": why, "lease": None, "lease_until": None}
         await session.execute(update(ImportRow).where(ImportRow.id == held.import_id).values(**values))
+        await _say_failed(session, held.import_id, why)
+
+
+async def _say_failed(session: AsyncSession, import_id: UUID, why: str) -> None:
+    """Of what Jess read from an app: nobody looks at it meanwhile, as you do at a dump you add."""
+    if await session.get(ImportApp, import_id) is None:
+        return
+    source = (await session.execute(select(ImportRow.source).where(ImportRow.id == import_id))).scalar_one()
+    chat_id, run_id = await in_chat.hold(session, import_id), await in_chat.last_run(session, import_id)
+    if chat_id is not None and run_id is not None:
+        said = (
+            f"I couldn't go through what I read from {source}. {why}. Ask me again, for a part of it if there is a lot."
+        )
+        await in_chat.say(session, chat_id, run_id, said)
 
 
 async def _unpack(dump: Dump, files: list[tuple[int, str]], held: _Lease) -> list[Unpacked]:
@@ -146,7 +169,7 @@ def _copy_of(dump: Dump, number: int) -> Path:
     return link
 
 
-async def _sift(dump: Dump, files: list[Unpacked], held: _Lease) -> list[NewPiece]:
+async def _sift(dump: Dump, files: list[Unpacked], page_ids: Mapping[str, str], held: _Lease) -> list[NewPiece]:
     pieces: list[NewPiece] = []
     async with Sifting() as sifting:
         for each in files:
@@ -161,7 +184,10 @@ async def _sift(dump: Dump, files: list[Unpacked], held: _Lease) -> list[NewPiec
                 sha256 = await asyncio.to_thread(_digest, path)
                 sifted = Sifted(media_type="application/octet-stream", readable=False, things=[Thing(sha256=sha256)])
             where = _where(each.path)
-            pieces += [NewPiece(each.number, where, sifted.media_type, sifted.readable, it) for it in sifted.things]
+            page_id = page_ids.get(each.path)
+            pieces += [
+                NewPiece(each.number, where, sifted.media_type, sifted.readable, it, page_id) for it in sifted.things
+            ]
             if len(pieces) > MOST_PIECES:
                 raise ParseError(Problem.TOO_MUCH_INSIDE)
     return pieces
@@ -194,6 +220,15 @@ async def _write(held: _Lease, pieces: list[NewPiece]) -> None:
         await session.execute(
             update(ImportRow).where(ImportRow.id == held.import_id).values(**values, lease_until=None)
         )
+        await _go_on_from_app(session, held.import_id)
+
+
+async def _go_on_from_app(session: AsyncSession, import_id: UUID) -> None:
+    """One you asked Jess to read from an app is gone through at once: there is nothing left for you to add."""
+    from jess.commands.from_apps.moving import start_read  # noqa: PLC0415 - it uses the imports
+
+    if await session.get(ImportApp, import_id) is not None:
+        await defer(session, start_read, import_id=str(import_id))
 
 
 async def queue_interrupted(session: AsyncSession) -> list[UUID]:

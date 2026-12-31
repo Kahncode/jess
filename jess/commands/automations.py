@@ -237,7 +237,7 @@ async def _reminders(session: AsyncSession, today_ends: datetime) -> list[Automa
         if next_at is None and condition is not None and condition.fired_at is None:
             next_at = condition.deadline  # it comes when the condition does, by its deadline
             waits = await waiting(session, condition)
-        if next_at is None and not jess_paused:
+        if next_at is None and waits is None and not jess_paused:
             continue  # nothing left to come for
         view = AutomationView(
             kind=Kind.REMINDER,
@@ -251,7 +251,8 @@ async def _reminders(session: AsyncSession, today_ends: datetime) -> list[Automa
             waits=waits,
         )
         if not jess_paused:
-            view.group = _by_time(next_at, today_ends, timeless=Group.LATER)
+            timeless = Group.LATER if waits is None else Group.WHEN_SOMETHING_HAPPENS
+            view.group = _by_time(next_at, today_ends, timeless=timeless)
         views.append(view)
     return views
 

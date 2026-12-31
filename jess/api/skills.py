@@ -85,7 +85,7 @@ async def go_back(session: Session, name: str, to: GoBackTo) -> Written[SkillPag
 
 @router.put("/{name}/pinned", responses=_NOT_FOUND)
 async def pin(session: Session, name: str, body: Pinned) -> Written[SkillPage]:
-    """A pinned one is never parked."""
+    """A pinned one is never parked, and the weekly upkeep leaves it alone."""
     return await _done(session, name, PinSkill(name=name, pinned=body.pinned))
 
 

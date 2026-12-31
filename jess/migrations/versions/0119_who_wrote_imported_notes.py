@@ -1,8 +1,8 @@
 """
 Imported notes: the question that asks who wrote them
 
-Revision ID: 0112
-Revises: 0111
+Revision ID: 0119
+Revises: 0118
 Create Date: 2026-12-31
 """
 
@@ -12,8 +12,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision: str = "0112"
-down_revision: str | None = "0111"
+revision: str = "0119"
+down_revision: str | None = "0118"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -1,6 +1,7 @@
 """Reading routines from their rows, and writing them."""
 
 import uuid
+from collections.abc import Mapping
 from typing import Any
 from uuid import UUID
 
@@ -39,6 +40,8 @@ from jess.commands.routines.spec import (
     Shipped,
     SkillPart,
 )
+from jess.commands.skills.recorded import now_named
+from jess.commands.skills.uses import merged_skills
 from jess.db.brain_models import BrainPage
 from jess.db.library_models import LibraryFile
 from jess.db.routine_models import MadeRoutine, RoutinePart
@@ -119,7 +122,7 @@ async def list_routines(session: AsyncSession) -> list[RoutineView]:
     paths: dict[UUID, str] = {
         each.id: each.path for each in await session.execute(select(BrainPage.id, BrainPage.path))
     }
-    there = await _in_use(session)
+    there, merged = await _in_use(session), await merged_skills(session)
     on = set((await session.execute(select(Routine.name))).scalars())
     return [
         RoutineView(
@@ -131,7 +134,7 @@ async def list_routines(session: AsyncSession) -> list[RoutineView]:
             schedule=schedule_of(row),
             answered=row.answered,
             asked=row.asked,
-            parts=tuple(_part(each, paths, there) for each in parts if each.routine_id == row.id),
+            parts=tuple(_part(each, paths, there, merged) for each in parts if each.routine_id == row.id),
         )
         for row in rows
     ]
@@ -153,22 +156,24 @@ async def _in_use(session: AsyncSession) -> set[str]:
     return {*scripts, *skills}
 
 
-def _library_part(row: RoutinePart, there: set[str]) -> RoutinePartView | None:
+def _library_part(row: RoutinePart, there: set[str], merged: Mapping[str, str]) -> RoutinePartView | None:
+    """One that follows a skill which became part of another follows the one left."""
     settings = row.settings or {}
     if row.script is not None:
         part: PartSpec = ScriptPart(script=row.script, settings=settings)
         name, gone = row.script.replace("_", " "), script_path(row.script) not in there
     elif row.skill is not None:
-        part = SkillPart(skill=row.skill, settings=settings)
-        name, gone = row.skill.replace("-", " "), row.skill not in there
+        skill = now_named(row.skill, merged)
+        part = SkillPart(skill=skill, settings=settings)
+        name, gone = skill.replace("-", " "), skill not in there
     else:
         return None
     said = name[:1].upper() + name[1:]
     return RoutinePartView(id=row.id, is_on=row.is_on, name=said, part=part, page_gone=False, part_gone=gone)
 
 
-def _part(row: RoutinePart, paths: dict[UUID, str], there: set[str]) -> RoutinePartView:
-    if (found := _library_part(row, there)) is not None:
+def _part(row: RoutinePart, paths: dict[UUID, str], there: set[str], merged: Mapping[str, str]) -> RoutinePartView:
+    if (found := _library_part(row, there, merged)) is not None:
         return found
     if row.kind is not None:
         kind = PART_KINDS.get(row.kind)

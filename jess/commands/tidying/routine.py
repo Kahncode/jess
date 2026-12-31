@@ -29,10 +29,10 @@ _AT, _SUNDAY = time(5), 6
 MOST_GROUPS = 50
 
 
-def next_sunday(after: datetime, zone: ZoneInfo) -> datetime:
+def next_sunday(after: datetime, zone: ZoneInfo, at: time = _AT) -> datetime:
     today = after.astimezone(zone).date()
-    first = datetime.combine(today + timedelta(days=_SUNDAY - today.weekday()), _AT, zone)
-    return first if first > after else datetime.combine(first.date() + timedelta(days=7), _AT, zone)
+    first = datetime.combine(today + timedelta(days=_SUNDAY - today.weekday()), at, zone)
+    return first if first > after else datetime.combine(first.date() + timedelta(days=7), at, zone)
 
 
 async def _marker(session: AsyncSession) -> str | None:
@@ -53,7 +53,7 @@ async def _script(session: AsyncSession) -> Outcome:
     await note_looked_at(session, {path: now[path] for path in changed if not found.needs_reading(path)})
     groups = found.groups(changed)[:MOST_GROUPS]
     for group in groups:
-        state = {"pages": list(group.pages), "settles": list(group.settles)}
+        state = {"pages": list(group.members), "settles": list(group.settles)}
         await queue_run(session, tidy, NewRun(RunKind.MODEL, "background", state=state))
     if not groups:
         return Outcome(result=RunResult.SILENT, output="Nothing to put in order")

@@ -2,7 +2,7 @@
 # `extends: stock`: its workflows, hooks and prompts are fact's own, which a file of this .fact/ at the same
 # path replaces whole.
 name: jess
-fact: ">=0.30"
+fact: ">=0.41.0"
 extends: stock
 repositories:
 - full_name: Kahncode/jess
@@ -12,7 +12,7 @@ task_source:
   type: github
   repo: Kahncode/jess
 workflows:
-  plan: plan
+  chat: chat
 planning:
   direct_paths:
   - docs/**
@@ -24,8 +24,8 @@ pools:
   priority: 10
 # The project's own sandbox, fact's stock image with PostgreSQL 18: .fact/sandboxes/jess/Dockerfile.
 default_sandbox: jess
-# `shell`: the time all of a check's commands have together (repo.yaml), 15 minutes by default. The tests took about 22
-# with the machine busy.
+# `shell`: the time all of a check's commands have together (repo.yaml), 15 minutes by default. Against a check that hangs
+# on a busy machine: when one nears it, make it do less, never raise this.
 step_defaults:
   shell:
     timeout_minutes: 45

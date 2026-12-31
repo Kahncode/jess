@@ -57,3 +57,8 @@ async def test_a_run_cannot_write_how_to_work_with_you(work: Work) -> None:
 async def test_a_run_cannot_send_a_notification_or_change_what_may_interrupt_you(work: Work) -> None:
     """Nor can code but the gate's: an import contract (pyproject.toml). A sixth kind: test_notifications.py."""
     await refused(work, "settings.change", *[name for name in COMMANDS if name.startswith(("notifications.", "push."))])
+
+
+async def test_a_run_cannot_answer_a_card_or_put_it_away(work: Work) -> None:
+    """Nor a turn of the chat about it (features §9a): that it has no tool for it is in test_chat_cards.py."""
+    await refused(work, "decisions.answer", "decisions.dismiss")

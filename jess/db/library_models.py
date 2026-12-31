@@ -6,6 +6,7 @@ The script library (tech §4.6), as the command layer last left it, and what is 
 - `library_checks`: each whole version of the library that was checked, and whether it passed. Nothing runs without it.
 - `library_reads`: what each run read of it, so that none writes over what it hasn't seen.
 - `library_drafts` and `library_draft_files`: changes to scripts and skills that wait for you.
+- `library_looks`: each version of a script or a skill that the weekly upkeep looked at.
 """
 
 from datetime import datetime
@@ -48,7 +49,8 @@ class LibraryFile(Base):
     gives: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     # The one space it is for. None: everywhere
     space_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("spaces.id"))
-    # Of a script: first in the index every conversation starts with, however little it runs
+    # Of a script: first in the index every conversation starts with, however little it runs. The weekly upkeep leaves it
+    # alone, with its tests
     pinned: Mapped[bool] = mapped_column(Boolean, server_default=false())
     # Of a script: only you change it, its tests too
     locked: Mapped[bool] = mapped_column(Boolean, server_default=false())
@@ -134,3 +136,25 @@ class LibraryDraftFile(Base):
     made_on: Mapped[str | None] = mapped_column(Text)
     # What it would hold, kept here and never in `skills/`. None: it would go
     content: Mapped[str | None] = mapped_column(Text)
+
+
+class LibraryLook(Base):
+    """
+    A script or a skill as the weekly upkeep looked at it (`jess.commands.upkeep`): bookkeeping, in no change set.
+
+    Every version looked at stays, so one that you put back with Undo isn't changed again.
+    """
+
+    __tablename__ = "library_looks"
+    __table_args__ = (
+        UniqueConstraint("user_id", "kind", "name", "digest"),
+        CheckConstraint("kind IN ('script', 'skill')", name="kind"),
+        CheckConstraint("digest ~ '^[0-9a-f]{64}$'", name="digest"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    kind: Mapped[str] = mapped_column(Text)
+    # The path of a module, or the name of a skill
+    name: Mapped[str] = mapped_column(Text)
+    digest: Mapped[str] = mapped_column(Text)

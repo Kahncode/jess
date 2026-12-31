@@ -72,6 +72,8 @@ class Job:
     reach: StartEgress | None = None
     # Without the task's files, for one that may reach a service you never allowed: what it leaves is added to them
     alone: bool = False
+    # What it leaves counts only once it ended well: one that broke starts again from the files as they were
+    whole: bool = False
     # Answers a script's calls of Jess's tools
     on_message: OnMessage | None = None
 
@@ -151,7 +153,7 @@ async def run_beside(call: Call, job: Job) -> Worked:
         ended = await run_program(program, for_chat=call.held.chat_id is not None, on_message=job.on_message)
     outside, card = out.is_open or before.tainted, None
     changed, refused, kept = list[str](), [*before.held.refused, *ended.refused], True
-    if ended.reason is Reason.FINISHED:
+    if ended.reason is Reason.FINISHED and not (job.whole and ended.exit_code != 0):
         try:
             left = _apart(ended.files, beside=False)
             after = {**before.held.files, **left} if job.alone else left
