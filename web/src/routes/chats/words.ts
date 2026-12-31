@@ -120,7 +120,8 @@ export function answerWords(format: Formatter, card: Card): string | null {
     return card.payload.template === "approve" || card.payload.template === "confirm"
       ? `Nobody answered, so it is a no: ${title}`
       : `Nobody answered in time: ${title}`;
-  const time = card.answered_at ? `, ${format.when(card.answered_at)}` : "";
+  const comma = title.endsWith("?") ? "" : ",";
+  const time = card.answered_at ? `${comma} ${format.when(card.answered_at)}` : "";
   return `${youSaid(card)}: ${title}${time}`;
 }
 

@@ -1,6 +1,6 @@
 # Chat
 
-Talking with Jess, in the API: the agent loop, chats and their turns, questions, pasted keys and compaction (tech §1.8, §1.16, §4.1, §4.5; D94, D96, D98, D99, D102; `jess/agents/`, `jess/chat/`, `jess/api/chats.py`; migrations 0046, 0048, 0054, 0058, 0077, 0101 and 0106). It works on [runs](runs.md) and [models](models.md). The screens: [Chats](frontend.md).
+Talking with Jess, in the API: the agent loop, chats and their turns, questions, pasted keys and compaction (tech §1.8, §1.16, §4.1, §4.5; D94, D96, D98, D99, D102; `jess/agents/`, `jess/chat/`, `jess/api/chats.py`; migrations 0046, 0048, 0054, 0058, 0077, 0101, 0106 and 0113). It works on [runs](runs.md) and [models](models.md). The screens: [Chats](frontend.md).
 
 ## The agent loop
 
@@ -46,6 +46,16 @@ A turn hands a long piece of work to a run of its own, and ends (features §9b; 
 - **At a limit** it stops as background work does, and its message says which limit is used up.
 - **An import's runs** are shown the same way ([imports](imports.md#going-through-it)), with where they are. They report nothing: a part is a card. Stopping one stops the import.
 
+## About an Inbox card
+
+Any card of the Inbox can be talked about, and the whole Inbox gone through in one chat (features §9b; `cards.py`, `cards_told.py`; table `chat_cards`). Code does all of it: no model is called until you write.
+
+- **Opening:** `POST /api/decisions/{id}/chat` gives the first chat the card is in, or a new one named after the card and linked to its item, with no message and no turn. A card closed before it had a chat is refused, 409 `stale_decision`.
+- **The card in hand** is the first of the chat's cards still open, given last in the chat's `cards`, with what is beside it, after those closed. It is the Inbox's own card, answered by the same command, and what you write doesn't drop it, unlike [a question](#questions) a turn asked. The list says `question` while there is one.
+- **The next one:** at the end of every change set that wrote a card, `follow_cards` looks at the chats whose cards changed. Once none of a chat's cards is open, the Inbox's first card that wasn't in it joins: whether the last was answered here, in the Inbox, or closed by itself. The kinds no answer closes come last. What the chat's own turns ask is left out: it is in the chat already. Undo opens the card again, so it is the one in hand again. A chat that reached the end isn't given the cards raised later.
+- **What a turn knows:** the card, what is beside it, and what was answered so far, in blocks of `context.py`. It can't answer a card or put it away: no run has those commands.
+- **Outside words:** a card taints its chat for good unless its kind says whose its words are ([`words`](../guides/backend.md#decision-cards)), or when its item holds someone else's. A turn reads such a card through the [gate](outside-words.md).
+
 ## Questions
 
 The tool `ask_user` raises a card of kind `runs.choose`, `runs.confirm` or `runs.fill_in` (`jess/commands/runs/questions.py`).
@@ -60,4 +70,4 @@ The tool `ask_user` raises a card of kind `runs.choose`, `runs.confirm` or `runs
 
 ## Tests
 
-`tests/test_chats.py` (turns, replay, a cut process, compaction, deletion), `tests/test_chat_steering.py` (writing during a reply, Stop, questions, keys, outputs that don't hold), `tests/test_chat_pictures.py` (what the model sees, the taint, refusals) and `tests/test_background_agents.py` (a question that ends its run, the limit no run can raise, traces), on `tests/chat_desk.py`; `tests/test_chat_instead.py` (a no with a reason), `tests/test_handed_work.py` and `tests/test_handed_work_security.py` (work in the background, on `tests/work_desk.py`).
+`tests/test_chat_cards.py` (a chat about Inbox cards: no model called, the next card, Undo, what a turn knows, the taint). `tests/test_chats.py` (turns, replay, a cut process, compaction, deletion), `tests/test_chat_steering.py` (writing during a reply, Stop, questions, keys, outputs that don't hold), `tests/test_chat_pictures.py` (what the model sees, the taint, refusals) and `tests/test_background_agents.py` (a question that ends its run, the limit no run can raise, traces), on `tests/chat_desk.py`; `tests/test_chat_instead.py` (a no with a reason), `tests/test_handed_work.py` and `tests/test_handed_work_security.py` (work in the background, on `tests/work_desk.py`).

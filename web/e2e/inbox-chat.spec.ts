@@ -12,10 +12,15 @@ test("you talk about a card, answer it there, and the next one comes", async ({ 
   project,
 }) => {
   await models.setUp(jess);
-  await jess.goto("/inbox");
-  const card = jess.locator(".inbox-pane").getByRole("region").first();
-  const first = await card.getByRole("heading").first().innerText();
-  await jess.getByRole("button", { name: /^Talk about it/ }).click();
+  // This one by its name: the worker may raise its own card first
+  const first = "Keep a copy of your backups somewhere safe?";
+  const openChat = async () => {
+    await jess.goto("/inbox");
+    if (project.name === "phone") await jess.getByRole("button", { name: "All" }).click();
+    await jess.getByRole("button", { name: first }).click();
+    await jess.getByRole("button", { name: /^Talk about it/ }).click();
+  };
+  await openChat();
   await expect(jess).toHaveURL(/\/chats\?open=/);
   const talk = jess.url();
 
@@ -40,9 +45,6 @@ test("you talk about a card, answer it there, and the next one comes", async ({ 
   // Undo, wherever it is given, brings the card back to both places
   await jess.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(beside.getByText("Answered")).toHaveCount(0);
-  await jess.goto("/inbox");
-  if (project.name === "phone") await jess.getByRole("button", { name: "All" }).click();
-  await jess.getByRole("button", { name: first }).click();
-  await jess.getByRole("button", { name: /^Talk about it/ }).click();
+  await openChat();
   await expect(jess).toHaveURL(talk);
 });
