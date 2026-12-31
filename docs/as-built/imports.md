@@ -131,7 +131,7 @@ What is in [a service you connected](services.md) is brought over without an exp
 
 ### Cleaning up there
 
-`import_clean_up` (`cleaning_asked.py`, and `cleaning.py` once you say yes) archives or deletes in the app what came over, with an action of it that you turned on. It is refused until every part Jess goes through is answered, and takes only the pieces you kept, when what it became is still in Jess, and that it didn't clean up before (`import_pieces.cleaned_at`).
+`import_clean_up` (`cleaning_asked.py`, and `cleaning.py` once you say yes) archives or deletes in the app what came over, with an action of it that you turned on. It is refused until every part Jess goes through is answered, and takes only the pieces you kept, that became something still in Jess, and that it didn't clean up before (`import_pieces.cleaned_at`).
 
 It is one [effect](effects.md) for all of them, `imports.clean_up_app`: one card says the action, how many and what each is, 500 at most, whatever your trust rules say. Its grant holds each use of the action, and `secrets` lets each out once. A piece you no longer have when its turn comes is left alone. After 3 refusals in a row it stops, and at once when the service fails or its answer doesn't come: the effect is then `uncertain`. Each time the chat says for how many it was done, whether one more may have been, and how many were left, and you can ask for the rest. When nothing is left there, the task to clean up is done.
 
