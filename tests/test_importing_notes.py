@@ -11,8 +11,11 @@ import pytest
 
 from jess.chat.turns import Turns
 from jess.commands import COMMANDS
+from jess.commands.decisions.beside import FoundIn
 from jess.commands.importing import notes_run
 from jess.commands.importing.becoming import NoteBecomes
+from jess.commands.injection.warning import AnswerWarning, warn
+from jess.commands.layer import Actor, execute
 from jess.commands.models.prices import read_prices
 from jess.commands.sources import files as source_files
 from jess.db.database import Database
@@ -205,6 +208,23 @@ async def test_a_page_that_is_there_gets_only_what_is_new(desk: GoingThrough, da
     assert sorted(after) == sorted([*before, *added])
 
 
+async def test_a_long_note_whose_start_seemed_to_give_orders_stays_a_claim(
+    desk: GoingThrough, database: Database, user_id: UUID
+) -> None:
+    text = "A line of a long note.\n" * 2_000
+    # What the reader is shown of it is checked by itself
+    start = text[:8_000]
+    async with database.transaction(user_id=user_id) as session:
+        card = await warn(session, FoundIn(place="import", id=user_id, name="Long.md"), "A line", [start])
+        assert card is not None
+        await execute(session, AnswerWarning(decision_id=card.id, read=True), actor=Actor.YOU)
+    desk.parts = {("Long.md",): "notes"}
+    await desk.start({"Long.md": text.encode()})
+    (part,) = [await desk.part(each) for each in await desk.cards()]
+    assert part["questions"] == []
+    assert [each["becomes"]["claimed_by"] for each in part["things"]] == ["Old notes"]
+
+
 async def test_a_core_fact_is_added_only_by_its_own_yes(desk: GoingThrough, data: Path) -> None:
     desk.parts = {("me.md",): "notes"}
     lines = ["Speaks French", "Lives in Porto"]
@@ -238,9 +258,29 @@ async def test_pictures_are_kept_as_sources_and_links_reach_notes_of_a_later_par
     await desk.answer(first)
     (source,) = (await desk.importing.desk.run("SELECT id FROM sources")).scalars()
     assert f"- [map.png](/sources/{source})\n" in files(data)["notes/Trip.md"].decode()
-    await desk.answer(second)
+    before = files(data)
+    change = await desk.answer(second)
     page = files(data)["notes/Trip.md"].decode()
     assert page.startswith("![[map.png]]\nSee [[The harbour|Port]] and [[The harbour|the port]].\n")
+    undone = await desk.write("POST", f"/api/activity/{change}/undo", {})
+    assert undone.status_code == 200, undone.text
+    assert files(data) == before
+
+
+async def test_a_later_part_changes_no_line_you_had(desk: GoingThrough, data: Path) -> None:
+    yours = "Ask at [[Port]] or [there](Port.md).\n"
+    made = await desk.write("POST", "/api/brain/pages", {"kind": "note", "name": "Trip", "text": yours})
+    assert made.status_code == 200, made.text
+    desk.parts = {("a/",): "notes", ("b/",): "notes"}
+    desk.notes = lambda there: {
+        "pages": [note(*each, name="The harbour" if "Port" in each[1] else "Trip") for each in there]
+    }
+    await desk.start({"a/Trip.md": b"We sail from [[Port]].\n", "b/Port.md": b"Deep.\n"})
+    for card in await desk.cards():
+        await desk.answer(card)
+    page = files(data)["notes/Trip.md"].decode()
+    assert yours in page
+    assert "We sail from [[The harbour|Port]].\n" in page
 
 
 async def test_a_run_cannot_mark_a_page_as_your_words(database: Database, user_id: UUID) -> None:

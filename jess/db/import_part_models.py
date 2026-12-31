@@ -72,6 +72,8 @@ class ImportThing(Base):
     why: Mapped[str] = mapped_column(Text)
     # `skipped`: by you, or by Jess when you changed in Jess what it became
     outcome: Mapped[str] = mapped_column(Text)
+    # Of a note kept, the lines it added to its page with a link to a note of a part that isn't kept yet
+    waiting_lines: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
 
 
 class ImportQuestion(Base):

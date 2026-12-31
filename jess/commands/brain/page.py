@@ -124,6 +124,11 @@ class Page:
             found.append(Entry(start, end, section, self.lines[start:end]))
         return found
 
+    @property
+    def own_headings(self) -> dict[int, str]:
+        """The lines that start its facts, its links and its history, with which, in lower case."""
+        return {each.start: each.name for each in self._sections if each.name in _KNOWN}
+
     def entries(self, name: str) -> list[Entry]:
         return [entry for entry in self._entries if entry.section == name.casefold()]
 
@@ -242,8 +247,9 @@ class Page:
 
         return Page(tuple(lines()))
 
-    def without(self, entries: Sequence[Entry]) -> Page:
-        return self._replacing({entry.start: (entry.end, []) for entry in entries})
+    def without(self, entries: Sequence[Entry], lines: Sequence[int] = ()) -> Page:
+        """`lines`: others to leave out, by number."""
+        return self._replacing({at: (at + 1, []) for at in lines} | {e.start: (e.end, []) for e in entries})
 
     def adding_text(self, text: str, *, last: bool = False) -> Page:
         """Text of no section of the page's own, after its summary. `last`: after all that is there but its sections."""

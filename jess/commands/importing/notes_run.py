@@ -82,15 +82,16 @@ async def go_through_notes(this: PartAtWork, texts: Mapping[UUID, str | None]) -
             said[each.id] = text
     held = await _held(this, gate, said)
     async with this.held.record.transaction() as session:
-        stopped = await once_held(session, said.values())
+        # The start of a long one is checked by itself too, as the reader sees it
+        stopped = await once_held(session, [part for text in said.values() for part in (text, _shown(text))])
     for each in this.pieces:
         if each.id in held:
             out.append(left_out([each.id], HELD))
         elif (text := said.get(each.id)) is not None:
-            claimed_by = clipped_from(text) or (this.row.source if text in stopped else None)
+            claimed_by = clipped_from(text) or (this.row.source if stopped & {text, _shown(text)} else None)
             name = note_name(each, texts[each.id] or "")
             name = f"{name} (note)" if names_core_facts(name) else name
-            notes.append(Note(each.id, name, text, claimed_by, long=len(text) > _AT_ONCE))
+            notes.append(Note(each.id, name, text, claimed_by, long=_is_long(text)))
     things = list[NewThing]()
     for some in _batches(notes):
         things += await _read_all(this, gate, some, things)
@@ -121,18 +122,23 @@ async def _held(this: PartAtWork, gate: Gate, said: Mapping[UUID, str]) -> set[U
     return {piece_id for piece_id, place in found_in.items() if known[place] is Verdict.HELD}
 
 
-def _shown(note: Note) -> str:
-    return note.text[:_START] if note.long else note.text
+def _is_long(text: str) -> bool:
+    return len(text) > _AT_ONCE
+
+
+def _shown(text: str) -> str:
+    """What the reader sees of it."""
+    return text[:_START] if _is_long(text) else text
 
 
 def _batches(notes: Sequence[Note]) -> list[list[Note]]:
     found, size = list[list[Note]](), 0
     for each in notes:
-        if not found or size + len(_shown(each)) > _AT_ONCE:
+        if not found or size + len(_shown(each.text)) > _AT_ONCE:
             found.append([])
             size = 0
         found[-1].append(each)
-        size += len(_shown(each))
+        size += len(_shown(each.text))
     return found
 
 
@@ -158,7 +164,7 @@ async def _read(this: PartAtWork, gate: Gate, some: Sequence[Note], before: Sequ
 
     piece_of = {each.id: each for each in this.pieces}
     materials = [
-        Material(this.found_in(piece := piece_of[each.piece_id]), f"{piece.path}{_told_of(each)}", _shown(each))
+        Material(this.found_in(piece := piece_of[each.piece_id]), f"{piece.path}{_told_of(each)}", _shown(each.text))
         for each in some
     ]
     async with this.held.record.transaction() as session:

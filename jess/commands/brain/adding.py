@@ -5,7 +5,7 @@ No line of the page is changed, nor any of the text's: what the page has already
 where it belongs, facts among the facts, links among the links.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date
 
 from jess.commands.brain.entries import Entry, line_break
@@ -13,11 +13,6 @@ from jess.commands.brain.known import Confidence, Known, one_line, split_fact
 from jess.commands.brain.page import FACTS, FENCE, HEADING, HISTORY, LINKS, Page
 
 OWN = (FACTS, LINKS, HISTORY)
-_OWN_HEADINGS = frozenset(name.casefold() for name in OWN)
-
-
-def is_own_heading(line: str) -> bool:
-    return (found := HEADING.match(line.rstrip())) is not None and found[2].rstrip("# \t").casefold() in _OWN_HEADINGS
 
 
 def closed(page: Page) -> Page:
@@ -63,10 +58,12 @@ def with_note(page: Page, note: Page, *, by_line: bool = False) -> Page:
     page = closed(page)
     there = {line.rstrip() for line in page.lines}
     entries = {name: note.entries(name) for name in OWN}
-    rest = note.without([entry for some in entries.values() for entry in some])
+    rest = note.without(
+        [entry for some in entries.values() for entry in some], _headings_there(page, note, there, entries)
+    )
     front = [line.rstrip() for line in note.lines[1 : max(note.body - 1, 0)] if line.strip()]
     text = [["```yaml", *front, "```"]] if not there.issuperset(front) else []
-    text += _new_blocks([line for line in rest.lines[rest.body :] if not is_own_heading(line)], there, by_line=by_line)
+    text += _new_blocks(rest.lines[rest.body :], there, by_line=by_line)
     if text:
         page = page.adding_text("\n\n".join("\n".join(block) for block in text), last=True)
         page = closed(page)
@@ -75,6 +72,18 @@ def with_note(page: Page, note: Page, *, by_line: bool = False) -> Page:
             if not _has(page, name, entry):
                 page = Page.of(page.adding(name, "\n".join(entry.as_written)).text)
     return page
+
+
+def _headings_there(page: Page, note: Page, there: set[str], entries: Mapping[str, Sequence[Entry]]) -> list[int]:
+    """Of the note's headings of facts, links and history, by line: those the page has, or gets with their list."""
+    line_of = {at: note.lines[at].rstrip() for at in note.own_headings}
+    gets = set[str]()
+    for name, some in entries.items():
+        made = f"## {name}"  # As `Page.adding` writes it
+        mine = {line_of[at] for at, each in note.own_headings.items() if each == name.casefold()}
+        if some and mine == {made} and name.casefold() not in page.own_headings.values():
+            gets.add(made)
+    return [at for at, line in line_of.items() if line in there or line in gets]
 
 
 def _has(page: Page, name: str, entry: Entry) -> bool:

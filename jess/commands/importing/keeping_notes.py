@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.brain.adding import claimed, claimed_facts, closed, said_of_all, with_note, with_summary
@@ -25,7 +25,7 @@ from jess.commands.brain.paths import CORE_FACTS, PageKind, link_to, new_path, r
 from jess.commands.brain.recorded import brain_files, in_files, today, write_pages
 from jess.commands.importing.authors import written_by_you
 from jess.commands.importing.becoming import AnyBecomes, CoreBecomes, FileBecomes, NoteBecomes
-from jess.commands.importing.links import Places, followed, with_files
+from jess.commands.importing.links import Places, followed, leads_nowhere, with_files
 from jess.commands.importing.proposing import paths_by_id
 from jess.commands.imports.content import piece_file
 from jess.commands.imports.deciding import Became
@@ -71,9 +71,11 @@ async def keep_notes(session: AsyncSession, part: ImportPart, made: _Made) -> di
     after = [*{**brain.was, **{note.path: None for note in notes.values()}}]
     yours, source = await written_by_you(session, part.id), (await get_import(session, part.import_id)).source
     on = await today(session)
-    for note in notes.values():
+    for thing_id, note in notes.items():
+        before = brain.page(note.path)
         _add(brain, note, _as_written(note, where, after), _whose(note, yours, source), (on, after, where))
-    _mend(brain, where, after)
+        await _note_waiting(session, thing_id, _waiting(brain.now[note.path], before, note.path, after))
+    await _mend(session, part, brain, where, after)
     _add_core(brain, [each.line for _, each in made if isinstance(each, CoreBecomes)], on)
     pages = {path: (brain.was.get(path), page) for path, page in brain.now.items()}
     await write_pages(session, pages, f'Kept "{part.title}" from an import')
@@ -129,6 +131,8 @@ class _Where:
     new_files: Places[tuple[str, str]]
     # By page, where its notes were
     paths_of: Mapping[str, list[str]]
+    # The page of each note kept before, by its piece
+    kept_on: Mapping[UUID, str]
 
 
 async def _where(
@@ -136,13 +140,14 @@ async def _where(
 ) -> _Where:
     """`new_files`: by piece, the source that keeps it."""
     piece = ImportPiece
-    query = select(piece.path, piece.became_kind, piece.became_ref).where(
+    query = select(piece.id, piece.path, piece.became_kind, piece.became_ref).where(
         piece.import_id == part.import_id, piece.row_number.is_(None), piece.became_ref.is_not(None)
     )
     rows = (await session.execute(query)).all()
     named = await session.execute(select(BrainPage.id, BrainPage.path))
     page_of = {str(page_id): path for page_id, path in named}
-    pages = {each.path: page_of[each.became_ref] for each in rows if each.became_ref in page_of}
+    kept_on = {each.id: page_of[each.became_ref] for each in rows if each.became_ref in page_of}
+    pages = {each.path: kept_on[each.id] for each in rows if each.id in kept_on}
     here = {piece_id: note.path for note in notes for piece_id in note.piece_ids}
     path_of = await paths_by_id(session, [*here, *new_files])
     pages |= {path_of[piece_id]: path for piece_id, path in here.items()}
@@ -151,7 +156,7 @@ async def _where(
         paths_of.setdefault(page, []).append(path)
     new = {path_of[piece_id]: _file_link(path_of[piece_id], source_id) for piece_id, source_id in new_files.items()}
     kept = {each.path: _file_link(each.path, each.became_ref) for each in rows if each.became_kind == "source"}
-    return _Where(Places.of(pages), Places.of(kept | new), Places.of(new), paths_of)
+    return _Where(Places.of(pages), Places.of(kept | new), Places.of(new), paths_of, kept_on)
 
 
 def _file_link(path: str, source_id: UUID | str) -> tuple[str, str]:
@@ -169,9 +174,9 @@ def _whose(note: _Note, yours: set[UUID], source: str) -> str | None:
 def _as_written(note: _Note, where: _Where, after: Sequence[str]) -> Page:
     """The note's own lines, its links leading to what they name by the names that has here."""
 
-    def leads(name: str) -> str | None:
+    def leads(name: str, dead: bool) -> str | None:  # noqa: FBT001 - as `Leads` has it
         found = next((page for path in where.paths_of[note.path] if (page := where.pages.find(name, path))), None)
-        if found is None or resolve(name, note.path, after) == found:
+        if found is None or (not dead and resolve(name, note.path, after) == found):
             return None
         return link_to(found, note.path, after)
 
@@ -202,21 +207,69 @@ def _add(brain: _Brain, note: _Note, page: Page, by: str | None, day_paths: tupl
     brain.now[note.path] = Page.of(page.text)
 
 
-def _mend(brain: _Brain, where: _Where, after: Sequence[str]) -> None:
+def _waiting(page: Page, before: Page | None, path: str, after: Sequence[str]) -> list[str]:
+    """
+    The lines a note added whose links lead to no page yet: a later part may bring it, and changes these alone.
+
+    One that the page had already, the very same, is yours to change.
+    """
+    were = {line.rstrip() for line in before.lines} if before else set[str]()
+    found: dict[str, None] = {}
+
+    def look(line: str) -> str:
+        said = line.rstrip()
+        if said not in were and leads_nowhere(said, lambda name: _leads(name, path, after)):
+            found[said] = None
+        return line
+
+    page.changing_lines(look)
+    return list(found)
+
+
+async def _note_waiting(session: AsyncSession, thing_id: UUID, lines: Sequence[str]) -> None:
+    values = {"waiting_lines": list(lines) or None}
+    await session.execute(update(ImportThing).where(ImportThing.id == thing_id).values(**values))
+
+
+async def _mend(session: AsyncSession, part: ImportPart, brain: _Brain, where: _Where, after: Sequence[str]) -> None:
     """The pages kept with earlier parts: their links to notes that are here only now, and the files kept with this one."""
-    for page_path, paths in where.paths_of.items():
-        if (page := brain.page(page_path)) is None:
+    query = (
+        select(ImportThing.id, ImportThing.piece_ids, ImportThing.waiting_lines)
+        .join(ImportPart, ImportPart.id == ImportThing.part_id)
+        .where(ImportPart.import_id == part.import_id, ImportPart.id != part.id, ImportThing.waiting_lines.is_not(None))
+        .order_by(ImportThing.id)
+    )
+    for thing_id, piece_ids, waiting in await session.execute(query):
+        path = next((where.kept_on[each] for each in piece_ids if each in where.kept_on), None)
+        if path is None or (page := brain.page(path)) is None:
             continue
+        now = {line: _mended(line, path, where, after) for line in waiting or ()}
+        if all(line == new for line, new in now.items()):
+            continue
+        brain.now[path] = page.changing_lines(lambda line, now=now: _with_words(line, now.get(line.rstrip())))
+        left = [new for new in now.values() if leads_nowhere(new, lambda name, path=path: _leads(name, path, after))]
+        await _note_waiting(session, thing_id, left)
+    for path, paths in where.paths_of.items():
+        if (page := brain.page(path)) is not None and (shown := with_files(page, paths, where.new_files)) != page:
+            brain.now[path] = shown
 
-        def leads(name: str, page_path: str = page_path, paths: Sequence[str] = paths) -> str | None:
-            if resolve(name, page_path, after) is not None:
-                return None
-            found = next((there for path in paths if (there := where.pages.find(name, path))), None)
-            return None if found is None else link_to(found, page_path, after)
 
-        mended = with_files(followed(page, leads), paths, where.new_files)
-        if mended != page:
-            brain.now[page_path] = mended
+def _leads(name: str, path: str, after: Sequence[str]) -> bool:
+    return resolve(name, path, after) is not None
+
+
+def _with_words(line: str, words: str | None) -> str:
+    return line if words is None else f"{words}{line[len(line.rstrip()) :]}"
+
+
+def _mended(line: str, page_path: str, where: _Where, after: Sequence[str]) -> str:
+    def leads(name: str, dead: bool) -> str | None:  # noqa: FBT001 - as `Leads` has it
+        if not dead and _leads(name, page_path, after):
+            return None
+        found = next((there for path in where.paths_of[page_path] if (there := where.pages.find(name, path))), None)
+        return None if found is None else link_to(found, page_path, after)
+
+    return followed(Page.of(line), leads).text
 
 
 def _add_core(brain: _Brain, lines: Sequence[str], on: date) -> None:

@@ -15,14 +15,15 @@ from jess.commands.importing.notes_said import Note, NotesSaid, PageSaid, notes_
 
 ONE = Note(UUID(int=1), "One", "---\ntags: [a]\n---\nFirst <b>\n\nSecond\n- Fact\n")
 TWO = Note(UUID(int=2), "Two", "Third\nSecond\n")
+THREE = Note(UUID(int=3), "Three", "# History\nWe met\n```\n# Links\n```\n")
 # `<b>` as a model sees it (`jess.outside.markers`)
 SHOWN = "\u2039b\u203a"
 FRONT = "---\ntags: [a]\n---\n"
 
 
-def page_said(text: str | None, *, of: int = 1, **given: object) -> PageSaid:
+def page_said(text: str | None, *, of: int = 1, first: int = 0, **given: object) -> PageSaid:
     return PageSaid.model_validate(
-        {"of": list(range(of)), "page": "note", "name": "One", "why": "Kept", "text": text} | given
+        {"of": list(range(first, first + of)), "page": "note", "name": "One", "why": "Kept", "text": text} | given
     )
 
 
@@ -39,10 +40,15 @@ def page_said(text: str | None, *, of: int = 1, **given: object) -> PageSaid:
         (page_said(f"{FRONT}Second\nFirst {SHOWN}\n- Fact"), "moved"),
         (page_said(f"First {SHOWN}\nSecond\n- Fact\n---\ntags: [a]"), "Start with"),
         (page_said(None, left_out=[{"lines": "Never there", "reason": "Outdated"}]), "in none of the notes"),
+        # A heading of the page's own is a line as any other, but for a list of facts that gets one
+        (page_said("# History\nWe met\n```\n# Links\n```", first=2), None),
+        (page_said("We met\n```\n# Links\n```", first=2), "missing"),
+        (page_said("# History\nWe met\n```\n```", first=2), "missing"),
+        (page_said("# History\nWe met\n```\n# Links\n## Facts\n```", first=2), "in none of the notes"),
     ],
 )
 def test_a_page_is_the_very_lines_of_its_notes(said: PageSaid, wrong: str | None) -> None:
-    notes = {0: ONE, 1: TWO}
+    notes = {0: ONE, 1: TWO, 2: THREE}
     found = reworded(said, notes)
     assert (found is None) if wrong is None else (found is not None and wrong in found)
     (thing,) = notes_as_things(NotesSaid(pages=[said]), notes)
@@ -63,6 +69,11 @@ def test_a_page_is_the_very_lines_of_its_notes(said: PageSaid, wrong: str | None
         # A heading goes with what is new under it
         ("# T\n\nA\n", "# T\n\nA\n\nB\n", False, "# T\n\nA\n\n# T\n\nB\n"),
         ("A\n", "```\nA\nB\n```\n", True, "A\n\n```\nA\nB\n```\n"),
+        # The heading of a list stays, but where the page has it already or gets it with the list
+        ("A\n", "# History\nB\n", False, "A\n\n# History\n\nB\n"),
+        ("A\n\n## Facts\n- a\n", "# Facts\n- b\n", False, "A\n\n# Facts\n\n## Facts\n- a\n- b\n"),
+        ("A\n\n## Links\n- [[X]]\n", "## History\n- B\n", False, "A\n\n## Links\n- [[X]]\n\n## History\n- B\n"),
+        ("A\n\n## Facts\n- a\n", "```\n# Facts\n```\n", False, "A\n\n```\n# Facts\n```\n\n## Facts\n- a\n"),
         # A code block nothing ends is ended before anything is added
         ("```\nA", "B", False, "```\nA\n\n```\n\nB\n"),
         (
@@ -106,9 +117,9 @@ def test_a_note_that_says_where_on_the_web_it_is_from_is_a_clipping(text: str, h
 
 def test_a_link_leads_to_the_nearest_note_of_its_name_and_keeps_its_words() -> None:
     places = Places.of({"a/Marta.md": "Marta L", "b/Marta.md": "Marta K", "b/Plan.md": "Plan"})
-    text = "[[Marta]] [[a/Marta#Work|her]] ![[x.png]] [us](Marta.md) [x](https://e.org/Marta.md)\n```\n[[Marta]]\n```\n| [[Marta]] |\n"
-    now = followed(Page.of(text), lambda name: places.find(name, "b/Today.md")).text
+    text = "[[Marta]] [[a/Marta#Work|her]] ![[x.png]] [us](Marta.md) [x](https://e.org/Marta.md)\n```\n[[Marta]]\n```\n| [[Marta]] | [[Marta\\|her]] | [us](Marta.md) |\n"
+    now = followed(Page.of(text), lambda name, _: places.find(name, "b/Today.md")).text
     assert now == (
         "[[Marta K|Marta]] [[Marta L#Work|her]] ![[x.png]] [[Marta K|us]] [x](https://e.org/Marta.md)\n"
-        "```\n[[Marta]]\n```\n| [[Marta K]] |\n"
+        "```\n[[Marta]]\n```\n| Marta [[Marta K]] | her [[Marta K]] | us [[Marta K]] |\n"
     )

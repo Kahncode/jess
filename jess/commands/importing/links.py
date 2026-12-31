@@ -2,7 +2,8 @@
 The links of notes (features §4b): what each leads to in the dump, and to the page or the file it is now.
 
 `[[Marta]]`, `[[people/Marta#Work|her]]`, `![[plan.png]]`, and `[her](people/Marta.md)`, as some apps write them. Only
-the name in a link changes, when its note has another one here: the words it shows stay.
+the name in a link changes, when its note has another one here: the words it shows stay. The last form leads nowhere in the brain, so
+it always becomes one of the first.
 """
 
 import re
@@ -18,6 +19,9 @@ _WIKI = re.compile(r"\[\[([^\[\]|#\n]+)(#[^\[\]|\n]*)?(\|[^\[\]\n]*)?\]\]")
 _PLAIN = re.compile(r"(!?)\[([^\[\]\n|]*)\]\(<?([^()<>\n]+?)(?: \"[^\"\n]*\")?>?\)")
 _NOTE = re.compile(r"\.(?:md|markdown|txt)$", re.IGNORECASE)
 _ELSEWHERE = re.compile(r"^(?:[a-z][a-z0-9+.-]*:|/|#)", re.IGNORECASE)
+
+# The name a link is to have, or None when it stays as it is. The second says that it leads nowhere as it is written
+type Leads = Callable[[str, bool], str | None]
 
 
 class Places[T]:
@@ -53,12 +57,31 @@ def _parts(path: str) -> tuple[str, ...]:
     return tuple(each for each in said.split("/") if each not in {"", ".", ".."})
 
 
+def _name(match: re.Match[str]) -> str:
+    return match[1].strip().removesuffix("\\")
+
+
+def _is_escaped(match: re.Match[str]) -> bool:
+    r"""`[[Marta\|her]]`, as some apps write it in a table."""
+    return match[1].endswith("\\")
+
+
+def _file(match: re.Match[str]) -> str:
+    return unquote(match[3]).partition("#")[0]
+
+
+def leads_nowhere(line: str, works: Callable[[str], bool]) -> bool:
+    """Whether a link in the line isn't one to a page there is. `works`: for a name in brackets."""
+    dead = any(_is_escaped(match) or not works(_name(match)) for match in _WIKI.finditer(line))
+    return dead or any(not match[1] and not _ELSEWHERE.match(match[3]) for match in _PLAIN.finditer(line))
+
+
 def named_in(page: Page) -> list[str]:
     """All that its links name, once each: notes, pictures and files."""
     found: list[str] = []
 
     def note(line: str) -> str:
-        found.extend(match[1].strip() for match in _WIKI.finditer(line))
+        found.extend(_name(match) for match in _WIKI.finditer(line))
         found.extend(unquote(match[3]) for match in _PLAIN.finditer(line) if not _ELSEWHERE.match(match[3]))
         return line
 
@@ -66,24 +89,29 @@ def named_in(page: Page) -> list[str]:
     return list(dict.fromkeys(found))
 
 
-def followed(page: Page, leads: Callable[[str], str | None]) -> Page:
-    """The page with its links by the names `leads` gives. None: that one stays as it is."""
+def followed(page: Page, leads: Leads) -> Page:
+    """The page with its links by the names `leads` gives."""
 
     def change(line: str) -> str:
-        # In a table, the sign before the words shown would end its cell
         in_table = line.lstrip().startswith("|")
 
+        def link(name: str, words: str) -> str:
+            if words in {"", name}:
+                return f"[[{name}]]"
+            # In a table, the sign before the words shown would end its cell: they go beside it
+            return f"{words} [[{name}]]" if in_table else f"[[{name}|{words}]]"
+
         def wiki(match: re.Match[str]) -> str:
-            name = match[1].strip()
-            if (now := leads(name)) is None:
+            name = _name(match)
+            if (now := leads(name, _is_escaped(match))) is None:
                 return match[0]
-            shown = match[3] or ("" if in_table or now == name else f"|{name}")
-            return f"[[{now}{match[2] or ''}{shown}]]"
+            return link(f"{now}{match[2] or ''}", (match[3] or f"|{name}")[1:])
 
         def plain(match: re.Match[str]) -> str:
-            if match[1] or _ELSEWHERE.match(match[3]) or (now := leads(unquote(match[3]).partition("#")[0])) is None:
+            if match[1] or _ELSEWHERE.match(match[3]):
                 return match[0]
-            return f"[[{now}]]" if in_table or match[2] in {"", now} else f"[[{now}|{match[2]}]]"
+            now = leads(_file(match), True)  # noqa: FBT003 - as `Leads` has it
+            return match[0] if now is None else link(now, match[2])
 
         return _PLAIN.sub(plain, _WIKI.sub(wiki, line))
 

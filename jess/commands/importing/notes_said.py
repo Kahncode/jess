@@ -13,7 +13,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
 
-from jess.commands.brain.adding import is_own_heading, with_note
+from jess.commands.brain.adding import with_note
 from jess.commands.brain.entries import line_break
 from jess.commands.brain.keeping import names_core_facts
 from jess.commands.brain.page import FACTS, Page
@@ -152,12 +152,13 @@ def _put_together(said: PageSaid, notes: Sequence[Note]) -> _Together | str:
         page = Page.of(joined(notes))
         left = (line for at, line in enumerate(page.lines) if at < page.body or line.rstrip() not in gone)
         return _Together("".join(left), tuple(cut))
-    written = [line for line in said.text.split("\n") if not _is_blank(line)]
-    if made := [line for line in written if _key(line) not in lines and not is_own_heading(line)]:
-        return _told("These lines are in none of the notes: copy each as it is, and add none", made)
     end = line_break(Page.of(notes[0].text).lines[0])
     text = "".join(f"{lines.get(_key(line), line.rstrip())}{end}" for line in said.text.strip("\n").split("\n"))
-    if wrong := _lost(Page.of(text), notes, gone):
+    page = Page.of(text)
+    new = [at for at, line in enumerate(page.lines) if not _is_blank(line) and _key(line) not in lines]
+    if made := [page.lines[at] for at in new if at not in page.own_headings]:
+        return _told("These lines are in none of the notes: copy each as it is, and add none", made)
+    if wrong := _lost(page, notes, gone):
         return wrong
     return _Together(text, tuple(cut))
 
@@ -169,12 +170,13 @@ def _lost(page: Page, notes: Sequence[Note], cut: Collection[str]) -> str | None
         return "Start with what the first note has between its two lines `---`, as it is"
     for each in notes:
         note = Page.of(each.text)
-        own = [line.rstrip() for line in note.lines if not _is_blank(line) and not is_own_heading(line)]
+        own = [line.rstrip() for line in note.lines if not _is_blank(line)]
         if missing := [line for line in own if line not in there and line not in cut]:
             return _told("These lines are missing: put them back as they are, or leave them out with a reason", missing)
-        # Facts may have moved to their list: all the rest stays in the order it was written in
+        # Facts may have moved to their list, and its heading: all the rest stays in the order it was written in
+        free = {*cut, *facts, *(note.lines[at].rstrip() for at in note.own_headings)}
         left = iter(there)
-        if moved := next((line for line in own if line not in cut and line not in facts and line not in left), None):
+        if moved := next((line for line in own if line not in free and line not in left), None):
             return _told("Keep the lines of a note in their order. This one moved", [moved])
     return None
 
