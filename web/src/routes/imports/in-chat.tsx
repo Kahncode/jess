@@ -102,6 +102,8 @@ function whereIs(it: Import, files: readonly ImportFile[]) {
 export function AddedImport({ it }: { it: Import }) {
   const { data: files = [] } = useQuery(importFilesQuery(it.id));
   const where = whereIs(it, files);
+  // Jess reads it from an app: you added nothing, and the chat shows that work
+  if (it.state === "fetching") return null;
   return (
     <>
       <Message from="you">
