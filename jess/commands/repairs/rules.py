@@ -186,7 +186,7 @@ async def _mended(held: HeldRun, asking: _Asking, library: Library) -> Mended:
         trouble = asking.trouble(asking.given["why"], library)
     elif (trouble := await asking.again(library)) is None:
         return Mended(works=True, tries=0, library=library)
-    return await mend(held, library, trouble, asking.again)
+    return await mend(held, asking.row.id, library, trouble, asking.again)
 
 
 async def _end(held: HeldRun, repair_id: UUID) -> None:

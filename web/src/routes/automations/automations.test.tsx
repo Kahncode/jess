@@ -26,6 +26,7 @@ function automation(more: Partial<Automation> & Pick<Automation, "name">): Autom
     cost: 0,
     runs: [],
     uses: [],
+    repairs: [],
     ...more,
   };
 }

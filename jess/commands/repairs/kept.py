@@ -117,15 +117,26 @@ async def begin(  # noqa: PLR0913 - what broke, and where
     run_id: UUID,
     *,
     repair_id: UUID | None = None,
+    routine: str | None = None,
     rule_id: UUID | None = None,
     kept: dict[str, Any] | None = None,
 ) -> UUID:
     """`kept`: what a planning rule was asked, to ask it again."""
     repair_id = repair_id or uuid7()
     values = {"script": work.script, "version": work.version, "digest": work.digest, "state": "mending"}
-    values |= {"run_id": run_id, "rule_id": rule_id, "given": kept, "user_id": await require_user(session)}
+    values |= {
+        "run_id": run_id,
+        "routine": routine,
+        "rule_id": rule_id,
+        "given": kept,
+        "user_id": await require_user(session),
+    }
     await session.execute(insert(ScriptRepair).values(id=repair_id, **values))
     return repair_id
+
+
+async def note_try(session: AsyncSession, repair_id: UUID, number: int) -> None:
+    await session.execute(update(ScriptRepair).where(ScriptRepair.id == repair_id).values(tries=number))
 
 
 async def note_version(session: AsyncSession, repair_id: UUID, version: str) -> None:

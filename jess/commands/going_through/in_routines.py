@@ -33,7 +33,7 @@ _UNDER_WAY = timedelta(minutes=10)
 class GoThroughSettings(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     # The newest first
-    most: Annotated[int, Field(ge=1, le=50)] = 20
+    most: Annotated[int, Field(ge=1, le=50, title="How many at most")] = 20
 
 
 def _new_mail(moment: Moment):  # noqa: ANN202 - a condition of a query

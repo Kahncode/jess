@@ -12,6 +12,22 @@ import {
   routineAnswers,
 } from "@/test/fake-routines";
 import { fakeEventSource, serve } from "@/test/fakes";
+import { skillPage } from "@/test/fake-library";
+import { item } from "@/test/items";
+
+const TOTAL: Schemas["ScriptListed"] = {
+  name: "bill_total",
+  description: "Adds up bills",
+  in_use: true,
+  takes: {
+    type: "object",
+    required: ["most", "found"],
+    properties: {
+      most: { type: "integer", minimum: 1 },
+      found: { type: "array", items: { type: "object" } },
+    },
+  },
+};
 
 function jess(held: Partial<FakeRoutines> = {}) {
   const fake: FakeRoutines = {
@@ -27,6 +43,14 @@ function jess(held: Partial<FakeRoutines> = {}) {
   ];
   serve({
     ...routineAnswers(fake),
+    "GET /api/library/skills": () =>
+      Response.json([skillPage()].map(({ name }) => ({ name, description: "When a client asks" }))),
+    "GET /api/library/scripts": () => Response.json([TOTAL]),
+    "GET /api/items": () =>
+      Response.json({
+        items: [item("hall", { title: "Book the hall" }), item("lamp")],
+        next_offset: null,
+      }),
     "GET /api/session": () => Response.json({ id: "s" }),
     "GET /api/settings": () =>
       Response.json({ shortcuts: {}, region_override: "GB", slow_burn_a_week: 1 }),
@@ -130,7 +154,7 @@ it("shows what a part gives before it is saved, keeps its lines, and names what 
   press("Save");
   expect(await screen.findByText(/has no part marked for me/)).toBeInTheDocument();
   press("Save");
-  await screen.findByRole("button", { name: "Add a part" });
+  await screen.findByRole("button", { name: "In your words" });
   expect(fake.routines[0]?.parts[1]?.part).toEqual(part);
   expect(screen.getByText(/Yours: "Ask me <img/)).toBeInTheDocument();
   expect(document.querySelector("img[src=x]")).toBeNull();
@@ -146,7 +170,7 @@ it("asks before words not saved are lost", async () => {
   });
   jess({ routines: [review(), money] });
   const { router } = renderAt("/automations?open=routine:routines.review");
-  fireEvent.click(await screen.findByRole("button", { name: "Add a part" }));
+  fireEvent.click(await screen.findByRole("button", { name: "In your words" }));
   type("What you want", "Push me a little");
 
   press(/^Money/);
@@ -156,7 +180,7 @@ it("asks before words not saved are lost", async () => {
 
   press("Leave it");
   fireEvent.click(await screen.findByRole("button", { name: "Leave it unsaved" }));
-  await screen.findByRole("button", { name: "Add a part" });
+  await screen.findByRole("button", { name: "In your words" });
   press(/^Money/);
   await screen.findByRole("region", { name: "Money" });
   expect(router.state.location.search).toEqual({ open: "routine:routines.rmoney" });
@@ -166,11 +190,11 @@ it("can't delete a routine while a part of it is being written", async () => {
   const parts = [own("spent", "Spending", "Go through it with me")];
   jess({ routines: [review({ shipped: null, is_on: false, parts })] });
   renderAt("/automations");
-  fireEvent.click(await screen.findByRole("button", { name: "Add a part" }));
+  fireEvent.click(await screen.findByRole("button", { name: "In your words" }));
   expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
 
   press("Leave it");
-  await screen.findByRole("button", { name: "Add a part" });
+  await screen.findByRole("button", { name: "In your words" });
   expect(button("Delete")).toBeInTheDocument();
 });
 
@@ -184,7 +208,7 @@ it("adds a routine with a part and a time, runs it once and opens it, off until 
   press("Try it now");
   expect(await screen.findByText("Add a part first, and leave it on.")).toBeInTheDocument();
 
-  press("Add a part");
+  press("In your words");
   const part = within(screen.getByRole("form", { name: "A part of your own" }));
   fireEvent.change(part.getByLabelText("Name"), { target: { value: "Spending" } });
   type("What you want", "Go through my list");
@@ -201,6 +225,75 @@ it("adds a routine with a part and a time, runs it once and opens it, off until 
     schedule: { kind: "at_time", at: "10:00", days: [5], monthly: true },
     parts: [{ is_on: true, part: { name: "Spending", words: "Go through my list" } }],
   });
+});
+
+it("builds one that starts on a meeting, with a script and what it is given, and tries it", async () => {
+  const fake = jess();
+  renderAt("/automations?open=new");
+  await screen.findByRole("region", { name: "A routine of your own" });
+  type("Name", "After a call");
+  press("When something happens");
+  press("Try it now");
+  expect(await screen.findByText("Choose what starts it.")).toBeInTheDocument();
+  press("A meeting ends");
+  type("Only with", "Northwind");
+
+  press("A skill or a script");
+  fireEvent.click(await screen.findByRole("button", { name: /^Bill total/ }));
+  type("Most", "3");
+  press("Save");
+  press("Something I already do");
+  // Given nothing, it is added at once
+  fireEvent.click(await screen.findByRole("button", { name: /^Last week/ }));
+  await waitFor(() => {
+    expect(order()).toEqual(["Bill total", "Last week"]);
+  });
+  press("Try it now");
+
+  await screen.findByRole("region", { name: "After a call" });
+  await waitFor(() => {
+    expect(fake.writes.at(-1)?.[0]).toBe("/api/automations/routines/routines.radded/run-now");
+  });
+  expect(fake.writes[0]?.[1]).toEqual({
+    name: "After a call",
+    answered: false,
+    schedule: {
+      kind: "when_happens",
+      event: { on: "meeting_ended", who: "Northwind", project_id: null },
+    },
+    parts: [
+      { is_on: true, part: { type: "script", script: "bill_total", settings: { most: 3 } } },
+      { is_on: true, part: { type: "built_in", kind: "tests.last", settings: {} } },
+    ],
+  });
+});
+
+it("starts one on a task you pick, and takes a part out with the focus on the next", async () => {
+  const fake = jess();
+  renderAt("/automations");
+  fireEvent.click(await screen.findByRole("button", { name: "When something happens" }));
+  press("Something I describe");
+  await screen.findByRole("button", { name: "lamp" });
+  type("Which task", "HALL");
+  expect(screen.queryByRole("button", { name: "lamp" })).toBeNull();
+  press("Book the hall");
+  expect(button("Change it")).toHaveFocus();
+  press("Save what starts it");
+  await waitFor(() => {
+    expect(fake.routines[0]?.schedule).toEqual({
+      kind: "when_happens",
+      event: {
+        on: "condition",
+        condition: { kind: "items.status", item_id: "hall", status: "done" },
+      },
+    });
+  });
+
+  press("Remove Last week");
+  await waitFor(() => {
+    expect(button("Remove Emotional check-in")).toHaveFocus();
+  });
+  expect(order()).toEqual(["Emotional check-in", "Plan my week"]);
 });
 
 it("gives a routine a time of its own, and sets what you never get to on the review", async () => {
@@ -255,7 +348,7 @@ it("shows a routine that starts on something, and its script and skill", async (
     ],
   });
   renderAt("/automations");
-  expect(await screen.findByText(/Several at once make one run/)).toBeInTheDocument();
+  expect(await screen.findByLabelText("Only with")).toHaveValue("Northwind");
   expect(screen.getByText("A skill")).toBeInTheDocument();
   expect(screen.getByText("A script that isn't in use")).toBeInTheDocument();
 });
