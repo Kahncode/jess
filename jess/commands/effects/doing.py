@@ -177,8 +177,9 @@ async def make_approved(work: Work, client: SecretsClient, effect_id: UUID) -> N
             await defer_at(session, row.not_before, carry_out, effect_id=str(effect_id))
             return
         asked = await asked_of(session, row.decision_id)
-        claim = asked.wanted().claim.model_copy(update={"grant": row.grant_id})
-        grant = grant_of(await session.get_one(ApprovalGrant, row.grant_id), claim)
+        wanted = asked.wanted()
+        claim = wanted.claim.model_copy(update={"grant": row.grant_id})
+        grant = grant_of(await session.get_one(ApprovalGrant, row.grant_id), claim, wanted.declared.uses)
     user_id = _user(work)
     try:
         effect = asked.effect.build()

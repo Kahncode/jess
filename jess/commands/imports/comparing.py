@@ -1,7 +1,7 @@
 """
 Importing again (tech §4.8): each piece of a new dump beside the same thing in the earlier dumps of its source.
 
-A row is the same thing by its id, a file by its path, and either by its hash when it moved. A row with no id is the same
+A row is the same thing by its id, a file by its id in the app it was read from or by its path, and either by its hash when it moved. A row with no id is the same
 by its hash, and what is then left on both sides at one place is one that changed.
 """
 
@@ -31,6 +31,12 @@ class NewPiece:
     media_type: str
     readable: bool
     thing: Thing
+    # Of a page read from an app: its id there
+    page_id: str | None = None
+
+    @property
+    def external_id(self) -> str | None:
+        return self.thing.external_id if self.thing.row else self.page_id
 
 
 @dataclass(frozen=True)
@@ -93,7 +99,7 @@ def _row(new: NewPiece, earlier: Earlier | None) -> dict[str, Any]:
         "path": new.path,
         "table_name": thing.table,
         "row_number": thing.row,
-        "external_id": thing.external_id,
+        "external_id": new.external_id,
         "media_type": new.media_type,
         "readable": new.readable,
         "sha256": None if thing.only_secrets else thing.sha256,
@@ -157,8 +163,17 @@ def match(pieces: Sequence[NewPiece], earlier: Sequence[Earlier]) -> dict[int, E
         ),
     )
     by(
-        lambda each: None if each.thing.row else each.path,
+        lambda each: None if each.thing.row else each.page_id,
+        lambda each: None if each.row_number else each.external_id,
+    )
+    # Two pages with ids of their own aren't the same for being called the same
+    by(
+        lambda each: None if each.thing.row or each.page_id else each.path,
         lambda each: None if each.row_number else each.path,
+    )
+    by(
+        lambda each: None if each.thing.row else each.path,
+        lambda each: None if each.row_number or each.external_id else each.path,
     )
     by(lambda each: (each.thing.row is None, each.thing.sha256), lambda each: (each.row_number is None, each.sha256))
     return found

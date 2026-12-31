@@ -69,7 +69,7 @@ With the right to talk (D183), an agent writes to Jess in chats of its own: `POS
 
 An agent says that it is at work on an item, with a link if it has one, for 60 minutes unless it says otherwise, and 7 days at most (`agent_notes`, one for each item). Saying it again moves the end. Another agent is refused meanwhile (409 `agent_at_work`), and so is an item that is closed. It lapses by itself.
 
-`GET /api/items/{id}` shows it as `agent_at_work`, and the item's page says it. Until it lapses, Jess leaves the item alone in two ways: it doesn't split it, asked or by itself, and a chat can't hand over work that names it by its id. Nothing else stops: Jess still plans the item, and can change it when you ask.
+`GET /api/items/{id}` shows it as `agent_at_work`, and the item's page says it. Until it lapses, Jess leaves the item alone in three ways: it doesn't split it, asked or by itself, a chat can't hand over work that names it by its id, and Jess doesn't [work on it](own-tasks.md#what-holds-it), even when the task is its own. Nothing else stops: Jess still plans the item, and can change it when you ask.
 
 ## The limit
 

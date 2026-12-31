@@ -74,6 +74,9 @@ class ScriptCalls:
     reaches: bool
     # Each call that was answered, with its answer: those of before your answer first
     journal: list[dict[str, Any]] = field(default_factory=list)
+    most_calls: int = MOST_CALLS
+    # Off for a script that can ask nothing: it never starts again from here, and its answers may be a whole app
+    keeps_journal: bool = True
     _before: list[dict[str, Any]] = field(default_factory=list, init=False)
     _made: int = field(default=0, init=False)
 
@@ -88,8 +91,8 @@ class ScriptCalls:
         except ValueError, ValidationError:
             return _line(_error("not_understood", "Call Jess with the functions of library.jess"))
         self._made += 1
-        if self._made > MOST_CALLS:
-            return _line(_error("too_many_calls", f"A script makes {MOST_CALLS} calls at most in one run"))
+        if self._made > self.most_calls:
+            return _line(_error("too_many_calls", f"A script makes {self.most_calls} calls at most in one run"))
         message.pop("reached", None)
         asked = {"once": said.did} if said.did is not None else message
         for number, each in enumerate(self._before):
@@ -102,7 +105,8 @@ class ScriptCalls:
         answer = await self._answer(said, message)
         if len(_line(answer)) > MOST_BYTES:
             answer = _error("too_long", "The answer is too long: ask for less at a time")
-        self.journal.append({"asked": asked, "answer": answer})
+        if self.keeps_journal:
+            self.journal.append({"asked": asked, "answer": answer})
         return _line(answer)
 
     async def _answer(self, said: _Said, message: dict[str, Any]) -> dict[str, Any]:

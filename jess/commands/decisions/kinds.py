@@ -8,6 +8,7 @@ An approval's kind builds the whole card from the real action, the exact command
 """
 
 from abc import ABC, abstractmethod
+from enum import StrEnum
 from typing import Any, ClassVar
 from uuid import UUID
 
@@ -30,6 +31,19 @@ from jess.db.notification_models import NotificationKind
 type AnyAnswer = ChooseAnswer | ApproveAnswer | ConfirmAnswer | FillInAnswer
 
 
+class CardWords(StrEnum):
+    """Whose words the cards of a kind hold, with what is beside them (tech §1.3)."""
+
+    # Someone else's, or nobody can tell
+    OUTSIDE = "outside"
+    # Code's and yours
+    OURS = "ours"
+    # The same, and those of the items it names
+    ITEMS = "items"
+    # Those of the run that asked: someone else's once it read any
+    RUN = "run"
+
+
 class DecisionKind(ABC):
     """A kind of question card. `name` is stored with each card: never rename it."""
 
@@ -46,6 +60,8 @@ class DecisionKind(ABC):
     stays: ClassVar[bool] = False
     # Why its cards may have no time to decide by. None: each is raised with one, or refused (`decisions.raising`)
     undated: ClassVar[str | None] = None
+    # Whose words they hold, which taint a chat about one: someone else's until its code says otherwise
+    words: ClassVar[CardWords] = CardWords.OUTSIDE
     # The reason its cards may interrupt you for: with a time to decide by, a decision; at once, the others
     notifies: ClassVar[NotificationKind] = NotificationKind.DECISION
 

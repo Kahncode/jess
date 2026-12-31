@@ -125,6 +125,8 @@ class Reading(_Kept):
     source: Said | None = None
     # Something to know that belongs in the brain, as a claim; it is a `note` that makes no item
     fact: bool = False
+    # Nobody asked for it, but Jess could do some work about it: offered, never proposed as a task to keep
+    offer: bool = False
     # The fields you gave since, by an answer or a change: they win over what is there
     yours: tuple[str, ...] = ()
 
@@ -140,12 +142,12 @@ class Reading(_Kept):
 
     @property
     def kind(self) -> str:
-        """What is counted of your answers (D134). `offer`: work for Jess, which is always asked."""
+        """What is counted of your answers (D134). `offer`: work for Jess, whose answers count by the kind of work."""
         if self.is_fact:
             return "fact"
         if self.source is None or self.what is What.NOTHING:
             return self.what
-        if self.owner is not Owner.YOU:
+        if self.offer:
             return "offer"
         return self.what if self.same_as is None else "update"
 

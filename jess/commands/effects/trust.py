@@ -17,7 +17,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.effects.actions import OWN, Declared, Effect, OwnAction, allowable
-from jess.commands.effects.tool_actions import servers_with_actions, tool_action_of
+from jess.commands.effects.tool_actions import servers_with_actions
+from jess.commands.effects.work_actions import kinds_as_actions, saved_action_of
 from jess.commands.layer import Actor, Command, CommandError, Done, NotFoundError, execute
 from jess.commands.spaces import SpaceNotFoundError
 from jess.db.effect_models import TrustRuleRow
@@ -43,6 +44,8 @@ class ActionView(BaseModel):
     does: str
     # The most you can allow
     ceiling: Level
+    # The only space it can be allowed in, as a kind of work Jess learned there. None: every space
+    space_id: UUID | None
     # With no rule, Jess asks: only what touches you alone, and can be undone, is done at once when you ask for it
     rules: list[TrustRuleView]
 
@@ -87,7 +90,7 @@ async def _connections(session: AsyncSession) -> dict[str, _Connected]:
     query = select(ConnectionRow.provider, ConnectionRow.id, ConnectionRow.name).order_by(ConnectionRow.id)
     accounts = [(Provider(row[0]), row[1], row[2]) for row in (await session.execute(query)).all()]
     return (
-        {OWN: _Connected("Jess", of(None))}
+        {OWN: _Connected("Jess", {**of(None), **await kinds_as_actions(session)})}
         | {connection_name(which, id_): _Connected(name, of(which)) for which, id_, name in accounts}
         | {name: _Connected(*each) for name, each in (await servers_with_actions(session)).items()}
     )
@@ -106,6 +109,7 @@ async def list_actions(session: AsyncSession) -> list[ConnectionActions]:
                 action=action,
                 does=each.does,
                 ceiling=each.limit.ceiling,
+                space_id=each.space_id if isinstance(each, OwnAction) else None,
                 rules=rules.get((connection, action), []),
             )
             for action, each in its.actions.items()
@@ -173,7 +177,9 @@ class SetTrustRule(Command[TrustRuleView]):
         effect = connected.actions.get(self.action) if connected else None
         if effect is None:
             raise NoSuchActionError
-        if isinstance(effect, OwnAction) and self.recipient is not None:
+        if isinstance(effect, OwnAction) and (
+            self.recipient is not None or effect.space_id not in {None, self.space_id}
+        ):
             raise NoSuchActionError
         if LADDER.index(self.level) > LADDER.index(effect.limit.ceiling):
             raise AboveCeilingError(effect.limit.ceiling)
@@ -211,7 +217,7 @@ class RemoveTrustRule(Command[None]):
         removed = delete(TrustRuleRow).where(TrustRuleRow.id == self.rule_id).returning(TrustRuleRow)
         if (row := (await session.execute(removed)).scalar_one_or_none()) is None:
             raise TrustRuleNotFoundError
-        known = allowable().get(row.action) or await tool_action_of(session, row.connection, row.action)
+        known = await saved_action_of(session, row.connection, row.action)
         does = known.does if known is not None else row.action
         whom = f" for {row.recipient}" if row.recipient else ""
         return Done(f"No longer allowed by a rule: {does}{whom}", None, space_id=row.space_id)

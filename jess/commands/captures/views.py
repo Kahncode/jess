@@ -64,6 +64,8 @@ class Outcome(StrEnum):
     UNSORTED = "unsorted"
     # A fact, kept in the brain: it has no item
     REMEMBERED = "remembered"
+    # Work Jess could do about it, of a source: it has a card of its own, if any
+    OFFERED = "offered"
 
 
 class CaptureView(BaseModel):

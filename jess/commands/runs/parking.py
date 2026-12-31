@@ -4,7 +4,8 @@ A run that asks you something and doesn't wait (tech §1.8, D94): it keeps where
 Your answer can be undone for 10 seconds. Then a new run goes on from that state, once, with the same tools and what it
 had read. From there the answer can't be taken back, only what the new run changed.
 
-Work a chat handed over goes on in the same way. Its chat's row is held first, so that Stop finds every run of it.
+Work a chat handed over goes on in the same way, and so does Jess's on a task. The chat's row, or the work's, is held first,
+so that Stop finds every run of it. While something holds the task, your answer waits: the worker's pass goes on with it.
 """
 
 from dataclasses import dataclass
@@ -18,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.db.chat_models import Chat, HandedWork
 from jess.db.decision_models import Decision
+from jess.db.item_work_models import ItemWork
 from jess.db.models import ChangeSet
 from jess.db.time_models import Run
 from jess.jobs import job, job_app
@@ -56,13 +58,18 @@ async def carry_sources(session: AsyncSession, of: UUID, to: UUID) -> None:
 @job(name="runs.resume")
 async def resume_run(session: AsyncSession, decision_id: str, answered_at: str) -> None:
     """Start the run that goes on from your answer, unless you took this answer back, or another did."""
-    from jess.commands.runs.questions import answered, use_answer  # noqa: PLC0415 - which parks runs with this module
-
-    await _hold_chat(session, UUID(decision_id))
+    if not await _hold_whose(session, UUID(decision_id)):
+        return
     query = select(Decision).where(Decision.id == UUID(decision_id)).with_for_update()
     card = (await session.execute(query)).scalar_one_or_none()
-    if card is None or card.answered_at is None or card.answered_at.isoformat() != answered_at:
-        return
+    if card is not None and card.answered_at is not None and card.answered_at.isoformat() == answered_at:
+        await go_on_with_answer(session, card)
+
+
+async def go_on_with_answer(session: AsyncSession, card: Decision) -> None:
+    """Once: the caller holds the card, and what its run is of."""
+    from jess.commands.runs.questions import answered, use_answer  # noqa: PLC0415 - which parks runs with this module
+
     if (answer := answered(card)) is None or answer.used:
         return
     asked = (await session.execute(select(Run).where(Run.id == answer.run_id).with_for_update())).scalar_one_or_none()
@@ -71,11 +78,18 @@ async def resume_run(session: AsyncSession, decision_id: str, answered_at: str) 
     await use_answer(session, card.id, await go_on_from(session, asked, {"answer": answer.content}))
 
 
-async def _hold_chat(session: AsyncSession, decision_id: UUID) -> None:
+async def _hold_whose(session: AsyncSession, decision_id: UUID) -> bool:
+    """Hold what the run is of. False: its task is held by something."""
+    from jess.commands.item_work.holding import may_go_on  # noqa: PLC0415 - its cards are raised by runs
+
     asked = Run.id == cast(Decision.about["run_id"].astext, Uuid)
-    chat = select(Run.works_for_id).join(Decision, asked).where(Decision.id == decision_id)
-    if (chat_id := (await session.execute(chat)).scalar_one_or_none()) is not None:
-        await session.execute(select(Chat.id).where(Chat.id == chat_id).with_for_update())
+    query = select(Run.id, Run.works_for_id).join(Decision, asked).where(Decision.id == decision_id)
+    if (run := (await session.execute(query)).first()) is None:
+        return True
+    if run.works_for_id is not None:
+        await session.execute(select(Chat.id).where(Chat.id == run.works_for_id).with_for_update())
+    work = await session.scalar(select(ItemWork).where(ItemWork.run_id == run.id).with_for_update())
+    return work is None or await may_go_on(session, work)
 
 
 async def go_on_from(session: AsyncSession, asked: Run, given: dict[str, Any]) -> UUID:
@@ -101,8 +115,9 @@ async def go_on_from(session: AsyncSession, asked: Run, given: dict[str, Any]) -
     await carry_sources(session, asked.id, run_id)
     await carry_uses(session, asked.id, run_id)
     await session.execute(update(Run).where(Run.id == asked.id).values(state=None))
-    work = update(HandedWork).where(HandedWork.run_id == asked.id)
-    await session.execute(work.values(run_id=run_id, state="working", doing=None))
+    for kept in (HandedWork, ItemWork):
+        work = update(kept).where(kept.run_id == asked.id)
+        await session.execute(work.values(run_id=run_id, state="working", doing=None))
     return run_id
 
 

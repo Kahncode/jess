@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.beside import Beside
-from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
+from jess.commands.decisions.kinds import AnyAnswer, CardWords, DecisionKind, register_kind
 from jess.commands.decisions.planned import PassedBeside, PutOffBeside
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ChooseAnswer, ChoosePayload, Option, Template
@@ -43,6 +43,7 @@ _EVENING = timedelta(hours=6)
 class InTheWayCard(DecisionKind):
     name = KIND
     template = Template.CHOOSE
+    words = CardWords.ITEMS
     stays = True
     undated = "A task without a due date can wait for your answer"
 

@@ -22,6 +22,7 @@ from sqlalchemy import (
     Uuid,
     false,
     func,
+    true,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -150,6 +151,26 @@ class HandedWork(Base):
     import_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("imports.id"))
     created_at: Mapped[datetime] = created_at_column()
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ChatCard(Base):
+    """
+    An Inbox card talked about in a chat (features §9a), in the order they came. The first still open is the one in hand.
+
+    Kept by `jess.chat.cards`, which holds the chat's row.
+    """
+
+    __tablename__ = "chat_cards"
+    __table_args__ = (UniqueConstraint("chat_id", "decision_id"), Index("ix_chat_cards_decision_id", "decision_id"))
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    chat_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("chats.id", ondelete="CASCADE"))
+    # None: the card is gone, as when what raised it is undone
+    decision_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("decisions.id", ondelete="SET NULL"))
+    # It was open when last looked at: once it isn't, the next card follows
+    waits: Mapped[bool] = mapped_column(Boolean, server_default=true())
+    created_at: Mapped[datetime] = created_at_column()
 
 
 class ChatItem(Base):

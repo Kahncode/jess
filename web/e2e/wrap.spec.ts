@@ -32,7 +32,9 @@ test("the wrap moves a task that slipped, and Undo brings it back", async ({ jes
   if (!block) throw new Error("Nothing was planned");
   const starts = new Date(Math.floor(Date.now() / HOUR_MS) * HOUR_MS - 4 * HOUR_MS);
   await desk.move(block, starts, new Date(starts.getTime() + HOUR_MS));
-  const slipped = timesOf(await desk.blocks());
+  // Its own alone: the weekly review has its time in the plan too, once the routines are on
+  const its = async () => timesOf((await desk.blocks()).filter(({ title }) => title === TASK));
+  const slipped = await its();
 
   await runNow(jess, "plan.slipped");
   const isMoved = async () => {
@@ -40,7 +42,7 @@ test("the wrap moves a task that slipped, and Undo brings it back", async ({ jes
     return tasks.some((each) => each.title === TASK && each.change_set_id && each.now);
   };
   await expect.poll(isMoved, PLANNED).toBe(true);
-  await expect.poll(async () => timesOf(await desk.blocks()), PLANNED).not.toEqual(slipped);
+  await expect.poll(its, PLANNED).not.toEqual(slipped);
 
   await write(jess, "POST", "/api/routines/keep-shipped", { off: [] });
   await runNow(jess, await routineOf(jess, "wrap"));
@@ -52,5 +54,5 @@ test("the wrap moves a task that slipped, and Undo brings it back", async ({ jes
 
   await jess.getByRole("button", { name: `Undo the new time of ${TASK}` }).click();
   await expect(task.getByText("No new time yet")).toBeVisible();
-  await expect.poll(async () => timesOf(await desk.blocks()), PLANNED).toEqual(slipped);
+  await expect.poll(its, PLANNED).toEqual(slipped);
 });

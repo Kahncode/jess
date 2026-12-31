@@ -6,7 +6,8 @@ What it shows are words of the skill: a line of code in one is left out, as nobo
 
 import difflib
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass
 from enum import StrEnum
 from uuid import UUID
 
@@ -50,26 +51,47 @@ class SkillDraft(BaseModel):
     stays: list[str]
 
 
+@dataclass(frozen=True)
+class AsUsed:
+    # The skill that changes, or that stays when others become part of it
+    name: str
+    content: Content
+    gone: tuple[str, ...]
+
+
+def by_skill[T](files: Mapping[str, T]) -> dict[str, dict[str, T]]:
+    found: dict[str, dict[str, T]] = {}
+    for path, content in files.items():
+        found.setdefault(str(skill_of(path)), {})[path] = content
+    return found
+
+
 async def draft_as_used(
-    session: AsyncSession, view: DraftView, files: list[LibraryDraftFile], row: SkillRow | None
-) -> Content:
+    session: AsyncSession, view: DraftView, files: list[LibraryDraftFile], rows: Mapping[str, SkillRow]
+) -> AsUsed:
     """The draft put on what is in use now. `DraftOutdatedError` when it can't be."""
     if view.kind is not DraftKind.SKILL:
         raise BadDraftError(view.paths[0])
-    now = content_of(row)
-    held = {path: each.encode() for path, each in now.files(view.names[0]).items() if each is not None}
+    now = {name: content_of(rows.get(name)) for name in sorted(view.names)}
+    held = {path: each.encode() for name in now for path, each in now[name].files(name).items() if each is not None}
     repo = skill_files(session).repo
     wanted = await in_files(lambda: on_what_is_in_use(repo, files, held))
-    return now.with_files({path: None if each is None else each.decode() for path, each in wanted.items()})
+    texts = {path: None if each is None else each.decode() for path, each in wanted.items()}
+    contents = {name: now[name].with_files(of) for name, of in by_skill(texts).items()}
+    name = max(contents, key=lambda each: contents[each].text is not None)
+    return AsUsed(name, contents.pop(name), tuple(sorted(contents)))
 
 
 async def skill_draft(session: AsyncSession, draft_id: UUID) -> SkillDraft:
     await settle(session)
     view, files = await read_draft(session, draft_id)
-    name = str(skill_of(view.paths[0])) if view.kind is DraftKind.SKILL else ""
-    row = (await read_rows(session)).get(name)
-    content, now = await draft_as_used(session, view, files, row), content_of(row)
+    rows = await read_rows(session)
+    used = await draft_as_used(session, view, files, rows)
+    name, content, row = used.name, used.content, rows.get(used.name)
+    now = content_of(row)
     lines = list(_changed(_words(name, row, now), _words(name, row, content)))
+    for each in used.gone:
+        lines += _changed(_words(each, rows.get(each), content_of(rows.get(each))), [])
     return SkillDraft(
         text=None if content.text is None else as_text(name, row, content),
         lines=lines[:_SHOWN],

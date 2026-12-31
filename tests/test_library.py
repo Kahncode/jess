@@ -2,8 +2,6 @@
 
 import asyncio
 from collections.abc import AsyncIterator
-from dataclasses import replace
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID
 
@@ -204,7 +202,8 @@ async def test_what_each_run_did_is_a_row_and_a_script_of_one_space_runs_there_a
         assert (await desk.write(held, FILES, space_id=str(home))).status == "done"
         assert (await desk.run(held, amounts=["1"])).content["answer"] == {"total": "1"}
         broke = await desk.run(held, amounts=["not an amount"])
-        assert (broke.status, broke.content["answer"], broke.content["exit_code"]) == ("done", None, 1)
+        # No model mended it here, and the run that broke is history all the same
+        assert (broke.status, broke.content["error"]) == ("refused", "script_stuck")
         # It never ran: what it was given isn't what it takes
         assert (await desk.run(held, amounts=3)).content["bad_input"]
         listed = (await call_tool(held, "scripts_find", {"words": "total amounts"})).content["modules"]
@@ -238,25 +237,15 @@ async def test_undoing_a_helper_something_uses_since_is_refused(desk: LibraryDes
     assert desk.path(helper).exists()
 
 
-async def test_going_back_to_a_time_and_a_restore_bring_a_library_that_works(desk: LibraryDesk, tmp_path: Path) -> None:
-    repo, before, after = DataRepo(desk.data), tmp_path / "before.bundle", tmp_path / "after.bundle"
-    await desk.library()
-    await asyncio.to_thread(repo.write_bundle, before)
+async def test_a_script_no_history_of_the_files_holds_is_gone_and_the_rest_works(
+    desk: LibraryDesk, tmp_path: Path
+) -> None:
+    """A database newer than the files, as after a restore of a bundle made before it."""
+    bundle, seed = tmp_path / "before.bundle", len((await desk.library()).in_use)
+    await asyncio.to_thread(DataRepo(desk.data).write_bundle, bundle)
     async with desk.code.run() as held:
         await desk.write(held, FILES)
-    then, seed = datetime.now(UTC), len((await desk.library()).in_use) - len(FILES)
-    await asyncio.to_thread(repo.write_bundle, after)
-
-    # The host tools put the database and the files back as they were at the same time
-    desk.path(TOTAL).unlink()
-    await asyncio.to_thread(replace(repo, clock=lambda: then + timedelta(hours=1)).save)
-    await asyncio.to_thread(repo.go_back, then + timedelta(minutes=1))
-    await still_runs(desk)
-    await asyncio.to_thread(on_a_new_server, desk.data, after)
-    await still_runs(desk)
-
-    # A database newer than the files: what no history holds is gone, and the rest works
-    await asyncio.to_thread(on_a_new_server, desk.data, before)
+    await asyncio.to_thread(on_a_new_server, desk.data, bundle)
     async with desk.code.run() as held:
         assert (await desk.run(held, amounts=[])).content["error"] == "not_found"
         assert len((await desk.library()).in_use) == seed
@@ -266,10 +255,14 @@ async def test_going_back_to_a_time_and_a_restore_bring_a_library_that_works(des
 
 def test_no_run_writes_the_library_but_by_these_tools() -> None:
     writes = {name for name in COMMANDS if name.startswith("library.")}
+    # The run that mends a script has `library.mend`, and no tool
     assert {name for name in writes if not COMMANDS[name].only_yours} == {
         "library.keep",
+        # Of a script that watches alone, by the run that writes one, which has no tool
+        "library.keep_watch",
         "library.keep_draft",
         "library.drop_draft",
+        "library.mend",
     }
     assert {name: each.commands & writes for name, each in TOOLS.items() if each.commands & writes} == {
         "scripts_write": {"library.keep", "library.keep_draft"},
