@@ -75,6 +75,11 @@ async def attempt[T: BaseModel](held: HeldRun, task: AgentTask[T]) -> T | Parked
         ended = await loop.run(task.text)
     elif "told" in held.state:
         ended = await loop.run(held.state["told"], restored(held.state["history"]))
+    elif "call_id" not in held.state:
+        # Asked with its answer, not with a tool
+        answer = held.state["answer"]
+        said = f"[the user's answer]\n{answer['answer'] or answer['detail']}"
+        ended = await loop.run(said, restored(held.state["history"]))
     else:
         asked = Waiting(held.state["call_id"], held.id, "", held.state["others"], held.state["script"])
         ended = await loop.go_on(asked, held.state["answer"], restored(held.state["history"]))

@@ -39,6 +39,8 @@ RUN_COMMANDS = frozenset(
         "items.bring_back",
         "items.set_aside",
         "items.wait",
+        # Work on a task, which only a chat starts, with your words
+        "items.work",
         # A big one's steps, and the area of one that no label fits
         "items.split",
         "items.note_area",

@@ -198,12 +198,19 @@ export function DoneToday({
   return (
     <div className="grid gap-2">
       <Section title="Done">
-        {rows.map(({ text, link, asks }) => (
+        {rows.map(({ text, note, link, asks, undo }) => (
           <LinkRow
             key={link?.id ?? text}
             title={text}
             href={link ? itemAt(link.id) : undefined}
-            end={asks && link && !readOnly && <HowLong id={link.id} title={text} />}
+            detail={note}
+            end={
+              undo && !readOnly ? (
+                <UndoIt changeSetId={undo} title={text} />
+              ) : (
+                asks && link && !readOnly && <HowLong id={link.id} title={text} />
+              )
+            }
           />
         ))}
         {late.map((task) => (

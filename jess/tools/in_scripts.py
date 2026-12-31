@@ -36,6 +36,8 @@ _NEVER = frozenset(
         "skills_find",
         "skills_read",
         "skills_write",
+        # With the user's words in a chat
+        "task_work",
         "theme_read",
         "theme_write",
         "web_download",

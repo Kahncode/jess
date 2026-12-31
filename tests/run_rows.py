@@ -148,6 +148,8 @@ SERVICES_IN_SCRIPTS = {"services_use": frozenset({"effects.request"})}
 LOOKS_UP = {"web_research": frozenset[str]()}
 # Long work handed to a run of the background, with its own tools or fewer: only a chat does, so no work hands over any
 HANDS_OVER = {"work_hand_over": frozenset[str]()}
+# Work on a task, which only your words in a chat start
+ON_TASKS = {"task_work": {"items.work"}}
 # The researcher: it reads what anyone wrote, so it has nothing of yours, not even to read
 RESEARCHER: Tools = dict.fromkeys(("web_open", "web_search"), frozenset[str]())
 
@@ -203,7 +205,7 @@ AS_THE_KEY = {
 }
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
-    "chat": WATCHED | CHANGE_ROUTINES | REVIEW | MAIL | GO_THROUGH | HANDS_OVER | THEME,
+    "chat": WATCHED | CHANGE_ROUTINES | REVIEW | MAIL | GO_THROUGH | HANDS_OVER | ON_TASKS | THEME,
     # A part of your own in a routine, by itself or as a chat
     "routine_part": WATCHED | KEEP_IN_ROUTINE,
     # A part tried before it is saved: it changes nothing
@@ -293,6 +295,6 @@ OF_SOURCES = {"sources.read_run", "sources.go_run"}
 # Each has a test of its own, not the one of the others
 TESTED_APART = OF_MAIL | OF_SKILLS | OF_SOURCES
 # Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `routine` and `part_try` rows,
-# and for the work of a chat, those of the `background` row that its turn had too (test_handed_work_security.py). The one
-# that reads an API's description has none, and starts a researcher (test_apis.py)
-AGENT_JOBS = {"routines.part_run", "routines.try_run", "chats.work", "connections.describe_api"}
+# and of the `background` row for a chat's work and a task's, less what each may not (test_handed_work_security.py,
+# test_task_work_security.py). The one that reads an API's description has none, and starts a researcher (test_apis.py)
+AGENT_JOBS = {"routines.part_run", "routines.try_run", "chats.work", "items.work", "connections.describe_api"}

@@ -1,0 +1,162 @@
+"""How a run on a task says it ended (features §9, tech §1.8), and what code does of it, all in one transaction."""
+
+from datetime import date, timedelta
+from typing import Annotated, Literal, Self
+
+from pydantic import BaseModel, Field, StringConstraints, model_validator
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jess.agents.markers import broken_markers
+from jess.chat.missing import missing
+from jess.commands.brain.recorded import today
+from jess.commands.costs.ledger import room_left
+from jess.commands.decisions.templates import QuestionPayload
+from jess.commands.item_work.holding import purpose_of
+from jess.commands.item_work.keeping_up import MOST_IN_A_ROW, change, give_up, look_again
+from jess.commands.items.common import Owner, get_item
+from jess.commands.items.lifecycle import Complete
+from jess.commands.items.log import EntryKind, write_to_log
+from jess.commands.items.waiting import SetWaiting
+from jess.commands.layer import Actor, CommandError, execute
+from jess.commands.runs.leases import HeldRun, finish_in
+from jess.commands.runs.registry import Outcome, RunResult
+from jess.commands.series import clock
+from jess.db.fencing import RunStoppedError, fenced
+from jess.db.item_work_models import ItemWork
+from jess.db.models import ItemEvent
+from jess.db.plain import plain
+from jess.outside.markers import unmarked
+
+_NOTE_LENGTH = 9_000
+_THREE = "I got further three times in a row without finishing it. What I found is on the task."
+_NO_FURTHER = "I found nothing more than the last time. What I found is on the task."
+
+type Words = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1_000)]
+type Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+
+
+class Wait(BaseModel):
+    who: Short
+    what: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+    look_again: date
+
+
+class TaskEnd(BaseModel):
+    how: Literal["done", "progress", "needs_you", "waiting", "failed"]
+    # What came of it, as Markdown: kept on the task
+    result: Annotated[str, Field(max_length=_NOTE_LENGTH)] = ""
+    # Only with `needs_you`
+    question: QuestionPayload | None = None
+    # Only with `waiting`
+    wait: Wait | None = None
+    # Only with `failed`
+    why: Words | None = None
+
+    @model_validator(mode="after")
+    def _says_all_it_must(self) -> Self:
+        needs = {"needs_you": self.question, "waiting": self.wait, "failed": self.why}
+        if self.how in needs and needs[self.how] is None:
+            names = {"needs_you": "question", "waiting": "wait", "failed": "why"}
+            msg = f"`{self.how}` needs `{names[self.how]}`"
+            raise ValueError(msg)
+        if self.how in {"done", "progress"} and not self.result.strip():
+            msg = f"`{self.how}` needs `result`: what came of it"
+            raise ValueError(msg)
+        if broken := broken_markers(self.result):
+            msg = f"These markers can't be read: {', '.join(broken)}"
+            raise ValueError(msg)
+        return self
+
+
+_RESULTS = {"done": RunResult.DELIVER, "progress": RunResult.SILENT, "waiting": RunResult.SILENT}
+
+
+async def held_work(session: AsyncSession, held: HeldRun) -> ItemWork:
+    """The work it is of, held. Raises `RunStoppedError` once it is no longer of any."""
+    query = select(ItemWork).where(ItemWork.run_id == held.id, ItemWork.state == "working").with_for_update()
+    work = await session.scalar(query.execution_options(populate_existing=True))
+    if work is None:
+        raise RunStoppedError
+    return work
+
+
+async def note(session: AsyncSession, held: HeldRun, work: ItemWork, text: str) -> None:
+    """On the task, as this run's: what it read marks it as maybe someone else's words."""
+    said = "\n\n".join(each for each in (unmarked(plain(text)).strip(), *missing(held)) if each)
+    if said:
+        with fenced(session, held.fence):
+            await write_to_log(session, work.item_id, EntryKind.NOTE, said, actor=Actor.JESS)
+
+
+async def apply_end(held: HeldRun, end: TaskEnd) -> None:
+    """What it found, how the task goes on and the run's own end, together or not at all."""
+    async with held.record.transaction() as session:
+        work = await held_work(session, held)
+        repeats = await _said_before(session, work, end.result)
+        if not repeats:
+            await note(session, held, work, end.result)
+        match end.how:
+            case "done":
+                await _done(session, work)
+            case "waiting" if end.wait is not None:
+                await _wait(session, work, end.wait)
+            case "progress":
+                await _further(session, work, repeats=repeats)
+            case _:
+                await give_up(session, work, unmarked(end.why or _NO_FURTHER))
+        result = _RESULTS.get(end.how, RunResult.NEEDS_YOU)
+        # Never its words, which are on the task
+        await finish_in(session, held, Outcome(result=result, output=f"Ended: {end.how}"))
+        await look_again(session)
+
+
+async def _said_before(session: AsyncSession, work: ItemWork, text: str) -> bool:
+    said = unmarked(plain(text)).strip()
+    mine = select(ItemEvent.text).where(ItemEvent.item_id == work.item_id, ItemEvent.actor == Actor.JESS)
+    mine = mine.where(ItemEvent.kind == EntryKind.NOTE, ItemEvent.created_at >= work.created_at)
+    return bool(said) and any(said == (each or "").strip() for each in (await session.scalars(mine)).all())
+
+
+async def _done(session: AsyncSession, work: ItemWork) -> None:
+    # Ended first: finishing the task has nothing left to let go of
+    await change(session, work, state="ended", ended_at=func.now(), doing=None)
+    if work.prepares or (await get_item(session, work.item_id)).owner != Owner.JESS:
+        return
+    try:
+        finished = await execute(session, Complete(item_id=work.item_id), actor=Actor.JESS)
+    except CommandError as error:
+        await give_up(session, work, f"It isn't finished yet: {error}.")
+        return
+    await change(session, work, finished_by=finished.change_set_id)
+
+
+async def _wait(session: AsyncSession, work: ItemWork, wait: Wait) -> None:
+    on = max(await today(session) + timedelta(days=1), wait.look_again)
+    await change(session, work, state="held", looks_on=on, in_a_row=0, doing=None)
+    who, what = unmarked(plain(wait.who)), unmarked(plain(wait.what))
+    await execute(session, SetWaiting(item_id=work.item_id, who=who, what=what, chase_on=on), actor=Actor.JESS)
+
+
+async def _further(session: AsyncSession, work: ItemWork, *, repeats: bool) -> None:
+    many = work.in_a_row + 1
+    if repeats or many >= MOST_IN_A_ROW:
+        await give_up(session, work, _NO_FURTHER if repeats else _THREE)
+    else:
+        await change(session, work, state="held", in_a_row=many, doing=None)
+
+
+async def end_at_limit(held: HeldRun) -> None:
+    """A spending limit stopped it: it goes on once there is room."""
+    async with held.record.transaction() as session:
+        work = await held_work(session, held)
+        room = await room_left(session, purpose_of(work.item_id))
+        await change(session, work, state="held", doing=None, limited_at=clock.now(), limit_room=room)
+        await finish_in(session, held, Outcome(result=RunResult.SILENT, output="Stopped at a spending limit"))
+
+
+async def end_failed(held: HeldRun, why: str) -> None:
+    async with held.record.transaction() as session:
+        work = await held_work(session, held)
+        await give_up(session, work, why)
+        await finish_in(session, held, Outcome(result=RunResult.FAILED, output=f"Stopped: {why}"))

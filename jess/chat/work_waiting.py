@@ -1,5 +1,5 @@
 """
-Work of a chat that waits for you, and what has it go on (features §9: approvals never hold work hostage).
+Work of a chat, or on a task, that waits for you, and what has it go on (features §9: approvals never hold work hostage).
 
 A question's answer starts it again by itself (`jess.commands.runs.parking`). A yes does more than answer: it is carried
 out first. So the worker looks at what waits, after each answer and every minute, and once all the cards a run raised are
@@ -19,12 +19,14 @@ from jess.chat.scripts_asked import NO_ANSWER
 from jess.chat.store import lock_chat
 from jess.commands.decisions.templates import ApproveAnswer, Template
 from jess.commands.decisions.views import DecisionState, DecisionView, card_view, database_now
-from jess.commands.runs.parking import UNDO_FOR, go_on_from
+from jess.commands.item_work.holding import may_go_on
+from jess.commands.runs.parking import UNDO_FOR, go_on_from, go_on_with_answer
 from jess.commands.runs.questions import asked_by
 from jess.db.change_models import Change, ChangeSet
 from jess.db.chat_models import HandedWork
 from jess.db.decision_models import Decision
 from jess.db.effect_models import EffectRow
+from jess.db.item_work_models import ItemWork
 from jess.db.run_models import ToolCall
 from jess.db.time_models import Run
 from jess.jobs import defer_at, job
@@ -74,24 +76,40 @@ async def go_on_when_settled(session: AsyncSession) -> None:
     waiting = select(HandedWork.chat_id, HandedWork.id).where(HandedWork.state == "waiting").order_by(HandedWork.id)
     for chat_id, work_id in (await session.execute(waiting)).all():
         await lock_chat(session, chat_id)
-        query = select(Run).join(HandedWork, HandedWork.run_id == Run.id)
-        query = query.where(HandedWork.id == work_id, HandedWork.state == "waiting").with_for_update(of=Run)
-        run = (await session.execute(query.execution_options(populate_existing=True))).scalar_one_or_none()
-        if run is None or run.state is None:
-            continue
-        settled = await (_of_question(session, run) if "call_id" in run.state else _of_approvals(session, run))
-        if settled is not None:
-            await go_on_from(session, run, settled.given)
+        await _go_on_if_settled(session, HandedWork, work_id)
+    on_tasks = select(ItemWork).where(ItemWork.state == "waiting").order_by(ItemWork.id)
+    on_tasks = on_tasks.with_for_update(skip_locked=True).execution_options(populate_existing=True)
+    for work in (await session.scalars(on_tasks)).all():
+        if await may_go_on(session, work):
+            await _go_on_if_settled(session, ItemWork, work.id)
 
 
-async def _of_question(session: AsyncSession, run: Run) -> _Settled | None:
-    """Only one that was closed: an answer has its own way."""
-    asked = select(Decision).where(asked_by(run.id)).order_by(Decision.id.desc()).limit(1)
-    row = (await session.execute(asked.execution_options(populate_existing=True))).scalar_one_or_none()
+async def _go_on_if_settled(session: AsyncSession, of: type[HandedWork | ItemWork], work_id: UUID) -> None:
+    """Its chat, or itself for one on a task, is held by the caller."""
+    query = select(Run).join(of, of.run_id == Run.id)
+    query = query.where(of.id == work_id, of.state == "waiting").with_for_update(of=Run)
+    run = (await session.execute(query.execution_options(populate_existing=True))).scalar_one_or_none()
+    if run is None or run.state is None:
+        return
+    asked = select(Decision).where(asked_by(run.id)).order_by(Decision.id.desc()).limit(1).with_for_update()
+    card = (await session.execute(asked.execution_options(populate_existing=True))).scalar_one_or_none()
+    if card is None and "call_id" not in run.state:
+        settled = await _of_approvals(session, run)
+    else:
+        settled = await _of_question(session, card)
+    if settled is not None:
+        await go_on_from(session, run, settled.given)
+
+
+async def _of_question(session: AsyncSession, row: Decision | None) -> _Settled | None:
+    """One that was closed. An answer has its own way, and is gone on with here once what held the task no longer does."""
     if row is not None:
         now = await database_now(session)
         card = card_view(row, now)
-        if card.state is DecisionState.ANSWERED or not await _is_settled(session, card, now):
+        if not await _is_settled(session, card, now):
+            return None
+        if card.state is DecisionState.ANSWERED:
+            await go_on_with_answer(session, row)
             return None
     return _Settled({"answer": NO_ANSWER})
 
@@ -141,7 +159,7 @@ def _said(card: DecisionView, became: str) -> str:
 
 
 async def look_after_answer(session: AsyncSession, decision_id: UUID) -> bool:
-    """A card was answered or closed: whether a chat's work raised it, which then looks once Undo is no longer offered."""
+    """A card was answered or closed: whether such work raised it, which then looks once Undo is no longer offered."""
     if not await raised_by_work(session, decision_id):
         return False
     await defer_at(session, await database_now(session) + UNDO_FOR, go_on_with_work)
@@ -153,7 +171,9 @@ async def raised_by_work(session: AsyncSession, decision_id: UUID) -> bool:
     card = (await session.execute(select(Decision).where(Decision.id == decision_id))).scalar_one()
     named = (card.about or {}).get("run_id"), ((card.action or {}).get("arguments") or {}).get("run_id")
     called = select(ToolCall.run_id).where(ToolCall.decision_id == decision_id)
-    runs = _not_told(Run.id.in_(select(HandedWork.run_id).where(HandedWork.state != "ended")))
+    at_work = select(HandedWork.run_id).where(HandedWork.state != "ended")
+    at_work = at_work.union_all(select(ItemWork.run_id).where(ItemWork.state != "ended"))
+    runs = _not_told(Run.id.in_(at_work))
     by = or_(runs.c.id.in_([UUID(each) for each in named if each]), runs.c.id.in_(called))
     found = await session.execute(select(runs.c.id).where(by).limit(1))
     return found.first() is not None
