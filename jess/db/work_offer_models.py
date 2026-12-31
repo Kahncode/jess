@@ -76,6 +76,8 @@ class WorkOffer(Base):
     # After "Should I", and what still needs your yes, after "I'd still ask before I"
     does: Mapped[str] = mapped_column(Text)
     asks_before: Mapped[str | None] = mapped_column(Text)
+    # The hash of the task's words and space it was thought of for. Empty: of something found in a source
+    words: Mapped[str] = mapped_column(Text)
     state: Mapped[str] = mapped_column(Text)
     answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # When you said that what came of it wasn't right

@@ -16,7 +16,7 @@ from jess.commands.item_work.holding import read_known
 from jess.commands.layer import Actor, execute
 from jess.commands.models.roles import Role, model_for
 from jess.commands.runs.leases import NewRun, RunKind
-from jess.commands.work_offers.offering import CatchUpOffers, has_room_to_fill
+from jess.commands.work_offers.offering import CatchUpOffers, is_behind
 from jess.commands.work_offers.states import SETTLED, may_have_offers, words_of_item
 from jess.db.item_models import Item
 from jess.db.time_models import Run
@@ -29,7 +29,7 @@ MOST_TRIES = 3
 
 
 async def look_for_work(session: AsyncSession) -> None:
-    if await has_room_to_fill(session):
+    if await is_behind(session):
         await execute(session, CatchUpOffers(), actor=Actor.JESS)
     await _note_new_states(session)
     room = MOST_AT_ONCE - await _under_way(session)

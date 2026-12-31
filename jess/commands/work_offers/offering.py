@@ -24,12 +24,19 @@ from jess.commands.items.lifecycle import Complete
 from jess.commands.layer import Command, Done
 from jess.commands.work_offers.cards import ALLOW, OFFER, matter_of, offer_card
 from jess.commands.work_offers.kinds import NamedKind, is_allowed, is_quiet, keep_kind
-from jess.commands.work_offers.states import may_have_offers, of_offer, words_of_item
+from jess.commands.work_offers.standing import (
+    as_looked_at,
+    found_may_have_offers,
+    is_elsewhere,
+    is_over,
+    was_taken_back,
+)
+from jess.commands.work_offers.states import look_again_at_found, may_have_offers, of_offer, words_of_item
 from jess.db.agent import agent_of
 from jess.db.capture_models import CaptureThing
 from jess.db.fencing import fence_of
 from jess.db.item_work_models import ItemWork
-from jess.db.models import Change, Decision, Item
+from jess.db.models import Decision, Item
 from jess.db.user import require_user
 from jess.db.work_offer_models import WorkKind, WorkOffer
 
@@ -84,7 +91,8 @@ class OfferWork(Command[None]):
             return Done("Looked for work to offer, and found none", None, space_id=self.space_id)
         fence = fence_of(session)
         values = {"id": uuid7(), "user_id": await require_user(session), "item_id": self.item_id}
-        values |= {"thing_id": self.thing_id, "kind_id": kind.id, "run_id": None if fence is None else fence.run_id}
+        values |= {"thing_id": self.thing_id, "kind_id": kind.id, "words": self.words}
+        values |= {"run_id": None if fence is None else fence.run_id}
         given = self.offer.model_dump(include={"does", "asks_before"})
         await session.execute(insert(WorkOffer).values(**values, **given, state="waiting"))
         began = await fill_room(session)
@@ -123,14 +131,13 @@ class OfferWork(Command[None]):
 
 
 class CatchUpOffers(Command[None]):
-    """The offers that waited, as far as there is room for them, or as you allow their kind since."""
+    """The offers that waited, as far as there is room or you allow their kind since, and those that are over."""
 
     command = "work.catch_up"
 
     async def apply(self, session: AsyncSession) -> Done[None]:
         await _take_turns(session)
-        await keep_in_step(session)
-        return Done(await fill_room(session) or "Offered some work", None)
+        return Done(await fill_room(session) or "Caught up with the work I offer", None)
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
@@ -148,15 +155,6 @@ async def _take_turns(session: AsyncSession) -> None:
     """Until the transaction ends: two looks at once never both fill the last place."""
     key = f"work.offers:{await require_user(session)}"
     await session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": key})
-
-
-async def found_may_have_offers(session: AsyncSession, thing: CaptureThing) -> bool:
-    """What a source led to is still only an offer, and the task it is about, if any, may have one."""
-    same_as = Reading.model_validate(thing.reading).same_as
-    if thing.outcome != Outcome.OFFERED or same_as is None:
-        return thing.outcome == Outcome.OFFERED
-    there = select(Item.id).where(Item.id == same_as)
-    return await session.scalar(there) is None or await session.scalar(there.where(may_have_offers())) is not None
 
 
 async def _unanswered(session: AsyncSession, *of: object) -> list[WorkOffer]:
@@ -179,6 +177,12 @@ async def _withdraw(session: AsyncSession, offer: WorkOffer) -> None:
     await _close_cards(session, Decision.matter_key == matter_of(offer.id))
 
 
+async def _end(session: AsyncSession, offer: WorkOffer) -> None:
+    """The same, and what a source led to is left at that."""
+    await _withdraw(session, offer)
+    await _nothing_in(session, offer.thing_id)
+
+
 async def _nothing_in(session: AsyncSession, thing_id: UUID | None) -> None:
     if thing_id is not None:
         nothing = update(CaptureThing).where(CaptureThing.id == thing_id, CaptureThing.outcome == Outcome.OFFERED)
@@ -191,9 +195,13 @@ async def _close_cards(session: AsyncSession, *of: object, kind: str = OFFER) ->
         await close(session, card, DecisionState.DISMISSED, None)
 
 
-async def has_room_to_fill(session: AsyncSession) -> bool:
-    """Whether an offer that waits may be asked now, or begun."""
-    kinds = select(WorkKind).where(WorkKind.id.in_(select(WorkOffer.kind_id).where(WorkOffer.state == "waiting")))
+async def is_behind(session: AsyncSession) -> bool:
+    """Whether an offer that waits may be asked now, or begun, or one is over, as after an agent finished its task."""
+    over = select(WorkOffer.id).where(WorkOffer.state.in_(("waiting", "open")), is_over()).limit(1)
+    if await session.scalar(over) is not None:
+        return True
+    waiting = select(WorkOffer.kind_id).where(WorkOffer.state == "waiting", as_looked_at())
+    kinds = select(WorkKind).where(WorkKind.id.in_(waiting))
     room = await _room(session) > 0
     for kind in (await session.scalars(kinds)).all():
         if await is_allowed(session, kind) or (room and not await is_quiet(session, kind.id)):
@@ -206,15 +214,19 @@ async def _room(session: AsyncSession) -> int:
 
 
 async def fill_room(session: AsyncSession) -> str | None:
-    """The oldest that wait first. What it began by itself, for Activity."""
+    """The oldest that wait first, none that is over or was thought of for other words. What it began, for Activity."""
+    await keep_in_step(session)
     room = await _room(session)
     began: list[str] = []
-    for offer in await _unanswered(session, WorkOffer.state == "waiting"):
+    for offer in await _unanswered(session, WorkOffer.state == "waiting", as_looked_at()):
         kind = await session.get(WorkKind, offer.kind_id, populate_existing=True)
         if kind is None:
             continue
-        if await _was_taken_back(session, offer):
+        if await was_taken_back(session, offer):
+            await _end(session, offer)
+        elif await is_elsewhere(session, offer, kind):
             await _withdraw(session, offer)
+            await look_again_at_found(session, offer.thing_id)
         elif await is_allowed(session, kind):
             await _change(session, offer, state="began")
             began.append(f"Started to {offer.does}, for {await begin(session, offer)}")
@@ -223,12 +235,6 @@ async def fill_room(session: AsyncSession) -> str | None:
             await _change(session, offer, state="open")
             room -= 1
     return ". ".join(began) or None
-
-
-async def _was_taken_back(session: AsyncSession, offer: WorkOffer) -> bool:
-    """It began by itself, and you undid that: it never does again."""
-    began = select(Change.id).where(Change.table_name == WorkOffer.__tablename__, Change.row_id == offer.id)
-    return await session.scalar(began.where(Change.after["state"].astext == "began").limit(1)) is not None
 
 
 async def begin(session: AsyncSession, offer: WorkOffer) -> str:
@@ -261,9 +267,8 @@ async def keep_in_step(session: AsyncSession) -> None:
     """At the end of each change set that touches a task: an offer on one that is done, gone or Jess's is over."""
     if agent_of(session) is not None:
         return  # it can't read all of it: the worker's next pass does
-    may = exists().where(Item.id == WorkOffer.item_id, may_have_offers())
-    for offer in await _unanswered(session, WorkOffer.item_id.is_not(None), ~may):
-        await _withdraw(session, offer)
+    for offer in await _unanswered(session, is_over()):
+        await _end(session, offer)
     asked = exists().where(func.concat(OFFER, ":", WorkOffer.id) == Decision.matter_key, WorkOffer.state == "open")
     await _close_cards(session, ~asked)
 
@@ -272,8 +277,7 @@ async def forget_kinds(session: AsyncSession, space_id: UUID) -> None:
     """In the command that removes the space: its kinds go. What you refused on a task stays refused."""
     kinds = select(WorkKind.id).where(WorkKind.space_id == space_id)
     for offer in await _unanswered(session, WorkOffer.kind_id.in_(kinds)):
-        await _withdraw(session, offer)
-        await _nothing_in(session, offer.thing_id)
+        await _end(session, offer)
     await _close_cards(session, Decision.matter_key.startswith(f"{ALLOW}:{space_id}:", autoescape=True), kind=ALLOW)
     # The work under way goes on where the task went
     offers = select(WorkOffer.id).where(WorkOffer.kind_id.in_(kinds))

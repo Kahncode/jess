@@ -13,6 +13,7 @@ from jess.commands.item_work.commands import StartWork
 from jess.commands.items.change import ChangeItem
 from jess.commands.items.common import Owner
 from jess.commands.items.lifecycle import Complete
+from jess.commands.items.structure import MoveToSpace
 from jess.commands.routines.kinds import NoSettings
 from jess.commands.series import clock
 from jess.commands.spaces import RemoveSpace
@@ -21,6 +22,7 @@ from jess.commands.work_offers.looking import look_for_work
 from jess.commands.work_offers.offering import MOST_OPEN
 from jess.db.database import Database
 from jess.settings import JessSettings
+from tests.agent_keys_desk import as_agent, make_key, once
 from tests.chat_desk import ChatDesk
 from tests.offers_desk import (
     ALLOW,
@@ -201,6 +203,55 @@ async def test_a_few_offers_are_open_at_once_and_the_next_waits_for_room(desk: C
     async with desk.work.transaction() as session:
         await look_for_work(session)
     assert len(await offered(desk)) == MOST_OPEN
+
+
+@pytest.mark.parametrize("change", ["space", "words"])
+async def test_an_offer_that_waited_never_begins_for_a_task_that_changed(desk: ChatDesk, change: str) -> None:
+    home, office = await new_space(desk, "Home"), await new_space(desk, "Office")
+    for title in FIVE[:MOST_OPEN]:
+        await without_a_model(desk, title, home)
+    waiting = await without_a_model(desk, FIVE[3], home)
+    moved, reworded = MoveToSpace(item_id=waiting, space_id=office), ChangeItem(item_id=waiting, title="Sell the bike")
+    await do(desk, moved if change == "space" else reworded)
+    await answer(desk, (await offered(desk))[0], option="do", dont_ask_again=True)
+    async with desk.work.transaction() as session:
+        await look_for_work(session)
+    # The others of its kind, at Home and as they were, may
+    begun = await found(desk, "SELECT item_id FROM work_offers WHERE state IN ('began', 'accepted')")
+    assert begun
+    assert (waiting,) not in begun
+
+
+async def test_work_you_undid_never_begins_again_reworded_or_not(desk: ChatDesk) -> None:
+    home = await new_space(desk, "Home")
+    await without_a_model(desk, FIVE[0], home)
+    await say(desk, "do", dont_ask_again=True)
+    item_id = await without_a_model(desk, "Pick a phone plan", home)
+    ((set_id,),) = await found(desk, "SELECT id FROM change_sets WHERE command = 'work.offer' ORDER BY id DESC LIMIT 1")
+    await desk.write("POST", f"/activity/{set_id}/undo")
+
+    desk.outside.answers = [offers("compare cheap plans")]
+    await do(desk, ChangeItem(item_id=item_id, title="Pick a cheap phone plan"))
+    await looked(desk)
+    assert await found(desk, f"SELECT id FROM item_work WHERE item_id = '{item_id}' AND state <> 'ended'") == []  # noqa: S608
+    assert await found(desk, f"SELECT state FROM work_offers WHERE item_id = '{item_id}'") == [("withdrawn",)]  # noqa: S608
+
+
+async def test_an_offer_goes_when_an_agent_finished_its_task(desk: ChatDesk) -> None:
+    """The agent can't read the offer, so the worker's next pass closes it, and no answer reopens the task meanwhile."""
+    home = await new_space(desk, "Home")
+    item_id = await without_a_model(desk, FIVE[0], home)
+    (card,) = await offered(desk)
+    key = await make_key(desk.api, home, can_update=True)
+    async with as_agent(desk.app, key["secret"]) as agent:
+        finished = await agent.post(f"/api/agent/items/{item_id}/done", headers=once())
+    assert finished.is_success, finished.text
+    yes = {"version": card["version"], "answer": {"template": "choose", "option": "do"}}
+    await desk.write("POST", f"/decisions/{card['id']}/answer", yes, status=409)
+    async with desk.work.transaction() as session:
+        await look_for_work(session)
+    assert await offered(desk) == []
+    assert await found(desk, "SELECT status FROM items") == [("done",)]
 
 
 async def test_an_offer_goes_with_its_task_and_with_its_space(desk: ChatDesk) -> None:

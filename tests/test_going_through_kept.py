@@ -7,14 +7,18 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from sqlalchemy import select
 
+from jess.commands.items.common import Owner
 from jess.commands.work_offers import look_run
 from jess.commands.work_offers.looking import look_for_work
 from jess.db.database import Database
+from jess.db.models import Space
 from jess.settings import JessSettings
 from tests.going_through_desk import CARD, Found, add_file, go, label
+from tests.items import item
 from tests.mail_sorting_desk import SortingMail, sorting_mail
-from tests.offers_desk import OFFER, offers
+from tests.offers_desk import OFFER, offers, settled
 
 
 @pytest.fixture
@@ -123,3 +127,30 @@ async def test_what_jess_could_do_is_offered_as_work_and_no_task_before_your_yes
     assert [each["outcome"] for each in (await review(desk))["things"]] == [outcome]
     works = await desk.run("SELECT count(*) FROM item_work WHERE prepares")
     assert works.scalar_one() == (option == "do")
+
+
+async def test_your_no_to_an_offer_about_a_task_of_yours_is_final_for_that_task(
+    desk: SortingMail, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(look_run, "get_settings", lambda: desk.settings)
+    async with desk.session() as session:
+        home = (await session.scalars(select(Space.id).limit(1))).one()
+        task = await item(session, "Compare the prices", owner=Owner.YOU, space_id=home)
+    await label(desk, await desk.receive("Prices", "Can someone compare the prices?"))
+    await go(desk, Found("compare the prices", "Compare prices", "offer", same_as="Compare the prices"))
+    # What the source led to is looked at, and the task isn't yet
+    async with desk.session() as session:
+        await look_for_work(session)
+    desk.models.answers = [offers("compare the three prices")]
+    await desk.work()
+    (card,) = await desk.cards(OFFER)
+    await desk.answer(card, option="leave")
+
+    asked = len(desk.models.calls)
+    async with desk.session() as session:
+        await settled(session)
+    await desk.work()
+    assert len(desk.models.calls) == asked
+    assert await desk.cards(OFFER) == []
+    refused = await desk.run("SELECT item_id, state FROM work_offers")
+    assert [tuple(each) for each in refused] == [(task.id, "refused")]

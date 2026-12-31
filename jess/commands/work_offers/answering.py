@@ -19,6 +19,7 @@ from jess.commands.work_offers.asking_less import offer_to_stop_asking
 from jess.commands.work_offers.cards import DO, MINE, OFFER, matter_of, title_of
 from jess.commands.work_offers.kinds import seen_by_you
 from jess.commands.work_offers.offering import OfferWork, become_task, begin
+from jess.commands.work_offers.standing import is_over, task_it_is
 from jess.db.capture_models import CaptureThing
 from jess.db.work_offer_models import WorkKind, WorkOffer
 from jess.jobs import defer
@@ -47,8 +48,8 @@ class AnswerOffer(Command[None]):
     dont_ask_again: bool = False
 
     async def apply(self, session: AsyncSession) -> Done[None]:
-        query = select(WorkOffer).where(WorkOffer.id == self.offer_id, WorkOffer.state == "open").with_for_update()
-        offer = await session.scalar(query.execution_options(populate_existing=True))
+        query = select(WorkOffer).where(WorkOffer.id == self.offer_id, WorkOffer.state == "open", ~is_over())
+        offer = await session.scalar(query.with_for_update().execution_options(populate_existing=True))
         kind = None if offer is None else await session.get(WorkKind, offer.kind_id)
         if offer is None or kind is None:
             raise NotOfferedError
@@ -78,10 +79,12 @@ class AnswerOffer(Command[None]):
             return
         if self.answer == MINE:
             item_id = await become_task(session, offer)
-            await session.execute(update(WorkOffer).where(WorkOffer.id == offer.id).values(item_id=item_id))
         else:
+            # The task it is about, if any, keeps your no
+            item_id = await task_it_is(session, offer.thing_id)
             skipped = update(CaptureThing).where(CaptureThing.id == offer.thing_id)
             await session.execute(skipped.values(outcome=Outcome.SKIPPED))
+        await session.execute(update(WorkOffer).where(WorkOffer.id == offer.id).values(item_id=item_id))
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:

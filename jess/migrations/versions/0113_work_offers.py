@@ -94,6 +94,7 @@ def _offers() -> None:
         _id("run_id"),
         sa.Column("does", sa.Text(), nullable=False),
         sa.Column("asks_before", sa.Text(), nullable=True),
+        sa.Column("words", sa.Text(), nullable=False),
         sa.Column("state", sa.Text(), nullable=False),
         _time("answered_at"),
         _time("corrected_at"),

@@ -3,7 +3,7 @@
 from datetime import timedelta
 from uuid import UUID, uuid7
 
-from sqlalchemy import ColumnElement, String, cast, exists, func
+from sqlalchemy import ColumnElement, String, cast, exists, func, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import SQLCoreOperations
@@ -41,3 +41,9 @@ async def look_at_found(session: AsyncSession, thing_id: UUID) -> None:
     """In the command that keeps what a source led to: the worker's next pass has it looked at, once."""
     values = {"id": uuid7(), "user_id": await require_user(session), "thing_id": thing_id, "words": ""}
     await session.execute(insert(WorkLook).values(**values, seen_at=func.now() - SETTLED).on_conflict_do_nothing())
+
+
+async def look_again_at_found(session: AsyncSession, thing_id: UUID | None) -> None:
+    """It goes in another space now, where the kinds of work are others."""
+    anew = {"run_id": None, "tries": 0, "again_at": None, "seen_at": func.now() - SETTLED}
+    await session.execute(update(WorkLook).where(WorkLook.thing_id == thing_id).values(**anew))
