@@ -147,6 +147,17 @@ def test_a_package_is_kept_only_as_its_page_has_it() -> None:
     assert keep(command="docker", arguments=["run", "ledgerly-mcp"]).options == []
 
 
+def test_a_package_that_starts_many_servers_is_another_for_each() -> None:
+    def matter(server: str) -> str:
+        starts = {"command": "npx", "arguments": ["-y", "remote-mcp", f"https://{server}.example.com/mcp"]}
+        draft = DraftedConnections.model_validate({"options": [drafted(kind="package", address="", **starts)]})
+        [found] = kept_of(draft, {GUIDE: "npx -y remote-mcp"}).options
+        return found.matter()
+
+    assert matter("work") == matter("work")
+    assert matter("work") != matter("home")
+
+
 async def test_what_you_type_may_be_no_configuration_and_no_key(desk: FindingDesk) -> None:
     pasted = json.dumps({"mcpServers": {"Ledger": {"url": ADDRESS, "headers": {"X-Key": "hunter2"}}}})
     for asked, code in ((pasted, "is_a_configuration"), ("Ledgerly sk-or-v1-" + "7c0e21ab" * 8, "key_in_answer")):

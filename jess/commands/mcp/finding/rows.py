@@ -157,7 +157,8 @@ async def propose_found(
         line="Nothing is connected until you say so.",
         options=[Option(key=SEE, label="See what I found"), Option(key=LATER, label="Not now")],
     )
-    matter = f"{KIND}:{found.matter()}"
+    # One you pasted is a connection already: two accounts of one service are two, each with its card
+    matter = f"{KIND}:{f'server:{row.server_id}' if row.server_id else found.matter()}"
     card = RaiseDecision(kind=KIND, matter_key=matter, payload=payload, item_id=item_id, again=again)
     raised = (await execute(session, card, actor=Actor.JESS)).value
     if raised is None:

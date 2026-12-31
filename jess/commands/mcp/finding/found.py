@@ -7,6 +7,7 @@ the page, of the address and of what a package reaches, and of the service's own
 that differs is a warning, never a refusal: services are often hosted by someone else.
 """
 
+import hashlib
 import json
 import re
 from collections.abc import Iterable, Mapping
@@ -109,8 +110,14 @@ class Found(_Kept):
     gateway: bool = False
 
     def matter(self) -> str:
-        """What tells it from another, however it was found: so that it is proposed once."""
-        return f"{self.kind}:{self.package.name if self.package else self.address}"[:180]
+        """
+        What tells it from another, however it was found: so that it is proposed once.
+
+        One package can start many servers, told apart by its arguments alone.
+        """
+        its = self.package
+        said = [self.address] if its is None else [its.ecosystem, its.name, its.program, *its.arguments]
+        return f"{self.kind}:{hashlib.sha256(json.dumps(said).encode()).hexdigest()}"
 
     def hosts(self) -> list[str]:
         """All whose age matters."""

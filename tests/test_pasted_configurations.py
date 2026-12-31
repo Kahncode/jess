@@ -64,6 +64,23 @@ async def test_a_pasted_key_reaches_the_vault_alone(
     assert (await chat.write("POST", f"/mcp/servers/{server['id']}/try"))["value"]["health"] == "working"
 
 
+async def test_servers_that_share_a_package_or_an_address_have_a_card_each(desk: FindingDesk) -> None:
+    runs = {
+        name: {"command": "npx", "args": ["-y", "remote-mcp", f"https://{name}.example.com/mcp"]}
+        for name in ("work", "home")
+    }
+    accounts = {
+        name: {"type": "http", "url": ADDRESS, "headers": {"Authorization": f"Bearer {KEY}-{name}"}}
+        for name in ("mine", "ours")
+    }
+    desk.web.chat.outside.answers = [says("They are on their cards.")]
+    said = await desk.web.chat.talk(json.dumps({"mcpServers": runs | accounts}))
+
+    assert [each["found"]["name"] for each in said["connections"]] == ["work", "home", "mine", "ours"]
+    assert {each["card"]["state"] for each in said["connections"]} == {"open"}
+    assert len({each["card"]["id"] for each in said["connections"]}) == 4
+
+
 async def test_one_that_can_not_be_read_is_refused_and_nothing_is_kept(desk: FindingDesk) -> None:
     cut = json.dumps(PASTED)[:-30]
     answer = await desk.web.chat.write("POST", "/chats", {"text": f"Connect {cut}"}, 422)
