@@ -145,11 +145,12 @@ jobs:
     if: needs.paths.outputs.python == 'true'
     runs-on: ubuntu-latest
     # The test files are dealt out to parallel jobs, each with its own PostgreSQL: in one, they take over 20
-    # minutes. When a part nears its step's limit, add a part here
+    # minutes. The largest files are dealt first, so that the long ones don't meet in one part. When a part nears its
+    # step's limit, add a part here
     strategy:
       fail-fast: false
       matrix:
-        part: [0, 1, 2, 3, 4]
+        part: [0, 1, 2, 3, 4, 5, 6]
     services:
       # The tests create their accounts and one database per test on it, and migrate each up and down
       postgres:
@@ -182,7 +183,7 @@ jobs:
           echo "JESS_TEST_EGRESS_PROXY=$RUNNER_TEMP/iron-proxy" >> "$GITHUB_ENV"
       # In one process: a test reads what is still running on the whole server, so processes can't share this one
       - run: |
-          git ls-files ':(glob)tests/**/test_*.py' ':(glob)host/tests/**/test_*.py' | awk -v part="$PART" -v parts="$PARTS" 'NR % parts == part' > "$RUNNER_TEMP/files"
+          git ls-files ':(glob)tests/**/test_*.py' ':(glob)host/tests/**/test_*.py' | xargs ls -S | awk -v part="$PART" -v parts="$PARTS" 'NR % parts == part' > "$RUNNER_TEMP/files"
           xargs --arg-file "$RUNNER_TEMP/files" uv run pytest -n 0
         timeout-minutes: 10
         env:
