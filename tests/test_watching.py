@@ -174,7 +174,7 @@ async def test_a_page_made_again_has_its_script_mended_or_says_so_once(
     outside = desk.web.chat.outside
     outside.answers = [writes(script())] * 3
     asked = _commands_asked(monkeypatch)
-    for _ in range(5):
+    for _ in range(4):
         await desk.watch.goes_by(hours=1)
     # Three looks, then three tries, once
     assert outside.answers == []

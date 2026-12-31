@@ -16,9 +16,14 @@ from jess.commands.runs.starting import Restart, claim_due_wakes
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.series import clock
 from jess.jobs import Work
+from jess.library.bench import Bench
+from jess.library.ruling import WATCH
+from jess.library.tree import SCRIPTS
 from jess.sandbox import running as running_programs
+from jess.sandbox.client import Ended, Program
 from jess.settings import JessSettings, WorkerSettings
 from jess.worker.main import run_worker
+from shared.sandbox_frames import Reason
 from tests.code_desk import CodeDesk
 from tests.fake_openrouter import Reply, calls
 from tests.library_desk import LibraryDesk, library_desk
@@ -109,6 +114,23 @@ async def _nothing() -> None:
     pass
 
 
+def _runs_here(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A script that watches runs in the test's own process: it is pure, and each look would start another for it."""
+    in_sandbox = Bench.run
+
+    async def run(bench: Bench, program: Program) -> Ended:
+        files = {path.removeprefix(".library/"): content for path, content in program.files.items()}
+        if WATCH.path not in files or "given.json" not in files:
+            return await in_sandbox(bench, program)
+        (code,) = [each for path, each in files.items() if path.startswith(SCRIPTS) and each]
+        made: dict[str, Any] = {"__name__": "watch"}
+        exec(code.replace(WATCH.module.encode(), b"jess.library.watching"), made)  # noqa: S102 - the test's own script
+        answer = made["run"](made["Given"].model_validate_json(files["given.json"]))
+        return Ended(Reason.FINISHED, 0, b"", b"", {".library/answer.json": answer.model_dump_json().encode()})
+
+    monkeypatch.setattr(Bench, "run", run)
+
+
 @asynccontextmanager
 async def watch_desk(  # noqa: PLR0913, PLR0917 - what stands around it
     settings: JessSettings,
@@ -127,6 +149,8 @@ async def watch_desk(  # noqa: PLR0913, PLR0917 - what stands around it
     # The worker's own, which each run closes
     monkeypatch.setattr(agents, "SecretsClient", lambda _: client)
     monkeypatch.setattr(client, "close", _nothing)
+    if not real_checks:
+        _runs_here(monkeypatch)
     code = CodeDesk(work, client, sandbox, folder)
     async with library_desk(code, root, monkeypatch, real_checks=real_checks) as library:
         desk = WatchDesk(work, settings, library, datetime.now(UTC))
