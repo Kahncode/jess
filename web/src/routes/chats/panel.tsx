@@ -16,7 +16,8 @@ import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
 import { ChatCard } from "./chat-card";
 import type { Chat } from "./data";
-import { changeWords, forYourYes } from "./words";
+import { InYourInbox } from "./inbox-cards";
+import { changeWords, forYourYes, inHand } from "./words";
 
 // The first ones: a chat that went over a whole project is about more than a panel shows
 const MOST_ITEMS = 5;
@@ -60,13 +61,18 @@ function About({ item }: { item: Schemas["ItemRef"] }) {
 
 export function Panel({ chat, back }: { chat: Chat; back: string }) {
   const format = useFormat();
-  const { changed, items, made, page } = chat;
+  const { cards, changed, made, page } = chat;
+  // Gone through card by card, it is about the task of the one in hand
+  const items = cards.length
+    ? chat.items.filter(({ id }) => id === inHand(chat)?.item_id)
+    : chat.items;
   const { refused } = useAnswers();
   return (
     <>
       {forYourYes(chat, refused).map((card) => (
         <ChatCard key={card.id} card={card} back={back} />
       ))}
+      <InYourInbox chat={chat} />
       {made && (
         <section className="sec">
           {made.so_far && <h3>So far</h3>}

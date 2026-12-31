@@ -6,33 +6,17 @@ import { type RefObject, useContext, useRef, useState } from "react";
 
 import { Empty } from "@/components/nav";
 import { useUpdatingBackInS } from "@/lib/updating";
-import { AddedAside } from "@/routes/inbox/added-card";
+import { ARMING_MS } from "@/routes/inbox/answering";
+import { CardAsides } from "@/routes/inbox/asides";
 import { LessOfThis, NothingLeft } from "@/routes/inbox/interrupted";
-import { AccountAside } from "@/routes/inbox/account-card";
-import { HomeRouteAside } from "@/routes/inbox/home-route-aside";
-import { KitAside } from "@/routes/inbox/kit-card";
 import { type Shown, useInbox, useOnline } from "@/routes/inbox/data";
 import { Band, Keys, List, PhoneTop } from "@/routes/inbox/parts";
-import { CleanupAside } from "@/routes/inbox/backup-cards";
-import { EffectAside } from "@/routes/inbox/effect-cards";
-import { LearningAside } from "@/routes/inbox/learning-cards";
-import { OwnRuleAside } from "@/routes/inbox/own-rule";
-import { MailAside } from "@/routes/inbox/mail-aside";
-import { ModelAside } from "@/routes/inbox/model-aside";
-import { PlanAside } from "@/routes/inbox/plan-cards";
-import { ThreadAside } from "@/routes/inbox/thread-aside";
-import { TimeAside } from "@/routes/inbox/beside";
 import { ShownCard } from "@/routes/inbox/shown-card";
-import { UpdateAside } from "@/routes/inbox/update-card";
+import { TalkAboutIt } from "@/routes/inbox/talk-about-it";
 import { type AnswerValue, useAnswerCard } from "@/routes/inbox/use-answer-card";
-import { ReviewAside } from "@/routes/review/aside";
 import type { ShortcutAction } from "@/shell/keys";
 import { KeysContext, useShortcut } from "@/shell/shortcut-registry";
 import { useUndoSlot } from "@/shell/undo-context";
-
-// How long a card that took the place of an answered one ignores presses, when it asks for a yes: a second tap meant
-// for the question before lands on nothing
-const ARMING_MS = 600;
 
 /**
  * The card open, and the one stepping out after its answer, which keeps its place until it has; then the next one opens
@@ -175,22 +159,9 @@ function Pane({ flow, shown }: { flow: ReturnType<typeof useFlow>; shown: Shown 
           }}
         />
         {!closed && <LessOfThis id={card.id} />}
+        {!closed && <TalkAboutIt card={card} />}
       </div>
-      {!closed && <UpdateAside card={card} />}
-      {!closed && <KitAside card={card} />}
-      {!closed && <TimeAside card={card} />}
-      {!closed && <PlanAside card={card} />}
-      {!closed && <ReviewAside card={card} />}
-      {!closed && <ModelAside card={card} />}
-      {!closed && <HomeRouteAside card={card} />}
-      {!closed && <LearningAside card={card} />}
-      {!closed && <OwnRuleAside card={card} />}
-      {!closed && <AddedAside card={card} />}
-      {!closed && <CleanupAside card={card} />}
-      {!closed && <AccountAside card={card} />}
-      {!closed && <EffectAside card={card} />}
-      {!closed && <MailAside card={card} />}
-      {!closed && <ThreadAside card={card} />}
+      {!closed && <CardAsides card={card} />}
     </div>
   );
 }

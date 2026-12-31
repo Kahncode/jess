@@ -218,7 +218,8 @@ describe("the Inbox", () => {
     renderAt("/inbox");
 
     expect(await screen.findByText(/doesn't know this kind of card/)).toBeInTheDocument();
-    expect(document.querySelectorAll(".inbox-scroll button")).toHaveLength(0);
+    const buttons = [...document.querySelectorAll(".inbox-scroll button")];
+    expect(buttons.map(({ textContent }) => textContent)).toEqual(["Talk about itc"]);
   });
 });
 
