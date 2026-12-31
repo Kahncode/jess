@@ -8247,6 +8247,19 @@ export interface components {
             /** Weekly Bytes */
             weekly_bytes: number;
         };
+        /**
+         * ColumnRead
+         * @description What a column of the table it comes from was read as.
+         */
+        ColumnRead: {
+            /** Column */
+            column: string;
+            /**
+             * Read As
+             * @enum {string}
+             */
+            read_as: "title" | "notes" | "due" | "repeats" | "priority" | "labels" | "project" | "steps" | "step_of" | "status" | "done_on";
+        };
         /** ComesAfter */
         ComesAfter: {
             /** Starts At */
@@ -10222,6 +10235,10 @@ export interface components {
             kind: "import_part";
             /** Left Out */
             left_out: number;
+            /** Number */
+            number: number;
+            /** Of */
+            of: number;
             /**
              * Part Id
              * Format: uuid
@@ -10246,6 +10263,8 @@ export interface components {
             answer: ("kept" | "skipped") | null;
             /** Answered At */
             answered_at: string | null;
+            /** Columns */
+            columns: components["schemas"]["ColumnRead"][];
             /** Failure */
             failure: string | null;
             /**
@@ -10259,6 +10278,8 @@ export interface components {
              */
             import_id: string;
             kind: components["schemas"]["PartKind"];
+            /** Not Yet */
+            not_yet: boolean;
             /** Pieces */
             pieces: number;
             /** Questions */
@@ -10294,6 +10315,8 @@ export interface components {
              */
             import_id: string;
             kind: components["schemas"]["PartKind"];
+            /** Not Yet */
+            not_yet: boolean;
             /** Pieces */
             pieces: number;
             /**
@@ -10359,6 +10382,8 @@ export interface components {
             dump: components["schemas"]["DumpState"];
             /** Failure */
             failure: string | null;
+            /** From App */
+            from_app: boolean;
             going: components["schemas"]["Going"] | null;
             /**
              * Id

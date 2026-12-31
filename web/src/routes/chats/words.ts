@@ -137,10 +137,11 @@ export const toConnect = ({ connections }: Pick<Chat, "connections">) =>
   connections.filter(({ card, state }) => state === "found" && card?.state === "open");
 
 /** What the chat makes, beside it: the name of the panel. null: nothing yet. */
-export function makes(chat: Chat, refused: Refused): string | null {
+export function makes(chat: Chat, refused: Refused, brings = false): string | null {
   const { cards, changed, items, made, page } = chat;
   if (forYourYes(chat, refused).length) return "For your yes";
   if (toConnect(chat).length) return "What I found";
+  if (brings) return "The parts";
   if (cards.length) return "In your Inbox";
   if (made) return made.name;
   if (changed.length) return "The changes";

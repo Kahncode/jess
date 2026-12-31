@@ -1,6 +1,7 @@
 // What sits beside a card, in the Inbox and in a chat about it: each aside knows the cards it is for, and draws nothing
 // for the others.
 
+import { ImportAside } from "@/routes/imports/part-in-inbox";
 import { AddedAside } from "@/routes/inbox/added-card";
 import { AccountAside } from "@/routes/inbox/account-card";
 import { HomeRouteAside } from "@/routes/inbox/home-route-aside";
@@ -31,6 +32,7 @@ export function CardAsides({ card }: { card: Card }) {
       <LearningAside card={card} />
       <OwnRuleAside card={card} />
       <AddedAside card={card} />
+      <ImportAside card={card} />
       <CleanupAside card={card} />
       <AccountAside card={card} />
       <EffectAside card={card} />

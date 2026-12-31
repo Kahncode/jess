@@ -23,19 +23,22 @@ export interface FoundGroup {
   things: FoundThing[];
 }
 
-function Found({
-  thing: { name, became, at },
-  skipped,
-  onToggle,
-}: {
+export interface FoundProps {
   thing: FoundThing;
   skipped: boolean;
-  onToggle: () => void;
-}) {
+  /** Left out by Jess, which isn't a skip of yours: not struck, and Keep takes it back. */
+  left?: boolean | undefined;
+  /** Left out when it can't be kept. */
+  onToggle?: (() => void) | undefined;
+}
+
+/** One thing found, with its Skip, or its Keep once it is out. */
+export function Found({ thing: { name, became, at }, skipped, left, onToggle }: FoundProps) {
   const { ref } = useDrawn<HTMLDivElement, boolean>(skipped, (marks, row, was) => {
     if (skipped) strikeOut(marks, row);
     else if (was) rubOut(marks, row);
   });
+  const out = skipped || left;
   return (
     <div ref={ref} className="captured" role="listitem" data-skipped={skipped ? "" : undefined}>
       <span className="text">
@@ -48,14 +51,16 @@ function Found({
           {at}
         </span>
       </span>
-      <Button
-        action={skipped ? "confirm" : "skip"}
-        small
-        aria-label={`${skipped ? "Keep" : "Skip"} ${name}`}
-        onClick={onToggle}
-      >
-        {skipped ? "Keep" : "Skip"}
-      </Button>
+      {onToggle && (
+        <Button
+          action={out ? "confirm" : "skip"}
+          small
+          aria-label={`${out ? "Keep" : "Skip"} ${name}`}
+          onClick={onToggle}
+        >
+          {out ? "Keep" : "Skip"}
+        </Button>
+      )}
     </div>
   );
 }

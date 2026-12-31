@@ -1,6 +1,7 @@
 """Going through an import (features §4b, tech §4.8, D177): a part at a time, however much there is."""
 
 import asyncio
+import json
 import sys
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -220,3 +221,21 @@ async def test_again_only_what_changed_is_grouped_and_what_you_changed_in_jess_i
         "Sweep": None,
         "New one": None,
     }
+
+
+async def test_what_was_left_out_can_be_taken_back_and_the_card_says_how_it_was_read(desk: GoingThrough) -> None:
+    columns = COLUMNS | {"status": "state", "done": ["over"]}
+    states = ["open", "over", "over"]
+    listed = [{"id": str(at), "name": f"Row {at}", "when": "", "state": each} for at, each in enumerate(states)]
+    desk.parts, desk.tables = {("tasks.json",): "tasks"}, {"tasks.json": columns}
+    import_id = await desk.start({"tasks.json": json.dumps(listed).encode()})
+    (card,) = await desk.cards()
+    part = await desk.part(card)
+    assert [each["outcome"] for each in part["things"]] == ["proposed", "left_out", "left_out"]
+    read = {each["column"]: each["read_as"] for each in part["columns"]}
+    assert read == {"name": "title", "when": "due", "state": "status"}
+    back = await desk.write("PUT", f"/api/imports/things/{part['things'][1]['id']}/skipped", {"skipped": False})
+    assert back.status_code == 200, back.text
+    await desk.answer(card)
+    assert (await desk.titles())[:2] == ["Row 0", "Row 1"]
+    assert await desk.decided(import_id) == {"kept": 2, "left_out": 1}

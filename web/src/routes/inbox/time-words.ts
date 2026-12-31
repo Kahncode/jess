@@ -4,6 +4,7 @@
 
 import type { IconName } from "@/components/actions";
 import type { Formatter } from "@/lib/format";
+import { partGist, partIcon } from "@/routes/imports/words";
 import {
   type Card,
   isBackupFailure,
@@ -129,6 +130,8 @@ export function gistOf(card: Card, format: Formatter): string | undefined {
   if (failure?.last_worked_at && isBackupFailure(card))
     return `Last one ${spokenWhen(format, failure.last_worked_at)}`;
   if (failure?.next_at) return `Next try ${spokenAt(format, failure.next_at)}`;
+  const part = besideOf(card, "import_part");
+  if (part) return partGist(part);
   const injection = besideOf(card, "injection");
   if (injection) return inFound(injection.found_in);
   if (isUncertain(card)) return "I was cut off halfway";
@@ -137,6 +140,8 @@ export function gistOf(card: Card, format: Formatter): string | undefined {
 
 /** The icon of a card in the list, for the kinds that have their own. */
 export function iconOf(card: Card): IconName | undefined {
+  const part = besideOf(card, "import_part");
+  if (part) return partIcon(part);
   if (card.kind === REMINDER) return "bell";
   if (card.kind === MISSED) return "history";
   if (PLAN.includes(card.kind) || besideOf(card, "rule") || isWeeklyReview(card)) return "cal";

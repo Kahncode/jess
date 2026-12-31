@@ -43,6 +43,10 @@ def settled(things: Sequence[NewThing], pieces: Sequence[ImportPiece], came: dic
         if not isinstance(becomes := thing.becomes, TaskBecomes):
             found.append(thing)
             continue
+        if thing.outcome == Outcome.LEFT_OUT:
+            # One that came over already isn't there to take back: it would be made twice
+            found.append(left_out(thing.piece_ids, thing.why) if thing.piece_ids[0] in of_piece else thing)
+            continue
         item_id = becomes.same_as
         if item_id is None and (of_row := of_piece.get(thing.piece_ids[0])) in came and _is_row(thing, pieces):
             item_id = of_row
@@ -76,7 +80,8 @@ async def with_same(
     tasks = [each for each in items if each.preset != Preset.PROJECT]
     close: list[tuple[int, OpenItem]] = []
     for at, thing in enumerate(things):
-        if not isinstance(task := thing.becomes, TaskBecomes) or task.same_as is not None:
+        task = None if thing.outcome == Outcome.LEFT_OUT else thing.becomes
+        if not isinstance(task, TaskBecomes) or task.same_as is not None:
             continue
         maybe = maybe_same(task.title, tasks)
         if (exact := next((each for each in maybe if _is_exact(task, each, projects)), None)) is not None:
