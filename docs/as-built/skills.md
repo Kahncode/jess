@@ -30,7 +30,7 @@ The version in use is kept in its row, so what a run reads never depends on a fi
 
 `relying.py`. The example is one recorded input, with typed answers it must come to. A model without tools follows the skill on it, and code compares the answers. The result is kept for each version in `skill_checks`, so a change is checked again, and only once.
 
-- **A routine:** `skills_read` checks it first, in any run without a chat and in a routine's chat. No example, or one that fails: `skill_not_ready`, and the run goes on without the skill.
+- **A routine:** `skills_read` checks it first, in any run without a chat and in a routine's chat. No example, or one that fails: `skill_not_ready`, and the run goes on without the skill. A [part that is a skill](routines.md#a-run) fails instead, and says why.
 - **An effect:** every tool that can ask for one checks what the run read, and what its chat read before, or the chat that [handed it its work](chat.md#work-in-the-background). The command that asks for the effect refuses too, by itself.
 
 ## When it goes wrong
