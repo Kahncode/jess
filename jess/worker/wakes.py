@@ -4,7 +4,8 @@ The worker's loop over wakes (tech §3.1): claim what is due, then sleep until t
 Writing a wake that is due notifies `jess_wakes` (a trigger), and so does lifting the update pause: the loop wakes at
 once, so a wake due now runs within a second. Each pass is one transaction: it marks the runs cut short interrupted,
 finds what happened that starts a routine (`jess.commands.routines.watching`), then claims the due wakes (`jess.commands.runs.starting`), holding some back after a restart (the gentle restart).
-While the update pause is on, a pass claims nothing. Then it looks after the work that chats handed over.
+While the update pause is on, a pass claims nothing. Then it looks after the work that chats handed over, and Jess's on
+its tasks.
 """
 
 import asyncio
@@ -16,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.chat.work_reports import tell_ended
 from jess.chat.work_waiting import go_on_when_settled
+from jess.commands.item_work.keeping_up import keep_up
 from jess.commands.routines.chaining import go_on_after_cuts
 from jess.commands.routines.watching import watch_events
 from jess.commands.runs.starting import CLAIM_BATCH, Restart, claim_due_wakes, next_due, recover_interrupted
@@ -73,6 +75,7 @@ async def _look_after_work(database: Database) -> None:
                 await tell_ended(session)
                 await go_on_when_settled(session)
                 await go_on_after_cuts(session)
+                await keep_up(session)
     except JessIsUpdatingError:
         pass  # at the next pass
 

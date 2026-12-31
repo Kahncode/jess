@@ -72,6 +72,8 @@ BOOKKEEPING_TABLES = frozenset(
         "message_pictures",
         "chat_items",
         "handed_work",
+        # The engine's, beside the tasks it is on: an undo of what it made leaves how it went
+        "item_work",
         "secrets",
         "secret_uses",
         "connection_reads",

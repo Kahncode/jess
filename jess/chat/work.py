@@ -13,15 +13,15 @@ Whoever changes the state of such work holds the chat's row, and takes it before
 
 import uuid
 from dataclasses import dataclass
-from typing import Any, override
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.agents.background import AgentTask, attempt
-from jess.agents.loop import Watcher
 from jess.agents.prompts import prompt
+from jess.agents.telling import Telling
 from jess.ai.failures import ModelCallError, OverLimitError
 from jess.assistant import assistant_name
 from jess.chat.missing import missing
@@ -41,10 +41,8 @@ from jess.commands.runs.registry import Outcome, RunResult
 from jess.db.chat_models import Chat, HandedWork
 from jess.db.fencing import RunStoppedError, check_fence
 from jess.db.pause import JessIsUpdatingError
-from jess.db.plain import plain
 from jess.db.time_models import Run
 from jess.db.user import require_user
-from jess.outside.markers import unmarked
 from jess.settings import get_settings
 from jess.tools.grants import grants_for
 from shared.core.logging import get_logger
@@ -52,7 +50,6 @@ from shared.core.logging import get_logger
 _JOB = "chats.work"
 # At once, in one chat: a model that goes round in circles starts no more
 MOST_AT_ONCE = 5
-_LINE = 200
 
 
 class TooMuchWorkError(CommandError):
@@ -105,31 +102,6 @@ async def hand_over(held: HeldRun, handed: Handed) -> UUID:
     return run_id
 
 
-@dataclass
-class _Telling(Watcher):
-    """What it says between its steps: where it is, in the first line, and what it has so far, in the rest."""
-
-    held: HeldRun
-    _said: str = ""
-
-    @override
-    async def said(self, words: str) -> None:
-        self._said += words
-
-    @override
-    async def took_back(self) -> None:
-        self._said = ""
-
-    @override
-    async def wrote(self) -> None:
-        line, _, rest = unmarked(plain(self._said)).strip().partition("\n")
-        self._said = ""
-        if line:
-            await _note(
-                self.held, {"doing": line[:_LINE]} | ({"made": rest.strip()[:MADE_LENGTH]} if rest.strip() else {})
-            )
-
-
 async def _note(held: HeldRun, values: dict[str, Any]) -> None:
     async with held.work().transaction() as session:
         await check_fence(session, hold=True)
@@ -165,6 +137,9 @@ async def _task(held: HeldRun) -> AgentTask[WorkReport]:
         stable = prompt("work", await assistant_name(session, get_settings().data.root))
     told = f"It is {now:%A %Y-%m-%d %H:%M}, {zone.key}.\n\n# {work.title}\n\n{work.task}"
 
+    async def tell(doing: str, made: str) -> None:
+        await _note(held, {"doing": doing} | ({"made": made[:MADE_LENGTH]} if made else {}))
+
     async def waits(report: WorkReport) -> str | None:
         async with held.record.transaction() as session:
             cards = await cards_waited_for(session, held.id)
@@ -173,7 +148,7 @@ async def _task(held: HeldRun) -> AgentTask[WorkReport]:
             await _note(held, shown_of(report))
         return cards[0].payload.title if cards else None
 
-    return AgentTask(Role.CHAT, stable, told, WorkReport, _outcome, model=model, watcher=_Telling(held), waits=waits)
+    return AgentTask(Role.CHAT, stable, told, WorkReport, _outcome, model=model, watcher=Telling(tell), waits=waits)
 
 
 def _outcome(_: WorkReport | None) -> Outcome:

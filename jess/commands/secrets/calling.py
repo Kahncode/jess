@@ -25,6 +25,9 @@ from jess.db.fencing import RunStoppedError
 from jess.settings import SecretsSettings
 from shared.core.logging import forward_request_id
 
+# An idle connection is let go before `secrets` closes it, after 5 seconds (uvicorn's own): a request sent on one just as it
+# is closed fails, and may not be sent again
+_CONNECTIONS = httpx2.Limits(max_connections=100, max_keepalive_connections=20, keepalive_expiry=2)
 _TIMEOUT_SECONDS = 10
 
 
@@ -65,6 +68,7 @@ class SecretsCalls:
             base_url=str(settings.url or ""),
             trust_env=False,
             transport=transport,
+            limits=_CONNECTIONS,
             event_hooks={"request": [forward_request_id]},
         )
 
