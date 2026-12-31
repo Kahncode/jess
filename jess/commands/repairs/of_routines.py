@@ -23,7 +23,7 @@ from jess.library.tree import script_path
 _SHOWN = 10
 
 
-type State = Literal["mending", "mended", "stuck", "ended"]
+type RepairState = Literal["mending", "mended", "stuck", "ended"]
 
 
 class RepairView(BaseModel):
@@ -31,7 +31,7 @@ class RepairView(BaseModel):
     # What the script does, in its own plain words. Empty: it is gone
     does: str
     # `mending`: at it now. `stuck`: the tries are over. `ended`: nothing could be tried, as at a spending limit
-    state: State
+    state: RepairState
     # The one under way, or how many there were
     tries: int
     broke_at: datetime
@@ -67,7 +67,7 @@ async def repairs_of_routines(session: AsyncSession) -> dict[str, list[RepairVie
         view = RepairView(
             id=repair.id,
             does=does.get(script_path(repair.script)) or "",
-            state=cast("State", "ended" if cut else repair.state),
+            state=cast("RepairState", "ended" if cut else repair.state),
             tries=repair.tries,
             broke_at=repair.created_at,
             ended_at=repair.ended_at,

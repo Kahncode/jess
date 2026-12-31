@@ -38,7 +38,13 @@ function broken(first: Repair) {
     },
     { kind: "scripts.stuck" },
   );
-  const { state } = fakeJess([], {
+  const other = card("other", {
+    template: "confirm",
+    title: "Go?",
+    yes_label: "Go",
+    no_label: "Stay",
+  });
+  const { state } = fakeJess([other], {
     ...routineAnswers({ ...fake, routines: [...fake.routines], refusals: [], writes: [] }),
     "GET /api/settings": () => Response.json({ shortcuts: {}, region_override: "GB" }),
     "GET /api/spaces": () => Response.json([]),
@@ -88,6 +94,8 @@ it("asks about one it couldn't fix with the Inbox's own card, answered in place"
   const { state, stuck, becomes } = broken(repair());
   renderAt("/automations");
   await screen.findByText("It broke at 14:00. I'm fixing it");
+  // The Inbox was read once
+  await screen.findAllByLabelText("1 waiting");
   state.open = [stuck];
   becomes(
     { state: "stuck", tries: 3, ended_at: repair().broke_at, decision_id: "stuck" },

@@ -3,89 +3,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { renderAt } from "@/test/app";
-import {
-  automationOf,
-  builtIn,
-  type FakeRoutines,
-  own,
-  review,
-  routineAnswers,
-} from "@/test/fake-routines";
-import { fakeEventSource, serve } from "@/test/fakes";
-import { skillPage } from "@/test/fake-library";
-import { item } from "@/test/items";
-
-const TOTAL: Schemas["ScriptListed"] = {
-  name: "bill_total",
-  description: "Adds up bills",
-  in_use: true,
-  takes: {
-    type: "object",
-    required: ["most", "found"],
-    properties: {
-      most: { type: "integer", minimum: 1 },
-      found: { type: "array", items: { type: "object" } },
-    },
-  },
-};
-
-function jess(held: Partial<FakeRoutines> = {}) {
-  const fake: FakeRoutines = {
-    routines: [review()],
-    tried: { state: "shown", text: "How did the week feel?", problem: null },
-    refusals: [],
-    writes: [],
-    ...held,
-  };
-  const spaces = [
-    { id: "w", name: "Work", on: false },
-    { id: "p", name: "Personal", on: true },
-  ];
-  serve({
-    ...routineAnswers(fake),
-    "GET /api/library/skills": () =>
-      Response.json([skillPage()].map(({ name }) => ({ name, description: "When a client asks" }))),
-    "GET /api/library/scripts": () => Response.json([TOTAL]),
-    "GET /api/items": () =>
-      Response.json({
-        items: [item("hall", { title: "Book the hall" }), item("lamp")],
-        next_offset: null,
-      }),
-    "GET /api/session": () => Response.json({ id: "s" }),
-    "GET /api/settings": () =>
-      Response.json({ shortcuts: {}, region_override: "GB", slow_burn_a_week: 1 }),
-    "GET /api/spaces": () => Response.json([]),
-    "GET /api/brain": () =>
-      Response.json({
-        core_facts: "Core facts.md",
-        folders: [
-          {
-            path: "Journal",
-            kind: "note",
-            count: 1,
-            pages: [{ path: "Journal/Template.md", name: "Template", kind: "note" }],
-          },
-        ],
-      }),
-    "GET /api/slow-burn/spaces": () => Response.json(spaces),
-    "PUT /api/slow-burn/spaces/*": (url, { body }) => {
-      fake.writes.push([url.pathname, body]);
-      return Response.json({ change_set_id: "c2", summary: "Done", value: null });
-    },
-    "PATCH /api/settings": (_, { body }) => {
-      fake.writes.push(["settings", body]);
-      const value = { shortcuts: {}, region_override: "GB", ...(body as object) };
-      return Response.json({ change_set_id: "c3", summary: "Done", value });
-    },
-    "GET /api/automations": () =>
-      Response.json(fake.routines.map((routine) => automationOf(routine))),
-    "POST /api/automations/routines/*/run-now": (url) => {
-      fake.writes.push([url.pathname, undefined]);
-      return Response.json({ change_set_id: null, summary: "Trying it once", value: null });
-    },
-  });
-  return fake;
-}
+import { builtIn, own, review } from "@/test/fake-routines";
+import { serveRoutinesPage } from "@/test/fake-routines-page";
+import { fakeEventSource } from "@/test/fakes";
 
 beforeEach(() => {
   fakeEventSource();
@@ -108,7 +28,7 @@ const order = () =>
     .map((each) => each.getAttribute("aria-label")?.slice(5, -3));
 
 it("moves a part and keeps the focus on it, turns parts off, and says when none is left", async () => {
-  const fake = jess();
+  const fake = serveRoutinesPage();
   renderAt("/automations");
   expect(await screen.findByText(/^Two hours before .* ends: Fridays 16:00\./)).toBeInTheDocument();
   expect(await screen.findByText("Your objectives")).toBeInTheDocument();
@@ -132,7 +52,7 @@ it("moves a part and keeps the focus on it, turns parts off, and says when none 
 });
 
 it("shows what a part gives before it is saved, keeps its lines, and names what is refused", async () => {
-  const fake = jess({ refusals: ["no_place_marked"] });
+  const fake = serveRoutinesPage({ refusals: ["no_place_marked"] });
   renderAt("/automations");
   fireEvent.click(await screen.findByRole("button", { name: "Edit Emotional check-in" }));
 
@@ -168,7 +88,7 @@ it("asks before words not saved are lost", async () => {
     name: "Money",
     parts: [own("spent", "Spending", "Go through it with me")],
   });
-  jess({ routines: [review(), money] });
+  serveRoutinesPage({ routines: [review(), money] });
   const { router } = renderAt("/automations?open=routine:routines.review");
   fireEvent.click(await screen.findByRole("button", { name: "In your words" }));
   type("What you want", "Push me a little");
@@ -188,7 +108,7 @@ it("asks before words not saved are lost", async () => {
 
 it("can't delete a routine while a part of it is being written", async () => {
   const parts = [own("spent", "Spending", "Go through it with me")];
-  jess({ routines: [review({ shipped: null, is_on: false, parts })] });
+  serveRoutinesPage({ routines: [review({ shipped: null, is_on: false, parts })] });
   renderAt("/automations");
   fireEvent.click(await screen.findByRole("button", { name: "In your words" }));
   expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
@@ -199,7 +119,7 @@ it("can't delete a routine while a part of it is being written", async () => {
 });
 
 it("adds a routine with a part and a time, runs it once and opens it, off until then", async () => {
-  const fake = jess();
+  const fake = serveRoutinesPage();
   renderAt("/automations");
   fireEvent.click(await screen.findByRole("button", { name: "Add a routine" }));
   await screen.findByRole("region", { name: "A routine of your own" });
@@ -228,7 +148,7 @@ it("adds a routine with a part and a time, runs it once and opens it, off until 
 });
 
 it("builds one that starts on a meeting, with a script and what it is given, and tries it", async () => {
-  const fake = jess();
+  const fake = serveRoutinesPage();
   renderAt("/automations?open=new");
   await screen.findByRole("region", { name: "A routine of your own" });
   type("Name", "After a call");
@@ -269,7 +189,7 @@ it("builds one that starts on a meeting, with a script and what it is given, and
 });
 
 it("starts one on a task you pick, and takes a part out with the focus on the next", async () => {
-  const fake = jess();
+  const fake = serveRoutinesPage();
   renderAt("/automations");
   fireEvent.click(await screen.findByRole("button", { name: "When something happens" }));
   press("Something I describe");
@@ -297,7 +217,7 @@ it("starts one on a task you pick, and takes a part out with the focus on the ne
 });
 
 it("gives a routine a time of its own, and sets what you never get to on the review", async () => {
-  const fake = jess();
+  const fake = serveRoutinesPage();
   renderAt("/automations");
   fireEvent.click(await screen.findByRole("button", { name: "At a time I set" }));
   type("At", "09:30");
@@ -330,7 +250,7 @@ it("gives a routine a time of its own, and sets what you never get to on the rev
 it("shows a routine that starts on something, and its script and skill", async () => {
   const uses = (id: string, name: string, part: Schemas["RoutinePartView"]["part"]) =>
     builtIn(id, name, { part, part_gone: id === "total" });
-  jess({
+  serveRoutinesPage({
     routines: [
       review({
         name: "After a call",

@@ -97,7 +97,7 @@ export function fieldsOf(schema: Schema | null | undefined): Fields {
 
 export function typedSettings(fields: readonly Setting[], settings: Settings): TypedSettings {
   return Object.fromEntries(
-    fields.map(({ name, kind, initial }) => {
+    fields.map(({ name, kind, initial }): [string, string | boolean] => {
       const value = settings[name] ?? initial;
       if (kind === "boolean") return [name, value === true];
       if (Array.isArray(value)) return [name, value.join("\n")];

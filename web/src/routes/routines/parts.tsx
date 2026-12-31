@@ -32,7 +32,7 @@ function noteOf({ part, page_gone, part_gone }: Held, known: readonly Known[]): 
 }
 
 function listed(held: Held, known: readonly Known[]): ListedPart {
-  const { id, is_on: on = true, part } = held;
+  const { id, is_on: on, part } = held;
   const one = part.type === "own" ? null : known.find(({ key }) => key === keyOf(part));
   return {
     id: id ?? "",

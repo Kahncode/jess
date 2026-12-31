@@ -82,6 +82,7 @@ Each is a row of `runs` once it ended, of kind `script`, with its name (`script`
 
 `/api/library/scripts` ([library_scripts.py](../../jess/api/library_scripts.py)), yours alone: no run may call these commands. Each answers with the whole page and can be undone.
 
+- **The list:** each script says what it `takes`, as JSON Schema (none until one passed its checks), from which [a routine's page](frontend.md) makes the form of a part.
 - **The page:** `GET /{name}` has what it does, its code and tests, how often it ran and failed, its versions, and the routines, scripts, skills and planning rules that use it.
 - **Its code and tests:** `PUT /{name}` answers once the checks ran. One that fails is kept in the folder, as a change by hand is, and the page has it as `edit` with what the checks said; the last version that passed goes on. A save names the version it started from (409 `changed_meanwhile`).
 - **An earlier version:** `POST /{name}/go-back` is checked with the library as it is now. If it fails, nothing changes (`checks_failed`).

@@ -13518,6 +13518,8 @@ export interface components {
             /** Path */
             path: string;
         };
+        /** @enum {string} */
+        RepairState: "mending" | "mended" | "stuck" | "ended";
         /** RepairView */
         RepairView: {
             /**
@@ -13541,11 +13543,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "mending" | "mended" | "stuck" | "ended";
+            state: components["schemas"]["RepairState"];
             /** Tries */
             tries: number;
         };
