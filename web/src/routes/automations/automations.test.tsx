@@ -24,9 +24,8 @@ function automation(more: Partial<Automation> & Pick<Automation, "name">): Autom
     last_result: null,
     paused: null,
     cost: 0,
-    scripts: [],
-    skills: [],
     runs: [],
+    uses: [],
     ...more,
   };
 }
@@ -132,6 +131,26 @@ describe("Automations", () => {
     expect(screen.queryByRole("button", { name: /The newsletter/ })).toBeNull();
     const reminder = await screen.findByRole("region", { name: "Call the bank" });
     expect(within(reminder).getByText("Always on")).toBeInTheDocument();
+  });
+
+  it("links what it uses to its page in the Brain", async () => {
+    const uses: Automation["uses"] = [
+      { kind: "script", name: "invoice_check" },
+      { kind: "skill", name: "write-a-quote" },
+    ];
+    jess([{ ...INVOICES, uses }, BANK]);
+    renderAt("/automations");
+
+    const pane = await screen.findByRole("region", { name: "The invoice check" });
+    const hrefOf = (name: string) =>
+      new URL(within(pane).getByRole<HTMLAnchorElement>("link", { name }).href).searchParams;
+    expect(hrefOf("Invoice check").get("open")).toBe("scripts/invoice_check");
+    expect(hrefOf("Write a quote").get("open")).toBe("skills/write-a-quote");
+    expect(within(pane).queryByText("Built in")).not.toBeInTheDocument();
+
+    fireEvent.click(row("Call the bank"));
+    const reminder = await screen.findByRole("region", { name: "Call the bank" });
+    expect(within(reminder).getByText("Built in")).toBeInTheDocument();
   });
 
   it("says what a reminder waits for, and that its calendar can't be read", async () => {

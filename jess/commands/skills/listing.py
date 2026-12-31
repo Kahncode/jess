@@ -30,6 +30,8 @@ class SkillFound(BaseModel):
     # The one space it is for
     space_id: UUID | None
     pinned: bool
+    # Only the user changes it
+    locked: bool
     # Unused for 90 days: out of the index, and back once it is read
     parked: bool
     last_used: datetime | None
@@ -57,6 +59,7 @@ async def list_skills(
                 scripts=row.scripts,
                 space_id=row.space_id,
                 pinned=row.pinned,
+                locked=row.locked,
                 parked=is_parked(row, standing, now),
                 last_used=standing.last_used,
                 routines=list(standing.routines),
@@ -79,7 +82,7 @@ async def skill_index(session: AsyncSession, spaces: Collection[UUID], now: date
     """
     The skills by name with when to use each, for the stable part of a prompt. None: there are none.
 
-    Without those parked. When they are too many, those read the most are in it.
+    Without those parked. When they are too many, those you pinned are in it, then those read the most.
     """
     if data_root(session) is None:
         return None
@@ -94,7 +97,7 @@ async def skill_index(session: AsyncSession, spaces: Collection[UUID], now: date
     if not lines:
         return None
     left, kept = INDEX_MAX - len(_HEAD) - 40, list[str]()
-    for name in sorted(lines, key=lambda each: (-used.get(each, Standing()).uses, each)):
+    for name in sorted(lines, key=lambda each: (not rows[each].pinned, -used.get(each, Standing()).uses, each)):
         if (left := left - len(lines[name]) - 1) < 0:
             break
         kept.append(name)

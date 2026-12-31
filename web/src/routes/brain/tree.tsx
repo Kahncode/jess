@@ -1,12 +1,13 @@
-// The files, beside the open one: what is always in mind on top, then each folder with its pages.
+// The files, beside the open one: what is always in mind on top, then each folder with its pages, then the skills and
+// the scripts.
 
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
 import { Icon } from "@/components/icon";
+import { type LearnedFolder, useLearnedFolders } from "@/routes/library/folders";
 import { useShortcut } from "@/shell/shortcut-registry";
-import type { Folder } from "./data";
 import { folderWord } from "./words";
 
 // The pages a folder shows until you ask for the rest
@@ -18,11 +19,13 @@ type Open = (path: string, replace?: boolean) => void;
 function Row({
   path,
   name,
+  note,
   open,
   onOpen,
 }: {
   path: string;
   name: string;
+  note?: string | undefined;
   open: string | null;
   onOpen: Open;
 }) {
@@ -36,7 +39,15 @@ function Row({
         onOpen(path);
       }}
     >
-      <span>{name}</span>
+      <span>
+        {name}
+        {note && (
+          <>
+            <br />
+            <span className="small muted">{note}</span>
+          </>
+        )}
+      </span>
     </button>
   );
 }
@@ -46,7 +57,7 @@ function FolderRows({
   open,
   onOpen,
 }: {
-  folder: Folder;
+  folder: LearnedFolder;
   open: string | null;
   onOpen: Open;
 }) {
@@ -64,12 +75,12 @@ function FolderRows({
     >
       <summary>
         <Icon name="folder" />
-        <span className="grow">{folderWord(folder)}</span>
+        <span className="grow">{folder.name}</span>
         <span className="small muted num">{folder.count}</span>
       </summary>
       <div>
-        {shown.map(({ path, name }) => (
-          <Row key={path} path={path} name={name} open={open} onOpen={onOpen} />
+        {shown.map(({ path, name, note }) => (
+          <Row key={path} path={path} name={name} note={note} open={open} onOpen={onOpen} />
         ))}
         {more > 0 && (
           <button
@@ -118,7 +129,12 @@ export function Tree({
   onOpen: Open;
 }) {
   const navigate = useNavigate();
+  const learned = useLearnedFolders();
   useMoving(onOpen);
+  const folders = [
+    ...brain.folders.map((folder) => ({ ...folder, name: folderWord(folder) })),
+    ...learned,
+  ];
   return (
     <>
       <div className="group" role="group" aria-label="Always in mind">
@@ -136,7 +152,7 @@ export function Tree({
       </div>
       <div className="group" role="group" aria-label="Files">
         <span className="label">Files</span>
-        {brain.folders.map((folder) => (
+        {folders.map((folder) => (
           <FolderRows key={folder.path} folder={folder} open={open} onOpen={onOpen} />
         ))}
       </div>

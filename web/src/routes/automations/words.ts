@@ -21,17 +21,6 @@ function at(format: Formatter, moment: string, now: Date): string {
   return `${day === "Tomorrow" ? "tomorrow" : `on ${format.shortDay(moment)}`} at ${format.time(moment)}`;
 }
 
-const several = (count: number, one: string) => `${String(count)} ${one}${count === 1 ? "" : "s"}`;
-
-/** What it uses, the second of its facts: "1 skill, 1 script". */
-export function usesWords({ scripts, skills }: Automation): string {
-  const uses = [
-    skills.length > 0 && several(skills.length, "skill"),
-    scripts.length > 0 && several(scripts.length, "script"),
-  ].filter(Boolean);
-  return uses.join(", ") || "Built in";
-}
-
 /** How long a pause lasts: "until Mon 04/01", or "until you resume it". */
 export function untilWords(format: Formatter, until: string | null): string {
   return until === null ? "until you resume it" : `until ${format.shortDay(until)}`;

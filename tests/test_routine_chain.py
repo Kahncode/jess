@@ -60,6 +60,9 @@ def script(name: str, **settings: Any) -> dict[str, Any]:  # noqa: ANN401
 async def test_a_routine_of_one_script_makes_no_model_call(desk: Desk) -> None:
     await keep(desk.library, "adds", "said.append(given.text)")
     routine = await desk.routines.add(script("adds", text="All paid"))
+    # What a part names is what it uses, before it ever ran
+    uses = [each["uses"] for each in await desk.routines.chats.read("/automations") if each["uses"]]
+    assert uses == [[{"kind": "script", "name": "adds"}]]
     before = len(desk.routines.chats.outside.calls)
     run = await desk.routines.run(routine)
     assert [(each["script"], each["state"], each["text"]) for each in run["parts"]] == [("adds", "shown", "All paid")]

@@ -17,6 +17,7 @@ import { howYouWritePage } from "@/routes/settings/how-you-write-page";
 import { notificationsPage } from "@/routes/settings/notifications-page";
 import { devices, keys, spaces, you } from "@/routes/settings/pages";
 import { scheduleRulesPage } from "@/routes/settings/schedule-rules-page";
+import { skillsAndScriptsPage } from "@/routes/settings/skills-and-scripts-page";
 import { themePage } from "@/routes/settings/theme-page";
 import { toolsAndModelsPage } from "@/routes/settings/tools-and-models-page";
 import { updatesPage } from "@/routes/settings/updates-page";
@@ -38,8 +39,8 @@ export const SCREENS = [
 ] as const satisfies readonly Screen[];
 
 // In the order of the Settings list (setup-settings.js): You, How to work with me, How you write, Spaces,
-// Schedule rules, What I can do alone, Connections, Notifications, Keys and formats, Theme, Tools and models, Devices,
-// Updates, Backups. Browse from home is reached from Tools and models
+// Schedule rules, What I can do alone, Connections, Notifications, Keys and formats, Theme, Tools and models,
+// Skills and scripts, Devices, Updates, Backups. Browse from home is reached from Tools and models
 export const SETTINGS_PAGES: readonly SettingsPage[] = [
   you,
   howToWorkPage,
@@ -53,6 +54,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
   themePage,
   toolsAndModelsPage,
   homeRoutePage,
+  skillsAndScriptsPage,
   devices,
   updatesPage,
   backupsPage,

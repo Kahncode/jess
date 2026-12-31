@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Text, UniqueConstraint, Uuid
+from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Text, UniqueConstraint, Uuid, false
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -48,6 +48,10 @@ class LibraryFile(Base):
     gives: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     # The one space it is for. None: everywhere
     space_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("spaces.id"))
+    # Of a script: first in the index every conversation starts with, however little it runs
+    pinned: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    # Of a script: only you change it, its tests too
+    locked: Mapped[bool] = mapped_column(Boolean, server_default=false())
 
 
 class LibraryCheck(Base):

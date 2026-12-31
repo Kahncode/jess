@@ -47,7 +47,7 @@ In `research/`, tags such as [hermes], [nod] and [themes] mean the research file
 | Items and facets, spaces, labels, projects | [01-items-and-spaces.md](features/01-items-and-spaces.md) | §3, §4 |
 | Onboarding, capture and triage, ingesting outside sources | [02-onboarding-and-capture.md](features/02-onboarding-and-capture.md) | §4b, §5, §5b |
 | Method, scheduling, trips and time off, time engine | [03-planning-and-time.md](features/03-planning-and-time.md) | §6, §7, §7b, §8 |
-| Delegation and trust, working sessions, decisions and chats, capacity and coaching | [04-delegation.md](features/04-delegation.md) | §9, §9a, §9b, §9c |
+| Delegation and trust, working together, decisions and chats, capacity and coaching | [04-delegation.md](features/04-delegation.md) | §9, §9a, §9b, §9c |
 | Routines, slow burn, following what you do, follow-ups and the send list, email, files | [05-routines-and-daily-work.md](features/05-routines-and-daily-work.md) | §10–15 |
 | Brain, always-on context, people (light CRM), skills and scripts | [06-brain-and-skills.md](features/06-brain-and-skills.md) | §16, §16b, §16c, §17 |
 | Security, connectors, help with setup outside Jess | [07-security-and-connectors.md](features/07-security-and-connectors.md) | §18, §18b, §18c |

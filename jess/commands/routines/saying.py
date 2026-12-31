@@ -101,10 +101,7 @@ def part_words(part: PartSpec) -> str:
     return f'{part.name}: "{part.words}"{page}'
 
 
-async def what_it_uses(session: AsyncSession, routine: RoutineView) -> tuple[str | None, list[str], list[str]]:
-    """What starts it when no time does, then the scripts and the skills its parts name."""
+async def what_starts_it(session: AsyncSession, routine: RoutineView) -> str | None:
+    """In words, when no time does."""
     on = routine.schedule.event if isinstance(routine.schedule, WhenHappens) else None
-    parts = [each.part for each in routine.parts]
-    scripts = [each.script for each in parts if isinstance(each, ScriptPart)]
-    skills = [each.skill for each in parts if isinstance(each, SkillPart)]
-    return None if on is None else await starts_on_words(session, on), scripts, skills
+    return None if on is None else await starts_on_words(session, on)

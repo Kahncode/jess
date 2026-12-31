@@ -5,7 +5,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 ## 3. Time engine and solver (agreed, first pass)
 
 ### 3.1 Wakes
-- **One `wakes` table:** each row is the next time something needs attention: a routine occurrence, a condition check, a nudge, a decide-by, a joint session, a reminder.
+- **One `wakes` table:** each row is the next time something needs attention: a routine occurrence, a condition check, a nudge, a decide-by, a task you do together, a reminder.
 - A loop in the worker claims due wakes (`FOR UPDATE SKIP LOCKED`), then sleeps until the next one (at most 60 s). When a nearer wake is inserted, Postgres `LISTEN/NOTIFY` wakes the loop at once. No cron jobs, no LLM heartbeat [features §8].
 - **Claimed once:** claiming a wake records its run in `runs` (§2.4) and queues the run's job in the same transaction, so two workers or two passes of the loop can't both take it. While the update pause is on (§1.10), no wake is claimed.
 - **A run that doesn't finish runs again.** A run interrupted by an update, a crash or a stopped worker never records a result: its wake becomes due again and follows §3.4. A run's database writes commit with its result, so they apply once; an effect outside Jess is never run twice: the side-effect journal (§1.5) marks one cut short as uncertain.
@@ -96,7 +96,7 @@ If the server was down when something should have fired (during an update, a cra
 ### 3.9 Capacity statistics
 - A nightly script compares planned with done per weekday, mode and window over the last few weeks, and separates slips caused by outside events (a meeting added) from overcommitment [features §9c]. Trip and time-off days are excluded from the baseline.
 - The solver plans to the typical amount you actually complete, plus a buffer.
-- Drift (chronic slipping, estimates far off) goes to the weekly session with Jess, not to a notification.
+- Drift (chronic slipping, estimates far off) is an Inbox card, never a notification.
 
 ### 3.10 Time zones and trips
 - **Every window, routine and reminder has a time-zone mode:**
@@ -135,7 +135,7 @@ What's acceptable during time off differs for every person and every trip (a ski
 - Table: `time_off` (start, end, description, typed rules, profile used) and `time_off_profiles` (name, description, typed rules).
 
 ### 3.12 Notifications
-- **Only five kinds can push** [features §22]: a decision whose deadline would pass before your next check-in; a failure of something you depend on; something you asked to be told about, at a time or on a condition (§3.3); your check-in times; a working session with Jess starting. Everything else goes to the inbox only. The kinds are an enum in code; no model can create a new kind.
+- **Only five kinds can push** [features §22]: a decision whose deadline would pass before your next check-in; a failure of something you depend on; something you asked to be told about, at a time or on a condition (§3.3); your check-in times; a task you do together with Jess starting. Everything else goes to the inbox only. The kinds are an enum in code; no model can create a new kind.
 - **Gate in code**, applied to every candidate notification:
   1. **Time off** (§3.11): only what the period's rules let through.
   2. **Quiet hours** (outside your personal and work windows, in your current zone, §3.10): held until they end, except explicit reminders and check-ins (D162).

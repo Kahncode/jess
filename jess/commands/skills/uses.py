@@ -2,8 +2,8 @@
 What became of each skill (tech §4.6): the runs that read it, the routines that use it, and what follows from them.
 
 - A routine uses a skill once a part of its names it or a run of its read it, for as long as there is such a routine.
-- Parked: nothing read it for 90 days, no routine uses it, and you didn't pin it. It is worked out each time, so one that
-  is read again is back at once.
+- Parked: nothing read it for 90 days, no routine uses it, and you didn't pin it or bring it back since. It is worked out
+  each time, so one that is read again is back at once.
 - Failing: the last two runs that followed the version in use went wrong. The run failed, or you corrected what it gave.
 """
 
@@ -106,8 +106,15 @@ async def _named_in_parts(session: AsyncSession) -> list[tuple[str, str]]:
 
 
 def is_parked(row: SkillRow, standing: Standing, now: datetime) -> bool:
-    last = max(filter(None, (standing.last_used, row.changed_at)))
+    last = max(filter(None, (standing.last_used, row.changed_at, row.brought_back_at)))
     return not row.pinned and not standing.routines and last <= now - PARKED_AFTER
+
+
+async def went_wrong(session: AsyncSession, name: str) -> int:
+    """How many of the runs that read it failed, or gave what you corrected."""
+    wrong = or_(SkillUse.corrected.is_not(None), Run.result == RunResult.FAILED)
+    query = select(func.count()).select_from(SkillUse).join(Run, Run.id == SkillUse.run_id)
+    return (await session.execute(query.where(SkillUse.skill == name, wrong))).scalar_one()
 
 
 async def failing(session: AsyncSession, row: SkillRow) -> list[WentWrong]:

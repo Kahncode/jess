@@ -12,9 +12,9 @@ One transaction at a time changes the library: each holds its lock until it ends
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
-from uuid import UUID, uuid7
+from uuid import uuid7
 
-from sqlalchemy import ColumnElement, delete, select, text, update
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -29,7 +29,7 @@ from jess.db.user import require_user
 from jess.library.checks import Described
 from jess.library.described import description_of
 from jess.library.graph import users_of
-from jess.library.tree import LOCK, PROJECT, digest_of, is_library_file, is_script, seed, units
+from jess.library.tree import LOCK, PROJECT, digest_of, is_library_file, seed, units
 
 OUTSIDE_EDIT = "outside edit"
 _STARTED = "Started the script library"
@@ -229,23 +229,21 @@ async def write_files(
         await in_files(changing(session, ours, changes, summary))
 
 
-def _to_limit(paths: Collection[str], space_id: UUID) -> ColumnElement[bool]:
-    scripts = LibraryFile.path.in_([path for path in paths if is_script(path)])
-    return scripts & LibraryFile.space_id.is_distinct_from(space_id)
-
-
-async def not_limited(session: AsyncSession, paths: Collection[str], space_id: UUID | None) -> list[str]:
-    """The scripts there are among these that `limit` would change."""
-    if space_id is None:
-        return []
-    query = select(LibraryFile.path).where(_to_limit(paths, space_id)).order_by(LibraryFile.path)
-    return list((await session.execute(query)).scalars())
-
-
-async def limit(session: AsyncSession, paths: Collection[str], space_id: UUID | None) -> None:
-    """The scripts among these are for that space alone. None: they stay as they are."""
-    if space_id is not None:
-        await session.execute(update(LibraryFile).where(_to_limit(paths, space_id)).values(space_id=space_id))
+async def keep_aside(session: AsyncSession, files: Mapping[str, bytes], problem: str, summary: str) -> None:
+    """Your change to files in use, which didn't pass its checks: it is in the folder, and the version before runs."""
+    ours = library_files(session)
+    folder = await in_files(ours.pages)
+    rows = await _rows(session)
+    library = await _read(session, ours, folder)
+    await record_check(session, digest_of(library.with_files(files)), passed=False)
+    for path, content in sorted(files.items()):
+        version = version_of(content)
+        row = rows.get(path)
+        same = row is not None and row.in_use == version
+        await _write_row(session, path, {"in_folder": version, "problem": None if same else problem})
+    changes = {path: (folder.get(path), content) for path, content in files.items() if folder.get(path) != content}
+    if changes:
+        await in_files(changing(session, ours, changes, summary))
 
 
 async def note_problem(session: AsyncSession, paths: Sequence[str], problem: str, tried: str) -> None:

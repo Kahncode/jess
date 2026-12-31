@@ -31,7 +31,7 @@ Build order is in [00-implementation-plan.md](../../plan/00-implementation-plan.
 | **Candidate** | An item Jess proposed (e.g. from an email) that you haven't confirmed yet, or a line you added that isn't sorted yet; no slot, and no priority but the one you typed |
 | **Block** | One planned slot of time for an item on the calendar. An item can have several |
 | **Window** | A named range of your time (business hours, deep-work mornings) where certain items may be placed |
-| **Wake** | The next time something needs attention (a routine, a follow-up check, a joint session) |
+| **Wake** | The next time something needs attention (a routine, a follow-up check, a task you do together) |
 | **Occurrence** | One time a repeating item comes: due, done, missed or skipped, and movable on its own (§3.2) |
 | **Weekly objective** | An item chosen for a week: a task, a project or a result with several tasks. Not the same as its due date. The week's plan starts from them (§3.5) |
 | **Trip** | A period in another place (and possibly time zone); changes windows, travel modes and capacity |

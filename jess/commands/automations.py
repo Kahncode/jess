@@ -23,11 +23,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.conditions.words import WaitsFor, waiting, zone
 from jess.commands.costs.views import routine_costs
 from jess.commands.items.common import Preset, Status
+from jess.commands.library.used_by import Used, used_by_routines
 from jess.commands.mail_follow_ups.views import list_followed
 from jess.commands.money import Dollars
 from jess.commands.pauses import PauseView
 from jess.commands.routines.rows import list_routines
-from jess.commands.routines.saying import what_it_uses
+from jess.commands.routines.saying import what_starts_it
 from jess.commands.runs.holds import Holds, Pause, pause_of, routine_holds
 from jess.commands.runs.read import RunView, last_runs
 from jess.commands.runs.registry import RunResult, every_routine
@@ -103,11 +104,10 @@ class AutomationView(BaseModel):
     cost: Dollars = Decimal(0)
     # What starts a routine that no time does, in words: "A meeting with Northwind ends"
     starts_on: str | None = None
-    # The scripts and the skills that parts of a routine name
-    scripts: list[str] = []
-    skills: list[str] = []
     # A routine's last runs, the latest first
     runs: list[RunView] = []
+    # The scripts and the skills in use that its parts name or its runs used
+    uses: list[Used] = []
 
 
 def _by_time(next_at: datetime | None, today_ends: datetime, *, timeless: Group) -> Group:
@@ -159,8 +159,8 @@ async def _routines(session: AsyncSession, now: datetime, today_ends: datetime) 
     query = select(RoutineRow.id, RoutineRow.name, RoutineRow.space_id, Wake.due_at, Wake.run_id)
     rows = {row.name: row for row in (await session.execute(query.outerjoin(Wake, Wake.routine_id == RoutineRow.id)))}
     holds, runs, broken = await routine_holds(session), await last_runs(session), await _broken_accounts(session)
-    costs, views = await routine_costs(session), []
-    made = {each.runs_as: each for each in await list_routines(session)}
+    costs, uses = await routine_costs(session), await used_by_routines(session)
+    made, views = {each.runs_as: each for each in await list_routines(session)}, []
     for name, routine in sorted((await every_routine(session)).items()):
         row, its_runs = rows.get(name), runs.get(name, [])
         view = AutomationView(
@@ -170,10 +170,11 @@ async def _routines(session: AsyncSession, now: datetime, today_ends: datetime) 
             name=routine.check_in or await label(session, name),
             routine=name,
             runs=its_runs,
+            uses=uses.get(name, []),
         )
         view.last_result, view.cost = _last_result(its_runs), costs.get(name, Decimal(0))
         if name in made:
-            view.starts_on, view.scripts, view.skills = await what_it_uses(session, made[name])
+            view.starts_on = await what_starts_it(session, made[name])
         if row is not None:
             held = holds.get(row.id, Holds())
             view.space_id, view.paused = row.space_id, _paused(now, held.own, held.space)

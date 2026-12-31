@@ -59,9 +59,8 @@ export const automationOf = (routine: MadeRoutine, more: Partial<Automation> = {
   last_result: null,
   paused: null,
   cost: 0,
-  scripts: [],
-  skills: [],
   runs: [],
+  uses: [],
   ...more,
 });
 

@@ -34,7 +34,7 @@
   const doneToday = section('Done', `${list(took('Workshop outline') + took('Pricing page'))}<p class="small muted">How long they took helps me plan. Skip it if you like.</p>`);
   const message = (who, text, app) => `<div class="d-row d-plain"><span>${who}<br><span class="small muted" data-from="jess">${text}</span></span><button class="btn sm">Open in ${app}</button></div>`;
   const sendList = section('Messages for you to send', `<div class="d-list">${message('Tom', '"Thanks for lunch. Next one is on me."', 'WhatsApp')}${message('Mr. Brandt', '"When can we get to the boiler this week?"', 'Messages')}</div>`);
-  const NEXT = [['Slides, first pass', 'Northwind workshop', '09:00, 2 h 30'], ['Design review', 'Northwind', '13:00, 60 min'], ['School play', 'Personal', '15:00, 90 min'], ['Our session', '5 suggestions', '17:00, 30 min']];
+  const NEXT = [['Slides, first pass', 'Northwind workshop', '09:00, 2 h 30'], ['Design review', 'Northwind', '13:00, 60 min'], ['School play', 'Personal', '15:00, 90 min'], ['Water the plants', 'Personal', '17:00, 30 min']];
   const tomorrow = section('Tomorrow', list(NEXT.map(([title, note, right]) => row({ title, note, right })).join('')));
   const wrapHead = head('Two done, three slipped', 'Tuesday 15/12/26, 18:00. Your evening wrap.', listen);
 
