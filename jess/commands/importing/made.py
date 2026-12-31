@@ -4,6 +4,7 @@ Once the scripts and the skills of a routine you kept are in use (features §4b)
 Trying it runs it once, and what it gave comes with **Turn it on**, as for any routine you asked for (`routines.first_run`).
 """
 
+from hashlib import sha256
 from typing import Any, Self, override
 from uuid import UUID
 
@@ -35,7 +36,7 @@ from jess.db.skill_models import SkillRow
 from jess.library.tree import script_path
 
 CARD, MATTER = "imports.routine_ready", "import_ready:"
-_NAME, _MATERIAL = 60, 200
+_NAME = 60
 
 
 class NoteMade(Command[None]):
@@ -95,7 +96,8 @@ async def _is_ready(session: AsyncSession, routine: RoutineView) -> bool:
 
 async def _tell(session: AsyncSession, routine: RoutineView) -> None:
     # Once for what it runs: another import may change that
-    matter, material = f"{MATTER}{routine.id}", " ".join(sorted(str(each.id) for each in routine.parts))[:_MATERIAL]
+    parts = " ".join(sorted(str(each.id) for each in routine.parts))
+    matter, material = f"{MATTER}{routine.id}", sha256(parts.encode()).hexdigest()
     query = select(DecisionRow.id).where(DecisionRow.matter_key == matter, DecisionRow.material == material)
     if (await session.execute(query.limit(1))).first() is not None:
         return

@@ -1,19 +1,23 @@
 """What ran by itself elsewhere goes on in Jess (features §4b): routines, off, and scripts and skills written again."""
 
 import sys
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from pathlib import Path
 from typing import Any
 from uuid import UUID
 
 import pytest
 
+from jess.commands.importing import making
+from jess.commands.library.recorded import NotCheckedError
 from jess.commands.runs.routines import NotReadyError
 from jess.db.database import Database
+from jess.library.bench import Bench
+from jess.sandbox.running import NoSandboxError
 from jess.settings import DataSettings, JessSettings
 from tests.brain_desk import data_folder
 from tests.conftest import ScratchDatabase
-from tests.importing_work_desk import DUMP, FAILS, JOBS, WorkDesk, bills, jobs, said, script, work_desk
+from tests.importing_work_desk import DUMP, FAILS, FETCH, JOBS, WorkDesk, bills, jobs, said, script, work_desk
 
 pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="files are read on Linux only")
 ALL_MADE = {"fetch_bills": "made", "add_up_bills": "made", "bills": "made"}
@@ -100,6 +104,32 @@ async def test_one_that_cant_be_made_is_never_used_and_its_routine_cant_be_tried
     assert len(await desk.going.cards("imports.routine_ready")) == 1
 
 
+async def test_what_was_written_waits_while_it_cant_be_checked_again(
+    desk: WorkDesk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    use, passing = making.use_draft, [NoSandboxError("it doesn't answer"), NotCheckedError()]
+
+    async def away_at_first(bench: Bench, draft_id: UUID) -> object:
+        if passing:
+            raise passing.pop(0)
+        return await use(bench, draft_id)
+
+    monkeypatch.setattr(making, "use_draft", away_at_first)
+    await desk.start()
+    await desk.keep()
+    # The first two each met one of them
+    assert await desk.makings() == ALL_MADE | {"fetch_bills": "written", "add_up_bills": "written"}
+    # Not before its time, however often the worker looks
+    await desk.going.look_after()
+    assert (await desk.makings())["fetch_bills"] == "written"
+
+    await desk.run("UPDATE procrastinate_jobs SET scheduled_at = now() WHERE status = 'todo'")
+    await desk.going.work()
+    assert await desk.makings() == ALL_MADE
+    assert sorted(desk.written) == sorted(ALL_MADE)
+    assert await desk.going.cards("imports.cant_make") == []
+
+
 async def test_left_out_its_routine_goes_on_without_it(desk: WorkDesk) -> None:
     desk.writes = {"add_up_bills": script("add_up_bills", FAILS)}
     import_id = await desk.start()
@@ -151,6 +181,29 @@ async def test_imported_again_only_what_changed_is_asked_about(desk: WorkDesk) -
     assert list(now) == ["Bills"]
     assert (now["Bills"]["id"], now["Bills"]["schedule"]["at"][:5]) == (was["id"], "09:30")
     assert len(desk.told) == written
+
+
+async def test_a_routine_of_many_parts_is_told_of_again_once_it_has_one_more(desk: WorkDesk) -> None:
+    parts: list[dict[str, Any]] = [{"type": "own", "name": f"Part {each}", "words": "Say hello"} for each in range(6)]
+    more = list[Callable[[Mapping[str, int]], dict[str, Any]]]()
+
+    def reads(at: Mapping[str, int]) -> list[dict[str, Any]]:
+        schedule = {"kind": "at_time", "at": "08:00", "days": [0]}
+        return [said("routine", [at[JOBS]], name="Bills", schedule=schedule, parts=parts), *(each(at) for each in more)]
+
+    desk.reads, desk.going.parts = reads, {(JOBS,): "work"}
+    await desk.start({JOBS: jobs("Bills")})
+    await desk.keep()
+    (ready,) = await desk.going.cards("imports.routine_ready")
+    await desk.going.answer(ready, yes=False)
+
+    parts.append({"type": "script", "script": "fetch_bills"})
+    more.append(lambda at: said("script", [at[FETCH]], "Gets the bills", name="fetch_bills"))
+    desk.going.parts = {(JOBS, FETCH): "work"}
+    await desk.start({JOBS: jobs("Bills", when="09:30"), FETCH: DUMP[FETCH]})
+    await desk.keep()
+    assert len((await desk.routines())["Bills"]["parts"]) == 7
+    assert len(await desk.going.cards("imports.routine_ready")) == 1
 
 
 async def test_a_yes_taken_back_leaves_nothing_to_write(desk: WorkDesk) -> None:

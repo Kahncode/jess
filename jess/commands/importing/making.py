@@ -9,6 +9,8 @@ checked again there, on what is in use then.
 
 from collections.abc import Collection
 from dataclasses import dataclass
+from datetime import timedelta
+from http import HTTPStatus
 from typing import Literal
 from uuid import UUID
 
@@ -25,6 +27,7 @@ from jess.commands.importing.work import RoutineBecomes, ScriptBecomes, SkillBec
 from jess.commands.layer import Actor, CommandError, execute
 from jess.commands.library.changing import ChecksFailedError
 from jess.commands.library.drafts import DraftNotFoundError, remove_draft
+from jess.commands.library.recorded import NotCheckedError
 from jess.commands.library.using_drafts import DraftOutdatedError, use_draft
 from jess.commands.runs.leases import NewRun, RunKind
 from jess.commands.secrets.client import SecretsClient
@@ -32,7 +35,7 @@ from jess.commands.sources.queueing import Failure
 from jess.db.import_models import ImportRow
 from jess.db.import_part_models import ImportMaking, ImportPart, ImportThing
 from jess.db.user import require_user
-from jess.jobs import Work, defer, long_job
+from jess.jobs import Work, defer_at, long_job
 from jess.jobs.repeated import forget_ended, queued_values
 from jess.library.bench import Bench
 from jess.settings import get_settings
@@ -40,6 +43,7 @@ from jess.settings import get_settings
 type MakingState = Literal["waiting", "writing", "written", "made", "failed"]
 STATE: TypeAdapter[MakingState] = TypeAdapter(MakingState)
 _USE = "imports.use_written"
+_USE_AGAIN = timedelta(minutes=1)
 _FRESH = {"populate_existing": True}
 
 
@@ -176,10 +180,10 @@ async def written(session: AsyncSession, one: ToMake, draft_id: UUID) -> None:
     await _queue_use(session, one.thing.id)
 
 
-async def _queue_use(session: AsyncSession, thing_id: UUID) -> None:
+async def _queue_use(session: AsyncSession, thing_id: UUID, wait: timedelta = timedelta(0)) -> None:
     await forget_ended(session, _USE)
     if str(thing_id) not in await queued_values(session, _USE, "thing_id"):
-        await defer(session, use_written, thing_id=str(thing_id))
+        await defer_at(session, await database_now(session) + wait, use_written, thing_id=str(thing_id))
 
 
 @long_job(name=_USE)
@@ -195,7 +199,7 @@ async def use_written(work: Work, thing_id: str) -> None:
             await remove_draft(session, making.draft_id)
             await save(session, making.thing_id, state="waiting", draft_id=None)
             return
-    client = SecretsClient(get_settings().secrets)
+    client, passing = SecretsClient(get_settings().secrets), False
     try:
         await use_draft(Bench(work, client), making.draft_id)
         failure = None
@@ -203,11 +207,21 @@ async def use_written(work: Work, thing_id: str) -> None:
         # Dropped by hand, or what is in use changed meanwhile: it is written again on that
         failure = Failure("unexpected", "What it stands on changed while I wrote it")
     except CommandError as error:
-        failure = Failure(error.code, str(error), again=False)
+        passing, failure = _passes(error), Failure(error.code, str(error), again=False)
     finally:
         await client.close()
     async with work.transaction() as session:
-        await _used(session, one, failure, making.draft_id)
+        if passing:
+            # What was written is as good as before: only its use is tried again
+            await _queue_use(session, one.thing.id, _USE_AGAIN)
+            await queue_next(session, one.import_id)
+        else:
+            await _used(session, one, failure, making.draft_id)
+
+
+def _passes(error: CommandError) -> bool:
+    """Whether it says nothing of what was written: the sandbox or the vault is away, or the library went on changing."""
+    return error.status >= HTTPStatus.INTERNAL_SERVER_ERROR or isinstance(error, NotCheckedError)
 
 
 async def _used(session: AsyncSession, one: ToMake, failure: Failure | None, draft_id: UUID) -> None:
