@@ -35,7 +35,7 @@ from tests.mail_replies_desk import Replies, replies_desk
 from tests.mail_sorting_desk import SortingMail, read, sorting_mail, to_do
 from tests.meeting_notes_desk import Noting, notes
 from tests.model_run_rows import AGENT_JOBS, MODEL_RUNS, TESTED_APART, ModelRun
-from tests.ritual_desk import EVERY_DAY, GREETING, built_in
+from tests.routine_desk import EVERY_DAY, GREETING, built_in
 from tests.run_rows import AGENT_RUNS, IN_SCRIPTS, OF_THEIR_OWN, WAY_OUT
 from tests.sorting_desk import add, there
 from tests.sorting_model import found, thing
@@ -94,11 +94,11 @@ async def _start(desk: Capturing, job: str, words: str) -> None:
         desk.desk.outside.answers = [_steps()]
         assert (await desk.api.post(f"/api/items/{item}/split", headers=write_headers())).is_success
         await desk.work()
-    elif job == "rituals.word_run":
+    elif job == "routines.word_run":
         desk.desk.outside.answers = [calls("final_result", lines=["A quiet day"])]
         body = {"name": "Morning", "schedule": EVERY_DAY, "parts": [built_in(GREETING)]}
-        made = (await desk.api.post("/api/rituals", json=body, headers=write_headers())).json()["value"]
-        path = f"/api/automations/routines/{made['routine']}/run-now"
+        made = (await desk.api.post("/api/routines", json=body, headers=write_headers())).json()["value"]
+        path = f"/api/automations/routines/{made['runs_as']}/run-now"
         assert (await desk.api.post(path, headers=write_headers())).is_success
         await desk.work()
     elif job == "brain.tidy_run":

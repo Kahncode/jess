@@ -5,7 +5,7 @@ import type { Status } from "@/components/surfaces";
 import type { Formatter } from "@/lib/format";
 import { doneAt, plannedAt, suggestionNote, weekInWords } from "@/routes/week/objectives/words";
 import { dueDay, length, ordinal } from "@/routes/projects/words";
-import type { ShownPart } from "@/routes/rituals/runs";
+import type { ShownPart } from "@/routes/routines/runs";
 import { weekOf } from "@/routes/week/data";
 import { capital } from "@/routes/rules/words";
 import type { How, LooseEnd, LooseEndAnswer, Review, Scored, Suggested } from "./data";

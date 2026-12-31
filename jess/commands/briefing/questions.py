@@ -13,7 +13,7 @@ from jess.commands.decisions.kinds import KINDS
 from jess.commands.decisions.templates import PAYLOAD
 from jess.commands.decisions.views import DecisionState
 from jess.commands.planning.settled import IN_THE_WAY, TASK
-from jess.commands.rituals.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
+from jess.commands.routines.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
 from jess.db.models import Decision
 from jess.db.notification_models import NotificationKind
 

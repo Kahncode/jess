@@ -54,8 +54,11 @@ BOOKKEEPING_TABLES = frozenset(
         "wakes",
         "condition_states",
         "runs",
-        "ritual_runs",
-        "ritual_run_parts",
+        "routine_runs",
+        "routine_run_parts",
+        # The routine's going on, or its pause, starts them anew
+        "routine_watches",
+        "routine_events",
         "run_events",
         "tool_calls",
         "run_sources",
@@ -101,7 +104,7 @@ BOOKKEEPING_TABLES = frozenset(
         "imports",
         "import_files",
         "import_pieces",
-        # Of a part, only your answer (migration 0109)
+        # Of a part, only your answer (migration 0111)
         "import_parts",
         "cost_entries",
         "checked_texts",

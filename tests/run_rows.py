@@ -23,7 +23,7 @@ READS: dict[str, frozenset[str]] = dict.fromkeys(
         "people_history",
         "plan_read",
         "read_source",
-        "rituals_read",
+        "routines_read",
         "rules_read",
         "search_sources",
         "settings_read",
@@ -76,12 +76,12 @@ PLAN = {
     "plan_next_week": {"plan.next_week"},
     "plan_replan": {"decisions.raise", "plan.close_cards", "plan.write"},
 }
-# When a person can be reached, asked with a card, and how often to be in touch: only as you say, in a chat or a ritual
+# When a person can be reached, asked with a card, and how often to be in touch: only as you say, in a chat or a routine
 OF_PEOPLE = {"people_keep_in_touch": {"people.keep_in_touch"}, "people_propose_hours": {"decisions.raise_approval"}}
 # A planning rule in your own words, asked with a card: only with words you wrote in the run's chat
 OWN_RULES = {"rules_propose_own_words": {"decisions.raise_approval"}}
-# What runs by itself changes on your yes. Only a chat asks, and never one that is a part of a ritual
-CHANGE_RITUALS = {"rituals_propose": {"decisions.raise_approval"}}
+# What runs by itself changes on your yes. Only a chat asks, and never one that is a part of a routine
+CHANGE_ROUTINES = {"routines_propose": {"decisions.raise_approval"}}
 # The weekly review is yours to settle: only in a chat, as you say there
 REVIEW = {
     "review_answer": {"reviews.answer"},
@@ -129,7 +129,7 @@ WRITES_SKILLS = {"skills_write": frozenset({"skills.write", "library.keep_draft"
 CORRECTS_SKILLS = {"skills_corrected": frozenset[str]()}
 # The draft of your look alone, when you ask in a chat
 THEME = {"theme_read": frozenset[str](), "theme_write": frozenset[str]()}
-KEEP_IN_RITUAL = {"ritual_keep": {"rituals.keep"}}
+KEEP_IN_ROUTINE = {"routine_keep": {"routines.keep"}}
 
 # The interview about how you write: a question, and a card with the page's changes. Nothing else, not even to read
 INTERVIEW = {"writing_ask": {"decisions.raise"}, "writing_propose": {"decisions.raise_approval"}}
@@ -172,9 +172,9 @@ IN_SCRIPTS: Tools = (
     | OFFERS
     | PLAN
     | OF_PEOPLE
-    | CHANGE_RITUALS
+    | CHANGE_ROUTINES
     | REVIEW
-    | KEEP_IN_RITUAL
+    | KEEP_IN_ROUTINE
     | MAIL
     | GO_THROUGH
     | SERVICES_IN_SCRIPTS
@@ -206,11 +206,11 @@ AS_THE_KEY = {
 }
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
-    "chat": WATCHED | CHANGE_RITUALS | REVIEW | MAIL | GO_THROUGH | HANDS_OVER | THEME | IMPORTS,
-    # A part of your own in a ritual, by itself or as a chat
-    "ritual": WATCHED | KEEP_IN_RITUAL,
+    "chat": WATCHED | CHANGE_ROUTINES | REVIEW | MAIL | GO_THROUGH | HANDS_OVER | THEME | IMPORTS,
+    # A part of your own in a routine, by itself or as a chat
+    "routine_part": WATCHED | KEEP_IN_ROUTINE,
     # A part tried before it is saved: it changes nothing
-    "ritual_try": READS,
+    "part_try": READS,
     "wake": UNWATCHED,
     "test_fire": UNWATCHED,
     "background": UNWATCHED,

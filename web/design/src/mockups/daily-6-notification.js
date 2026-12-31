@@ -6,7 +6,7 @@
     { kind: 'A failure of something you depend on', when: 'Once per problem, not once per try.', title: "I can't read your work calendar", text: "Tomorrow isn't planned yet. Reconnect it?", at: '15:10' },
     { kind: 'A reminder you asked for', when: 'At the time you said. Always comes, also in quiet hours.', title: 'Call the bank about the rate', text: 'You asked me to remind you. They close at 16:00.', at: '14:30', less: false },
     { kind: 'A check-in', when: 'At the times you chose.', title: 'Your evening wrap is ready', text: 'Two done, three slipped. One question.', at: '18:00', less: false },
-    { kind: 'Our session', when: 'When it starts.', title: 'Our session starts now', text: '5 suggestions, about 20 minutes.', at: 'Wed 17:00' },
+    { kind: 'A task we do together', when: 'When its time comes. It opens the chat, with what I prepared.', title: 'Time for the workshop exercises', text: 'I drafted three. One needs you.', at: '14:00' },
   ];
   const GROUPED = { kind: 'Several at once', when: 'What falls within a few minutes of each other arrives as one.', title: '2 things for you', text: "Dentist: Thursday or Tuesday?<br>I can't read your work calendar", at: '16:30' };
   const lock = list => `<div class="d-lock"><div><div class="d-time">16:31</div><p class="muted" style="text-align:center">Tuesday 15/12/26</p></div><div class="col">${list.map(push).join('')}</div></div>`;

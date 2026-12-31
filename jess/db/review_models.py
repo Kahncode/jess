@@ -1,7 +1,7 @@
 """
 The weekly review (features §10, tech §3.13): one row for each week it plans, and what you settled in it.
 
-- `weekly_reviews`: where it stands. The parts it shows are those of its ritual's run (`jess.db.ritual_models`), which
+- `weekly_reviews`: where it stands. The parts it shows are those of its routine's run (`jess.db.routine_models`), which
   also keeps the part you stopped at.
 - `review_questions`: the loose ends it asks about, found once as it opens, each with your answer.
 - `review_left_out`: what you took out of the objectives. It isn't suggested the week after.
@@ -55,7 +55,7 @@ class WeeklyReview(Base):
     # The week it plans, by its first day
     week: Mapped[date] = mapped_column(Date)
     state: Mapped[str] = mapped_column(Text)
-    # The run its parts are of (`ritual_runs`): the ritual's own, or the chat's that opened it early
+    # The run its parts are of (`routine_runs`): the routine's own, or the chat's that opened it early
     run_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("runs.id"))
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at_column()
@@ -93,7 +93,7 @@ class ReviewTime(Base):
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
     user_id: Mapped[UUID] = user_id_column()
-    # The time the ritual gives by itself: the row is that review's, wherever you move it
+    # The time the routine gives by itself: the row is that review's, wherever you move it
     for_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

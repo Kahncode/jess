@@ -16,8 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.backups.first import try_first
 from jess.commands.followers import follow_tables
 from jess.commands.planning.arriving import JOB, is_planning
-from jess.commands.rituals.hours import your_hours
-from jess.commands.rituals.schedule import Follows, FollowsHours, YourHours
+from jess.commands.routines.hours import your_hours
+from jess.commands.routines.schedule import Follows, FollowsHours, YourHours
 from jess.commands.runs.holds import holds_of
 from jess.commands.runs.registry import Kept, Outcome, Routine, RunResult, register_kept
 from jess.commands.series import clock

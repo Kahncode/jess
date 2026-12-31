@@ -48,6 +48,11 @@ def test_of(path: str) -> str:
     return f"{path.removesuffix('.py')}{_TEST}"
 
 
+def module_of(path: str) -> str:
+    """The module a file is the tests of, or the file itself."""
+    return f"{path.removesuffix(_TEST)}.py" if is_test(path) else path
+
+
 def script_path(name: str) -> str:
     return f"{SCRIPTS}{name}.py"
 

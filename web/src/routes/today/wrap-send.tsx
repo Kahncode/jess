@@ -8,7 +8,7 @@ import { Button } from "@/components/button";
 import type { Shown } from "@/routes/inbox/data";
 import { isHandOff, openPage, pageAt } from "@/routes/inbox/mail-data";
 import { besideOf } from "@/routes/inbox/time-words";
-import type { PartRow } from "@/routes/rituals/runs";
+import type { PartRow } from "@/routes/routines/runs";
 import { liveQuery } from "@/shell/live";
 import { useSay, useWrite } from "@/shell/undo-context";
 import { LinkRow, Section } from "./parts";

@@ -2,7 +2,7 @@
 `/api/reviews`: the weekly review (features §10, tech §3.13): read whole, and settled part by part.
 
 It opens at its own time, or in a chat before it; the time itself is its routine's, at `/api/automations`. A part of your
-own is a chat, opened at `/api/rituals/runs/{run_id}/parts/{part_id}/chat`. 409 `review_over`: it is done, skipped or
+own is a chat, opened at `/api/routines/runs/{run_id}/parts/{part_id}/chat`. 409 `review_over`: it is done, skipped or
 replaced, and changes no more.
 """
 

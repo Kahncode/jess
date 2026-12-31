@@ -1,12 +1,12 @@
 # The morning brief and the evening wrap
 
-Two [rituals](rituals.md) Jess ships ([features §10](../spec/features/05-rituals-and-daily-work.md); `jess/commands/briefing/` for their parts, `jess/commands/rituals/shipped.py` for the rituals, `jess/api/send_list.py`). Code picks and orders everything they show. A model words the first lines at most.
+Two [routines](routines.md) Jess ships ([features §10](../spec/features/05-routines-and-daily-work.md); `jess/commands/briefing/` for their parts, `jess/commands/routines/shipped.py` for the routines, `jess/api/send_list.py`). Code picks and orders everything they show. A model words the first lines at most.
 
 ## How they come
 
-- **There, and off:** `rituals.ship` (actor Jess) adds them when the user is created, and from the worker's poll on an instance set up before. `rituals.shipped` says which each is, so one is never there twice, and one you removed isn't added again.
-- **On once their card is kept:** `POST /api/rituals/keep-shipped` (`rituals.keep_shipped`) turns on those that never were, but for the ones in `off`, and confirms the onboarding's step "Routines", as one undo. They need no try first, so `routines.tested_run_id` may be empty. An instance set up before gets the step on the card for something new.
-- **When:** the brief at the start of your first window, the wrap when work ends. From then on they are changed as any ritual.
+- **There, and off:** `routines.ship` (actor Jess) adds them when the user is created, and from the worker's poll on an instance set up before. `routines.shipped` says which each is, so one is never there twice, and one you removed isn't added again.
+- **On once their card is kept:** `POST /api/routines/keep-shipped` (`routines.keep_shipped`) turns on those that never were, but for the ones in `off`, and confirms the onboarding's step "Routines", as one undo. They need no try first, so `routines.tested_run_id` may be empty. An instance set up before gets the step on the card for something new.
+- **When:** the brief at the start of your first window, the wrap when work ends. From then on they are changed as any routine.
 - **Late:** the brief is useful until noon, the wrap until midnight. Past that, it is on the [missed card](backend.md#time-engine).
 - **After what slipped:** at work's end `plan.slipped` looks for new times. The two wait for it and the job it queues (`Routine.holds_back`), three minutes at most.
 
@@ -39,8 +39,8 @@ Each shows nothing when it has nothing. "Coming up", "To decide", "Waiting on ot
 
 ## What they say
 
-- **The notification** counts what the parts show, in code (`rituals/result.py`): "Two done, three slipped. One question.". It never has a word of someone else's. When nothing it shows is counted, it says "It's ready."
-- **The first lines** may hold no date, time, number or amount that no row says (`rituals/facts.py`): asked again once, then the ritual has no lines. A fact in words, such as an invented weekday, isn't caught by code. The [model benchmark](../guides/model-benchmark.md)'s `briefings` job has invented days in three languages for that.
+- **The notification** counts what the parts show, in code (`routines/result.py`): "Two done, three slipped. One question.". It never has a word of someone else's. When nothing it shows is counted, it says "It's ready."
+- **The first lines** may hold no date, time, number or amount that no row says (`routines/facts.py`): asked again once, then the routine has no lines. A fact in words, such as an invented weekday, isn't caught by code. The [model benchmark](../guides/model-benchmark.md)'s `briefings` job has invented days in three languages for that.
 - **Without a model,** both come on time with their rows.
 
 ## The send list
@@ -49,7 +49,7 @@ The messages only you can send: a message [handed to you for WhatsApp](mail-repl
 
 - **One leaves for good** once opened to send, or skipped: `POST /api/send-list/{decision_id}/leave` (`send_list.leave`) keeps it in `send_list_left`. A WhatsApp message's card is answered with it. A draft's stays in the Inbox until the mailbox says what became of it.
 - **In the wrap, or at its own time:** `PUT /api/send-list/time` (`send_list.set_time`) makes it a check-in of its own, on at once, and turns the wrap's part off. With no time it goes back (409 `no_wrap` when you removed the wrap).
-- `GET /api/send-list` gives the messages, the oldest first, and its own ritual if it has one.
+- `GET /api/send-list` gives the messages, the oldest first, and its own routine if it has one.
 
 ## Tests
 

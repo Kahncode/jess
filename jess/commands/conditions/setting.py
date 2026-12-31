@@ -17,7 +17,14 @@ from jess.commands.conditions import checks  # noqa: F401 - the checks a conditi
 from jess.commands.conditions.event_state import event_state
 from jess.commands.conditions.event_words import said_news
 from jess.commands.conditions.registry import run_check
-from jess.commands.conditions.specs import EventChanges, EventEnds, ItemStatusIs, OnCondition, ReplyArrives
+from jess.commands.conditions.specs import (
+    ConditionSpec,
+    EventChanges,
+    EventEnds,
+    ItemStatusIs,
+    OnCondition,
+    ReplyArrives,
+)
 from jess.commands.conditions.words import moment, waits_for, zone
 from jess.commands.items.common import get_item
 from jess.commands.layer import CommandError, NotFoundError
@@ -61,20 +68,9 @@ async def refuse_past(session: AsyncSession, at: datetime) -> None:
 async def add_condition(session: AsyncSession, on: OnCondition) -> UUID:
     """Write the condition and its first state. Return its id."""
     await refuse_past(session, on.deadline)
-    spec = on.condition
-    values: dict[str, Any]
-    if isinstance(spec, ItemStatusIs):
-        await get_item(session, spec.item_id)
-        values = {"item_id": spec.item_id, "status": spec.status}
-    elif isinstance(spec, EventEnds | EventChanges):
-        values = await _event(session, spec.event_id)
-    elif isinstance(spec, ReplyArrives):
-        values = await _thread(session, spec)
-    else:
-        await refuse_past(session, spec.at)
-        values = {"at": spec.at}
+    values = await condition_values(session, on.condition)
     condition_id, user_id = uuid.uuid7(), await require_user(session)
-    values |= {"id": condition_id, "user_id": user_id, "kind": spec.kind, "deadline": on.deadline}
+    values |= {"id": condition_id, "user_id": user_id, "kind": on.condition.kind, "deadline": on.deadline}
     await session.execute(insert(Condition).values(**values))
     condition = (await session.execute(select(Condition).where(Condition.id == condition_id))).scalar_one()
     now = clock.now()
@@ -86,6 +82,19 @@ async def add_condition(session: AsyncSession, on: OnCondition) -> UUID:
     state = {"condition_id": condition_id, "user_id": user_id, "state": first.state, "checked_at": now}
     await session.execute(insert(ConditionState).values(**state))
     return condition_id
+
+
+async def condition_values(session: AsyncSession, spec: ConditionSpec) -> dict[str, Any]:
+    """What its check reads of it. Refused when what it names isn't there, or its moment passed."""
+    if isinstance(spec, ItemStatusIs):
+        await get_item(session, spec.item_id)
+        return {"item_id": spec.item_id, "status": spec.status}
+    if isinstance(spec, EventEnds | EventChanges):
+        return await _event(session, spec.event_id)
+    if isinstance(spec, ReplyArrives):
+        return await _thread(session, spec)
+    await refuse_past(session, spec.at)
+    return {"at": spec.at}
 
 
 async def _event(session: AsyncSession, event_id: UUID) -> dict[str, Any]:

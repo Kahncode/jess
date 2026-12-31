@@ -8,7 +8,6 @@
   const QUESTION = ['one', 'two', 'three'], APPROVAL = ['yes', 'change', 'no'];
   // A large warning has a key for no, and none for yes.
   const keyOf = (button, i, all) => (button.closest('.approval.loud') ? (button.dataset.answer.startsWith("Don't") ? 'no' : undefined) : button.closest('.approval') ? APPROVAL[all.length === 2 && i ? 2 : i] : QUESTION[i]);
-  const session = '<p class="small muted">5 suggestions wait for our session, Wednesday 17:00. <button class="d-link">See them now</button></p>';
   const offline = `<div class="d-band small">${icon('history')}<span>You're offline. This is from 10:32. Your answers go when you're back.</span></div>`;
 
   const updating = `<div class="d-band small">${icon('install')}<span>I'm updating. You can read everything. Your answers go in when I'm back, in about 2 min.</span></div>`;
@@ -25,7 +24,7 @@
     return `<div class="me">${text}</div><p data-from="jess">${reply}</p>${card}`;
   };
 
-  const paneHtml = open => `<div class="d-item"><div class="col" style="gap:16px" data-main>${open.main}</div><aside class="d-context">${open.context}</aside></div>`;
+  const paneHtml = open => `<div class="d-item"><div class="col" style="gap:16px"><div class="col" style="gap:16px" data-main>${open.main}</div><div><button class="btn" data-go="chats:About an Inbox card">${icon('chat')}Talk about it</button></div></div><aside class="d-context">${open.context}</aside></div>`;
   function topHtml(left, open, showList) {
     const at = left.indexOf(open), step = (by, name, ic, off) => `<button class="btn sm" data-step="${by}" aria-label="${name}" ${off ? 'disabled' : ''}>${icon(ic)}</button>`;
     const tools = `<span class="small muted num">${at + 1} of ${left.length}</span>${step(-1, 'Previous', 'left', at === 0)}${step(1, 'Next', 'right', at === left.length - 1)}<button class="btn sm" data-toggle aria-pressed="${showList}">${icon('list')}All</button>`;
@@ -44,7 +43,7 @@
     }
     function render() {
       count(frame, left.length);
-      find('list').innerHTML = (isPhone ? '' : '<h1>Inbox</h1>') + listHtml(left, open) + session;
+      find('list').innerHTML = (isPhone ? '' : '<h1>Inbox</h1>') + listHtml(left, open);
       find('pane').innerHTML = open ? paneHtml(open) : empty('Next check-in at 18:00.');
       numberAnswers();
       if (!isPhone) { find('pane').scrollTop = 0; return; }
@@ -126,8 +125,8 @@
 
   screen({
     id: 'inbox', group: 'Every day', name: 'Inbox', tab: 'Inbox', desktop, phone: phoneView,
-    note: 'One tap answers and the next one opens, with everything needed to decide beside it. Keys: 1, 2, 3 answer a question; y, e, n an approval, so going fast never approves one; j and k move, z undoes. Change them in Settings.',
-    states: ['Questions', 'Approval open', 'An approval you can allow', 'A service a script wants', "An address that isn't Anna's", 'An address that looks wrong', 'A first email', 'May I write replies?', 'A reply is ready', 'A reply, drafts only', "The day's mail", 'A long thread', 'What a thread holds', 'Tasks you bring over', 'Notes you bring over', 'A routine you bring over', 'A meeting agreed by email', 'A message for WhatsApp', 'Orders from strangers', 'Prompt injection warning', 'Not sure it happened', 'After an answer', "A task that doesn't fit", 'An update', 'Something new', 'Sites refuse me', 'A new label', 'Weekly review', 'A better model', 'A reminder', 'A late reminder', 'Missed while offline', 'A routine failed', 'Kit not saved', 'A backup failed', 'Backups near the limit', 'Google sign-in ended', 'Offline', 'Updating', 'Empty'],
+    note: 'One tap answers and the next one opens, with everything needed to decide beside it. Keys: 1, 2, 3 answer a question; y, e, n an approval, so going fast never approves one; Talk about it opens a chat with the card in it; j and k move, z undoes. Change them in Settings.',
+    states: ['Questions', 'Approval open', 'An approval you can allow', 'A service a script wants', "An address that isn't Anna's", 'An address that looks wrong', 'A first email', 'May I write replies?', 'A reply is ready', 'A reply, drafts only', "The day's mail", 'A long thread', 'What a thread holds', 'Tasks you bring over', 'Notes you bring over', 'A routine you bring over', 'A meeting agreed by email', 'A message for WhatsApp', 'Work I can take', 'My work is ready', 'I need to know something', "I couldn't do it", 'Stop asking?', 'A change from an email', 'Orders from strangers', 'Prompt injection warning', 'Not sure it happened', 'After an answer', "A task that doesn't fit", 'An update', 'Something new', 'Sites refuse me', 'A new label', 'Weekly review', 'A better model', 'A reminder', 'A late reminder', 'Missed while offline', 'A routine failed', 'Kit not saved', 'A backup failed', 'Backups near the limit', 'Google sign-in ended', 'Offline', 'Updating', 'Empty'],
     ready(root, state) { frames(root).forEach(frame => run(frame, state)); DAILY.start = null; },
   });
 })();

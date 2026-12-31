@@ -10,9 +10,9 @@ import pytest
 from sqlalchemy import text
 
 from jess.commands.reviews.weeks import week_of
-from jess.commands.rituals.commands import RemoveRitual
-from jess.commands.rituals.schedule import AtTime, Follows, FollowsHours, Schedule
-from jess.commands.rituals.shipped import ship
+from jess.commands.routines.commands import RemoveRoutine
+from jess.commands.routines.schedule import AtTime, Follows, FollowsHours, Schedule
+from jess.commands.routines.shipped import ship
 from jess.commands.settings import ChangeSettings
 from jess.db.database import Database
 from jess.settings import JessSettings
@@ -56,10 +56,10 @@ async def test_it_plans_the_right_week(
 
 async def test_it_is_shipped_once_and_you_may_remove_it(desk: ReviewDesk) -> None:
     async def shipped() -> list[UUID]:
-        return [each["id"] for each in await desk.rows("SELECT id FROM rituals WHERE shipped = 'weekly_review'")]
+        return [each["id"] for each in await desk.rows("SELECT id FROM made_routines WHERE shipped = 'weekly_review'")]
 
-    (ritual_id,) = await shipped()
-    await desk.plan.run(RemoveRitual(ritual_id=ritual_id))
+    (routine_id,) = await shipped()
+    await desk.plan.run(RemoveRoutine(routine_id=routine_id))
     async with desk.plan.work.transaction() as session:
         await ship(session)
     assert await shipped() == []
@@ -71,25 +71,25 @@ async def test_keeping_the_onboardings_card_turns_it_on_unless_you_turned_it_off
     async with planning_desk(settings, database, user_id, tmp_path) as plan:
 
         async def review() -> dict[str, Any]:
-            every = (await plan.api.api.get("/api/rituals")).json()
+            every = (await plan.api.api.get("/api/routines")).json()
             return next(each for each in every if each["shipped"] == "weekly_review")
 
         async def keep(*off: str) -> None:
-            kept = await plan.api.write("/api/rituals/keep-shipped", {"off": list(off)})
+            kept = await plan.api.write("/api/routines/keep-shipped", {"off": list(off)})
             assert kept.status_code == 200, kept.text
 
         # An instance set up before: the worker adds it, off
         async with plan.work.transaction() as session:
             await ship(session)
-        ritual = await review()
-        assert not ritual["is_on"]
+        routine = await review()
+        assert not routine["is_on"]
 
-        await keep(ritual["id"])
+        await keep(routine["id"])
         assert not (await review())["is_on"]
         await keep()
         assert (await review())["is_on"]
         # At its own time, with no run before it
         async with plan.work.transaction() as session:
             query = "SELECT w.due_at FROM wakes w JOIN routines r ON r.id = w.routine_id WHERE r.name = :name"
-            due_at = (await session.execute(text(query), {"name": ritual["routine"]})).scalar_one()
-        assert due_at == datetime.fromisoformat(ritual["usual_at"])
+            due_at = (await session.execute(text(query), {"name": routine["runs_as"]})).scalar_one()
+        assert due_at == datetime.fromisoformat(routine["usual_at"])

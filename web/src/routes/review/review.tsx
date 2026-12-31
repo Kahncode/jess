@@ -11,10 +11,10 @@ import { Dot, Warning } from "@/components/surfaces";
 import { usePhone } from "@/lib/phone";
 import { useInbox } from "@/routes/inbox/data";
 import { spokenDayAt } from "@/routes/inbox/time-words";
-import { ritualsQuery } from "@/routes/rituals/data";
-import { PartChat } from "@/routes/rituals/part-chat";
-import type { ShownPart } from "@/routes/rituals/runs";
-import { OwnPart } from "@/routes/today/ritual-part";
+import { routinesQuery } from "@/routes/routines/data";
+import { PartChat } from "@/routes/routines/part-chat";
+import type { ShownPart } from "@/routes/routines/runs";
+import { OwnPart } from "@/routes/today/routine-part";
 import { dateLine } from "@/routes/today/words";
 import { useFormat } from "@/shell/format";
 import { Listen } from "@/shell/listen";
@@ -92,7 +92,7 @@ function Part({ review, state, part }: { review: Review; state: ReviewState; par
           onPlan={() => void plan()}
         />
       );
-    // Another ritual's, put in this one
+    // Another routine's, put in this one
     default:
       return (
         <>
@@ -144,8 +144,8 @@ function Forward({ review, state }: { review: Review; state: ReviewState }) {
 }
 
 function ChangeParts() {
-  const { data: rituals } = useQuery(ritualsQuery);
-  const routine = rituals?.find(({ shipped }) => shipped === "weekly_review")?.routine;
+  const { data: routines } = useQuery(routinesQuery);
+  const routine = routines?.find(({ shipped }) => shipped === "weekly_review")?.runs_as;
   if (!routine) return null;
   return (
     <a className="btn sm" href={`/automations?open=${encodeURIComponent(`routine:${routine}`)}`}>
@@ -229,12 +229,12 @@ function Open({ review, onFinished }: { review: Review; onFinished: () => void }
 function Over({ review, ended }: { review: Review | null; ended: boolean }) {
   const format = useFormat();
   const box = useRef<HTMLDivElement>(null);
-  const { data: rituals } = useQuery(ritualsQuery);
+  const { data: routines } = useQuery(routinesQuery);
   useEffect(() => {
     if (ended) box.current?.focus();
   }, [ended]);
-  const ritual = rituals?.find(({ shipped, is_on: on }) => on && shipped === "weekly_review");
-  const next = ritual?.usual_at && spokenDayAt(format, ritual.usual_at);
+  const routine = routines?.find(({ shipped, is_on: on }) => on && shipped === "weekly_review");
+  const next = routine?.usual_at && spokenDayAt(format, routine.usual_at);
   const done = review?.state === "done";
   const title = done
     ? "That's the week."

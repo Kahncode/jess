@@ -25,8 +25,8 @@ MODEL_RUNS = {
     ("captures.sort_run", "shared"): ModelRun(frozenset({"captures.propose"}), tainted=True),
     ("items.split_run", "yours"): ModelRun(frozenset({"items.split"})),
     ("agreement.read_strict", "yours"): ModelRun(frozenset({"decisions.raise"})),
-    # A ritual's first lines, from its rows
-    ("rituals.word_run", "yours"): ModelRun(frozenset()),
+    # A routine's first lines, from its rows
+    ("routines.word_run", "yours"): ModelRun(frozenset()),
     # A fix for a skill that went wrong twice: a draft, which waits for you
     ("skills.fix_run", "yours"): ModelRun(frozenset({"library.keep_draft"})),
     # The same, from what a run gave after reading someone else's words
@@ -77,8 +77,8 @@ OF_SOURCES = {"sources.read_run", "sources.go_run"}
 OF_IMPORTS = {"imports.part_run"}
 # Each has a test of its own, not the one of the others
 TESTED_APART = OF_MAIL | OF_SKILLS | OF_SOURCES | OF_IMPORTS
-# Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `ritual` and `ritual_try` rows,
+# Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `routine` and `part_try` rows,
 # and for the work of a chat, those of the `background` row that its turn had too (test_handed_work_security.py). The one
 # that groups an import has those of the `import` row, and the one that reads an API's description none, as
 # it starts a researcher: test_apis.py
-AGENT_JOBS = {"rituals.part_run", "rituals.try_run", "chats.work", "connections.describe_api", "imports.group_run"}
+AGENT_JOBS = {"routines.part_run", "routines.try_run", "chats.work", "connections.describe_api", "imports.group_run"}

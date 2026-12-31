@@ -15,7 +15,7 @@ from jess.commands.decisions.beside import FoundIn
 from jess.commands.imports.words import PieceWords
 from jess.commands.items.labels import LabelView
 from jess.commands.mcp.using import ServiceAnswer
-from jess.commands.rituals.kinds import PartRow
+from jess.commands.routines.kinds import PartRow
 from jess.commands.sources.views import SourceFile, SourcePassage
 from jess.outside.sources import DECLARED, Whose, words_of
 

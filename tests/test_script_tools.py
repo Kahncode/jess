@@ -164,7 +164,7 @@ for name, given_to_it in ({tries}):
 async def test_no_script_calls_a_tool_it_does_not_declare_or_its_run_does_not_have(desk: LibraryDesk) -> None:
     tries = '("items_create", {"title": "Slipped in"}), ("plan_replan", {}), ("code_run", {"language": "shell", "code": "id"}), ("items_search", {})'
     await keep(desk, "tries", _TRIES.format(tries=tries), tools=["plan_replan", "items_search"])
-    # Only a chat or a part of a ritual replans
+    # Only a chat or a part of a routine replans
     async with desk.code.run() as held:
         ran = await desk.run(held, "tries")
         assert ran.content["answer"]["said"] == ["not_declared", "not_granted", "not_declared", "done"]

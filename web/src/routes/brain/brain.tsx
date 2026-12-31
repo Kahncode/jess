@@ -8,6 +8,8 @@ import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
 import { Warning } from "@/components/surfaces";
 import { usePhone } from "@/lib/phone";
+import { learnedOf } from "@/routes/library/data";
+import { LearnedPane } from "@/routes/library/pane";
 import { NewPage } from "./create";
 import { brainQuery } from "./data";
 import { PagePane } from "./page";
@@ -54,6 +56,12 @@ function Top({ search, onNew }: { search: Search; onNew: () => void }) {
   );
 }
 
+/** A page of the brain, or that of a skill or a script. */
+function Opened({ path, onOpen }: { path: string; onOpen: (path: string) => void }) {
+  const learned = learnedOf(path);
+  return learned ? <LearnedPane {...learned} /> : <PagePane path={path} onOpen={onOpen} />;
+}
+
 /** What is open: null on a phone's list, where nothing is until you pick it. */
 function useOpened(open: string | undefined) {
   const phone = usePhone();
@@ -97,7 +105,7 @@ export function BrainScreen({ open }: { open?: string | undefined }) {
             {shown === NEW ? (
               <NewPage onMade={show} onClose={back} />
             ) : (
-              shown && <PagePane key={shown} path={shown} onOpen={show} />
+              shown && <Opened key={shown} path={shown} onOpen={show} />
             )}
           </section>
         </div>

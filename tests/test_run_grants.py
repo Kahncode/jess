@@ -64,8 +64,8 @@ YOURS = (
     "writing_pages",
     # What runs by itself, and when
     "routines",
-    "rituals",
-    "ritual_parts",
+    "made_routines",
+    "routine_parts",
     # What code may reach, and the disk its files may take
     "code_hosts",
     "workspace_rooms",
@@ -149,7 +149,7 @@ def test_a_tool_on_a_command_that_is_yours_cannot_be_registered() -> None:
         ("background", "plan_replan"),
         ("test_fire", "blocks_move"),
         ("run", "settings_propose"),
-        ("ritual", "rituals_propose"),
+        ("routine_part", "routines_propose"),
     ],
 )
 async def test_a_tool_outside_the_grant_is_neither_offered_nor_run(desk: PlanningDesk, trigger: Any, name: str) -> None:  # noqa: ANN401
