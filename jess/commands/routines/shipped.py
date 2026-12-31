@@ -64,7 +64,7 @@ SHIPS = {
     Shipped.WRAP: _Ships(
         "Evening wrap",
         FollowsHours(follows=Follows.WORK_END),
-        ("wrap.done", "wrap.slipped", "wrap.questions", "wrap.send_list", "wrap.tomorrow"),
+        ("wrap.done", "wrap.slipped", "wrap.no_notes", "wrap.questions", "wrap.send_list", "wrap.tomorrow"),
     ),
     Shipped.WEEKLY_REVIEW: _Ships(
         "Weekly review",

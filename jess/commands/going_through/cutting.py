@@ -21,7 +21,7 @@ _AT_ONCE = 40_000
 
 @dataclass(frozen=True)
 class Passage:
-    """Of a document, with its row's id; of a thread, with the email or the file it is in."""
+    """Of a document, with its row's id; of one only linked, with the email, the file or the notes it is in."""
 
     label: str
     start: int
@@ -71,7 +71,7 @@ def digest_of(text: str) -> str:
 def cut(source: SourceRow, passages: Sequence[Passage], topics: Sequence[Topic], beside: Beside) -> Cut:
     """`passages`: those of one call, whose sentences are numbered from 0."""
     done, places = Cut(), [(at, each.place) for at, each in enumerate(topics)]
-    linked, in_segment = source.kind == SourceKind.THREAD, dict[int, UUID]()
+    linked, in_segment = source.storage == "reference", dict[int, UUID]()
     for passed, passage in zip(numbered(passages), passages, strict=True):
         spans = sentences(passage.text)
         found = pieces(range(passed.first, passed.first + len(spans)), places)
@@ -122,5 +122,7 @@ def _reading(source: SourceRow, topic: Topic, beside: Beside, segment_id: UUID) 
 
 
 def _by(source: SourceRow, kind: KindSaid) -> str:
-    where = "the emails" if source.kind == SourceKind.THREAD else "the file"
+    where = {SourceKind.THREAD: "the emails", SourceKind.MEETING: "the notes of"}.get(
+        SourceKind(source.kind), "the file"
+    )
     return " ".join(f"{kind.who or 'Someone'}, in {where} {source.name}".split())[:300]

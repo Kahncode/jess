@@ -18,7 +18,7 @@ from jess.commands.effects.emails import ThreadRef
 from jess.commands.going_through.starting import go_through, go_through_thread
 from jess.commands.routines.events import FILE, MAIL, email_row, file_row, ids_of
 from jess.commands.routines.kinds import Moment, PartKind, PartRow, no_rows, register_part
-from jess.commands.sources.views import SourceState
+from jess.commands.sources.views import SourceKind, SourceState
 from jess.db.connection_models import Connection
 from jess.db.mail_models import EmailRow
 from jess.db.source_models import KeptFile, SourceReview, SourceRow
@@ -78,7 +78,8 @@ async def _documents(session: AsyncSession, settings: GoThroughSettings, moment:
     query = (
         select(SourceRow)
         .outerjoin(SourceReview, SourceReview.source_id == SourceRow.id)
-        .where(SourceRow.storage == "snapshot", SourceRow.state == SourceState.READY, ~made)
+        .where(SourceRow.kind != SourceKind.MEETING, SourceRow.storage == "snapshot")
+        .where(SourceRow.state == SourceState.READY, ~made)
     )
     if named := ids_of(moment.events, FILE):
         query = query.where(SourceRow.id.in_(named))

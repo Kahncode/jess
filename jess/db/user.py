@@ -116,6 +116,8 @@ BOOKKEEPING_TABLES = frozenset(
         "sorted_emails",
         "mail_drafts",
         "meeting_notes",
+        "notes_searches",
+        "found_notes",
         "contacts_made",
         "offered_times",
         "people_lookbacks",

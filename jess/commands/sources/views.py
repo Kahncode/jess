@@ -26,6 +26,8 @@ class SourceKind(StrEnum):
     RECORDING = "recording"
     # Of emails: only linked, its text stays in the mailbox
     THREAD = "thread"
+    # The notes of a meeting: copied, or only linked, as you chose for where they are
+    MEETING = "meeting"
 
 
 class SourceState(StrEnum):
@@ -56,6 +58,8 @@ class SourceView(BaseModel):
     # None with a failure: only Try now tries again
     next_try_at: datetime | None
     created_at: datetime
+    # Its text stays where it is, and only excerpts are kept: a thread, or a meeting's notes in a Drive
+    linked: bool
 
 
 class PassageView(BaseModel):
@@ -88,9 +92,10 @@ class SourceText(SourceView):
     # None: nobody asked, or its text isn't read yet
     going_through: GoingThroughView | None
 
-    # A thread's page in its mailbox. None for a file, and once its account is removed
+    # A thread's page in its mailbox, or that of notes which are only linked. None for a file, and once its account is
+    # removed
     link: str | None
-    # Of a thread, whose text stays in the mailbox, the excerpts kept
+    # Of one that is only linked, such as a thread, whose text stays in the mailbox, the excerpts kept
     passages: list[PassageView]
     # The position to ask from for the rest; None: there is no more
     next_position: int | None
@@ -214,20 +219,20 @@ async def get_source(session: AsyncSession, source_id: UUID, *, lock: bool = Fal
     return row
 
 
-async def thread_links(session: AsyncSession, source_ids: Collection[UUID]) -> dict[UUID, str]:
-    """Of those that are threads, each one's page in its mailbox. None once its account is removed."""
+async def outside_links(session: AsyncSession, source_ids: Collection[UUID]) -> dict[UUID, str]:
+    """Of those that are only linked, each one's page. A thread has none once its account is removed."""
     query = select(SourceRow.id, SourceRow.external_id, Connection.provider, Connection.name)
-    query = query.join(Connection, Connection.id == SourceRow.connection_id).where(SourceRow.id.in_(source_ids))
-    return {
+    query = query.join(Connection, Connection.id == SourceRow.connection_id)
+    query = query.where(SourceRow.id.in_(source_ids), SourceRow.kind == SourceKind.THREAD)
+    own = select(SourceRow.id, SourceRow.link).where(SourceRow.id.in_(source_ids), SourceRow.link.is_not(None))
+    return {row.id: row.link for row in await session.execute(own)} | {
         row.id: thread_page(Provider(row.provider), row.external_id, row.name) for row in await session.execute(query)
     }
 
 
 async def list_sources(session: AsyncSession, before: UUID | None = None) -> list[SourceView]:
     """The files, the newest first. `before`: those added before this one."""
-    query = (
-        select(SourceRow).where(SourceRow.kind != SourceKind.THREAD).order_by(SourceRow.id.desc()).limit(MOST_LISTED)
-    )
+    query = select(SourceRow).where(SourceRow.storage == "snapshot").order_by(SourceRow.id.desc()).limit(MOST_LISTED)
     if before is not None:
         query = query.where(SourceRow.id < before)
     return [view(each) for each in (await session.execute(query)).scalars()]
@@ -249,7 +254,7 @@ async def read_source(session: AsyncSession, source_id: UUID, position: int = 0)
     query = select(SourceReview).where(SourceReview.source_id == source_id).execution_options(populate_existing=True)
     review = (await session.execute(query)).scalar_one_or_none()
     through = None if review is None else GoingThroughView.model_validate(review)
-    link = (await thread_links(session, [source_id])).get(source_id)
+    link = (await outside_links(session, [source_id])).get(source_id)
     return SourceText(
         **view(row).model_dump(), going_through=through, link=link, passages=shown, next_position=following
     )
@@ -264,7 +269,7 @@ async def said_of_item(session: AsyncSession, item_id: UUID) -> list[PassageOf]:
         .where(SourceLink.item_id == item_id)
     )
     rows = (await session.execute(query.order_by(SourceLink.id))).all()
-    links = await thread_links(session, {source.id for source, _, _ in rows})
+    links = await outside_links(session, {source.id for source, _, _ in rows})
     return [passage_of(source, segment, excerpt, links.get(source.id)) for source, segment, excerpt in rows]
 
 

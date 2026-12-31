@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.after_meetings.in_the_wrap import without_notes
 from jess.commands.briefing.day import appointments
 from jess.commands.briefing.evening import wrapped_day
 from jess.commands.briefing.slipped import slipped_rows
@@ -71,6 +72,8 @@ async def empty_day(session: AsyncSession, now: datetime) -> str | None:
     if view.tasks or appointments(view) or any(each.problem is not None for each in view.calendars):
         return None
     if (await read_finished(session, span)).by_item or await slipped_rows(session, day, now):
+        return None
+    if await without_notes(session, now):
         return None
     return _NOTHING
 

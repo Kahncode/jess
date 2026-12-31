@@ -88,7 +88,9 @@ async def read_routines(call: Call, _: NoArguments) -> Result:
     " Write the words of a new part as the user said them. A part may also be built in (routines_read lists them), a"
     " script, for what code can do each time, or a skill: write and keep those it needs first. Each part gets what those"
     " before it found; a script gets it as `found`, when its Given has that. It starts at a time, or when something"
-    " happens: new mail, a file added, a meeting that ended, or a condition. Nothing changes until they tap yes: a new"
+    " happens: new mail, a file added, a meeting that ended, or a condition. To go through the notes after meetings, it"
+    " starts on those that ended and its part is the built-in meetings.go_through: a file attached to the event is looked"
+    " for by itself, and `services` in its settings names the connections that take notes, as the user calls them. Nothing changes until they tap yes: a new"
     " routine then runs once, and goes on when they have seen what it gave.",
     RoutineWanted,
     given_to=CHAT_ONLY,
