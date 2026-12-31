@@ -1,6 +1,6 @@
 # Learning from its work
 
-What is repeated is kept, once you say so. What breaks is mended without asking you about code. And Jess looks back on its work for one thing to do better (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §2](../spec/features/00-overview.md), D161, D164, D170 and D171 in [the decisions](../spec/decisions.md). Migration 0113; tables `script_repairs`, `asked_tasks` and `look_backs`, which are bookkeeping: they are in no change set.
+What is repeated is kept, once you say so. What breaks is mended without asking you about code. And Jess looks back on its work for one thing to do better (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §2](../spec/features/00-overview.md), D161, D164, D170 and D171 in [the decisions](../spec/decisions.md). Migrations 0113 and 0119; tables `script_repairs`, `asked_tasks` and `look_backs`, which are bookkeeping: they are in no change set.
 
 | Where | What |
 | --- | --- |
@@ -32,6 +32,8 @@ A crash is a mistake of the script. What it was given not being what it takes, a
 6. **After 3 tries,** one card (`scripts.stuck`) about what the script does, never its code: **Leave this one out**, **Try again**, or **Pause** for a routine. While it is open, and once left out, the same script isn't started on the same data. A script that is given nothing has no "this one", so it is left out that time only.
 7. **Tried again,** or run on the same data once its card was dismissed, the script goes on from the journal of what it had done, kept with the repair (`script_repairs.journal`) until it went to its end. The run that goes on has [the sources and the taint](outside-words.md) of the one that broke. A script that was changed since, and no longer makes the same calls, is stopped once, and the run is told that the next start is from the beginning. When it may have reached a service, the card says that trying again could send it again, in place of "Nothing is done twice". One that is given nothing goes on this way only after **Try again**, or in the chat that asked: otherwise it is new work.
 8. **Of a routine, only the part that broke runs again,** in the same run of it (`try_again` in `jess/commands/routines/chaining.py`): the parts before and after it did their work, and don't do it twice. A part in your words, or one that follows a skill, is told what it did and said before, with what it gave the script. A part you answer is a chat, so its card is the chat's, and it goes on there.
+
+**On the routine's page:** the repair keeps which routine it is of and the number of the try, noted as each starts (`script_repairs.routine` and `tries`), and each change is an event of the [live stream](backend.md). `GET /api/automations` gives the last ten of each routine as `repairs` (`of_routines.py`): `mending`, `mended`, `stuck`, with its card as `decision_id` while that is open, or `ended` when the run that mended it stopped. One that is mended raises no card and no notification.
 
 When no model can be asked, as at the spending limit, the sandbox is away, or you [locked the script](scripts.md), the run gets what the script said as it broke. A sub-run raises no card: the run that started it is told. A script that is a part of a routine is mended the same way; when it can't be, that part fails, and the parts after it go on.
 
