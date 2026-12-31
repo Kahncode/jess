@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.item_work.views import JessAtWork, jess_at_work
 from jess.commands.items.at_work import AgentAtWork, at_work
 from jess.commands.items.common import ItemRef, ItemView, get_item, view
 from jess.commands.items.labels import LabelView
@@ -63,6 +64,8 @@ class ItemDetail(ItemView):
     occurrence: OccurrenceView | None
     # Another agent of yours is on it: leave it to that one until then
     agent_at_work: AgentAtWork | None
+    # What Jess is doing on it, in the background
+    jess_at_work: JessAtWork | None
     # How it repeats, and its past and next occurrences
     repeat: Repeating
 
@@ -121,5 +124,6 @@ async def read_item(session: AsyncSession, item_id: UUID) -> ItemDetail:
         left_alone=await _left_alone(session, item.id),
         occurrence=(await current_occurrences(session, [item.id])).get(item.id),
         agent_at_work=(await at_work(session, [item.id])).get(item.id),
+        jess_at_work=await jess_at_work(session, item.id),
         repeat=await repeating(session, item.id),
     )

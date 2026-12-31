@@ -15,6 +15,7 @@ export const DEFAULT_KEYS = {
   yes: "y",
   change: "e",
   no: "n",
+  talk: "c",
   done: "d",
   open: "Enter",
   today: "t",

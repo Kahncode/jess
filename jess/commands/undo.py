@@ -172,4 +172,8 @@ async def undo(session: AsyncSession, change_set_id: UUID, *, actor: Actor, even
                 await stays_undone(session, changes)
     except IntegrityError as error:
         raise ConflictsError from error
+    if actor is Actor.YOU:
+        from jess.commands.looking_back.quiet import after_undo  # noqa: PLC0415 - it queues runs
+
+        await after_undo(session, change_set_id)
     return row.id

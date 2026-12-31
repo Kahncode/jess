@@ -86,6 +86,11 @@ async def check(
         return Checked(tree, (problem,))
     if tidy:
         tree = {path: looked.files.get(path, content) for path, content in tree.items() if is_library_file(path)}
+    return await run_tests(bench, tree, changed, packages)
+
+
+async def run_tests(bench: Bench, tree: Tree, changed: Collection[str], packages: Mapping[str, bytes]) -> Checked:
+    """The tests alone, of what changed and of all that uses it: passing them isn't passing the checks."""
     tests = tests_for(changed, tree)
     scripts = [script_name(path) for path in tree if is_script(path) and test_of(path) in tests]
     tested = await bench.run(

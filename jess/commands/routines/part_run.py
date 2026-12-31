@@ -6,12 +6,13 @@ is run as it is, with no model (`script_part`). The end of each starts the next.
 
 It has the tools of a chat, without what changes a routine, and the limits of a run nobody watches: what it finds in
 other people's words can't act without a card, and it stops at a spending limit. A question of its ends it, and your
-answer starts it again from there. What it said is its run's output, which is what the routine shows.
+answer starts it again from there. Tried again after a script of its broke, it is told what it did before. What it said is its run's output, which is what the routine shows.
 """
 
 import json
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
+from functools import partial
 from uuid import UUID
 
 from pydantic import BaseModel, field_validator
@@ -22,9 +23,9 @@ from jess.commands.calendars.days import zone_or_utc
 from jess.commands.decisions.views import database_now
 from jess.commands.layer import CommandError
 from jess.commands.models.roles import Role
-from jess.commands.routines.chaining import start_next
+from jess.commands.routines.chaining import AGAIN, start_next
 from jess.commands.routines.rows import routine_of
-from jess.commands.routines.told import told_before, what_to_do
+from jess.commands.routines.told import told_before, what_it_did, what_to_do
 from jess.commands.runs.agents import agent_job
 from jess.commands.runs.leases import HeldRun, finish_in
 from jess.commands.runs.parking import Parked
@@ -71,6 +72,10 @@ def outcome_of(said: PartSaid) -> Outcome:
 async def run_part(held: HeldRun) -> Outcome | Parked | None:
     from jess.commands.routines.script_part import run_script  # noqa: PLC0415 - the tools use the commands
 
+    before = None
+    if held.state is not None and AGAIN in held.state:
+        # It starts anew, and isn't an answer to go on from
+        before, held.state = UUID(held.state[AGAIN]), None
     goes_on = None if held.state is None else UUID(held.state[_STATE])
     async with held.record.transaction() as session:
         if goes_on is not None:
@@ -83,7 +88,7 @@ async def run_part(held: HeldRun) -> Outcome | Parked | None:
         shown, routine_id = (await session.execute(mine.where(RoutineRunPart.part_run_id == held.id))).one()
     # What it costs is the routine's, as is its limit
     held.routine = routine_of(routine_id)
-    ended = await _ended(held, shown, _with_a_model if shown.script is None else run_script)
+    ended = await _ended(held, shown, partial(_with_a_model, before=before) if shown.script is None else run_script)
     if isinstance(ended, Parked):
         return replace(ended, state={**ended.state, _STATE: str(shown.id)})
     async with held.record.transaction() as session:
@@ -107,7 +112,7 @@ async def _ended(
         return Outcome(result=RunResult.FAILED, output=type(error).__name__)
 
 
-async def _with_a_model(held: HeldRun, shown: RoutineRunPart) -> Outcome | Parked:
+async def _with_a_model(held: HeldRun, shown: RoutineRunPart, *, before: UUID | None) -> Outcome | Parked:
     from jess.agents.background import AgentTask, in_background  # noqa: PLC0415 - the agents use the commands
     from jess.agents.prompts import prompt  # noqa: PLC0415
     from jess.outside.gate import Gate  # noqa: PLC0415
@@ -118,7 +123,9 @@ async def _with_a_model(held: HeldRun, shown: RoutineRunPart) -> Outcome | Parke
         stable = prompt("routine-part", await assistant_name(session, get_settings().data.root))
     if held.state is None:
         # From an answer on, it has read them
-        told = "\n\n".join([told, *await _skill(held, shown), *_headed(await told_before(held, Gate(held), shown))])
+        gate = Gate(held)
+        told = "\n\n".join([told, *await _skill(held, shown), *_headed(await told_before(held, gate, shown))])
+        told += "" if before is None else f"\n\n{await what_it_did(held, gate, before)}"
     return await in_background(held, AgentTask(Role.CHAT, stable, told, PartSaid, outcome_of))
 
 

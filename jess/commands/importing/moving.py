@@ -66,6 +66,10 @@ async def look_after(session: AsyncSession) -> None:
     going = (await session.execute(query)).scalars().all()
     for each in dict.fromkeys([*going, *await imports_with_work(session)]):
         await advance(session, each)
+    from jess.commands.from_apps.moving import being_read, go_on_reading  # noqa: PLC0415 - it uses the imports
+
+    for each in await being_read(session):
+        await go_on_reading(session, each)
 
 
 async def advance(session: AsyncSession, import_id: UUID) -> None:

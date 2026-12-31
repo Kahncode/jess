@@ -90,7 +90,7 @@ async def go_back(request: Request, name: str, to: GoBackScript) -> Written[Scri
 
 @router.put("/{name}/pinned", responses=_NOT_FOUND)
 async def pin(session: Session, name: str, body: Pinned) -> Written[ScriptPage]:
-    """A pinned one is always among those every conversation starts with."""
+    """A pinned one is always among those every conversation starts with, and the weekly upkeep leaves it alone."""
     return await _done(session, name, PinScript(name=name, pinned=body.pinned))
 
 

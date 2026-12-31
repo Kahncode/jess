@@ -9,7 +9,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.decisions.kinds import AnyAnswer, ApprovalKind, DecisionKind, register_kind
+from jess.commands.decisions.kinds import AnyAnswer, ApprovalKind, CardWords, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseApproval, RaiseDecision, approval
 from jess.commands.decisions.templates import ApprovePayload, ChooseAnswer, ChoosePayload, Fact, Option, Template
 from jess.commands.decisions.views import DecisionView, database_now
@@ -23,6 +23,7 @@ from jess.commands.layer import Actor, Command, execute
 class ExamplePriority(DecisionKind):
     name = "examples.priority"
     template = Template.CHOOSE
+    words = CardWords.ITEMS
     undated = "An example"
 
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:
@@ -33,6 +34,7 @@ class ExamplePriority(DecisionKind):
 
 class ExampleDrop(ApprovalKind):
     name = "examples.drop"
+    words = CardWords.ITEMS
     undated = "An example"
 
     def describe(self, action: Command[Any]) -> ApprovePayload:

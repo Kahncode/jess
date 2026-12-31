@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.decisions.asked import asked_in
 from jess.commands.decisions.beside import EffectBeside
 from jess.commands.decisions.effects import ActionRef, close
-from jess.commands.decisions.kinds import AnyAnswer, ApprovalKind, register_kind
+from jess.commands.decisions.kinds import AnyAnswer, ApprovalKind, CardWords, register_kind
 from jess.commands.decisions.message import MessageShown
 from jess.commands.decisions.raising import Card, raise_card
 from jess.commands.decisions.templates import ApproveAnswer, ApprovePayload, Fact, Template
@@ -44,6 +44,7 @@ _MOST_FACTS, _MOST_CHANGES = 12, 8
 class EffectKind(ApprovalKind):
     name = "effects.approve"
     guarded = True
+    words = CardWords.RUN
     undated = "Nothing leaves Jess until you say yes"
 
     def describe(self, action: Command[Any]) -> ApprovePayload:

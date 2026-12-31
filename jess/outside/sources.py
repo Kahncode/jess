@@ -17,6 +17,7 @@ from pydantic import BaseModel
 from jess.commands.calendars.syncing import UnreadCalendar
 from jess.commands.calendars.views import BlockView, CalendarEventView, CalendarHealth
 from jess.commands.calendars.writes import LeftEvent
+from jess.commands.item_work.views import JessAtWork
 from jess.commands.items.at_work import AgentAtWork
 from jess.commands.items.common import ItemRef, ItemView
 from jess.commands.items.labels import LabelListed, LabelView
@@ -92,6 +93,7 @@ DECLARED: dict[type[BaseModel], Declared] = {
     OpenWait: Declared(Whose.PART),
     EventView: Declared(Whose.PART),
     AgentAtWork: Declared(Whose.PART),
+    JessAtWork: Declared(Whose.PART),
     BlockView: _ITEM,
     PlannedBlock: _ITEM,
     RemovedBlock: _ITEM,

@@ -14,6 +14,7 @@ from jess.commands.calendars.views import CalendarEventView
 from jess.commands.day.views import DayTask, DayView, read_day
 from jess.commands.injection.origins import outside_items
 from jess.commands.planning.offer_words import length_words
+from jess.commands.research.routine import held_by_a_limit
 from jess.commands.routines.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
 from jess.commands.routines.words import counted
 from jess.commands.travel.views import TripView
@@ -142,8 +143,10 @@ async def your_day(session: AsyncSession, _: NoSettings, now: datetime) -> list[
 
 async def tomorrow(session: AsyncSession, _: NoSettings, now: datetime) -> list[PartRow]:
     wrapped, zone = await wrapped_day(session, now)
-    day, things, outside = await _day(session, wrapped + timedelta(days=1), zone, now)
-    return _first(things, _open(day.tasks), outside) + _leaving(day.trips, day, now)[:1] + _unread(day)
+    day_on = wrapped + timedelta(days=1)
+    day, things, outside = await _day(session, day_on, zone, now)
+    limited = await held_by_a_limit(session, day_on, zone)
+    return _first(things, _open(day.tasks), outside) + _leaving(day.trips, day, now)[:1] + limited + _unread(day)
 
 
 DAY = register_part(

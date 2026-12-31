@@ -15,6 +15,7 @@ from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.conditions.specs import OnCondition
+from jess.commands.conditions.watch_state import looks, read_watch_state
 from jess.commands.conditions.words import WaitsFor, at_moment, moment, waiting
 from jess.commands.items.common import Status
 from jess.db.reminder_models import Condition, Reminder
@@ -100,11 +101,12 @@ async def said_back(
         return f"I'll remind you {_days(reminder.days_before)}, at {reminder.time_of_day:%H:%M}."
     assert condition is not None  # noqa: S101
     assert waits is not None  # noqa: S101
-    assert condition.deadline is not None  # noqa: S101 - a reminder's condition has one
-    deadline = await moment(session, condition.deadline)
-    line = f"I'll remind you when {waits.said}, or {deadline} at the latest."
+    latest = f", or {await moment(session, condition.deadline)} at the latest" if condition.deadline else ""
+    line = f"I'll remind you when {waits.said}{latest}."
+    if (watch := await read_watch_state(session, condition)) is not None and condition.fired_at is None:
+        line += f" {looks(condition, watch)}"
     if waits.unread and condition.fired_at is None:
-        line += " I can't read its calendar right now, so I'm waiting."
+        line += " I can't read it right now, so I'm waiting."
     return line
 
 

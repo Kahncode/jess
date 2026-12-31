@@ -13,6 +13,7 @@ import { automationsQuery } from "@/routes/automations/data";
 import { useAutomationWrites } from "@/routes/automations/writes";
 import { isShipped, type MadeRoutine, routinesQuery } from "@/routes/routines/data";
 import { shortWhen } from "@/routes/routines/schedule";
+import { useStart } from "@/routes/routines/use-start";
 import { WhenCard } from "@/routes/routines/when";
 import { useRoutineWrites } from "@/routes/routines/writes";
 import { refusalText } from "@/routes/settings/data";
@@ -91,6 +92,12 @@ function Moment({ routine, on, onTurn, setting, onSet }: MomentProps) {
   );
 }
 
+/** What sets its time. */
+function SetWhen(props: Parameters<typeof useStart>[0]) {
+  const { routine } = props;
+  return <WhenCard routine={routine} start={useStart(props)} title={`When: ${routine.name}`} />;
+}
+
 interface MomentsProps extends ReturnType<typeof useTurning> {
   routines: readonly MadeRoutine[];
 }
@@ -120,11 +127,10 @@ function Moments({ routines, isOn, turn }: MomentsProps) {
         </Lines>
       </Card>
       {open && (
-        <WhenCard
+        <SetWhen
           key={open.id}
           routine={open}
           writes={writes}
-          title={`When: ${open.name}`}
           onSaved={() => {
             setSetting(null);
           }}

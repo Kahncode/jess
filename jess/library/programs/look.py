@@ -6,7 +6,8 @@ import subprocess
 import sys
 
 # Jess's own, written for this run
-_NOT_OURS = ("--extend-exclude", "library/jess.py", "--extend-exclude", "library/planning.py")
+_OURS = ("library/jess.py", "library/planning.py", "library/watching.py")
+_NOT_OURS = tuple(each for path in _OURS for each in ("--extend-exclude", path))
 _TYPES = ("-m", "pyright", "--project", "pyproject.toml", "--pythonpath", sys.executable)
 
 

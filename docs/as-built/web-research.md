@@ -54,7 +54,9 @@ Tried on 28/12/26 through the real proxy with its certificate, once, from one co
 
 Under an answer, the pages its claims are from. In Show work, each search and page, and what was refused. No search and no page raises a card, but for the one that [proposes the home route](home-route.md#the-card), once ever and in Jess's own words.
 
-**Not built yet:** a script's step that asks a researcher, the tools of a connection as a search, and research before a task's slot.
+[Research before a task](task-research.md) and [Tell me when](watching.md) read the web too.
+
+**Not built yet:** a script's step that asks a researcher, and the tools of a connection as a search.
 
 ## Tests
 

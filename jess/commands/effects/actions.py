@@ -109,6 +109,8 @@ class Declared(FrozenData):
     file: FileChange | None = None
     # The tool of a connected server it uses, compared in the same way
     tool: ToolUse | None = None
+    # In place of one: all those a yes lets out, each once (`Grant.uses`). Each request names its own
+    uses: tuple[ToolUse, ...] = ()
 
     @model_validator(mode="after")
     def _recipients_are_others(self) -> Self:

@@ -26,15 +26,15 @@ Each shows nothing when it has nothing. "Coming up", "To decide", "Waiting on ot
 
 | Wrap | What |
 | --- | --- |
-| `wrap.done` | what got done, in order |
+| `wrap.done` | what got done, in order. [A task Jess finished](own-tasks.md) says so, with Undo |
 | `wrap.slipped` | what slipped, its new time, and the change set that Undo takes back |
 | `wrap.questions` | cards to decide by tomorrow, and what is asked of the tasks that slipped |
 | `wrap.send_list` | [the send list](#the-send-list) |
-| `wrap.tomorrow` | the first thing, and when to leave |
+| `wrap.tomorrow` | the first thing, when to leave, and that a spending limit stops [the research before its tasks](task-research.md) |
 
 - **Would miss its due date:** it is overdue, the last replan flagged it, or it is due within seven days with some of its work not planned before then.
 - **How long it took:** with three tasks done or more, up to three rows, never all, have `asks: "took"`: the longest that have an estimate. `POST /api/items/{id}/took` (`items.took`) keeps `quicker`, `about_right` or `longer` on the task (409 `not_done` before it is done). Nothing reads it yet.
-- **A day with nothing** planned, done or slipped is one line in the wrap, `silent`, with no notification. A calendar that can't be read isn't such a day. The built-in parts aren't asked, so an open question or a message to send isn't shown that evening. The parts of your own still run.
+- **A day with nothing** planned, done or slipped is one line in the wrap, `silent`, with no notification. A calendar that can't be read isn't such a day, nor one before a day whose research a spending limit stops. The built-in parts aren't asked, so an open question or a message to send isn't shown that evening. The parts of your own still run.
 - **The wrap's day** ends at 04:00, for work that ends past midnight. All its parts take it from `briefing/evening.py`: at midnight, tomorrow is the day that just began.
 
 ## What they say

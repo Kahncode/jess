@@ -1,6 +1,6 @@
 ---
 name: import
-description: The user has another assistant, app or folder of notes and wants what is in it here, or added an export of it to the chat.
+description: The user has another assistant, app or folder of notes and wants what is in it here, from an export or an app they connected.
 scripts: [export_prompt]
 ---
 # Bringing over what was elsewhere
@@ -9,7 +9,8 @@ The user brings a dump: any files, in any structure. Code unpacks it, takes the 
 
 ## When there is no dump yet
 
-- **From an app:** its own export is best. Ask for the format with the most in it: a table or JSON keeps dates, repeats and ids that a printed page loses. The user adds the file to this chat, as it is: a zip needs no unpacking.
+- **From an app they connected:** no export is needed. `import_look` lists those under `apps`, with their `service_id`. Offer it, and ask what to bring: all of it, or a part. Then `import_from_app`: `bring` is that part in the user's own words, as they wrote them here, and null for all of it. You read it with a script, in the background, and none of the app's actions is used. It says in this chat how much came beside what the app counts, and what it couldn't read. Going through it then starts by itself, so end your reply. Later the same again brings only what is new or changed.
+- **From another app:** its own export is best. Ask for the format with the most in it: a table or JSON keeps dates, repeats and ids that a printed page loses. The user adds the file to this chat, as it is: a zip needs no unpacking.
 - **From another assistant:** run `export_prompt` with `scripts_run`, giving the language the user writes in, and show its text whole, in a block they can copy. They paste it there and add the zip they get to this chat. When the script isn't there, write that message yourself: everything it holds, in files, in a zip, with a README that says what each folder is, and no password or key.
 - **From a few files or a pasted list:** no import is needed when it is short. Do what you do with any words of theirs.
 
@@ -20,6 +21,8 @@ Ask where it comes from only if you can't tell: it is the name the next import o
 1. `import_look` says which imports this chat has, how far each is and what stopped it.
 2. Start it with `import_go`, `do: start`. Say in one sentence what happens next: you look at all of it, then say what you found, in how many parts, and about what it costs.
 3. Leave the rest to its runs. Don't go through the dump yourself in the chat: what one part needs is read by the run of that part, and a long chat about files forgets the first ones.
+
+An app being read has the state `fetching`. `pause`, `go_on` and `stop` work there too: going on reads only what is left. When it paused by itself, `why` says what for: a connection to mend is in Settings, Connections.
 
 `pause` lets what is at work finish and starts nothing more; `go_on` takes it up where it was. `stop` is for good: what was kept stays, the open cards close. Say so before you stop one, unless they were clear.
 
@@ -66,3 +69,5 @@ The parts of notes are found and wait for now: say so when the user asks for the
 ## At the end
 
 When the last part is answered, a card offers a task to clean up where it came from: what came over, and what to turn off there, with a message to paste. It matters when the old assistant did things by itself, or both would do them. If the user asks before that, say how many parts are left.
+
+When it came from an app they connected and that app has an `action` for it, you can do that cleaning up: offer it, archiving before deleting. `import_clean_up` takes the action's name, its arguments with `"{id}"` where the id goes, and the kind of thing when there are several. One card shows them all and asks once, 500 things at most: ask again for the rest. Only what they kept is touched, and what it came to is said in this chat.

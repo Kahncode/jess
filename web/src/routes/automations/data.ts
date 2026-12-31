@@ -9,12 +9,13 @@ export type Automation = Schemas["AutomationView"];
 export type Kind = Automation["kind"];
 export type Group = Automation["group"];
 export type Run = Schemas["RunView"];
+export type Repair = Schemas["RepairView"];
 
-// A pause, a skip or a move is a command (change_sets); a run, its result and the next time are the worker's
+// A pause, a skip or a move is a command (change_sets); a run, its result the next time and a repair are the worker's
 export const automationsQuery = liveQuery({
   queryKey: ["automations"],
   queryFn: async () => dataOf(await api.GET("/api/automations")),
-  tables: ["change_sets", "runs", "wakes", "cost_entries"],
+  tables: ["change_sets", "runs", "wakes", "cost_entries", "script_repairs"],
 });
 
 export const GROUPS: Record<Group, string> = {
@@ -47,6 +48,10 @@ export const NEW_ROUTINE = "new";
 
 /** Those made of parts, which have a page of their own (jess/commands/routines/rows.py). */
 export const isMade = ({ routine }: Automation) => routine?.startsWith("routines.r") ?? false;
+
+/** The script Jess is mending in it, or couldn't mend and asks about. */
+export const troubleOf = ({ repairs }: Automation): Repair | null =>
+  repairs.find(({ state, decision_id }) => state === "mending" || decision_id !== null) ?? null;
 
 export interface Filters {
   /** The space chosen on this device, or null for all. */

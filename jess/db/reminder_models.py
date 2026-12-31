@@ -13,15 +13,29 @@ Conditions and reminders (tech §3.3, §3.4; features §3, §8).
 """
 
 from datetime import datetime, time
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, SmallInteger, Text, Time, Uuid, false
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    SmallInteger,
+    Text,
+    Time,
+    Uuid,
+    false,
+)
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from jess.db.base import Base, created_at_column, user_id_column
 from jess.db.item_models import STATUSES
 
-CONDITION_KINDS = "('items.status', 'time.passed', 'events.ended', 'events.changed', 'mail.replied')"
+CONDITION_KINDS = "('items.status', 'time.passed', 'events.ended', 'events.changed', 'mail.replied', 'watch.script')"
 CONDITION_CHECKS = {
     "kind": f"kind IN {CONDITION_KINDS}",
     "what": (
@@ -36,6 +50,12 @@ CONDITION_CHECKS = {
         " WHEN kind = 'mail.replied'"
         " THEN account_id IS NOT NULL AND thread_id IS NOT NULL AND calendar_id IS NULL AND event_id IS NULL"
         " ELSE account_id IS NULL AND calendar_id IS NULL AND event_id IS NULL AND thread_id IS NULL END"
+    ),
+    "watch": (
+        "CASE kind WHEN 'watch.script' THEN says IS NOT NULL AND script IS NOT NULL AND every_min BETWEEN 15 AND 10080"
+        " AND (page IS NULL) <> (tool_id IS NULL) AND (tool_id IS NULL) = (arguments IS NULL)"
+        " ELSE says IS NULL AND script IS NULL AND every_min IS NULL"
+        " AND page IS NULL AND tool_id IS NULL AND arguments IS NULL END"
     ),
     "status": f"status IN {STATUSES}",
     "fired": "(fired_at IS NULL) = (fired_by IS NULL) AND (fired_at IS NULL) = (fired_for IS NULL)",
@@ -81,6 +101,15 @@ class Condition(Base):
     event_id: Mapped[str | None] = mapped_column(Text)
     # mail.replied: the thread, of the account above, by the provider's id
     thread_id: Mapped[str | None] = mapped_column(Text)
+    # watch.script: what it waits for, after "when"; the script of the library that tells; and what it is given: a page of
+    # the web, or the answer of a tool that reads, of a service the user connected (its id, as the tool may go)
+    says: Mapped[str | None] = mapped_column(Text)
+    script: Mapped[str | None] = mapped_column(Text)
+    page: Mapped[str | None] = mapped_column(Text)
+    tool_id: Mapped[UUID | None] = mapped_column(Uuid)
+    arguments: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # And how often it looks, in minutes
+    every_min: Mapped[int | None] = mapped_column(Integer)
     deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     fired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     fired_by: Mapped[str | None] = mapped_column(Text)
@@ -101,6 +130,8 @@ class ConditionState(Base):
     user_id: Mapped[UUID] = user_id_column()
     state: Mapped[str | None] = mapped_column(Text)
     checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # The last run that looked, for a check that needs one
+    run_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("runs.id"))
 
 
 class Reminder(Base):

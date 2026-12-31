@@ -5,7 +5,7 @@ What a chat's model reads (tech §4.5), in one order, so that the provider's cac
    chat's item, your soul file, the indexes of the scripts and the skills, the core facts, then the tools. Kept with the chat until it is compacted, so it is byte for byte the same in every
    turn: what you save meanwhile is read from then on.
 2. The boundary of the cache (`jess.agents.loop`).
-3. What was said, then what is true now: the time, the chat's items or page of the brain, your scheduling rules, how the
+3. What was said, then what is true now: the time, the chat's items, card of the Inbox or page of the brain, your scheduling rules, how the
    interview about your writing goes, the work it handed over, the guide you are on, and the core facts once they aren't those of the stable part.
    Each is given again only once it changed, so nothing said before is rewritten.
 """
@@ -23,10 +23,12 @@ from pydantic_ai.messages import ModelMessage, ModelRequest, UserPromptPart
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.agents.about_items import ITEM_LENGTH, tell_items
 from jess.agents.history import restored, settled
 from jess.agents.prompts import prompt
 from jess.ai.failures import RequestRefusedError
 from jess.assistant import assistant_name
+from jess.chat.cards_told import tell_cards
 from jess.chat.pictures import with_pictures
 from jess.chat.routines import before_part, routine_part
 from jess.chat.runs_of import live_work
@@ -36,7 +38,6 @@ from jess.commands.agreement.texts import how_to_work
 from jess.commands.brain import core
 from jess.commands.brain.loaded import pages_now
 from jess.commands.decisions.views import item_space
-from jess.commands.items.read import read_item
 from jess.commands.library.listing import script_index, spaces_of
 from jess.commands.runs.leases import HeldRun
 from jess.commands.scheduling.rules import list_rules
@@ -49,8 +50,8 @@ from jess.outside.gate import Gate
 from jess.outside.markers import alike, cut
 from jess.tools.loaded import CORE_LOADED, Loaded, loaded_in, record_sources
 
-# The budget of what is true now: the first items of the chat, each cut at this many characters
-_MOST_ITEMS, _ITEM_LENGTH = 5, 12_000
+# The budget of what is true now: the first items of the chat, each cut (`tell_items`)
+_MOST_ITEMS = 5
 _WORK = "work in the background now"
 
 
@@ -153,9 +154,14 @@ async def _work_now(session: AsyncSession, chat_id: UUID) -> str:
 
 
 async def about_now(held: HeldRun, gate: Gate, chat: Chat) -> list[str]:
-    """What the chat is on: its items, the page it was opened on, and for a part of a routine what came before it."""
+    """What the chat is on: its items, its card of the Inbox, the page it was opened on, and for a part of a routine what came before it."""
     items = await items_now(held.work(), gate, chat.id)
-    return [items, *await page_now(held.work(), gate, chat.page), *await before_part(held, gate, chat.id)]
+    return [
+        items,
+        *await cards_now(held.work(), gate, chat.id),
+        *await page_now(held.work(), gate, chat.page),
+        *await before_part(held, gate, chat.id),
+    ]
 
 
 async def items_now(work: Work, gate: Gate, chat_id: UUID) -> str:
@@ -165,17 +171,17 @@ async def items_now(work: Work, gate: Gate, chat_id: UUID) -> str:
     Before the turn's own transaction: a check calls a model.
     """
     async with work.transaction() as session:
-        items = [await read_item(session, each) for each in (await linked_items(session, chat_id))[:_MOST_ITEMS]]
-    said = []
-    for item in items:
-        loaded = loaded_in(item)
-        shown = await gate.answer(item, loaded.items, loaded.whole)
-        loaded.untrusted |= shown.untrusted
-        async with work.transaction() as session:
-            await record_sources(session, gate.held.id, loaded)
-        kept = {name: each for name, each in shown.content.items() if each is not None}
-        said.append(cut(json.dumps(kept, ensure_ascii=False), _ITEM_LENGTH))
+        about = (await linked_items(session, chat_id))[:_MOST_ITEMS]
+    said = await tell_items(work, gate, about)
     return _block("items of this chat", "\n".join(said) or "None")
+
+
+async def cards_now(work: Work, gate: Gate, chat_id: UUID) -> list[str]:
+    """The card of the Inbox the chat is about, and what was answered in it: sources of its run, checked and marked."""
+    if (told := await tell_cards(work, gate, chat_id)) is None:
+        return []
+    in_hand, closed = told
+    return [_block("inbox card", in_hand), _block("inbox cards before it", closed)]
 
 
 async def page_now(work: Work, gate: Gate, path: str | None) -> list[str]:
@@ -190,7 +196,7 @@ async def page_now(work: Work, gate: Gate, path: str | None) -> list[str]:
         page = pages.read(path)
         await record_sources(session, gate.held.id, loaded_in(page))
     shown = (await gate.answer(page, ())).content
-    return [_block("page of the brain", f"{shown['path']}\n{cut(shown['text'], _ITEM_LENGTH)}")]
+    return [_block("page of the brain", f"{shown['path']}\n{cut(shown['text'], ITEM_LENGTH)}")]
 
 
 def _json(models: Iterable[BaseModel]) -> str:

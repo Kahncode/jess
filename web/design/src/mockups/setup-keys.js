@@ -1,6 +1,6 @@
 // Set up: Keys and formats. The shortcuts here are the ones every screen uses, so changing one works at once.
 const KEYS = {
-  defaults: { add: 'q', next: 'j', previous: 'k', undo: 'z', one: '1', two: '2', three: '3', yes: 'y', change: 'e', no: 'n', done: 'd', open: 'Enter' },
+  defaults: { add: 'q', next: 'j', previous: 'k', undo: 'z', one: '1', two: '2', three: '3', yes: 'y', change: 'e', no: 'n', talk: 'c', done: 'd', open: 'Enter' },
   shown: true,
   action(event) { const key = keyName(event); return Object.keys(this.now).find(a => this.now[a] === key); },
   kbd(action) { return this.shown ? `<kbd>${this.now[action]}</kbd>` : ''; },
@@ -11,7 +11,7 @@ KEYS.now = { ...KEYS.defaults };
   const GROUPS = [
     ['Anywhere', { add: 'Add something' }],
     ['In a list', { next: 'Next', previous: 'Previous', undo: 'Undo' }], ['Answering a question', { one: 'First option', two: 'Second option', three: 'Third option' }],
-    ['Answering an approval', { yes: 'Yes, send or do it', change: 'Change it', no: 'No, or wait' }], ['On a task', { done: 'Done', open: 'Open its page' }],
+    ['Answering an approval', { yes: 'Yes, send or do it', change: 'Change it', no: 'No, or wait' }], ['On an Inbox card', { talk: 'Talk about it' }], ['On a task', { done: 'Done', open: 'Open its page' }],
   ];
   const NAMES = Object.assign({}, ...GROUPS.map(g => g[1]));
   const REGIONS = { '': 'Same as this browser', FR: 'France', DE: 'Germany', NL: 'Netherlands', GB: 'United Kingdom', SE: 'Sweden', CA: 'Canada', US: 'United States' };

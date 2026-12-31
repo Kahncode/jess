@@ -14,6 +14,7 @@ from jess.commands.day.finished import read_finished
 from jess.commands.day.views import read_day
 from jess.commands.injection.origins import outside_items
 from jess.commands.items.common import Status
+from jess.commands.research.routine import held_by_a_limit
 from jess.commands.routines.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
 from jess.commands.routines.shipped import quiet_when
 from jess.commands.routines.spec import Shipped
@@ -36,12 +37,17 @@ async def done(session: AsyncSession, _: NoSettings, now: datetime) -> list[Part
     finished = (await read_finished(session, span)).by_item
     query = select(Item).where(Item.id.in_(finished), Item.status != Status.DROPPED)
     items = sorted((await session.execute(query)).scalars(), key=lambda each: (finished[each.id].at, each.id))
-    asked, outside = _asked(items), await outside_items(session, finished)
+    asked, outside = (
+        _asked([each for each in items if not finished[each.id].by_jess]),
+        await outside_items(session, finished),
+    )
     return [
         PartRow(
             text=each.title,
             untrusted=each.id in outside,
             link=RowLink(to="item", id=str(each.id)),
+            note="Done by me" if finished[each.id].by_jess else None,
+            undo=finished[each.id].change_set_id if finished[each.id].by_jess else None,
             asks="took" if each.id in asked else None,
         )
         for each in items
@@ -71,6 +77,8 @@ async def empty_day(session: AsyncSession, now: datetime) -> str | None:
     if view.tasks or appointments(view) or any(each.problem is not None for each in view.calendars):
         return None
     if (await read_finished(session, span)).by_item or await slipped_rows(session, day, now):
+        return None
+    if await held_by_a_limit(session, day + timedelta(days=1), zone):
         return None
     return _NOTHING
 

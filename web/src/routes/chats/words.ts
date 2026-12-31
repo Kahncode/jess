@@ -5,6 +5,7 @@ import type { Status } from "@/components/surfaces";
 import type { Formatter } from "@/lib/format";
 import { plainText } from "@/lib/markdown";
 import { written } from "@/lib/markers";
+import { titleOf } from "@/routes/inbox/mail-words";
 import type { Answers } from "@/shell/answers-context";
 import type { Changed, Chat, Listed, Message, Work } from "./data";
 
@@ -92,17 +93,36 @@ export function changeWords(format: Formatter, { kind, was, now }: Changed): str
   return kind === "added" ? "Added" : "Changed";
 }
 
-type Approval = Schemas["DecisionView"];
+type Card = Schemas["DecisionView"];
 
-/** What you answered to an approval; null while it waits. */
-export function answerWords(format: Formatter, card: Approval): string | null {
+/** The Inbox card a chat is on now; none: it is about none, or went through them all. */
+export const inHand = ({ cards }: Pick<Chat, "cards">): Card | undefined =>
+  cards.find(({ state }) => state === "open");
+
+/** What you answered, before the card's title: "You said yes". */
+function youSaid({ answer, payload }: Card): string {
+  if (answer?.template === "choose" && payload.template === "choose") {
+    const chosen = payload.options.find(({ key }) => key === answer.option);
+    return `You answered “${chosen?.label ?? answer.option}”`;
+  }
+  if (answer?.template === "confirm" && payload.template === "confirm")
+    return `You answered “${answer.confirmed ? payload.yes_label : payload.no_label}”`;
+  if (answer?.template === "fill_in") return `You answered “${answer.value}”`;
+  return `You said ${answer?.template === "approve" && answer.approved ? "yes" : "no"}`;
+}
+
+/** What you answered to a card, or how it closed; null while it waits. */
+export function answerWords(format: Formatter, card: Card): string | null {
   if (card.state === "open") return null;
-  const title = card.payload.title;
+  const title = titleOf(card);
   if (card.state === "dismissed") return `No longer needed: ${title}`;
-  if (card.state === "expired") return `Nobody answered, so it is a no: ${title}`;
-  const yes = card.answer?.template === "approve" && card.answer.approved;
-  const time = card.answered_at ? `, ${format.when(card.answered_at)}` : "";
-  return `You said ${yes ? "yes" : "no"}: ${title}${time}`;
+  if (card.state === "expired")
+    return card.payload.template === "approve" || card.payload.template === "confirm"
+      ? `Nobody answered, so it is a no: ${title}`
+      : `Nobody answered in time: ${title}`;
+  const comma = title.endsWith("?") ? "" : ",";
+  const time = card.answered_at ? `${comma} ${format.when(card.answered_at)}` : "";
+  return `${youSaid(card)}: ${title}${time}`;
 }
 
 type Refused = Answers["refused"];
@@ -113,8 +133,9 @@ export const forYourYes = ({ approvals }: Pick<Chat, "approvals">, refused: Refu
 
 /** What the chat makes, beside it: the name of the panel. null: nothing yet. */
 export function makes(chat: Chat, refused: Refused): string | null {
-  const { changed, items, made, page } = chat;
+  const { cards, changed, items, made, page } = chat;
   if (forYourYes(chat, refused).length) return "For your yes";
+  if (cards.length) return "In your Inbox";
   if (made) return made.name;
   if (changed.length) return "The changes";
   return items.length || page ? "About" : null;

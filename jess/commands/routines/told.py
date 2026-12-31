@@ -2,6 +2,7 @@
 
 import json
 from typing import TYPE_CHECKING, Any
+from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -52,3 +53,21 @@ async def told_before(held: HeldRun, gate: Gate, shown: RoutineRunPart) -> str |
     async with held.record.transaction() as session:
         await record_sources(session, held.id, loaded)
     return json.dumps(told.content["parts"], ensure_ascii=False)
+
+
+async def what_it_did(held: HeldRun, gate: Gate, run_id: UUID) -> str:
+    """Of a part that is tried again: what it did and said the first time, so that it does only what is left."""
+    from jess.commands.looking_back.material import Did, Said, Step, read_run  # noqa: PLC0415 - it uses the skills
+    from jess.outside.sources import Whose, declare  # noqa: PLC0415 - as above
+
+    declare(Did, Whose.YOURS)
+    for each in (Said, Step):
+        declare(each, Whose.ROW)
+    async with held.record.transaction() as session:
+        did = await read_run(session, run_id)
+    told = await gate.answer(did, ())
+    return (
+        "# You did this part before\n\nA script broke then, and the user said to try it again. Run it again with what it"
+        " was given: it goes on from where it was. Then finish the part, and don't do again what is done below.\n\n"
+        f"{json.dumps(told.content, ensure_ascii=False)}"
+    )
