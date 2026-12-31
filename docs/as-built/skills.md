@@ -70,4 +70,4 @@ Copied at the first use after a release (`shipping.py`). One you never changed i
 
 ## Tests
 
-`tests/test_skills.py` (limits, changes by hand, parking, releases), `tests/test_skills_in_routines.py` (the example, corrections, the fix, the card), `tests/test_brain_skills.py` (the page, editing, going back, locked, a draft edited then used, no code in what a card says), `tests/test_skills_security.py` (no tool from a skill, no effect from one unchecked, one from outside, the theme's draft).
+`tests/test_skills.py` (limits, changes by hand, parking, releases), `tests/test_skills_in_routines.py` (the example, corrections, the fix, the card), `tests/test_brain_skills.py` (the page, editing, going back, locked, a draft edited then used, no code in what a card says), `tests/test_skills_security.py` (no tool from a skill, no effect from one unchecked, one from outside, the theme's draft), `tests/test_hostile_package.py` (one you took that orders what you know sent out, [with the real proxy](egress.md#tests)).

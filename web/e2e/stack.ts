@@ -53,17 +53,18 @@ function inDatabase(statements: string, ...variables: string[]): void {
   inContainer("postgres", psql, ["--user", "postgres"], statements);
 }
 
-// The brain's pages, which are files: those of the journey before would still be there
-const FORGET_THE_PAGES = `
+// The brain's pages, the scripts and the skills, which are files: those of the journey before would still be there
+const FORGET_THE_FILES = `
 import shutil
 from jess.settings import get_settings
-shutil.rmtree(get_settings().data.root / "brain", ignore_errors=True)
+for folder in ("brain", "skills"):
+    shutil.rmtree(get_settings().data.root / folder, ignore_errors=True)
 `;
 
 /** Jess as just installed: no user, no passkey, nothing of theirs. */
 export function emptyJess(): void {
   inDatabase(FORGET_THE_USER);
-  inContainer("api", ["python", "-c", FORGET_THE_PAGES]);
+  inContainer("api", ["python", "-c", FORGET_THE_FILES]);
   // How you write is a file: the next journey would find what this one saved
   const written = ["-ignore_readdir_race", "-path", "/srv/jess/data/writing/*", "-delete"];
   inContainer("api", ["find", "/srv/jess/data", ...written]);
