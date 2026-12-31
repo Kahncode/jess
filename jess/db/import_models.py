@@ -31,7 +31,7 @@ class ImportRow(Base):
     __tablename__ = "imports"
     __table_args__ = (
         CheckConstraint("length(source) BETWEEN 1 AND 200", name="source"),
-        CheckConstraint("state IN ('uploading', 'reading', 'ready', 'failed')", name="state"),
+        CheckConstraint("state IN ('fetching', 'uploading', 'reading', 'ready', 'failed')", name="state"),
         CheckConstraint("(state = 'failed') = (failure IS NOT NULL) AND (failure IS NULL) = (why IS NULL)", name="why"),
         CheckConstraint("(state = 'ready') = (read_at IS NOT NULL)", name="read_at"),
         CheckConstraint("tries >= 0", name="tries"),
@@ -47,7 +47,7 @@ class ImportRow(Base):
     chat_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("chats.id", ondelete="SET NULL"), index=True)
     # Where it comes from, as you call it: the next dump with this name is compared with this one
     source: Mapped[str] = mapped_column(Text)
-    # `uploading`, then `reading` what is in it, then `ready` or `failed`
+    # `uploading`, or `fetching` it from an app (`import_app_models`), then `reading` what is in it, then `ready` or `failed`
     state: Mapped[str] = mapped_column(Text, server_default="uploading")
     failure: Mapped[str | None] = mapped_column(Text)
     why: Mapped[str | None] = mapped_column(Text)
@@ -86,6 +86,8 @@ class ImportFile(Base):
     user_id: Mapped[UUID] = user_id_column()
     name: Mapped[str] = mapped_column(Text)
     size_bytes: Mapped[int] = mapped_column(BigInteger)
+    # Of a page read from an app: its id there
+    external_id: Mapped[str | None] = mapped_column(Text)
 
 
 class ImportPiece(Base):
@@ -94,7 +96,7 @@ class ImportPiece(Base):
     __tablename__ = "import_pieces"
     __table_args__ = (
         CheckConstraint("file > 0 AND row_number > 0", name="numbers"),
-        CheckConstraint("row_number IS NOT NULL OR (table_name IS NULL AND external_id IS NULL)", name="row"),
+        CheckConstraint("row_number IS NOT NULL OR table_name IS NULL", name="row"),
         CheckConstraint("sha256 ~ '^[0-9a-f]{64}$'", name="sha256"),
         CheckConstraint("compared IN ('same', 'changed', 'new', 'refused')", name="compared"),
         CheckConstraint("(compared = 'new') = (earlier_id IS NULL)", name="earlier"),
@@ -115,9 +117,10 @@ class ImportPiece(Base):
     # Its number on the disk, and where it was in the dump
     file: Mapped[int] = mapped_column(Integer)
     path: Mapped[str] = mapped_column(Text)
-    # Of a row: its table, when the file has several, where it is there, and its id in the tool it comes from
+    # Of a row: its table, when the file has several, and where it is there
     table_name: Mapped[str | None] = mapped_column(Text)
     row_number: Mapped[int | None] = mapped_column(Integer)
+    # Its id in the tool it comes from: a row's, or a page's that was read from an app
     external_id: Mapped[str | None] = mapped_column(Text)
     media_type: Mapped[str] = mapped_column(Text)
     readable: Mapped[bool] = mapped_column(Boolean)
@@ -140,3 +143,5 @@ class ImportPiece(Base):
     became_kind: Mapped[str | None] = mapped_column(Text)
     became_ref: Mapped[str | None] = mapped_column(Text)
     became_version: Mapped[str | None] = mapped_column(Text)
+    # When Jess archived or deleted it where it came from, with your yes
+    cleaned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

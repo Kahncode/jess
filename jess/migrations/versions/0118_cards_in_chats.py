@@ -1,8 +1,8 @@
 """
 The Inbox cards talked about in a chat
 
-Revision ID: 0117
-Revises: 0116
+Revision ID: 0118
+Revises: 0117
 Create Date: 2026-12-31
 """
 
@@ -13,8 +13,8 @@ from alembic import op
 
 from jess.migrations.user_data import created_at_column, protect_user_rows, run_sql_script, user_fk, user_id_column
 
-revision: str = "0117"
-down_revision: str | None = "0116"
+revision: str = "0118"
+down_revision: str | None = "0117"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

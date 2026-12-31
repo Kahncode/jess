@@ -158,6 +158,8 @@ _NOT_DECLARED = _stopped("refused", "not_declared", "The script doesn't name thi
 
 async def _started(held: HeldRun, name: str, arguments: dict[str, Any]) -> UUID:
     call_id = uuid.uuid7()
+    if name in TOOLS and TOOLS[name].unrecorded:
+        arguments = {}
     async with held.record.transaction() as session:
         values = {"id": call_id, "user_id": await require_user(session), "run_id": held.id, "status": "running"}
         await session.execute(insert(ToolCall).values(**values, tool=name, arguments=arguments))

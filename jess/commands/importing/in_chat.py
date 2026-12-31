@@ -47,3 +47,9 @@ async def say(session: AsyncSession, chat_id: UUID, run_id: UUID, text: str) -> 
     said = marked(text, new_mark()) if tainted else text
     steps = [ModelRequest(parts=[UserPromptPart(content=f"[an import, looked at in the background]\n{said}")])]
     await add_reply(session, chat_id, run_id, ended="answer", text=text, steps=stored(steps))
+
+
+async def last_run(session: AsyncSession, import_id: UUID) -> UUID | None:
+    """The last that worked on it."""
+    query = select(HandedWork.run_id).where(HandedWork.import_id == import_id).order_by(HandedWork.id.desc()).limit(1)
+    return (await session.execute(query)).scalar_one_or_none()

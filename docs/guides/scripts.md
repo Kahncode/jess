@@ -138,6 +138,10 @@ def run(given: Given) -> Answer:
 
 A script named `reader_of_<start>__<ending>` reads every file of that kind you add ([as built](../as-built/sources.md#any-other-kind)). It takes `file`, a path, and gives `parts`, each with its `place` and `text`. It may need packages, and nothing else. Jess writes them by the prompt [write-reader.md](../../jess/agents/prompts/write-reader.md), and never changes one by itself.
 
+## A script that reads an app
+
+A script named `import_of_<service>_<8 hex digits>` reads an app the user connected, for an import ([as built](../as-built/imports.md#from-a-connected-app)). It declares `import_app_read` and `import_app_keep`, with `import_app_where` and `import_app_save` when it needs them, and nothing else: no other tool, package, host or key. Only the run that reads the app has these tools, so it works nowhere else. Jess writes it by the prompt [write-importer.md](../../jess/agents/prompts/write-importer.md), which says what it must do, and mends it when it is wrong.
+
 ## In tests
 
 A test has no network, and nothing answers the tools. Give stand-ins, with pytest's `monkeypatch`:
