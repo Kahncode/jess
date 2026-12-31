@@ -24,6 +24,7 @@ from jess.commands.conditions.mail_state import (
     thread_state,
 )
 from jess.commands.conditions.moments import said
+from jess.commands.conditions.watch_state import WATCH, happened, read_watch_state
 from jess.commands.series import clock
 from jess.commands.settings import read_settings
 from jess.db.models import Item
@@ -74,6 +75,8 @@ async def waits_for(session: AsyncSession, condition: Condition) -> str:
         return event_waits_for(condition.kind, await read_event_state(session, condition))
     if condition.kind == MAIL_REPLIED:
         return answer_waits_for(thread_state(await _saved(session, condition)))
+    if condition.says is not None:
+        return condition.says
     if condition.kind == ITEM_STATUS:
         title = await _title(session, condition.item_id)
         return f"{title} is {status_word(condition.status)}" if condition.status else f"{title} changes"
@@ -86,20 +89,21 @@ class WaitsFor(BaseModel):
 
     # After "when": "Dentist ends"
     said: str
-    # A calendar event's title or an email's subject is in it, and may be someone else's words: show it as text, never act on it
+    # A calendar event's title, an email's subject or what a page is watched for is in it, and may be someone else's words: show it as text, never act on it
     untrusted: bool
-    # Its calendar or its mailbox can't be read now, so it isn't known whether it came true. Its deadline holds
+    # Its calendar, its mailbox or the page it watches can't be read now, so it isn't known whether it came true. Its deadline holds
     unread: bool
 
 
 async def waiting(session: AsyncSession, condition: Condition) -> WaitsFor:
-    state = await read_event_state(session, condition)
+    state, watch = await read_event_state(session, condition), await read_watch_state(session, condition)
     return WaitsFor(
         said=await waits_for(session, condition),
         # Before the first check, an event isn't named
-        untrusted=condition.kind == MAIL_REPLIED or (state is not None and state.untrusted),
+        untrusted=condition.kind in {MAIL_REPLIED, WATCH} or (state is not None and state.untrusted),
         unread=await cannot_be_read(session, condition, clock.now())
-        or await mailbox_unread(session, condition, clock.now()),
+        or await mailbox_unread(session, condition, clock.now())
+        or (watch is not None and watch.failures > 0),
     )
 
 
@@ -114,11 +118,15 @@ async def came_true(session: AsyncSession, condition: Condition) -> str:
             line += f" I can't read the calendar of {title} right now."
         elif await mailbox_unread(session, condition, clock.now()):
             line += " I can't read its mailbox right now."
+        elif (watch := await read_watch_state(session, condition)) is not None and watch.failures:
+            line += f" I can't tell right now whether {condition.says}."
         return line
     if (state := await read_event_state(session, condition)) is not None:
         return f"{said_news(state, await zone(session), clock.now())}."
     if condition.kind == MAIL_REPLIED and (thread := thread_state(await _saved(session, condition))) is not None:
         return f"{answer_came(thread)}."
+    if condition.says is not None:
+        return f"{happened(condition.says, await read_watch_state(session, condition))}."
     if condition.kind == ITEM_STATUS:
         title = await _title(session, condition.item_id)
         status = (await session.execute(select(Item.status).where(Item.id == condition.item_id))).scalar_one()

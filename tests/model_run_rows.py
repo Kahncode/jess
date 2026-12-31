@@ -56,6 +56,10 @@ MODEL_RUNS = {
     ("mail.chase_run", "shared"): ModelRun(frozenset({"effects.request", "decisions.raise"}), tainted=True),
     # What you changed in a draft: a line to offer for your page
     ("mail.learn_run", "shared"): ModelRun(frozenset({"decisions.raise"}), tainted=True),
+    # A look at a page or a service: it tells you once, or says that it can't tell. The script is another run's to write
+    ("conditions.look", "shared"): ModelRun(
+        frozenset({"conditions.fire", "conditions.tells_again", "decisions.raise", "library.keep_watch"}), tainted=True
+    ),
 }
 
 
@@ -75,8 +79,10 @@ OF_SKILLS = {"skills.fix_run"}
 OF_SOURCES = {"sources.read_run", "sources.go_run"}
 # That of a part of a dump: tests/test_importing_security.py
 OF_IMPORTS = {"imports.part_run"}
+# That of a watch, with the one that mends its script: tests/test_watching.py
+OF_WATCHES = {"conditions.look"}
 # Each has a test of its own, not the one of the others
-TESTED_APART = OF_MAIL | OF_SKILLS | OF_SOURCES | OF_IMPORTS
+TESTED_APART = OF_MAIL | OF_SKILLS | OF_SOURCES | OF_IMPORTS | OF_WATCHES
 # Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `routine` and `part_try` rows,
 # and of the `background` row for a chat's work and a task's, less what each may not (test_handed_work_security.py,
 # test_task_work_security.py). The one that groups an import has those of the `import` row, and the one that reads an

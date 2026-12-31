@@ -36,7 +36,7 @@ async def research(held: HeldRun, question: str, clock: Callable[[], datetime]) 
     web = OnTheWeb()
     async with held.work().transaction() as session:
         asked = addresses_in(question, bare=True)
-        given = await _yours(session, held, asked) if asked else asked
+        given = await may_open(session, held, asked) if asked else asked
 
     def prepare(researcher: HeldRun) -> None:
         web.given, web.unread = set(given), _unread(question, asked - given)
@@ -73,7 +73,7 @@ def _unread(question: str, refused: set[str]) -> dict[str, str]:
     return unread
 
 
-async def _yours(session: AsyncSession, held: HeldRun, asked: set[str]) -> set[str]:
+async def may_open(session: AsyncSession, held: HeldRun, asked: set[str]) -> set[str]:
     """Of these, those the researcher may open. All, for a run that read nothing of anyone else's."""
     run = await session.get_one(Run, held.id, populate_existing=True)
     if not run.tainted:

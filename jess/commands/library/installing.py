@@ -58,9 +58,7 @@ async def installed(bench: Bench, tree: Tree) -> dict[str, bytes]:
     # Its types take seconds to read, so only for a library whose modules name it: `needs.py`, Jess's own, always does
     if any(b"jess" in content for path, content in tree.items() if is_module(path)):
         beside = {**beside, toolbox.PATH: toolbox.toolbox()}
-    if any(ruling.is_rule(content) for path, content in tree.items() if is_module(path)):
-        beside = {**beside, ruling.PATH: ruling.contract()}
-    return beside
+    return {**beside, **ruling.beside(content for path, content in tree.items() if is_module(path))}
 
 
 async def packages_of_lock(bench: Bench, tree: Tree) -> dict[str, bytes]:

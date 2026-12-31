@@ -26,7 +26,7 @@ from jess.db.user import require_user
 from jess.jobs import Work
 from jess.library.checks import command
 from jess.library.planning import Times
-from jess.library.ruling import PATH, contract
+from jess.library.ruling import RULE
 from jess.library.tree import SCRIPTS
 from jess.sandbox.client import Ended, Limits, Program
 from jess.sandbox.running import run_program
@@ -113,7 +113,7 @@ async def _files(session: AsyncSession, asked: Sequence[Asked]) -> dict[str, byt
     scripts = {f"{SCRIPTS}{_name(each)}.py": held[each.rule.said.version] for each in asked}
     return {
         **empty,
-        PATH: contract(),
+        RULE.path: RULE.content(),
         **scripts,
         "rules.json": json.dumps({"rules": rules, "seconds": SECONDS}).encode(),
     }

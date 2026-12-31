@@ -35,7 +35,7 @@ function whenItComes(format: Formatter, automation: Automation, now: Date): stri
 
 /** Why nothing may come for now: the calendar of the event it waits for can't be read. */
 function cannotRead(automation: Automation): string {
-  return automation.waits?.unread ? " I can't read its calendar right now, so I'm waiting." : "";
+  return automation.waits?.unread ? " I can't read it right now, so I'm waiting." : "";
 }
 
 /** An email nobody answered yet: "If nobody answers by then, a follow-up is in your Inbox on Fri 18/12 at 09:00". */
