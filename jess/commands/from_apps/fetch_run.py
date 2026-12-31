@@ -159,7 +159,13 @@ async def _all_of_it(reading: _Reading) -> Index:
         if (short := _short(index)) is None or mended or not reading.written:
             return index
         mended = True
-        await reading.write(short)
+        try:
+            await reading.write(short)
+        except CantReadError as error:
+            if error.failure is not _NO_SCRIPT or not index.kept:
+                raise
+            # It can't be mended, and what it read is there: the difference is said
+            return index
 
 
 def _short(index: Index) -> str | None:

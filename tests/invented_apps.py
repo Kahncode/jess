@@ -14,7 +14,9 @@ from tests.fake_mcp import FakeMcp
 PICTURE = b"\x89PNG\r\n\x1a\n" + bytes(range(20))
 
 
-def tool(name: str, /, *, acts: bool = False, required: tuple[str, ...] = (), **takes: str) -> dict[str, Any]:
+def tool(
+    name: str, /, *, acts: bool = False, required: tuple[str, ...] = (), **takes: str | list[str]
+) -> dict[str, Any]:
     schema = {"type": "object", "properties": {each: {"type": kind} for each, kind in takes.items()}}
     return {
         "name": name,
@@ -32,6 +34,8 @@ class InventedApp(FakeMcp):
     before: Callable[[str, dict[str, Any]], None] = lambda _name, _given: None
     # What it answers instead of the next calls: a refusal in its own words
     refusals: list[str] = field(default_factory=list)
+    # The call it does, by its number in `calls`, and then answers with an error of its own
+    breaks_at: int | None = None
 
     @override
     def _result(self, message: dict[str, Any], request: Request) -> dict[str, Any]:
@@ -43,9 +47,11 @@ class InventedApp(FakeMcp):
         if self.refusals:
             return _said(self.refusals.pop(0), failed=True)
         try:
-            return self.answer(name, given)
+            answer = self.answer(name, given)
         except KeyError:
             return _said("There is no such thing", failed=True)
+        broken = {"error": {"code": -32603, "message": "Internal error"}}
+        return broken if len(self.calls) == self.breaks_at else answer
 
     def answer(self, name: str, given: dict[str, Any]) -> dict[str, Any]:
         raise NotImplementedError
@@ -71,7 +77,7 @@ class TaskApp(InventedApp):
     def __post_init__(self) -> None:
         listed = [
             tool("list_tasks", cursor="string"),
-            tool("archive_task", acts=True, required=("task_id",), task_id="integer"),
+            tool("archive_task", acts=True, required=("task_id",), task_id=["integer", "null"]),
             tool("add_task", acts=True, required=("name",), name="string"),
         ]
         self.tools = {each["name"]: each for each in listed}

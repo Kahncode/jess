@@ -20,6 +20,7 @@ from sqlalchemy import insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.views import database_now
+from jess.commands.importing import in_chat
 from jess.commands.imports.comparing import NewPiece, compare, one_at_a_time
 from jess.commands.imports.folder import Dump, Dumps
 from jess.commands.imports.views import MISSING, SAY_MISSING, ImportState
@@ -107,6 +108,8 @@ async def queue_reading(session: AsyncSession, import_id: UUID) -> None:
 
 async def _take(session: AsyncSession, import_id: UUID) -> UUID | None:
     now = await database_now(session)
+    # The chat's row before the import's, as everywhere: a failure may be said there
+    await in_chat.hold(session, import_id)
     query = select(ImportRow).where(ImportRow.id == import_id).with_for_update()
     row = (await session.execute(query)).scalar_one_or_none()
     if row is None or row.state != ImportState.READING or row.delete_asked:
@@ -117,6 +120,7 @@ async def _take(session: AsyncSession, import_id: UUID) -> UUID | None:
         error = ParseError(Problem.STOPPED)
         values = {"state": ImportState.FAILED, "failure": error.code, "why": str(error)}
         await session.execute(update(ImportRow).where(ImportRow.id == import_id).values(**values))
+        await _say_failed(session, import_id, str(error))
         return None
     lease = uuid.uuid7()
     values = {"lease": lease, "lease_until": now + LEASE, "tries": row.tries + 1}
@@ -126,9 +130,24 @@ async def _take(session: AsyncSession, import_id: UUID) -> UUID | None:
 
 async def _fail(held: _Lease, code: str, why: str) -> None:
     async with held.work.transaction() as session:
+        await in_chat.hold(session, held.import_id)
         await held.hold(session)
         values = {"state": ImportState.FAILED, "failure": code, "why": why, "lease": None, "lease_until": None}
         await session.execute(update(ImportRow).where(ImportRow.id == held.import_id).values(**values))
+        await _say_failed(session, held.import_id, why)
+
+
+async def _say_failed(session: AsyncSession, import_id: UUID, why: str) -> None:
+    """Of what Jess read from an app: nobody looks at it meanwhile, as you do at a dump you add."""
+    if await session.get(ImportApp, import_id) is None:
+        return
+    source = (await session.execute(select(ImportRow.source).where(ImportRow.id == import_id))).scalar_one()
+    chat_id, run_id = await in_chat.hold(session, import_id), await in_chat.last_run(session, import_id)
+    if chat_id is not None and run_id is not None:
+        said = (
+            f"I couldn't go through what I read from {source}. {why}. Ask me again, for a part of it if there is a lot."
+        )
+        await in_chat.say(session, chat_id, run_id, said)
 
 
 async def _unpack(dump: Dump, files: list[tuple[int, str]], held: _Lease) -> list[Unpacked]:

@@ -134,3 +134,18 @@ async def test_what_the_app_refuses_is_said_and_can_be_asked_again(desk: AppImpo
     assert len(app.archived) == 6
     # Nothing is left to clean up there, so its task is done
     assert (await desk.importing.desk.run(open_task)).scalar_one() == "done"
+
+
+async def test_a_service_that_fails_halfway_leaves_what_was_done_said(desk: AppImport) -> None:
+    app: Any = desk.app
+    import_id = await desk.ask()
+    await keep_all_but(desk, "")
+    await clean_up(desk, import_id)
+    app.calls.clear()
+    app.breaks_at = 3
+    await say_yes(desk, (await desk.cards(APPROVE))[0])
+    assert app.archived == [1000, 1001, 1002]
+    said = (await desk.said())[-1]
+    assert "done for 2 of 6 things. One more may have been done" in said
+    assert "left the other 3" in said
+    assert (await desk.importing.desk.run("SELECT state FROM effects")).scalar_one() == "uncertain"

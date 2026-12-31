@@ -104,4 +104,6 @@ def _id_is_number(tool: Usable, arguments: dict[str, Any]) -> bool:
         raise CantCleanUpError(msg)
     schema = tool.pin.input.get("properties", {}).get(holding[0], {})
     kind = schema.get("items", {}).get("type") if isinstance(arguments[holding[0]], list) else schema.get("type")
-    return kind in {"integer", "number"}
+    # JSON Schema takes one type or a list of them
+    kinds = {kind} if isinstance(kind, str) else set(kind or ())
+    return "string" not in kinds and not kinds.isdisjoint({"integer", "number"})

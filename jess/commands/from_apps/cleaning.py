@@ -7,6 +7,7 @@ and only what was kept: what isn't in Jess any more when its turn comes stays in
 """
 
 import json
+from dataclasses import dataclass
 from typing import Any, ClassVar, override
 from uuid import UUID
 
@@ -25,6 +26,7 @@ from jess.commands.items.lifecycle import Complete
 from jess.commands.layer import Actor, execute
 from jess.commands.mcp.client import ToolRefusedError
 from jess.commands.mcp.using import Usable, opened, read_usable
+from jess.db.fencing import RunStoppedError
 from jess.db.import_models import ImportPiece
 from jess.db.item_models import Item
 from shared.mcp_contract import mcp_connection
@@ -43,6 +45,15 @@ class CameOver(FrozenData):
     piece_id: UUID
     external_id: str
     name: str
+
+
+@dataclass
+class _Tally:
+    done: int = 0
+    gone: int = 0
+    refused: int = 0
+    # One was asked for, and its answer didn't come
+    unsure: bool = False
 
 
 class CleanUp(Effect):
@@ -127,37 +138,49 @@ class CleanUp(Effect):
 
     @override
     async def perform(self, doing: Doing) -> None:
-        tool = await self._usable(doing)
-        done = gone = failed = 0
+        tool, tally = await self._usable(doing), _Tally()
+        try:
+            await self._each(doing, tool, tally)
+        except RunStoppedError:
+            raise
+        except Exception:
+            # Nobody knows how that one ended, but what was done before it is known
+            await _tell(doing, self.import_id, _came_to(self, tally))
+            raise
+        said = _came_to(self, tally)
+        await _tell(doing, self.import_id, said)
+        if tally.done + tally.gone < len(self.things):
+            raise EffectFailedError(said)
+
+    async def _each(self, doing: Doing, tool: Usable, tally: _Tally) -> None:
         in_a_row, wait = 0, _FIRST_WAIT
         for each in self.things:
             if not await _still_kept(doing, each.piece_id):
-                gone += 1
+                tally.gone += 1
                 continue
-            busy = await self._one(doing, tool, each)
+            busy = await self._one(doing, tool, each, tally)
             if busy is None:
-                done, in_a_row = done + 1, 0
+                tally.done, in_a_row = tally.done + 1, 0
                 await _note_cleaned(doing, each.piece_id)
                 continue
-            failed, in_a_row = failed + 1, in_a_row + 1
+            tally.refused, in_a_row = tally.refused + 1, in_a_row + 1
             if in_a_row == _MOST_FAILURES:
                 break
             if busy >= 0:
                 await pause(min(busy or wait, _LONGEST_WAIT))
                 wait *= 2
-        said = _came_to(self, done, gone, failed)
-        await _tell(doing, self.import_id, said)
-        if done + gone < len(self.things):
-            raise EffectFailedError(said)
 
-    async def _one(self, doing: Doing, tool: Usable, thing: CameOver) -> int | None:
+    async def _one(self, doing: Doing, tool: Usable, thing: CameOver, tally: _Tally) -> int | None:
         """None: done. A yes is for one request, so a refused one isn't sent again: how long to wait, or -1 for nothing."""
         given = self.given_for(thing)
         client = doing.client.for_use(ToolUse.of(self.tool, given))
         try:
             async with opened(doing.work, client, tool) as server:
+                tally.unsure = True
                 answer = await server.use(self.tool, given)
+                tally.unsure = False
         except ToolRefusedError:
+            tally.unsure = False
             return -1
         if (busy := busy_for(answer)) is not None:
             return busy
@@ -190,14 +213,16 @@ async def _note_cleaned(doing: Doing, piece_id: UUID) -> None:
         await session.execute(update(ImportPiece).where(ImportPiece.id == piece_id).values(cleaned_at=func.now()))
 
 
-def _came_to(effect: CleanUp, done: int, gone: int, failed: int) -> str:
+def _came_to(effect: CleanUp, tally: _Tally) -> str:
     of = len(effect.things)
-    said = [f"{effect.tool_title[:_TOOL_TITLE]} in {effect.service}: done for {done} of {_things(of)}."]
-    if gone:
-        said.append(f"I left {gone} alone, as you no longer have them in Jess.")
-    if failed:
-        said.append(f"{effect.service} refused {failed}.")
-    if (rest := of - done - gone - failed) > 0:
+    said = [f"{effect.tool_title[:_TOOL_TITLE]} in {effect.service}: done for {tally.done} of {_things(of)}."]
+    if tally.gone:
+        said.append(f"I left {tally.gone} alone, as you no longer have them in Jess.")
+    if tally.refused:
+        said.append(f"{effect.service} refused {tally.refused}.")
+    if tally.unsure:
+        said.append("One more may have been done: its answer didn't come.")
+    if (rest := of - tally.done - tally.gone - tally.refused - tally.unsure) > 0:
         said.append(f"I stopped there, and left the other {rest} as they were.")
     return " ".join(said)
 

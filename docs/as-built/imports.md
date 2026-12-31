@@ -1,6 +1,6 @@
 # Imports
 
-What you bring from another assistant or app: a dump of any structure, taken in safely, with each thing in it known and what became of it remembered once the dump is gone ([tech §4.8](../spec/technical/04-ai.md); D152, D177; migrations 0091, 0111 and 0112). Part of the [backend](backend.md). No screen shows it yet.
+What you bring from another assistant or app: a dump of any structure, taken in safely, with each thing in it known and what became of it remembered once the dump is gone ([tech §4.8](../spec/technical/04-ai.md); D152, D177; migrations 0091, 0111 and 0114). Part of the [backend](backend.md). No screen shows it yet.
 
 | Where | What |
 | --- | --- |
@@ -109,14 +109,14 @@ What is in [a service you connected](services.md) is brought over without an exp
   `tool_calls` says that the last three were called, never with what: it is the app's content.
 - **On the disk** (`kept.py`): two files that only grow in `imports/<id>/fetched/`. A run cut at any moment loses one call at most. Another version of the script starts from nothing.
 - **Going on** (`moving.py`): a run cut with its process, an app that is down, or 25 minutes of reading are taken up where they were. An app that answers 429, or says that it gets too many requests, is left alone as long as it asks, up to a minute, three times; then the import goes on later. After 8 tries that brought nothing it pauses and says why in the chat. `import_go` pauses it, goes on or stops it.
-- **Complete, or said** (`telling.py`): the chat says how many of each kind came beside what the app counts, and what couldn't be read, by its id. When a new script ended with fewer than the app counts, it is mended once first.
-- **Then** each kind becomes a table (`tasks.json`) or a folder of pages in `added/`, read as any dump. A page is known by its id in the app, whatever its name, so the next import tells what is new or changed. Going through it starts by itself.
+- **Complete, or said** (`telling.py`): the chat says how many of each kind came beside what the app counts, and what couldn't be read, by its id. When a new script ended with fewer than the app counts, it is mended once first; when it can't be, what it read is kept and the difference said.
+- **Then** each kind becomes a table (`tasks.json`) or a folder of pages in `added/`, read as any dump. A page is known by its id in the app, whatever its name, so the next import tells what is new or changed. Going through it starts by itself. When it can't be read after all, as when it holds too many things, the chat says why.
 
 ### Cleaning up there
 
 `import_clean_up` (`cleaning_asked.py`, and `cleaning.py` once you say yes) archives or deletes in the app what came over, with an action of it that you turned on. It is refused until every part Jess goes through is answered, and takes only the pieces you kept, whose task or page is still in Jess, and that it didn't clean up before (`import_pieces.cleaned_at`).
 
-It is one [effect](effects.md) for all of them, `imports.clean_up_app`: one card says the action, how many and what each is, 500 at most, whatever your trust rules say. Its grant holds each use of the action, and `secrets` lets each out once. A piece you no longer have when its turn comes is left alone. After 3 refusals in a row it stops. The chat then says for how many it was done, and you can ask for the rest. When nothing is left there, the task to clean up is done.
+It is one [effect](effects.md) for all of them, `imports.clean_up_app`: one card says the action, how many and what each is, 500 at most, whatever your trust rules say. Its grant holds each use of the action, and `secrets` lets each out once. A piece you no longer have when its turn comes is left alone. After 3 refusals in a row it stops, and at once when the service fails or its answer doesn't come: the effect is then `uncertain`. Each time the chat says for how many it was done, whether one more may have been, and how many were left, and you can ask for the rest. When nothing is left there, the task to clean up is done.
 
 ## Deleting it
 

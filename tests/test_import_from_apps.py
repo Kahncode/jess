@@ -8,6 +8,7 @@ from uuid import UUID
 
 import pytest
 
+from jess.commands.imports import reading as dump_reading
 from jess.db.database import Database
 from jess.settings import DataSettings, JessSettings
 from tests.app_import_desk import AppImport, app_import_desk
@@ -191,3 +192,20 @@ async def test_a_script_that_always_fails_waits_for_you(tasks: AppImport) -> Non
     assert (row["paused"], row["stuck"], len(tasks.asked_to_write)) == (True, "no_script", 3)
     assert "It raised KeyError at this line: tasks = page[" in tasks.asked_to_write[1]
     assert "I couldn't write a script" in (await tasks.said())[0]
+
+
+async def test_what_the_last_script_read_is_kept_when_the_app_counts_otherwise(tasks: AppImport) -> None:
+    tidy(tasks).fill(10)
+    fails = (READS_TASKS.replace('page["tasks"]\n', 'page["things"]\n'), NO_TESTS)
+    tasks.scripts = [fails, fails, (READS_TASKS.replace('page["total"]', 'page["total"] + 1'), NO_TESTS)]
+    row = await tasks.row(await tasks.ask())
+    assert (row["state"], len(tasks.asked_to_write)) == ("ready", 3)
+    assert row["counts"] == [{"kind": "tasks", "came": 10, "said": 11, "unread": 0}]
+
+
+async def test_what_came_and_cant_be_gone_through_is_said(tasks: AppImport, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(dump_reading, "MOST_PIECES", 5)
+    tidy(tasks).fill(10)
+    row = await tasks.row(await tasks.ask())
+    assert row["state"] == "failed"
+    assert "There is too much" in (await tasks.said())[-1]
