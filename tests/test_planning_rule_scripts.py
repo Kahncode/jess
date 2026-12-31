@@ -10,8 +10,9 @@ from hypothesis import strategies as st
 
 from jess.commands.planning.own_words import OwnRule, as_rules, moments
 from jess.commands.scheduling.kinds import OwnWordsRule
+from jess.library import ruling
 from jess.library.planning import Time, Times
-from jess.library.ruling import contract, wrong_rule
+from jess.library.ruling import wrong_rule
 from jess.solver import solve
 from jess.solver.types import Strength
 from tests.solver_weeks import PERIOD, broken, named, task, week
@@ -51,7 +52,7 @@ def test_a_rule_has_no_tool_network_clock_or_chance(line: str) -> None:
 
 
 def test_the_contract_is_the_file_jess_itself_uses() -> None:
-    assert b"class Week(BaseModel)" in contract()
+    assert b"class Week(BaseModel)" in ruling.RULE.content()
 
 
 @pytest.mark.parametrize("zone", ["Europe/Brussels", "America/New_York"])

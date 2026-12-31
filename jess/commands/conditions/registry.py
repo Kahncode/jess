@@ -32,7 +32,7 @@ type Run = Callable[[AsyncSession, Condition, str | None, datetime], Awaitable[C
 @dataclass(frozen=True)
 class Check:
     name: str
-    # How often it runs, at most: a condition's own moment (`at`) and its deadline come sooner
+    # How often it runs, at most, unless its condition says (`every_min`): a condition's own moment (`at`) and its deadline come sooner
     interval: timedelta
     run: Run
 
@@ -65,6 +65,9 @@ async def run_check(session: AsyncSession, condition: Condition, saved: str | No
 def next_check(condition: Condition, now: datetime) -> datetime:
     """When the condition is checked next: after its check's interval, or sooner at its own moment or deadline."""
     check = CHECKS.get(condition.kind)
-    times = [now + (check.interval if check else timedelta(hours=1))]
+    interval = check.interval if check else timedelta(hours=1)
+    if condition.every_min is not None:
+        interval = timedelta(minutes=condition.every_min)
+    times = [now + interval]
     times += [moment for moment in (condition.at, condition.deadline) if moment is not None and moment > now]
     return min(times)

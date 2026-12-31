@@ -124,6 +124,8 @@ class RunFillIn(_Question):
 
 _KINDS = {kind.template: register_kind(kind) for kind in (RunChoose(), RunConfirm(), RunFillIn())}
 _NAMES = frozenset(kind.name for kind in _KINDS.values())
+# Other kinds shown in the chat their `about` names, which no turn waits for: each adds itself
+BY_ITSELF: set[str] = set()
 
 
 def question(payload: QuestionPayload, about: Asked, matter_key: str, **more: Any) -> RaiseDecision:  # noqa: ANN401
@@ -143,27 +145,28 @@ async def drop_questions(session: AsyncSession, *, run_id: UUID | None = None, c
     asked = (
         Decision.about["run_id"].astext == str(run_id) if run_id else Decision.about["chat_id"].astext == str(chat_id)
     )
-    query = select(Decision).where(Decision.kind.in_(_NAMES), Decision.state == DecisionState.OPEN, asked)
+    kinds = _NAMES if run_id else _NAMES | BY_ITSELF
+    query = select(Decision).where(Decision.kind.in_(kinds), Decision.state == DecisionState.OPEN, asked)
     for card in (await session.execute(query)).scalars().all():
         await execute(session, DismissDecision(decision_id=card.id, version=card.version), actor=Actor.SYSTEM)
 
 
 def asked_in(chat_id: UUID) -> ColumnElement[bool]:
-    """The card is a question of the chat's turns."""
-    return Decision.kind.in_(_NAMES) & (Decision.about["chat_id"].astext == str(chat_id))
+    """The card is a question of the chat's turns, or one Jess asks there by itself."""
+    return Decision.kind.in_(_NAMES | BY_ITSELF) & (Decision.about["chat_id"].astext == str(chat_id))
 
 
 async def open_question(session: AsyncSession, chat_id: UUID) -> UUID | None:
-    """What the chat's turn asks."""
+    """What the chat's turn asks, or what Jess asks there by itself once it replied."""
     return await _open(session, asked_in(chat_id))
 
 
 async def open_question_of(session: AsyncSession, run_id: UUID) -> UUID | None:
-    return await _open(session, Decision.about["run_id"].astext == str(run_id))
+    return await _open(session, Decision.kind.in_(_NAMES) & (Decision.about["run_id"].astext == str(run_id)))
 
 
 async def _open(session: AsyncSession, asked: ColumnElement[bool]) -> UUID | None:
-    query = select(Decision.id).where(Decision.kind.in_(_NAMES), Decision.state == DecisionState.OPEN, asked)
+    query = select(Decision.id).where(Decision.state == DecisionState.OPEN, asked)
     return (await session.execute(query.order_by(Decision.id.desc()).limit(1))).scalar_one_or_none()
 
 

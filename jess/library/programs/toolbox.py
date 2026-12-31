@@ -43,6 +43,8 @@ class _View(BaseModel):
 
 class _Here(threading.local):
     in_once = False
+    # What is done in this `once` may have reached a service
+    out = False
 
 
 _here, _turn = _Here(), threading.Lock()
@@ -52,7 +54,11 @@ _reached = threading.Event()
 
 
 def _watch(event: str, _: object) -> None:
-    if event in _REACHES and not _here.in_once:
+    if event not in _REACHES:
+        return
+    if _here.in_once:
+        _here.out = True
+    else:
         _reached.set()
 
 
@@ -101,12 +107,18 @@ def once[T](name: str, do: Callable[[], T]) -> T:
     before = _ask({"once": name})
     if "done" in before:
         return before["done"]
-    _here.in_once = True
+    _here.in_once, _here.out = True, False
     try:
         done = do()
+        said = _ask({"did": name, "value": done})["done"]
+    except BaseException:
+        # Not noted as done, and nobody can tell how far it went
+        if _here.out:
+            _reached.set()
+        raise
     finally:
         _here.in_once = False
-    return _ask({"did": name, "value": done})["done"]
+    return said
 
 
 def now() -> datetime:

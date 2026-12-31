@@ -113,11 +113,11 @@ REACHES = {
     "web_download": frozenset({"decisions.raise_approval"}),
 }
 # The scripts Jess wrote, and what runs passed its checks. One reaches the hosts you allowed, or without a tool any it
-# declares, and its card is for a host you didn't allow yet
+# declares, and its cards are for a host you didn't allow yet, and one that can't be mended
 SCRIPTS = {
     "scripts_find": frozenset[str](),
     "scripts_read": frozenset[str](),
-    "scripts_run": frozenset({"decisions.raise_approval"}),
+    "scripts_run": frozenset({"decisions.raise", "decisions.raise_approval"}),
 }
 # Kept once it passed, or waits for you after someone else's words (`library.keep` refuses it then)
 WRITES_SCRIPTS = {"scripts_write": frozenset({"decisions.raise_approval", "library.keep", "library.keep_draft"})}
@@ -151,6 +151,8 @@ HANDS_OVER = {"work_hand_over": frozenset[str]()}
 ON_TASKS = {"task_work": {"items.work"}}
 # An import of the chat, started, paused, gone on with or stopped as you say there
 IMPORTS = {"import_go": {"imports.stop"}, "import_look": set[str]()}
+# A page, or a read of a service, watched until something happens there. The script is written by a run of its own
+TELLS_WHEN = {"tell_me_when": {"conditions.watch"}}
 # The run that looks at a dump and groups it: its two tools read that dump, and nothing leaves (test_importing_security.py)
 IMPORTER: Tools = dict.fromkeys(("import_list", "import_read"), frozenset[str]())
 # The researcher: it reads what anyone wrote, so it has nothing of yours, not even to read
@@ -208,7 +210,16 @@ AS_THE_KEY = {
 }
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
-    "chat": WATCHED | CHANGE_ROUTINES | REVIEW | MAIL | GO_THROUGH | HANDS_OVER | ON_TASKS | THEME | IMPORTS,
+    "chat": WATCHED
+    | CHANGE_ROUTINES
+    | REVIEW
+    | MAIL
+    | GO_THROUGH
+    | HANDS_OVER
+    | ON_TASKS
+    | THEME
+    | IMPORTS
+    | TELLS_WHEN,
     # A part of your own in a routine, by itself or as a chat
     "routine_part": WATCHED | KEEP_IN_ROUTINE,
     # A part tried before it is saved: it changes nothing

@@ -1,6 +1,6 @@
 # Chat
 
-Talking with Jess, in the API: the agent loop, chats and their turns, questions, pasted keys and compaction (tech §1.8, §1.16, §4.1, §4.5; D94, D96, D98, D99, D102; `jess/agents/`, `jess/chat/`, `jess/api/chats.py`; migrations 0046, 0048, 0054, 0058, 0077, 0101, 0106 and 0113). It works on [runs](runs.md) and [models](models.md). The screens: [Chats](frontend.md).
+Talking with Jess, in the API: the agent loop, chats and their turns, questions, pasted keys and compaction (tech §1.8, §1.16, §4.1, §4.5; D94, D96, D98, D99, D102; `jess/agents/`, `jess/chat/`, `jess/api/chats.py`; migrations 0046, 0048, 0054, 0058, 0077, 0101, 0106 and 0116). It works on [runs](runs.md) and [models](models.md). The screens: [Chats](frontend.md).
 
 ## The agent loop
 
@@ -52,7 +52,7 @@ Any card of the Inbox can be talked about, and the whole Inbox gone through in o
 
 - **Opening:** `POST /api/decisions/{id}/chat` gives the first chat the card is in, or a new one named after the card and linked to its item, with no message and no turn. A card closed before it had a chat is refused, 409 `stale_decision`.
 - **The card in hand** is the first of the chat's cards still open, given last in the chat's `cards`, with what is beside it, after those closed. It is the Inbox's own card, answered by the same command, and what you write doesn't drop it, unlike [a question](#questions) a turn asked. The list says `question` while there is one.
-- **The next one:** at the end of every change set that wrote a card, `follow_cards` looks at the chats whose cards changed. Once none of a chat's cards is open, the Inbox's first card that wasn't in it joins: whether the last was answered here, in the Inbox, or closed by itself. The kinds no answer closes come last. What the chat's own turns ask is left out: it is in the chat already. Undo opens the card again, so it is the one in hand again. A chat that reached the end isn't given the cards raised later.
+- **The next one:** at the end of every change set that wrote a card, `follow_cards` looks at the chats whose cards changed. Once none of a chat's cards is open, the Inbox's first card that wasn't in it joins: whether the last was answered here, in the Inbox, or closed by itself. The kinds no answer closes come last. What the chat's own turns ask, or Jess asks there by itself, is left out: it is in the chat already. Undo opens the card again, so it is the one in hand again. A chat that reached the end isn't given the cards raised later.
 - **What a turn knows:** the card, what is beside it, and what was answered so far, in blocks of `context.py`. It can't answer a card or put it away: no run has those commands.
 - **Outside words:** a card taints its chat for good unless its kind says whose its words are ([`words`](../guides/backend.md#decision-cards)), or when its item holds someone else's. A turn reads such a card through the [gate](outside-words.md).
 
@@ -63,6 +63,7 @@ The tool `ask_user` raises a card of kind `runs.choose`, `runs.confirm` or `runs
 - **In a chat** the card is in the chat and in the Inbox, and the turn waits for it, holding no transaction. Writing something else dismisses the card. If the turn was cut meanwhile, the answer starts a new one, which first goes on with [the script that asked](scripts.md#jesss-tools-in-a-script), if one did.
 - **In any other run** (`parking.py`) the run keeps its state and ends with `needs_you`, so it holds no worker. Ten seconds after your answer, while it can be undone, a new run goes on from that state, once (`runs.resumes_run_id` is unique), with the same tools and sources. On a task that [something holds](own-tasks.md#what-holds-it), it goes on once nothing does. From then on the answer can't be undone.
 - **In a script** the program ends at the question, and [starts again with your answer](scripts.md#jesss-tools-in-a-script), doing nothing twice.
+- **Asked by Jess itself,** without a tool that waits (`BY_ITSELF`): whether to [keep how a task is done](learning.md#the-second-time), and what to do with [a script it couldn't mend](learning.md#a-script-that-breaks). They are shown in the chat, no turn waits for them, and writing something else dismisses them. **Yes**, or **Try again**, starts a turn there (`goes_on_in` in `instead.py`).
 
 ## Pasted keys
 

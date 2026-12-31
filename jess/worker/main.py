@@ -12,6 +12,7 @@ import contextlib
 from procrastinate import PsycopgConnector
 
 import jess.agents.describing_apis
+import jess.agents.task_research
 import jess.agents.task_work
 import jess.chat.cards
 import jess.chat.work  # noqa: F401 - its job

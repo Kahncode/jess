@@ -1,5 +1,7 @@
 """
-The rows of the table of runs (tech §1.3) that answer once and have no tools, as `tests/run_rows.py` has the others.
+The rows of the runs of one typed answer (tech §1.3), beside those of agents' runs in `tests/run_rows.py`.
+
+Written out on purpose, as those are: a new one fails `tests/test_run_table.py` until its row says what it may run.
 """
 
 from dataclasses import dataclass
@@ -31,6 +33,13 @@ MODEL_RUNS = {
     ("skills.fix_run", "yours"): ModelRun(frozenset({"library.keep_draft"})),
     # The same, from what a run gave after reading someone else's words
     ("skills.fix_run", "shared"): ModelRun(frozenset({"library.keep_draft"}), tainted=True),
+    # A planning rule in your own words that broke: a fix that widens nothing, told nothing of what broke it
+    ("scripts.mend_rule", "yours"): ModelRun(frozenset({"library.mend"})),
+    # Whether you asked for the same before, from your words alone: a question at most
+    ("chats.same_task", "yours"): ModelRun(frozenset({"decisions.raise"})),
+    # What to do better next time. After someone else's words, a draft
+    ("runs.look_back", "yours"): ModelRun(frozenset({"library.keep", "skills.write"})),
+    ("runs.look_back", "shared"): ModelRun(frozenset({"library.keep_draft"}), tainted=True),
     # The brain, a group of pages at a time: what it changes is Jess's own, and it asks on the page about the rest
     ("brain.tidy_run", "yours"): ModelRun(frozenset({"brain.merge_pages", "brain.mend_link", "brain.ask_which"})),
     # Someone else's claims among its facts: the same, and none of it makes a claim something you said
@@ -56,8 +65,11 @@ MODEL_RUNS = {
     ("mail.chase_run", "shared"): ModelRun(frozenset({"effects.request", "decisions.raise"}), tainted=True),
     # What you changed in a draft: a line to offer for your page
     ("mail.learn_run", "shared"): ModelRun(frozenset({"decisions.raise"}), tainted=True),
+    # A look at a page or a service: it tells you once, or says that it can't tell. The script is another run's to write
+    ("conditions.look", "shared"): ModelRun(
+        frozenset({"conditions.fire", "conditions.tells_again", "decisions.raise", "library.keep_watch"}), tainted=True
+    ),
 }
-
 
 # Those that need an account
 OF_MAIL = {
@@ -69,23 +81,27 @@ OF_MAIL = {
     "writing.read_sent",
     "calendar.notes_run",
 }
-# Those of a skill: tests/test_skills_in_routines.py
-OF_SKILLS = {"skills.fix_run"}
+# test_skills_in_routines.py, test_rule_repairs.py, test_asked_again.py and test_looking_back.py
+OF_ITS_WORK = {"skills.fix_run", "scripts.mend_rule", "chats.same_task", "runs.look_back"}
 # The two of a file, one after the other
 OF_SOURCES = {"sources.read_run", "sources.go_run"}
 # That of a part of a dump: tests/test_importing_security.py
 OF_IMPORTS = {"imports.part_run"}
+# That of a watch, with the one that mends its script: tests/test_watching.py
+OF_WATCHES = {"conditions.look"}
 # Each has a test of its own, not the one of the others
-TESTED_APART = OF_MAIL | OF_SKILLS | OF_SOURCES | OF_IMPORTS
+TESTED_APART = OF_MAIL | OF_ITS_WORK | OF_SOURCES | OF_IMPORTS | OF_WATCHES
 # Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `routine` and `part_try` rows,
 # and of the `background` row for a chat's work and a task's, less what each may not (test_handed_work_security.py,
 # test_task_work_security.py). The one that groups an import has those of the `import` row, and the one that reads an
-# API's description none, as it starts a researcher: test_apis.py
+# API's description none, as it starts a researcher: test_apis.py. So does the one that looks something up before a task,
+# a model's own run with no tool: test_task_research.py
 AGENT_JOBS = {
     "routines.part_run",
     "routines.try_run",
     "chats.work",
     "items.work",
+    "items.research",
     "connections.describe_api",
     "imports.group_run",
 }
