@@ -36,7 +36,7 @@ Two runs, one after the other: `library.upkeep_scripts_run`, then `library.upkee
 ## Left alone
 
 - **Pinned** by you: never touched by the upkeep. **Locked:** no run changes it or limits it to a space, whoever asked, and no release (409 `locked`). Only you do. A script is kept so with its tests. Both are [on its page](frontend.md#skills-and-scripts): `PUT /api/library/scripts/{name}/pinned` and `/locked`, and the same under `/api/library/skills/`.
-- What you changed by hand and isn't in use, whose name no new module takes either, the skills that come with Jess, your [planning rules in your own words](scheduling.md) and [the readers of files](sources.md#any-other-kind).
+- What you changed by hand and isn't in use, whose name no new module takes either, the skills that come with Jess, your [planning rules in your own words](scheduling.md), [the readers of files](sources.md#any-other-kind) and [the scripts that read an app for an import](imports.md#from-a-connected-app).
 - [The scripts that watch](watching.md#the-script): they may hold words of a page, so no model is shown one, nor what the checks say when one fails.
 
 **Not yet:** its screen, and using at once what is a draft here (D198, M15).

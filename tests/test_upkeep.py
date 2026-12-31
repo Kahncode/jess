@@ -229,6 +229,8 @@ async def test_what_fails_its_checks_is_mended_and_what_nothing_used_is_offered_
     await desk.sunday(tidied({"path": TOTAL, "text": fixed}, why="add up from zero"))
     assert (await desk.in_use())[TOTAL].decode() == fixed
 
+    # Never offered, though no run is recorded as its own: an import finds it by its name
+    await desk.write_as_passed(*adding("import_of_notes_0a1b2c3d"))
     # As if it were a day longer than that later
     monkeypatch.setattr(scripts, "UNUSED_AFTER", timedelta(days=-1))
     await desk.sunday()

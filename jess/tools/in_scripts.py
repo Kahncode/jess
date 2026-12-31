@@ -26,6 +26,8 @@ _NEVER = frozenset(
         "files_read",
         "files_write",
         # A dump is for the run that groups it alone, and going through one is the user's to start
+        "import_clean_up",
+        "import_from_app",
         "import_go",
         "import_list",
         "import_look",
@@ -70,6 +72,7 @@ _READS = {
     "days_": "your calendars",
     "drive_": "your Drive",
     "event_": "your calendars",
+    "import_app_": "an app you connected",
     "items_": "your tasks",
     "labels_": "your labels",
     "mail_": "your mail",

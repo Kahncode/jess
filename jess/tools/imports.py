@@ -20,10 +20,12 @@ from jess.commands.imports.content import texts_of
 from jess.commands.imports.views import ImportView, list_imports
 from jess.commands.imports.words import PieceWords
 from jess.commands.layer import CommandError
+from jess.db.import_app_models import ImportApp
 from jess.db.import_models import ImportRow
 from jess.outside.sources import Whose, declare
 from jess.tools.asking import NoArguments
 from jess.tools.registry import CHAT_ONLY, IMPORTERS, Call, Result, tool
+from jess.tools.services import service_tools
 
 _READ_AT_ONCE, _ROWS, _LONGEST = 8, 5, 5_000
 _Ref = Annotated[str, StringConstraints(pattern=r"^[DFT]\d{1,9}$")]
@@ -59,16 +61,29 @@ class PiecesListed(BaseModel):
     more: bool
 
 
+class KindCount(BaseModel):
+    kind: str
+    came: int
+    said: int | None
+    unread: int
+
+
 class PiecesRead(BaseModel):
     # The start of each file, and a few rows of each table
     read: list[PieceWords]
+
+
+class AppRead(BaseModel):
+    paused: bool
+    # How many came of each kind, once it was read, and how many the app says there are: null when it doesn't
+    counts: list[KindCount]
 
 
 class ImportNow(BaseModel):
     import_id: UUID
     # As the user calls it
     source: str
-    # Reading what they sent: `uploading`, `reading`, `ready` or `failed`
+    # Reading what they sent: `uploading`, `reading`, `ready` or `failed`. `fetching`: reading an app they connected
     state: str
     # Going through it: null when it wasn't started, else `grouping`, `parts`, `paused`, `stopped` or `done`
     going: str | None
@@ -79,9 +94,21 @@ class ImportNow(BaseModel):
     # The cards about it in the Inbox
     waiting_for_the_user: int
 
+    # Of one read from an app
+    app: AppRead | None = None
+
+
+class ConnectedApp(BaseModel):
+    """One they connected that can be read. `actions`: what it can do, by name, for `import_clean_up`."""
+
+    service_id: UUID
+    name: str
+    actions: list[str]
+
 
 class ImportsNow(BaseModel):
     imports: list[ImportNow]
+    apps: list[ConnectedApp] = []
 
 
 class GoWanted(BaseModel):
@@ -94,7 +121,8 @@ class GoWanted(BaseModel):
 declare(PieceWords, Whose.ROW)
 declare(PiecesListed, Whose.YOURS)
 declare(PiecesRead, Whose.YOURS)
-declare(ImportNow, Whose.YOURS)
+for each in (KindCount, AppRead, ImportNow, ConnectedApp):
+    declare(each, Whose.YOURS)
 declare(ImportsNow, Whose.YOURS)
 
 
@@ -143,37 +171,56 @@ async def read(call: Call, wanted: ReadWanted) -> Result:
     return Result(f"Read {len(said)} of the import", PiecesRead(read=said))
 
 
-async def _of_chat(call: Call, session: AsyncSession) -> list[ImportView]:
+async def of_chat(call: Call, session: AsyncSession) -> list[ImportView]:
     chat_id = call.held.chat_id
     return [] if chat_id is None else await list_imports(session, chat_id)
 
 
-async def _now(session: AsyncSession, view: ImportView) -> ImportNow:
+async def import_now(session: AsyncSession, view: ImportView) -> ImportNow:
     parts = await parts_of(session, view.id)
+    app = await session.get(ImportApp, view.id, populate_existing=True)
     return ImportNow(
         import_id=view.id,
         source=view.source,
         state=view.state,
         going=view.going,
-        why=view.why or view.stuck_why,
+        why=view.why or view.stuck_why or (app.stuck_why if app else None),
         parts=len(parts),
         answered=sum(each.answer is not None for each in parts),
         waiting_for_the_user=sum(each.state == "asked" and each.answer is None for each in parts),
+        app=None
+        if app is None
+        else AppRead(paused=app.paused, counts=[KindCount(**each) for each in app.counts or []]),
     )
+
+
+async def _apps(call: Call) -> list[ConnectedApp]:
+    """Those of this chat's space that give something to read."""
+    of: dict[UUID, ConnectedApp] = {}
+    reads: set[UUID] = set()
+    for each in await service_tools(call.held):
+        assert each.usable is not None  # noqa: S101 - each is of a service
+        server_id = each.usable.server_id
+        app = of.setdefault(server_id, ConnectedApp(service_id=server_id, name=each.usable.service, actions=[]))
+        if each.usable.pin.acts:
+            app.actions.append(each.usable.name)
+        else:
+            reads.add(server_id)
+    return [app for server_id, app in of.items() if server_id in reads]
 
 
 @tool(
     "import_look",
     "See where the imports of this chat are: what the user brought here from another assistant or app, how far it was"
-    " gone through, and what stopped it.",
+    " gone through, and what stopped it. And which apps they connected, that can be read without an export.",
     NoArguments,
     given_to=CHAT_ONLY,
     answers=ImportsNow,
 )
 async def look(call: Call, _: NoArguments) -> Result:
     async with call.transaction() as session:
-        found = [await _now(session, each) for each in await _of_chat(call, session)]
-    return Result(f"Looked at {len(found)} imports", ImportsNow(imports=found))
+        found = [await import_now(session, each) for each in await of_chat(call, session)]
+    return Result(f"Looked at {len(found)} imports", ImportsNow(imports=found, apps=await _apps(call)))
 
 
 @tool(
@@ -188,9 +235,9 @@ async def look(call: Call, _: NoArguments) -> Result:
 )
 async def go(call: Call, wanted: GoWanted) -> Result:
     async with call.transaction() as session:
-        if wanted.import_id not in {each.id for each in await _of_chat(call, session)}:
+        if wanted.import_id not in {each.id for each in await of_chat(call, session)}:
             raise NotGoingError
         await go_as_asked(session, call.held.client, wanted.import_id, wanted.do)
-        view = next(each for each in await _of_chat(call, session) if each.id == wanted.import_id)
-        now = await _now(session, view)
+        view = next(each for each in await of_chat(call, session) if each.id == wanted.import_id)
+        now = await import_now(session, view)
     return Result(f"{wanted.do.replace('_', ' ').capitalize()}: {view.source}", ImportsNow(imports=[now]))

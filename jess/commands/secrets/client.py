@@ -53,6 +53,7 @@ from shared.sign_in_contract import (
     StartSignIn,
 )
 from shared.stream_contract import STREAM_PATH
+from shared.tool_use import ToolUse
 
 # `secrets` answers these once the bucket did, or after a minute without an answer from it
 _BUCKET_TIMEOUT_SECONDS = 75
@@ -89,17 +90,20 @@ class SecretsClient(EgressCalls, HomeCalls, McpCalls, PushCalls):
         mine._lease = None  # noqa: SLF001
         return mine
 
-    def for_effect(self, effect: Claim, sent: Sent) -> Self:
+    def for_effect(self, effect: Claim | None, sent: Sent) -> Self:
         """The same client for one effect: each write names it, `secrets` checks what allows it, and `sent` knows of it."""
         mine = copy.copy(self)
         mine._effect, mine._sent = effect, sent  # noqa: SLF001
         return mine
 
+    def for_use(self, use: ToolUse) -> Self:
+        """The same, for one of the uses of a tool that its effect is made of (`Grant.uses`)."""
+        assert self._effect is not None  # noqa: S101 - it is one effect's
+        return self.for_effect(self._effect.model_copy(update={"tool": use}), self._sent)
+
     def without_effect(self) -> Self:
         """The same client for what an effect leaves to do that needs no yes of its own."""
-        mine = copy.copy(self)
-        mine._effect, mine._sent = None, Sent()  # noqa: SLF001
-        return mine
+        return self.for_effect(None, Sent())
 
     async def keep_grant(self, grant: Grant) -> None:
         """Pass your yes on. Never for a run, which can't make one."""

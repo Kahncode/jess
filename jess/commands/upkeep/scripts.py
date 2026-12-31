@@ -3,8 +3,8 @@ What the upkeep has to look at in the script library, found by code (tech §4.6)
 
 A module is looked at with its tests once either changed. The reasons: a function nearly the same as another module's,
 one of its own that nothing uses, or a module too long to read. Those looked at together are a group, so a run never has
-the whole library. A planning rule, a reader of files and a script that watches are left as they are, as is what you
-pinned, locked, or changed by hand and isn't in use.
+the whole library. A planning rule, a reader of files or of an app you import from, and a script that watches are left as
+they are, as is what you pinned, locked, or changed by hand and isn't in use.
 """
 
 import ast
@@ -16,6 +16,7 @@ from functools import cached_property
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.from_apps.writing import is_importer
 from jess.commands.library.listing import shared_offers
 from jess.commands.library.recorded import Library
 from jess.commands.library.used_by import routines_of_scripts
@@ -105,7 +106,7 @@ def look(library: Library, kept: Collection[str]) -> Shelf:
 def _is_free(library: Library, path: str, kept: Collection[str]) -> bool:
     if path in kept or is_rule(library.in_use[path]) or is_watch_script(path):
         return False
-    if is_script(path) and is_reader(script_name(path)):
+    if is_script(path) and (is_reader(name := script_name(path)) or is_importer(name)):
         return False
     return all(library.folder.get(each) == library.in_use.get(each) for each in (path, test_of(path)))
 

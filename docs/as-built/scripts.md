@@ -63,7 +63,7 @@ A library that needs nothing but Pydantic installs nothing: the image has it.
 
 The version in use runs in the sandbox, in the folder of [the task's files](workspaces.md), without network unless it [declares hosts](#services). The library goes beside them, under `.library/`, and never comes back into them. What it leaves there is kept only when it went to its end: one that broke starts again from the files as they were. What the script answers is someone else's words in the same cases as [any program's](workspaces.md#whose-words).
 
-Each is a row of `runs` once it ended, of kind `script`, with its name (`script`), the version of its file (`script_version`), its result, and what it gave or why it failed. Its parent is the run that asked, or the one that reads the file for [a reader](sources.md#any-other-kind). "Ran 214 times, failed twice" is a query on them, and `scripts_find` gives both. A script given something else than what it takes didn't run, and has no row.
+Each is a row of `runs` once it ended, of kind `script`, with its name (`script`), the version of its file (`script_version`), its result, and what it gave or why it failed. Its parent is the run that asked, or the one that reads the file for [a reader](sources.md#any-other-kind). The script that [reads an app for an import](imports.md#from-a-connected-app) has no row of its own: the run that starts it is its record. "Ran 214 times, failed twice" is a query on them, and `scripts_find` gives both. A script given something else than what it takes didn't run, and has no row.
 
 ## Jess's tools in a script
 
