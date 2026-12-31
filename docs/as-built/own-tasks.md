@@ -20,7 +20,7 @@ After a limit stopped a run, the next starts once the limit has more room than w
 
 A background run with that run's tools, less those that finish, drop, bring back or set aside a task, or have it wait: code alone does that, from how the run ends. It reads the task, up to four things it is in, what was asked, your words, and what its earlier runs already did outside Jess, each text from outside checked and marked. It starts tainted when the task, or the chat that asked, is.
 
-It parks on a question or an approval, and goes on, with the code of [a chat's work](chat.md#work-in-the-background). While something holds the task, an answer waits.
+It parks on a question or an approval, and goes on, with the code of [a chat's work](chat.md#work-in-the-background). While something holds the task, an answer waits, unless it is only the open tasks under it.
 
 ## How it ends
 
