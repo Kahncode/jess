@@ -1,6 +1,6 @@
 # Work Jess offers
 
-What is built of Jess seeing what it could do on your tasks, and learning what it may take (features §9, tech §2.6, D195, D196): `jess/commands/work_offers/`, with the models in `jess/db/work_offer_models.py`. The work itself is [Jess's work on tasks](own-tasks.md).
+What is built of Jess seeing what it could do on your tasks, and learning what it may take (features §9, tech §2.6, D195, D196): `jess/commands/work_offers/`, with the models in `jess/db/work_offer_models.py`; migration 0113. The work itself is [Jess's work on tasks](own-tasks.md).
 
 | Table | What |
 | --- | --- |
@@ -23,7 +23,8 @@ What is built of Jess seeing what it could do on your tasks, and learning what i
 | --- | --- |
 | New, or with no rule, or "ask" | A card, `work.offer`. Three are open at most: the next wait for room |
 | "Tell" | The work begins (`began`). Activity says so with the rule that let it, and so does the evening wrap (`wrap.began`), with Undo. Once you undo one, no work begins by itself on that task again, whatever its words become |
-| Quiet, after a no | Nothing |
+| [Quiet](#learning), after a no or a correction, and not allowed | Nothing. An offer that already waited goes on waiting |
+| One Jess worked on for this task already | Nothing: no kind comes twice on a task |
 
 - **The card** says what Jess would do and what it would still ask, with "Do it", "I'll do it myself", "Not this one", and the tick "Don't ask again to compare offers, in Home", which goes with "Do it". It has no time to decide by, so it never notifies, and it can be left for later.
 - **A yes** starts the work (`items.work`, with the sources of the run that thought of it). The task stays yours. Undone, the work stops and the card is back.
@@ -44,6 +45,10 @@ What is built of Jess seeing what it could do on your tasks, and learning what i
 - The words of a task from outside are checked and marked for the look, and held back ones lead to no offer.
 - It asks, unless you allowed that kind yourself: nothing the words say changes a level.
 - A new kind is named in Jess's own words: a name found in the text is asked again once, then the look fails. What belongs to it isn't kept, and no other look and no list in Settings has it before your yes to its card.
+
+## Not yet
+
+The web app shows the offer's card as any card with choices, without its tick. Until then a kind is allowed there by a yes to `work.allow`, or in Settings.
 
 ## Tests
 
