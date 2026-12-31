@@ -32,7 +32,7 @@ from jess.db.item_models import Item
 from jess.db.models import ItemPerson, Person, Space
 from jess.db.scheduling_models import RuleAnswer
 from jess.library.planning import Event, Task, Time, Times, Window
-from jess.library.ruling import contract
+from jess.library.ruling import RULE
 from jess.solver.types import Outside, Rule, Span, Strength, Within
 
 _DAY = timedelta(days=1)
@@ -172,7 +172,7 @@ async def answers_to(session: AsyncSession, given: Given, rules: Sequence[OwnRul
     week = given.week()
     said = {task_id: each.model_dump(mode="json") for task_id, each in given.tasks.items()}
     names = {task_id: _digest(each) for task_id, each in said.items()}
-    digests = {rule.id: _digest([contract().decode(), rule.said.version, week]) for rule in rules}
+    digests = {rule.id: _digest([RULE.content().decode(), rule.said.version, week]) for rule in rules}
     query = select(RuleAnswer.digest, RuleAnswer.answers).where(RuleAnswer.digest.in_(digests.values()))
     known: dict[str, dict[str, Any]] = {row.digest: row.answers for row in await session.execute(query)}
     missing, found = list[Asked](), dict[UUID, dict[UUID, Times]]()

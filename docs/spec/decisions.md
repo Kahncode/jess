@@ -952,6 +952,14 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Risk accepted:* a bad change is in use until you notice or it fails again. Undo takes it back, a routine uses a changed skill only once its example passes, and after three fixes in a row that didn't help, Jess stops and asks.
 *Became:* [features §17], [tech §4.6].
 
+## Watching the web (31/12/26)
+
+**D199. A script that watches a page is written from the page and used at once.** (31/12/26) "Tell me when the ski pass goes on sale" has Jess write a small script from the words of the page, or of a connected app's answer. It is used without a card. Code allows it for one kind of script alone: it takes a text and gives an answer, with no tool, host, key, file, clock or package, and it changes nothing else in the library. Jess reads the page, never the script. An exception to D198 and to the drafts of a tainted run.
+*Why:* a check can't be written without seeing the page, and a card asking you to judge code is what D171 rules out. The worst such a script can do is to be wrong about that page.
+*Rejected:* a draft that waits for you; a list of selectors in the place of a script, which can't say "under 40 euros"; a script that fetches its page itself, whose failures code couldn't tell from news; a model at each look.
+*Risk accepted:* a page can lie, or a script can read it wrongly, and you are then told of something that didn't happen. You see the words it relied on, and nothing else follows from it.
+*Became:* [features §8], [tech §3.3, §4.6].
+
 ## Visual direction (06–13/12/26)
 
 Input to the design gate (plan, gate D). Superseded in part: the accent's value and the nod mark by D37, the paper by D43, what amber means by D44, the motion by D45.
