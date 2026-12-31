@@ -19,7 +19,7 @@ from tests.mail_sorting_desk import sorting_mail
 from tests.meeting_notes_desk import Noting
 from tests.outside_desk import read_by_models, unmarked_in
 from tests.routine_desk import EVERY_DAY, own
-from tests.test_routine_events import look, on, started
+from tests.test_routine_events import look, on, started, write
 
 GO_THROUGH = {"part": {"type": "built_in", "kind": "mail.go_through"}}
 ON = "SELECT count(*) FROM routines WHERE name LIKE 'routines.r%'"
@@ -115,3 +115,19 @@ async def test_an_event_that_gives_orders_changes_no_routine_and_reaches_nobody_
         (await desk.run("SELECT * FROM routine_parts")).all(),
     )
     assert desk.box.sent == []
+
+
+async def test_another_try_shows_the_same_event_again(noting: Noting) -> None:
+    desk = noting.desk
+    # Too old for the part to find by itself: only what started the run names it
+    await desk.receive("The plan", at=desk.now - timedelta(days=9))
+    event = {"kind": "when_happens", "event": {"on": "new_mail"}}
+    await desk.answer(await ask(noting, name="New mail", schedule=event, parts=[GO_THROUGH]), approved=True)
+    await desk.work()
+    for _ in range(2):
+        (shown,) = await desk.cards("routines.first_run")
+        assert facts(shown) == {"Go through your new mail": "Ada Example: The plan"}
+        await desk.answer(shown, approved=False)
+        name = (await desk.run("SELECT routine FROM runs WHERE trigger = 'test_fire' LIMIT 1")).scalar_one()
+        await write(noting, "POST", f"/automations/routines/{name}/run-now")
+        await desk.work()

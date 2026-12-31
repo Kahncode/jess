@@ -1,8 +1,9 @@
 """
 Starting routines on what happens (tech §3.13): the worker's loop looks, at least once a minute.
 
-Each routine that is on and starts on an event has a watch, from when it was turned on, changed or resumed: nothing before
-that starts it. What it finds is kept once for each routine, so the same event never starts it twice, an outage or not.
+Each routine that is on and starts on an event has a watch, from when it was turned on, changed, resumed or brought back
+by an undo: nothing before that starts it. The change set that did it writes the watch (`follow_watches`). What it finds
+is kept once for each routine, so the same event never starts it twice, an outage or not.
 Those that wait make the routine's wake due: one run takes them all.
 """
 
@@ -15,6 +16,7 @@ from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.followers import follow_tables
 from jess.commands.routines.condition_events import look
 from jess.commands.routines.events import Happened, happened
 from jess.commands.routines.rows import list_routines, routine_of
@@ -37,31 +39,54 @@ async def watch_events(session: AsyncSession, now: datetime) -> None:
     holds = await routine_holds(session)
     for row in (await session.execute(query)).scalars().all():
         routine = routines[row.name]
-        await _look(session, row, routine, now, paused=holds[row.id].paused_at(now) is not None)
+        await _look(session, routine, now, paused=holds[row.id].paused_at(now) is not None)
         await _start(session, row, routine.id)
+
+
+async def follow_watches(session: AsyncSession) -> None:
+    """A watch from now for each that has none for what starts it. One that is off, or starts at a time, has none."""
+    watched = {
+        each.id: each.schedule.event
+        for each in await list_routines(session)
+        if _watched(each) and isinstance(each.schedule, WhenHappens)
+    }
+    rows = await session.execute(select(RoutineWatch.routine_id, RoutineWatch.watches))
+    kept = {each.routine_id: each.watches for each in rows}
+    if gone := kept.keys() - watched.keys():
+        await session.execute(delete(RoutineWatch).where(RoutineWatch.routine_id.in_(gone)))
+        waiting = RoutineEvent.routine_id.in_(gone) & RoutineEvent.run_id.is_(None)
+        await session.execute(delete(RoutineEvent).where(waiting))
+    now = (await session.execute(select(func.now()))).scalar_one()
+    for routine_id, event in watched.items():
+        if kept.get(routine_id) != event.model_dump_json():
+            await _watch_from(session, routine_id, event, now)
+
+
+follow_tables({"made_routines", "routines"}, follow_watches)
+
+
+async def _watch_from(session: AsyncSession, routine_id: UUID, event: StartsOn, now: datetime) -> None:
+    """Nothing before now starts it: what waits goes too."""
+    await session.execute(delete(RoutineEvent).where(_waiting(routine_id)))
+    state = (await look(session, event, None, now, first=True)).state if isinstance(event, ConditionMet) else None
+    values = {"since": now, "watches": event.model_dump_json(), "state": state}
+    new = insert(RoutineWatch).values(routine_id=routine_id, user_id=await require_user(session), **values)
+    await session.execute(new.on_conflict_do_update(index_elements=[RoutineWatch.routine_id], set_=values))
 
 
 def _watched(routine: RoutineView) -> bool:
     return routine.is_on and not routine.empty and isinstance(routine.schedule, WhenHappens)
 
 
-async def _look(session: AsyncSession, row: Routine, routine: RoutineView, now: datetime, *, paused: bool) -> None:
+async def _look(session: AsyncSession, routine: RoutineView, now: datetime, *, paused: bool) -> None:
     assert isinstance(routine.schedule, WhenHappens)  # noqa: S101 - `_watched`
     event = routine.schedule.event
-    watches, this = event.model_dump_json(), RoutineWatch.routine_id == routine.id
+    this = RoutineWatch.routine_id == routine.id
     query = select(RoutineWatch).where(this).execution_options(populate_existing=True)
     watch = (await session.execute(query)).scalar_one_or_none()
-    if watch is None or watch.watches != watches or paused:
-        # A pause catches nothing up, nor does a change
-        since = row.created_at if watch is None and not paused else now
-        await session.execute(delete(RoutineEvent).where(_waiting(routine.id)))
-        state = (await look(session, event, None, now, first=True)).state if isinstance(event, ConditionMet) else None
-        values = {"since": since, "watches": watches, "state": state}
-        new = insert(RoutineWatch).values(routine_id=routine.id, user_id=await require_user(session), **values)
-        await session.execute(new.on_conflict_do_update(index_elements=[RoutineWatch.routine_id], set_=values))
-        if watch is not None or paused:
-            return
-        await _keep(session, routine.id, await _found(session, event, since, now))
+    if watch is None or paused:
+        # A pause catches nothing up
+        await _watch_from(session, routine.id, event, now)
         return
     if isinstance(event, ConditionMet):
         looked = await look(session, event, watch.state, now, first=False)
@@ -109,16 +134,28 @@ async def take_events(session: AsyncSession, routine: RoutineView, run_id: UUID,
     """
     What started this run, from now on its own: all that wait, and those of a run that failed. Their keys.
 
-    The try of a routine that isn't on yet takes the last one there was, so that you see what it would give.
+    Each try of a routine that isn't on yet takes the last one there was, one that an earlier try took too, so that you
+    see what it would give.
     """
     if not isinstance(routine.schedule, WhenHappens):
         return []
     event = routine.schedule.event
+    last: list[Happened] = []
     if not routine.is_on:
-        await _keep(session, routine.id, (await _found(session, event, now - LOOKS_BACK, now))[-1:])
+        last = (await _found(session, event, now - LOOKS_BACK, now))[-1:]
+        await _keep(session, routine.id, last)
     failed = select(Run.id).where(
         Run.routine == routine_of(routine.id), or_(Run.result == "failed", Run.status == "interrupted")
     )
-    mine = (RoutineEvent.routine_id == routine.id) & or_(RoutineEvent.run_id.is_(None), RoutineEvent.run_id.in_(failed))
-    taken = update(RoutineEvent).where(mine).values(run_id=run_id).returning(RoutineEvent.key)
+    free = or_(
+        RoutineEvent.run_id.is_(None),
+        RoutineEvent.run_id.in_(failed),
+        RoutineEvent.key.in_([each.key for each in last]),
+    )
+    taken = (
+        update(RoutineEvent)
+        .where(RoutineEvent.routine_id == routine.id, free)
+        .values(run_id=run_id)
+        .returning(RoutineEvent.key)
+    )
     return list((await session.execute(taken)).scalars())

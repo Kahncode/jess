@@ -2,7 +2,8 @@
 Going through your new mail and documents, as parts of a routine (features §10, §5b): each finds the tasks in them.
 
 What each finds comes as one card for its conversation or its document, as when you ask for one. The part says which it
-started on: what came since the routine last ran, or what started it. One gone through already isn't again.
+started on: what came since the routine last ran, or what started it. An email gone through already isn't again,
+and a document is once: the part then only says which came.
 """
 
 from collections.abc import Sequence
@@ -10,7 +11,7 @@ from datetime import timedelta
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import any_, select
+from sqlalchemy import any_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.effects.emails import ThreadRef
@@ -25,6 +26,8 @@ from jess.db.source_models import KeptFile, SourceReview, SourceRow
 # The first time, or after a long while
 _AT_MOST = timedelta(days=7)
 _FIRST = timedelta(days=1)
+# A read of a mailbox that was under way as the routine last ran: its emails were kept then, and seen only now
+_UNDER_WAY = timedelta(minutes=10)
 
 
 class GoThroughSettings(BaseModel):
@@ -33,8 +36,11 @@ class GoThroughSettings(BaseModel):
     most: Annotated[int, Field(ge=1, le=50)] = 20
 
 
-def _after(moment: Moment):  # noqa: ANN202 - a time
-    return max(moment.since or moment.now - _FIRST, moment.now - _AT_MOST)
+def _new_mail(moment: Moment):  # noqa: ANN202 - a condition of a query
+    """By when Jess read it: an email may be dated before the routine last ran, and be read after."""
+    if moment.since is None:
+        return EmailRow.at > moment.now - _FIRST
+    return (EmailRow.created_at > moment.since - _UNDER_WAY) & (EmailRow.at > moment.now - _AT_MOST)
 
 
 async def _mail(session: AsyncSession, settings: GoThroughSettings, moment: Moment) -> Sequence[PartRow]:
@@ -54,7 +60,7 @@ async def _mail(session: AsyncSession, settings: GoThroughSettings, moment: Mome
             .where(SourceRow.connection_id == email.connection_id, SourceRow.external_id == email.thread_id)
             .where(email.external_id == any_(SourceReview.emails))
         )
-        query = query.where(~email.automatic, email.at > _after(moment), ~read.exists())
+        query = query.where(~email.automatic, _new_mail(moment), ~read.exists())
     # Of each conversation, its last
     latest: dict[ThreadRef, EmailRow] = {}
     for each in (await session.execute(query)).scalars():
@@ -67,13 +73,18 @@ async def _mail(session: AsyncSession, settings: GoThroughSettings, moment: Mome
 
 async def _documents(session: AsyncSession, settings: GoThroughSettings, moment: Moment) -> Sequence[PartRow]:
     made = select(KeptFile.id).where(KeptFile.source_id == SourceRow.id).exists()
-    done = select(SourceReview.source_id).where(SourceReview.source_id == SourceRow.id).exists()
-    query = select(SourceRow).where(SourceRow.storage == "snapshot", SourceRow.state == SourceState.READY, ~made, ~done)
+    # A file is gone through by itself as soon as it is read, so its review says when that was
+    read_at = func.coalesce(SourceReview.created_at, SourceRow.created_at)
+    query = (
+        select(SourceRow)
+        .outerjoin(SourceReview, SourceReview.source_id == SourceRow.id)
+        .where(SourceRow.storage == "snapshot", SourceRow.state == SourceState.READY, ~made)
+    )
     if named := ids_of(moment.events, FILE):
         query = query.where(SourceRow.id.in_(named))
     else:
-        query = query.where(SourceRow.created_at > _after(moment))
-    query = query.order_by(SourceRow.created_at.desc(), SourceRow.id.desc()).limit(settings.most)
+        query = query.where(read_at > max(moment.since or moment.now - _FIRST, moment.now - _AT_MOST))
+    query = query.order_by(read_at.desc(), SourceRow.id.desc()).limit(settings.most)
     chosen = list((await session.execute(query)).scalars())
     for each in chosen:
         await go_through(session, each.id)

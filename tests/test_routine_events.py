@@ -1,7 +1,7 @@
 """A routine that starts on what happens (features §10): once for each event, after an outage too, and one run for several."""
 
 from collections.abc import AsyncIterator
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid7
@@ -17,7 +17,7 @@ from tests.conftest import write_headers
 from tests.items import item
 from tests.mail_sorting_desk import ADA, MALLORY, sorting_mail
 from tests.meeting_notes_desk import Noting
-from tests.routine_desk import GREETING, UP, built_in
+from tests.routine_desk import EVERY_DAY, GREETING, UP, built_in
 
 
 @pytest.fixture
@@ -148,3 +148,66 @@ async def test_new_mail_is_gone_through_once(noting: Noting) -> None:
     names = "SELECT s.name FROM source_reviews r JOIN sources s ON s.id = r.source_id ORDER BY s.id"
     # Its try took the last there was, and the newsletter starts nothing
     assert [each.name for each in await noting.desk.run(names)] == ["Before", "The plan"]
+
+
+async def just_now(noting: Noting) -> datetime:
+    """By the clock that says from when a routine looks."""
+    return (await noting.desk.run("SELECT clock_timestamp()")).scalar_one()
+
+
+async def test_one_changed_to_an_event_starts_on_nothing_before_the_change(noting: Noting) -> None:
+    routine = await on(noting, on="new_mail")
+    parts = [{key: each[key] for key in ("id", "is_on", "part")} for each in routine["parts"]]
+    schedules = (EVERY_DAY, routine["schedule"])
+
+    async def change(schedule: dict[str, Any]) -> None:
+        body = {"name": "After it", "schedule": schedule, "parts": parts}
+        await write(noting, "PUT", f"/routines/{routine['id']}", body)
+
+    for schedule in schedules:
+        await noting.desk.receive("Before the change", at=await just_now(noting))
+        await change(schedule)
+        await look(noting)
+    assert await started(noting) == []
+    await noting.desk.receive("After it")
+    await look(noting)
+    assert await started(noting) == [["Ada Example: After it"]]
+
+
+async def test_one_removed_and_brought_back_never_starts_twice_on_the_same_event(noting: Noting) -> None:
+    routine = await on(noting, on="new_mail")
+    await noting.desk.receive("The keys", at=await just_now(noting))
+    await look(noting)
+    assert await started(noting) == [["Ada Example: The keys"]]
+    removed = await write(noting, "DELETE", f"/routines/{routine['id']}")
+    await write(noting, "POST", f"/activity/{removed['change_set_id']}/undo")
+    await look(noting)
+    # What started the first run went with the routine
+    assert len(await started(noting)) == 1
+
+
+async def test_at_a_time_it_goes_through_what_was_read_since_it_last_ran(noting: Noting) -> None:
+    going = [{"part": {"type": "built_in", "kind": kind}} for kind in ("mail.go_through", "documents.go_through")]
+    body = {"name": "Evening", "schedule": EVERY_DAY, "parts": going}
+    routine = (await write(noting, "POST", "/routines", body))["value"]
+    run_now = f"/automations/routines/{routine['runs_as']}/run-now"
+    await write(noting, "POST", run_now)
+    await noting.desk.work()
+
+    # Both came before that run, and were read after it
+    await noting.desk.receive("Read late", at=noting.desk.now - timedelta(days=3))
+    await noting.desk.run(
+        """WITH added AS (INSERT INTO sources (id, user_id, sha256, name, media_type, size_bytes, state, created_at)
+        SELECT uuidv7(), id, repeat('a', 64), 'offer.pdf', 'application/pdf', 1, 'ready', now() - interval '1 hour'
+        FROM users RETURNING id, user_id)
+        INSERT INTO source_reviews (source_id, user_id, state) SELECT id, user_id, 'done' FROM added"""
+    )
+    await write(noting, "POST", run_now)
+    await look(noting)
+    response = await noting.desk.jess.api.get(f"/api/routines/{routine['id']}/runs")
+    last, first = ok(response)
+    assert [each["rows"] for each in first["parts"]] == [[], []]
+    assert [[row["text"] for row in each["rows"]] for each in last["parts"]] == [
+        ["Ada Example: Read late"],
+        ["offer.pdf"],
+    ]
