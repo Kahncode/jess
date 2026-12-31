@@ -122,6 +122,11 @@ _READ: LiteralString = (
 _SKILLS: list[LiteralString] = [
     "INSERT INTO skill_uses (run_id, skill, user_id) SELECT id, 'theme', user_id FROM runs LIMIT 1",
     "INSERT INTO skill_checks (id, user_id, digest, passed) VALUES (uuidv7(), jess_user_id(), repeat('a', 64), true)",
+    # And what the weekly upkeep looked at
+    (
+        "INSERT INTO library_looks (id, user_id, kind, name, digest)"
+        " VALUES (uuidv7(), jess_user_id(), 'skill', 'theme', repeat('a', 64))"
+    ),
 ]
 # What Jess learns from its work: a script that broke, a task asked for in a chat, and a chat looked back on
 _LEARNED: list[LiteralString] = [

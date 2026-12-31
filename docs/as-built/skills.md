@@ -1,6 +1,6 @@
 # Skills
 
-A written way of doing what code can't decide: Jess reads one, follows it with care, and keeps your own changes to it (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D173](../spec/decisions.md). `jess/skills/`, `jess/commands/skills/`, `jess/tools/skills.py`, `skills_writing.py` and `theme.py`, `jess/api/skills.py`; migrations 0108 and 0109; tables `skills`, `skill_checks` and `skill_uses`, and the drafts of [the script library](scripts.md#changes-that-wait).
+A written way of doing what code can't decide: Jess reads one, follows it with care, and keeps your own changes to it (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D173](../spec/decisions.md). `jess/skills/`, `jess/commands/skills/`, `jess/tools/skills.py`, `skills_writing.py` and `theme.py`, `jess/api/skills.py`; migrations 0108, 0109 and 0116; tables `skills`, `skill_checks` and `skill_uses`, and the drafts of [the script library](scripts.md#changes-that-wait).
 
 | Where | What |
 | --- | --- |
@@ -46,6 +46,10 @@ A routine uses a skill once a [part of it](routines.md#a-routine-and-its-parts) 
 
 Nothing read it for 90 days, and it didn't change: it is out of the index, still found by `skills_find`, and back once it is read. Never when a routine uses it or you pinned it. Bringing one back counts as a use then. It is worked out each time, not stored, and nothing is ever deleted.
 
+## Kept in order
+
+[The upkeep](upkeep.md) makes one of two skills that ask for the same, each week. A draft may do so too, with the text of the one that stays and those that go. Whoever reads a name that went gets the one left.
+
 ## Those that come with Jess
 
 Copied at the first use after a release (`shipping.py`). One you never changed is updated, unless a change of yours by hand isn't in use: the update would write over it. One you changed is put together with the release: what is new is added to yours, and where both changed the same thing, yours stays. It waits as a draft that says what is new and what stays yours. When the two together would be over a limit, there is no draft: yours stays, and that release's changes are set aside. The draft is made again when either version changes, and goes once there is nothing left to put together; dropping it sets aside that release's changes only, never a later one's. What you undo of a release is set aside the same way: an update, a draft, or a skill it added. One you removed stays away, and a skill of yours with the same name is left alone. One you locked takes nothing of a release until you unlock it.
@@ -59,10 +63,10 @@ Copied at the first use after a release (`shipping.py`). One you never changed i
 - **`GET /{name}`:** its text, its file, its example with whether it passes, how often it was used and went wrong, who uses it, and its versions.
 - **`PUT /{name}`:** when it is used and how. One that can't be used, yours from here or by hand, is kept as the page's `edit` with why, and the version before goes on. A save names the version it started from (409 `changed_meanwhile`).
 - **`POST /{name}/go-back`,** to an earlier version; **`POST /{name}/bring-back`,** when it is parked.
-- **`PUT /{name}/pinned`, `/locked` and `/space`:** first in the index and never parked; changed by you only, not by a run, a draft or a release; for one space. The space is written in the skill's text, so it can't change while a change of yours is kept as `edit` (409 `edit_waits`): it would write over it.
+- **`PUT /{name}/pinned`, `/locked` and `/space`:** first in the index, never parked and left alone by the upkeep; changed by you only, not by a run, a draft or a release; for one space. The space is written in the skill's text, so it can't change while a change of yours is kept as `edit` (409 `edit_waits`): it would write over it.
 - **A change that waits:** `GET /api/library/drafts/{id}/skill` has its lines with what is new and what goes, without code, and the text to edit. `POST /api/library/drafts/{id}/use` takes that text as you edited it.
 
-**Not yet:** the other skills that come with Jess and the weekly curator. What Jess learns by itself is in [learning](learning.md#looking-back).
+**Not yet:** the other skills that come with Jess. What Jess learns by itself is in [learning](learning.md#looking-back).
 
 ## Tests
 

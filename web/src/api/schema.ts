@@ -2860,7 +2860,7 @@ export interface paths {
         get?: never;
         /**
          * Pin
-         * @description A pinned one is always among those every conversation starts with.
+         * @description A pinned one is always among those every conversation starts with, and the weekly upkeep leaves it alone.
          */
         put: operations["pin_api_library_scripts__name__pinned_put"];
         post?: never;
@@ -3035,7 +3035,7 @@ export interface paths {
         get?: never;
         /**
          * Pin
-         * @description A pinned one is never parked.
+         * @description A pinned one is never parked, and the weekly upkeep leaves it alone.
          */
         put: operations["pin_api_library_skills__name__pinned_put"];
         post?: never;
@@ -7758,6 +7758,8 @@ export interface components {
             theme_enabled: boolean;
             /** @default auto */
             update_mode: components["schemas"]["UpdateMode"];
+            /** @default weekly */
+            upkeep: components["schemas"]["Upkeep"];
             /** @default jess */
             web_search: components["schemas"]["WebSearch"];
         };
@@ -14555,6 +14557,8 @@ export interface components {
             time_zone?: string | null;
             /** @default auto */
             update_mode: components["schemas"]["UpdateMode"];
+            /** @default weekly */
+            upkeep: components["schemas"]["Upkeep"];
             /** @default jess */
             web_search: components["schemas"]["WebSearch"];
         };
@@ -15793,6 +15797,12 @@ export interface components {
             version: string;
             waiting: components["schemas"]["WaitingVersion"] | null;
         };
+        /**
+         * Upkeep
+         * @description How often Jess keeps your scripts and skills in order (tech §4.6).
+         * @enum {string}
+         */
+        Upkeep: "weekly" | "monthly" | "off";
         /** UseEdited */
         UseEdited: {
             text: components["schemas"]["SkillText"];

@@ -26,6 +26,7 @@ class UserSettings(Base):
         CheckConstraint("slow_burn_under_way BETWEEN 1 AND 7", name="slow_burn_under_way"),
         CheckConstraint("notify_limit BETWEEN 1 AND 100", name="notify_limit"),
         CheckConstraint("web_search IN ('jess', 'provider')", name="web_search"),
+        CheckConstraint("upkeep IN ('weekly', 'monthly', 'off')", name="upkeep"),
     )
 
     user_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("users.id"), primary_key=True)
@@ -55,6 +56,8 @@ class UserSettings(Base):
     notify_limit: Mapped[int | None] = mapped_column(Integer)
     # What searches the web: Jess itself, or the model provider
     web_search: Mapped[str] = mapped_column(Text, server_default=text("'jess'"))
+    # How often Jess keeps your scripts and skills in order
+    upkeep: Mapped[str] = mapped_column(Text, server_default=text("'weekly'"))
     # Whether Jess looks back on its work for what to do better
     looks_back: Mapped[bool] = mapped_column(Boolean, server_default=true())
 
