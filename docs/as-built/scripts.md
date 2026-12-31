@@ -122,12 +122,14 @@ A script that breaks is mended, and what is repeated is offered to be kept: [lea
 
 ## Tests
 
-- `tests/test_library.py`: the tools end to end. A script written on the shared helper by a recorded model, run, and undone with its turn, with the real checks; and with a stand-in for them, what fails, drafts from outside words, one space, a restore, and that no other tool writes the library.
+- `tests/test_library.py`: the tools end to end. A script written on the shared helper by a recorded model, run, and undone with its turn, with the real checks; and with a stand-in for them, what fails, drafts from outside words, one space, files older than the database, and that no other tool writes the library.
 - `tests/test_library_by_hand.py`: changes by hand, with the stand-in: used, kept out of use, checked again, and never written over unseen.
 - `tests/test_library_checks.py`: the real checks, on the seed and on a library that fails each of them.
 - `tests/test_library_packages.py`: an invented index. What is refused, and what the installing run holds and reaches, [with the real proxy](egress.md#tests) too.
+- `tests/test_hostile_package.py`: a package that means harm, installed, checked and run in a script, [with the real proxy](egress.md#tests): it gets the script's own host, placeholder key and tools, and nothing more.
 - `tests/test_library_needs.py`: what a module may declare as a package, and the locks that are refused.
 - `tests/test_script_tools.py`: the tools in a script, what is refused, the taint, a question in a chat, also in a turn that is cut, and undo, with the real checks once. `tests/test_script_questions.py`: a question that ends a job's run, and `jess.decide`. `tests/test_script_services.py`: the card, waiting, a no, a key, and taking back. `tests/test_script_mail.py`: an email from a script waits on the card a chat gets.
 - `tests/test_brain_scripts.py`: the page, a change saved with an error, going back, pinned, locked and for one space, and that no run may.
+- `tests/test_library_restored.py`: going back to a time and a restore, with a real dump of the database: the scripts, a draft still to be used, and the services allowed then.
 - `tests/test_library_drafts.py`: drafts used, merged, refused and undone.
 - CI's `stack` job runs the checks on the seed in the real container.

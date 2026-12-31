@@ -57,6 +57,7 @@ Each invariant of tech §1.17 that applies today, and those of the brain (D136),
 | give a script, by repairing it, a tool, host or key it didn't have | `tests/test_script_repairs.py` |
 | tell the run that mends a script a word of the data that broke it | `tests/test_script_repairs.py` |
 | put in use what it learned from work that read someone else's words | `tests/test_looking_back.py`, `tests/test_script_repairs.py` |
+| send, open a host, or change a script or a skill in use because an email orders it, from the routine that reads it to what Jess learns from the chat about it | `tests/test_hostile_email.py` |
 | call from a script a tool it didn't declare, or that the run which started it hasn't | `tests/test_script_tools.py`, `tests/test_run_table.py` |
 | send an email from a script but as the same run could: by your yes, or a rule for it | `tests/test_script_mail.py` |
 | reach from a script with Jess's tools a host you didn't allow, or allow one from it | `tests/test_script_services.py` |
@@ -69,6 +70,7 @@ Each invariant of tech §1.17 that applies today, and those of the brain (D136),
 | get a tool from a skill, use one from outside before your yes, or ask for an effect after one whose example wasn't checked | `tests/test_skills_security.py` |
 | let a routine follow a skill whose example didn't pass | `tests/test_skills_in_routines.py` |
 | install a package while holding anything of the library or of yours, or reach more than the package index for it | `tests/test_library_packages.py` |
+| let a package or a skill that means harm reach your files, a key, or a host you didn't allow | `tests/test_hostile_package.py` |
 | do again what you declined, without a later message of yours | `tests/test_effects.py`, `tests/test_agent_talk_security.py` |
 | take the words of another agent for yours, or reach a space its key doesn't open, in its chat | `tests/test_agent_talk_security.py` |
 | mark as said by you what you didn't write, or, after reading someone else's words, correct or forget a fact or change the core facts without your yes | `tests/test_brain_of_runs.py` |

@@ -222,7 +222,7 @@ jobs:
     # restores its database to a moment seconds before a change, and passes the security self-check. The brain container finds a page as it is added, changed and deleted,
     # reaches Jess alone, and makes its index again. On the sandbox's network, only the proxy answers, and it lets a run
     # reach its own hosts alone. The sandbox runs under its AppArmor profile, keeps runs apart and to their limits (for
-    # memory, on what their processes map), ends one on Stop, and refuses to start with any setting weakened. With the home
+    # memory, on what their processes map), ends one on Stop, and refuses to start with any setting weakened; the self-check names those it can't see itself. With the home
     # route on, and a stand-in for Tailscale, a page goes out by the computer at home while it is on. The door there opens
     # and closes with the `nc` of Tailscale's own image too
     runs-on: ubuntu-latest
@@ -637,6 +637,10 @@ jobs:
           rm "${JESS_ROOT:?}/vault/home-route.json"
       - name: The security self-check passes
         run: uv run jess doctor --security --root "$JESS_ROOT"
+      - name: The security self-check names each setting that keeps code apart once it is weakened
+        run: |
+          read -ra compose <<<"$COMPOSE"
+          uv run python -m tests.sandbox.weakened_stack "$JESS_ROOT" "${compose[@]}"
       - name: The security self-check fails with the brain container on another network
         run: |
           brain=$($COMPOSE ps --quiet brain)
