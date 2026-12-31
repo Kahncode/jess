@@ -18,7 +18,7 @@ What an agent's run is, whatever it does: the [chat](chat.md) has the loop that 
 
 ## The table of runs
 
-`tests/run_rows.py` has a row for each kind of run (tech §1.3): for an agent's, by what started it, its tools with the commands each may give, and its way out; for a model's, by its job, its commands and that it has no tool; a script's is given none of its own. One of [the library](scripts.md#a-run-of-a-script) is recorded under the run that asked for it, and calls [that run's tools](scripts.md#jesss-tools-in-a-script): a row has those a script may call. `tests/test_run_table.py` compares it with the code, so a new job, trigger, tool or command without its row fails.
+`tests/run_rows.py` has a row for each agent's run (tech §1.3): by what started it, its tools with the commands each may give, and its way out. `tests/model_run_rows.py` has a model's: by its job, its commands and that it has no tool; a script's is given none of its own. One of [the library](scripts.md#a-run-of-a-script) is recorded under the run that asked for it, and calls [that run's tools](scripts.md#jesss-tools-in-a-script): a row has those a script may call. `tests/test_run_table.py` compares it with the code, so a new job, trigger, tool or command without its row fails.
 
 ## What no run may do
 
@@ -58,6 +58,7 @@ Each invariant of tech §1.17 that applies today, and those of the brain (D136),
 | change a script after reading someone else's words, or use a change that waits | `tests/test_library.py`, `tests/test_library_drafts.py` |
 | tell the run that writes a file's reader a word of the file | `tests/test_readers.py` |
 | write over a change you made by hand to the script library, before it read it | `tests/test_library_by_hand.py` |
+| read what you [brought from elsewhere](imports.md#going-through-it) with a network, an effect or a write of its own, or do what a file of it orders | `tests/test_importing_security.py` |
 | get a tool from a skill, use one from outside before your yes, or ask for an effect after one whose example wasn't checked | `tests/test_skills_security.py` |
 | let a routine follow a skill whose example didn't pass | `tests/test_skills_in_routines.py` |
 | install a package while holding anything of the library or of yours, or reach more than the package index for it | `tests/test_library_packages.py` |

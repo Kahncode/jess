@@ -15,6 +15,7 @@ from jess.commands.imports.folder import Dumps
 from jess.commands.imports.versions import versions_now
 from jess.commands.layer import CommandError, NotFoundError
 from jess.db.import_models import ImportFile, ImportPiece, ImportRow
+from jess.db.import_part_models import ImportPart
 
 PAGE = 200
 _LISTED = 200
@@ -40,12 +41,22 @@ class Comparison(StrEnum):
 class Decision(StrEnum):
     KEPT = "kept"
     REFUSED = "refused"
+    # By Jess, with a reason
+    LEFT_OUT = "left_out"
 
 
 # The dump itself: `missing` after going back to a time or a restore, which bring back the rows alone
 type DumpState = Literal["there", "deleted", "missing"]
 MISSING = "file_missing"
 SAY_MISSING = "I no longer have what you added. Add it again: I know what we already went through"
+
+
+class Going(StrEnum):
+    GROUPING = "grouping"
+    PARTS = "parts"
+    PAUSED = "paused"
+    STOPPED = "stopped"
+    DONE = "done"
 
 
 class ImportView(BaseModel):
@@ -65,6 +76,11 @@ class ImportView(BaseModel):
     left_out: int
     # Of the pieces that are asked about, how many wait for an answer
     undecided: int
+    # Going through it: `grouping` its pieces, then its `parts`; `paused` and `stopped` by you. None: not started
+    going: Going | None
+    # Why its last try failed. It is tried again, unless it is paused
+    stuck: str | None
+    stuck_why: str | None
 
 
 class FileView(BaseModel):
@@ -107,8 +123,11 @@ class PieceView(BaseModel):
     compared: Comparison | None
     # Where it was in the earlier dump, when it moved since
     moved_from: str | None
-    part: str | None
+    # The part of the import it is asked about in
+    part_id: UUID | None
     decision: Decision | None
+    # Why Jess left it out
+    reason: str | None
     became: Became | None
 
 
@@ -175,6 +194,10 @@ async def _views(session: AsyncSession, rows: Sequence[ImportRow]) -> list[Impor
         .group_by(piece.import_id, piece.compared, piece.left_out, piece.decision.is_(None))
     )
     counts = [(this, kind, out, waits, n) for this, kind, out, waits, n in await session.execute(query)]
+    failed = select(ImportPart.import_id, ImportPart.failure, ImportPart.why).where(
+        ImportPart.import_id.in_([row.id for row in rows]), ImportPart.failure.is_not(None)
+    )
+    stuck = {this: (failure, why) for this, failure, why in await session.execute(failed)}
     views = []
     for row in rows:
         of_this = [(kind, out, waits, n) for this, kind, out, waits, n in counts if this == row.id]
@@ -195,6 +218,9 @@ async def _views(session: AsyncSession, rows: Sequence[ImportRow]) -> list[Impor
                 compared=compared,
                 left_out=sum(n for _, out, _, n in of_this if out),
                 undecided=sum(n for _, out, waits, n in of_this if waits and not out),
+                going=Going(row.going) if row.going else None,
+                stuck=row.stuck or stuck.get(row.id, (None, None))[0],
+                stuck_why=row.stuck_why or stuck.get(row.id, (None, None))[1],
             )
         )
     return views
@@ -248,8 +274,9 @@ def _piece(piece: ImportPiece, was_at: dict[UUID, str], versions: dict[tuple[str
         left_out=piece.left_out,
         compared=Comparison(piece.compared) if piece.compared else None,
         moved_from=earlier_path if earlier_path != piece.path else None,
-        part=piece.part,
+        part_id=piece.part_id,
         decision=Decision(piece.decision) if piece.decision else None,
+        reason=piece.reason,
         became=became,
     )
 

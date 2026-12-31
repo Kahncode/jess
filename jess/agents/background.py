@@ -56,6 +56,8 @@ class AgentTask[T: BaseModel]:
     # Given its answer, what of the user's it still waits for, in a line: it ends there too, and `go_on_from` gives it
     # what came of that as `told`
     waits: Callable[[T], Awaitable[str | None]] | None = None
+    # What is wrong with an answer that fits the type, in words for the model, which gives it again once
+    problem: Callable[[T], str | None] = lambda _: None
     clock: Callable[[], datetime] = field(default=lambda: datetime.now(UTC))
 
 
@@ -78,7 +80,7 @@ async def attempt[T: BaseModel](held: HeldRun, task: AgentTask[T]) -> T | Parked
     purpose = Purpose(task.role, item_id=held.item_id, routine=held.routine, run_id=held.id)
     model = await ModelCalls(held.record.database, held.client).model(user_id, purpose, name=task.model)
     stable = await _stable(held, task.stable) if held.state is None else held.state["stable"]
-    loop = AgentLoop(held, model, stable, task.output, watcher=task.watcher, clock=task.clock)
+    loop = AgentLoop(held, model, stable, task.output, watcher=task.watcher, clock=task.clock, problem=task.problem)
     try:
         ended = await _loop(held, loop, task.text)
     except OverLimitError:

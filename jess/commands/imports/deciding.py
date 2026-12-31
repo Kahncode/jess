@@ -33,6 +33,8 @@ class Decided(BaseModel):
     decision: Decision
     # None: it became nothing, or is still what it was
     became: Became | None = None
+    # Of one left out, and only of one: why
+    reason: str | None = None
 
 
 class BecameNothingError(CommandError):
@@ -52,7 +54,7 @@ class DecidePieces(Command[None]):
     async def apply(self, session: AsyncSession) -> Done[None]:
         await decide(session, self.decided)
         kept = sum(each.decision is Decision.KEPT for each in self.decided)
-        refused = len(self.decided) - kept
+        refused = sum(each.decision is Decision.REFUSED for each in self.decided)
         said = [f"{count} {word}" for count, word in ((kept, "kept"), (refused, "refused")) if count]
         return Done(f"Of what you imported: {', '.join(said)}", None)
 
@@ -87,7 +89,7 @@ async def decide(session: AsyncSession, decided: list[Decided]) -> None:
     versions = await versions_now(session, became)
     answers: dict[UUID, _Answer] = {}
     for each in decided:
-        values: _Answer = {"decision": each.decision, "decided_at": now}
+        values: _Answer = {"decision": each.decision, "decided_at": now, "reason": each.reason}
         if each.became is not None:
             kind, ref = each.became.kind, str(each.became.id)
             if (version := versions.get((kind, ref))) is None:

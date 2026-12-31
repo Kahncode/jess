@@ -1,5 +1,5 @@
 """
-The table of runs (tech §1.3, §1.4), checked against the code. Its rows are in `tests/run_rows.py`.
+The table of runs (tech §1.3, §1.4), checked against the code. Its rows are in `tests/run_rows.py` and `tests/model_run_rows.py`.
 """
 
 import json
@@ -34,17 +34,9 @@ from tests.mail_follow_desk import FOLLOW_UP, Following
 from tests.mail_replies_desk import Replies, replies_desk
 from tests.mail_sorting_desk import SortingMail, read, sorting_mail, to_do
 from tests.meeting_notes_desk import Noting, notes
+from tests.model_run_rows import AGENT_JOBS, MODEL_RUNS, TESTED_APART, ModelRun
 from tests.routine_desk import EVERY_DAY, GREETING, built_in
-from tests.run_rows import (
-    AGENT_JOBS,
-    AGENT_RUNS,
-    IN_SCRIPTS,
-    MODEL_RUNS,
-    OF_THEIR_OWN,
-    TESTED_APART,
-    WAY_OUT,
-    ModelRun,
-)
+from tests.run_rows import AGENT_RUNS, IN_SCRIPTS, OF_THEIR_OWN, WAY_OUT
 from tests.sorting_desk import add, there
 from tests.sorting_model import found, thing
 from tests.source_desk import source_desk

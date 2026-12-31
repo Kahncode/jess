@@ -1,8 +1,8 @@
 """
 Jess's work on its own tasks, and what it prepares on the user's
 
-Revision ID: 0111
-Revises: 0110
+Revision ID: 0112
+Revises: 0111
 Create Date: 2026-12-31
 """
 
@@ -13,8 +13,8 @@ from alembic import op
 
 from jess.migrations.user_data import created_at_column, protect_user_rows, run_sql_script, user_fk, user_id_column
 
-revision: str = "0111"
-down_revision: str | None = "0110"
+revision: str = "0112"
+down_revision: str | None = "0111"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

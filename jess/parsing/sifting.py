@@ -15,7 +15,7 @@ from typing import Any
 from jess.parsing import kinds, mail
 from jess.parsing.budget import within
 from jess.parsing.keys import REMOVED, without_keys
-from jess.parsing.model import Asked, Limits, ParseError, Part, Problem, Secret, Sifted, Thing, WantedRow
+from jess.parsing.model import Asked, Limits, ParseError, Part, Problem, Secret, Sifted, Thing, WantedRows
 from jess.parsing.secret_names import is_secret_name, is_secret_under, is_value_field, may_be_secret_name, named_beside
 from jess.parsing.secrets_in_text import clean_name, find_secrets
 from jess.parsing.tables import csv_rows, csv_without_columns, lines_without_columns
@@ -55,7 +55,7 @@ def sift(content: bytes, asked: Asked, limits: Limits) -> Sifted:
         return _document(content, limits, text=asked.text)
     media_type, tables, rest = _tables(decoded, is_csv=asked.is_csv)
     if asked.wanted is not None:
-        return Sifted(media_type=media_type, readable=True, text=_row_text(tables, asked.wanted))
+        return Sifted(media_type=media_type, readable=True, rows=_row_texts(tables, asked.wanted))
     if tables or rest is not None:
         rest_text = None if rest is None else _json(rest.value, indent=1)
         if asked.text:
@@ -178,11 +178,11 @@ def _only_secrets(cleaned: _Cleaned) -> bool:
     return bool(cleaned.secrets) and not any(each.replace(REMOVED, "").strip() for each in _values(cleaned.value))
 
 
-def _row_text(tables: list[_Table], wanted: WantedRow) -> str:
+def _row_texts(tables: list[_Table], wanted: WantedRows) -> list[str]:
     table = next((each for each in tables if (_name(each.name) or None) == wanted.table), None)
-    if table is None or not 0 < wanted.row <= len(table.rows):
+    if table is None or not all(0 < row <= len(table.rows) for row in wanted.rows):
         raise ParseError(Problem.DAMAGED)
-    return _json(_cleaned(table.rows[wanted.row - 1]).value, indent=1)
+    return [_json(_cleaned(table.rows[row - 1]).value, indent=1) for row in wanted.rows]
 
 
 def _ids(rows: list[dict[str, Any]]) -> list[str] | list[None]:

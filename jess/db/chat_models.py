@@ -146,6 +146,8 @@ class HandedWork(Base):
     # What it makes, shown beside the chat: its name, and what there is of it, as Markdown
     makes: Mapped[str] = mapped_column(Text)
     made: Mapped[str | None] = mapped_column(Text)
+    # Of an import gone through (`jess.commands.importing`), which goes on by itself and says in the chat what it must
+    import_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("imports.id"))
     created_at: Mapped[datetime] = created_at_column()
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

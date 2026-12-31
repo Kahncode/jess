@@ -141,6 +141,13 @@ ASKED = {
             "tasks: {Measure: 2027-01-05}, open: [{says: window, source: T1}]"
         ),
     ),
+    "import": (
+        {"tasks": [{"of": 0, "title": "Call Ada", "same_as": "I1", "why": "It is on the list"}]},
+        (
+            "kind: tasks, today: 2027-01-04, tasks: {I1: Ring Ada}, texts: [{path: a.md, text: Call Ada}], "
+            "expects: [{says: ada, same_as: I1, due: null}]"
+        ),
+    ),
     "habits": (
         {"everywhere": "Keep it short, and to the point.", "places": []},
         "people: [Ada], signed: Sam, emails: [{to: P1, text: Yes.}, {to: P1, text: No.}]",
