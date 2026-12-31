@@ -22,7 +22,7 @@ function useNote() {
     const { waits, next_at } = automation;
     const latest = next_at ? `, or ${format.when(next_at)} at the latest` : "";
     const when = `When ${waits?.said ?? ""}${latest}`;
-    const unread = waits?.unread ? ". I can't read its calendar right now" : "";
+    const unread = waits?.unread ? ". I can't read it right now" : "";
     const paused = pausedWords(format, automation);
     return `${when}${unread}${paused ? `. ${paused}` : ""}`;
   };

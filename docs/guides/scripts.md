@@ -99,6 +99,10 @@ NEEDS = Needs(hosts=("api.ledgerly.example",), keys=("ledgerly",))
 - **A host the user didn't allow yet** is asked for once, for all scripts, when the script is kept. Until then it is kept, tested and not in use.
 - **`keys`** has the name of one saved key at most, which must be for every host named. The script finds a placeholder in `JESS_KEY`, never the key, and it goes to that key's own hosts alone. A script for the keys of two services is two scripts.
 
+## A script that watches
+
+What "Tell me when" looks with is a script on `library.watching`, which Jess puts beside it. Jess writes it, in a run of its own, and conversations don't see it ([how it is built](../as-built/watching.md)). It gets a text and says whether it recognised it, the part that matters, and whether it happened. It is as pure as a planning rule: no tool, network, clock or shared module.
+
 ## A planning rule
 
 A rule for planning in the user's own words is a script too, on `library.planning`, which Jess puts beside it. It says of one task, on the days planned, at which local times it is `allowed`, `refused` or `penalised` (rather not). Nothing given: it says nothing of it.
@@ -133,6 +137,10 @@ def run(given: Given) -> Answer:
 ## A reader of files
 
 A script named `reader_of_<start>__<ending>` reads every file of that kind you add ([as built](../as-built/sources.md#any-other-kind)). It takes `file`, a path, and gives `parts`, each with its `place` and `text`. It may need packages, and nothing else. Jess writes them by the prompt [write-reader.md](../../jess/agents/prompts/write-reader.md), and never changes one by itself.
+
+## A script that reads an app
+
+A script named `import_of_<service>_<8 hex digits>` reads an app the user connected, for an import ([as built](../as-built/imports.md#from-a-connected-app)). It declares `import_app_read` and `import_app_keep`, with `import_app_where` and `import_app_save` when it needs them, and nothing else: no other tool, package, host or key. Only the run that reads the app has these tools, so it works nowhere else. Jess writes it by the prompt [write-importer.md](../../jess/agents/prompts/write-importer.md), which says what it must do, and mends it when it is wrong.
 
 ## In tests
 

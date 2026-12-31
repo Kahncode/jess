@@ -1,10 +1,11 @@
 """One use of an API's operation (tech §5.8): `jess` names it with its arguments, and `secrets` writes and sends it."""
 
+import base64
 from dataclasses import dataclass
 from http import HTTPStatus
 from typing import Any
 
-from mcp_types import CallToolResult, TextContent
+from mcp_types import BlobResourceContents, CallToolResult, EmbeddedResource, TextContent
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -58,8 +59,16 @@ class ApiSession:
         if answer.status >= HTTPStatus.INTERNAL_SERVER_ERROR:
             raise ServerFailedError
         fine = HTTPStatus.OK <= answer.status < HTTPStatus.MULTIPLE_CHOICES
+        if fine and answer.body and (kind := _type_of(answer)) and not _is_text(kind):
+            file = BlobResourceContents(
+                uri=f"api:{name}", mime_type=kind[:100], blob=base64.b64encode(answer.body).decode()
+            )
+            return CallToolResult(content=[EmbeddedResource(type="resource", resource=file)], is_error=False)
         text = _said(answer) if fine else f"HTTP {answer.status}\n{_said(answer)}"
-        return CallToolResult(content=[TextContent(type="text", text=text)], is_error=not fine)
+        # When it says how long to leave it alone (`jess.commands.from_apps.reading`)
+        wait = next((value for header, value in answer.headers if header.lower() == "retry-after"), "")
+        meta = {"jess/retry-after": int(wait)} if wait.isdecimal() else None
+        return CallToolResult(content=[TextContent(type="text", text=text)], is_error=not fine, _meta=meta)
 
 
 def check_arguments(pin: Pin, arguments: dict[str, Any]) -> None:
@@ -120,7 +129,16 @@ async def _check_untried_key(session: AsyncSession, client: SecretsClient, row: 
 
 
 def _said(answer: ForwardResponse) -> str:
-    kind = next((value for name, value in answer.headers if name.lower() == "content-type"), "")
-    if answer.body and not any(each in kind.lower() for each in _TEXTS):
-        return f"({kind.partition(';')[0][:100] or 'something that is no text'}, not shown)"
+    kind = _type_of(answer)
+    if answer.body and not _is_text(kind):
+        return f"({kind[:100] or 'something that is no text'}, not shown)"
     return answer.body.decode("utf-8", "replace")
+
+
+def _type_of(answer: ForwardResponse) -> str:
+    kind = next((value for name, value in answer.headers if name.lower() == "content-type"), "")
+    return kind.partition(";")[0]
+
+
+def _is_text(kind: str) -> bool:
+    return any(each in kind.lower() for each in _TEXTS)

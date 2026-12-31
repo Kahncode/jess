@@ -226,7 +226,7 @@ Besley and Source Sans 3 are `@font-face` rules in `index.css` pointing at `web/
 
 ## Tests
 
-The testing rules of the run apply: a test earns its place. Vitest, with jsdom for the app and Node for the build tests (`// @vitest-environment node` at the top of the file).
+The [testing rules](testing.md) apply: a test earns its place. Vitest, with jsdom for the app and Node for the build tests (`// @vitest-environment node` at the top of the file).
 
 - Screens are tested through the router (`renderAt` of `src/test/app.tsx`, a memory history), with the API and the live stream faked (`serve` and `fakeEventSource` of `src/test/fakes.ts`; a path may have `*` for a segment): `src/router.test.tsx`, `src/routes/activity/activity.test.tsx`. The Inbox's tests use a stateful Jess (`src/test/fake-jess.ts`) that can be out of reach, updating, signed out or refusing an answer.
 - Wait for what the screen shows (`findBy…`, `waitFor`), never for an amount of time. How long a wait lasts before it gives up is set once for all tests (`src/test/setup.ts`, and `testTimeout` in `vite.config.ts`), far above what a page takes on a busy machine, so it only catches a hang. Never set one for a single test, never raise it to get a flaky test through, and never use `vi.waitFor` or `vi.waitUntil`, which give up after 1 s whatever is set (ESLint refuses them).

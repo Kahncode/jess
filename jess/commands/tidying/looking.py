@@ -21,6 +21,7 @@ from jess.commands.brain.files import version_of
 from jess.commands.brain.page import Page
 from jess.commands.brain.paths import CORE_FACTS, kind_of, name_of, resolve
 from jess.commands.people.alike import folded
+from jess.commands.tidying.grouping import Group, grouped
 from jess.commands.tidying.written import only_jess_wrote
 from jess.db.brain_models import BrainPage, TidiedPage
 from jess.db.people_models import ContactAddress, Organisation, Person
@@ -31,13 +32,6 @@ MOST_PAGES = 5
 _WORD = re.compile(r"\w+")
 # A shorter name is one sign away from too many
 _LONG_ENOUGH = 5
-
-
-@dataclass(frozen=True)
-class Group:
-    pages: tuple[str, ...]
-    # Those it settles: looked at, until they change again
-    settles: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -70,21 +64,7 @@ class Look:
 
     def groups(self, changed: Collection[str]) -> list[Group]:
         """The changed pages, each once, with those beside it. Those with nothing to compare are in none."""
-        found: list[Group] = []
-        done: set[str] = set()
-        # The one with most beside it first, so that those are read with it, once
-        for path in sorted(filter(self.needs_reading, changed), key=lambda each: (-len(self.related(each)), each)):
-            if path in done:
-                continue
-            pages = [path, *self.related(path)][:MOST_PAGES]
-            settles = [
-                each
-                for each in pages
-                if each == path or (each in changed and each not in done and set(self.related(each)) <= set(pages))
-            ]
-            done.update(settles)
-            found.append(Group(tuple(pages), tuple(settles)))
-        return found
+        return grouped({*filter(self.needs_reading, changed)}, self.related, MOST_PAGES)
 
 
 async def look(session: AsyncSession, pages: Mapping[str, bytes]) -> Look:

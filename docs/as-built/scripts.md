@@ -31,7 +31,7 @@ You may edit the files on the server. At the next use of the library, the change
 1. **Format, lint and types,** of the whole library. No code of the library runs here, so none can speak for the result. What Jess writes is formatted first, and what the lint can mend is mended.
 2. **The tests** of what changed and of all that uses it, found from the imports (`graph.py`). They also give what each script takes and gives, as JSON Schemas.
 
-Before either, code reads the shape of each module without running it (`described.py`): its docstring, `Given`, `Answer` and `run`, its tests' file, what it declares and what it imports, and, of a [planning rule](scheduling.md#rules-in-your-own-words), what it may not use (`ruling.py`). The tools are in the sandbox's image, from the seed's lock.
+Before either, code reads the shape of each module without running it (`described.py`): its docstring, `Given`, `Answer` and `run`, its tests' file, what it declares and what it imports, and, of a [planning rule](scheduling.md#rules-in-your-own-words) or [a script that watches](watching.md#the-script), what it may not use (`ruling.py`). The tools are in the sandbox's image, from the seed's lock.
 
 ## Packages
 
@@ -50,20 +50,20 @@ A library that needs nothing but Pydantic installs nothing: the image has it.
 | Tool | Does | Not given to |
 | --- | --- | --- |
 | `scripts_find` | the scripts, and the functions of the shared modules, by words: what they are named, do, take and give, and the routines with a part that runs each | a try of a routine's part |
-| `scripts_read` | files whole, by name or path, with their tests, what they use and what uses them; the last versions; a file as a past version had it; or how a script calls one of [Jess's tools](#jesss-tools-in-a-script), by the tool's name, or what a [planning rule](scheduling.md#rules-in-your-own-words) takes and gives, by `library/planning.py` | a try |
+| `scripts_read` | files whole, by name or path, with their tests, what they use and what uses them; the last versions; a file as a past version had it; or how a script calls one of [Jess's tools](#jesss-tools-in-a-script), by the tool's name, or what a [planning rule](scheduling.md#rules-in-your-own-words) takes and gives, by `library/planning.py`, or [a script that watches](watching.md#the-script), by `library/watching.py` | a try |
 | `scripts_write` | writes or removes up to 20 files as one change, checked, or changes nothing | a try, a sub-run |
 | `scripts_run` | runs a script on what it is given | a try |
 
 - **Read before write:** a file the run hasn't read as it is now is refused (`read_first`), in use or changed by hand, also when you save it while the checks run. `library_reads` has what each run read: the version in use, and the one in the folder. A script that needs a package is refused (`changed_by_hand`) while your own change to `pyproject.toml` or `uv.lock` isn't in use.
 - **Near ones:** a new script is answered with up to three that share the most words with it.
-- **The index:** the scripts by name with what each does are in the [stable part](chat.md) of a chat's context and of a background agent's, in about 4,000 characters. When there are more, those you pinned are in it first, then those that ran the most. A chat keeps its own until it is compacted.
+- **The index:** the scripts by name with what each does are in the [stable part](chat.md) of a chat's context and of a background agent's, in about 4,000 characters. When there are more, those you pinned are in it first, then those that ran the most. A chat keeps its own until it is compacted. The scripts that [watch](watching.md#the-script) are in neither the index nor what `scripts_find` and `scripts_read` give.
 - **One space:** a script may be limited to one (`space_id`), with no change to its text too. It is then listed, and runs (`other_space` otherwise), only for a run about an item of that space, or a chat linked to one.
 
 ## A run of a script
 
 The version in use runs in the sandbox, in the folder of [the task's files](workspaces.md), without network unless it [declares hosts](#services). The library goes beside them, under `.library/`, and never comes back into them. What it leaves there is kept only when it went to its end: one that broke starts again from the files as they were. What the script answers is someone else's words in the same cases as [any program's](workspaces.md#whose-words).
 
-Each is a row of `runs` once it ended, of kind `script`, with its name (`script`), the version of its file (`script_version`), its result, and what it gave or why it failed. Its parent is the run that asked, or the one that reads the file for [a reader](sources.md#any-other-kind). "Ran 214 times, failed twice" is a query on them, and `scripts_find` gives both. A script given something else than what it takes didn't run, and has no row.
+Each is a row of `runs` once it ended, of kind `script`, with its name (`script`), the version of its file (`script_version`), its result, and what it gave or why it failed. Its parent is the run that asked, or the one that reads the file for [a reader](sources.md#any-other-kind). The script that [reads an app for an import](imports.md#from-a-connected-app) has no row of its own: the run that starts it is its record. "Ran 214 times, failed twice" is a query on them, and `scripts_find` gives both. A script given something else than what it takes didn't run, and has no row.
 
 ## Jess's tools in a script
 
@@ -72,7 +72,7 @@ Each is a row of `runs` once it ended, of kind `script`, with its name (`script`
 - **`library/jess.py`** is generated from the tools' own types ([toolbox.py](../../jess/library/toolbox.py)), always this release's, and is no file of the library: it goes beside it in each check and each run, when a module names it. So pyright checks scripts against it. What runs it is [programs/toolbox.py](../../jess/library/programs/toolbox.py).
 - **The way back:** each call is a line of JSON on the connection Jess opened to run the program. The script holds no address, token or credential of Jess.
 - **The same executor:** a call goes through [the one of the run that started it](runs.md), with its grants, fence, trust ladder and change set, and is recorded in `tool_calls`. So undoing the turn takes back what its scripts changed in Jess, and an email raises [the card a chat's does](mail-replies.md).
-- **What it may call:** what it declares (`not_declared`), and the run that started it has (`not_granted`). `in_scripts.py` leaves out the tools that run programs or work on the task's files, those of [the web](web-research.md), the one that [hands work over](chat.md#work-in-the-background), the one that starts [work on a task](own-tasks.md#what-starts-it), those of [skills](skills.md) and of the theme's draft, and the one that proposes a planning rule in your own words. `services_use`, a tool of [a service you connected](services.md#an-api), is for scripts alone. [The table of runs](runs.md#the-table-of-runs) has a row of the others.
+- **What it may call:** what it declares (`not_declared`), and the run that started it has (`not_granted`). `in_scripts.py` leaves out the tools that run programs or work on the task's files, those of [the web](web-research.md), the one that [hands work over](chat.md#work-in-the-background), the one that starts [work on a task](own-tasks.md#what-starts-it), those of [skills](skills.md) and of the theme's draft, the one that proposes a planning rule in your own words, and [`tell_me_when`](watching.md#asking). `services_use`, a tool of [a service you connected](services.md#an-api), is for scripts alone. [The table of runs](runs.md#the-table-of-runs) has a row of the others.
 - **Other people's words:** a script that reads some taints its run, and what the run creates is marked so. One that has a way out, or whose task's files hold such words, taints it before its first call, as nobody can tell what it writes in Jess from what it reads there. The script itself gets the words without their marks; what it gives back is marked for the model.
 - **`jess.decide`** (`deciding.py`) is one typed answer of the `classifier` model, or of `research` when `careful`. The question must be written out in the script's code (`texts_in`), and what it is about is [checked and marked](outside-words.md) once the run read someone else's words. It is metered as the run's, and stops at the spending limit, in a chat too.
 
@@ -98,9 +98,15 @@ Each is a row of `runs` once it ended, of kind `script`, with its name (`script`
 - **Taking one back:** `POST /api/library/services/take-back` answers with the scripts that stop. It is yours alone. A host that a saved key is for is refused (409 `key_for_host`): delete the key. Undo allows it again.
 - **A sub-run** starts no script that declares hosts.
 
+## Kept in order
+
+[The upkeep](upkeep.md) merges duplicates, takes newer packages and mends what fails, each week. It leaves alone what you [pinned or locked](#what-you-change-and-decide).
+
+A script that breaks is mended, and what is repeated is offered to be kept: [learning](learning.md). One that watches is mended [in its own way](watching.md#what-is-never-news).
+
 ## Changes that wait
 
-`drafts.py`, `using_drafts.py`. A change is a draft, and nothing in use moves, when its run had read someone else's words: `scripts_write` then checks it all the same, and asks what would be different in plain words, with an example of before and after. The command that keeps a change refuses such a run too.
+`drafts.py`, `using_drafts.py`. A change is a draft, and nothing in use moves, when its run had read someone else's words: `scripts_write` then checks it all the same, and asks what would be different in plain words, with an example of before and after. The command that keeps a change refuses such a run too. One kind of script is used at once all the same: [one that watches](watching.md#the-script), kept by a command of its own (D199).
 
 - **A draft holds** why, what would be different, the example, whether it came from outside words, and what each file would hold with the version it was made on. Its files are in its rows, never in `skills/`. [Skills](skills.md) have the same drafts.
 - **In plain words:** what a draft says to you is refused if it has code in it (`jess/library/plain.py`), so no question shows any. What code writes of a release leaves such lines out.
@@ -112,10 +118,6 @@ Each is a row of `runs` once it ended, of kind `script`, with its name (`script`
 - **Undo** of a turn takes back its scripts with all else it did, in one more commit. It is refused when something in use depends since on what it would take back. When what it leaves never passed as a whole, everything is checked before the next run.
 - **An older version** is read with `scripts_read`, and put back by writing it again, or by you from [its page](#what-you-change-and-decide), checked like any change.
 - **Going back to a time, and a restore,** bring the files with the data repository and the rows with the database. The packages are installed again at the next use. A version that no commit holds is no longer in use, and the file in the folder is checked instead.
-
-## Not yet
-
-The weekly curator isn't built. A script that breaks is mended, and what is repeated is offered to be kept: [learning](learning.md).
 
 ## Tests
 

@@ -3,6 +3,7 @@
 from jess.commands.effects.actions import Effect, EffectRef, TargetState
 from jess.db.effect_models import ApprovalGrant
 from shared.effect_contract import Claim, Grant
+from shared.tool_use import ToolUse
 
 
 def claim_of(effect: Effect, target: TargetState | None, *, tainted: bool, answers_you: bool) -> Claim:
@@ -27,8 +28,8 @@ def claim_of(effect: Effect, target: TargetState | None, *, tainted: bool, answe
     )
 
 
-def grant_of(row: ApprovalGrant, claim: Claim) -> Grant:
-    """Your yes to it, as `secrets` is told of it."""
+def grant_of(row: ApprovalGrant, claim: Claim, uses: tuple[ToolUse, ...] = ()) -> Grant:
+    """Your yes to it, as `secrets` is told of it. `uses`: of an effect that is many uses of a tool (`Declared.uses`)."""
     return Grant(
         id=row.id,
         user=row.user_id,
@@ -42,5 +43,6 @@ def grant_of(row: ApprovalGrant, claim: Claim) -> Grant:
         send=claim.send,
         file=claim.file,
         tool=claim.tool,
+        uses=uses,
         expires_at=row.expires_at,
     )

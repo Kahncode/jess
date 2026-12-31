@@ -1,6 +1,6 @@
 """What the evening wrap says of the day (features §10, §12): what got done, what slipped, or that nothing was planned."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import select
@@ -15,6 +15,7 @@ from jess.commands.day.finished import read_finished
 from jess.commands.day.views import read_day
 from jess.commands.injection.origins import outside_items
 from jess.commands.items.common import Status
+from jess.commands.research.routine import held_by_a_limit
 from jess.commands.routines.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
 from jess.commands.routines.shipped import quiet_when
 from jess.commands.routines.spec import Shipped
@@ -73,6 +74,8 @@ async def empty_day(session: AsyncSession, now: datetime) -> str | None:
     if (await read_finished(session, span)).by_item or await slipped_rows(session, day, now):
         return None
     if await began(session, NoSettings(), now):
+        return None
+    if await held_by_a_limit(session, day + timedelta(days=1), zone):
         return None
     return _NOTHING
 

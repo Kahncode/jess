@@ -11,7 +11,7 @@ from enum import StrEnum
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import AwareDatetime, BeforeValidator, StringConstraints
+from pydantic import AwareDatetime, BeforeValidator, Field, StringConstraints
 
 from shared.calendar_contract import EventChange
 from shared.drive_contract import FileChange
@@ -19,6 +19,8 @@ from shared.mail_contract import MailChange, MailSend
 from shared.secrets_contract import Connection, Data
 from shared.tool_use import ToolUse
 
+# Of one yes
+MOST_USES = 500
 # The `error` code of an effect nothing allows
 EFFECT_NOT_ALLOWED = "effect_not_allowed"
 
@@ -88,6 +90,8 @@ class Grant(Data):
     file: FileChange | None = None
     # The one use of a connected server's tool it lets out
     tool: ToolUse | None = None
+    # In place of one, all the uses of a tool one yes is for: each request names its own, and each goes out once
+    uses: Annotated[tuple[ToolUse, ...], Field(max_length=MOST_USES)] = ()
     expires_at: AwareDatetime
 
 

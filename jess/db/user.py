@@ -77,6 +77,7 @@ BOOKKEEPING_TABLES = frozenset(
         "handed_work",
         # The engine's, beside the tasks it is on: an undo of what it made leaves how it went
         "item_work",
+        "task_research",
         # So is what it looked at for work to offer
         "work_looks",
         "secrets",
@@ -104,11 +105,13 @@ BOOKKEEPING_TABLES = frozenset(
         # The checks of the script library, and what runs read of it
         "library_checks",
         "library_reads",
+        "library_looks",
         "source_segments",
         "source_reviews",
         # What was in a dump that is gone since (`jess.db.import_models`). Of a piece, only what was decided and what it
         # became is recorded (migration 0091)
         "imports",
+        "import_apps",
         "import_files",
         "import_pieces",
         # Of a part, only your answer (migration 0111)

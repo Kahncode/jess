@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.layer import CommandError
 from jess.commands.runs.leases import HeldRun
 from jess.commands.runs.registry import RunResult, every_routine
-from jess.commands.skills.recorded import content_of
+from jess.commands.skills.recorded import content_of, now_named
 from jess.db.routine_models import RoutinePart, RoutineRun, RoutineRunPart
 from jess.db.skill_models import SkillRow, SkillUse
 from jess.db.time_models import Run
@@ -78,19 +78,28 @@ async def _note(session: AsyncSession, run_id: UUID, name: str, values: dict[str
     await session.execute(new.on_conflict_do_update(index_elements=["run_id", "skill"], set_=values))
 
 
+async def merged_skills(session: AsyncSession) -> dict[str, str]:
+    """What each skill that became part of another became part of."""
+    query = select(SkillRow.name, SkillRow.merged_into).where(SkillRow.merged_into.is_not(None))
+    return {name: str(into) for name, into in (await session.execute(query)).all()}
+
+
 async def standings(session: AsyncSession) -> dict[str, Standing]:
+    """By the names they have now: one that became part of another gave it its uses and its routines."""
     counted = select(SkillUse.skill, func.count(), func.max(SkillUse.created_at)).group_by(SkillUse.skill)
-    used = {name: (count, last) for name, count, last in (await session.execute(counted)).all()}
+    merged, used = await merged_skills(session), dict[str, tuple[int, datetime]]()
+    for name, count, last in (await session.execute(counted)).all():
+        before = used.get(now := now_named(name, merged), (0, last))
+        used[now] = (before[0] + count, max(before[1], last))
     of_routines = select(SkillUse.skill, SkillUse.routine).where(SkillUse.routine.is_not(None)).distinct()
     pairs = (await session.execute(of_routines)).all()
     there = await every_routine(session) if pairs else {}
-    routines: dict[str, list[str]] = {}
+    routines: dict[str, set[str]] = {}
     for name, routine in pairs:
         if routine in there:
-            routines.setdefault(name, []).append(routine)
+            routines.setdefault(now_named(name, merged), set()).add(routine)
     for name, routine in await _named_in_parts(session):
-        if routine not in routines.setdefault(name, []):
-            routines[name].append(routine)
+        routines.setdefault(now_named(name, merged), set()).add(routine)
     return {
         name: Standing(*used.get(name, (0, None)), tuple(sorted(routines.get(name, ()))))
         for name in used.keys() | routines.keys()
@@ -111,10 +120,12 @@ def is_parked(row: SkillRow, standing: Standing, now: datetime) -> bool:
 
 
 async def went_wrong(session: AsyncSession, name: str) -> int:
-    """How many of the runs that read it failed, or gave what you corrected."""
+    """How many of the runs that read it, or one that became part of it, failed, or gave what you corrected."""
+    merged = await merged_skills(session)
+    names = {name, *(each for each in merged if now_named(each, merged) == name)}
     wrong = or_(SkillUse.corrected.is_not(None), Run.result == RunResult.FAILED)
     query = select(func.count()).select_from(SkillUse).join(Run, Run.id == SkillUse.run_id)
-    return (await session.execute(query.where(SkillUse.skill == name, wrong))).scalar_one()
+    return (await session.execute(query.where(SkillUse.skill.in_(names), wrong))).scalar_one()
 
 
 async def failing(session: AsyncSession, row: SkillRow) -> list[WentWrong]:
@@ -141,11 +152,9 @@ async def failing(session: AsyncSession, row: SkillRow) -> list[WentWrong]:
 
 async def failing_of(session: AsyncSession, routine: str) -> list[str]:
     """The skills this routine uses that failed twice in a row, by name."""
-    used = select(SkillUse.skill).where(SkillUse.routine == routine)
-    rows = (
-        await session.execute(select(SkillRow).where(SkillRow.name.in_(used), SkillRow.text.is_not(None)))
-    ).scalars()
-    return sorted([row.name for row in rows if await failing(session, row)])
+    query, merged = select(SkillUse.skill).where(SkillUse.routine == routine).distinct(), await merged_skills(session)
+    used = {now_named(name, merged) for name in (await session.execute(query)).scalars()}
+    return sorted([row.name for row in (await rows_named(session, used)).values() if await failing(session, row)])
 
 
 async def note_correction(session: AsyncSession, held: HeldRun, name: str, said: str) -> None:
