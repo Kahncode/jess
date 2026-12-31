@@ -52,6 +52,8 @@ A client since October, waiting for a revised quote.
 - **The core facts page** holds 3,000 characters at most, everything counted (`CORE_FACTS_CAP`). A write over it answers `422 too_long` with the `length` and the `cap`, and changes nothing. It needs no creating: the first fact or save writes it.
 - **No text of a fact in Activity or a commit's message:** a forgotten fact is nowhere in the page. Its old versions stay in git's history, which is how undo brings it back.
 
+- **Notes from elsewhere** become pages, or are added to one, by your yes to [a part of an import](imports.md#notes). Lines you said you wrote are yours; any other page says whose claim it is. `adding.py` adds text to a page without changing a line of it.
+
 ## In runs
 
 What Jess remembers and recalls by itself. The tools are in `jess/tools/brain.py`; the rules are in the commands (`in_runs.py`), whatever a tool or a prompt says.

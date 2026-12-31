@@ -15,6 +15,8 @@ from jess.commands.importing.notes_said import Note, NotesSaid, PageSaid, notes_
 
 ONE = Note(UUID(int=1), "One", "---\ntags: [a]\n---\nFirst <b>\n\nSecond\n- Fact\n")
 TWO = Note(UUID(int=2), "Two", "Third\nSecond\n")
+# `<b>` as a model sees it (`jess.outside.markers`)
+SHOWN = "\u2039b\u203a"
 FRONT = "---\ntags: [a]\n---\n"
 
 
@@ -29,13 +31,13 @@ def page_said(text: str | None, *, of: int = 1, **given: object) -> PageSaid:
     [
         (page_said(None), None),
         # A sign shown to the model in its plain form is no change
-        (page_said(f"{FRONT}First ‹b›\nSecond\n## Facts\n- Fact"), None),
-        (page_said(f"{FRONT}First ‹b›\nThird\nSecond\n- Fact", of=2), None),
-        (page_said(f"{FRONT}First ‹b›\nSecond", left_out=[{"lines": "- Fact", "reason": "Outdated"}]), None),
-        (page_said(f"{FRONT}First ‹b›\nSecond"), "missing"),
-        (page_said(f"{FRONT}First ‹b›\nSecond\n- Fact\nIn short, a boat"), "in none of the notes"),
-        (page_said(f"{FRONT}Second\nFirst ‹b›\n- Fact"), "moved"),
-        (page_said("First ‹b›\nSecond\n- Fact\n---\ntags: [a]"), "Start with"),
+        (page_said(f"{FRONT}First {SHOWN}\nSecond\n## Facts\n- Fact"), None),
+        (page_said(f"{FRONT}First {SHOWN}\nThird\nSecond\n- Fact", of=2), None),
+        (page_said(f"{FRONT}First {SHOWN}\nSecond", left_out=[{"lines": "- Fact", "reason": "Outdated"}]), None),
+        (page_said(f"{FRONT}First {SHOWN}\nSecond"), "missing"),
+        (page_said(f"{FRONT}First {SHOWN}\nSecond\n- Fact\nIn short, a boat"), "in none of the notes"),
+        (page_said(f"{FRONT}Second\nFirst {SHOWN}\n- Fact"), "moved"),
+        (page_said(f"First {SHOWN}\nSecond\n- Fact\n---\ntags: [a]"), "Start with"),
         (page_said(None, left_out=[{"lines": "Never there", "reason": "Outdated"}]), "in none of the notes"),
     ],
 )

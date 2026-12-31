@@ -1,6 +1,6 @@
 # Imports
 
-What you bring from another assistant or app: a dump of any structure, taken in safely, with each thing in it known and what became of it remembered once the dump is gone ([tech §4.8](../spec/technical/04-ai.md); D152, D177; migrations 0091 and 0111). Part of the [backend](backend.md). No screen shows it yet.
+What you bring from another assistant or app: a dump of any structure, taken in safely, with each thing in it known and what became of it remembered once the dump is gone ([tech §4.8](../spec/technical/04-ai.md); D152, D177; migrations 0091, 0111 and 0112). Part of the [backend](backend.md). No screen shows it yet.
 
 | Where | What |
 | --- | --- |
@@ -84,23 +84,39 @@ However large the dump, each run reads one part of it, and you answer one part a
 
 - **Tasks** (`keeping.py`): with their date, repeat, priority, labels, project and steps; paused ones as someday. In a project of that name, made when there is none, else in your first space. They are marked as from elsewhere for good.
 - **Rules:** lines at the end of "How to work with me", within its size. A strict one is then offered as a scheduling rule, as when you write it yourself.
-- **Notes, jobs, scripts and skills** are grouped, and their parts wait: nothing makes them yet.
+- **Notes** become [pages of the brain](#notes).
+- **Jobs, scripts and skills** are grouped, and their parts wait: nothing makes them yet.
 - **Again:** a piece that changed updates all of that in the task it became, and pauses it or takes it up again. What the source has no more, such as a date or a label, stays, and so do the times you gave a repeat. A step that changed alone changes that step. If you changed that task in Jess meanwhile, the card shows both and proposes to leave yours. One you closed isn't brought back.
+
+### Notes
+
+A part of notes ends as pages, whole and in your words (D178). `notes_run.py` reads them, `notes_said.py` checks what the reader said, `keeping_notes.py` writes what you keep.
+
+- **The reader says where each note goes:** a page of its own, one page with others, the page of a person, a company or a project, or left out, with why. It may add a short summary and links to pages that are there. It is told the names of the pages there are, but for those someone else gave.
+- **No word changes.** The text of a page is put together by code from the notes' very lines. A line that is missing, moved or made up is found, and asked for again once; then the notes come over as they are. A line left out is on the card, with why (`left_out`). So does a note over 40,000 characters, of which the reader sees the start alone. A row of a table is a note of lines `name: value`.
+- **Who wrote them** is a question code asks on each card (`authors.py`): you, or someone else. "Some of each" asks again by folder, or note by note when they are all in one folder. A note is yours only by that answer (`import_questions.written_pieces`), which no run can give; one of several notes is yours when all of them are. Until you answer, and for anything else, each fact is `claimed by` the source, and a line says the same of the rest of the page: `From Old notes (claimed by Old notes, 2026-12-31)`. Delete it, and confirm the facts, to make the page yours.
+- **Never yours, whatever you answer:** a note that says at its top which web page it is from (`notes_files.py`), claimed by that site, and one that seemed to give orders and that you let Jess read. Each has a page of its own. One you didn't let it read is left out.
+- **A page that is there,** by its name or from an earlier import, gets what is new at its end, and its facts and links in their lists. None of its lines changes. The card says which page it is (`page`). When several people have the name, the note becomes a page in `notes/`.
+- **The core facts:** each line proposed is a thing of its own that starts skipped, so Keep adds only those you took. They fit the room there is.
+- **Links:** `[[Marta]]`, and `[her](people/Marta.md)` as some apps write them, lead to the page their note became, whatever its name: the words shown stay. A link to a note of a later part starts to work once that is kept (`links.py`). Those in a code block are left alone.
+- **Pictures and files,** PDFs included, go with the first note that shows them, whatever folder they were in. Kept, each is a [source](sources.md), read as any you add, and linked under `Links`. One with a key in it, or too large, is left out.
+- **Keep** writes the pages in one commit, so the search index follows once, and one Undo puts the brain back byte for byte. The sources stay, as any file you added.
+- **Again:** a note that changed adds its new lines to its page. One whose page you deleted is proposed as skipped.
 
 ### When it stops
 
 - **A failure or a spending limit** is noted on the part, or on the import while grouping, with why. That part alone is tried again, later each time. After 5 failures that cost something, or when trying again can't help, it pauses and waits for you.
 - **Pause:** the run at work ends, and nothing starts after it. **Stop** is for good: the run is cut and the open cards close. What you kept stays.
 - **An undo** of an answer brings its card back, even as a fourth.
-- **At the end,** once every part of tasks and rules is answered, and if you kept any, a card (`imports.cleanup`) offers a task to clean up where it came from: what came over and from where, the jobs there that Jess doesn't run yet, and a message to paste there. It is asked once for an import.
+- **At the end,** once every part of tasks, rules and notes is answered, and if you kept any, a card (`imports.cleanup`) offers a task to clean up where it came from: what came over and from where, the jobs there that Jess doesn't run yet, and a message to paste there. It is asked once for an import.
 
 ## Deleting it
 
-- **When** (`deleting.py`): 30 days after the last answer, once no piece waits for one, or after you stopped going through it; at once with `DELETE …/{id}/dump`; at once too for one that failed; and 30 days after it was started for one never sent whole. The rows stay. A part of notes, jobs, scripts or skills waits for an answer too, so it keeps the dump until you delete it.
+- **When** (`deleting.py`): 30 days after the last answer, once no piece waits for one, or after you stopped going through it; at once with `DELETE …/{id}/dump`; at once too for one that failed; and 30 days after it was started for one never sent whole. The rows stay. A part of jobs, scripts or skills waits for an answer too, so it keeps the dump until you delete it.
 - **How:** the job `imports.delete` deletes the folder, then writes `deleted_at`. The loop queues it again until that is there.
 - **In no backup** and no snapshot. After going back to a time or a restore, an import whose folder isn't there says `dump: missing` and `file_missing`, and asks for the file again: added under the same source, its pieces are told as the same. A cut upload starts again from the beginning.
 - **A folder with no import,** as after going back, is deleted after 30 days.
 
 ## Tests
 
-`tests/test_imports.py` (a cut upload, importing again, deleting, a job cut short, a missing folder), `tests/test_imports_secrets.py` (keys in no table, log or answer), `tests/test_unpacking.py` (each way an archive could get out or never end, and a process taken over), `tests/test_secrets_in_text.py`, and `tests/test_compose.py` (no other container mounts it). Going through it: `tests/test_importing*.py` (the parts, the cards, a cut run, an answer the next part reads, one Undo, and what a file that gives orders can't do). `tests/import_desk.py` has the desk, and `tests/importing_desk.py` the one with a model that groups and reads.
+`tests/test_imports.py` (a cut upload, importing again, deleting, a job cut short, a missing folder), `tests/test_imports_secrets.py` (keys in no table, log or answer), `tests/test_unpacking.py` (each way an archive could get out or never end, and a process taken over), `tests/test_secrets_in_text.py`, and `tests/test_compose.py` (no other container mounts it). Going through it: `tests/test_importing*.py` (the parts, the cards, a cut run, an answer the next part reads, one Undo, and what a file that gives orders can't do). Notes: `tests/test_importing_notes.py` (a vault of 60, whose words they are, one Undo) and `tests/test_import_notes_words.py`. `tests/import_desk.py` has the desk, and `tests/importing_desk.py` the one with a model that groups and reads.

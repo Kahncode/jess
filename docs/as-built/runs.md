@@ -38,6 +38,7 @@ Each invariant of tech §1.17 that applies today, and those of the brain (D136),
 | use what is one client's in a text for another without a warning | `tests/test_two_clients.py`, `tests/test_confidentiality.py` |
 | send a notification, add a kind, or change what may interrupt you without your yes | `tests/test_run_invariants.py`, `tests/test_notifications.py`, an import contract in `pyproject.toml` |
 | change "How to work with me" | `tests/test_run_invariants.py` |
+| say that you wrote a note from elsewhere | `tests/test_importing_notes.py` |
 | give a server in the sandbox a key's value, another server's folder, a host or a version you didn't accept | `tests/test_local_mcp.py`, `tests/test_local_mcp_secrets.py` |
 | use a tool its turn didn't have, hand work over again or be less tainted than its turn, as work a chat handed over | `tests/test_handed_work_security.py` |
 | write after its lease expired or it was stopped | `tests/test_run_fence.py` |
