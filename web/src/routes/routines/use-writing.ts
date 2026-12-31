@@ -35,19 +35,13 @@ function settingsStep(id: string | null, { name, fields }: Known, part: SetPart)
   return { step: "settings", id, name, part, fields: fields.fields, from, typed: from };
 }
 
-/** `onWriting`: whether one is being written, which nothing may take away. */
-export function useWriting(
-  parts: readonly PartSpec[],
-  changeParts: ChangeParts,
-  onWriting?: (on: boolean) => void,
-) {
+export function useWriting(parts: readonly PartSpec[], changeParts: ChangeParts) {
   const [writing, setWriting] = useState<Writing | null>(null);
   // Once one was written, the focus goes on from the buttons under the parts
   const [wrote, setWrote] = useState(false);
   const write = (next: Writing | null) => {
     setWriting(next);
     setWrote(true);
-    onWriting?.(next !== null);
   };
   const put = async (id: string | null, part: Part) => {
     const sent = changeParts((now) =>

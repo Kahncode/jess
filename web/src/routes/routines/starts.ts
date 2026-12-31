@@ -9,8 +9,10 @@ export type On = StartsOn["on"];
 export type Condition = Extract<StartsOn, { on: "condition" }>["condition"];
 export type Way = Schedule["kind"];
 
-/** What can be described by hand; one on an answer to an email is asked for in a chat. */
-export type What = "task_done" | "task_changes" | "event_ends" | "event_changes" | "replied";
+/** What can be described by hand; a task that gets another status than done (`task_becomes`) and an answer to an email
+ * are asked for in a chat. */
+export type What =
+  "task_done" | "task_becomes" | "task_changes" | "event_ends" | "event_changes" | "replied";
 
 export interface TypedEvent {
   /** null: not chosen yet. */
@@ -49,14 +51,15 @@ export const NEW_START: TypedStart = {
   event: NO_EVENT,
 };
 
+function taskWhat(status: Extract<Condition, { kind: "items.status" }>["status"]): What {
+  if (status === null) return "task_changes";
+  return status === "done" ? "task_done" : "task_becomes";
+}
+
 function whatOf(condition: Condition): Pick<TypedEvent, "what" | "about" | "condition"> {
   switch (condition.kind) {
     case "items.status":
-      return {
-        what: condition.status === null ? "task_changes" : "task_done",
-        about: condition.item_id,
-        condition,
-      };
+      return { what: taskWhat(condition.status), about: condition.item_id, condition };
     case "events.ended":
       return { what: "event_ends", about: condition.event_id, condition };
     case "events.changed":
@@ -94,16 +97,20 @@ export function typedStart(routine: MadeRoutine): TypedStart {
   };
 }
 
+/** Whether leaving would lose something. Which of your hours it follows is saved as it is chosen. */
+export function isUnsaved(typed: TypedStart, saved: TypedStart): boolean {
+  const kept = ({ way, time, event }: TypedStart) =>
+    JSON.stringify([way === "follows_hours" ? saved.way : way, time, event]);
+  return kept(typed) !== kept(saved);
+}
+
 function conditionFrom({ what, about, condition }: TypedEvent): Condition | null {
-  // As it was: a status other than done, asked for in a chat, stays
-  if (condition) {
-    const was = whatOf(condition);
-    if (was.what === what && was.about === about) return condition;
-  }
   if (!about) return null;
   switch (what) {
     case "task_done":
       return { kind: "items.status", item_id: about, status: "done" };
+    case "task_becomes":
+      return condition?.kind === "items.status" ? { ...condition, item_id: about } : null;
     case "task_changes":
       return { kind: "items.status", item_id: about, status: null };
     case "event_ends":
@@ -111,7 +118,7 @@ function conditionFrom({ what, about, condition }: TypedEvent): Condition | null
     case "event_changes":
       return { kind: "events.changed", event_id: about };
     case "replied":
-      return null;
+      return condition?.kind === "mail.replied" ? condition : null;
   }
 }
 

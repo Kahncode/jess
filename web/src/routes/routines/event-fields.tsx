@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Field } from "@/components/field";
 import { isGoal, isProject, itemsQuery } from "@/routes/projects/data";
 import { OPEN } from "@/routes/projects/search";
+import { statusWord } from "@/routes/projects/words";
 import { useFormat } from "@/shell/format";
 import { comingQuery } from "./data";
 import { type Findable, Finder } from "./finder";
@@ -17,7 +18,7 @@ const PICKS: Record<On, string> = {
   meeting_ended: "A meeting ends",
   condition: "Something I describe",
 };
-const WHATS: Record<What, string> = {
+const WHATS: Record<Exclude<What, "task_becomes">, string> = {
   task_done: "A task is done",
   task_changes: "A task changes",
   event_ends: "An event ends",
@@ -109,12 +110,19 @@ function WhichEvent({ typed, onType }: EventProps) {
 
 const isTask = (what: What) => what.startsWith("task");
 
+/** What can be chosen. What only a chat can set is there while the routine has it. */
+function offeredTo({ condition }: TypedEvent): [What, string][] {
+  const all = Object.entries(WHATS) as [What, string][];
+  const offered = all.filter(([what]) => what !== "replied" || condition?.kind === "mail.replied");
+  const status = condition?.kind === "items.status" ? condition.status : null;
+  if (status && status !== "done")
+    offered.unshift(["task_becomes", `A task is ${statusWord(status).toLowerCase()}`]);
+  return offered;
+}
+
 /** Something you describe: what happens, and to which one. */
 function Described({ typed, onType }: EventProps) {
   const { what } = typed;
-  const offered = (Object.keys(WHATS) as What[]).filter(
-    (each) => each !== "replied" || typed.condition?.kind === "mail.replied",
-  );
   return (
     <>
       <Select
@@ -128,9 +136,9 @@ function Described({ typed, onType }: EventProps) {
           onType({ ...typed, what: next, about });
         }}
       >
-        {offered.map((each) => (
+        {offeredTo(typed).map(([each, words]) => (
           <option key={each} value={each}>
-            {WHATS[each]}
+            {words}
           </option>
         ))}
       </Select>

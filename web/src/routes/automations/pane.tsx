@@ -28,7 +28,7 @@ interface PaneProps {
   writes: AutomationWrites;
   /** What it is made of, when it is a routine. */
   routine?: MadeRoutine | undefined;
-  /** Whether a part of it is being written. */
+  /** Whether a part of it is being written, or when it runs isn't saved. */
   writing: boolean;
 }
 
@@ -77,7 +77,7 @@ function ReconnectAccount({ account }: { account: NonNullable<Automation["accoun
 }
 
 /** A routine you added can go again. Those Jess ships are paused, or have their parts turned off.
- * Not while a part is being written: its words would go with it. */
+ * Not while something typed isn't saved: it would go with it. */
 function DeleteRoutine({ routine, state, writes, writing }: PaneProps) {
   if (writing || !routine || isShipped(routine)) return null;
   return (
