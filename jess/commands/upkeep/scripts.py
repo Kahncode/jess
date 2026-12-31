@@ -18,13 +18,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.library.listing import shared_offers
 from jess.commands.library.recorded import Library
+from jess.commands.library.used_by import routines_of_scripts
 from jess.commands.readers.kinds import is_reader
 from jess.commands.runs.registry import every_routine
 from jess.commands.tidying.grouping import Group, grouped
 from jess.commands.upkeep.alike import Function, functions_of, nearly_the_same
 from jess.db.change_models import Change, ChangeSet
 from jess.db.library_models import LibraryFile
-from jess.db.model_models import CostEntry
 from jess.db.skill_models import SkillRow
 from jess.db.time_models import Run
 from jess.library.graph import parsed, users_of
@@ -146,14 +146,8 @@ async def unused(session: AsyncSession, shelf: Shelf, now: datetime) -> list[str
     used = {str(name) for name in (await session.execute(ran)).scalars()}
     named = select(func.unnest(SkillRow.scripts)).where(SkillRow.text.is_not(None))
     used |= {str(name) for name in (await session.execute(named)).scalars()}
-    of_routines = (
-        select(Run.script, CostEntry.routine)
-        .join(CostEntry, CostEntry.run_id == Run.parent_run_id)
-        .where(Run.script.is_not(None), CostEntry.routine.is_not(None))
-        .distinct()
-    )
     there = await every_routine(session)
-    used |= {str(name) for name, routine in (await session.execute(of_routines)).all() if routine in there}
+    used |= {name for name, routines in (await routines_of_scripts(session)).items() if routines & there.keys()}
     ours = seed()
 
     def is_unused(path: str) -> bool:

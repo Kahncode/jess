@@ -12,8 +12,8 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstra
 
 from jess.commands.layer import Actor, execute
 from jess.commands.library.changing import KeepFiles, Wanted, differences, keep, look_over
+from jess.commands.library.decided import kept_as_they_are
 from jess.commands.library.drafts import Different, DraftKind, Example, KeepDraft, Why, plain_text
-from jess.commands.library.locking import kept_as_they_are
 from jess.commands.library.recorded import Library
 from jess.commands.runs.leases import HeldRun
 from jess.commands.upkeep.asking import Asked, in_tries

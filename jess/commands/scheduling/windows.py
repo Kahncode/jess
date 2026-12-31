@@ -29,7 +29,7 @@ class NewWindow(BaseModel):
     zone_mode: ZoneMode = ZoneMode.FOLLOWS_ME
     # The zone of a fixed window, and only of one
     time_zone: TimeZone | None = None
-    # For work: your rituals that follow your hours take from it when work ends
+    # For work: your routines that follow your hours take from it when work ends
     work: bool = False
 
     @model_validator(mode="after")

@@ -15,12 +15,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.brain.in_runs import run_at_work
 from jess.commands.layer import Actor, Command, CommandError, Done, NotForRunsError, execute
 from jess.commands.library.changing import ClaimedChangeError
+from jess.commands.library.decided import LockedError
 from jess.commands.library.drafts import BadDraftError, DraftKind, KeepDraft, Why, read_draft, remove_draft
-from jess.commands.library.files import in_files
-from jess.commands.library.using_drafts import on_what_is_in_use
-from jess.commands.skills.files import skill_files
+from jess.commands.skills.drafted import by_skill, draft_as_used
 from jess.commands.skills.recorded import NoSuchSkillError, content_of, read_rows, settle, write, write_merged
 from jess.commands.skills.shipping import as_shipped
+from jess.commands.skills.text import SkillText, rewritten
 from jess.db.fencing import fence_of
 from jess.db.skill_models import SkillRow
 from jess.skills import written
@@ -41,17 +41,10 @@ class EditWaitsError(CommandError):
         super().__init__(f"Your own change to the skill {name} isn't in use yet, so mend it first: {problem}")
 
 
-class SkillLockedError(CommandError):
-    status = 403
-    code = "locked"
-
-    def __init__(self, name: str) -> None:
-        super().__init__(f"The user locked the skill {name}: only they change it")
-
-
-def refuse_locked(rows: Mapping[str, SkillRow], name: str) -> None:
-    if (row := rows.get(name)) is not None and row.locked:
-        raise SkillLockedError(name)
+def refuse_locked(row: SkillRow | None) -> None:
+    """For a change of Jess's: one you locked is only yours to change."""
+    if row is not None and row.locked:
+        raise LockedError([row.name])
 
 
 class SkillCommand[T](Command[T]):
@@ -77,9 +70,9 @@ class WriteSkill(SkillCommand[None]):
             raise ClaimedChangeError
         content = Content(self.text, self.recorded) if self.text is not None else Content()
         rows = await read_rows(session)
+        refuse_locked(rows.get(self.name))
         if content.text is None and content_of(rows.get(self.name)).text is None:
             raise NoSuchSkillError(self.name)
-        refuse_locked(rows, self.name)
         verb = "Removed" if content.text is None else "Changed" if self.name in rows else "Wrote"
         summary = f"{verb} the skill {self.name}: {self.why}"
         if content != content_of(rows.get(self.name)):
@@ -115,45 +108,19 @@ class PinSkill(SkillCommand[None]):
         return cls(name="minutes", pinned=True)
 
 
-class LockSkill(SkillCommand[None]):
-    """Locked, nothing of Jess's changes it: neither a run, nor the weekly upkeep, nor a release. Only you do."""
-
-    command = "skills.lock"
-    only_yours = True
-    name: str
-    locked: bool
-
-    async def apply(self, session: AsyncSession) -> Done[None]:
-        row = (await read_rows(session)).get(self.name)
-        if row is None or row.text is None:
-            raise NoSuchSkillError(self.name)
-        await session.execute(update(SkillRow).where(SkillRow.name == self.name).values(locked=self.locked))
-        return Done(f"{'Locked' if self.locked else 'Unlocked'} the skill {self.name}", None, row.space_id)
-
-    @classmethod
-    async def example(cls, session: AsyncSession) -> Self:
-        await execute(session, await WriteSkill.example(session), actor=Actor.JESS)
-        return cls(name="minutes", locked=True)
-
-
 async def check_draft(session: AsyncSession, files: Mapping[str, str | None]) -> None:
     """A change to one skill, which could be used as it is. Those that go beside it become part of it."""
     if other := next((path for path in files if skill_of(path) is None), None):
         raise BadDraftError(other)
     rows = await read_rows(session)
-    changed = {name: content_of(rows.get(name)).with_files(of) for name, of in _by_skill(files).items()}
+    changed = {name: content_of(rows.get(name)).with_files(of) for name, of in by_skill(files).items()}
+    for name in changed:
+        refuse_locked(rows.get(name))
     stay = [name for name, content in changed.items() if content.text is not None]
     if len(changed) > 1 and len(stay) != 1:
         raise BadDraftError(max(files))
     for name in stay:
         read_skill(name, changed[name])
-
-
-def _by_skill[T](files: Mapping[str, T]) -> dict[str, dict[str, T]]:
-    found: dict[str, dict[str, T]] = {}
-    for path, content in files.items():
-        found.setdefault(str(skill_of(path)), {})[path] = content
-    return found
 
 
 class UseSkillDraft(SkillCommand[None]):
@@ -162,6 +129,8 @@ class UseSkillDraft(SkillCommand[None]):
     command = "skills.use_draft"
     only_yours = True
     draft_id: UUID
+    # What you made of it before using it. None: as it is
+    text: SkillText | None = None
 
     async def apply(self, session: AsyncSession) -> Done[None]:
         if fence_of(session) is not None:
@@ -169,19 +138,14 @@ class UseSkillDraft(SkillCommand[None]):
         view, files = await read_draft(session, self.draft_id)
         if view.kind is not DraftKind.SKILL:
             raise BadDraftError(view.paths[0])
-        rows, names = await read_rows(session), {str(skill_of(path)) for path in view.paths}
-        for row in (rows[name] for name in sorted(names & rows.keys())):
+        rows = await read_rows(session)
+        for row in (rows[each] for each in sorted(view.names) if each in rows):
             if row.problem is not None:
                 raise EditWaitsError(row.name, row.problem)
-        now = {name: content_of(rows.get(name)) for name in sorted(names)}
-        repo = skill_files(session).repo
-        held = {path: said.encode() for name in now for path, said in now[name].files(name).items() if said is not None}
-        wanted = await in_files(lambda: on_what_is_in_use(repo, files, held))
-        texts = {path: None if each is None else each.decode() for path, each in wanted.items()}
-        contents = {name: now[name].with_files(of) for name, of in _by_skill(texts).items()}
-        # The one that stays, when others become part of it
-        name = max(contents, key=lambda each: contents[each].text is not None)
-        content, gone = contents.pop(name), sorted(contents)
+        used = await draft_as_used(session, view, files, rows)
+        name, content, gone = used.name, used.content, used.gone
+        if self.text is not None:
+            content = rewritten(name, rows.get(name), content, self.text)
         summary = f"Used the change to the skill {name}"
         if gone:
             await write_merged(session, name, content, gone, f"{summary}, with {', '.join(gone)} in it")

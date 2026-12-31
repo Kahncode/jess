@@ -25,7 +25,7 @@ from tests.brain_desk import data_folder
 from tests.conftest import ScratchDatabase
 from tests.fake_openrouter import calls
 from tests.library_desk import FILES, SCRIPT, TOTAL
-from tests.ritual_desk import own
+from tests.routine_desk import own
 from tests.run_rows import MODEL_RUNS, OF_UPKEEP
 from tests.skill_desk import EXAMPLE, FAILS, PASSES, answers, skill
 from tests.upkeep_desk import SHARED, WAITS, Upkeep, adding, mended, sharing, tidied, upkeep_desk
@@ -89,7 +89,7 @@ async def test_a_merge_that_changes_a_test_waits_for_you(desk: Upkeep) -> None:
     files = [*SHARED, sharing("letter"), sharing("note"), test]
     # Without what you would see, it is asked for
     await desk.sunday(tidied(*files), tidied(*files, **WAITS))
-    assert "the tests in library/scripts/note_test.py changed" in str(desk.rituals.chats.asked()["messages"])
+    assert "the tests in library/scripts/note_test.py changed" in str(desk.routines.chats.asked()["messages"])
     assert await desk.in_use() == before
     (draft,) = await desk.skills.drafts()
     assert test["path"] in draft["paths"]
@@ -99,11 +99,11 @@ async def test_a_merge_that_changes_a_test_waits_for_you(desk: Upkeep) -> None:
 
 @pytest.mark.parametrize("how", ["pinned", "locked"])
 async def test_what_you_pinned_or_locked_is_the_same_after_it(desk: Upkeep, how: str) -> None:
-    chats = desk.rituals.chats
+    chats = desk.routines.chats
     await desk.write(*adding("letter"), *adding("note"))
     await desk.skills.write(skill())
     await desk.skills.write(RECAP, OTHER_EXAMPLE, "recap")
-    await chats.write("PUT", "/library/kept", {"path": NOTE, how: True})
+    await chats.write("PUT", f"/library/scripts/note/{how}", {how: True})
     await chats.write("PUT", f"/library/skills/minutes/{how}", {how: True})
     before, skills = await desk.in_use(), await desk.skills.settle()
 
@@ -128,10 +128,12 @@ async def test_a_routine_whose_skill_became_part_of_another_uses_the_one_left(de
     await desk.skills.write(skill())
     await desk.skills.write(RECAP, OTHER_EXAMPLE, "recap")
     outside = desk.skills.outside
-    ritual = await desk.rituals.add(own("Minutes", "Write my minutes"))
+    routine = await desk.routines.add(own("Minutes", "Write my minutes"))
     read = calls("skills_read", name="recap")
     outside.answers = [read, answers(PASSES), calls("final_result", text="Here")]
-    await desk.rituals.run(ritual)
+    await desk.routines.run(routine)
+    # And one that a part names, before it ever ran
+    named = await desk.routines.add({"part": {"type": "skill", "skill": "recap", "settings": {}}})
 
     text = skill(description="Turning notes into minutes, short ones too")
     merge = mended(name="minutes", gone="recap", text=text, why="They ask for the same")
@@ -141,13 +143,19 @@ async def test_a_routine_whose_skill_became_part_of_another_uses_the_one_left(de
     assert listed is not None
     assert (listed["description"], listed["routines"]) == (
         "Turning notes into minutes, short ones too",
-        [ritual["routine"]],
+        sorted([routine["runs_as"], named["runs_as"]]),
     )
     assert not desk.skills.path("recap").exists()
 
     outside.answers = [calls("skills_read", name="recap"), calls("final_result", text="Here")]
-    await desk.rituals.run(ritual)
-    assert "short ones too" in str(desk.rituals.chats.asked()["messages"][-1])
+    await desk.routines.run(routine)
+    assert "short ones too" in str(desk.routines.chats.asked()["messages"][-1])
+
+    (part,) = (await desk.routines.chats.read(f"/routines/{named['id']}"))["parts"]
+    assert (part["part"]["skill"], part["part_gone"]) == ("minutes", False)
+    outside.answers = [calls("final_result", text="Here")]
+    await desk.routines.run(named)
+    assert "short ones too" in str(desk.routines.chats.asked()["messages"][-1])
 
     await desk.sunday()
     await desk.undo()
@@ -166,6 +174,9 @@ async def test_a_merge_of_skills_that_changes_what_they_ask_for_waits_for_you(de
     rows = await desk.skills.settle()
     assert (rows["minutes"].text, rows["recap"].text) == (skill(), RECAP)
     (draft,) = await desk.skills.drafts()
+    shown = await desk.routines.chats.read(f"/library/drafts/{draft['id']}/skill")
+    assert "in one line" in shown["text"]["body"]
+    assert "Turning notes into short minutes" in [each["text"] for line in shown["lines"] for each in line]
     desk.skills.outside.answers = [answers(PASSES), answers(PASSES)]
     await desk.skills.use(draft)
     rows = await desk.skills.settle()
@@ -221,12 +232,12 @@ async def test_what_fails_its_checks_is_mended_and_what_nothing_used_is_offered_
 
 
 async def test_it_comes_on_with_the_first_skill_at_the_time_you_chose(desk: Upkeep) -> None:
-    chats, now = desk.rituals.chats, datetime(2026, 9, 9, 12, tzinfo=UTC)
+    chats, now = desk.routines.chats, datetime(2026, 9, 9, 12, tzinfo=UTC)
 
     async def due() -> datetime | None:
         async with chats.work.transaction() as session:
             await turn_on(session, now)
-        await desk.rituals.work()
+        await desk.routines.work()
         found = await desk.library.rows(
             "SELECT due_at FROM wakes w JOIN routines r ON r.id = w.routine_id WHERE r.name = :name", name=NAME
         )

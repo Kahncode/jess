@@ -49,7 +49,7 @@ async def test_work_has_no_tool_its_turn_had_not_and_hands_nothing_over(desk: Ch
         with pytest.raises(NotAChatError):
             await hand_over(held, Handed(**ASKED))
     assert TOOLS["work_hand_over"].given_to == {GivenTo.CHAT}
-    every_other = ("wake", "background", "ritual", "ritual_try", "run", "interview", "researcher")
+    every_other = ("wake", "background", "routine_part", "part_try", "run", "interview", "researcher")
     assert not [each for each in every_other if "work_hand_over" in grants_for(RunKind.AGENT, each)]
 
 

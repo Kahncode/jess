@@ -54,8 +54,11 @@ BOOKKEEPING_TABLES = frozenset(
         "wakes",
         "condition_states",
         "runs",
-        "ritual_runs",
-        "ritual_run_parts",
+        "routine_runs",
+        "routine_run_parts",
+        # The routine's going on, or its pause, starts them anew
+        "routine_watches",
+        "routine_events",
         "run_events",
         "tool_calls",
         "run_sources",

@@ -40,7 +40,7 @@
   const NEXT = ['Loose ends', 'Emotional check-in', "Next week's objectives", 'Plan my week', 'Finished'];
   const forward = i => `<div class="row d-forward"><button class="btn primary" onclick="show('review', &quot;${NEXT[i]}&quot;)">${icon(i === 3 ? 'cal' : i === 4 ? 'check' : 'right')}${i === 3 ? 'Plan my week' : i === 4 ? 'Finish the review' : `Go on to ${NEXT[i].replace('Emotional', 'emotional').replace('Loose', 'loose').replace('Next', 'next')}`}</button>${i === 2 ? `<button class="btn">${icon('skip')}Skip it this week</button>` : ''}</div>`;
   const steps = i => `<nav class="d-steps" aria-label="Parts of the review">${PARTS.map(([name, , sub], n) => `<button class="j-row ic" ${n === i ? 'aria-current="true"' : ''} onclick="show('review', &quot;${name}&quot;)">${n < i ? icon('check') : '<span class="dot"></span>'}<span>${name}${sub && n <= i ? `<br><span class="small muted">${sub}</span>` : ''}</span></button>`).join('')}</nav>`;
-  const top = `<div class="d-head"><div><h1>Your weekly review</h1><p class="muted">Friday 18/12/26, 16:00. About 25 min. Leave when you like, I keep your place.</p></div><div class="row">${listen}<button class="btn sm" data-go="automations:A ritual">${icon('sliders')}Change the parts</button></div></div>`;
+  const top = `<div class="d-head"><div><h1>Your weekly review</h1><p class="muted">Friday 18/12/26, 16:00. About 25 min. Leave when you like, I keep your place.</p></div><div class="row">${listen}<button class="btn sm" data-go="automations:A routine">${icon('sliders')}Change the parts</button></div></div>`;
   const main = i => (i === PARTS.length ? finished : `<div class="col" style="gap:20px">${PARTS[i][1]}${forward(i)}</div>`);
 
   screen({

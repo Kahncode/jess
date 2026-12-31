@@ -7,7 +7,7 @@ check-ins.
 
 from datetime import datetime, timedelta
 
-from jess.commands.rituals.schedule import YourHours
+from jess.commands.routines.schedule import YourHours
 from jess.commands.scheduling.spans import Span
 from jess.db.notification_models import NotificationKind
 

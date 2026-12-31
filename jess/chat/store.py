@@ -25,7 +25,7 @@ from jess.db.agent_models import AgentKeyRow
 from jess.db.chat_models import Chat, ChatItem, HandedWork, Message
 from jess.db.item_models import Item
 from jess.db.models import Change
-from jess.db.ritual_models import RitualRunPart
+from jess.db.routine_models import RoutineRunPart
 from jess.db.run_models import RunEvent
 from jess.db.time_models import Run
 from jess.db.user import require_user
@@ -132,13 +132,13 @@ async def turn_at_work(session: AsyncSession, chat_id: UUID) -> UUID | None:
 
 
 async def _purpose(session: AsyncSession, chat_id: UUID) -> str:
-    """What the chat is for, which says its tools: a part of a ritual, the interview about how you write, or anything."""
-    of_ritual, of_interview = (
+    """What the chat is for, which says its tools: a part of a routine, the interview about how you write, or anything."""
+    of_part, of_interview = (
         exists().where(each.chat_id == chat_id).label(name)
-        for each, name in ((RitualRunPart, "ritual"), (WritingInterview, "interview"))
+        for each, name in ((RoutineRunPart, "routine_part"), (WritingInterview, "interview"))
     )
-    found = (await session.execute(select(of_ritual, of_interview))).one()
-    return "ritual" if found.ritual else "interview" if found.interview else "chat"
+    found = (await session.execute(select(of_part, of_interview))).one()
+    return "routine_part" if found.routine_part else "interview" if found.interview else "chat"
 
 
 async def open_turn(session: AsyncSession, chat: Chat) -> UUID | None:

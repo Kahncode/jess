@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.db.chat_models import ChatItem
 from jess.db.library_models import LibraryFile
 from jess.db.models import Item
+from jess.db.routine_models import MadeRoutine, RoutinePart
 from jess.db.time_models import Run
 from jess.library.graph import parsed
 from jess.library.tree import SHARED, Tree, is_module, is_script, is_test, script_name
@@ -42,22 +43,30 @@ class ScriptFound(BaseModel):
     waits_for: list[str] = []
     # The one space it is for
     space_id: UUID | None = None
+    # Of a script: only the user changes it
+    locked: bool = False
     ran: int = 0
     failed: int = 0
+    # The routines with a part that runs it, by name
+    routines: list[str] = []
     # The user changed it by hand, and that didn't pass its checks: the version before is used
     edit_not_in_use: str | None = None
 
 
 @dataclass(frozen=True)
-class _Runs:
+class Runs:
     ran: int = 0
     failed: int = 0
 
 
-async def _runs(session: AsyncSession) -> dict[str, _Runs]:
+async def _runs(session: AsyncSession) -> dict[str, Runs]:
     failed = func.count().filter(Run.result == "failed")
     query = select(Run.script, func.count(), failed).where(Run.script.is_not(None)).group_by(Run.script)
-    return {str(name): _Runs(ran, failures) for name, ran, failures in (await session.execute(query)).all()}
+    return {str(name): Runs(ran, failures) for name, ran, failures in (await session.execute(query)).all()}
+
+
+async def ran_of(session: AsyncSession, name: str) -> Runs:
+    return (await _runs(session)).get(name, Runs())
 
 
 def is_for(space_id: UUID | None, spaces: Collection[UUID]) -> bool:
@@ -75,17 +84,18 @@ async def spaces_of(session: AsyncSession, *, item_id: UUID | None, chat_id: UUI
 async def list_modules(session: AsyncSession, tree: Tree, spaces: Collection[UUID]) -> list[ScriptFound]:
     """The scripts and the shared modules in use, by their paths, but those of another space."""
     rows = {row.path: row for row in (await session.execute(select(LibraryFile))).scalars()}
-    runs, found = await _runs(session), list[ScriptFound]()
+    runs, found, routines = await _runs(session), list[ScriptFound](), await _routines(session)
     for path in sorted(tree):
         if not is_module(path) or is_test(path) or (row := rows.get(path)) is None or not is_for(row.space_id, spaces):
             continue
         name = script_name(path) if is_script(path) else None
-        did = runs.get(name or "", _Runs())
+        did = runs.get(name or "", Runs())
         about = {"description": row.description or "", "takes": row.takes, "gives": row.gives, "space_id": row.space_id}
+        about |= {"locked": row.locked}
         offers = [] if name else offered(tree[path])
         found.append(
             ScriptFound(path=path, name=name, **about, offers=offers, ran=did.ran, failed=did.failed)
-            .model_copy(update={"edit_not_in_use": row.problem})
+            .model_copy(update={"edit_not_in_use": row.problem, "routines": routines.get(name or "", [])})
         )  # fmt: skip
     return found
 
@@ -94,6 +104,20 @@ def shared_offers(tree: Tree) -> list[str]:
     """What each shared module offers, one a line, for whoever writes a script."""
     shared = [path for path in sorted(tree) if path.startswith(SHARED) and not is_test(path)]
     return [f"- {path}: {'; '.join(said)}" for path in shared if (said := offered(tree[path]))]
+
+
+async def _routines(session: AsyncSession) -> dict[str, list[str]]:
+    query = (
+        select(RoutinePart.script, MadeRoutine.name)
+        .join(MadeRoutine, MadeRoutine.id == RoutinePart.routine_id)
+        .where(RoutinePart.script.is_not(None))
+        .distinct()
+        .order_by(MadeRoutine.name)
+    )
+    found: dict[str, list[str]] = {}
+    for script, name in (await session.execute(query)).all():
+        found.setdefault(script or "", []).append(name)
+    return found
 
 
 def offered(content: bytes) -> list[str]:
@@ -131,7 +155,7 @@ async def script_index(session: AsyncSession, spaces: Collection[UUID]) -> str |
     """
     The scripts by name with what each does, for the stable part of a prompt. None: there are none.
 
-    When they are too many, those that ran the most are in it.
+    When they are too many, those you pinned are in it, then those that ran the most.
     """
     query = select(LibraryFile).where(LibraryFile.in_use.is_not(None))
     rows = [row for row in (await session.execute(query)).scalars() if is_script(row.path)]
@@ -142,7 +166,8 @@ async def script_index(session: AsyncSession, spaces: Collection[UUID]) -> str |
     if not lines:
         return None
     left, kept = INDEX_MAX - len(_HEAD) - 40, list[str]()
-    for name in sorted(lines, key=lambda each: (-runs.get(each, _Runs()).ran, each)):
+    pinned = {script_name(row.path) for row in rows if row.pinned}
+    for name in sorted(lines, key=lambda each: (each not in pinned, -runs.get(each, Runs()).ran, each)):
         if (left := left - len(lines[name]) - 1) < 0:
             break
         kept.append(name)

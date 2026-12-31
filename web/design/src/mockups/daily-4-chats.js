@@ -18,6 +18,7 @@
   LIST.push({ state: 'Bringing things over', title: 'Things from my old assistant', word: 'Working', gist: '3 parts wait in your Inbox', dot: 'active', right: '08:40' });
   LIST.push({ state: 'Connect an app', title: 'Connect Linear', word: 'Needs an answer', gist: 'I found how it connects', dot: 'soon', right: '08:31' });
   LIST.push({ state: 'Another agent', title: 'Claude Code', word: 'Needs your yes', gist: 'It asked me to write to Northwind', dot: 'soon', right: '08:20' });
+  LIST.unshift(...DAILY.TALKS.LIST);
   const OLDER = [['What did the banker say about rates?', '3.1% for ten years', 'Mon 14/12'], ['Ideas for the workshop', 'Three openings, one kept', 'Fri 11/12']];
   const table = (heads, rows) => `<table><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td class="num">${c}</td>`).join('')}</tr>`).join('')}</table>`;
   const task = (name, rows) => `<section class="d-sec" data-from="setup"><div class="d-head"><h3>Task</h3><a class="d-link small" href="#item">Open it</a></div><p>${name}</p>${facts(rows)}</section>`;
@@ -69,6 +70,7 @@
       html: me('Here is the key for Ledgerly: <span class="muted">[key removed]</span>') + card('That looks like a key', 'I removed it before any model saw it.', ['Save the key to the vault', 'Discard the key']) + me('The order number is 8f3kQz71LmXv09aPtR') + card('Is this a key?', 'It looks random. I have not sent it yet.', ['Send anyway', 'Edit the message']),
       panel: task('Connect Ledgerly', [['Space', 'Work'], ['When', 'Today']]) },
   };
+  Object.assign(TALK, DAILY.TALKS.TALK);
   const chatRow = (c, on) => `<button class="d-chat" data-open="${c.state || ''}" aria-current="${Boolean(c.state) && c.state === on}">${c.word ? `<span class="dot ${c.dot}"></span>` : '<span></span>'}<span class="d-text"><b>${c.title}</b>${c.word ? `<span class="small">${c.word}</span>` : ''}<span class="small muted d-clip">${c.gist}</span></span><span class="small muted num">${c.right}</span></button>`;
   const list = on => `<div class="row"><h1 class="grow">Chats</h1><button class="btn sm">${icon('plus')}New chat</button></div><div data-from="jess">${LIST.map(c => chatRow(c, on)).join('')}</div><div><div class="label">Earlier</div>${OLDER.map(([title, gist, right]) => chatRow({ title, gist, right }, on)).join('')}</div>`;
   const title = state => LIST.find(c => c.state === state).title;
@@ -94,12 +96,13 @@
   screen({
     id: 'chats', group: 'Every day', name: 'Chats', tab: null, desktop, phone: phoneView,
     note: 'The conversation in the middle, what it is making on the right. What comes out lives in its task, so a chat can be closed and forgotten.',
-    states: ['Approval', 'Question', 'Replying', 'Over the cap', 'Key caught', 'Working', 'Reported back', 'Stopped', 'Voice interview', 'Make this a script?', 'Bringing things over', 'Connect an app', 'Another agent', 'List'],
+    states: ['About an Inbox card', 'A task together', 'Approval', 'Question', 'Replying', 'Over the cap', 'Key caught', 'Working', 'Reported back', 'Stopped', 'Voice interview', 'Make this a script?', 'Bringing things over', 'Connect an app', 'Another agent', 'List'],
     ready(root, state) {
       count(root, DAILY.INBOX.ITEMS.length);
       if (state === 'Over the cap') root.querySelectorAll('.d-spend').forEach(m => { m.classList.add('over'); m.querySelector('span').textContent = '$20.40 / $20'; m.querySelector('i').style.width = '100%'; });
       root.querySelectorAll('.d-doodle').forEach(doodle);
-      frames(root).forEach(frame => answers(frame));
+      frames(root).forEach(frame => answers(frame, state === 'About an Inbox card' ? { done: () => DAILY.TALKS.follow(frame) } : {}));
+      if (DAILY.TALKS.TALK[state]) root.querySelectorAll('.d-scroll').forEach(box => { box.scrollTop = box.scrollHeight; });
       if (TALK[state]) root.querySelectorAll('.phone > div input').forEach(input => { input.placeholder = 'Reply'; input.parentElement.insertAdjacentHTML('beforeend', sendOrStop(TALK[state])); });
       root.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => { if (b.dataset.open) show('chats', b.dataset.open); }));
       root.querySelectorAll('[data-side] button').forEach(b => b.addEventListener('click', () => b.closest('.inside').querySelectorAll('[data-view]').forEach(v => { v.hidden = v.dataset.view !== b.value; })));

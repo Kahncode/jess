@@ -1,7 +1,7 @@
 // Which parts the brief shows over Today, and side by side in which column (daily-1-today.js, "Morning brief").
 
-import type { RitualRun, ShownPart } from "@/routes/rituals/runs";
-import { isThere } from "./ritual-rows";
+import type { RoutineRun, ShownPart } from "@/routes/routines/runs";
+import { isThere } from "./routine-rows";
 
 const COLUMNS = 3;
 // What the page under it shows
@@ -15,7 +15,7 @@ const COLUMN_OF: Record<string, number> = {
 };
 
 /** The parts it shows. Without its first lines, your day is said in rows. */
-export function partsOf({ lines, parts }: RitualRun): ShownPart[] {
+export function partsOf({ lines, parts }: RoutineRun): ShownPart[] {
   return parts.filter(
     (part) => isThere(part) && part.kind !== DECIDE && (part.kind !== DAY || !lines?.length),
   );

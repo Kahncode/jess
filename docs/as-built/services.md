@@ -42,7 +42,7 @@ After a sign-in, or `POST …/try`, the tools are listed. When a new vault lost 
 ## In a run
 
 - **Whose:** a server belongs to a space. A run gets those of its task's space, of what its chat was opened on, or of its routine; a sub-run, those of its run. One about nothing in particular gets them all, and one whose item was removed meanwhile gets none. The executor looks again at each call.
-- **Grants:** `services.read` for every run but a tried part of a ritual and the interview; `services.act` not for a sub-run either.
+- **Grants:** `services.read` for every run but a tried part of a routine and the interview; `services.act` not for a sub-run either.
 - **How many:** up to 24,000 characters of descriptions, in one order. The others are found with `services_find`, and offered from the next step on.
 - **A read** answers `ServiceAnswer`, cut at 20,000 characters, an image only mentioned. It is someone else's words, marked, checked for orders and tainting the run, unless you said that only you write there (`only_you_write`). The run's sources name the server, so a text that goes elsewhere warns that it uses what the service answered.
 - **An action** is an effect, `mcp.call` or `mcp.call_deletes`. Code can't tell whom it reaches, so it counts as reaching someone and as not undoable: a run that read outside words always asks, whatever you allowed. Its card shows every argument: the short ones as facts, the others quoted whole. The safety checker is told their lengths, never their words. The run learns that it was done, not what the server answered. A call the server doesn't take, by MCP's own error, failed and did nothing.

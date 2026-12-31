@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.injection.origins import outside_items
 from jess.commands.planning.slipped_day import SlippedTask, read_slipped
-from jess.commands.rituals.kinds import PartRow, RowLink
+from jess.commands.routines.kinds import PartRow, RowLink
 
 
 async def slipped_rows(session: AsyncSession, day: date, now: datetime) -> list[PartRow]:

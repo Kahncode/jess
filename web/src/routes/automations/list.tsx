@@ -8,7 +8,7 @@ import { Icon } from "@/components/icon";
 import { Segmented } from "@/components/segmented";
 import { useFormat } from "@/shell/format";
 import { SpaceSwitcher } from "@/shell/space-switcher";
-import { isEmpty, ritualsQuery } from "@/routes/rituals/data";
+import { isEmpty, routinesQuery } from "@/routes/routines/data";
 import { type Automation, byGroup, idOf, type Kind, KINDS } from "./data";
 import type { AutomationsState } from "./use-automations";
 import { subLine } from "./words";
@@ -42,7 +42,7 @@ function Row({
 }: {
   automation: Automation;
   on: boolean;
-  /** A ritual with every part off: it doesn't run. */
+  /** A routine with every part off: it doesn't run. */
   empty: boolean;
   onOpen: () => void;
 }) {
@@ -84,8 +84,8 @@ function Nothing({ state }: { state: AutomationsState }) {
 }
 
 export function AutomationList({ state }: { state: AutomationsState }) {
-  const { data: rituals = [] } = useQuery(ritualsQuery);
-  const empty = new Set(rituals.filter(isEmpty).map(({ routine }) => routine));
+  const { data: routines = [] } = useQuery(routinesQuery);
+  const empty = new Set(routines.filter(isEmpty).map(({ runs_as }) => runs_as));
   return (
     <>
       <div className="filters">

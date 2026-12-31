@@ -1,7 +1,7 @@
 """
 What keeps up with some tables: run by `jess.commands.layer` at the end of each change set that wrote in one.
 
-For what the engine works out from your rows and keeps beside them, such as the next wake of a ritual. It is part of the
+For what the engine works out from your rows and keeps beside them, such as the next wake of a routine. It is part of the
 change set, and an undo runs it too.
 """
 

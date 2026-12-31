@@ -49,7 +49,7 @@ def test_of(path: str) -> str:
 
 
 def module_of(path: str) -> str:
-    """The module that tests are of, or the path as it is."""
+    """The module a file is the tests of, or the file itself."""
     return f"{path.removesuffix(_TEST)}.py" if is_test(path) else path
 
 

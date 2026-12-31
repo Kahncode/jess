@@ -17,7 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.brain.in_runs import run_at_work
 from jess.commands.layer import Actor, Command, CommandError, Done, NotForRunsError, NotFoundError, execute
-from jess.commands.library.recorded import LibraryCommand, limit, record_check, settle, write_files
+from jess.commands.library.decided import limit, refuse_locked
+from jess.commands.library.recorded import LibraryCommand, record_check, settle, write_files
 from jess.commands.spaces import SpaceNotFoundError
 from jess.data_repo import blob_id
 from jess.db.fencing import fence_of
@@ -25,9 +26,9 @@ from jess.db.library_models import LibraryDraft, LibraryDraftFile, LibraryFile
 from jess.db.models import Space
 from jess.db.user import require_user
 from jess.library.checks import Described
-from jess.library.tree import digest_of, is_module, is_test
-
-_NAMED_AT_MOST = 3
+from jess.library.naming import named, names_of
+from jess.library.plain import in_plain_words
+from jess.library.tree import digest_of, is_module
 
 
 class DraftKind(StrEnum):
@@ -54,6 +55,8 @@ class DraftView(BaseModel):
     id: UUID
     kind: DraftKind
     paths: list[str]
+    # The scripts, or the skill, it changes. Empty: only what scripts share
+    names: list[str]
     why: str
     # In plain words, with one example
     different: str
@@ -89,9 +92,10 @@ def _said(most: int) -> object:
 
 
 Content = Annotated[str, StringConstraints(max_length=100_000), AfterValidator(plain_text)]
-Why = Annotated[str, _said(500), AfterValidator(plain_text)]
-Different = Annotated[str, _said(1_000), AfterValidator(plain_text)]
-Example = Annotated[str, _said(4_000), AfterValidator(plain_text)]
+# What a card says is in plain words, whatever wrote it: nobody is asked about code
+Why = Annotated[str, _said(500), AfterValidator(plain_text), AfterValidator(in_plain_words)]
+Different = Annotated[str, _said(1_000), AfterValidator(plain_text), AfterValidator(in_plain_words)]
+Example = Annotated[str, _said(4_000), AfterValidator(plain_text), AfterValidator(in_plain_words)]
 
 
 async def list_drafts(session: AsyncSession) -> list[DraftView]:
@@ -115,21 +119,10 @@ async def read_draft(session: AsyncSession, draft_id: UUID) -> tuple[DraftView, 
 
 
 def _view(draft: LibraryDraft, paths: list[str]) -> DraftView:
-    fields = DraftView.model_fields.keys() - {"paths", "of_release"}
+    fields = DraftView.model_fields.keys() - {"paths", "names", "of_release"}
     said = {name: getattr(draft, name) for name in fields}
-    return DraftView.model_validate(said | {"paths": paths, "of_release": draft.release is not None})
-
-
-def named(paths: list[str]) -> str:
-    """What a change is about, as its summary says it: a script or a skill, by its name."""
-    names = dict.fromkeys(
-        path.split("/")[1] if path.startswith("prose/") else path.rpartition("/")[2].removesuffix(".py")
-        for path in paths
-        if not is_test(path)
-    )
-    said = list(names) or [path.rpartition("/")[2] for path in paths]
-    more = len(said) - _NAMED_AT_MOST
-    return ", ".join(said[:_NAMED_AT_MOST]) + (f" and {more} more" if more > 0 else "")
+    said |= {"paths": paths, "names": names_of(paths), "of_release": draft.release is not None}
+    return DraftView.model_validate(said)
 
 
 async def remove_draft(session: AsyncSession, draft_id: UUID) -> None:
@@ -212,6 +205,8 @@ class KeepDraft(LibraryCommand[DraftView]):
             await check_draft(session, self.files)
         elif bad := [path for path in self.files if not is_module(path)]:
             raise BadDraftError(bad[0])
+        else:
+            await refuse_locked(session, self.files)
         if self.space_id is not None and await session.get(Space, self.space_id) is None:
             raise SpaceNotFoundError
         said = Said(self.why, self.different, self.before, self.after)

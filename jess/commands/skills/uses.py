@@ -1,9 +1,9 @@
 """
 What became of each skill (tech §4.6): the runs that read it, the routines that use it, and what follows from them.
 
-- A routine uses a skill once a run of its read it, for as long as there is such a routine.
-- Parked: nothing read it for 90 days, no routine uses it, and you didn't pin it. It is worked out each time, so one that
-  is read again is back at once.
+- A routine uses a skill once a part of its names it or a run of its read it, for as long as there is such a routine.
+- Parked: nothing read it for 90 days, no routine uses it, and you didn't pin it or bring it back since. It is worked out
+  each time, so one that is read again is back at once.
 - Failing: the last two runs that followed the version in use went wrong. The run failed, or you corrected what it gave.
 """
 
@@ -21,7 +21,7 @@ from jess.commands.layer import CommandError
 from jess.commands.runs.leases import HeldRun
 from jess.commands.runs.registry import RunResult, every_routine
 from jess.commands.skills.recorded import content_of, now_named
-from jess.db.ritual_models import RitualRun, RitualRunPart
+from jess.db.routine_models import RoutinePart, RoutineRun, RoutineRunPart
 from jess.db.skill_models import SkillRow, SkillUse
 from jess.db.time_models import Run
 from jess.db.user import require_user
@@ -55,14 +55,16 @@ class WentWrong:
 
 
 async def routine_of(session: AsyncSession, held: HeldRun) -> str | None:
-    """The routine a run works for: its own, or the ritual its chat is a part of."""
+    """The routine a run works for: its own, or the one its chat is a part of."""
     if held.routine is not None or held.chat_id is None:
         return held.routine
-    from jess.commands.rituals.rows import routine_of as routine_of_ritual  # noqa: PLC0415 - rituals use the runs
+    from jess.commands.routines.rows import routine_of as name_of_made  # noqa: PLC0415 - routines use the runs
 
-    mine = select(RitualRun.ritual_id).join(RitualRunPart, RitualRunPart.run_id == RitualRun.run_id)
-    ritual_id = (await session.execute(mine.where(RitualRunPart.chat_id == held.chat_id).limit(1))).scalar_one_or_none()
-    return None if ritual_id is None else routine_of_ritual(ritual_id)
+    mine = select(RoutineRun.routine_id).join(RoutineRunPart, RoutineRunPart.run_id == RoutineRun.run_id)
+    routine_id = (
+        await session.execute(mine.where(RoutineRunPart.chat_id == held.chat_id).limit(1))
+    ).scalar_one_or_none()
+    return None if routine_id is None else name_of_made(routine_id)
 
 
 async def note_use(session: AsyncSession, held: HeldRun, row: SkillRow) -> None:
@@ -76,7 +78,7 @@ async def _note(session: AsyncSession, run_id: UUID, name: str, values: dict[str
     await session.execute(new.on_conflict_do_update(index_elements=["run_id", "skill"], set_=values))
 
 
-async def _merged(session: AsyncSession) -> dict[str, str]:
+async def merged_skills(session: AsyncSession) -> dict[str, str]:
     """What each skill that became part of another became part of."""
     query = select(SkillRow.name, SkillRow.merged_into).where(SkillRow.merged_into.is_not(None))
     return {name: str(into) for name, into in (await session.execute(query)).all()}
@@ -85,7 +87,7 @@ async def _merged(session: AsyncSession) -> dict[str, str]:
 async def standings(session: AsyncSession) -> dict[str, Standing]:
     """By the names they have now: one that became part of another gave it its uses and its routines."""
     counted = select(SkillUse.skill, func.count(), func.max(SkillUse.created_at)).group_by(SkillUse.skill)
-    merged, used = await _merged(session), dict[str, tuple[int, datetime]]()
+    merged, used = await merged_skills(session), dict[str, tuple[int, datetime]]()
     for name, count, last in (await session.execute(counted)).all():
         before = used.get(now := now_named(name, merged), (0, last))
         used[now] = (before[0] + count, max(before[1], last))
@@ -96,12 +98,34 @@ async def standings(session: AsyncSession) -> dict[str, Standing]:
     for name, routine in pairs:
         if routine in there:
             routines.setdefault(now_named(name, merged), set()).add(routine)
-    return {name: Standing(*used[name], tuple(sorted(routines.get(name, ())))) for name in used}
+    for name, routine in await _named_in_parts(session):
+        routines.setdefault(now_named(name, merged), set()).add(routine)
+    return {
+        name: Standing(*used.get(name, (0, None)), tuple(sorted(routines.get(name, ()))))
+        for name in used.keys() | routines.keys()
+    }
+
+
+async def _named_in_parts(session: AsyncSession) -> list[tuple[str, str]]:
+    """The skills that a part of a routine follows, whether it ran or not, each with the routine."""
+    from jess.commands.routines.rows import routine_of as name_of_made  # noqa: PLC0415 - routines use the runs
+
+    query = select(RoutinePart.skill, RoutinePart.routine_id).where(RoutinePart.skill.is_not(None)).distinct()
+    return [(skill, name_of_made(routine_id)) for skill, routine_id in (await session.execute(query)).all() if skill]
 
 
 def is_parked(row: SkillRow, standing: Standing, now: datetime) -> bool:
-    last = max(filter(None, (standing.last_used, row.changed_at)))
+    last = max(filter(None, (standing.last_used, row.changed_at, row.brought_back_at)))
     return not row.pinned and not standing.routines and last <= now - PARKED_AFTER
+
+
+async def went_wrong(session: AsyncSession, name: str) -> int:
+    """How many of the runs that read it, or one that became part of it, failed, or gave what you corrected."""
+    merged = await merged_skills(session)
+    names = {name, *(each for each in merged if now_named(each, merged) == name)}
+    wrong = or_(SkillUse.corrected.is_not(None), Run.result == RunResult.FAILED)
+    query = select(func.count()).select_from(SkillUse).join(Run, Run.id == SkillUse.run_id)
+    return (await session.execute(query.where(SkillUse.skill.in_(names), wrong))).scalar_one()
 
 
 async def failing(session: AsyncSession, row: SkillRow) -> list[WentWrong]:
@@ -128,7 +152,7 @@ async def failing(session: AsyncSession, row: SkillRow) -> list[WentWrong]:
 
 async def failing_of(session: AsyncSession, routine: str) -> list[str]:
     """The skills this routine uses that failed twice in a row, by name."""
-    query, merged = select(SkillUse.skill).where(SkillUse.routine == routine).distinct(), await _merged(session)
+    query, merged = select(SkillUse.skill).where(SkillUse.routine == routine).distinct(), await merged_skills(session)
     used = {now_named(name, merged) for name in (await session.execute(query)).scalars()}
     return sorted([row.name for row in (await rows_named(session, used)).values() if await failing(session, row)])
 

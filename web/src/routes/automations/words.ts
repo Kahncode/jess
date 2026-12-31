@@ -3,13 +3,13 @@
 
 import { ApiError } from "@/api/client";
 import type { Formatter } from "@/lib/format";
-import { type Automation, isRitual, type Run } from "./data";
+import { type Automation, isMade, type Run } from "./data";
 
 /** Its name inside a sentence: "Pause the invoice check", "Pause when the parcel ships". */
 export function inSentence(automation: Automation): string {
   const { name } = automation;
-  // A ritual's name is as you wrote it
-  if (isRitual(automation)) return name;
+  // A routine's name is as you wrote it
+  if (isMade(automation)) return name;
   const lower = Boolean(automation.routine) || name.startsWith("When ");
   return lower ? `${name.slice(0, 1).toLowerCase()}${name.slice(1)}` : name;
 }
@@ -51,7 +51,7 @@ export function whatItDoes(format: Formatter, automation: Automation, now = new 
   const next = automation.next_at ?? null;
   switch (automation.kind) {
     case "routine":
-      if (isRitual(automation))
+      if (isMade(automation))
         return "I go through its parts, one after the other, and tell you when there is something to see.";
       return "Runs by itself at its times. When a run has something for you, it is in your Inbox.";
     case "condition":
@@ -95,7 +95,7 @@ export function whenWords(format: Formatter, automation: Automation, now = new D
       ? `Paused ${words.toLowerCase()}, and nothing is caught up`
       : words;
   }
-  if (next === null) return "When it happens";
+  if (next === null) return automation.starts_on ?? "When it happens";
   const when = format.when(next, now);
   return automation.kind === "reminder" ? `${when}. It comes even if I was offline then` : when;
 }

@@ -1,6 +1,6 @@
 # The upkeep of scripts and skills
 
-What Jess wrote for you, kept small, tested and up to date without you (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md). `jess/commands/upkeep/`; migration 0109; table `library_looks`. It works on [the script library](scripts.md) and [the skills](skills.md).
+What Jess wrote for you, kept small, tested and up to date without you (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md). `jess/commands/upkeep/`; migration 0111; table `library_looks`. It works on [the script library](scripts.md) and [the skills](skills.md).
 
 ## When
 
@@ -29,13 +29,13 @@ Two runs, one after the other: `library.upkeep_scripts_run`, then `library.upkee
 `skills_run.py`: each skill that changed, with those near it by when they are used or what they say, for the same space.
 
 - **Two that ask for the same become one** at once (`skills.merge`) only when the one that stays keeps its instructions word for word, runs all the scripts of the other, and the recorded example of each comes out under it. When to use it may be said anew. Without both examples, it is a draft.
-- **The one that went** keeps its row, with the name of the one left (`merged_into`). A routine, a run or a chat that reads it gets the one left, which has its uses and its routines too.
+- **The one that went** keeps its row, with the name of the one left (`merged_into`). A routine whose part names it, a run or a chat that reads it gets the one left, which has its uses and its routines too.
 - **What code can do of it** goes in a new script, without a package, a tool, a host or a key. It is used once it passed its checks. The skill's text that calls it is a draft, as is any other change to what a skill asks for.
 - **The unused** are [parked](skills.md#parked) by themselves, and left alone here.
 
 ## Left alone
 
-- **Pinned** by you: never touched by the upkeep. **Locked:** no run changes it or limits it to a space, whoever asked, and no release (403 `locked`). Only you do, by hand or by using a draft. `PUT /api/library/kept` for a script or a shared module, with its tests, `PUT /api/library/skills/{name}/pinned` and `/locked` for a skill.
+- **Pinned** by you: never touched by the upkeep. **Locked:** no run changes it or limits it to a space, whoever asked, and no release (409 `locked`). Only you do. A script is kept so with its tests. Both are [on its page](frontend.md#skills-and-scripts): `PUT /api/library/scripts/{name}/pinned` and `/locked`, and the same under `/api/library/skills/`.
 - What you changed by hand and isn't in use, whose name no new module takes either, the skills that come with Jess, your [planning rules in your own words](scheduling.md) and [the readers of files](sources.md#any-other-kind).
 
 **Not yet:** its screen.

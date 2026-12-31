@@ -4,7 +4,7 @@ Routines, as code registers them: a name, the script it runs, and how its next t
 A routine registered here is off until a test-fire of it worked (`jess.commands.runs.routines`): only then is it in
 the database, with its wake. Register each routine once, at import, from a module the worker imports (`jess.commands`).
 
-Routines you make yourself, your rituals, are rows: `register_kept` says where they are read. Look one up with
+Routines made of parts, yours to change, are rows: `register_kept` says where they are read. Look one up with
 `routine_named`, which finds both.
 """
 
@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, StringConstraints, TypeAdapter, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -114,8 +115,10 @@ class Routine:
     tells_output: bool = False
     # Whether it should start a little later, for what it would tell is still being worked out: a few minutes at most
     holds_back: Callable[[AsyncSession, datetime], Awaitable[bool]] | None = None
-    # It has nothing to do as it is, as a ritual with every part off: it has no next time, and isn't run now
+    # It has nothing to do as it is, as one made of parts with every part off: it has no next time, and isn't run now
     empty: bool = False
+    # What comes of a try that worked, given its run. None: it turns the routine on
+    after_try: Callable[[AsyncSession, UUID], Awaitable[None]] | None = None
 
 
 ROUTINES: dict[str, Routine] = {}

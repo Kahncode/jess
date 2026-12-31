@@ -5,17 +5,17 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import type { Formatter } from "@/lib/format";
-import { lastRunQuery, type RitualRun } from "@/routes/rituals/runs";
+import { lastRunQuery, type RoutineRun } from "@/routes/routines/runs";
 import { addDays } from "@/routes/week/data";
 import { useFormat } from "@/shell/format";
-import { isThere } from "./ritual-rows";
+import { isThere } from "./routine-rows";
 import type { TodayState } from "./use-today";
 
 const CLOSED_KEY = "jess-brief-closed";
 /** A day goes on until then: a wrap just after midnight is of the day before (jess/commands/briefing/evening.py). */
 const DAY_STARTS = 4;
 
-const hasSomething = (run: RitualRun) => Boolean(run.lines?.length) || run.parts.some(isThere);
+const hasSomething = (run: RoutineRun) => Boolean(run.lines?.length) || run.parts.some(isThere);
 
 function closedRun(): string | null {
   try {
@@ -35,7 +35,7 @@ function keepClosed(runId: string | null) {
 }
 
 /** The day a run is of: just after midnight, still the one before. */
-export function dayOfRun(format: Formatter, { ran_at: at }: RitualRun): string {
+export function dayOfRun(format: Formatter, { ran_at: at }: RoutineRun): string {
   const day = format.dayKey(at);
   return format.clock(at) < DAY_STARTS ? addDays(day, -1) : day;
 }
@@ -68,7 +68,7 @@ export function useBrief({ today, offline }: TodayState) {
 export type Brief = NonNullable<ReturnType<typeof useBrief>>;
 
 /** The wrap while it is in the day's place; null otherwise. */
-export function useWrap({ now, today }: Pick<TodayState, "now" | "today">): RitualRun | null {
+export function useWrap({ now, today }: Pick<TodayState, "now" | "today">): RoutineRun | null {
   const format = useFormat();
   const { data } = useQuery(lastRunQuery("wrap"));
   const run = data?.run;

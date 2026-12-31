@@ -60,7 +60,7 @@ class MergeSkills(SkillCommand[None]):
         if stays is None or gone is None or stays is gone or None in (stays.text, gone.text):
             raise AsksForMoreError
         for name in (self.name, self.gone):
-            refuse_locked(rows, name)
+            refuse_locked(rows.get(name))
         needed = examples_to_pass(stays, gone, self.text)
         if needed is None or not all([await passed(session, each.digest) for each in needed]):
             raise AsksForMoreError

@@ -16,7 +16,7 @@ from jess.settings import JessSettings
 from tests.code_desk import code_desk
 from tests.fake_openrouter import Reply, calls
 from tests.library_desk import LibraryDesk, library_desk
-from tests.ritual_desk import RitualDesk
+from tests.routine_desk import RoutineDesk
 from tests.skill_desk import SkillDesk, skill_desk
 
 WAITS = {"different": "One line first", "before": "Three paragraphs", "after": "Decided: the blue one"}
@@ -101,8 +101,8 @@ class Upkeep:
     library: LibraryDesk
 
     @property
-    def rituals(self) -> RitualDesk:
-        return self.skills.rituals
+    def routines(self) -> RoutineDesk:
+        return self.skills.routines
 
     async def write(self, *files: dict[str, str]) -> None:
         async with self.library.code.run() as held:
@@ -113,9 +113,9 @@ class Upkeep:
         """The routine's script, then its runs. `answers`: the model's, one for each call, all of them taken."""
         outside = self.skills.outside
         outside.answers, asked = list(answers), len(outside.calls)
-        async with self.rituals.chats.work.transaction() as session:
+        async with self.routines.chats.work.transaction() as session:
             outcome = await (await the_routine(session)).script(session)
-        await self.rituals.work()
+        await self.routines.work()
         ended = await self.library.rows("SELECT result, output FROM runs WHERE kind = 'model' ORDER BY id DESC LIMIT 2")
         assert len(outside.calls) - asked == len(answers), ended
         return outcome
@@ -137,7 +137,7 @@ class Upkeep:
 
     async def undo(self) -> None:
         (line, *_) = await self.lines()
-        await self.rituals.undo({"change_set_id": line["id"]})
+        await self.routines.undo({"change_set_id": line["id"]})
 
 
 @asynccontextmanager
@@ -152,7 +152,7 @@ async def upkeep_desk(  # noqa: PLR0913 - what stands around it
 ) -> AsyncIterator[Upkeep]:
     assert settings.data.root is not None
     async with skill_desk(settings, database, user_id, folder, monkeypatch) as skills:
-        chats = skills.rituals.chats
+        chats = skills.routines.chats
         async with (
             code_desk(settings, chats.work, chats.models.secrets, folder, monkeypatch) as code,
             library_desk(code, settings.data.root, monkeypatch, real_checks=real_checks) as library,

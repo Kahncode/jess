@@ -1,6 +1,6 @@
 # Notes before a meeting
 
-What a meeting with other people is about, what is open between you, and who is there ([features §14](../spec/features/05-rituals-and-daily-work.md); tech §1.3, §1.5; migration 0072; `jess/commands/meeting_notes/`), in the API and beside the event in the [Week](frontend.md). No card and no notification tells of them.
+What a meeting with other people is about, what is open between you, and who is there ([features §14](../spec/features/05-routines-and-daily-work.md); tech §1.3, §1.5; migration 0072; `jess/commands/meeting_notes/`), in the API and beside the event in the [Week](frontend.md). No card and no notification tells of them.
 
 ## When
 

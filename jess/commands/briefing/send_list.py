@@ -23,15 +23,15 @@ from jess.commands.mail_replies.hand_off import KIND as HAND_OFF
 from jess.commands.mail_replies.hand_off import HandedOver
 from jess.commands.mail_replies.offering import KIND as DRAFT
 from jess.commands.mail_replies.offering import MATTER as DRAFT_MATTER
-from jess.commands.rituals.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
-from jess.commands.rituals.rows import list_rituals, write_ritual
-from jess.commands.rituals.schedule import AtTime
-from jess.commands.rituals.shipped import turn_on
-from jess.commands.rituals.spec import BuiltInPart, RitualPartSpec, RitualSpec, RitualView, Shipped
+from jess.commands.routines.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
+from jess.commands.routines.rows import list_routines, write_routine
+from jess.commands.routines.schedule import AtTime
+from jess.commands.routines.shipped import turn_on
+from jess.commands.routines.spec import BuiltInPart, RoutinePartSpec, RoutineSpec, RoutineView, Shipped
 from jess.db.connection_models import Connection
 from jess.db.mail_models import MailDraftRow
 from jess.db.models import Decision
-from jess.db.ritual_models import Ritual, RitualPart, SendListLeft
+from jess.db.routine_models import MadeRoutine, RoutinePart, SendListLeft
 from jess.db.time_models import Routine
 from jess.db.user import require_user
 
@@ -125,29 +125,29 @@ class LeaveSendList(Command[None]):
         return cls(decision_id=await example_message(session), how="skipped")
 
 
-class SetSendListTime(Command[RitualView | None]):
+class SetSendListTime(Command[RoutineView | None]):
     """At a time of its own, as a check-in; or, with no time, in the wrap again."""
 
     command = "send_list.set_time"
     at: AtTime | None
 
-    async def apply(self, session: AsyncSession) -> Done[RitualView | None]:
-        rituals = {each.shipped: each for each in await list_rituals(session) if each.shipped is not None}
-        own, wrap = rituals.get(Shipped.SEND_LIST), rituals.get(Shipped.WRAP)
+    async def apply(self, session: AsyncSession) -> Done[RoutineView | None]:
+        routines = {each.shipped: each for each in await list_routines(session) if each.shipped is not None}
+        own, wrap = routines.get(Shipped.SEND_LIST), routines.get(Shipped.WRAP)
         if self.at is None:
             if wrap is None:
                 raise NoWrapError
             await _in_the_wrap(session, wrap, on=True)
             if own is not None:
-                await session.execute(delete(Routine).where(Routine.name == own.routine))
-                await session.execute(delete(RitualPart).where(RitualPart.ritual_id == own.id))
-                await session.execute(delete(Ritual).where(Ritual.id == own.id))
+                await session.execute(delete(Routine).where(Routine.name == own.runs_as))
+                await session.execute(delete(RoutinePart).where(RoutinePart.routine_id == own.id))
+                await session.execute(delete(MadeRoutine).where(MadeRoutine.id == own.id))
             return Done("Your send list is in the evening wrap", None)
         if wrap is not None:
             await _in_the_wrap(session, wrap, on=False)
-        spec = own.spec if own else RitualSpec(name=_TITLE, schedule=self.at, parts=(_part(on=True),))
-        ritual_id = await write_ritual(session, spec.model_copy(update={"schedule": self.at}), own, Shipped.SEND_LIST)
-        now = next(each for each in await list_rituals(session) if each.id == ritual_id)
+        spec = own.spec if own else RoutineSpec(name=_TITLE, schedule=self.at, parts=(_part(on=True),))
+        routine_id = await write_routine(session, spec.model_copy(update={"schedule": self.at}), own, Shipped.SEND_LIST)
+        now = next(each for each in await list_routines(session) if each.id == routine_id)
         if not now.is_on:
             await turn_on(session, now)
         return Done(f"Your send list comes at {self.at.at:%H:%M}, on its own", now)
@@ -157,11 +157,11 @@ class SetSendListTime(Command[RitualView | None]):
         return cls(at=AtTime.model_validate({"at": "17:00", "days": [0, 1, 2, 3, 4]}))
 
 
-def _part(*, on: bool) -> RitualPartSpec:
-    return RitualPartSpec(is_on=on, part=BuiltInPart(kind=NAME))
+def _part(*, on: bool) -> RoutinePartSpec:
+    return RoutinePartSpec(is_on=on, part=BuiltInPart(kind=NAME))
 
 
-async def _in_the_wrap(session: AsyncSession, wrap: RitualView, *, on: bool) -> None:
+async def _in_the_wrap(session: AsyncSession, wrap: RoutineView, *, on: bool) -> None:
     """The part on or off, where you put it; at the end if you had taken it out."""
     spec, is_it = wrap.spec, [isinstance(each.part, BuiltInPart) and each.part.kind == NAME for each in wrap.parts]
     parts = [
@@ -169,4 +169,4 @@ async def _in_the_wrap(session: AsyncSession, wrap: RitualView, *, on: bool) -> 
     ]
     if on and not any(is_it):
         parts.append(_part(on=True))
-    await write_ritual(session, spec.model_copy(update={"parts": tuple(parts)}), wrap)
+    await write_routine(session, spec.model_copy(update={"parts": tuple(parts)}), wrap)

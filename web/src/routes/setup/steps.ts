@@ -23,7 +23,7 @@ import { choicesQuery, isPicked } from "@/routes/models/data";
 import { backupsQuery } from "@/routes/settings/backups-data";
 import { homeRouteQuery } from "@/routes/settings/home-route-data";
 import { kitQuery } from "@/routes/settings/recovery-kit";
-import { isShipped, ritualsQuery } from "@/routes/rituals/data";
+import { isShipped, routinesQuery } from "@/routes/routines/data";
 import { settingsQuery, spacesQuery } from "@/shell/queries";
 
 export const SETUP_STEPS: SetupStep[] = [
@@ -134,7 +134,7 @@ export const SETUP_STEPS: SetupStep[] = [
     title: "Routines",
     // Keeping them turns them on, and only you can say they fit
     done: doneWhen(onboardingQuery, (progress) => progress.marks.routines === "confirmed"),
-    when: doneWhen(ritualsQuery, (rituals) => rituals.some(isShipped)),
+    when: doneWhen(routinesQuery, (routines) => routines.some(isShipped)),
     skip: {},
     screen: RoutinesStep,
     news: {

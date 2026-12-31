@@ -1,11 +1,11 @@
 // What the brief and the wrap showed, as the API gives it, for Today's tests. All invented.
 
 import type { Schemas } from "@/api/client";
-import { review } from "@/test/fake-rituals";
+import { review } from "@/test/fake-routines";
 import type { Answer } from "@/test/fakes";
 
 type Part = Schemas["ShownPart"];
-type Run = Schemas["RitualRunView"];
+type Run = Schemas["RoutineRunView"];
 type Row = Schemas["PartRow"];
 
 export const row = (text: string, more: Partial<Row> = {}): Row => ({
@@ -18,6 +18,8 @@ export const part = (kind: string | null, name: string, more: Partial<Part> = {}
   id: name,
   name,
   kind,
+  script: null,
+  skill: null,
   state: "shown",
   rows: [],
   text: null,
@@ -28,9 +30,9 @@ export const part = (kind: string | null, name: string, more: Partial<Part> = {}
   ...more,
 });
 
-export const ritualRun = (id: string, at: Date, parts: Part[], more: Partial<Run> = {}): Run => ({
+export const routineRun = (id: string, at: Date, parts: Part[], more: Partial<Run> = {}): Run => ({
   run_id: id,
-  ritual_id: id,
+  routine_id: id,
   name: id,
   ran_at: at.toISOString(),
   lines: null,
@@ -42,9 +44,9 @@ export const ritualRun = (id: string, at: Date, parts: Part[], more: Partial<Run
 export function lastRuns(runs: { brief?: Run; wrap?: Run }): Record<string, Answer> {
   const had = (["brief", "wrap"] as const).filter((shipped) => runs[shipped]);
   return {
-    "GET /api/rituals": () =>
+    "GET /api/routines": () =>
       Response.json(had.map((shipped) => review({ id: shipped, shipped, parts: [] }))),
-    "GET /api/rituals/*/runs": (url) => {
+    "GET /api/routines/*/runs": (url) => {
       const run = runs[url.pathname.split("/")[3] as "brief" | "wrap"];
       return Response.json(run ? [run] : []);
     },

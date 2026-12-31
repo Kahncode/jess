@@ -111,15 +111,15 @@ async def test_a_new_shared_module_never_takes_the_place_of_one_you_wrote_that_i
     yours.write_text(f'"""Mine."""\n{checks.FAILS}', encoding="utf-8")
     before = await desk.in_use()
     await desk.sunday(tidied(*SHARED, sharing("letter"), sharing("note")), tidied())
-    assert "own, not in use" in str(desk.rituals.chats.asked()["messages"])
+    assert "own, not in use" in str(desk.routines.chats.asked()["messages"])
     assert yours.read_text(encoding="utf-8") == f'"""Mine."""\n{checks.FAILS}'
     assert await desk.in_use() == before
 
 
 async def test_a_run_never_limits_a_locked_script_to_a_space(desk: Upkeep) -> None:
-    chats = desk.rituals.chats
+    chats = desk.routines.chats
     await desk.write(*adding("letter"))
-    await chats.write("PUT", "/library/kept", {"path": LETTER, "locked": True})
+    await chats.write("PUT", "/library/scripts/letter/locked", {"locked": True})
     async with chats.work.transaction() as session:
         work = await space(session, "Work")
     async with desk.library.code.run() as held:

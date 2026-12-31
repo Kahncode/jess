@@ -15,7 +15,7 @@ from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ChoosePayload, Option
 from jess.commands.decisions.views import DecisionView
 from jess.commands.notifications.passing import pass_over
-from jess.commands.rituals.commands import AddRitual
+from jess.commands.routines.commands import AddRoutine
 from jess.commands.runs.routines import TurnOnRoutine
 from jess.commands.scheduling.windows import AddWindow
 from jess.commands.series import clock
@@ -23,7 +23,7 @@ from jess.commands.settings import ChangeSettings
 from tests.conftest import write_headers
 from tests.fake_push import Device
 from tests.push_desk import PushDesk
-from tests.test_ritual_schedule import hours
+from tests.test_routine_schedule import hours
 
 # Far ahead, so that no real time decides: Monday the 6th of January 2031, in UTC
 MONDAY = datetime.fromisoformat("2031-01-06T12:00:00+00:00")
@@ -85,11 +85,11 @@ class NotificationDesk:
     async def check_in(self, at: datetime) -> str:
         """A check-in of yours, on and next at that time: its routine."""
         async with self.push.work.transaction() as session:
-            ritual = (await execute(session, await AddRitual.example(session), actor=Actor.YOU)).value
-            tried = await self._ran(session, ritual.routine, "test_fire")
-            await execute(session, TurnOnRoutine(name=ritual.routine, run_id=tried), actor=Actor.JESS)
+            routine = (await execute(session, await AddRoutine.example(session), actor=Actor.YOU)).value
+            tried = await self._ran(session, routine.runs_as, "test_fire")
+            await execute(session, TurnOnRoutine(name=routine.runs_as, run_id=tried), actor=Actor.JESS)
             await session.execute(text("UPDATE wakes SET due_at = :at"), {"at": at})
-        return ritual.routine
+        return routine.runs_as
 
     async def checked_in(self, routine: str, next_at: datetime) -> UUID:
         async with self.push.work.transaction() as session:

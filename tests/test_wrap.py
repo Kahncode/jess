@@ -142,4 +142,4 @@ async def test_it_waits_for_the_new_times_of_what_slipped_but_not_for_long(desk:
         for _ in range(2):
             await run_worker(desk.settings, wait=False, install_signal_handlers=False)
     await desk.claim(at(24, 18, 2 if found else 4))
-    assert await started() == [end_of_day.NAME, wrap["routine"]]
+    assert await started() == [end_of_day.NAME, wrap["runs_as"]]
