@@ -118,7 +118,7 @@ function useUndoChange(setLine: (line: Line | null) => void) {
         setLine(plain(refusal(error, held)));
       }
       // What it reopened or put back shows at once, also when the live stream is down
-      for (const key of ["activity", "inbox", "chat", "brain"])
+      for (const key of ["activity", "inbox", "chat", "brain", "library"])
         void queryClient.invalidateQueries({ queryKey: [key] });
       return undone;
     },

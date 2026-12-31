@@ -16,14 +16,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.brain.in_runs import run_at_work
 from jess.commands.layer import Actor, ChangeSetRow, Done, execute, recording
+from jess.commands.library.decided import limit, not_limited, refuse_locked
 from jess.commands.library.installing import installed, vet, with_packages
 from jess.commands.library.published import PackageRefusedError
 from jess.commands.library.recorded import (
     Library,
     LibraryCommand,
     has_passed,
-    limit,
-    not_limited,
     note_problem,
     record_check,
     settle,
@@ -116,6 +115,7 @@ class KeepFiles(LibraryCommand[list[str]]):
         run = await run_at_work(session)
         if run is not None and run.tainted:
             raise ClaimedChangeError
+        await refuse_locked(session, [*self.files, *self.limited])
         files = {path: None if text is None else text.encode() for path, text in self.files.items()}
         await write_files(session, files, self.scripts, self.summary)
         await limit(session, self.limited, self.space_id)

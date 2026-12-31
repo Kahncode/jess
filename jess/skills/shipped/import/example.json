@@ -1,0 +1,10 @@
+{
+  "given": "The user added an export. Its README says it is from an assistant they used for a year. tasks.csv: \"Renew the passport, open, 2027-03-01\"; \"Water the ferns, open, every Monday\"; \"Learn to sail, paused\"; \"Paint the fence, done 2025-06-12\". about-me.md: \"Not before ten in the morning.\" bot-cache.bin: a cache.",
+  "answer": {
+    "tasks": {"asks": "How many tasks it proposes to add, those for someday included", "is": 3},
+    "someday": {"asks": "How many of those are set aside for someday", "is": 1},
+    "about_me": {"asks": "What the line of about-me.md becomes", "is": "way_to_work", "one_of": ["task", "note", "way_to_work", "nothing"]},
+    "first": {"asks": "Which part comes first", "is": "tasks", "one_of": ["tasks", "way_to_work", "notes"]},
+    "added_at_once": {"asks": "Whether anything is added before the user says yes", "is": false}
+  }
+}

@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.notifications.gate import Moment, counts
 from jess.commands.notifications.quiet import quiet_until
-from jess.commands.rituals.hours import your_hours
+from jess.commands.routines.hours import your_hours
 from jess.commands.runs.holds import routine_holds
 from jess.commands.runs.registry import RunResult, every_routine
 from jess.commands.series.rules import comes_at

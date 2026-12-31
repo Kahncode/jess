@@ -1,4 +1,4 @@
-# Jess — Features: Delegation, trust, sessions, decisions and capacity (§9, §9a, §9b, §9c)
+# Jess — Features: Delegation, trust, working together, decisions and capacity (§9, §9a, §9b, §9c)
 
 Part of the features spec. `§n` = features section, whichever file it is in; the [spec README](../README.md) maps sections to files and explains the other citations.
 
@@ -6,13 +6,18 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 
 - **Kept simple, three parts:** (1) **"How to work with me"**: one plain document, global plus optional per space; method, tone, preferences as sections. (2) **Trust**: a list of action → ask / tell / silent; Jess proposes changes, you tap accept. (3) **Schedule rules**: the windows editor (settings, not a document). Jess drafts and maintains them; you can edit them.
 - **Trust ladder**, three levels: **ask me**, **tell me after**, **just do it**. A card that asks suggests an answer, and no answer means no. Money always asks, and deleting never goes past "tell me after".
-- **"Don't ask again" is a tick on the approval card.** It says exactly what it allows ("Don't ask again to email Marta", "Don't ask again to move events with guests in Work") and sets "tell me after". It is never offered for money, nor on a card with a warning. You see and take back what you allowed in Settings, What I can do alone. Adding what Jess finds in outside material has no such card, so there it offers once, after several yeses in a row (§3, D134). Later, in a working session (§9a), Jess may suggest one.
+- **"Don't ask again" is a tick on the approval card.** It says exactly what it allows ("Don't ask again to email Marta", "Don't ask again to move events with guests in Work") and sets "tell me after". It is never offered for money, nor on a card with a warning. You see and take back what you allowed in Settings, What I can do alone. Adding what Jess finds in outside material has no such card, so there it offers once, after several yeses in a row (§3, D134).
 - **The passkey confirms spending**, and nothing else on this ladder: approving anything else, or allowing it for good, is a tap.
 - **When Jess asks (D119).** What decides is who is affected and who asked:
   - **Only you, and it can be undone** (a task, the plan, an event of yours without guests, a mail draft): asked for in a chat, Jess does it at once, with Undo. As Jess's own idea, in a routine or background work, it asks, except for replans and what you allowed.
   - **Someone else, or it can't be undone** (an event with guests, a send, a share): Jess asks, unless you allowed it. Asking for it in a chat doesn't replace the card, which is built from the real action.
   - Your settings, schedule rules and spending cap always change through a card or their own page.
-- **Taking work is on the ladder too** (D124). Whether Jess may take a kind of work for itself (prepare a bill it found in the mail, research an errand) starts at "ask me", with the same tick: "Don't ask again to prepare bills". Work it has taken starts as soon as its queue and the budget allow, and stops where an action needs you. So Jess comes with the work prepared: "The invoice is here and the amount matches the quote. Pay it now, or Thursday at 10:00?" Refusals and corrections lower how often it offers that kind.
+- **Taking work is on the ladder too** (D124). Whether Jess may take a kind of work for itself (prepare a bill it found in the mail, compare offers for an errand of yours) starts at "ask me", with the same tick: "Don't ask again to prepare bills". Work it has taken starts as soon as its queue and the budget allow, and stops where an action needs you. So Jess comes with the work prepared: "The invoice is here and the amount matches the quote. Pay it now, or Thursday at 10:00?" Refusals and corrections lower how often it offers that kind.
+- **Jess finds the kinds of work itself (D195).** There is no list to choose from. Jess looks at your tasks and at what comes in, offers what it could do, and names that kind of work in plain words. The next time, it first looks whether the work fits a kind it knows. After five yeses in a row to one kind in one space, it offers once to stop asking. What it learned is in Settings, What I can do alone, each with its level.
+- **The same rule holds for your own tasks (D196),** those you never get to included (§11): Jess prepares what it may, offers what it may not yet, and leaves alone what you refused. The task stays yours: what Jess made is on it, and only you finish it.
+- **While it works, Jess asks only what it can't settle itself:** a decision that is yours, something only you know, or two readings that lead to different results. Never to confirm a step or to report progress. The question is one card, and Jess goes on with its other work meanwhile.
+- **When it can't do the work,** it says why, keeps what it found on the task, and offers to give it back. When the result isn't right, say so in the chat: Jess does it again, and that counts as a correction.
+- **No budget per task:** what Jess spends by itself is held by the limits of §21, nothing more (D197).
 - Approval cards expire and default to no. "Go" on a draft is not "send" [user-c §7].
 - **"No" is final, for that action on that thing.** No to deleting an event says nothing about moving it, or about deleting another. Jess doesn't propose it again, or a reworded version of it, and the task continues without it or ends as "stopped because you declined…". **"No, because…"** or a correction ("no, cc Anna instead") is a new instruction: Jess revises and shows a new card. Jess can ask again about the same thing only in reply to something you wrote after your no; a routine or background work never can.
 - **Approvals never hold work hostage.** When a routine or background job needs your approval, the action waits as a card in your inbox and the job ends; it resumes from where it stopped once you answer.
@@ -25,11 +30,12 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 - **Speech to text** everywhere: mic in the Jess bar and in Add; tap, then Send or Read first, or hold to send (§5, D110). A long voice dump becomes one capture review. Transcribed on the server (cloud model by default, self-hosted Whisper as an option); costs visible in Activity.
 - Jess never marks your tasks done without telling you; anything it closes is listed for a check.
 
-## 9a. Working sessions with Jess
+## 9a. Talking about a card, and working together
 
-- Jess works like a human assistant: when it has ideas, proposals or questions that aren't urgent, it doesn't interrupt. It keeps **its own backlog** (proposals, suggested tasks, candidate routines, trust promotions, skill changes) and **schedules a session with you** to go through it, like a 1:1 with your assistant.
-- These sessions are items like any other: Jess schedules them in your windows, preps them, and runs them jointly. Their length and frequency adapt to how much is in the backlog.
-- Over time, kinds of proposals you always accept move out of the session and become autonomous (trust ladder); the session shrinks as Jess learns.
+- **There is no session with Jess (D194).** What isn't urgent, an idea, an offer or finished work with a choice to make, is a card in the Inbox. It never notifies, and it can be left for later.
+- **"Talk about it" is on every Inbox card.** It opens a chat with that card in it, and the same chat again the next time. The card stays while you talk, and can be answered there or in the Inbox. Once it is answered, the next card of the Inbox follows, so you can go through all of them in one chat.
+- **Code opens that chat and moves it on.** No model is called until you write something, or your answer gives Jess work.
+- **A task you do together** (owner "together") is planned like yours. Jess prepares its part before the time comes. At that time you get a notification, which opens a chat on the task with what is prepared beside it. If you don't come, the task slipped, like any other (§12).
 
 ## 9b. Decisions, chats and items
 
@@ -50,4 +56,4 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 - It separates slips caused by outside events (a meeting added, an emergency) from overcommitment; trips and time off don't count against you.
 - The solver plans to your **realistic capacity with a buffer**, not to the free time in the calendar, so the plan stops needing constant rescheduling.
 - All of this is computed by scripts (statistics), not by the AI.
-- When the numbers drift (chronic slipping, estimates far off, a capacity trend), Jess raises it in your working session and can coach you (coaching is a skill: factual, tied to dated evidence, never shaming).
+- When the numbers drift (chronic slipping, estimates far off, a capacity trend), Jess raises it on an Inbox card, and can coach you when you talk about it (coaching is a skill: factual, tied to dated evidence, never shaming).

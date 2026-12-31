@@ -5,7 +5,7 @@ import type { Schemas } from "@/api/client";
 import { renderAt } from "@/test/app";
 import { dayTask, dayView } from "@/test/day";
 import { card, fakeJess } from "@/test/fake-jess";
-import { lastRuns, part, ritualRun, row } from "@/test/fake-runs";
+import { lastRuns, part, routineRun, row } from "@/test/fake-runs";
 import { DENTIST, inboxTests, tap } from "@/test/inbox";
 import { item } from "@/test/items";
 
@@ -60,7 +60,7 @@ function jess() {
   const tasks = [slipped("bank", "Call the bank"), slipped("parcel", "Pick up the parcel")];
   const took: Record<string, string> = {};
   const left: unknown[] = [];
-  const run = ritualRun("wrap", new Date(2026, 11, 17, 18), [
+  const run = routineRun("wrap", new Date(2026, 11, 17, 18), [
     part("wrap.done", "Done", {
       rows: ["Outline", "Pricing", "Invoice"].map((name, i) =>
         row(name, { link: link(name), asks: i ? null : "took" }),
@@ -112,7 +112,7 @@ function jess() {
     },
     "GET /api/send-list": () =>
       Response.json({
-        ritual: null,
+        routine: null,
         messages: left.length ? [] : [row("Tom", { link: { to: "decision", id: "tom" } })],
       }),
     "POST /api/send-list/tom/leave": (_, { body }) => {

@@ -44,6 +44,9 @@ async def take_in_release(session: AsyncSession, skills: Skills) -> bool:
         row = skills.rows.get(name)
         if row is None:
             await _use(session, name, release, f"Added the skill {name}, which comes with Jess")
+        elif row.locked:
+            # Only you change it: it is taken in once you unlock it
+            continue
         elif name in offers:
             if offers[name] in waiting:
                 continue
@@ -61,7 +64,7 @@ def _changed_by_both(skills: Skills) -> Iterator[tuple[str, SkillRow, Content]]:
     """Those of Jess's that you changed, and this release too. Not one you removed, nor one of yours with such a name."""
     for name, release in written.shipped().items():
         row = skills.rows.get(name)
-        if row is None or row.shipped_text is None or row.text is None:
+        if row is None or row.shipped_text is None or row.text is None or row.locked:
             continue
         if not _is_as_shipped(row) and shipped_of(row) != release:
             yield name, row, release

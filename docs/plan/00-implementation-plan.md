@@ -10,7 +10,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - Scope lists are complete for the milestone, not a menu: everything listed is in, everything under "Stretch" is out.
 
 ## First use
-**First use is the end of M11** (D52): by then Jess has the calendar, planning, chat, capture, the security core, the brain, email (reading, sorting and drafting), notifications and the daily rituals. Before first use, a milestone is complete when its tests and exit criteria pass, not when someone could live with it. The rules this sets for code are in the root [AGENTS.md](../../AGENTS.md), Critical Rules, section 3.
+**First use is the end of M11** (D52): by then Jess has the calendar, planning, chat, capture, the security core, the brain, email (reading, sorting and drafting), notifications and the daily routines. Before first use, a milestone is complete when its tests and exit criteria pass, not when someone could live with it. The rules this sets for code are in the root [AGENTS.md](../../AGENTS.md), Critical Rules, section 3.
 
 **First use is not 1.0.** The owner declares 1.0 after using Jess for a long time, once it is stable. Until then anything may break when it makes Jess better, stored data included (D104): migrations may still be rewritten, and expand/contract isn't required (D42).
 
@@ -307,7 +307,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Onboarding and settings:** mail in the same step and sign-in as calendars (what Jess may do, send probe result, how far back to look for people); an account connected before gets one Inbox card (D147). Settings → How you write. Settings → Connections (Gmail scope and probe).
 **Done when:** a week of real mail is triaged with drafts in the right language; a draft that quotes another client's notes is flagged on its card; a "Jess: follow" thread is chased on time; an email thread touching three projects becomes one review card that updates the existing items, and "what did they say about X?" finds the passage.
 
-## M11 — Notifications, inbox and rituals
+## M11 — Notifications, inbox and routines
 **Goal:** Jess reaches the user only when it should, and runs their briefings and reviews the way they want them.
 **Depends on:** M10.
 **Scope:**
@@ -317,7 +317,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - `notifications` table, "why did you ping me?", "less of this", at once (D154) [tech §3.12].
 - **Decide-by times** on every decision; check-in placement [features §9b].
 - Failures of things you depend on notify (backups, calendar reads, connections, the security self-check) [features §22; tech §1.18].
-- **Rituals made of parts** (D156): the morning brief, the evening wrap and the weekly review, parts of your own, rituals of your own, a page from your template; times that follow your hours [features §10; tech §3.13].
+- **Routines made of parts** (D156): the morning brief, the evening wrap and the weekly review, parts of your own, routines of your own, a page from your template; times that follow your hours [features §10; tech §3.13].
 - The weekly review as a page, and a card that stays in the Inbox until done or skipped; last week's objectives scored, projects with no next step, the new week's objectives, plan my week [features §3, §10].
 - **A task that slipped** moves by itself (D153), and put off three times gets a question (D159); "I did it" and "took longer / about right / quicker" in the wrap [features §12].
 - **Send list** in the wrap, or at a time you choose [features §13].
@@ -326,7 +326,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - **Next step** beside progress on projects, objectives and tasks with steps [features §3; tech §2.2].
 - **Reading aloud:** the `text_to_speech` role, on replies, the brief, the wrap and the review [features §22; tech §6.5].
 
-**Onboarding and settings:** default rituals step (morning brief, evening wrap, weekly review on one card) [features §4b]; push permission on each device; the voice as an optional pick in the models step. Settings → Notifications. A ritual's page in Automations.
+**Onboarding and settings:** default routines step (morning brief, evening wrap, weekly review on one card) [features §4b]; push permission on each device; the voice as an optional pick in the models step. Settings → Notifications. A routine's page in Automations.
 **Done when:** a week of use produces only pushes of an allowed kind, each with a reason, none in quiet hours but reminders and check-ins; the weekly review runs from prep to a solved week with a part of your own in it; an issue dismissed on Monday doesn't come back on Tuesday unless its deadline moved.
 
 ## M11b — Sandbox and egress
@@ -407,21 +407,21 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Onboarding and settings:** an onboarding step that suggests the home route, optional; search works without anything. Settings → Connections (add by name, address or configuration; keys of other agents). **Settings → Tools, first version:** what searches, the route of pages and its guide, health, monthly cost (speech to text shown with a link to its model role) [features §18b].
 **Done when:** Jess connects two services it has no code for, one on the web and one local, with reads on and actions set to ask; a research task returns a sourced report without the researcher ever seeing private data, and an address a page made up isn't opened; with the home route on, a site sees the home IP, and with the computer off the page is still read; the notes of a meeting are split into topics and routed to existing projects after it; another agent adds a task, asks Jess a question and can't send an email through it.
 
-## M15 — Jess's own work: delegation, working sessions, slow burn
-**Goal:** Jess works its own queue between your slots and meets you in regular sessions, like a human assistant.
+## M15 — Jess's own work: delegation, working together, slow burn
+**Goal:** Jess finds what it can do for you, learns what it may take, and works on it by itself, like a human assistant.
 **Depends on:** M14.
 **Scope:**
-- Jess takes work by itself, where its trust allows it; until here, an item is Jess's only when you say so.
-- Work queue for Jess-owned items: background agent runs per item with isolated context, typed outcomes (progressed / needs you / waiting on third party / joint session), parent-owned writes; approvals parked as cards without holding a worker (from M6) [user-c §11; tech §4.1, §1.8].
+- **Jess works on its own tasks:** background agent runs per task with isolated context and typed outcomes (done / progress / needs you / waiting on someone / failed), parent-owned writes; approvals and questions parked as cards without holding a worker (from M6) [user-c §11; features §9; tech §4.1, §1.8].
+- It asks only what it can't settle itself, says when it can't do the work and gives it back, and does it again when you correct it [features §9].
 - Jess never marks your tasks done without telling you; anything it closes is listed for a check [features §9].
-- **Jess's backlog** (proposals, suggested tasks, candidate routines, trust promotions, skill and script changes, code-curator refactors) and **working sessions**: scheduled in your windows, prepped, run jointly, waking Jess at their slot; length and frequency adapt; accepted kinds move to autonomy over time [features §9a].
-- Joint sessions as items (owner "together") with wakes, no polling [features §8].
-- **Slow burn, Jess's part:** Jess does everything between your slots (the slots come in M11) [features §11].
-- Recovery-kit and other standing reminders in the weekly session [features §4b].
-- **Taking work**, with a trust level per kind, prepared up to the first effect that needs you [features §9; D124].
+- **Taking work:** Jess offers work on your tasks and on what comes in, names the kinds itself, learns from your answers, and offers once to stop asking; prepared up to the first effect that needs you [features §9; tech §2.6; D124, D195].
+- **Slow burn, Jess's part:** it prepares what it may on what you never get to, so that your slot holds only human steps (the slots come in M11) [features §11; D196].
+- **"Talk about it" on every Inbox card,** with the next card following, and no model called until you write [features §9a; D194].
+- **Jess uses its own fixes at once:** changes to skills and scripts, said in Activity with Undo; only those from outside words, or that can't be put together with yours, are an Inbox card [features §17; tech §4.6; D198].
+- **Tasks you do together:** prepared before their time, a notification when it comes, and a chat on the task; no polling [features §8, §9a, §22].
 
-**Onboarding and settings:** Settings → Sessions (frequency bounds).
-**Done when:** a delegated research-and-draft item is worked by Jess overnight and appears in the next session with one decision; the session shrinks after kinds of proposals are accepted repeatedly.
+**Onboarding and settings:** Settings → What I can do alone lists the kinds of work Jess learned; Settings → Notifications has "A task we do together starts".
+**Done when:** a delegated research-and-draft task is worked on by Jess overnight and ends as one Inbox card, which can be talked about; after five yeses to one kind of work Jess offers to stop asking, and then takes the next one by itself; a task done together opens at its time with Jess's part ready.
 
 ## M16 — Capacity, coaching, goals and progress
 **Goal:** plans match what the user actually gets done, and goals show real progress.
@@ -430,7 +430,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - **Capacity statistics:** nightly script comparing planned vs done per weekday, mode and window; outside-event slips separated from overcommitment; trip and time-off days excluded [tech §3.9].
 - Estimate learning from signals (blocks moved, split, extended, edited in Google; time to done; wrap feedback), ratio per mode and project, bigger buffer for more uncertainty [tech §3.8].
 - Solver uses realistic capacity plus buffer, replacing the conservative default; learning month ends [features §9c].
-- Drift raised in the working session with the coaching skill, which ships here, with the numbers it rests on (factual, dated evidence, never shaming) [features §9c].
+- Drift raised on an Inbox card, with the coaching skill, which ships here, with the numbers it rests on (factual, dated evidence, never shaming) [features §9c].
 - **Goals and objectives:** measures with targets and readings (script where possible, derived from tasks, or asked in review), serves-links, review rhythm, time boxes, key results as child items [features §3].
 - **Progress:** finite projects against their backlog with a growth indicator; ongoing projects as throughput; goals by measures [features §3].
 - Quarterly objectives review, booked by itself, with its prep: measures, at-risk items and stalled key results [features §10].

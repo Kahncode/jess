@@ -83,10 +83,10 @@ async def test_what_a_new_instance_starts_with_passes_and_a_script_says_what_it_
     checked = await check(bench, TREE, set(TREE), {})
     assert checked.problems == ()
     assert checked.tree == TREE
-    (twice,) = checked.scripts.items()
-    assert twice[0] == SCRIPT
-    assert twice[1].takes["properties"]["number"]["type"] == "integer"
-    assert twice[1].gives["required"] == ["twice"]
+    assert checked.scripts.keys() == {SCRIPT, files.script_path("export_prompt")}
+    twice = checked.scripts[SCRIPT]
+    assert twice.takes["properties"]["number"]["type"] == "integer"
+    assert twice.gives["required"] == ["twice"]
 
 
 @pytest.mark.parametrize(

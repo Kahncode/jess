@@ -3,7 +3,7 @@ The worker's loop over wakes (tech §3.1): claim what is due, then sleep until t
 
 Writing a wake that is due notifies `jess_wakes` (a trigger), and so does lifting the update pause: the loop wakes at
 once, so a wake due now runs within a second. Each pass is one transaction: it marks the runs cut short interrupted,
-then claims the due wakes (`jess.commands.runs.starting`), holding some back after a restart (the gentle restart).
+finds what happened that starts a routine (`jess.commands.routines.watching`), then claims the due wakes (`jess.commands.runs.starting`), holding some back after a restart (the gentle restart).
 While the update pause is on, a pass claims nothing. Then it looks after the work that chats handed over.
 """
 
@@ -12,9 +12,12 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 
 import psycopg
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.chat.work_reports import tell_ended
 from jess.chat.work_waiting import go_on_when_settled
+from jess.commands.routines.chaining import go_on_after_cuts
+from jess.commands.routines.watching import watch_events
 from jess.commands.runs.starting import CLAIM_BATCH, Restart, claim_due_wakes, next_due, recover_interrupted
 from jess.db.database import Database
 from jess.db.pause import JessIsUpdatingError, wakes_may_be_claimed
@@ -41,6 +44,7 @@ async def claim_pass(database: Database, now: datetime, restart: Restart) -> flo
         if not await wakes_may_be_claimed(session) or await act_for_instance_user(session) is None:
             return MAX_SLEEP_SECONDS
         await recover_interrupted(session)
+        await _look_for_events(session, now)
         if await claim_due_wakes(session, now, restart) >= CLAIM_BATCH:
             return 0
         due_at = await next_due(session, now)
@@ -52,13 +56,23 @@ async def claim_pass(database: Database, now: datetime, restart: Restart) -> flo
     return min(max((due_at - now).total_seconds(), 0), MAX_SLEEP_SECONDS)
 
 
+async def _look_for_events(session: AsyncSession, now: datetime) -> None:
+    """Whatever stops it, the wakes that are due are claimed."""
+    try:
+        async with session.begin_nested():
+            await watch_events(session, now)
+    except Exception:  # noqa: BLE001 - at the next pass
+        get_logger().exception("The worker could not look for what starts a routine")
+
+
 async def _look_after_work(database: Database) -> None:
-    """The work chats handed over: what was cut is told there, and what waited for you goes on."""
+    """The work chats handed over: what was cut is told there, and what waited for you goes on. And the routines' parts."""
     try:
         async with database.transaction() as session:
             if await act_for_instance_user(session) is not None:
                 await tell_ended(session)
                 await go_on_when_settled(session)
+                await go_on_after_cuts(session)
     except JessIsUpdatingError:
         pass  # at the next pass
 

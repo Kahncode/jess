@@ -10,7 +10,7 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
 - `effects`: what a tool with an effect outside Jess calls. `own_events`: your own events, created, moved, changed and
   canceled so. `event_guests`: their guests, invited and removed.
 - `mail`: your emails found, written as drafts, and a message handed over.
-- `rituals`: your rituals, asked to change by a card, and what comes out of their parts.
+- `routines`: your routines, asked to change by a card, and what comes out of their parts.
 - `reviews`: the weekly review, opened and settled in a chat.
 - `free_times`: three free times for a meeting, to offer someone.
 - `questions`: asks you something, and waits for the answer.
@@ -23,6 +23,7 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
 - `skills`: the skills: found, read to be followed, and corrected. `skills_writing`: one written. `theme`: the draft of
   the user's own look.
 - `services`: the tools of the servers you connected. `services_in_scripts`: the one by which a script uses them.
+- `imports`: a dump, listed and read by the run that groups it, and an import started or paused in a chat.
 - `sources`: the files you added, searched and read.
 - `drive`: files in Drive, found and read there. `drive_changes`: created, changed, moved, shared and deleted, as effects.
 - `web`: a question for a researcher, and that one's two tools, to search and open a page.
@@ -45,6 +46,7 @@ from jess.tools import (
     free_times,
     grants,
     handing_over,
+    imports,
     in_scripts,
     items,
     labels,
@@ -56,7 +58,7 @@ from jess.tools import (
     questions,
     registry,
     reviews,
-    rituals,
+    routines,
     sandboxed,
     script_calls,
     scripts,
@@ -89,6 +91,7 @@ __all__ = [
     "free_times",
     "grants",
     "handing_over",
+    "imports",
     "in_scripts",
     "items",
     "labels",
@@ -100,7 +103,7 @@ __all__ = [
     "questions",
     "registry",
     "reviews",
-    "rituals",
+    "routines",
     "sandboxed",
     "script_calls",
     "scripts",

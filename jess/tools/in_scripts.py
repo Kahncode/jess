@@ -25,6 +25,11 @@ _NEVER = frozenset(
         "files_list",
         "files_read",
         "files_write",
+        # A dump is for the run that groups it alone, and going through one is the user's to start
+        "import_go",
+        "import_list",
+        "import_look",
+        "import_read",
         # With the user's words in a chat, and a script of its own
         "rules_propose_own_words",
         "scripts_find",
@@ -69,7 +74,7 @@ _READS = {
     "plan_": "your plan",
     "read_source": "your files",
     "review_": "your weekly review",
-    "ritual": "your rituals",
+    "routine": "your routines",
     "rules_": "your settings",
     "search_sources": "your files",
     "settings_": "your settings",

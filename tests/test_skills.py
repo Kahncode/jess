@@ -10,6 +10,7 @@ import pytest
 from jess.commands import Actor, undo
 from jess.commands.skills.listing import skill_index
 from jess.db.database import Database
+from jess.library.tree import script_path, seed
 from jess.settings import DataSettings, JessSettings
 from jess.skills import written
 from jess.skills.written import BadSkillError, Content, read_skill
@@ -37,7 +38,7 @@ def ships(monkeypatch: pytest.MonkeyPatch, text: str) -> None:
 
 
 async def index(desk: SkillDesk, after: timedelta = timedelta()) -> str:
-    async with desk.rituals.chats.work.transaction() as session:
+    async with desk.routines.chats.work.transaction() as session:
         return await skill_index(session, [], datetime.now(UTC) + after) or ""
 
 
@@ -65,7 +66,8 @@ def test_a_skill_over_a_limit_is_refused_with_why(text: str, example: str | None
 def test_the_skills_that_come_with_jess_are_within_the_limits() -> None:
     for name, content in written.shipped().items():
         assert content.example
-        read_skill(name, content)
+        # A script it names is one a new instance has
+        assert {script_path(each) for each in read_skill(name, content).scripts} <= seed().keys()
 
 
 async def test_what_you_change_by_hand_is_yours_and_in_use_once_it_can_be(desk: SkillDesk) -> None:
@@ -81,18 +83,18 @@ async def test_what_you_change_by_hand_is_yours_and_in_use_once_it_can_be(desk: 
     desk.path().write_text(skill("Mine."), encoding="utf-8")
     row = (await desk.settle())["minutes"]
     assert (row.text, row.problem) == (skill("Mine."), None)
-    by_hand = await desk.rituals.rows("SELECT DISTINCT actor::text FROM change_sets WHERE summary LIKE '%by hand%'")
+    by_hand = await desk.routines.rows("SELECT DISTINCT actor::text FROM change_sets WHERE summary LIKE '%by hand%'")
     assert by_hand == [{"actor": "you"}]
     before = desk.commits()
     await desk.settle()
     assert desk.commits() == before
 
     # Yours isn't written over by undoing what came before it
-    async with desk.rituals.chats.work.transaction() as session:
+    async with desk.routines.chats.work.transaction() as session:
         with pytest.raises(Exception, match="since"):
             await undo(session, made, actor=Actor.YOU)
     last = await desk.write(skill("Theirs."))
-    async with desk.rituals.chats.work.transaction() as session:
+    async with desk.routines.chats.work.transaction() as session:
         await undo(session, last, actor=Actor.YOU)
     assert desk.path().read_text(encoding="utf-8") == skill("Mine.")
 
@@ -106,7 +108,7 @@ async def test_one_you_add_with_a_mistake_is_found_with_why_and_can_be_mended(de
     assert "between two lines" in listed["problem"]
     assert "minutes" not in await index(desk)
 
-    chats = desk.rituals.chats
+    chats = desk.routines.chats
     mended = skill("Mine, without a header.")
     chats.outside.answers = [
         calls("skills_read", name="minutes"),
@@ -127,7 +129,7 @@ async def test_one_nothing_used_for_90_days_is_parked_until_it_is_used(desk: Ski
     assert "minutes" not in await index(desk, timedelta(days=91))
     assert "minutes" in await index(desk, timedelta(days=89))
 
-    chats = desk.rituals.chats
+    chats = desk.routines.chats
     chats.outside.answers = [
         calls("skills_find", words="minutes of a meeting"),
         calls("skills_read", name="minutes"),
@@ -202,8 +204,8 @@ async def test_a_draft_never_takes_a_change_by_hand_that_is_not_in_use(
 
 
 async def undo_last(desk: SkillDesk, summary: str) -> None:
-    (last,) = await desk.rituals.rows(f"SELECT id FROM change_sets WHERE summary LIKE '{summary}%'")  # noqa: S608
-    async with desk.rituals.chats.work.transaction() as session:
+    (last,) = await desk.routines.rows(f"SELECT id FROM change_sets WHERE summary LIKE '{summary}%'")  # noqa: S608
+    async with desk.routines.chats.work.transaction() as session:
         await undo(session, last["id"], actor=Actor.YOU)
 
 

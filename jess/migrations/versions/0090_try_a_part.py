@@ -1,5 +1,5 @@
 """
-Trying a part of a ritual before it is saved: what starts such a run
+Trying a part of a routine before it is saved: what starts such a run
 
 Revision ID: 0090
 Revises: 0089
@@ -15,7 +15,7 @@ down_revision: str | None = "0089"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-_TRIGGERS = "'wake', 'test_fire', 'chat', 'background', 'ritual', 'run', 'answer'"
+_TRIGGERS = "'wake', 'test_fire', 'chat', 'background', 'routine_part', 'run', 'answer'"
 
 
 def _triggers(more: str) -> None:
@@ -24,10 +24,10 @@ def _triggers(more: str) -> None:
 
 
 def upgrade() -> None:
-    _triggers(", 'ritual_try'")
+    _triggers(", 'part_try'")
 
 
 def downgrade() -> None:
     # A try means nothing to the release before, which has no such trigger
-    op.execute("UPDATE runs SET trigger = 'background' WHERE trigger = 'ritual_try'")
+    op.execute("UPDATE runs SET trigger = 'background' WHERE trigger = 'part_try'")
     _triggers("")

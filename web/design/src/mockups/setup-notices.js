@@ -4,7 +4,7 @@
   const tell = (what, sub, how) => J.line(what, sub, J.seg(['At once', 'In my brief'], how), true);
   J.pages.Notifications = () => `<div class="j-two"><div class="j-page">
     ${J.section('Why I may interrupt you', J.from('fixed', J.lines([
-      note('A question that can\'t wait', 'Its time runs out before your next check-in'), note('Something you depend on failed', 'One alert per problem'), note('Something you asked for', 'A reminder, or anything in the list below'), note('Your check-ins', 'Morning brief 07:00, evening wrap 18:00'), note('A session with me starts', 'Wednesday 17:00'),
+      note('A question that can\'t wait', 'Its time runs out before your next check-in'), note('Something you depend on failed', 'One alert per problem'), note('Something you asked for', 'A reminder, or anything in the list below'), note('Your check-ins', 'Morning brief 07:00, evening wrap 18:00'), note('A task we do together starts', 'At its time in your week'),
     ])), 'Only these five, and you can turn each one off. Everything else waits in the inbox.')}
     ${J.section('Less of this', J.from('setup', J.lines([J.line('New labels', 'Since 02/12. They wait for your check-in', `<button class="btn sm">${icon('repeat')}Tell me again</button>`), J.line('When Drive can\'t be read', 'Since 11/12. It waits for your check-in', `<button class="btn sm">${icon('repeat')}Tell me again</button>`)])), 'What you asked me to keep for later.')}
     ${J.section('Tell me when', `${J.from('setup', J.lines([

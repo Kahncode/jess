@@ -32,8 +32,8 @@ export interface Jess {
   runs: Schemas["PlanRunView"][];
   models: FakeModels;
   home: FakeHomeRoute;
-  /** The rituals this release has, and how each is seen in Automations. */
-  rituals: Schemas["RitualListed"][];
+  /** The routines this release has, and how each is seen in Automations. */
+  routines: Schemas["RoutineListed"][];
   automations: Schemas["AutomationView"][];
   /** Whether this device gets notifications. */
   notified: boolean;
@@ -92,8 +92,8 @@ function writesOf(jess: Jess) {
       jess.progress = { ...jess.progress, marks: { ...jess.progress.marks, [key]: "confirmed" } };
       return written(jess.progress);
     },
-    "POST /api/rituals/keep-shipped": (_: URL, sent: { body: unknown }) => {
-      record("POST /api/rituals/keep-shipped", sent.body);
+    "POST /api/routines/keep-shipped": (_: URL, sent: { body: unknown }) => {
+      record("POST /api/routines/keep-shipped", sent.body);
       const marks = { ...jess.progress.marks, routines: "confirmed" as const };
       jess.progress = { ...jess.progress, marks };
       return written(jess.progress);
@@ -195,7 +195,7 @@ export function fakeOnboarding(
     runs: [],
     models: fakeModels(),
     home: fakeHomeRoute(),
-    rituals: [],
+    routines: [],
     automations: [],
     notified: false,
     writes: [],
@@ -232,7 +232,7 @@ export function fakeOnboarding(
     "GET /api/labels": () => Response.json(jess.labels),
     "GET /api/onboarding": () => Response.json(jess.progress),
     "GET /api/decisions": () => Response.json({ today: [], this_week: [], no_rush: [] }),
-    "GET /api/rituals": () => Response.json(jess.rituals),
+    "GET /api/routines": () => Response.json(jess.routines),
     "GET /api/automations": () => Response.json(jess.automations),
     "GET /api/push": () => Response.json({ key: "BA".padEnd(87, "A"), on: jess.notified }),
     "PUT /api/push/device": () => {

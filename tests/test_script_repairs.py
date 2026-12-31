@@ -12,6 +12,7 @@ from sqlalchemy import text
 from jess.commands.decisions.answering import answer_card
 from jess.commands.decisions.templates import ChooseAnswer
 from jess.commands.layer import Actor, execute
+from jess.commands.library.decided import LockScript
 from jess.commands.library.mending import MendFiles, WidensError
 from jess.commands.looking_back import quiet
 from jess.commands.runs.leases import finish
@@ -228,3 +229,14 @@ async def test_a_mended_script_that_is_then_refused_says_so(desk: RepairDesk) ->
         ran = await desk.library.run(held, "makes", text="12 eggs")
     assert "RefusedError" in ran.content["errors"]
     assert "wasn't run again" not in ran.content["errors"]
+
+
+async def test_a_script_you_locked_is_not_mended(desk: RepairDesk) -> None:
+    await keep(desk.library, "reads", READS)
+    async with desk.library.code.work.transaction() as session:
+        await execute(session, LockScript(name="reads", locked=True), actor=Actor.YOU)
+    async with desk.library.code.run() as held:
+        ran = await desk.library.run(held, "reads", text="12 eggs")
+    assert "ValueError" in ran.content["errors"]
+    assert desk.models.outside.calls == []
+    assert await desk.library.rows("SELECT id FROM script_repairs") == []

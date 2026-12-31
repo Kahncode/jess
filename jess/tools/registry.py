@@ -48,8 +48,8 @@ RUN_COMMANDS = frozenset(
         "brain.remember",
         "brain.correct",
         "brain.forget",
-        # What comes out of a part of a ritual, on the page you gave it: the marked parts of one that has any
-        "rituals.keep",
+        # What comes out of a part of a routine, on the page you gave it: the marked parts of one that has any
+        "routines.keep",
         # The weekly review, opened and settled in a chat, as you say there
         "reviews.open",
         "reviews.correct",
@@ -60,7 +60,7 @@ RUN_COMMANDS = frozenset(
         # Who it is with. When a person can be reached, and what is known of them, is yours to say
         "items.set_people",
         "people.start_page",
-        # How often to be in touch with someone, when you say so in a chat or a part of a ritual
+        # How often to be in touch with someone, when you say so in a chat or a part of a routine
         "people.keep_in_touch",
         # What another agent of yours asked for in its chat, as the key's own and by its rights (tech §1.20)
         "agents.add_item",
@@ -82,6 +82,8 @@ RUN_COMMANDS = frozenset(
         "plan.close_cards",
         "decisions.raise",
         "decisions.raise_approval",
+        # An import that is gone through ends, as you say in its chat
+        "imports.stop",
         # An effect outside Jess: the command itself decides whether it begins, or a card asks (`jess.commands.effects`)
         "effects.request",
         # What an effect did to an event of yours, which the turn's undo puts back: the write itself is the effect's
@@ -103,8 +105,8 @@ class GivenTo(StrEnum):
     CHAT = "chat"
     ROUTINE = "routine"
     BACKGROUND = "background"
-    # A part of your own in a ritual, by itself or as a chat
-    RITUAL = "ritual"
+    # A part of your own in a routine, by itself or as a chat
+    ROUTINE_PART = "routine_part"
     # The chat of the interview about how you write: only the tools that name it
     INTERVIEW = "interview"
     # A run another run started
@@ -113,21 +115,24 @@ class GivenTo(StrEnum):
     RESEARCHER = "researcher"
     # A turn that answers another agent of yours, in its chat
     AGENT = "agent"
+    # One that looks at a dump and groups it: only the tools that read it
+    IMPORT = "import"
 
 
 IN_INTERVIEWS = frozenset({GivenTo.INTERVIEW})
 RESEARCHERS = frozenset({GivenTo.RESEARCHER})
 # What it asks for is done as the key's own, never as yours
 FOR_AGENTS = frozenset({GivenTo.AGENT})
-EVERY_RUN = frozenset(GivenTo) - IN_INTERVIEWS - RESEARCHERS - FOR_AGENTS
+IMPORTERS = frozenset({GivenTo.IMPORT})
+EVERY_RUN = frozenset(GivenTo) - IN_INTERVIEWS - RESEARCHERS - FOR_AGENTS - IMPORTERS
 # A sub-run never asks you anything: only the run that started it does (tech §1.4)
 NOT_SUB_RUNS = EVERY_RUN - {GivenTo.SUB_RUN}
 SUB_RUNS = RESEARCHERS | {GivenTo.SUB_RUN}
 # Only you start a replan or move a block, by saying so
 CHAT_ONLY = frozenset({GivenTo.CHAT})
-# A part of a ritual has the tools of a chat, as its words are yours (tech §3.13). Not those that change a ritual
-IN_RITUALS = frozenset({GivenTo.RITUAL})
-CHATS = CHAT_ONLY | IN_RITUALS
+# A part of a routine has the tools of a chat, as its words are yours (tech §3.13). Not those that change a routine
+IN_ROUTINES = frozenset({GivenTo.ROUTINE_PART})
+CHATS = CHAT_ONLY | IN_ROUTINES
 
 
 @dataclass(frozen=True)

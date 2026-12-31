@@ -37,7 +37,7 @@ ROUTINE_NAME = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$"
 ROUTINE_NAME_LENGTH = 100
 WAKE_KINDS = "('routine', 'occurrence', 'reminder', 'condition')"
 RUN_KINDS = "('script', 'model', 'agent')"
-TRIGGERS = "('wake', 'test_fire', 'chat', 'background', 'ritual', 'ritual_try', 'run', 'answer')"
+TRIGGERS = "('wake', 'test_fire', 'chat', 'background', 'routine_part', 'part_try', 'run', 'answer')"
 STATUSES = "('running', 'finished', 'interrupted', 'skipped', 'blocked', 'missed', 'stopped')"
 RESULTS = "('deliver', 'silent', 'progress', 'failed', 'needs_you')"
 OUTPUT_LENGTH = 100_000
@@ -59,7 +59,7 @@ class Routine(Base):
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
     user_id: Mapped[UUID] = user_id_column()
     name: Mapped[str] = mapped_column(Text)
-    # The test-fire that turned it on; None: a ritual Jess ships, which you kept
+    # The test-fire that turned it on; None: a routine Jess ships, which you kept
     tested_run_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("runs.id"))
     # When you last asked it to run now (`routines.run_now`)
     run_now_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -1,4 +1,4 @@
-"""Skills for a test: Jess with its models, its worker and its rituals, and a data folder to look into."""
+"""Skills for a test: Jess with its models, its worker and its routines, and a data folder to look into."""
 
 import json
 from collections.abc import AsyncIterator
@@ -20,7 +20,7 @@ from jess.db.skill_models import SkillRow
 from jess.jobs import Work
 from jess.settings import JessSettings
 from tests.fake_openrouter import Reply, calls
-from tests.ritual_desk import RitualDesk, ritual_desk
+from tests.routine_desk import RoutineDesk, routine_desk
 
 EXAMPLE = '{"given": "We chose the blue one.", "answer": {"decided": {"asks": "How many were decided", "is": 1}}}\n'
 PASSES, FAILS = {"decided": 1}, {"decided": 3}
@@ -39,37 +39,37 @@ def answers(given: dict[str, Any]) -> Reply:
 
 @dataclass
 class SkillDesk:
-    rituals: RitualDesk
+    routines: RoutineDesk
     data: Path
 
     @property
     def outside(self) -> Any:  # noqa: ANN401
-        return self.rituals.chats.outside
+        return self.routines.chats.outside
 
     async def write(self, text: str | None, example: str | None = EXAMPLE, name: str = "minutes") -> UUID:
         """As the user asked for it. The change's id."""
         command = WriteSkill(name=name, text=text, recorded=example, why="you asked")
-        async with self.rituals.chats.work.transaction() as session:
+        async with self.routines.chats.work.transaction() as session:
             change_set_id = (await execute(session, command, actor=Actor.JESS)).change_set_id
         assert change_set_id is not None
         return change_set_id
 
     async def settle(self) -> dict[str, SkillRow]:
-        async with self.rituals.chats.work.transaction() as session:
+        async with self.routines.chats.work.transaction() as session:
             return (await settle(session)).rows
 
     async def listed(self, name: str = "minutes") -> dict[str, Any] | None:
-        found = await self.rituals.chats.read("/library/skills")
+        found = await self.routines.chats.read("/library/skills")
         return next((each for each in found if each["name"] == name), None)
 
     async def drafts(self) -> list[dict[str, Any]]:
-        return await self.rituals.chats.read("/library/drafts")
+        return await self.routines.chats.read("/library/drafts")
 
     async def use(self, draft: dict[str, Any], status: int = 200) -> Any:  # noqa: ANN401
-        return await self.rituals.chats.write("POST", f"/library/drafts/{draft['id']}/use", status=status)
+        return await self.routines.chats.write("POST", f"/library/drafts/{draft['id']}/use", status=status)
 
     async def drop(self, draft: dict[str, Any]) -> None:
-        await self.rituals.chats.write("POST", f"/library/drafts/{draft['id']}/drop")
+        await self.routines.chats.write("POST", f"/library/drafts/{draft['id']}/drop")
 
     def path(self, name: str = "minutes", file: str = "SKILL.md") -> Path:
         return self.data / "skills" / "prose" / name / file
@@ -97,5 +97,5 @@ async def skill_desk(
     settings: JessSettings, database: Database, user_id: UUID, folder: Path, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[SkillDesk]:
     assert settings.data.root is not None
-    async with ritual_desk(settings, database, user_id, folder, monkeypatch) as rituals:
-        yield SkillDesk(rituals, settings.data.root)
+    async with routine_desk(settings, database, user_id, folder, monkeypatch) as routines:
+        yield SkillDesk(routines, settings.data.root)

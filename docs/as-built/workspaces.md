@@ -15,7 +15,7 @@ What a run does with code (M11b): it writes a program, runs it in [the sandbox](
 
 | Tool | Does | Not given to |
 | --- | --- | --- |
-| `code_run` | Python or a shell command, on the task's files | a try of a ritual's part |
+| `code_run` | Python or a shell command, on the task's files | a try of a routine's part |
 | `code_git` | git; a clone is shallow unless it says otherwise | a try |
 | `files_list`, `files_read`, `files_write` | the task's files, by name | a try |
 | `files_add` | puts [a file you added](sources.md) among them, by its id, once it was read and checked | a try |

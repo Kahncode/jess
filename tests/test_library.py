@@ -268,7 +268,12 @@ async def test_going_back_to_a_time_and_a_restore_bring_a_library_that_works(des
 def test_no_run_writes_the_library_but_by_these_tools() -> None:
     writes = {name for name in COMMANDS if name.startswith("library.")}
     # The run that mends a script has `library.mend`, and no tool
-    assert writes == {"library.keep", "library.keep_draft", "library.drop_draft", "library.use_draft", "library.mend"}
+    assert {name for name in writes if not COMMANDS[name].only_yours} == {
+        "library.keep",
+        "library.keep_draft",
+        "library.drop_draft",
+        "library.mend",
+    }
     assert {name: each.commands & writes for name, each in TOOLS.items() if each.commands & writes} == {
         "scripts_write": {"library.keep", "library.keep_draft"},
         # A draft of a skill, which no script is

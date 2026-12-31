@@ -1,12 +1,12 @@
 # The weekly review
 
-Once a week, Jess has everything ready, you answer what only you can, and the next week is planned ([features §10](../spec/features/05-rituals-and-daily-work.md), [tech §3.13](../spec/technical/03-time.md), D125; `jess/commands/reviews/`, `jess/api/reviews.py`, `jess/tools/reviews.py`; migration 0097). It is a [ritual Jess ships](rituals.md#those-jess-ships), which you answer: its time, its parts and your own parts among them are changed on its page in Automations.
+Once a week, Jess has everything ready, you answer what only you can, and the next week is planned ([features §10](../spec/features/05-routines-and-daily-work.md), [tech §3.13](../spec/technical/03-time.md), D125; `jess/commands/reviews/`, `jess/api/reviews.py`, `jess/tools/reviews.py`; migration 0097). It is a [routine Jess ships](routines.md#those-jess-ships), which you answer: its time, its parts and your own parts among them are changed on its page in Automations.
 
 ## Which week, and when
 
 - **It comes** two hours before your last work window of the week ends, until you set a time.
 - **The week it plans** is settled as it opens (`weeks.py`), so doing it days later changes nothing. One that follows your work week plans the week after it. One at a time you set, or opened by you, plans the nearest: from the middle of a week on, the next one. Weeks start on the day your formats say, a Sunday too.
-- **One for each week** (`weekly_reviews`): `open`, `done`, `skipped`, or `replaced`. The next one replaces one still open only when its own time comes: running the routine yourself, or opening it in a chat, gives the open one. Trying the ritual only shows its parts.
+- **One for each week** (`weekly_reviews`): `open`, `done`, `skipped`, or `replaced`. The next one replaces one still open only when its own time comes: running the routine yourself, or opening it in a chat, gives the open one. Trying the routine only shows its parts.
 
 ## The card
 
@@ -16,7 +16,7 @@ Once a week, Jess has everything ready, you answer what only you can, and the ne
 
 `GET /api/reviews/latest` is the open one, or else the last; `/{id}` any. What it shows is worked out when read. Every write is refused once it ended (409 `review_over`), and answers with the review as it is after it, but for where you stopped (nothing) and the plan (its run).
 
-- **Where you stopped:** `at_part_id`, one of its `parts`, set by `PUT /{id}/at`, for any device. A part of your own is a chat ([rituals](rituals.md#a-run)).
+- **Where you stopped:** `at_part_id`, one of its `parts`, set by `PUT /{id}/at`, for any device. A part of your own is a chat ([routines](routines.md#a-run)).
 - **Last week** (`last_week.py`): each objective is `done` when it was finished; `partly_done` when a task under it was done that week, one of its times was, or you started it or wrote on it; else `not_touched`. With it, what shows it: the tasks done and left, when you worked on it, and the times it had (`planned`), which only show a plan. `PUT /{id}/last-week/{item_id}` keeps your word instead (`week_objectives.said`). A task you say is done is finished, and one you say isn't is open again; one with open tasks under it, or that repeats, only has your word.
 - **Loose ends** (`loose_ends.py`, `asking.py`), found once as it opens (`review_questions`); one that settled itself since isn't asked. `POST /{id}/questions/{question_id}` answers one, once (409 `answered_already`) until that is undone:
   - **a project with nothing left to do** that isn't done, three at most, those you said could wait last time after the others: `wait`, `step` (which adds one) or `done`;
@@ -28,7 +28,7 @@ Once a week, Jess has everything ready, you answer what only you can, and the ne
 
 ## The 30 minutes
 
-An event in the Jess calendar at the review's next time (`keeping_time.py`, job `reviews.keep_time`, table `review_times`), queued when the ritual, its routine, your hours or the Jess calendar change, after each review, and after a sync that finds it elsewhere.
+An event in the Jess calendar at the review's next time (`keeping_time.py`, job `reviews.keep_time`, table `review_times`), queued when the routine, your hours or the Jess calendar change, after each review, and after a sync that finds it elsewhere.
 
 - **Moved in Google,** the review moves with it, that time alone. To a time it can't have, such as one that passed, the event goes back.
 - **Moved in Jess,** its event follows. Paused, off or with every part off, it has none.

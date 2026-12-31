@@ -7,6 +7,7 @@ since. Where both changed the same lines, it is said and the draft goes on waiti
 
 import asyncio
 from collections.abc import Mapping, Sequence
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from jess.commands.layer import Actor, CommandError, Executed, execute
@@ -19,6 +20,10 @@ from jess.db.library_models import LibraryDraftFile
 from jess.library.bench import Bench
 from jess.library.merging import merged
 from jess.library.tree import Tree
+
+if TYPE_CHECKING:
+    # Skills use these drafts
+    from jess.commands.skills.text import SkillText
 
 
 class DraftOutdatedError(CommandError):
@@ -34,17 +39,27 @@ class DraftOutdatedError(CommandError):
         return {"path": self.path}
 
 
-async def use_draft(bench: Bench, draft_id: UUID) -> Executed[None]:
+class NotASkillError(CommandError):
+    status = 422
+    code = "not_a_skill"
+
+    def __init__(self) -> None:
+        super().__init__("Only a change to a skill is edited before it is used")
+
+
+async def use_draft(bench: Bench, draft_id: UUID, text: SkillText | None = None) -> Executed[None]:
     """
     Raises `ChecksFailedError` when it doesn't pass on what is in use now, and `DraftOutdatedError` when it can't be put there.
 
-    The draft then waits as before, and what is in use stays. A skill has no code to check: it is held to its limits.
+    `text`: what you made of a skill's before using it. The draft then waits as before, and what is in use stays. A skill has no code to check: it is held to its limits.
     """
     if await _is_skill(bench, draft_id):
         from jess.commands.skills.writing import UseSkillDraft  # noqa: PLC0415 - skills use these drafts
 
         async with bench.record.transaction() as session:
-            return await execute(session, UseSkillDraft(draft_id=draft_id), actor=Actor.YOU)
+            return await execute(session, UseSkillDraft(draft_id=draft_id, text=text), actor=Actor.YOU)
+    if text is not None:
+        raise NotASkillError
     for left in reversed(range(changing.TRIES)):
         command = await _checked(bench, draft_id)
         try:

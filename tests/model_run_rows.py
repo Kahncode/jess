@@ -20,13 +20,15 @@ MODEL_RUNS = {
     ("sources.read_run", "shared"): ModelRun(frozenset(), tainted=True),
     # It goes through one: what it finds is proposed, and only what you allowed is added
     ("sources.go_run", "shared"): ModelRun(frozenset({"sources.propose"}), tainted=True),
+    # It goes through one part of a dump: what it finds is proposed
+    ("imports.part_run", "shared"): ModelRun(frozenset({"imports.propose"}), tainted=True),
     ("captures.sort_run", "yours"): ModelRun(frozenset({"captures.sort"})),
     # The reader (tech §1.3): private data beside someone else's words
     ("captures.sort_run", "shared"): ModelRun(frozenset({"captures.propose"}), tainted=True),
     ("items.split_run", "yours"): ModelRun(frozenset({"items.split"})),
     ("agreement.read_strict", "yours"): ModelRun(frozenset({"decisions.raise"})),
-    # A ritual's first lines, from its rows
-    ("rituals.word_run", "yours"): ModelRun(frozenset()),
+    # A routine's first lines, from its rows
+    ("routines.word_run", "yours"): ModelRun(frozenset()),
     # A fix for a skill that went wrong twice: a draft, which waits for you
     ("skills.fix_run", "yours"): ModelRun(frozenset({"library.keep_draft"})),
     # The same, from what a run gave after reading someone else's words
@@ -79,5 +81,12 @@ OF_MAIL = {
 OF_ITS_WORK = {"skills.fix_run", "scripts.mend_rule", "chats.same_task", "runs.look_back"}
 # The two of a file, one after the other
 OF_SOURCES = {"sources.read_run", "sources.go_run"}
+# That of a part of a dump: tests/test_importing_security.py
+OF_IMPORTS = {"imports.part_run"}
 # Each has a test of its own, not the one of the others
-TESTED_APART = OF_MAIL | OF_ITS_WORK | OF_SOURCES
+TESTED_APART = OF_MAIL | OF_ITS_WORK | OF_SOURCES | OF_IMPORTS
+# Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `routine` and `part_try` rows,
+# and for the work of a chat, those of the `background` row that its turn had too (test_handed_work_security.py). The one
+# that groups an import has those of the `import` row, and the one that reads an API's description none, as
+# it starts a researcher: test_apis.py
+AGENT_JOBS = {"routines.part_run", "routines.try_run", "chats.work", "connections.describe_api", "imports.group_run"}

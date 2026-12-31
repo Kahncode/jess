@@ -77,15 +77,15 @@ export async function untilOn(jess: Page, name: string): Promise<void> {
   await expect.poll(isOn, PLANNED).toBe(true);
 }
 
-/** The routine of a ritual Jess came with. */
+/** What a routine Jess came with runs as. */
 export async function routineOf(
   jess: Page,
   shipped: "brief" | "wrap" | "weekly_review",
 ): Promise<string> {
-  const all = await read<{ shipped: string | null; routine: string }[]>(jess, "/api/rituals");
+  const all = await read<{ shipped: string | null; runs_as: string }[]>(jess, "/api/routines");
   const found = all.find((each) => each.shipped === shipped);
   if (!found) throw new Error(`No ${shipped}`);
-  return found.routine;
+  return found.runs_as;
 }
 
 /**

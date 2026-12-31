@@ -23,7 +23,7 @@ READS: dict[str, frozenset[str]] = dict.fromkeys(
         "people_history",
         "plan_read",
         "read_source",
-        "rituals_read",
+        "routines_read",
         "rules_read",
         "search_sources",
         "settings_read",
@@ -76,12 +76,12 @@ PLAN = {
     "plan_next_week": {"plan.next_week"},
     "plan_replan": {"decisions.raise", "plan.close_cards", "plan.write"},
 }
-# When a person can be reached, asked with a card, and how often to be in touch: only as you say, in a chat or a ritual
+# When a person can be reached, asked with a card, and how often to be in touch: only as you say, in a chat or a routine
 OF_PEOPLE = {"people_keep_in_touch": {"people.keep_in_touch"}, "people_propose_hours": {"decisions.raise_approval"}}
 # A planning rule in your own words, asked with a card: only with words you wrote in the run's chat
 OWN_RULES = {"rules_propose_own_words": {"decisions.raise_approval"}}
-# What runs by itself changes on your yes. Only a chat asks, and never one that is a part of a ritual
-CHANGE_RITUALS = {"rituals_propose": {"decisions.raise_approval"}}
+# What runs by itself changes on your yes. Only a chat asks, and never one that is a part of a routine
+CHANGE_ROUTINES = {"routines_propose": {"decisions.raise_approval"}}
 # The weekly review is yours to settle: only in a chat, as you say there
 REVIEW = {
     "review_answer": {"reviews.answer"},
@@ -129,7 +129,7 @@ WRITES_SKILLS = {"skills_write": frozenset({"skills.write", "library.keep_draft"
 CORRECTS_SKILLS = {"skills_corrected": frozenset[str]()}
 # The draft of your look alone, when you ask in a chat
 THEME = {"theme_read": frozenset[str](), "theme_write": frozenset[str]()}
-KEEP_IN_RITUAL = {"ritual_keep": {"rituals.keep"}}
+KEEP_IN_ROUTINE = {"routine_keep": {"routines.keep"}}
 
 # The interview about how you write: a question, and a card with the page's changes. Nothing else, not even to read
 INTERVIEW = {"writing_ask": {"decisions.raise"}, "writing_propose": {"decisions.raise_approval"}}
@@ -147,6 +147,10 @@ SERVICES_IN_SCRIPTS = {"services_use": frozenset({"effects.request"})}
 LOOKS_UP = {"web_research": frozenset[str]()}
 # Long work handed to a run of the background, with its own tools or fewer: only a chat does, so no work hands over any
 HANDS_OVER = {"work_hand_over": frozenset[str]()}
+# An import of the chat, started, paused, gone on with or stopped as you say there
+IMPORTS = {"import_go": {"imports.stop"}, "import_look": set[str]()}
+# The run that looks at a dump and groups it: its two tools read that dump, and nothing leaves (test_importing_security.py)
+IMPORTER: Tools = dict.fromkeys(("import_list", "import_read"), frozenset[str]())
 # The researcher: it reads what anyone wrote, so it has nothing of yours, not even to read
 RESEARCHER: Tools = dict.fromkeys(("web_open", "web_search"), frozenset[str]())
 
@@ -168,9 +172,9 @@ IN_SCRIPTS: Tools = (
     | OFFERS
     | PLAN
     | OF_PEOPLE
-    | CHANGE_RITUALS
+    | CHANGE_ROUTINES
     | REVIEW
-    | KEEP_IN_RITUAL
+    | KEEP_IN_ROUTINE
     | MAIL
     | GO_THROUGH
     | SERVICES_IN_SCRIPTS
@@ -202,11 +206,11 @@ AS_THE_KEY = {
 }
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
-    "chat": WATCHED | CHANGE_RITUALS | REVIEW | MAIL | GO_THROUGH | HANDS_OVER | THEME,
-    # A part of your own in a ritual, by itself or as a chat
-    "ritual": WATCHED | KEEP_IN_RITUAL,
+    "chat": WATCHED | CHANGE_ROUTINES | REVIEW | MAIL | GO_THROUGH | HANDS_OVER | THEME | IMPORTS,
+    # A part of your own in a routine, by itself or as a chat
+    "routine_part": WATCHED | KEEP_IN_ROUTINE,
     # A part tried before it is saved: it changes nothing
-    "ritual_try": READS,
+    "part_try": READS,
     "wake": UNWATCHED,
     "test_fire": UNWATCHED,
     "background": UNWATCHED,
@@ -217,13 +221,8 @@ AGENT_RUNS: dict[str, Tools | None] = {
 OF_THEIR_OWN: dict[str, Tools] = {
     "interview": INTERVIEW,
     "researcher": RESEARCHER,
+    "import": IMPORTER,
     # In a chat of another agent of yours: what you ask for there, and what it asks for, as its key's own
     "agents_chat": AGENTS_CHAT | {name: each for name, each in ITEMS.items() if name in YOURS_THERE},
     "agent": AGENTS_CHAT | AS_THE_KEY,
 }
-
-
-# Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `ritual` and `ritual_try` rows,
-# and for the work of a chat, those of the `background` row that its turn had too (test_handed_work_security.py). The one
-# that reads an API's description has none, and starts a researcher (test_apis.py)
-AGENT_JOBS = {"rituals.part_run", "rituals.try_run", "chats.work", "connections.describe_api"}

@@ -18,6 +18,7 @@ from sqlalchemy import select
 from jess.ai.failures import ModelCallError
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.layer import Actor, record_entry
+from jess.commands.library.decided import is_locked
 from jess.commands.library.recorded import Library
 from jess.commands.refused import AskedYouError, CommandError
 from jess.commands.repairs.cards import raise_stuck
@@ -171,12 +172,14 @@ class _Repair:
 
 
 async def mended(call: Call, given: dict[str, Any], script: str, first: Tried, run_again: RunAgain) -> Result:
-    """What the tool answers in the end. When nothing could be tried, what the script itself said, as it broke."""
+    """What the tool answers in the end. When nothing could be tried, or you locked it, what the script itself said, as it broke."""
     repair = _Repair(call, given, script, run_again, first)
     if (trouble := repair.trouble()) is None:
         return first.result
     work = Work(script, first.version, given)
     async with call.held.record.transaction() as session:
+        if await is_locked(session, script):
+            return first.result
         repair_id = await begin(session, work, call.held.id)
         await record_entry(session, actor=Actor.JESS, summary=f"The script {script} broke. I'm fixing it")
     try:

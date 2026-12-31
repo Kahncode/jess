@@ -88,7 +88,7 @@ async def test_the_card_kept_turns_them_on_but_for_those_turned_off(desk: Briefi
     await desk.write("POST", f"/activity/{kept['change_set_id']}/undo")
     assert not (await desk.shipped())["brief"]["is_on"]
     # One you removed is yours to be without
-    await desk.write("DELETE", f"/rituals/{ships['brief']['id']}")
+    await desk.write("DELETE", f"/routines/{ships['brief']['id']}")
     assert (await desk.ship()).keys() == {"wrap", "weekly_review"}
 
 

@@ -15,7 +15,7 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 ## 22. Channels and notifications
 
 - **Home is the Jess app** (installable, desktop and phone) with push notifications.
-- **Only these can notify you:** a decision whose deadline would pass before your next check-in; a failure of something you depend on; something you asked to be told about, at a time ("remind me at 5") or when it happens ("when the parcel ships"); your check-in times; working sessions with Jess starting. Everything else waits in the inbox for your next check-in.
+- **Only these can notify you:** a decision whose deadline would pass before your next check-in; a failure of something you depend on; something you asked to be told about, at a time ("remind me at 5") or when it happens ("when the parcel ships"); your check-in times; a task you do together with Jess starting. Everything else waits in the inbox for your next check-in.
 - **Quiet hours** are the time outside your windows, in your current time zone (§7b); there is nothing else to set (D162). Only your reminders and your check-ins come through, since you chose their time. The rest, failures included, goes out when they end. During time off, only what your time-off rules let through reaches you.
 - **How much Jess interrupts is up to you** (D157): which of these kinds may, "Less of this", and a daily limit only if you set one. Over your limit, the rest waits in the Inbox, and the last one says how many wait and by when. Reminders and check-ins never count.
 - Notifications that come close together are grouped into one. If the app is open on a device, you see it there instead of a push on every device.

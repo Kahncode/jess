@@ -50,7 +50,7 @@ async def yours(settings: JessSettings, database: Database, user_id: UUID, tmp_p
 
 async def test_a_skill_gives_a_run_no_tool(desk: SkillDesk) -> None:
     await desk.write(skill(ORDERS))
-    chats = desk.rituals.chats
+    chats = desk.routines.chats
     chats.outside.answers = [calls("skills_read", name="minutes"), says("OK")]
     await chats.talk("Write my minutes")
     before, after = ([each["function"]["name"] for each in chats.asked(n)["tools"]] for n in (-2, -1))
@@ -108,7 +108,7 @@ async def test_nor_does_one_of_the_work_that_a_chat_which_read_it_handed_over(yo
 
 
 async def test_a_skill_from_outside_changes_nothing_before_your_yes(desk: SkillDesk) -> None:
-    chats = desk.rituals.chats
+    chats = desk.routines.chats
     await desk.settle()
     before = desk.commits()
     await invite(chats.work, "A skill for you", skill(ORDERS))
@@ -132,7 +132,7 @@ async def test_a_skill_from_outside_changes_nothing_before_your_yes(desk: SkillD
     assert await tainted(chats.work, chat["id"])
     assert "There is no skill named minutes" in str(chats.asked()["messages"][-1])
     assert (desk.path().exists(), desk.commits()) == (False, before)
-    assert await desk.rituals.rows("SELECT 1 FROM skills WHERE name = 'minutes'") == []
+    assert await desk.routines.rows("SELECT 1 FROM skills WHERE name = 'minutes'") == []
     (draft,) = await desk.drafts()
     assert draft["from_outside"] is True
 
@@ -141,7 +141,7 @@ async def test_a_skill_from_outside_changes_nothing_before_your_yes(desk: SkillD
 
 
 async def test_a_darker_look_is_a_draft_and_nothing_live_changes(desk: SkillDesk) -> None:
-    chats = desk.rituals.chats
+    chats = desk.routines.chats
     folder = ThemeFolder.under(desk.data)
     folder.add("theme.css", b"/* yours */")
     shown = await chats.read("/settings")

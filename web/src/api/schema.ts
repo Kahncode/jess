@@ -1833,6 +1833,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/imports/parts/{part_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Part
+         * @description What each thing in it would become, what is left out and why, and its questions. Keep and Skip are its card's.
+         */
+        get: operations["get_part_api_imports_parts__part_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/questions/{question_id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer
+         * @description What it changes is in the part at once. Refused with 409 `answered_already`: undo the first answer instead.
+         */
+        post: operations["answer_api_imports_questions__question_id__answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/things/{thing_id}/skipped": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Skip Thing
+         * @description Leave it out of what Keep makes, or take it back. Refused with 409 `not_asked` once the part is answered.
+         */
+        put: operations["skip_thing_api_imports_things__thing_id__skipped_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/imports/{import_id}": {
         parameters: {
             query?: never;
@@ -1905,6 +1965,49 @@ export interface paths {
          *     Refused with 409 `wrong_offset` when the file stops elsewhere: go on from `received`.
          */
         put: operations["send_piece_api_imports__import_id__files__number__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/{import_id}/going": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Going
+         * @description Start going through it, pause it, go on with it, or stop it for good.
+         *
+         *     Refused with 409 `not_ready` before it is read, and with 409 `not_going` when there is nothing to pause, or it was
+         *     stopped.
+         */
+        post: operations["set_going_api_imports__import_id__going_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/imports/{import_id}/parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Parts
+         * @description In the order they are gone through. Empty until it is grouped.
+         */
+        get: operations["get_parts_api_imports__import_id__parts_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2607,6 +2710,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/library/drafts/{draft_id}/skill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Skill Draft
+         * @description What a skill's would change in its text, and that text to edit. 409 `draft_outdated` as for using it.
+         */
+        get: operations["get_skill_draft_api_library_drafts__draft_id__skill_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/library/drafts/{draft_id}/use": {
         parameters: {
             query?: never;
@@ -2618,11 +2741,146 @@ export interface paths {
         put?: never;
         /**
          * Use
-         * @description Use it, on the version in use now.
+         * @description Use it, on the version in use now. A skill's may be edited first.
          *
          *     It is checked, then written in a transaction of its own: the request's would hold the library locked meanwhile.
          */
         post: operations["use_api_library_drafts__draft_id__use_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/scripts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Scripts
+         * @description By name, those you added by hand that aren't in use too.
+         */
+        get: operations["get_scripts_api_library_scripts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/scripts/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Script */
+        get: operations["get_script_api_library_scripts__name__get"];
+        /** Save */
+        put: operations["save_api_library_scripts__name__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/scripts/{name}/go-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Go Back
+         * @description Checked like any change, and nothing changed when it no longer passes.
+         */
+        post: operations["go_back_api_library_scripts__name__go_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/scripts/{name}/locked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Lock
+         * @description A locked one is changed by you alone.
+         */
+        put: operations["lock_api_library_scripts__name__locked_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/scripts/{name}/pinned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Pin
+         * @description A pinned one is always among those every conversation starts with.
+         */
+        put: operations["pin_api_library_scripts__name__pinned_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/scripts/{name}/space": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Limit */
+        put: operations["limit_api_library_scripts__name__space_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Services
+         * @description By host, each with the scripts that stop once it is taken back.
+         */
+        get: operations["get_services_api_library_services_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2669,6 +2927,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/library/skills/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Skill */
+        get: operations["get_skill_api_library_skills__name__get"];
+        /**
+         * Save
+         * @description In use at once. One that can't be a skill is kept as `edit`, and the version before goes on being used.
+         */
+        put: operations["save_api_library_skills__name__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/skills/{name}/bring-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring Back
+         * @description Out of those parked, for 90 days at least.
+         */
+        post: operations["bring_back_api_library_skills__name__bring_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/skills/{name}/go-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Go Back */
+        post: operations["go_back_api_library_skills__name__go_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/skills/{name}/locked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Lock
+         * @description A locked one is changed by you alone.
+         */
+        put: operations["lock_api_library_skills__name__locked_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/library/skills/{name}/pinned": {
         parameters: {
             query?: never;
@@ -2682,6 +3018,23 @@ export interface paths {
          * @description A pinned one is never parked.
          */
         put: operations["pin_api_library_skills__name__pinned_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/skills/{name}/space": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Limit */
+        put: operations["limit_api_library_skills__name__space_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4706,7 +5059,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/rituals": {
+    "/api/routines": {
         parameters: {
             query?: never;
             header?: never;
@@ -4714,20 +5067,20 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Rituals
+         * Get Routines
          * @description The oldest first.
          */
-        get: operations["get_rituals_api_rituals_get"];
+        get: operations["get_routines_api_routines_get"];
         put?: never;
-        /** Add Ritual */
-        post: operations["add_ritual_api_rituals_post"];
+        /** Add Routine */
+        post: operations["add_routine_api_routines_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/rituals/keep-shipped": {
+    "/api/routines/keep-shipped": {
         parameters: {
             query?: never;
             header?: never;
@@ -4740,14 +5093,14 @@ export interface paths {
          * Keep Shipped
          * @description The onboarding's card, kept: the morning brief and the evening wrap go on, but for those you turned off.
          */
-        post: operations["keep_shipped_api_rituals_keep_shipped_post"];
+        post: operations["keep_shipped_api_routines_keep_shipped_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/rituals/parts": {
+    "/api/routines/parts": {
         parameters: {
             query?: never;
             header?: never;
@@ -4755,7 +5108,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Built In Parts */
-        get: operations["get_built_in_parts_api_rituals_parts_get"];
+        get: operations["get_built_in_parts_api_routines_parts_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4764,7 +5117,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/rituals/parts/tries/{run_id}": {
+    "/api/routines/parts/tries/{run_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4775,7 +5128,7 @@ export interface paths {
          * Get Tried Part
          * @description What the try gives, once it ended.
          */
-        get: operations["get_tried_part_api_rituals_parts_tries__run_id__get"];
+        get: operations["get_tried_part_api_routines_parts_tries__run_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4784,7 +5137,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/rituals/parts/try": {
+    "/api/routines/parts/try": {
         parameters: {
             query?: never;
             header?: never;
@@ -4797,14 +5150,14 @@ export interface paths {
          * Try Own Part
          * @description Try a part of your own before you save it. It only reads: nothing is kept, changed or sent.
          */
-        post: operations["try_own_part_api_rituals_parts_try_post"];
+        post: operations["try_own_part_api_routines_parts_try_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/rituals/runs/{run_id}": {
+    "/api/routines/runs/{run_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4812,10 +5165,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Ritual Run
+         * Get Routine Run
          * @description What one run showed, as it was then.
          */
-        get: operations["get_ritual_run_api_rituals_runs__run_id__get"];
+        get: operations["get_routine_run_api_routines_runs__run_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4824,7 +5177,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/rituals/runs/{run_id}/parts/{part_id}/chat": {
+    "/api/routines/runs/{run_id}/parts/{part_id}/chat": {
         parameters: {
             query?: never;
             header?: never;
@@ -4837,36 +5190,36 @@ export interface paths {
          * Open Part Chat
          * @description The chat of a part of your own, where you left it. The first time, Jess starts it.
          */
-        post: operations["open_part_chat_api_rituals_runs__run_id__parts__part_id__chat_post"];
+        post: operations["open_part_chat_api_routines_runs__run_id__parts__part_id__chat_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/rituals/{ritual_id}": {
+    "/api/routines/{routine_id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Get One Ritual */
-        get: operations["get_one_ritual_api_rituals__ritual_id__get"];
+        /** Get One Routine */
+        get: operations["get_one_routine_api_routines__routine_id__get"];
         /**
-         * Change Ritual
-         * @description The ritual as it is from now on. A part with its `id` stays, one without is new, one left out goes.
+         * Change Routine
+         * @description The routine as it is from now on. A part with its `id` stays, one without is new, one left out goes.
          */
-        put: operations["change_ritual_api_rituals__ritual_id__put"];
+        put: operations["change_routine_api_routines__routine_id__put"];
         post?: never;
-        /** Remove Ritual */
-        delete: operations["remove_ritual_api_rituals__ritual_id__delete"];
+        /** Remove Routine */
+        delete: operations["remove_routine_api_routines__routine_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/rituals/{ritual_id}/runs": {
+    "/api/routines/{routine_id}/runs": {
         parameters: {
             query?: never;
             header?: never;
@@ -4874,10 +5227,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Ritual Runs
+         * Get Routine Runs
          * @description What its last runs showed, the latest first.
          */
-        get: operations["get_ritual_runs_api_rituals__ritual_id__runs_get"];
+        get: operations["get_routine_runs_api_routines__routine_id__runs_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6732,6 +7085,13 @@ export interface components {
             runs: components["schemas"]["RunView"][];
             /** Space Id */
             space_id?: string | null;
+            /** Starts On */
+            starts_on?: string | null;
+            /**
+             * Uses
+             * @default []
+             */
+            uses: components["schemas"]["Used"][];
             waits?: components["schemas"]["WaitsFor"] | null;
         };
         /**
@@ -6784,7 +7144,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["HomeRouteBeside"] | components["schemas"]["ModelBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ImportPartBeside"] | components["schemas"]["ImportBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["HomeRouteBeside"] | components["schemas"]["ModelBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -7597,6 +7957,28 @@ export interface components {
          * @enum {string}
          */
         CheckState: "works" | "failed" | "not_here";
+        /**
+         * CheckedAgainst
+         * @description Its recorded example: what it is given, and what it must come to.
+         */
+        CheckedAgainst: {
+            /** Answers */
+            answers: components["schemas"]["Checks"][];
+            /** Given */
+            given: string;
+            /** Passed */
+            passed: boolean | null;
+        };
+        /**
+         * Checks
+         * @description One answer its recorded example must come to.
+         */
+        Checks: {
+            /** Asks */
+            asks: string;
+            /** Must Be */
+            must_be: boolean | number | string;
+        };
         /** Choice */
         Choice: {
             /** Item Ids */
@@ -7807,6 +8189,19 @@ export interface components {
              * Format: ipv4
              */
             address: string;
+        };
+        /**
+         * ConditionMet
+         * @description Something the user described came true, each time it does.
+         */
+        ConditionMet: {
+            /** Condition */
+            condition: components["schemas"]["ItemStatusIs"] | components["schemas"]["EventEnds"] | components["schemas"]["EventChanges"] | components["schemas"]["ReplyArrives"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            on: "condition";
         };
         ConditionSpec: components["schemas"]["ItemStatusIs"] | components["schemas"]["TimePasses"] | components["schemas"]["EventEnds"] | components["schemas"]["EventChanges"] | components["schemas"]["ReplyArrives"];
         /** ConditionView */
@@ -8235,7 +8630,7 @@ export interface components {
          * Decision
          * @enum {string}
          */
-        Decision: "kept" | "refused";
+        Decision: "kept" | "refused" | "left_out";
         /**
          * DecisionState
          * @enum {string}
@@ -8403,6 +8798,11 @@ export interface components {
             part: components["schemas"]["Part-Output"];
         };
         /**
+         * Differs
+         * @enum {string}
+         */
+        Differs: "same" | "new" | "gone";
+        /**
          * Direction
          * @enum {string}
          */
@@ -8481,6 +8881,8 @@ export interface components {
              */
             id: string;
             kind: components["schemas"]["DraftKind"];
+            /** Names */
+            names: string[];
             /** Of Release */
             of_release: boolean;
             /** Paths */
@@ -8924,6 +9326,17 @@ export interface components {
             /** Work */
             work: string | null;
         };
+        /**
+         * FileAdded
+         * @description You added a file to Jess.
+         */
+        FileAdded: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            on: "file_added";
+        };
         /** FileView */
         FileView: {
             /** Name */
@@ -9014,6 +9427,11 @@ export interface components {
              */
             kind: "follows_hours";
         };
+        /** ForSpace */
+        ForSpace: {
+            /** Space Id */
+            space_id: string | null;
+        };
         /**
          * ForgetFact
          * @description Delete a fact's line, and any entry of the page's history that says the same.
@@ -9039,7 +9457,7 @@ export interface components {
              * Place
              * @enum {string}
              */
-            place: "event" | "calendar" | "capture" | "item" | "label" | "contact" | "page" | "tool" | "email" | "source" | "web";
+            place: "event" | "calendar" | "capture" | "item" | "label" | "contact" | "page" | "tool" | "email" | "source" | "import" | "web";
             /** Who */
             who?: string | null;
         };
@@ -9121,6 +9539,22 @@ export interface components {
             /** Minutes */
             minutes: number;
         };
+        /** GoAsked */
+        GoAsked: {
+            do: components["schemas"]["GoingTo"];
+        };
+        /** GoBackScript */
+        GoBackScript: {
+            /** Id */
+            id: string;
+            /** Version */
+            version: string;
+        };
+        /** GoBackTo */
+        GoBackTo: {
+            /** Id */
+            id: string;
+        };
         /**
          * GoBackView
          * @description The newest one: whether it worked, and whether it can be undone.
@@ -9142,6 +9576,11 @@ export interface components {
             /** Reason */
             reason: string | null;
         };
+        /**
+         * Going
+         * @enum {string}
+         */
+        Going: "grouping" | "parts" | "paused" | "stopped" | "done";
         /** GoingBackView */
         GoingBackView: {
             /** Earliest */
@@ -9168,6 +9607,8 @@ export interface components {
             /** Why */
             why: string | null;
         };
+        /** @enum {string} */
+        GoingTo: "start" | "pause" | "go_on" | "stop";
         /**
          * GooglePlace
          * @description A suggestion of `GET /api/places/found`, with the `lookup` it came from, which this ends.
@@ -9479,11 +9920,167 @@ export interface components {
          * @enum {string}
          */
         IfMissed: "still_needed" | "skip";
+        /** ImportAnswer */
+        ImportAnswer: {
+            /** Option */
+            option: number;
+        };
+        /**
+         * ImportBeside
+         * @description An import that is gone through, and what came over: what the task to clean up would list.
+         */
+        ImportBeside: {
+            /**
+             * Import Id
+             * Format: uuid
+             */
+            import_id: string;
+            /** Kept */
+            kept: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "import";
+            /** Source */
+            source: string;
+        };
+        /**
+         * ImportPartBeside
+         * @description A part of an import: where it comes from, and what a yes would make now (`GET /api/imports/parts/{part_id}`).
+         */
+        ImportPartBeside: {
+            /**
+             * Import Id
+             * Format: uuid
+             */
+            import_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "import_part";
+            /** Left Out */
+            left_out: number;
+            /**
+             * Part Id
+             * Format: uuid
+             */
+            part_id: string;
+            /** Part Kind */
+            part_kind: string;
+            /** Proposed */
+            proposed: number;
+            /** Questions */
+            questions: number;
+            /** Skipped */
+            skipped: number;
+            /** Source */
+            source: string;
+            /** Title */
+            title: string;
+        };
+        /** ImportPartDetail */
+        ImportPartDetail: {
+            /** Answer */
+            answer: ("kept" | "skipped") | null;
+            /** Answered At */
+            answered_at: string | null;
+            /** Failure */
+            failure: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Import Id
+             * Format: uuid
+             */
+            import_id: string;
+            kind: components["schemas"]["PartKind"];
+            /** Pieces */
+            pieces: number;
+            /** Questions */
+            questions: components["schemas"]["ImportQuestionView"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "preparing" | "prepared" | "asked";
+            /** Things */
+            things: components["schemas"]["ImportThingView"][];
+            /** Title */
+            title: string;
+            /** Why */
+            why: string | null;
+        };
+        /** ImportPartView */
+        ImportPartView: {
+            /** Answer */
+            answer: ("kept" | "skipped") | null;
+            /** Answered At */
+            answered_at: string | null;
+            /** Failure */
+            failure: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Import Id
+             * Format: uuid
+             */
+            import_id: string;
+            kind: components["schemas"]["PartKind"];
+            /** Pieces */
+            pieces: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "preparing" | "prepared" | "asked";
+            /** Title */
+            title: string;
+            /** Why */
+            why: string | null;
+        };
+        /** ImportQuestionView */
+        ImportQuestionView: {
+            /** Answer */
+            answer: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Options */
+            options: string[];
+            /** Title */
+            title: string;
+        };
         /**
          * ImportState
          * @enum {string}
          */
         ImportState: "uploading" | "reading" | "ready" | "failed";
+        /** ImportThingView */
+        ImportThingView: {
+            /** Becomes */
+            becomes: components["schemas"]["TaskBecomes"] | components["schemas"]["RuleBecomes"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            outcome: components["schemas"]["jess__commands__importing__becoming__Outcome"];
+            /** Paths */
+            paths: string[];
+            there: components["schemas"]["ImportedTaskNow"] | null;
+            /** Why */
+            why: string;
+        };
         /** ImportView */
         ImportView: {
             /** Chat Id */
@@ -9502,6 +10099,7 @@ export interface components {
             dump: components["schemas"]["DumpState"];
             /** Failure */
             failure: string | null;
+            going: components["schemas"]["Going"] | null;
             /**
              * Id
              * Format: uuid
@@ -9514,10 +10112,35 @@ export interface components {
             /** Source */
             source: string;
             state: components["schemas"]["ImportState"];
+            /** Stuck */
+            stuck: string | null;
+            /** Stuck Why */
+            stuck_why: string | null;
             /** Undecided */
             undecided: number;
             /** Why */
             why: string | null;
+        };
+        /**
+         * ImportedTaskNow
+         * @description The task it is already, as it is now in Jess.
+         */
+        ImportedTaskNow: {
+            /** Due */
+            due: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Notes */
+            notes: string;
+            /** Priority */
+            priority: string | null;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
         };
         /** InFront */
         InFront: {
@@ -10268,6 +10891,12 @@ export interface components {
             /** Minutes */
             minutes: number;
         };
+        /** LinePiece */
+        LinePiece: {
+            how: components["schemas"]["Differs"];
+            /** Text */
+            text: string;
+        };
         /**
          * Link
          * @description `from_item` blocks `to_item`, or serves it. Already linked so: nothing changes.
@@ -10375,6 +11004,11 @@ export interface components {
             variables: string[];
             /** Version */
             version: string | null;
+        };
+        /** Locked */
+        Locked: {
+            /** Locked */
+            locked: boolean;
         };
         /** LogEntry */
         LogEntry: {
@@ -10586,6 +11220,21 @@ export interface components {
             length_from: "said" | "usual" | "default";
             /** Minutes */
             minutes: number;
+        };
+        /**
+         * MeetingEnded
+         * @description A meeting with other people ended: any, or only with someone or with the people of a project.
+         */
+        MeetingEnded: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            on: "meeting_ended";
+            /** Project Id */
+            project_id?: string | null;
+            /** Who */
+            who?: string | null;
         };
         /** MeetingNotes */
         MeetingNotes: {
@@ -11056,6 +11705,21 @@ export interface components {
             /** Title */
             title: string;
             wake?: components["schemas"]["OnCondition"] | null;
+        };
+        /**
+         * NewMail
+         * @description An email came: from anyone, or only from someone or from the people of a project.
+         */
+        NewMail: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            on: "new_mail";
+            /** Project Id */
+            project_id?: string | null;
+            /** Who */
+            who?: string | null;
         };
         /** NewMessage */
         NewMessage: {
@@ -11691,6 +12355,21 @@ export interface components {
             /** Path */
             path: string;
         };
+        /**
+         * PageVersion
+         * @description An earlier version, by the commit that holds it.
+         */
+        PageVersion: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Id */
+            id: string;
+            /** Summary */
+            summary: string;
+        };
         /** PageView */
         PageView: {
             /** Cap */
@@ -11743,6 +12422,12 @@ export interface components {
             run_id: string | null;
         };
         /**
+         * PartKind
+         * @description Stored: never rename one. In the order they are gone through.
+         * @enum {string}
+         */
+        PartKind: "tasks" | "rules" | "notes" | "jobs" | "scripts" | "skills";
+        /**
          * PartRow
          * @description One thing a part shows, whole without any model.
          */
@@ -11779,7 +12464,7 @@ export interface components {
             /** Seen */
             seen: string;
         };
-        PartSpec: components["schemas"]["BuiltInPart"] | components["schemas"]["OwnPart"];
+        PartSpec: components["schemas"]["BuiltInPart"] | components["schemas"]["OwnPart"] | components["schemas"]["ScriptPart"] | components["schemas"]["SkillPart"];
         /** @enum {string} */
         PartState: "shown" | "nothing" | "failed" | "working" | "waiting" | "stopped" | "chat";
         /** PartView */
@@ -12061,12 +12746,14 @@ export interface components {
             media_type: string;
             /** Moved From */
             moved_from: string | null;
-            /** Part */
-            part: string | null;
+            /** Part Id */
+            part_id: string | null;
             /** Path */
             path: string;
             /** Readable */
             readable: boolean;
+            /** Reason */
+            reason: string | null;
             /** Row */
             row: number | null;
             /** Table */
@@ -12931,117 +13618,6 @@ export interface components {
             /** Text */
             text: string;
         };
-        /** RitualListed */
-        RitualListed: {
-            /** Answered */
-            answered: boolean;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Is On */
-            is_on: boolean;
-            /** Name */
-            name: string;
-            /** Parts */
-            parts: components["schemas"]["RitualPartView"][];
-            /** Routine */
-            routine: string;
-            schedule: components["schemas"]["Schedule"];
-            shipped: components["schemas"]["Shipped"] | null;
-            /** Usual At */
-            usual_at: string | null;
-        };
-        /** RitualPartSpec */
-        RitualPartSpec: {
-            /** Id */
-            id?: string | null;
-            /**
-             * Is On
-             * @default true
-             */
-            is_on: boolean;
-            part: components["schemas"]["PartSpec"];
-        };
-        /** RitualPartView */
-        RitualPartView: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Is On */
-            is_on: boolean;
-            /** Name */
-            name: string;
-            /** Page Gone */
-            page_gone: boolean;
-            part: components["schemas"]["PartSpec"];
-        };
-        /** RitualRunView */
-        RitualRunView: {
-            /** Lines */
-            lines: string[] | null;
-            /** Name */
-            name: string;
-            /** Parts */
-            parts: components["schemas"]["ShownPart"][];
-            /**
-             * Ran At
-             * Format: date-time
-             */
-            ran_at: string;
-            /**
-             * Ritual Id
-             * Format: uuid
-             */
-            ritual_id: string;
-            /**
-             * Run Id
-             * Format: uuid
-             */
-            run_id: string;
-        };
-        /**
-         * RitualSpec
-         * @description The ritual as it is from now on: its parts are these, in this order.
-         */
-        RitualSpec: {
-            /**
-             * Answered
-             * @default false
-             */
-            answered: boolean;
-            /** Name */
-            name: string;
-            /**
-             * Parts
-             * @default []
-             */
-            parts: components["schemas"]["RitualPartSpec"][];
-            schedule: components["schemas"]["Schedule"];
-        };
-        /** RitualView */
-        RitualView: {
-            /** Answered */
-            answered: boolean;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Is On */
-            is_on: boolean;
-            /** Name */
-            name: string;
-            /** Parts */
-            parts: components["schemas"]["RitualPartView"][];
-            /** Routine */
-            routine: string;
-            schedule: components["schemas"]["Schedule"];
-            shipped: components["schemas"]["Shipped"] | null;
-        };
         /**
          * Role
          * @enum {string}
@@ -13063,6 +13639,133 @@ export interface components {
             /** Voice */
             voice?: string | null;
         };
+        /** RoutineListed */
+        RoutineListed: {
+            /** Answered */
+            answered: boolean;
+            /** Asked */
+            asked: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is On */
+            is_on: boolean;
+            /** Name */
+            name: string;
+            /** Parts */
+            parts: components["schemas"]["RoutinePartView"][];
+            /** Runs As */
+            runs_as: string;
+            schedule: components["schemas"]["Schedule"];
+            shipped: components["schemas"]["Shipped"] | null;
+            /** Usual At */
+            usual_at: string | null;
+        };
+        /** RoutineNamed */
+        RoutineNamed: {
+            /** Name */
+            name: string;
+            /** Routine */
+            routine: string;
+        };
+        /** RoutinePartSpec */
+        RoutinePartSpec: {
+            /** Id */
+            id?: string | null;
+            /**
+             * Is On
+             * @default true
+             */
+            is_on: boolean;
+            part: components["schemas"]["PartSpec"];
+        };
+        /** RoutinePartView */
+        RoutinePartView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is On */
+            is_on: boolean;
+            /** Name */
+            name: string;
+            /** Page Gone */
+            page_gone: boolean;
+            part: components["schemas"]["PartSpec"];
+            /**
+             * Part Gone
+             * @default false
+             */
+            part_gone: boolean;
+        };
+        /** RoutineRunView */
+        RoutineRunView: {
+            /** Lines */
+            lines: string[] | null;
+            /** Name */
+            name: string;
+            /** Parts */
+            parts: components["schemas"]["ShownPart"][];
+            /**
+             * Ran At
+             * Format: date-time
+             */
+            ran_at: string;
+            /**
+             * Routine Id
+             * Format: uuid
+             */
+            routine_id: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+        };
+        /**
+         * RoutineSpec
+         * @description The routine as it is from now on: its parts are these, in this order.
+         */
+        RoutineSpec: {
+            /**
+             * Answered
+             * @default false
+             */
+            answered: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Parts
+             * @default []
+             */
+            parts: components["schemas"]["RoutinePartSpec"][];
+            schedule: components["schemas"]["Schedule"];
+        };
+        /** RoutineView */
+        RoutineView: {
+            /** Answered */
+            answered: boolean;
+            /** Asked */
+            asked: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is On */
+            is_on: boolean;
+            /** Name */
+            name: string;
+            /** Parts */
+            parts: components["schemas"]["RoutinePartView"][];
+            /** Runs As */
+            runs_as: string;
+            schedule: components["schemas"]["Schedule"];
+            shipped: components["schemas"]["Shipped"] | null;
+        };
         /**
          * RowLink
          * @description What a row opens.
@@ -13075,6 +13778,25 @@ export interface components {
              * @enum {string}
              */
             to: "item" | "event" | "decision" | "email" | "chat" | "page";
+        };
+        /**
+         * RuleBecomes
+         * @description A line of how to work with you.
+         */
+        RuleBecomes: {
+            /**
+             * Kind
+             * @default rule
+             * @constant
+             */
+            kind: "rule";
+            /** Line */
+            line: string;
+            /**
+             * Page
+             * @enum {string}
+             */
+            page: "together" | "judging";
         };
         /**
          * RuleBeside
@@ -13246,6 +13968,24 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** SaveScript */
+        SaveScript: {
+            /** Code */
+            code: string;
+            /** Tests */
+            tests: string;
+            /** Version */
+            version: string;
+        };
+        /** SaveSkill */
+        SaveSkill: {
+            /** Body */
+            body: string;
+            /** Description */
+            description: string;
+            /** Version */
+            version: string;
+        };
         /**
          * SaveSoul
          * @description Save the soul file, started from `base_revision_id`: None when none was ever saved.
@@ -13270,7 +14010,7 @@ export interface components {
             /** Together */
             together: string;
         };
-        Schedule: components["schemas"]["FollowsHours"] | components["schemas"]["AtTime"];
+        Schedule: components["schemas"]["FollowsHours"] | components["schemas"]["AtTime"] | components["schemas"]["WhenHappens"];
         /**
          * Scope
          * @description At most one of the three: everything when none is given.
@@ -13294,6 +14034,89 @@ export interface components {
             name?: string | null;
             /** Space Id */
             space_id?: string | null;
+        };
+        /**
+         * ScriptEdit
+         * @description Your change that isn't in use.
+         */
+        ScriptEdit: {
+            /** Code */
+            code: string;
+            /** Problem */
+            problem: string | null;
+            /** Tests */
+            tests: string;
+        };
+        /** ScriptListed */
+        ScriptListed: {
+            /** Description */
+            description: string;
+            /** In Use */
+            in_use: boolean;
+            /** Name */
+            name: string;
+        };
+        /** ScriptPage */
+        ScriptPage: {
+            /** Asks Model */
+            asks_model: boolean;
+            /** Checked At */
+            checked_at: string | null;
+            /** Code */
+            code: string | null;
+            /** Description */
+            description: string;
+            edit: components["schemas"]["ScriptEdit"] | null;
+            /** Failed */
+            failed: number;
+            /** Locked */
+            locked: boolean;
+            /** Name */
+            name: string;
+            /** Pinned */
+            pinned: boolean;
+            /** Ran */
+            ran: number;
+            /** Routines */
+            routines: components["schemas"]["RoutineNamed"][];
+            /** Rules */
+            rules: string[];
+            /** Scripts */
+            scripts: string[];
+            /** Skills */
+            skills: string[];
+            /** Space Id */
+            space_id: string | null;
+            /** Tests */
+            tests: string | null;
+            /** Tests Count */
+            tests_count: number;
+            /** Version */
+            version: string;
+            /** Versions */
+            versions: components["schemas"]["PageVersion"][];
+            /** Waits For */
+            waits_for: string[];
+        };
+        /**
+         * ScriptPart
+         * @description A script of the library, by its name: it calls no model of its own.
+         */
+        ScriptPart: {
+            /** Script */
+            script: string;
+            /**
+             * Settings
+             * @default {}
+             */
+            settings: {
+                [key: string]: unknown;
+            };
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "script";
         };
         /** SearchView */
         SearchView: {
@@ -13411,7 +14234,7 @@ export interface components {
         SendList: {
             /** Messages */
             messages: components["schemas"]["PartRow"][];
-            ritual: components["schemas"]["RitualView"] | null;
+            routine: components["schemas"]["RoutineView"] | null;
         };
         /** SendListTime */
         SendListTime: {
@@ -13552,6 +14375,20 @@ export interface components {
             /** Transport */
             transport: ("http" | "sse" | "api") | null;
             way: components["schemas"]["shared__mcp_contract__Way"];
+        };
+        /**
+         * ServiceAllowed
+         * @description A service scripts may reach, and why.
+         */
+        ServiceAllowed: {
+            /** Allowed At */
+            allowed_at: string | null;
+            /** Host */
+            host: string;
+            /** Key */
+            key: string | null;
+            /** Stops */
+            stops: string[];
         };
         /**
          * SetLimit
@@ -13743,6 +14580,10 @@ export interface components {
             problem: string | null;
             /** Rows */
             rows: components["schemas"]["PartRow"][];
+            /** Script */
+            script: string | null;
+            /** Skill */
+            skill: string | null;
             state: components["schemas"]["PartState"];
             /** Text */
             text: string | null;
@@ -13771,6 +14612,28 @@ export interface components {
              */
             other_device: boolean;
         };
+        /** SkillDraft */
+        SkillDraft: {
+            /** Lines */
+            lines: components["schemas"]["LinePiece"][][];
+            /** More */
+            more: number;
+            /** Stays */
+            stays: string[];
+            text: components["schemas"]["SkillText"] | null;
+        };
+        /**
+         * SkillEdit
+         * @description Your change that isn't in use.
+         */
+        SkillEdit: {
+            /** Body */
+            body: string;
+            /** Description */
+            description: string;
+            /** Problem */
+            problem: string;
+        };
         /** SkillFound */
         SkillFound: {
             /** Description */
@@ -13779,6 +14642,8 @@ export interface components {
             failing: boolean;
             /** Last Used */
             last_used: string | null;
+            /** Locked */
+            locked: boolean;
             /** Name */
             name: string;
             /** Parked */
@@ -13793,6 +14658,79 @@ export interface components {
             scripts: string[];
             /** Space Id */
             space_id: string | null;
+        };
+        /** SkillPage */
+        SkillPage: {
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+            edit: components["schemas"]["SkillEdit"] | null;
+            example: components["schemas"]["CheckedAgainst"] | null;
+            /** Failed */
+            failed: number;
+            /** Failing */
+            failing: boolean;
+            /** File */
+            file: string | null;
+            /** Last Used */
+            last_used: string | null;
+            /** Locked */
+            locked: boolean;
+            /** Name */
+            name: string;
+            /** Parked */
+            parked: boolean;
+            /** Pinned */
+            pinned: boolean;
+            /** Routines */
+            routines: components["schemas"]["RoutineNamed"][];
+            /** Scripts */
+            scripts: string[];
+            /** Shipped */
+            shipped: boolean;
+            /** Space Id */
+            space_id: string | null;
+            text: components["schemas"]["SkillText"] | null;
+            /** Uses */
+            uses: number;
+            /** Version */
+            version: string;
+            /** Versions */
+            versions: components["schemas"]["PageVersion"][];
+            /** Yours */
+            yours: boolean;
+        };
+        /**
+         * SkillPart
+         * @description A skill, by its name, which Jess follows.
+         */
+        SkillPart: {
+            /**
+             * Settings
+             * @default {}
+             */
+            settings: {
+                [key: string]: unknown;
+            };
+            /** Skill */
+            skill: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "skill";
+        };
+        /**
+         * SkillText
+         * @description A skill as you edit it.
+         */
+        SkillText: {
+            /** Body */
+            body: string;
+            /** Description */
+            description: string;
         };
         /** SlippedDay */
         SlippedDay: {
@@ -14108,6 +15046,7 @@ export interface components {
             /** Seconds */
             seconds: number;
         };
+        StartsOn: components["schemas"]["NewMail"] | components["schemas"]["FileAdded"] | components["schemas"]["MeetingEnded"] | components["schemas"]["ConditionMet"];
         /**
          * Status
          * @enum {string}
@@ -14249,6 +15188,61 @@ export interface components {
             /** Space Id */
             space_id?: string | null;
         };
+        /** TaskBecomes */
+        TaskBecomes: {
+            /**
+             * Another
+             * @default false
+             */
+            another: boolean;
+            /**
+             * Changed In Jess
+             * @default false
+             */
+            changed_in_jess: boolean;
+            /** Due */
+            due?: string | null;
+            /**
+             * Kind
+             * @default task
+             * @constant
+             */
+            kind: "task";
+            /**
+             * Labels
+             * @default []
+             */
+            labels: string[];
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            priority?: components["schemas"]["Priority"] | null;
+            /** Project */
+            project?: string | null;
+            /** Repeats */
+            repeats?: string | null;
+            /** Same As */
+            same_as?: string | null;
+            /**
+             * Someday
+             * @default false
+             */
+            someday: boolean;
+            /**
+             * Steps
+             * @default []
+             */
+            steps: string[];
+            /** Title */
+            title: string;
+            /**
+             * Update
+             * @default false
+             */
+            update: boolean;
+        };
         /** TextChange */
         TextChange: {
             /** Change */
@@ -14339,6 +15333,11 @@ export interface components {
              * @default 20971520
              */
             total_limit: number;
+        };
+        /** ThingSkipped */
+        ThingSkipped: {
+            /** Skipped */
+            skipped: boolean;
         };
         /** ThingView */
         ThingView: {
@@ -14742,6 +15741,20 @@ export interface components {
             version: string;
             waiting: components["schemas"]["WaitingVersion"] | null;
         };
+        /** UseEdited */
+        UseEdited: {
+            text: components["schemas"]["SkillText"];
+        };
+        /** Used */
+        Used: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "script" | "skill";
+            /** Name */
+            name: string;
+        };
         /**
          * UsualHours
          * @description In your time zone, the same hours on each of these days (0 is Monday). An end at 00:00 is the day's end.
@@ -14950,6 +15963,18 @@ export interface components {
              * Format: date-time
              */
             starts_at: string;
+        };
+        /**
+         * WhenHappens
+         * @description It starts when something happens. Several at once make one run.
+         */
+        WhenHappens: {
+            event: components["schemas"]["StartsOn"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "when_happens";
         };
         /**
          * Why
@@ -15228,6 +16253,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["EventView"];
         };
+        /** Written[ImportPartDetail] */
+        Written_ImportPartDetail_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["ImportPartDetail"];
+        };
         /** Written[ImportView] */
         Written_ImportView_: {
             /** Change Set Id */
@@ -15381,13 +16414,13 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["ReviewView"];
         };
-        /** Written[RitualView] */
-        Written_RitualView_: {
+        /** Written[RoutineView] */
+        Written_RoutineView_: {
             /** Change Set Id */
             change_set_id: string | null;
             /** Summary */
             summary?: string | null;
-            value: components["schemas"]["RitualView"];
+            value: components["schemas"]["RoutineView"];
         };
         /** Written[RuleView] */
         Written_RuleView_: {
@@ -15396,6 +16429,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["RuleView"];
+        };
+        /** Written[ScriptPage] */
+        Written_ScriptPage_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["ScriptPage"];
         };
         /** Written[SecretView] */
         Written_SecretView_: {
@@ -15428,6 +16469,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["ShownKey"];
+        };
+        /** Written[SkillPage] */
+        Written_SkillPage_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["SkillPage"];
         };
         /** Written[SlowBurnSpace] */
         Written_SlowBurnSpace_: {
@@ -15530,13 +16579,13 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["DecisionView"] | null;
         };
-        /** Written[Union[RitualView, NoneType]] */
-        Written_Union_RitualView__NoneType__: {
+        /** Written[Union[RoutineView, NoneType]] */
+        Written_Union_RoutineView__NoneType__: {
             /** Change Set Id */
             change_set_id: string | null;
             /** Summary */
             summary?: string | null;
-            value: components["schemas"]["RitualView"] | null;
+            value: components["schemas"]["RoutineView"] | null;
         };
         /** Written[WeeklyReviewView] */
         Written_WeeklyReviewView_: {
@@ -15674,6 +16723,11 @@ export interface components {
          * @enum {string}
          */
         jess__commands__costs__limits__Level: "ok" | "near" | "reached";
+        /**
+         * Outcome
+         * @enum {string}
+         */
+        jess__commands__importing__becoming__Outcome: "proposed" | "skipped" | "left_out";
         /**
          * Role
          * @enum {string}
@@ -20145,6 +21199,149 @@ export interface operations {
             };
         };
     };
+    get_part_api_imports_parts__part_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                part_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPartDetail"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_api_imports_questions__question_id__answer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ImportPartDetail_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skip_thing_api_imports_things__thing_id__skipped_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThingSkipped"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ImportPartDetail_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_one_api_imports__import_id__get: {
         parameters: {
             query?: never;
@@ -20305,6 +21502,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Written_Received_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_going_api_imports__import_id__going_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoAsked"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ImportView_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_parts_api_imports__import_id__parts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPartView"][];
                 };
             };
             /** @description No such item */
@@ -22251,7 +23542,7 @@ export interface operations {
             };
         };
     };
-    use_api_library_drafts__draft_id__use_post: {
+    get_skill_draft_api_library_drafts__draft_id__skill_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -22261,6 +23552,48 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillDraft"];
+                };
+            };
+            /** @description No such change waits */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_api_library_drafts__draft_id__use_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["UseEdited"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -22298,6 +23631,320 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_scripts_api_library_scripts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptListed"][];
+                };
+            };
+        };
+    };
+    get_script_api_library_scripts__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScriptPage"];
+                };
+            };
+            /** @description No such script */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_api_library_scripts__name__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveScript"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ScriptPage_"];
+                };
+            };
+            /** @description No such script */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It changed since: `changed_meanwhile` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No program can be run now */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    go_back_api_library_scripts__name__go_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoBackScript"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ScriptPage_"];
+                };
+            };
+            /** @description No such script */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It changed since: `changed_meanwhile` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It no longer passes: `checks_failed` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No program can be run now */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    lock_api_library_scripts__name__locked_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Locked"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ScriptPage_"];
+                };
+            };
+            /** @description No such script */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pin_api_library_scripts__name__pinned_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Pinned"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ScriptPage_"];
+                };
+            };
+            /** @description No such script */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    limit_api_library_scripts__name__space_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForSpace"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ScriptPage_"];
+                };
+            };
+            /** @description No such script */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_services_api_library_services_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceAllowed"][];
+                };
             };
         };
     };
@@ -22368,6 +24015,213 @@ export interface operations {
             };
         };
     };
+    get_skill_api_library_skills__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillPage"];
+                };
+            };
+            /** @description No such skill */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_api_library_skills__name__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSkill"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_SkillPage_"];
+                };
+            };
+            /** @description No such skill */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It changed since: `changed_meanwhile` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bring_back_api_library_skills__name__bring_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_SkillPage_"];
+                };
+            };
+            /** @description No such skill */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    go_back_api_library_skills__name__go_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoBackTo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_SkillPage_"];
+                };
+            };
+            /** @description No such skill */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It can't be used now: `bad_skill` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    lock_api_library_skills__name__locked_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Locked"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_SkillPage_"];
+                };
+            };
+            /** @description No such skill */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     pin_api_library_skills__name__pinned_put: {
         parameters: {
             query?: never;
@@ -22389,11 +24243,60 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Written_NoneType_"];
+                    "application/json": components["schemas"]["Written_SkillPage_"];
                 };
             };
             /** @description No such skill */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    limit_api_library_skills__name__space_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForSpace"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_SkillPage_"];
+                };
+            };
+            /** @description No such skill */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Your own change isn't in use yet: `edit_waits` */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -27006,7 +28909,7 @@ export interface operations {
             };
         };
     };
-    get_rituals_api_rituals_get: {
+    get_routines_api_routines_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -27021,12 +28924,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RitualListed"][];
+                    "application/json": components["schemas"]["RoutineListed"][];
                 };
             };
         };
     };
-    add_ritual_api_rituals_post: {
+    add_routine_api_routines_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -27035,7 +28938,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RitualSpec"];
+                "application/json": components["schemas"]["RoutineSpec"];
             };
         };
         responses: {
@@ -27045,10 +28948,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Written_RitualView_"];
+                    "application/json": components["schemas"]["Written_RoutineView_"];
                 };
             };
-            /** @description No such ritual, part, run or page */
+            /** @description No such routine, part, run or page */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -27064,7 +28967,7 @@ export interface operations {
             };
         };
     };
-    keep_shipped_api_rituals_keep_shipped_post: {
+    keep_shipped_api_routines_keep_shipped_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -27104,7 +29007,7 @@ export interface operations {
             };
         };
     };
-    get_built_in_parts_api_rituals_parts_get: {
+    get_built_in_parts_api_routines_parts_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -27124,7 +29027,7 @@ export interface operations {
             };
         };
     };
-    get_tried_part_api_rituals_parts_tries__run_id__get: {
+    get_tried_part_api_routines_parts_tries__run_id__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -27144,7 +29047,7 @@ export interface operations {
                     "application/json": components["schemas"]["TriedPart"];
                 };
             };
-            /** @description No such ritual, part, run or page */
+            /** @description No such routine, part, run or page */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -27162,7 +29065,7 @@ export interface operations {
             };
         };
     };
-    try_own_part_api_rituals_parts_try_post: {
+    try_own_part_api_routines_parts_try_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -27184,7 +29087,7 @@ export interface operations {
                     "application/json": components["schemas"]["TriedPart"];
                 };
             };
-            /** @description No such ritual, part, run or page */
+            /** @description No such routine, part, run or page */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -27200,7 +29103,7 @@ export interface operations {
             };
         };
     };
-    get_ritual_run_api_rituals_runs__run_id__get: {
+    get_routine_run_api_routines_runs__run_id__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -27217,10 +29120,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RitualRunView"];
+                    "application/json": components["schemas"]["RoutineRunView"];
                 };
             };
-            /** @description No such ritual, part, run or page */
+            /** @description No such routine, part, run or page */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -27238,7 +29141,7 @@ export interface operations {
             };
         };
     };
-    open_part_chat_api_rituals_runs__run_id__parts__part_id__chat_post: {
+    open_part_chat_api_routines_runs__run_id__parts__part_id__chat_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -27259,7 +29162,7 @@ export interface operations {
                     "application/json": components["schemas"]["PartChat"];
                 };
             };
-            /** @description No such ritual, part, run or page */
+            /** @description No such routine, part, run or page */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -27284,12 +29187,12 @@ export interface operations {
             };
         };
     };
-    get_one_ritual_api_rituals__ritual_id__get: {
+    get_one_routine_api_routines__routine_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                ritual_id: string;
+                routine_id: string;
             };
             cookie?: never;
         };
@@ -27301,10 +29204,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RitualView"];
+                    "application/json": components["schemas"]["RoutineView"];
                 };
             };
-            /** @description No such ritual, part, run or page */
+            /** @description No such routine, part, run or page */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -27322,18 +29225,18 @@ export interface operations {
             };
         };
     };
-    change_ritual_api_rituals__ritual_id__put: {
+    change_routine_api_routines__routine_id__put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                ritual_id: string;
+                routine_id: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RitualSpec"];
+                "application/json": components["schemas"]["RoutineSpec"];
             };
         };
         responses: {
@@ -27343,10 +29246,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Written_RitualView_"];
+                    "application/json": components["schemas"]["Written_RoutineView_"];
                 };
             };
-            /** @description No such ritual, part, run or page */
+            /** @description No such routine, part, run or page */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -27362,12 +29265,12 @@ export interface operations {
             };
         };
     };
-    remove_ritual_api_rituals__ritual_id__delete: {
+    remove_routine_api_routines__routine_id__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                ritual_id: string;
+                routine_id: string;
             };
             cookie?: never;
         };
@@ -27382,7 +29285,7 @@ export interface operations {
                     "application/json": components["schemas"]["Written_NoneType_"];
                 };
             };
-            /** @description No such ritual, part, run or page */
+            /** @description No such routine, part, run or page */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -27400,14 +29303,14 @@ export interface operations {
             };
         };
     };
-    get_ritual_runs_api_rituals__ritual_id__runs_get: {
+    get_routine_runs_api_routines__routine_id__runs_get: {
         parameters: {
             query?: {
                 limit?: number;
             };
             header?: never;
             path: {
-                ritual_id: string;
+                routine_id: string;
             };
             cookie?: never;
         };
@@ -27419,10 +29322,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RitualRunView"][];
+                    "application/json": components["schemas"]["RoutineRunView"][];
                 };
             };
-            /** @description No such ritual, part, run or page */
+            /** @description No such routine, part, run or page */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -27985,7 +29888,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Written_Union_RitualView__NoneType__"];
+                    "application/json": components["schemas"]["Written_Union_RoutineView__NoneType__"];
                 };
             };
             /** @description `no_wrap`: you removed the wrap */

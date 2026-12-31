@@ -5,7 +5,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 ## 3. Time engine and solver (agreed, first pass)
 
 ### 3.1 Wakes
-- **One `wakes` table:** each row is the next time something needs attention: a routine occurrence, a condition check, a nudge, a decide-by, a joint session, a reminder.
+- **One `wakes` table:** each row is the next time something needs attention: a routine occurrence, a condition check, a nudge, a decide-by, a task you do together, a reminder.
 - A loop in the worker claims due wakes (`FOR UPDATE SKIP LOCKED`), then sleeps until the next one (at most 60 s). When a nearer wake is inserted, Postgres `LISTEN/NOTIFY` wakes the loop at once. No cron jobs, no LLM heartbeat [features §8].
 - **Claimed once:** claiming a wake records its run in `runs` (§2.4) and queues the run's job in the same transaction, so two workers or two passes of the loop can't both take it. While the update pause is on (§1.10), no wake is claimed.
 - **A run that doesn't finish runs again.** A run interrupted by an update, a crash or a stopped worker never records a result: its wake becomes due again and follows §3.4. A run's database writes commit with its result, so they apply once; an effect outside Jess is never run twice: the side-effect journal (§1.5) marks one cut short as uncertain.
@@ -96,7 +96,7 @@ If the server was down when something should have fired (during an update, a cra
 ### 3.9 Capacity statistics
 - A nightly script compares planned with done per weekday, mode and window over the last few weeks, and separates slips caused by outside events (a meeting added) from overcommitment [features §9c]. Trip and time-off days are excluded from the baseline.
 - The solver plans to the typical amount you actually complete, plus a buffer.
-- Drift (chronic slipping, estimates far off) goes to the weekly session with Jess, not to a notification.
+- Drift (chronic slipping, estimates far off) is an Inbox card, never a notification.
 
 ### 3.10 Time zones and trips
 - **Every window, routine and reminder has a time-zone mode:**
@@ -135,7 +135,7 @@ What's acceptable during time off differs for every person and every trip (a ski
 - Table: `time_off` (start, end, description, typed rules, profile used) and `time_off_profiles` (name, description, typed rules).
 
 ### 3.12 Notifications
-- **Only five kinds can push** [features §22]: a decision whose deadline would pass before your next check-in; a failure of something you depend on; something you asked to be told about, at a time or on a condition (§3.3); your check-in times; a working session with Jess starting. Everything else goes to the inbox only. The kinds are an enum in code; no model can create a new kind.
+- **Only five kinds can push** [features §22]: a decision whose deadline would pass before your next check-in; a failure of something you depend on; something you asked to be told about, at a time or on a condition (§3.3); your check-in times; a task you do together with Jess starting. Everything else goes to the inbox only. The kinds are an enum in code; no model can create a new kind.
 - **Gate in code**, applied to every candidate notification:
   1. **Time off** (§3.11): only what the period's rules let through.
   2. **Quiet hours** (outside your personal and work windows, in your current zone, §3.10): held until they end, except explicit reminders and check-ins (D162).
@@ -151,13 +151,16 @@ What's acceptable during time off differs for every person and every trip (a ski
 - Each notification opens its card directly. "Less of this" is a row for that kind of card, or that routine or connection for a failure: from then on, what it covers goes to the check-in instead (D154). It is a command, with undo.
 - Every notification, held or sent, is recorded in `notifications` with its reason, so Activity can answer "why did you ping me?".
 
-### 3.13 Rituals
-- **A ritual is a routine** (§3.1) with an ordered list of parts (D156). A part is of a kind built in code, with typed settings, or your own: a name, what you want in your words, and optionally a brain page to keep it on.
+### 3.13 Routines
+- **A routine of yours** (§3.1) is an ordered list of parts (D156, D165). A part is of a kind built in code, with typed settings; your own: a name, what you want in your words, and optionally a brain page to keep it on; or a script or a skill of the library, with its settings (§4.6).
 - **Built-in parts are queries.** Each returns typed rows and their links, or nothing, and then isn't shown. One call of a model per brief or wrap words them (typed output, §4.2), from those rows only. Rows that came from outside words, such as an email's subject, go in as outside text (§1.3), and make no tool call possible. If the call fails or the spending limit is reached, the rows are shown as they are.
 - **Your own part** is an agent run with your words as its instructions, the tools of a chat and its limits (§1.3): in the review it is a chat you answer, elsewhere it ends in a few lines. Its effects follow the trust ladder. It can't change its own words, schedule or tools.
+- **Parts with a run go one after the other,** each given what started the routine and what the parts before it found, typed when a script gave it. A script calls no model.
+- **Started by an event,** a routine keeps from when it looks, and each event it found once, by a key of the event's own, so an outage loses none and repeats none. Several that wait make one run. Its first words may be someone else's: that run is tainted from its start (§1.3).
+- **Asked for in a chat,** its first run ends in a card with what each part gave, and only your yes to that card turns it on.
 - **A page from your template:** a copy of a brain page you named, a new one per time. Jess writes only inside the parts marked for it; code refuses a write that changes anything else.
-- **Default times** come from the windows, and work ends with those that are for work (§3.6): a ritual keeps `follows hours` or a time and days of its own. A change of windows moves the next wake.
-- **What a ritual showed is kept** with its run, so an earlier brief can be read again. What was answered in it is on the cards and items themselves.
+- **Default times** come from the windows, and work ends with those that are for work (§3.6): a routine keeps `follows hours` or a time and days of its own. A change of windows moves the next wake.
+- **What a routine showed is kept** with its run, so an earlier brief can be read again. What was answered in it is on the cards and items themselves.
 - **The weekly review** keeps where you stopped and what you settled. Its objectives are proposals until you keep them (`week_objectives`, §3.5). One that is open or skipped for a week is one row, and its card follows it (D125).
 - **Slow burn** (D158) is a query: open items of yours in a space that has it on, with no block, objective, step done or edit of yours for 4 weeks, not waiting, blocked or left alone. How often each was passed over is kept with it.
 - **Put off** (D159) counts, for an item, the times a block of its passed without it being done and was moved, by Jess or by you, since it was last worked on. An event that took its place doesn't count.

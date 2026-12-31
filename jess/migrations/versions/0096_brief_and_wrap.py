@@ -1,5 +1,5 @@
 """
-The rituals Jess ships, how long a task took, and the messages that left the send list
+The routines Jess ships, how long a task took, and the messages that left the send list
 
 Revision ID: 0096
 Revises: 0095
@@ -30,9 +30,11 @@ _LEFT = "send_list_left"
 
 
 def upgrade() -> None:
-    op.add_column("rituals", sa.Column("shipped", sa.Text(), nullable=True))
-    op.create_check_constraint(op.f("ck_rituals_shipped"), "rituals", "shipped IN ('brief', 'wrap', 'send_list')")
-    op.create_unique_constraint(op.f("uq_rituals_user_id_shipped"), "rituals", ["user_id", "shipped"])
+    op.add_column("made_routines", sa.Column("shipped", sa.Text(), nullable=True))
+    op.create_check_constraint(
+        op.f("ck_made_routines_shipped"), "made_routines", "shipped IN ('brief', 'wrap', 'send_list')"
+    )
+    op.create_unique_constraint(op.f("uq_made_routines_user_id_shipped"), "made_routines", ["user_id", "shipped"])
     # One that Jess ships goes on without a test-fire
     op.alter_column("routines", "tested_run_id", nullable=True)
     op.add_column("items", sa.Column("took", sa.Text(), nullable=True))
@@ -59,5 +61,5 @@ def downgrade() -> None:
     # The release before has no routine that was never tried: its wake goes with it
     op.execute("DELETE FROM routines WHERE tested_run_id IS NULL")
     op.alter_column("routines", "tested_run_id", nullable=False)
-    op.drop_constraint(op.f("uq_rituals_user_id_shipped"), "rituals", type_="unique")
-    op.drop_column("rituals", "shipped")
+    op.drop_constraint(op.f("uq_made_routines_user_id_shipped"), "made_routines", type_="unique")
+    op.drop_column("made_routines", "shipped")

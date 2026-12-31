@@ -5,7 +5,7 @@ import { renderAt } from "@/test/app";
 import { dayView } from "@/test/day";
 import { fakeJess } from "@/test/fake-jess";
 import { PICKED, READS } from "@/test/fake-models";
-import { lastRuns, part, ritualRun, row } from "@/test/fake-runs";
+import { lastRuns, part, routineRun, row } from "@/test/fake-runs";
 import { inboxTests, tap } from "@/test/inbox";
 
 inboxTests();
@@ -28,7 +28,7 @@ const MATTERS = part("brief.matters", "What matters most", {
 });
 
 /** Jess with this brief, and what slipped the day before. */
-function jess(brief: ReturnType<typeof ritualRun>, choices = PICKED) {
+function jess(brief: ReturnType<typeof routineRun>, choices = PICKED) {
   const done: string[] = [];
   const fake = fakeJess([], {
     "GET /api/days/*": (url) => {
@@ -37,9 +37,9 @@ function jess(brief: ReturnType<typeof ritualRun>, choices = PICKED) {
     },
     "GET /api/models/roles": () => Response.json(choices),
     ...lastRuns({ brief }),
-    "GET /api/rituals": () => {
+    "GET /api/routines": () => {
       if (fake.state.offline) throw new TypeError("Failed to fetch");
-      return lastRuns({ brief })["GET /api/rituals"]?.(new URL(location.origin), {
+      return lastRuns({ brief })["GET /api/routines"]?.(new URL(location.origin), {
         method: "GET",
         headers: new Headers(),
         body: null,
@@ -73,7 +73,7 @@ const brief = () => screen.findByRole("region", { name: "Your morning brief" });
 
 it("shows the brief over the day until you close it, then behind its link", async () => {
   jess(
-    ritualRun(
+    routineRun(
       "brief",
       MORNING,
       [
@@ -115,7 +115,7 @@ it("finishes what slipped yesterday with I did it, and reads the brief aloud wit
     link: { to: "item", id: "prices" },
   });
   const since = part("brief.since", "Since yesterday", { rows: [slipped] });
-  const { done } = jess(ritualRun("brief", MORNING, [since]), READS);
+  const { done } = jess(routineRun("brief", MORNING, [since]), READS);
   const { queryClient } = renderAt("/today");
   const card = within(await brief());
   expect(card.getByText("Moved to today 11:00")).toBeInTheDocument();
@@ -133,7 +133,7 @@ it("finishes what slipped yesterday with I did it, and reads the brief aloud wit
 it("shows someone else's words, and yours, as text", async () => {
   const html = '<img src="x" onerror="alert(1)">';
   jess(
-    ritualRun("brief", MORNING, [
+    routineRun("brief", MORNING, [
       part("brief.answers", "Messages to answer", {
         rows: [row(`Kim: ${html}`, { untrusted: true })],
       }),
@@ -149,7 +149,7 @@ it("shows someone else's words, and yours, as text", async () => {
 });
 
 it("can be read offline, from the device", async () => {
-  const { state } = jess(ritualRun("brief", MORNING, [MATTERS]));
+  const { state } = jess(routineRun("brief", MORNING, [MATTERS]));
   const first = renderAt("/today");
   await brief();
   await screen.findByRole("region", { name: "Your day" });

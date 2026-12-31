@@ -41,25 +41,25 @@ async def desk(
 
 async def ask(desk: SkillDesk, said: str, *judged: Any) -> dict[str, Any]:  # noqa: ANN401
     """Done in two steps, in a new chat, which is read once all it led to is done."""
-    chats = desk.rituals.chats
+    chats = desk.routines.chats
     steps = [calls("items_search", text="invoice"), calls("spaces_list"), says("12 hours")]
     chats.outside.answers = [*steps, *judged]
     chat = await chats.talk(said)
-    await desk.rituals.work()
+    await desk.routines.work()
     assert chats.outside.answers == []
     return await chats.read(f"/chats/{chat['id']}")
 
 
 async def answer(desk: SkillDesk, card: dict[str, Any], *, yes: bool) -> None:
     body = {"version": card["version"], "answer": {"template": "confirm", "confirmed": yes}}
-    await desk.rituals.chats.write("POST", f"/decisions/{card['id']}/answer", body)
-    await desk.rituals.chats.replied()
+    await desk.routines.chats.write("POST", f"/decisions/{card['id']}/answer", body)
+    await desk.routines.chats.replied()
 
 
 async def test_one_offer_the_second_time_and_none_after_a_no(desk: SkillDesk, monkeypatch: pytest.MonkeyPatch) -> None:
     first = await ask(desk, ASKS[0])
     assert first["question"] is None
-    assert await desk.rituals.rows("SELECT id FROM runs WHERE kind = 'model'") == []
+    assert await desk.routines.rows("SELECT id FROM runs WHERE kind = 'model'") == []
 
     used = noted(monkeypatch)
     card = (await ask(desk, ASKS[1], calls("final_result", **JUDGED)))["question"]
@@ -67,25 +67,25 @@ async def test_one_offer_the_second_time_and_none_after_a_no(desk: SkillDesk, mo
     assert card["payload"]["title"] == "Make this a script?"
     assert "it costs nothing" in card["payload"]["line"]
     # It read your words, and nothing of what the work read
-    told = str(desk.rituals.chats.asked()["messages"])
+    told = str(desk.routines.chats.asked()["messages"])
     assert ASKS[0] in told
     assert "12 hours" not in told
 
-    asked = len(desk.rituals.chats.outside.calls)
+    asked = len(desk.routines.chats.outside.calls)
     await answer(desk, card, yes=False)
-    assert len(desk.rituals.chats.outside.calls) == asked
+    assert len(desk.routines.chats.outside.calls) == asked
     assert (await ask(desk, ASKS[2], calls("final_result", **JUDGED)))["question"] is None
-    assert len(await desk.rituals.rows("SELECT id FROM decisions")) == 1
+    assert len(await desk.routines.rows("SELECT id FROM decisions")) == 1
 
 
 async def test_yes_writes_it_in_the_chat_where_it_was_done(desk: SkillDesk) -> None:
     await ask(desk, ASKS[0])
     chat = await ask(desk, ASKS[1], calls("final_result", **{**JUDGED, "form": "skill"}))
     assert chat["question"]["payload"]["title"] == "Make this a skill?"
-    desk.rituals.chats.outside.answers = [says("Each time, I add up the hours.")]
+    desk.routines.chats.outside.answers = [says("Each time, I add up the hours.")]
     await answer(desk, chat["question"], yes=True)
-    assert "make it a skill" in str(desk.rituals.chats.asked()["messages"][-1])
-    after = await desk.rituals.chats.read(f"/chats/{chat['id']}")
+    assert "make it a skill" in str(desk.routines.chats.asked()["messages"][-1])
+    after = await desk.routines.chats.read(f"/chats/{chat['id']}")
     assert (after["question"], after["messages"][-1]["text"]) == (None, "Each time, I add up the hours.")
 
 
@@ -109,4 +109,4 @@ async def test_another_task_or_one_with_nothing_to_keep_is_not_asked_about(desk:
     nothing = {**JUDGED, "different": None, "before": None, "after": None}
     assert (await ask(desk, ASKS[1], calls("final_result", **{**nothing, "same": False})))["question"] is None
     assert (await ask(desk, ASKS[2], calls("final_result", **{**nothing, "form": "nothing"})))["question"] is None
-    assert await desk.rituals.rows("SELECT id FROM decisions") == []
+    assert await desk.routines.rows("SELECT id FROM decisions") == []

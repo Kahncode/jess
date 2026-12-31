@@ -12,12 +12,14 @@ _BY_TRIGGER = {
     "wake": GivenTo.ROUTINE,
     "test_fire": GivenTo.ROUTINE,
     "background": GivenTo.BACKGROUND,
-    "ritual": GivenTo.RITUAL,
+    "routine_part": GivenTo.ROUTINE_PART,
     # No trigger of its own: a chat's turn
     "interview": GivenTo.INTERVIEW,
     "run": GivenTo.SUB_RUN,
     # No trigger of its own either: a sub-run
     "researcher": GivenTo.RESEARCHER,
+    # Nor this one: a run of the background
+    "import": GivenTo.IMPORT,
 }
 
 # A try of a part changes nothing (features §10): only what reads. Named one by one, so that a new tool isn't given, and
@@ -37,7 +39,7 @@ _IN_A_TRY = frozenset(
         "people_history",
         "plan_read",
         "read_source",
-        "rituals_read",
+        "routines_read",
         "rules_read",
         "search_sources",
         "settings_read",
@@ -88,7 +90,7 @@ def grants_for(kind: RunKind, trigger: str) -> frozenset[str]:
     """The names of the tools such a run gets, for `NewRun.grants`. Only an agent's run has any."""
     if kind is not RunKind.AGENT:
         return frozenset()
-    if trigger == "ritual_try":
+    if trigger == "part_try":
         return _IN_A_TRY
     if trigger == "agents_chat":
         # You write there: what you ask for is yours

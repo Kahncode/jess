@@ -13,7 +13,7 @@ from jess.commands import Actor, execute
 from jess.commands.notifications.less import MOST_TOGETHER, LessView, SayLess, TellAgain, list_less
 from jess.commands.notifications.quiet import quiet_times
 from jess.commands.notifications.read import NotificationView, list_notifications
-from jess.commands.rituals.hours import your_hours
+from jess.commands.routines.hours import your_hours
 from jess.commands.series import clock
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])

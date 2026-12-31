@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.ai.failures import ModelCallError
 from jess.commands.layer import Actor, Command, Done, execute, record_entry
 from jess.commands.library.changing import look_over
+from jess.commands.library.decided import is_locked
 from jess.commands.library.recorded import Library
 from jess.commands.planning import arriving, own_answers
 from jess.commands.planning.own_words import Asked, OwnRule
@@ -76,7 +77,7 @@ class FollowMended(Command[None]):
 
 
 async def broke(work: Work, asked: Asked, why: str) -> None:
-    """In the plan that asked it. Nothing for a card's rule, one you changed since, or one being mended or given up on."""
+    """In the plan that asked it. Nothing for a card's rule, one you changed since or locked, or one being mended or given up on."""
     if why not in _DID and _RAISED.fullmatch(why) is None:
         return
     said = asked.rule.said
@@ -85,7 +86,7 @@ async def broke(work: Work, asked: Asked, why: str) -> None:
         in_use = select(LibraryFile.in_use).where(LibraryFile.path == script_path(said.script))
         if rule != said or (await session.execute(in_use)).scalar_one_or_none() != said.version:
             return
-        if await _is_known(session, said):
+        if await is_locked(session, said.script) or await _is_known(session, said):
             return
         given = {"week": asked.week, "tasks": list(asked.tasks.values()), "why": why}
         await _queue(session, asked.rule.id, said, given)

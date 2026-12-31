@@ -108,6 +108,7 @@ async def import_desk(
 async def fill_imports(session: AsyncSession) -> None:
     """A row in each table of imports."""
     await execute(session, await COMMANDS["imports.decide"].example(session), actor=Actor.YOU)
+    await execute(session, await COMMANDS["imports.answer"].example(session), actor=Actor.YOU)
     await session.execute(
         text(
             "INSERT INTO import_files (import_id, number, user_id, name, size_bytes)"

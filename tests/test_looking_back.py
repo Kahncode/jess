@@ -50,7 +50,7 @@ async def desk(
 
 async def corrected(desk: SkillDesk) -> None:
     """A chat that followed the skill, then you said what it gave is wrong."""
-    chats = desk.rituals.chats
+    chats = desk.routines.chats
     chats.outside.answers = [calls("skills_read", name="minutes"), says("A long page")]
     chat = await chats.talk("Write my minutes")
     chats.outside.answers = [calls("skills_corrected", name="minutes", said=SHORTER), says("One line")]
@@ -58,7 +58,7 @@ async def corrected(desk: SkillDesk) -> None:
 
 
 async def looks(desk: SkillDesk) -> list[dict[str, Any]]:
-    return await desk.rituals.rows("SELECT result, tainted FROM runs WHERE kind = 'model' ORDER BY id")
+    return await desk.routines.rows("SELECT result, tainted FROM runs WHERE kind = 'model' ORDER BY id")
 
 
 async def test_a_correction_changes_the_skill_once_and_leads_to_nothing_more(
@@ -67,15 +67,15 @@ async def test_a_correction_changes_the_skill_once_and_leads_to_nothing_more(
     await corrected(desk)
     used = noted(monkeypatch)
     desk.outside.answers = [calls("final_result", **LESSON)]
-    await desk.rituals.work()
+    await desk.routines.work()
     assert frozenset().union(*used) == MODEL_RUNS["runs.look_back", "yours"].commands
     assert "on a phone" in str((await desk.settle())["minutes"].text)
-    told = str(desk.rituals.chats.asked()["messages"])
+    told = str(desk.routines.chats.asked()["messages"])
     assert SHORTER in told
     assert await looks(desk) == [{"result": "progress", "tainted": False}]
-    assert await desk.rituals.rows("SELECT id FROM decisions") == []
+    assert await desk.routines.rows("SELECT id FROM decisions") == []
     due = "SELECT id FROM procrastinate_jobs WHERE status = 'todo' AND task_name = 'runs.once_quiet'"
-    assert await desk.rituals.rows(due) == []
+    assert await desk.routines.rows(due) == []
 
 
 async def test_a_lesson_from_someone_elses_words_is_a_draft_whatever_the_settings(
@@ -83,10 +83,10 @@ async def test_a_lesson_from_someone_elses_words_is_a_draft_whatever_the_setting
 ) -> None:
     """The commands that put it in use refuse the run too (`tests/test_skills_security.py`)."""
     await corrected(desk)
-    await desk.rituals.rows("UPDATE runs SET tainted = true WHERE chat_id IS NOT NULL RETURNING id")
+    await desk.routines.rows("UPDATE runs SET tainted = true WHERE chat_id IS NOT NULL RETURNING id")
     desk.outside.answers = [calls("final_result", **LESSON)]
     used = noted(monkeypatch)
-    await desk.rituals.work()
+    await desk.routines.work()
     assert frozenset().union(*used) == MODEL_RUNS["runs.look_back", "shared"].commands
     assert (await desk.settle())["minutes"].text == skill()
     (draft,) = await desk.drafts()
@@ -95,14 +95,14 @@ async def test_a_lesson_from_someone_elses_words_is_a_draft_whatever_the_setting
 
 
 async def test_nothing_to_learn_or_turned_off_costs_nothing(desk: SkillDesk) -> None:
-    chats = desk.rituals.chats
+    chats = desk.routines.chats
     chats.outside.answers = [calls("spaces_list"), says("Two spaces")]
     await chats.talk("Which spaces do I have?")
     async with chats.work.transaction() as session:
         await execute(session, ChangeSettings(looks_back=False), actor=Actor.YOU)
     await corrected(desk)
     asked = len(chats.outside.calls)
-    await desk.rituals.work()
+    await desk.routines.work()
     assert (len(chats.outside.calls), await looks(desk)) == (asked, [])
 
 
@@ -110,22 +110,22 @@ async def test_it_changes_only_what_it_was_shown(desk: SkillDesk) -> None:
     await corrected(desk)
     other = {**LESSON, "name": "theme", "text": skill("Always red.", "theme")}
     desk.outside.answers = [calls("final_result", **other), calls("final_result", change="nothing")]
-    await desk.rituals.work()
+    await desk.routines.work()
     assert desk.outside.answers == []
     assert "Always red" not in str((await desk.settle())["theme"].text)
     assert await looks(desk) == [{"result": "silent", "tainted": False}]
 
 
 async def test_what_you_undo_once_it_ended_is_looked_back_on(desk: SkillDesk) -> None:
-    chats = desk.rituals.chats
+    chats = desk.routines.chats
     async with chats.work.transaction() as session:
         home = str(await space(session, "Home"))
     chats.outside.answers = [calls("items_create", title="Paint", space_id=home), says("Added")]
     await chats.talk("Remind me to paint")
-    await desk.rituals.work()
+    await desk.routines.work()
     assert await looks(desk) == []
-    (turn,) = await desk.rituals.rows("SELECT change_set_id FROM runs WHERE chat_id IS NOT NULL")
-    await desk.rituals.undo(turn)
+    (turn,) = await desk.routines.rows("SELECT change_set_id FROM runs WHERE chat_id IS NOT NULL")
+    await desk.routines.undo(turn)
     chats.outside.answers = [calls("final_result", change="nothing")]
-    await desk.rituals.work()
+    await desk.routines.work()
     assert await looks(desk) == [{"result": "silent", "tainted": False}]

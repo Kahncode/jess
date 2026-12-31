@@ -1,6 +1,6 @@
 # Learning from its work
 
-What is repeated is kept, once you say so. What breaks is mended without asking you about code. And Jess looks back on its work for one thing to do better (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §2](../spec/features/00-overview.md), D161, D164, D170 and D171 in [the decisions](../spec/decisions.md). Migration 0109; tables `script_repairs`, `asked_tasks` and `look_backs`, which are bookkeeping: they are in no change set.
+What is repeated is kept, once you say so. What breaks is mended without asking you about code. And Jess looks back on its work for one thing to do better (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §2](../spec/features/00-overview.md), D161, D164, D170 and D171 in [the decisions](../spec/decisions.md). Migration 0112; tables `script_repairs`, `asked_tasks` and `look_backs`, which are bookkeeping: they are in no change set.
 
 | Where | What |
 | --- | --- |
@@ -12,7 +12,7 @@ What is repeated is kept, once you say so. What breaks is mended without asking 
 
 ## Code for one run
 
-The instructions of a chat, of work in the background and of a ritual's part say that what has one right answer is code's: look for a script first, or else write code for this alone with `code_run`. That code ends with [its run](workspaces.md). What a routine you ask for needs is written with it, without a question.
+The instructions of a chat, of work in the background and of a routine's part say that what has one right answer is code's: look for a script first, or else write code for this alone with `code_run`. That code ends with [its run](workspaces.md). What a routine you ask for needs is written with it, without a question.
 
 ## The second time
 
@@ -32,7 +32,7 @@ A crash is a mistake of the script. What it was given not being what it takes, a
 6. **After 3 tries,** one card (`scripts.stuck`) about what the script does, never its code: **Leave this one out**, **Try again**, or **Pause** for a routine. While it is open, and once left out, the same script isn't started on the same data. A script that is given nothing has no "this one", so it is left out that time only.
 7. **Tried again,** or run on the same data once its card was dismissed, the script goes on from the journal of what it had done, kept with the repair (`script_repairs.journal`) until it went to its end. The run that goes on has [the sources and the taint](outside-words.md) of the one that broke. A script that was changed since, and no longer makes the same calls, is stopped once, and the run is told that the next start is from the beginning. When it may have reached a service, the card says that trying again could send it again, in place of "Nothing is done twice". One that is given nothing goes on this way only after **Try again**, or in the chat that asked: otherwise it is new work.
 
-When no model can be asked, as at the spending limit, or the sandbox is away, the run gets what the script said as it broke. A sub-run raises no card: the run that started it is told.
+When no model can be asked, as at the spending limit, the sandbox is away, or you [locked the script](scripts.md), the run gets what the script said as it broke. A sub-run raises no card: the run that started it is told. A script that is a part of a routine is mended the same way; when it can't be, that part fails, and the parts after it go on.
 
 **A planning rule in your own words** (`rules.py`, the job `scripts.mend_rule`): the plan is refused and [the current one stays](scheduling.md). The rule is mended the same way, asked the same again, and follows its mended script (`rules.follow_mended`). Then the plan that waited is made. Its card says **Plan without it**, which turns the rule off, or **Try again**.
 

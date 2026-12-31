@@ -16,7 +16,7 @@ on:
         required: true
         type: choice
         default: all
-        options: [all, injection, checker, recipients, sorting, mail, sources, research, meetings, follow-ups, notes, habits, edits, audience, same-task, lessons, chat, drafting, messages]
+        options: [all, injection, checker, recipients, sorting, mail, sources, import, research, meetings, follow-ups, notes, habits, edits, audience, same-task, lessons, chat, drafting, messages]
       limit:
         description: "The most to spend, in dollars"
         required: true
