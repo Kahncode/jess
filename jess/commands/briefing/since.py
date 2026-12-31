@@ -10,7 +10,7 @@ from jess.commands.briefing.slipped import slipped_rows
 from jess.commands.calendars.days import starts, zone_or_utc
 from jess.commands.items.common import OPEN_STATUSES, OriginKind
 from jess.commands.layer import Actor
-from jess.commands.rituals.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
+from jess.commands.routines.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
 from jess.db.effect_models import EffectRow
 from jess.db.item_models import Item
 from jess.db.models import ChangeSet

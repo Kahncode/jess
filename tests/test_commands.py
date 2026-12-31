@@ -22,7 +22,7 @@ from jess.db.models import ChangeSet
 WRITTEN_TABLES: LiteralString = """
     SELECT c.relname::text FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
     WHERE t.tgname = 'record_change' UNION SELECT 'push_subscriptions' UNION SELECT 'sessions'
-    UNION SELECT 'import_pieces' UNION SELECT 'agent_tokens' ORDER BY 1
+    UNION SELECT 'import_pieces' UNION SELECT 'import_parts' UNION SELECT 'agent_tokens' ORDER BY 1
 """
 
 

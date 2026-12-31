@@ -128,7 +128,8 @@ Granted per run, checked three times:
 - **Sandbox** is the heavy resource: background work gets a capped share (e.g. 2 runs); chat-initiated runs come first and can always start.
 - **Long work from chat** becomes a background job linked to the thread, which stays responsive and posts the result.
 - **Waiting for you never holds a worker.** A background run that needs an approval or an answer stores its state, parks the decision card and ends; a new run resumes from the stored state when you answer (§4.1).
-- Queue priority: chat → scheduled routines → background (Jess's backlog, slow-burn prep).
+- Queue priority: chat → scheduled routines → background (the work Jess took, slow-burn prep).
+- **Jess's own tasks:** a task owned by Jess has one run at a time, queued in the transaction that makes it Jess's, and again when what it waited for is there. It starts when no limit, pause or wait holds it. Each run ends as `done`, `progress`, `needs_you`, `waiting` (on someone else) or `failed`, with what it made on the task. A run that made progress is followed by another only while each one gets further, and by three at most before it asks or gives the task back.
 - Per-container CPU and memory limits in Compose.
 
 ### 1.9 Access and login

@@ -10,7 +10,7 @@ from sqlalchemy.orm import aliased
 from jess.commands.mail_replies.kept import open_in
 from jess.commands.mail_replies.offering import cards_of
 from jess.commands.people.views import Channel
-from jess.commands.rituals.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
+from jess.commands.routines.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
 from jess.db.connection_models import Connection
 from jess.db.mail_models import EmailRow
 from jess.db.mail_sorting_models import MailCorrection, SortedEmail

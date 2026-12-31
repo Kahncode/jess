@@ -15,7 +15,8 @@ from sqlalchemy import insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.connections.incidents import CloseConnectionCards
-from jess.commands.decisions.beside import Beside, FoundBeside
+from jess.commands.decisions.beside import Beside
+from jess.commands.decisions.found import FoundBeside
 from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ChooseAnswer, ChoosePayload, Option, Template

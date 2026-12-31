@@ -1,5 +1,5 @@
 // Automations (features §9, jess-automations.js): everything Jess does by itself, in its groups, beside the one open.
-// On top, how many run, wait and failed, Add a ritual and Pause a space; while a space is paused, that, with Resume. On a phone the
+// On top, how many run, wait and failed, Add a routine and Pause a space; while a space is paused, that, with Resume. On a phone the
 // open one replaces the list.
 
 import { useQuery } from "@tanstack/react-query";
@@ -10,12 +10,12 @@ import type { Schemas } from "@/api/client";
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
 import type { Formatter } from "@/lib/format";
-import { NewRitual } from "@/routes/rituals/adding";
-import { useRitualWrites } from "@/routes/rituals/writes";
+import { NewRoutine } from "@/routes/routines/adding";
+import { useRoutineWrites } from "@/routes/routines/writes";
 import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
 import { SpacePauseCard } from "./cards";
-import { type Automation, counts, idOf, NEW_RITUAL } from "./data";
+import { type Automation, counts, idOf, NEW_ROUTINE } from "./data";
 import { AutomationList } from "./list";
 import { AutomationPane } from "./pane";
 import { useAutomations } from "./use-automations";
@@ -70,7 +70,7 @@ function Top({
           <p className="small muted">{line}</p>
         </div>
         <Button action="add" onClick={onAdd}>
-          Add a ritual
+          Add a routine
         </Button>
         <Button
           action="pause"
@@ -96,13 +96,13 @@ function Top({
   );
 }
 
-/** Adding a ritual, in the pane: once it is there it runs once, and opens. */
+/** Adding a routine, in the pane: once it is there it runs once, and opens. */
 function Adding({ writes }: { writes: AutomationWrites }) {
   const navigate = useNavigate();
-  const rituals = useRitualWrites();
+  const routines = useRoutineWrites();
   return (
-    <NewRitual
-      writes={rituals}
+    <NewRoutine
+      writes={routines}
       onAdded={(routine) => {
         void navigate({
           to: "/automations",
@@ -134,7 +134,7 @@ export function AutomationsScreen({ open }: { open?: string | undefined }) {
           <Top
             line={topLine(format, state.all)}
             writes={writes}
-            onAdd={() => void navigate({ to: "/automations", search: { open: NEW_RITUAL } })}
+            onAdd={() => void navigate({ to: "/automations", search: { open: NEW_ROUTINE } })}
           />
         )}
       </div>

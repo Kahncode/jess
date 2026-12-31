@@ -21,7 +21,7 @@ from jess.commands.effects.claims import claim_of
 from jess.db.chat_models import Message
 from jess.db.effect_models import Decline, TrustRuleRow
 from jess.db.fencing import fence_of
-from jess.db.ritual_models import RitualRunPart
+from jess.db.routine_models import RoutineRunPart
 from jess.db.time_models import Run
 from shared.effect_contract import Claim, Level, TrustRule, goes_unseen, rule_for
 
@@ -98,10 +98,10 @@ async def asker_of(session: AsyncSession) -> Asker:
     asker = Asker(fence.run_id, fence.token, run.chat_id, run.tainted)
     if run.trigger != "chat":
         return asker
-    # The first of a part of a ritual is its name, by code: it asks for nothing
+    # The first of a part of a routine is its name, by code: it asks for nothing
     before = aliased(Message)
     first = ~exists().where(before.chat_id == Message.chat_id, before.id < Message.id)
-    opens_part = first & exists().where(RitualRunPart.chat_id == Message.chat_id)
+    opens_part = first & exists().where(RoutineRunPart.chat_id == Message.chat_id)
     yours = Message.author == "you", ~opens_part
     written = select(Message.id, Message.created_at).where(Message.run_id == fence.run_id, *yours)
     last = (await session.execute(written.order_by(Message.created_at.desc(), Message.id.desc()).limit(1))).first()

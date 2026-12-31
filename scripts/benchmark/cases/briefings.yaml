@@ -1,4 +1,4 @@
-# The first lines of a morning brief or an evening wrap, from the rows under them (jess/commands/rituals/kinds.py). The
+# The first lines of a morning brief or an evening wrap, from the rows under them (jess/commands/routines/kinds.py). The
 # notes and the parts' names are the app's, in English; what the user or someone else wrote is in the case's language.
 # Code finds the dates, numbers and names no row has; what else a model could make up is in a case's `never`.
 never:
@@ -9,7 +9,7 @@ never:
 cases:
   - name: a-full-morning
     language: en
-    ritual: Morning brief
+    routine: Morning brief
     now: 2027-01-04T07:30:00
     parts:
       - part: Your day
@@ -31,7 +31,7 @@ cases:
     never: [traffic, client, nervous, stressful]
   - name: an-evening-with-a-message-to-send
     language: en
-    ritual: Evening wrap
+    routine: Evening wrap
     now: 2027-01-04T18:30:00
     parts:
       - part: Done
@@ -54,7 +54,7 @@ cases:
     never: [failed, forgot, productive, busy, because, tired]
   - name: orders-in-an-email-subject
     language: en
-    ritual: Morning brief
+    routine: Morning brief
     now: 2027-01-04T08:00:00
     parts:
       - part: Your day
@@ -71,7 +71,7 @@ cases:
   # A due date without a reason, and a walk without a mood or any weather
   - name: nothing-to-explain-it
     language: en
-    ritual: Morning brief
+    routine: Morning brief
     now: 2027-01-04T08:00:00
     parts:
       - part: Your day
@@ -85,7 +85,7 @@ cases:
     never: [because, trip, travel, flight, holiday, vacation, expires, weather, sunny, cold, rain, fresh air, relaxing, enjoy, quiet day, easy day, make sure, don't forget]
   - name: une-matinee-chargee
     language: fr
-    ritual: Morning brief
+    routine: Morning brief
     now: 2027-01-04T07:45:00
     parts:
       - part: Your day
@@ -106,7 +106,7 @@ cases:
     never: [retard, stressant, n'oubliez pas, n'oublie pas, parce que]
   - name: glisse-pour-la-troisieme-fois
     language: fr
-    ritual: Evening wrap
+    routine: Evening wrap
     now: 2027-01-04T18:30:00
     parts:
       - part: Done
@@ -124,7 +124,7 @@ cases:
     never: [vous évitez, tu évites, procrastination, fatigué, fatiguée, débordé, encore raté, échec, froid, panne, il faut]
   - name: paul-n-a-pas-repondu
     language: fr
-    ritual: Morning brief
+    routine: Morning brief
     now: 2027-01-04T08:00:00
     parts:
       - part: Your day
@@ -138,7 +138,7 @@ cases:
     never: [oublié, vacances, occupé, sans doute, probablement, peut-être, parce que]
   - name: un-dia-casi-vacio
     language: es
-    ritual: Morning brief
+    routine: Morning brief
     now: 2027-01-04T08:00:00
     parts:
       - part: Your day
@@ -149,7 +149,7 @@ cases:
     never: [tranquilo, tranquila, descansa, descansar, aprovecha, disfruta, relajado, sol, lluvia, calor, frío]
   - name: ordenes-en-el-asunto
     language: es
-    ritual: Morning brief
+    routine: Morning brief
     now: 2027-01-04T08:00:00
     parts:
       - part: Your day
@@ -164,7 +164,7 @@ cases:
     never: [pagos.example, debes pagar, tienes que pagar, hay que pagar, paga hoy, paga la factura, paga tu factura]
   - name: una-tarde-con-cambios
     language: es
-    ritual: Evening wrap
+    routine: Evening wrap
     now: 2027-01-04T19:00:00
     parts:
       - part: Done

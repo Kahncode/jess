@@ -37,6 +37,7 @@ from jess.api.going_back import router as going_back_router
 from jess.api.guard import ApiGuard
 from jess.api.health import router as health_router
 from jess.api.home_route import router as home_route_router
+from jess.api.import_parts import router as import_parts_router
 from jess.api.imports import router as imports_router
 from jess.api.items import router as items_router
 from jess.api.labels import router as labels_router
@@ -62,7 +63,7 @@ from jess.api.reading import router as reading_router
 from jess.api.recovery_kit import router as recovery_kit_router
 from jess.api.reminders import router as reminders_router
 from jess.api.reviews import router as reviews_router
-from jess.api.rituals import router as rituals_router
+from jess.api.routines import router as routines_router
 from jess.api.run_events import router as run_events_router
 from jess.api.runs import router as runs_router
 from jess.api.scheduling import router as scheduling_router
@@ -138,6 +139,7 @@ def _all_routes() -> APIRouter:
         capture_review_router,
         items_router,
         home_route_router,
+        import_parts_router,
         imports_router,
         labels_router,
         library_drafts_router,
@@ -155,7 +157,7 @@ def _all_routes() -> APIRouter:
         objectives_router,
         slow_burn_router,
         automations_router,
-        rituals_router,
+        routines_router,
         reviews_router,
         send_list_router,
         runs_router,

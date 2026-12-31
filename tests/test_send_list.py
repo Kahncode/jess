@@ -8,8 +8,8 @@ from uuid import UUID
 import pytest
 
 from jess.commands.briefing.examples import example_message
-from jess.commands.rituals.kinds import NoSettings, part_kind
-from jess.commands.rituals.shipped import ship
+from jess.commands.routines.kinds import NoSettings, part_kind
+from jess.commands.routines.shipped import ship
 from jess.commands.series import clock
 from jess.db.database import Database
 from jess.settings import JessSettings
@@ -39,8 +39,8 @@ async def listed(desk: Replies) -> list[str]:
     return [each["link"]["id"] for each in answer["messages"]]
 
 
-async def rituals(desk: Replies) -> dict[str, dict[str, Any]]:
-    return {each["shipped"]: each for each in (await desk.mail.jess.api.get("/api/rituals")).json()}
+async def routines(desk: Replies) -> dict[str, dict[str, Any]]:
+    return {each["shipped"]: each for each in (await desk.mail.jess.api.get("/api/routines")).json()}
 
 
 async def drafted(desk: Replies) -> dict[str, Any]:
@@ -90,14 +90,14 @@ async def test_with_a_time_it_is_a_check_in_of_its_own_and_back_in_the_wrap_with
         await ship(session)
 
     await write(desk, "PUT", "/send-list/time", {"at": FRIDAYS})
-    now = await rituals(desk)
+    now = await routines(desk)
     assert (now["send_list"]["is_on"], now["send_list"]["schedule"]["days"], in_wrap(now)) == (True, [4], False)
     await write(desk, "PUT", "/send-list/time", {"at": FRIDAYS | {"days": [3]}})
-    assert (await rituals(desk))["send_list"]["schedule"]["days"] == [3]
+    assert (await routines(desk))["send_list"]["schedule"]["days"] == [3]
 
     undone = await write(desk, "PUT", "/send-list/time", {"at": None})
-    now = await rituals(desk)
+    now = await routines(desk)
     assert ("send_list" in now, in_wrap(now)) == (False, True)
     await write(desk, "POST", f"/activity/{undone['change_set_id']}/undo")
-    now = await rituals(desk)
+    now = await routines(desk)
     assert (now["send_list"]["is_on"], in_wrap(now)) == (True, False)

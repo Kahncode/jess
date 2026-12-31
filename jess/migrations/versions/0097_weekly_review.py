@@ -44,8 +44,8 @@ TIME_CHECKS = {
     "event": "(event_id IS NULL) = (calendar_id IS NULL)",
 }
 ADDED = {
-    "ritual_runs": sa.Column("at_part_id", sa.Uuid(), nullable=True),
-    "ritual_run_parts": sa.Column("kind", sa.Text(), nullable=True),
+    "routine_runs": sa.Column("at_part_id", sa.Uuid(), nullable=True),
+    "routine_run_parts": sa.Column("kind", sa.Text(), nullable=True),
     "plan_runs": sa.Column("week", sa.Date(), nullable=True),
     "week_objectives": sa.Column("said", sa.Text(), nullable=True),
 }
@@ -135,8 +135,8 @@ def _add_times() -> None:
 
 
 def _ship(names: str) -> None:
-    op.drop_constraint(op.f("ck_rituals_shipped"), "rituals", type_="check")
-    op.create_check_constraint(op.f("ck_rituals_shipped"), "rituals", f"shipped IN ({names})")
+    op.drop_constraint(op.f("ck_made_routines_shipped"), "made_routines", type_="check")
+    op.create_check_constraint(op.f("ck_made_routines_shipped"), "made_routines", f"shipped IN ({names})")
 
 
 def upgrade() -> None:
@@ -155,9 +155,9 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     # The release before doesn't know it: it stays, as one of yours
-    op.execute("ALTER TABLE rituals DISABLE TRIGGER record_change")
-    op.execute("UPDATE rituals SET shipped = NULL WHERE shipped = 'weekly_review'")
-    op.execute("ALTER TABLE rituals ENABLE TRIGGER record_change")
+    op.execute("ALTER TABLE made_routines DISABLE TRIGGER record_change")
+    op.execute("UPDATE made_routines SET shipped = NULL WHERE shipped = 'weekly_review'")
+    op.execute("ALTER TABLE made_routines ENABLE TRIGGER record_change")
     _ship("'brief', 'wrap', 'send_list'")
     for table, column in ADDED.items():
         op.drop_column(table, column.name)

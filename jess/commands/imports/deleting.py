@@ -44,6 +44,7 @@ def _is_due(now: datetime) -> ColumnElement[bool]:
     piece, before = ImportPiece, now - KEPT_FOR
     of_this = piece.import_id == ImportRow.id
     waits = select(piece.id).where(of_this, piece.decision.is_(None), piece.left_out.is_(False)).exists()
+    stopped = ImportRow.going.is_not_distinct_from("stopped")
     last_answer = select(func.max(piece.decided_at)).where(of_this).scalar_subquery()
     return and_(
         ImportRow.deleted_at.is_(None),
@@ -52,7 +53,11 @@ def _is_due(now: datetime) -> ColumnElement[bool]:
             # It is to be added again
             ImportRow.state == ImportState.FAILED,
             and_(ImportRow.state == ImportState.UPLOADING, ImportRow.created_at < before),
-            and_(ImportRow.state == ImportState.READY, ~waits, func.greatest(ImportRow.read_at, last_answer) < before),
+            and_(
+                ImportRow.state == ImportState.READY,
+                or_(~waits, stopped),
+                func.greatest(ImportRow.read_at, last_answer) < before,
+            ),
         ),
     )
 

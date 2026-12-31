@@ -1,7 +1,7 @@
 """
 The chat of the interview about how you write (features §14, D145), opened once your sent emails were read.
 
-As a part of a ritual, it opens with its name as if you had said it, so that Jess speaks first: those aren't words you
+As a part of a routine, it opens with its name as if you had said it, so that Jess speaks first: those aren't words you
 wrote. Left halfway, it is the same chat you come back to.
 """
 

@@ -44,6 +44,6 @@ export async function sessionEnded(queryClient: QueryClient): Promise<void> {
   stopReading();
   queryClient.removeQueries({ queryKey: ["inbox"] });
   queryClient.removeQueries({ queryKey: ["day"] });
-  queryClient.removeQueries({ queryKey: ["ritual-run"] });
+  queryClient.removeQueries({ queryKey: ["routine-run"] });
   await Promise.all([clearOffline(), forgetTheme()]).catch(() => undefined);
 }

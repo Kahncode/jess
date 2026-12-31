@@ -35,7 +35,8 @@ from jess.commands.planning.result import (
     RemovedBlock,
     UnansweredRule,
 )
-from jess.commands.rituals.kinds import PartRow, RowLink
+from jess.commands.routines.found import FoundPart
+from jess.commands.routines.kinds import PartRow, RowLink
 from jess.commands.scheduling.kinds import OwnWordsRule
 from jess.commands.scheduling.parts import NamedPerson, ReachedPerson
 from jess.commands.scheduling.scope import ScopeView
@@ -101,6 +102,7 @@ DECLARED: dict[type[BaseModel], Declared] = {
     CalendarEventView: Declared(Whose.ROW, frozenset({"link"})),
     PlaceView: Declared(Whose.ROW),
     PartRow: Declared(Whose.ROW),
+    FoundPart: Declared(Whose.ROW, frozenset({"part"})),
     RowLink: Declared(Whose.PART, frozenset({"id"})),
     # The name of a calendar shared with you is its owner's
     CalendarHealth: Declared(Whose.ROW, frozenset({"color"})),

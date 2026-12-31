@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.days import zone_or_utc
 from jess.commands.objectives.weeks import WEEK, in_formats
-from jess.commands.rituals.schedule import Follows, FollowsHours, Schedule
+from jess.commands.routines.schedule import Follows, FollowsHours, Schedule
 
 _DAY = timedelta(days=1)
 

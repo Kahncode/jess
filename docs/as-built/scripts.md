@@ -6,7 +6,7 @@ The code Jess writes for you, kept in one Python project where nothing is used b
 | --- | --- |
 | [jess/library/](../../jess/library/__init__.py) | what works on the files alone: who uses what, what a script declares, the checks, the packages. It writes nothing in the data repository, and runs no code of the library in Jess's own process |
 | [jess/library/programs/](../../jess/library/programs/__init__.py) | what runs in the sandbox for it |
-| [jess/library/seed/](../../jess/library/seed/pyproject.toml) | what a new instance starts with |
+| [jess/library/seed/](../../jess/library/seed/pyproject.toml) | what a new instance starts with: three shared modules, and the script `export_prompt`, the message that asks another assistant for [all it holds](imports.md) |
 | [jess/commands/library/](../../jess/commands/library/__init__.py) | the files with the rows that record them, a change with its checks, and the changes that wait |
 
 ## The version in use
@@ -49,7 +49,7 @@ A library that needs nothing but Pydantic installs nothing: the image has it.
 
 | Tool | Does | Not given to |
 | --- | --- | --- |
-| `scripts_find` | the scripts, and the functions of the shared modules, by words: what they are named, do, take and give | a try of a ritual's part |
+| `scripts_find` | the scripts, and the functions of the shared modules, by words: what they are named, do, take and give, and the routines with a part that runs each | a try of a routine's part |
 | `scripts_read` | files whole, by name or path, with their tests, what they use and what uses them; the last versions; a file as a past version had it; or how a script calls one of [Jess's tools](#jesss-tools-in-a-script), by the tool's name, or what a [planning rule](scheduling.md#rules-in-your-own-words) takes and gives, by `library/planning.py` | a try |
 | `scripts_write` | writes or removes up to 20 files as one change, checked, or changes nothing | a try, a sub-run |
 | `scripts_run` | runs a script on what it is given | a try |

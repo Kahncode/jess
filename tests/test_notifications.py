@@ -73,7 +73,7 @@ async def test_at_night_only_a_reminder_and_a_check_in_come_and_the_rest_in_the_
     await fail(desk, 0)
     await desk.ask("Call the bank", by=timedelta(), kind=REMINDER, matter_key=f"{REMINDER}:{uuid7()}")
     async with desk.push.work.transaction() as session:
-        await note_check_in(session, "rituals.wrap", "Your evening wrap", uuid7())
+        await note_check_in(session, "routines.wrap", "Your evening wrap", uuid7())
     assert await desk.later() == ["2 things for you"]
     assert desk.device.messages[0]["body"] == "Call the bank\nYour evening wrap"
     assert (await desk.listed())["Backups failed"]["why"] == QUIET

@@ -2,7 +2,7 @@
 
 import type { Schemas } from "@/api/client";
 import { chat, fakeChats, said, you } from "@/test/fake-chats";
-import { review as ritual } from "@/test/fake-rituals";
+import { review as routine } from "@/test/fake-routines";
 import { part } from "@/test/fake-runs";
 import type { Answer } from "@/test/fakes";
 import { item } from "@/test/items";
@@ -118,7 +118,7 @@ export function fakeReview(review: Review | null, more: Record<string, Answer> =
       },
     },
     {
-      "GET /api/rituals": () => Response.json([ritual()]),
+      "GET /api/routines": () => Response.json([routine()]),
       "GET /api/reviews/latest": () => Response.json(state.review),
       "PUT /api/reviews/r1/at": (_, { body }) => {
         const { part_id: at } = body as { part_id: string };
@@ -175,7 +175,7 @@ export function fakeReview(review: Review | null, more: Record<string, Answer> =
         return Response.json(planRun({ status: "running" }), { status: 202 });
       },
       "POST /api/reviews/r1/done": change(() => ({ state: "done" })),
-      "POST /api/rituals/runs/run1/parts/mood/chat": () =>
+      "POST /api/routines/runs/run1/parts/mood/chat": () =>
         Response.json({ chat_id: "mood", run_id: null }),
       ...more,
     },

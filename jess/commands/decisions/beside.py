@@ -13,13 +13,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from jess.commands.decisions.better_model import ModelBeside
 from jess.commands.decisions.day_email import MailDayBeside
+from jess.commands.decisions.found import FoundBeside
+from jess.commands.decisions.imported import AgentBeside, ImportBeside, ImportPartBeside
 from jess.commands.decisions.message import AskedIn, MeetingChecked, MessageBeside, MessageShown
 from jess.commands.decisions.own_rule import OwnRuleBeside
 from jess.commands.decisions.planned import MovesBeside, NoFitBeside, PutOffBeside
 from jess.commands.decisions.recipient import RecipientBeside
 from jess.commands.decisions.templates import Fact
 from jess.commands.decisions.thread import ThreadBeside, ThreadRead
-from jess.commands.items.common import ItemRef
 from jess.commands.scheduling.kinds import Parameters
 from jess.commands.scheduling.scope import ScopeView
 from jess.db.mcp_models import ServerProblem
@@ -142,16 +143,6 @@ class CaptureBeside(_Beside):
     projects: int = 0
 
 
-class AgentBeside(_Beside):
-    """What an agent of yours added that waits for your yes: its words, as text."""
-
-    kind: Literal["agent"] = "agent"
-    key_id: UUID
-    # As you named its key
-    name: str
-    items: list[ItemRef]
-
-
 class LabelFor(_Beside):
     item_id: UUID
     title: str
@@ -188,7 +179,20 @@ class RuleBeside(_Beside):
 class FoundIn(BaseModel, frozen=True):
     """Where a text from outside is, and who wrote it, as far as Jess knows."""
 
-    place: Literal["event", "calendar", "capture", "item", "label", "contact", "page", "tool", "email", "source", "web"]
+    place: Literal[
+        "event",
+        "calendar",
+        "capture",
+        "item",
+        "label",
+        "contact",
+        "page",
+        "tool",
+        "email",
+        "source",
+        "import",
+        "web",
+    ]
     # The event's, the capture's, the task's, the label's, the file's; None: it has none
     id: UUID | None = None
     # The event's or the task's title, the label's name, the path of a page of the brain, the address of one of the web, or how it came: `shared`, `pasted`. Someone else's words too
@@ -261,14 +265,6 @@ class HomeRouteBeside(_Beside):
     kind: Literal["home_route"] = "home_route"
 
 
-class FoundBeside(_Beside):
-    """What Jess found to connect (`GET /api/mcp/found/{id}`), and the chat it was found in."""
-
-    kind: Literal["found_connection"] = "found_connection"
-    found_id: UUID
-    chat_id: UUID | None
-
-
 type Beside = Annotated[
     ReminderBeside
     | MissedBeside
@@ -280,6 +276,8 @@ type Beside = Annotated[
     | MovesBeside
     | PutOffBeside
     | CaptureBeside
+    | ImportPartBeside
+    | ImportBeside
     | ThreadBeside
     | AgentBeside
     | LabelBeside

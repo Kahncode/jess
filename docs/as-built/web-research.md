@@ -4,7 +4,7 @@ How Jess looks something up, with a link for each thing it says, and why a hosti
 
 | Where | What |
 | --- | --- |
-| `jess/tools/web.py` | the three tools: `web_research` for a chat, a task or a ritual's part, `web_search` and `web_open` for the researcher alone |
+| `jess/tools/web.py` | the three tools: `web_research` for a chat, a task or a routine's part, `web_search` and `web_open` for the researcher alone |
 | `jess/agents/sub_runs.py` | a run that starts another and waits for its typed result |
 | `jess/agents/researcher.py` | the researcher: a sub-run on the `research` [role](models.md) |
 | `jess/web/` | the addresses it may open, the search, the reading of a page, the report, the [route](#the-route) |

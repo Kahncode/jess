@@ -42,11 +42,11 @@ export function idOf(automation: Automation): string {
   return `reminder:${automation.reminder_id ?? automation.name}`;
 }
 
-/** The id in the address of a ritual being added, which no automation has. */
-export const NEW_RITUAL = "new";
+/** The id in the address of a routine being added, which no automation has. */
+export const NEW_ROUTINE = "new";
 
-/** The rituals' routines (jess/commands/rituals/rows.py). */
-export const isRitual = ({ routine }: Automation) => routine?.startsWith("rituals.r") ?? false;
+/** Those made of parts, which have a page of their own (jess/commands/routines/rows.py). */
+export const isMade = ({ routine }: Automation) => routine?.startsWith("routines.r") ?? false;
 
 export interface Filters {
   /** The space chosen on this device, or null for all. */

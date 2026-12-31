@@ -70,7 +70,7 @@ async def _earlier(session: AsyncSession, source: str) -> list[Earlier]:
         .where(~select(later.id).where(later.earlier_id == piece.id).exists())
         .order_by(piece.id)
     )
-    decided = ("decision", "decided_at", "became_kind", "became_ref", "became_version")
+    decided = ("decision", "decided_at", "reason", "became_kind", "became_ref", "became_version")
     return [
         Earlier(
             each.id,
@@ -103,6 +103,7 @@ def _row(new: NewPiece, earlier: Earlier | None) -> dict[str, Any]:
         "earlier_id": None,
         "decision": None,
         "decided_at": None,
+        "reason": None,
         "became_kind": None,
         "became_ref": None,
         "became_version": None,
@@ -112,7 +113,7 @@ def _row(new: NewPiece, earlier: Earlier | None) -> dict[str, Any]:
     row |= {**earlier.decided, "earlier_id": earlier.id}
     if earlier.sha256 != thing.sha256:
         # What it became stays known, and it is asked about again
-        return row | {"compared": Comparison.CHANGED, "decision": None, "decided_at": None}
+        return row | {"compared": Comparison.CHANGED, "decision": None, "decided_at": None, "reason": None}
     refused = earlier.decided["decision"] == Decision.REFUSED
     return row | {"compared": Comparison.REFUSED if refused else Comparison.SAME}
 

@@ -137,11 +137,13 @@ class Sifted(_Answer):
     readable: bool
     things: list[Thing] = []
     text: Text | None = None
+    # Of the rows asked for, in their order
+    rows: list[Text] = []
 
 
-class WantedRow(_Answer):
+class WantedRows(_Answer):
     table: str | None
-    row: int
+    rows: tuple[int, ...]
 
 
 class Asked(_Answer):
@@ -150,9 +152,9 @@ class Asked(_Answer):
     size: int = 0
     # Its name says that it is a table, which its words alone can't: a note has commas too
     is_csv: bool = False
-    # Its text, rather than what is in it: all of it, or the row `wanted`
+    # Its text, rather than what is in it: all of it, or each of the rows `wanted`
     text: bool = False
-    wanted: WantedRow | None = None
+    wanted: WantedRows | None = None
 
 
 class Answered(_Answer):

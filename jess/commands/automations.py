@@ -7,7 +7,7 @@ are in your lists. A reminder on a follow-up is the follow-up itself, listed onc
 
 Each one is in the first of these groups that fits it: running now; paused (by itself, its space, or "Pause Jess
 here" on its task); failed (its last run failed, or was blocked); not on yet; today or later, by its next time; and
-when something happens, for a condition with no time. The list is in the groups' order, then by next time.
+when something happens, with no time. The list is in the groups' order, then by next time.
 """
 
 from datetime import datetime, timedelta
@@ -27,6 +27,8 @@ from jess.commands.library.used_by import Used, used_by_routines
 from jess.commands.mail_follow_ups.views import list_followed
 from jess.commands.money import Dollars
 from jess.commands.pauses import PauseView
+from jess.commands.routines.rows import list_routines
+from jess.commands.routines.saying import what_starts_it
 from jess.commands.runs.holds import Holds, Pause, pause_of, routine_holds
 from jess.commands.runs.read import RunView, last_runs
 from jess.commands.runs.registry import RunResult, every_routine
@@ -100,9 +102,11 @@ class AutomationView(BaseModel):
     account: BrokenAccount | None = None
     # What a routine cost this month; only a routine is charged by its name
     cost: Dollars = Decimal(0)
+    # What starts a routine that no time does, in words: "A meeting with Northwind ends"
+    starts_on: str | None = None
     # A routine's last runs, the latest first
     runs: list[RunView] = []
-    # The scripts and the skills its runs used
+    # The scripts and the skills in use that its parts name or its runs used
     uses: list[Used] = []
 
 
@@ -122,11 +126,9 @@ def _paused(now: datetime, own: Pause, space: Pause) -> PauseView | None:
 
 def _last_result(runs: list[RunView]) -> LastResult | None:
     ended = next((run for run in runs if run.status != "running"), None)
-    if ended is None:
+    if ended is None or ended.status == "running":
         return None
-    if ended.status == "finished":
-        return ended.result
-    return "interrupted" if ended.status == "running" else ended.status
+    return ended.result if ended.status == "finished" else ended.status
 
 
 def _routine_group(view: AutomationView, *, on: bool, today_ends: datetime) -> Group:
@@ -138,7 +140,8 @@ def _routine_group(view: AutomationView, *, on: bool, today_ends: datetime) -> G
         return Group.FAILED
     if not on:
         return Group.NOT_ON_YET
-    return _by_time(view.next_at, today_ends, timeless=Group.LATER)
+    timeless = Group.WHEN_SOMETHING_HAPPENS if view.starts_on else Group.LATER
+    return _by_time(view.next_at, today_ends, timeless=timeless)
 
 
 async def _broken_accounts(session: AsyncSession) -> dict[str, BrokenAccount]:
@@ -157,7 +160,7 @@ async def _routines(session: AsyncSession, now: datetime, today_ends: datetime) 
     rows = {row.name: row for row in (await session.execute(query.outerjoin(Wake, Wake.routine_id == RoutineRow.id)))}
     holds, runs, broken = await routine_holds(session), await last_runs(session), await _broken_accounts(session)
     costs, uses = await routine_costs(session), await used_by_routines(session)
-    views = []
+    made, views = {each.runs_as: each for each in await list_routines(session)}, []
     for name, routine in sorted((await every_routine(session)).items()):
         row, its_runs = rows.get(name), runs.get(name, [])
         view = AutomationView(
@@ -170,6 +173,8 @@ async def _routines(session: AsyncSession, now: datetime, today_ends: datetime) 
             uses=uses.get(name, []),
         )
         view.last_result, view.cost = _last_result(its_runs), costs.get(name, Decimal(0))
+        if name in made:
+            view.starts_on = await what_starts_it(session, made[name])
         if row is not None:
             held = holds.get(row.id, Holds())
             view.space_id, view.paused = row.space_id, _paused(now, held.own, held.space)

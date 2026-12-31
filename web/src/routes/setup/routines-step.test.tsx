@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { renderAt } from "@/test/app";
 import { pushBrowser } from "@/test/fake-browser";
 import { fakeOnboarding } from "@/test/fake-onboarding";
-import { automationOf, own, review } from "@/test/fake-rituals";
+import { automationOf, own, review } from "@/test/fake-routines";
 import { fakeEventSource } from "@/test/fakes";
 
 beforeEach(() => {
@@ -19,7 +19,7 @@ const press = (name: string) => {
   fireEvent.click(screen.getByRole("button", { name }));
 };
 
-it("shows the rituals this release has, with their times, and keeps them", async () => {
+it("shows the routines this release has, with their times, and keeps them", async () => {
   const mine = review({
     id: "mine",
     shipped: null,
@@ -28,7 +28,7 @@ it("shows the rituals this release has, with their times, and keeps them", async
   });
   const jess = fakeOnboarding({
     settings: { shortcuts: {}, region_override: "GB" },
-    rituals: [review(), mine],
+    routines: [review(), mine],
     automations: [automationOf(review())],
   });
   const { router } = renderAt("/setup/routines");
@@ -46,14 +46,14 @@ it("shows the rituals this release has, with their times, and keeps them", async
   await waitFor(() => {
     expect(router.state.location.pathname).toBe("/setup/trust");
   });
-  expect(jess.writes).toEqual([["POST /api/rituals/keep-shipped", { off: [] }]]);
+  expect(jess.writes).toEqual([["POST /api/routines/keep-shipped", { off: [] }]]);
 });
 
 it("shows those that never were on as on, and keeps them but for the ones turned off", async () => {
   const brief = review({ id: "brief", name: "Morning brief", shipped: "brief", is_on: false });
   const wrap = review({ id: "wrap", name: "Evening wrap", shipped: "wrap", is_on: false });
   const jess = fakeOnboarding({
-    rituals: [brief, wrap],
+    routines: [brief, wrap],
     automations: [automationOf(brief), automationOf(wrap)],
   });
   renderAt("/setup/routines");
@@ -63,13 +63,13 @@ it("shows those that never were on as on, and keeps them but for the ones turned
   expect(screen.getByRole("switch", { name: "Evening wrap" })).not.toBeChecked();
   press("Keep these");
   await waitFor(() => {
-    expect(jess.writes).toEqual([["POST /api/rituals/keep-shipped", { off: ["wrap"] }]]);
+    expect(jess.writes).toEqual([["POST /api/routines/keep-shipped", { off: ["wrap"] }]]);
   });
 });
 
 it("asks the browser for this device's notifications from the button alone", async () => {
   const { asked } = pushBrowser("default");
-  const jess = fakeOnboarding({ rituals: [review()], automations: [automationOf(review())] });
+  const jess = fakeOnboarding({ routines: [review()], automations: [automationOf(review())] });
   renderAt("/setup/routines");
 
   const allow = await screen.findByRole("button", { name: "Allow notifications" });
@@ -82,7 +82,7 @@ it("asks the browser for this device's notifications from the button alone", asy
 
 it("says how to allow them once the browser refused, and the step still goes on", async () => {
   pushBrowser("default", "denied");
-  const jess = fakeOnboarding({ rituals: [review()], automations: [automationOf(review())] });
+  const jess = fakeOnboarding({ routines: [review()], automations: [automationOf(review())] });
   const { router } = renderAt("/setup/routines");
 
   fireEvent.click(await screen.findByRole("button", { name: "Allow notifications" }));
@@ -91,5 +91,5 @@ it("says how to allow them once the browser refused, and the step still goes on"
   await waitFor(() => {
     expect(router.state.location.pathname).toBe("/setup/trust");
   });
-  expect(jess.writes).toEqual([["POST /api/rituals/keep-shipped", { off: [] }]]);
+  expect(jess.writes).toEqual([["POST /api/routines/keep-shipped", { off: [] }]]);
 });

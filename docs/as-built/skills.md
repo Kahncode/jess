@@ -5,7 +5,7 @@ A written way of doing what code can't decide: Jess reads one, follows it with c
 | Where | What |
 | --- | --- |
 | [jess/skills/](../../jess/skills/__init__.py) | what works on the text alone: how a skill is written and its limits, its recorded example, and a release's version put together with yours |
-| [jess/skills/shipped/](../../jess/skills/shipped/theme/SKILL.md) | the skills that come with Jess: `theme`, and `connect`, how something connects ([services.md](services.md#finding-one)) |
+| [jess/skills/shipped/](../../jess/skills/shipped/theme/SKILL.md) | the skills that come with Jess: `theme`, `import`, for [what you bring from elsewhere](imports.md#going-through-it), and `connect`, how something connects ([services.md](services.md#finding-one)) |
 | [jess/commands/skills/](../../jess/commands/skills/__init__.py) | the files with the rows that record them, what became of each use, the example's check, the card and the fix |
 
 ## A skill
@@ -23,14 +23,14 @@ The version in use is kept in its row, so what a run reads never depends on a fi
 ## In a run
 
 - **The index** is in the stable part of a chat, and of a run outside one: each name with when to use it, in 4 KB at most. When they don't all fit, those you pinned are kept first, then those read the most, and it says how many more there are. The rest is read on demand.
-- **The tools:** `skills_find`, `skills_read` and `skills_write`, and `skills_corrected` in a chat or a part of a ritual. A [chat of another agent](agent-keys.md#talking-to-jess) has none of them, and no index, and a [script](scripts.md#the-tools) can't call them. A skill comes back as guidance, never as your words. It gives a run no tool: a run has those of its grants, whatever it reads.
+- **The tools:** `skills_find`, `skills_read` and `skills_write`, and `skills_corrected` in a chat or a part of a routine. A [chat of another agent](agent-keys.md#talking-to-jess) has none of them, and no index, and a [script](scripts.md#the-tools) can't call them. A skill comes back as guidance, never as your words. It gives a run no tool: a run has those of its grants, whatever it reads.
 - **From outside:** what a run fetches is someone else's words, so the skill Jess writes from it, with its scripts, is a draft. Nothing is in use before your yes.
 
 ## Before a routine or an effect relies on one
 
 `relying.py`. The example is one recorded input, with typed answers it must come to. A model without tools follows the skill on it, and code compares the answers. The result is kept for each version in `skill_checks`, so a change is checked again, and only once.
 
-- **A routine:** `skills_read` checks it first, in any run without a chat and in a ritual's chat. No example, or one that fails: `skill_not_ready`, and the run goes on without the skill.
+- **A routine:** `skills_read` checks it first, in any run without a chat and in a routine's chat. No example, or one that fails: `skill_not_ready`, and the run goes on without the skill. A [part that is a skill](routines.md#a-run) fails instead, and says why.
 - **An effect:** every tool that can ask for one checks what the run read, and what its chat read before, or the chat that [handed it its work](chat.md#work-in-the-background). The command that asks for the effect refuses too, by itself.
 
 ## When it goes wrong
@@ -40,7 +40,7 @@ A run that followed a skill went wrong when it failed, or when you corrected wha
 - **A fix is written,** unless you locked the skill, or one is on its way or waits for you, by `skills.fix_run`: a model without tools that reads the skill and what became of both runs. It is a draft. Nothing in use changes. If you changed the skill meanwhile, there is no draft.
 - **A routine that uses it asks first:** its next run ends `blocked`, with a card (`skills.failing`), **Run it anyway** or **Skip this time**. A yes is for one run. It stops once the skill changes or a run goes well. The try right after a correction proves nothing by itself.
 
-A routine uses a skill once one of its runs read it, for as long as there is such a routine.
+A routine uses a skill once a [part of it](routines.md#a-routine-and-its-parts) names it, or one of its runs read it, for as long as there is such a routine.
 
 ## Parked
 

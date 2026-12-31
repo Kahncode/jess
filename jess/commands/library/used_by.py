@@ -1,4 +1,4 @@
-"""Who uses a script or a skill: the routines whose runs ran it, the scripts written on it, and your planning rules."""
+"""Who uses a script or a skill: the routines whose parts name it or whose runs ran it, the scripts written on it, and your planning rules."""
 
 from collections.abc import Iterable
 from typing import Literal
@@ -12,7 +12,7 @@ from sqlalchemy.orm import aliased
 from jess.commands.runs.registry import every_routine
 from jess.commands.runs.routines import label
 from jess.db.library_models import LibraryFile
-from jess.db.ritual_models import RitualRun, RitualRunPart
+from jess.db.routine_models import RoutinePart, RoutineRun, RoutineRunPart
 from jess.db.scheduling_models import SchedulingRule
 from jess.db.skill_models import SkillRow
 from jess.db.time_models import Run
@@ -42,26 +42,29 @@ async def routines_named(session: AsyncSession, routines: Iterable[str]) -> list
 
 
 async def routines_of_scripts(session: AsyncSession) -> dict[str, set[str]]:
-    """By script: the routines a run of which ran it, or the ritual whose chat did."""
-    from jess.commands.rituals.rows import routine_of  # noqa: PLC0415 - rituals use the runs, which use the library
+    """By script: the routines a part of which names it, a run of which ran it, or whose chat did."""
+    from jess.commands.routines.rows import routine_of  # noqa: PLC0415 - routines use the runs, which use the library
 
     asked = aliased(Run)
     query = (
-        select(Run.script, asked.routine, RitualRun.ritual_id)
+        select(Run.script, asked.routine, RoutineRun.routine_id)
         .join(asked, asked.id == Run.parent_run_id)
-        .outerjoin(RitualRunPart, RitualRunPart.chat_id == asked.chat_id)
-        .outerjoin(RitualRun, RitualRun.run_id == RitualRunPart.run_id)
-        .where(Run.script.is_not(None), or_(asked.routine.is_not(None), RitualRun.ritual_id.is_not(None)))
+        .outerjoin(RoutineRunPart, RoutineRunPart.chat_id == asked.chat_id)
+        .outerjoin(RoutineRun, RoutineRun.run_id == RoutineRunPart.run_id)
+        .where(Run.script.is_not(None), or_(asked.routine.is_not(None), RoutineRun.routine_id.is_not(None)))
         .distinct()
     )
     found: dict[str, set[str]] = {}
-    for script, routine, ritual_id in (await session.execute(query)).all():
-        found.setdefault(str(script), set()).add(routine or routine_of(UUID(str(ritual_id))))
+    for script, routine, routine_id in (await session.execute(query)).all():
+        found.setdefault(str(script), set()).add(routine or routine_of(UUID(str(routine_id))))
+    named = select(RoutinePart.script, RoutinePart.routine_id).where(RoutinePart.script.is_not(None)).distinct()
+    for script, routine_id in (await session.execute(named)).all():
+        found.setdefault(str(script), set()).add(routine_of(routine_id))
     return found
 
 
 async def used_by_routines(session: AsyncSession) -> dict[str, list[Used]]:
-    """By routine: the scripts and the skills in use that its runs used."""
+    """By routine: the scripts and the skills in use that its parts name or its runs used."""
     from jess.commands.skills.uses import standings  # noqa: PLC0415 - skills use the library
 
     there = {
