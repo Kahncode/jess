@@ -102,6 +102,7 @@ BOOKKEEPING_TABLES = frozenset(
         # What was in a dump that is gone since (`jess.db.import_models`). Of a piece, only what was decided and what it
         # became is recorded (migration 0091)
         "imports",
+        "import_apps",
         "import_files",
         "import_pieces",
         # Of a part, only your answer (migration 0111)

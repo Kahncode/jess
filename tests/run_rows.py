@@ -148,7 +148,15 @@ LOOKS_UP = {"web_research": frozenset[str]()}
 # Long work handed to a run of the background, with its own tools or fewer: only a chat does, so no work hands over any
 HANDS_OVER = {"work_hand_over": frozenset[str]()}
 # An import of the chat, started, paused, gone on with or stopped as you say there
-IMPORTS = {"import_go": {"imports.stop"}, "import_look": set[str]()}
+IMPORTS = {
+    "import_from_app": set[str](),
+    "import_go": {"imports.stop"},
+    "import_look": set[str](),
+}
+# The run that reads an app you connected, by its script: the app alone, never an action (test_import_from_apps_security.py)
+APP_IMPORTER: Tools = dict.fromkeys(
+    ("import_app_keep", "import_app_read", "import_app_save", "import_app_where"), frozenset[str]()
+)
 # The run that looks at a dump and groups it: its two tools read that dump, and nothing leaves (test_importing_security.py)
 IMPORTER: Tools = dict.fromkeys(("import_list", "import_read"), frozenset[str]())
 # The researcher: it reads what anyone wrote, so it has nothing of yours, not even to read
@@ -178,6 +186,7 @@ IN_SCRIPTS: Tools = (
     | MAIL
     | GO_THROUGH
     | SERVICES_IN_SCRIPTS
+    | APP_IMPORTER
 )
 # In a chat of another agent, only what is in the spaces of its key: nothing of Drive
 AGENTS_CHAT = (
@@ -222,6 +231,7 @@ OF_THEIR_OWN: dict[str, Tools] = {
     "interview": INTERVIEW,
     "researcher": RESEARCHER,
     "import": IMPORTER,
+    "import_app": APP_IMPORTER,
     # In a chat of another agent of yours: what you ask for there, and what it asks for, as its key's own
     "agents_chat": AGENTS_CHAT | {name: each for name, each in ITEMS.items() if name in YOURS_THERE},
     "agent": AGENTS_CHAT | AS_THE_KEY,

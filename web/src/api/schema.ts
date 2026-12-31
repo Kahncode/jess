@@ -10059,7 +10059,7 @@ export interface components {
          * ImportState
          * @enum {string}
          */
-        ImportState: "uploading" | "reading" | "ready" | "failed";
+        ImportState: "fetching" | "uploading" | "reading" | "ready" | "failed";
         /** ImportThingView */
         ImportThingView: {
             /** Becomes */
