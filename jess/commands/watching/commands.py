@@ -9,7 +9,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstrai
 from sqlalchemy import insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.conditions.pausing import ConditionNotFoundError
+from jess.commands.conditions.pausing import ConditionNotFoundError, PauseCondition
 from jess.commands.conditions.setting import refuse_past
 from jess.commands.conditions.watch_state import (
     WATCH,
@@ -108,13 +108,13 @@ class AddWatch(Command[WatchSet]):
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
-        item = await example_item(session, "Buy the ski pass")
+        beside = await example_item(session, "Buy the skis")
         return cls(
             says="the ski pass goes on sale",
             script="watch_the_ski_pass",
             page="https://slopes.example/pass",
             state=WatchState(sees="Ski pass: not on sale yet"),
-            item_id=item.id,
+            space_id=beside.space_id,
         )
 
 
@@ -135,7 +135,7 @@ async def save_state(session: AsyncSession, condition_id: UUID, state: WatchStat
 
 
 class LookAgain(Command[None]):
-    """Try again, on its card: it looks now, and is mended or said again if it still can't tell."""
+    """Try again, on its card: it looks now, paused or not, and is mended or said again if it still can't tell."""
 
     command = "conditions.look_again"
     condition_id: UUID
@@ -144,12 +144,15 @@ class LookAgain(Command[None]):
         condition, state, space_id = await _watched(session, self.condition_id)
         again = {"failures": min(state.failures, FAILS - 1), "mended": False, "told": False}
         await save_state(session, condition.id, state.model_copy(update=again))
+        goes_on = update(Condition).where(Condition.id == condition.id).values(paused=False, paused_until=None)
+        await session.execute(goes_on)
         await session.execute(update(Wake).where(Wake.condition_id == condition.id).values(due_at=clock.now()))
         return Done(f"I'm looking again whether {condition.says}", None, space_id=space_id)
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
         made = await execute(session, await AddWatch.example(session), actor=Actor.YOU)
+        await execute(session, PauseCondition(condition_id=made.value.condition_id), actor=Actor.YOU)
         return cls(condition_id=made.value.condition_id)
 
 
@@ -187,4 +190,8 @@ class TellsAgain(Command[None]):
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
-        return cls(condition_id=(await LookAgain.example(session)).condition_id)
+        from jess.commands.watching.cards import broken  # noqa: PLC0415 - its answers are these commands
+
+        condition, state, _ = await _watched(session, (await LookAgain.example(session)).condition_id)
+        await execute(session, await broken(session, condition, state, "The page didn't answer"), actor=Actor.JESS)
+        return cls(condition_id=condition.id)

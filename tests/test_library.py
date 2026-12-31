@@ -268,6 +268,8 @@ def test_no_run_writes_the_library_but_by_these_tools() -> None:
     writes = {name for name in COMMANDS if name.startswith("library.")}
     assert {name for name in writes if not COMMANDS[name].only_yours} == {
         "library.keep",
+        # Of a script that watches alone, by the run that writes one, which has no tool
+        "library.keep_watch",
         "library.keep_draft",
         "library.drop_draft",
     }
