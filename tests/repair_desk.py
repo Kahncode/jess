@@ -13,6 +13,7 @@ import pytest
 
 from jess.commands.library import changing
 from jess.commands.models.prices import read_prices
+from jess.commands.repairs import mending
 from jess.commands.runs import agents
 from jess.db.database import Database
 from jess.jobs import Work
@@ -101,6 +102,7 @@ async def repair_desk(  # noqa: PLR0913 - what stands around it
     ):
         if not real_checks:
             monkeypatch.setattr(changing, "check", _stand_in)
+            monkeypatch.setattr(mending, "run_tests", _stand_in)
         models.outside.models = [
             {**listed(model, *prices), "context_length": 200_000, "top_provider": {"max_completion_tokens": 20_000}}
             for model, *prices in ((LARGE, "0.000004", "0.00002"), (SMALL, "0.000001", "0.000005"))

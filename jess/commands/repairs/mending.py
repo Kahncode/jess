@@ -7,7 +7,7 @@ on the script as it was, passes every check, and widens nothing. Then the work i
 went to its end. From the second try, a reader that can do nothing else looks at the data, and answers with typed fields.
 """
 
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Annotated
 
@@ -19,6 +19,7 @@ from jess.commands.costs.ledger import Purpose
 from jess.commands.decisions.beside import FoundIn
 from jess.commands.layer import CommandError
 from jess.commands.library.changing import Wanted, checked, keep, look_over
+from jess.commands.library.installing import installed
 from jess.commands.library.mending import MendFiles
 from jess.commands.library.recorded import Library
 from jess.commands.models.roles import Role
@@ -29,6 +30,7 @@ from jess.commands.runs.registry import Outcome, RunResult
 from jess.db.database import data_root
 from jess.db.user import require_user
 from jess.library.bench import Bench
+from jess.library.checks import Checked, run_tests
 from jess.library.described import misshapen
 from jess.library.mended import wrong_fix
 from jess.library.tree import is_test
@@ -116,8 +118,7 @@ async def _try(held: HeldRun, library: Library, trouble: Trouble, asked: str) ->
         result = await checked(bench, library, files, tidy=True)
         if not result.passed:
             return _Failed("\n\n".join(result.problems), fix)
-        tests = {path: result.tree[path] for path in files if is_test(path)}
-        if (why := await _shows_nothing(bench, library, tests, trouble)) is not None:
+        if (why := await _shows_nothing(bench, library, result, trouble)) is not None:
             return _Failed(why, fix)
         wanted = Wanted(files, f"mend {trouble.script}, which broke")
         kept, _ = await keep(bench, held.work(_COMMANDS), wanted, library, made=result, by=MendFiles)
@@ -128,9 +129,17 @@ async def _try(held: HeldRun, library: Library, trouble: Trouble, asked: str) ->
     return kept
 
 
-async def _shows_nothing(bench: Bench, library: Library, tests: Mapping[str, bytes], trouble: Trouble) -> str | None:
-    """Why the new tests don't show what broke: on the script as it was, they must fail the same way."""
-    before = await checked(bench, library, tests)
+async def _shows_nothing(bench: Bench, library: Library, fixed: Checked, trouble: Trouble) -> str | None:
+    """
+    Why the new tests don't show what broke: on the script as it was, they must fail the same way.
+
+    They are only run: its types may well refuse what the fix has it take from now on.
+    """
+    tests = {
+        path: content for path, content in fixed.tree.items() if is_test(path) and library.in_use.get(path) != content
+    }
+    packages = await installed(bench, fixed.tree)
+    before = await run_tests(bench, library.with_files(tests), tests, packages)
     if before.passed:
         return "Your new test passes on the script as it was: it must fail there, in the same way"
     name = trouble.crash.name
