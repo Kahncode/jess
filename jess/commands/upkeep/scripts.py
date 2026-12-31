@@ -3,8 +3,8 @@ What the upkeep has to look at in the script library, found by code (tech §4.6)
 
 A module is looked at with its tests once either changed. The reasons: a function nearly the same as another module's,
 one of its own that nothing uses, or a module too long to read. Those looked at together are a group, so a run never has
-the whole library. A planning rule and a reader of files are left as they are, as is what you pinned, locked, or changed
-by hand and isn't in use.
+the whole library. A planning rule, a reader of files and a script that watches are left as they are, as is what you
+pinned, locked, or changed by hand and isn't in use.
 """
 
 import ast
@@ -23,6 +23,7 @@ from jess.commands.readers.kinds import is_reader
 from jess.commands.runs.registry import every_routine
 from jess.commands.tidying.grouping import Group, grouped
 from jess.commands.upkeep.alike import Function, functions_of, nearly_the_same
+from jess.commands.watching.keeping import is_watch_script
 from jess.db.change_models import Change, ChangeSet
 from jess.db.library_models import LibraryFile
 from jess.db.skill_models import SkillRow
@@ -35,6 +36,7 @@ from jess.library.tree import Tree, digest_of, is_module, is_script, is_test, mo
 MOST_MODULES, MOST_TEXT = 4, 60_000
 UNUSED_AFTER = timedelta(days=90)
 _LONG = 300
+_WATCH_FAILS = "A script that watches fails its checks: it isn't yours to change"
 
 
 @dataclass(frozen=True)
@@ -101,7 +103,9 @@ def look(library: Library, kept: Collection[str]) -> Shelf:
 
 
 def _is_free(library: Library, path: str, kept: Collection[str]) -> bool:
-    if path in kept or is_rule(library.in_use[path]) or (is_script(path) and is_reader(script_name(path))):
+    if path in kept or is_rule(library.in_use[path]) or is_watch_script(path):
+        return False
+    if is_script(path) and is_reader(script_name(path)):
         return False
     return all(library.folder.get(each) == library.in_use.get(each) for each in (path, test_of(path)))
 
@@ -123,6 +127,12 @@ def _of_no_use(path: str, tree: Tree) -> list[str]:
     own = [each.name for each in (code.body if code is not None else ()) if isinstance(each, ast.FunctionDef)]
     text = b"\n".join([tree[path], tree.get(test_of(path), b"")]).decode()
     return [name for name in own if name.startswith("_") and text.count(name) == 1]
+
+
+def may_be_told(problems: Sequence[str], tree: Tree) -> list[str]:
+    """What the checks said, less what is about a script that watches: it may hold words of the page it watches."""
+    theirs = {script_name(path) for path in tree if is_watch_script(path)}
+    return [_WATCH_FAILS if any(name in each for name in theirs) else each for each in problems]
 
 
 def named_in(problems: Sequence[str], tree: Tree) -> list[str]:

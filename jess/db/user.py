@@ -77,6 +77,7 @@ BOOKKEEPING_TABLES = frozenset(
         "handed_work",
         # The engine's, beside the tasks it is on: an undo of what it made leaves how it went
         "item_work",
+        "task_research",
         "secrets",
         "secret_uses",
         "connection_reads",

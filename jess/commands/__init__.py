@@ -51,6 +51,7 @@ from jess.commands import (
     reminders,
     repairs,
     repeats,
+    research,
     reviews,
     routines,
     runs,
@@ -66,6 +67,7 @@ from jess.commands import (
     travel,
     updates,
     upkeep,
+    watching,
     workspaces,
     writing,
 )
@@ -127,6 +129,7 @@ __all__ = [
     "reminders",
     "repairs",
     "repeats",
+    "research",
     "reviews",
     "routines",
     "runs",
@@ -143,6 +146,7 @@ __all__ = [
     "undo",
     "updates",
     "upkeep",
+    "watching",
     "workspaces",
     "writing",
 ]

@@ -99,6 +99,10 @@ NEEDS = Needs(hosts=("api.ledgerly.example",), keys=("ledgerly",))
 - **A host the user didn't allow yet** is asked for once, for all scripts, when the script is kept. Until then it is kept, tested and not in use.
 - **`keys`** has the name of one saved key at most, which must be for every host named. The script finds a placeholder in `JESS_KEY`, never the key, and it goes to that key's own hosts alone. A script for the keys of two services is two scripts.
 
+## A script that watches
+
+What "Tell me when" looks with is a script on `library.watching`, which Jess puts beside it. Jess writes it, in a run of its own, and conversations don't see it ([how it is built](../as-built/watching.md)). It gets a text and says whether it recognised it, the part that matters, and whether it happened. It is as pure as a planning rule: no tool, network, clock or shared module.
+
 ## A planning rule
 
 A rule for planning in the user's own words is a script too, on `library.planning`, which Jess puts beside it. It says of one task, on the days planned, at which local times it is `allowed`, `refused` or `penalised` (rather not). Nothing given: it says nothing of it.

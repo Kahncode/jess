@@ -158,7 +158,9 @@ async def script_index(session: AsyncSession, spaces: Collection[UUID]) -> str |
     When they are too many, those you pinned are in it, then those that ran the most.
     """
     query = select(LibraryFile).where(LibraryFile.in_use.is_not(None))
-    rows = [row for row in (await session.execute(query)).scalars() if is_script(row.path)]
+    # Those that watch hold words of what they watch, and are no use to a conversation
+    rows = (await session.execute(query.where(LibraryFile.path.not_like("library/scripts/watch\\_%")))).scalars()
+    rows = [row for row in rows if is_script(row.path)]
     runs = await _runs(session)
     lines = {
         (name := script_name(row.path)): f"- {name}: {row.description}" for row in rows if is_for(row.space_id, spaces)

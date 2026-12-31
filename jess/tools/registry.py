@@ -50,6 +50,8 @@ RUN_COMMANDS = frozenset(
         "brain.remember",
         "brain.correct",
         "brain.forget",
+        # A page or a service to look at until something happens there, as you ask in a chat
+        "conditions.watch",
         # What comes out of a part of a routine, on the page you gave it: the marked parts of one that has any
         "routines.keep",
         # The weekly review, opened and settled in a chat, as you say there

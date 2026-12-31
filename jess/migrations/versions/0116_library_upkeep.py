@@ -1,8 +1,8 @@
 """
 Keeping scripts and skills in order: how often, what was looked at, and skills made one
 
-Revision ID: 0114
-Revises: 0113
+Revision ID: 0116
+Revises: 0115
 Create Date: 2026-12-31
 """
 
@@ -13,8 +13,8 @@ from alembic import op
 
 from jess.migrations.user_data import protect_user_rows, run_sql_script, user_fk, user_id_column
 
-revision: str = "0114"
-down_revision: str | None = "0113"
+revision: str = "0116"
+down_revision: str | None = "0115"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

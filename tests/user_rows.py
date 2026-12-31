@@ -1,7 +1,7 @@
 """A row in every table of user data, written by the code that writes it in Jess."""
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import LiteralString
 from uuid import UUID
@@ -44,6 +44,7 @@ from jess.db.chat_models import Chat, HandedWork
 from jess.db.connection_models import CalendarRow
 from jess.db.item_work_models import ItemWork
 from jess.db.model_models import EmbeddingModel, SpeechModel, VoiceModel
+from jess.db.research_models import TaskResearch
 from jess.db.run_models import RunReached, ToolCall
 from jess.db.user import require_user
 from jess.providers.events import CalendarEvent, EventStatus, ReadEvents
@@ -275,5 +276,13 @@ async def fill_run_tables(session: AsyncSession, item_id: UUID) -> None:
     await session.execute(insert(HandedWork).values(id=uuid.uuid7(), title="Skis", task="Compare", makes="It", **work))
     at_work = {"user_id": call["user_id"], "item_id": item_id, "run_id": run_id, "state": "working"}
     await session.execute(insert(ItemWork).values(id=uuid.uuid7(), **at_work))
+    looked = {
+        "user_id": call["user_id"],
+        "item_id": item_id,
+        "run_id": run_id,
+        "for_day": date(2026, 12, 25),
+        "digest": "-",
+    }
+    await session.execute(insert(TaskResearch).values(id=uuid.uuid7(), **looked))
     pages = await in_files(brain_files(session).pages)
     await note_looked_at(session, digests(pages))

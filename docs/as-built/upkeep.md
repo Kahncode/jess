@@ -1,6 +1,6 @@
 # The upkeep of scripts and skills
 
-What Jess wrote for you, kept small, tested and up to date without you (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md). `jess/commands/upkeep/`; migration 0114; table `library_looks`. It works on [the script library](scripts.md) and [the skills](skills.md).
+What Jess wrote for you, kept small, tested and up to date without you (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md). `jess/commands/upkeep/`; migration 0116; table `library_looks`. It works on [the script library](scripts.md) and [the skills](skills.md).
 
 ## When
 
@@ -37,6 +37,7 @@ Two runs, one after the other: `library.upkeep_scripts_run`, then `library.upkee
 
 - **Pinned** by you: never touched by the upkeep. **Locked:** no run changes it or limits it to a space, whoever asked, and no release (409 `locked`). Only you do. A script is kept so with its tests. Both are [on its page](frontend.md#skills-and-scripts): `PUT /api/library/scripts/{name}/pinned` and `/locked`, and the same under `/api/library/skills/`.
 - What you changed by hand and isn't in use, whose name no new module takes either, the skills that come with Jess, your [planning rules in your own words](scheduling.md) and [the readers of files](sources.md#any-other-kind).
+- [The scripts that watch](watching.md#the-script): they may hold words of a page, so no model is shown one, nor what the checks say when one fails.
 
 **Not yet:** its screen, and using at once what is a draft here (D198, M15).
 

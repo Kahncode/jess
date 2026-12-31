@@ -181,3 +181,17 @@ async def test_a_run_never_limits_a_locked_script_to_a_space(desk: Upkeep) -> No
     assert await desk.library.rows("SELECT space_id FROM library_files WHERE path = :path", path=LETTER) == [
         {"space_id": None}
     ]
+
+
+async def test_no_model_is_shown_a_script_that_watches_nor_how_it_fails(
+    desk: Upkeep, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await desk.write(*adding("watch_pass"), *adding("watch_shop"))
+    before = await desk.in_use()
+    # Nearly the same, then failing: each asks a model of any other script
+    await desk.sunday()
+    assert [result for result, _ in await desk.ended()] == ["silent", "silent"]
+    monkeypatch.setattr(checks, "FAILS", BROKEN)
+    await desk.sunday()
+    assert (await desk.ended())[0][0] == "failed"
+    assert await desk.in_use() == before

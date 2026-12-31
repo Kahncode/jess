@@ -11,7 +11,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from jess.commands.library.changing import checked, checked_whole
-from jess.commands.upkeep.scripts import MOST_MODULES, named_in
+from jess.commands.upkeep.scripts import MOST_MODULES, may_be_told, named_in
 from jess.commands.upkeep.working import Tidied, Work, ask, files_of, new_among, note, use_or_draft, what_differs
 from jess.library.graph import users_of
 from jess.library.tree import digest_of, is_script, module_of
@@ -66,16 +66,17 @@ class _Mending:
         work, files = self.work, {**self.waiting, **files_of(answer)}
         together = {**files, **self.beside}
         result = await checked(work.bench, work.library, together, tidy=True)
+        problems = may_be_told(result.problems, result.tree)
         if not result.passed:
             ours = {*paths, *map(module_of, files_of(answer))}
-            named = set(named_in(result.problems, result.tree))
+            named = set(named_in(problems, result.tree))
             # A shared module is named by the failures of all that uses it too
             if named <= ours or any(is_script(path) for path in named & ours):
-                return "\n\n".join(result.problems)
+                return "\n\n".join(problems)
         if (self.beside or not result.passed) and (more := await what_differs(work, result)):
             return f"This has to keep what every script does, and its tests as they are, but {'; '.join(more)}"
         if not result.passed:
-            self.waiting, self.problems = files, result.problems
+            self.waiting, self.problems = files, problems
             return None
         if (why := await use_or_draft(work, answer, together, result)) is None:
             self.waiting = {}
@@ -86,7 +87,7 @@ class _Mending:
     async def passes(self) -> bool:
         """The whole library as it is now, checked again."""
         whole = await checked_whole(self.work.bench, self.work.library)
-        self.problems = whole.problems
+        self.problems = may_be_told(whole.problems, whole.tree)
         if whole.passed:
             await self._settle({*self.failing})
         return whole.passed
@@ -104,7 +105,7 @@ def _as_failing(work: Work, path: str) -> str:
 
 async def mend(work: Work, problems: Sequence[str], reason: str, beside: Mapping[str, bytes | None]) -> bool:
     """Whether everything in use passes in the end. `beside`: used with what is mended, or not at all."""
-    mending = _Mending(work, reason, beside, problems)
+    mending = _Mending(work, reason, beside, may_be_told(problems, work.library.in_use))
     while paths := await mending.part():
         used = work.changed, work.drafts
         if not await mending.mend(paths):
