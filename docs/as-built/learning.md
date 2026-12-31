@@ -31,10 +31,11 @@ A crash is a mistake of the script. What it was given not being what it takes, a
 5. **The work goes on:** the script starts again with [its journal](scripts.md#jesss-tools-in-a-script), so each call it had made gets its answer without being made. If the mended script asks for something else than the journal has, it is stopped, and that try is lost. One that may have reached a service outside `jess.once` is mended but not run again: the run is told, and decides.
 6. **After 3 tries,** one card (`scripts.stuck`) about what the script does, never its code: **Leave this one out**, **Try again**, or **Pause** for a routine. While it is open, and once left out, the same script isn't started on the same data. A script that is given nothing has no "this one", so it is left out that time only.
 7. **Tried again,** or run on the same data once its card was dismissed, the script goes on from the journal of what it had done, kept with the repair (`script_repairs.journal`) until it went to its end. The run that goes on has [the sources and the taint](outside-words.md) of the one that broke. A script that was changed since, and no longer makes the same calls, is stopped once, and the run is told that the next start is from the beginning. When it may have reached a service, the card says that trying again could send it again, in place of "Nothing is done twice". One that is given nothing goes on this way only after **Try again**, or in the chat that asked: otherwise it is new work.
+8. **Of a routine, only the part that broke runs again,** in the same run of it (`try_again` in `jess/commands/routines/chaining.py`): the parts before and after it did their work, and don't do it twice. A part in your words, or one that follows a skill, is told what it did and said before, with what it gave the script. A part you answer is a chat, so its card is the chat's, and it goes on there.
 
 When no model can be asked, as at the spending limit, the sandbox is away, or you [locked the script](scripts.md), the run gets what the script said as it broke. A sub-run raises no card: the run that started it is told. A script that is a part of a routine is mended the same way; when it can't be, that part fails, and the parts after it go on.
 
-**A planning rule in your own words** (`rules.py`, the job `scripts.mend_rule`): the plan is refused and [the current one stays](scheduling.md). The rule is mended the same way, asked the same again, and follows its mended script (`rules.follow_mended`). Then the plan that waited is made. Its card says **Plan without it**, which turns the rule off, or **Try again**.
+**A planning rule in your own words** (`rules.py`, the job `scripts.mend_rule`): the plan is refused and [the current one stays](scheduling.md). The rule is mended the same way, asked the same again, and follows its mended script (`rules.follow_mended`). Then the plan that waited is made. Its card says **Plan without it**, which turns the rule off, or **Try again**. While that card is open, or the rule is being mended, nothing else mends it. Afterwards, a rule that breaks is mended again. A repair can end before it knew whether its fix does, as at the spending limit or when the sandbox is away: no card asks, and the script is then ahead of the rule. The next repair starts from there: it asks the rule first, as that fix may do, and only then mends it.
 
 ## Looking back
 
@@ -53,7 +54,8 @@ Once for a chat, or for a run outside one, after 30 quiet minutes (the jobs `run
 | What | Where |
 | --- | --- |
 | a script mended and gone on with, the orders in its data that never reach the run that mends it, no fix that widens, the card after 3 tries, and going on from there | `tests/test_script_repairs.py` |
-| a planning rule mended, its plan, and its card | `tests/test_rule_repairs.py` |
+| a planning rule mended, its plan, its card, and a repair that was cut short | `tests/test_rule_repairs.py` |
+| a part of a routine that breaks, and trying that part again alone | `tests/test_routine_chain.py` |
 | the first, second and third time you ask, yes, no | `tests/test_asked_again.py` |
 | what is looked back on, once, off, and always a draft after someone else's words | `tests/test_looking_back.py` |
 | what each of these runs may do | `tests/model_run_rows.py` |

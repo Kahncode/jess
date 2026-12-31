@@ -42,7 +42,7 @@ class ScriptRepair(Base):
     run_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("runs.id"))
     # The planning rule it is the script of. Not a key: you may remove the rule
     rule_id: Mapped[UUID | None] = mapped_column(Uuid)
-    # What the rule was asked, to ask it again: it may hold someone else's words, so no prompt has it
+    # What the rule was asked, to ask it again, and the version it `named` then: it may hold someone else's words, so no prompt has it
     given: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     # What a script a run started had done, each call with its answer: tried again, it goes on from there. Someone else's
     # words may be in it too. None once it went to its end

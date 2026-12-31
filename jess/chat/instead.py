@@ -24,6 +24,7 @@ from jess.commands.mail_replies.kept import draft_row
 from jess.commands.repairs.cards import to_try
 from jess.commands.repairs.rules import queue_again
 from jess.commands.repeats.offer import to_write
+from jess.commands.routines.chaining import try_again
 from jess.db.chat_models import Chat
 from jess.db.decision_models import Decision
 from jess.outside.markers import marked, new_mark
@@ -46,7 +47,7 @@ async def goes_on_in(session: AsyncSession, card: Decision) -> UUID | None:
     The turn your answer to a card starts, as above.
 
     It writes the script or the skill you said yes to, or tries again what broke in a chat. A planning rule is mended
-    again by itself.
+    again by itself, and a part of a routine runs again.
     """
     if (yes := to_write(card)) is not None:
         chat_id, kept = yes
@@ -57,6 +58,9 @@ async def goes_on_in(session: AsyncSession, card: Decision) -> UUID | None:
     of, name, repair_id = what
     if of == "rule":
         await queue_again(session, repair_id)
+        return None
+    if of == "routine":
+        await try_again(session, UUID(name))
         return None
     title = PAYLOAD.validate_python(card.payload).title
     return await _say(session, UUID(name), title, 'About "{}":', "Try again.", tainted=True)

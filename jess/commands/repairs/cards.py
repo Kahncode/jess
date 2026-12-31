@@ -4,7 +4,8 @@ The one card once 3 tries mended nothing (tech §4.6, D171): about the task, nev
 Its matter says what waits: `scripts.stuck:<routine | rule | chat | work>:<its name or id>:<the repair>`.
 
 - **Leave this one out:** the same work isn't done again. A planning rule is turned off.
-- **Try again:** it goes on from what it had done (`kept.left_off`). The routine runs now. The rule is mended again, and in a chat a turn goes on with it (`jess.chat.instead`).
+- **Try again:** it goes on from what it had done (`kept.left_off`). Of a routine, that part alone runs again, in the same run of it. The
+  rule is mended again, and in a chat a turn goes on with it (`jess.chat.instead`).
 - **Pause**, for a routine: as in Automations.
 """
 
@@ -21,7 +22,7 @@ from jess.commands.layer import Actor, Command, execute
 from jess.commands.repairs.kept import LEAVE_OUT, TRY_AGAIN
 from jess.commands.runs.pausing import PauseRoutine
 from jess.commands.runs.questions import BY_ITSELF
-from jess.commands.runs.routines import RunRoutineNow, label
+from jess.commands.runs.routines import label
 from jess.commands.scheduling.rules import ChangeRule
 from jess.db.decision_models import Decision
 from jess.db.notification_models import NotificationKind
@@ -41,8 +42,6 @@ class ScriptStuck(DecisionKind):
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:
         of, name, _ = _about(card.matter_key)
         match of, answer.option if isinstance(answer, ChooseAnswer) else None:
-            case "routine", "try_again":
-                return RunRoutineNow(name=name)
             case "routine", "pause":
                 return PauseRoutine(name=name)
             case "rule", "leave_out":
@@ -55,7 +54,7 @@ class ScriptStuck(DecisionKind):
         of, name, _ = _about(card.matter_key)
         option = answer.option if isinstance(answer, ChooseAnswer) else None
         if of == "routine" and option == TRY_AGAIN:
-            return f"Trying {await label(session, name, capital=False)} again now"
+            return f"Trying that part of {await label(session, name, capital=False)} again now"
         if option == LEAVE_OUT and of != "rule":
             return "I leave this one out, and go on with the rest."
         if option == TRY_AGAIN and of == "work":
@@ -87,9 +86,10 @@ async def raise_stuck(  # noqa: PLR0913 - what waits, and what is said of it
     *,
     does: str,
     item_id: UUID | None = None,
+    part_id: UUID | None = None,
     reached: bool = False,
 ) -> UUID:
-    """`does`: what the script does, in its own plain words. `reached`: it may have reached a service, where nobody can tell what it did. The card's id."""
+    """`does`: what the script does, in its own plain words. `reached`: it may have reached a service, where nobody can tell what it did. `part_id`: of a routine's run, the part it is. The card's id."""
     twice = "It may have sent something to a service already, and could send it again" if reached else _NOT_TWICE
     line = f"It is this part: {does.rstrip('.')}. I tried 3 times to mend how I do it. {twice}."
     options = [
@@ -97,7 +97,7 @@ async def raise_stuck(  # noqa: PLR0913 - what waits, and what is said of it
         Option(key=TRY_AGAIN, label="Try again"),
     ]
     options += [Option(key=PAUSE, label="Pause")] if of == "routine" else []
-    about = {"chat_id": name} if of == "chat" else None
+    about = {"chat_id": name} if of == "chat" else {"part_id": str(part_id)} if part_id else None
     raised = RaiseDecision(
         kind=KIND,
         matter_key=f"{KIND}:{of}:{name}:{repair_id}",
@@ -119,8 +119,10 @@ def _plain(line: str) -> str:
 
 
 def to_try(card: Decision) -> tuple[str, str, UUID] | None:
-    """What you said to try again that no command does: what waits, its name, and the repair. A rule, or a chat's work."""
+    """What you said to try again that no command does: what waits, its id, and the repair. A part of a routine, a rule, or a chat's work."""
     if card.kind != KIND or (card.answer or {}).get("option") != TRY_AGAIN:
         return None
     of, name, repair_id = _about(card.matter_key)
+    if of == "routine":
+        return of, (card.about or {})["part_id"], repair_id
     return (of, name, repair_id) if of in {"rule", "chat"} else None

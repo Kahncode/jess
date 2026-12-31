@@ -3,6 +3,9 @@ A planning rule in your own words whose script broke (tech §3.6, D171): its pla
 
 A run mends it, asks it the same again, and has the rule follow its mended script: the one change of a rule's script
 that waits for no other yes (D189). Then what waited is planned. After 3 tries, one card.
+
+A repair may end before it knew: no model could be asked, the sandbox was away, its process was cut. Its script is then
+ahead of the rule, and the next one starts there (`given["named"]`, and the row's version), so a rule is never left broken.
 """
 
 import re
@@ -10,10 +13,11 @@ from datetime import UTC, datetime
 from typing import Self
 from uuid import UUID, uuid7
 
-from sqlalchemy import exists, select, update
+from sqlalchemy import ColumnElement, exists, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.ai.failures import ModelCallError
+from jess.commands.decisions.views import DecisionState
 from jess.commands.layer import Actor, Command, Done, execute, record_entry
 from jess.commands.library.changing import look_over
 from jess.commands.library.decided import is_locked
@@ -24,8 +28,8 @@ from jess.commands.planning.result import WhyRefused
 from jess.commands.planning.runs import PlanningNowError, PlanRunKind, find_run
 from jess.commands.repairs.cards import raise_stuck
 from jess.commands.repairs.kept import Work as Given
-from jess.commands.repairs.kept import begin, end
-from jess.commands.repairs.mending import mend
+from jess.commands.repairs.kept import begin, end, note_version
+from jess.commands.repairs.mending import Mended, mend
 from jess.commands.repairs.trouble import Trouble, trouble_of
 from jess.commands.runs.agents import agent_job, queue_run
 from jess.commands.runs.leases import HeldRun, NewRun, RunKind
@@ -33,7 +37,7 @@ from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.scheduling.kinds import OwnWordsRule
 from jess.commands.scheduling.rules import list_rules
 from jess.db.library_models import LibraryFile
-from jess.db.models import Run
+from jess.db.models import Decision, Run
 from jess.db.planning_models import PlanRun
 from jess.db.repair_models import ScriptRepair
 from jess.db.scheduling_models import SchedulingRule
@@ -77,19 +81,20 @@ class FollowMended(Command[None]):
 
 
 async def broke(work: Work, asked: Asked, why: str) -> None:
-    """In the plan that asked it. Nothing for a card's rule, one you changed since or locked, or one being mended or given up on."""
+    """In the plan that asked it. Nothing for a card's rule, one you changed since or locked, or one being mended or that its card asks about."""
     if why not in _DID and _RAISED.fullmatch(why) is None:
         return
     said = asked.rule.said
     async with work.outside_run().transaction() as session:
         rule = await _followed(session, asked.rule.id)
+        if rule != said or await is_locked(session, said.script) or await _is_known(session, said):
+            return
         in_use = select(LibraryFile.in_use).where(LibraryFile.path == script_path(said.script))
-        if rule != said or (await session.execute(in_use)).scalar_one_or_none() != said.version:
+        version = (await session.execute(in_use)).scalar_one_or_none()
+        if version is None or (version != said.version and not await _is_left(session, said, version)):
             return
-        if await is_locked(session, said.script) or await _is_known(session, said):
-            return
-        given = {"week": asked.week, "tasks": list(asked.tasks.values()), "why": why}
-        await _queue(session, asked.rule.id, said, given)
+        given = {"week": asked.week, "tasks": list(asked.tasks.values()), "why": why, "named": said.version}
+        await _queue(session, asked.rule.id, said.script, version, given)
 
 
 async def _followed(session: AsyncSession, rule_id: UUID) -> OwnWordsRule | None:
@@ -101,17 +106,29 @@ async def _followed(session: AsyncSession, rule_id: UUID) -> OwnWordsRule | None
 
 
 async def _is_known(session: AsyncSession, said: OwnWordsRule) -> bool:
-    mine = select(ScriptRepair.id).where(ScriptRepair.script == said.script, ScriptRepair.version == said.version)
+    """It is being mended, or its card waits for you. Once you answered or dismissed that, it is mended again when it breaks."""
     under_way = exists().where(Run.id == ScriptRepair.run_id, Run.status == "running")
-    known = mine.where((ScriptRepair.state == "stuck") | ((ScriptRepair.state == "mending") & under_way))
-    return (await session.execute(known.limit(1))).first() is not None
+    asks = exists().where(Decision.id == ScriptRepair.decision_id, Decision.state == DecisionState.OPEN.value)
+    known = ((ScriptRepair.state == "mending") & under_way) | asks
+    return (await session.execute(select(ScriptRepair.id).where(_of(said), known).limit(1))).first() is not None
 
 
-async def _queue(session: AsyncSession, rule_id: UUID, said: OwnWordsRule, given: dict[str, object]) -> None:
+async def _is_left(session: AsyncSession, said: OwnWordsRule, version: str) -> bool:
+    """The script in use is what a repair of this one left, and no change of yours."""
+    left = select(ScriptRepair.id).where(_of(said), ScriptRepair.version == version)
+    return (await session.execute(left.limit(1))).first() is not None
+
+
+def _of(said: OwnWordsRule) -> ColumnElement[bool]:
+    """The repairs of the version the rule names, wherever they took the script."""
+    return (ScriptRepair.script == said.script) & (ScriptRepair.given["named"].astext == said.version)
+
+
+async def _queue(session: AsyncSession, rule_id: UUID, script: str, version: str, given: dict[str, object]) -> None:
     repair_id = uuid7()
     new = NewRun(RunKind.MODEL, "background", state={"repair_id": str(repair_id)})
     run_id = await queue_run(session, mend_rule, new)
-    work = Given(said.script, said.version, given)
+    work = Given(script, version, given)
     await begin(session, work, run_id, repair_id=repair_id, rule_id=rule_id, kept=given)
     await record_entry(session, actor=Actor.JESS, summary="One of your planning rules broke. I'm fixing it")
 
@@ -119,8 +136,10 @@ async def _queue(session: AsyncSession, rule_id: UUID, said: OwnWordsRule, given
 async def queue_again(session: AsyncSession, repair_id: UUID) -> None:
     """You said to try again: from the script as the last try left it. Nothing for a rule that is off or gone."""
     row = await session.get_one(ScriptRepair, repair_id)
-    if row.rule_id is not None and (said := await _followed(session, row.rule_id)) is not None:
-        await _queue(session, row.rule_id, said.model_copy(update={"version": row.version}), row.given or {})
+    if row.rule_id is None or (said := await _followed(session, row.rule_id)) is None:
+        return
+    if not await _is_known(session, said):
+        await _queue(session, row.rule_id, row.script, row.version, row.given or {})
 
 
 @agent_job(name="scripts.mend_rule")
@@ -131,13 +150,13 @@ async def mend_rule(held: HeldRun) -> Outcome:
         said = await _followed(session, row.rule_id) if row.rule_id else None
         session.expunge(row)
     library = await look_over(Bench.of(held))
-    if said is None or library.version(script_path(row.script)) != row.version:
+    named = (row.given or {})["named"]
+    if said is None or said.version != named or library.version(script_path(row.script)) != row.version:
         await _end(held, repair_id)
         return Outcome(result=RunResult.PROGRESS, output="You changed the rule since")
     asking = _Asking(held, row, said)
     try:
-        trouble = asking.trouble((row.given or {})["why"], library)
-        done = await mend(held, library, trouble, asking.again)
+        done = await _mended(held, asking, library)
     except (ModelCallError, NoSandboxError) as error:
         await _end(held, repair_id)
         return Outcome(result=RunResult.FAILED, output=str(error))
@@ -161,6 +180,15 @@ async def mend_rule(held: HeldRun) -> Outcome:
     return Outcome(result=RunResult.DELIVER, output=f"Mended the rule, try {done.tries}")
 
 
+async def _mended(held: HeldRun, asking: _Asking, library: Library) -> Mended:
+    """One that a repair changed already is asked first: that fix may do, and where it breaks may have moved."""
+    if asking.row.version == asking.given["named"]:
+        trouble = asking.trouble(asking.given["why"], library)
+    elif (trouble := await asking.again(library)) is None:
+        return Mended(works=True, tries=0, library=library)
+    return await mend(held, library, trouble, asking.again)
+
+
 async def _end(held: HeldRun, repair_id: UUID) -> None:
     async with held.record.transaction() as session:
         await end(session, repair_id, "ended")
@@ -177,6 +205,9 @@ class _Asking:
 
     async def again(self, library: Library) -> Trouble | None:
         version = library.version(script_path(self.row.script)) or self.row.version
+        # Before it is asked: whatever ends this repair, the next one starts from here
+        async with self.held.record.transaction() as session:
+            await note_version(session, self.row.id, version)
         rule = OwnRule(
             self.row.rule_id or self.row.id,
             self.said.model_copy(update={"version": version}),

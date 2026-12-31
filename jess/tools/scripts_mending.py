@@ -30,8 +30,8 @@ from jess.commands.runs.leases import finish
 from jess.commands.runs.parking import carry_sources
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.runs.routines import label
-from jess.commands.skills.uses import routine_of
 from jess.db.fencing import check_fence
+from jess.db.routine_models import RoutineRunPart
 from jess.db.time_models import Run
 from jess.library.crashes import Broke, Crash, crash_of
 from jess.library.described import description_of
@@ -224,17 +224,20 @@ async def _ask(repair: _Repair, repair_id: UUID, done: Mended, version: str) -> 
         return None
     async with repair.call.transaction() as session:
         await check_fence(session)
-        routine = await routine_of(session, held)
-        if routine is not None:
-            of, name = "routine", routine
-            title = f"I can't do one part of {await label(session, routine, capital=False)}"
+        # A part you answer is a chat: it goes on there
+        mine = select(RoutineRunPart.id).where(RoutineRunPart.part_run_id == held.id)
+        part_id = (await session.execute(mine)).scalar_one_or_none()
+        if part_id is not None and held.routine is not None:
+            of, name = "routine", held.routine
+            title = f"I can't do one part of {await label(session, held.routine, capital=False)}"
         elif held.about_chat_id is not None:
             of, name, title = "chat", str(held.about_chat_id), "I can't do one part of what you asked"
         else:
             of, name, title = "work", str(held.id), "I can't do one part of my work"
         last = repair.last
         reached = last.broke is not None and last.broke.reached
-        card = await raise_stuck(session, of, name, repair_id, title, does=does, item_id=held.item_id, reached=reached)
+        about: dict[str, Any] = {"item_id": held.item_id, "part_id": part_id, "reached": reached}
+        card = await raise_stuck(session, of, name, repair_id, title, does=does, **about)
         stuck = {"tries": done.tries, "version": version, "decision_id": card, "journal": last.journal}
         await end(session, repair_id, "stuck", **stuck)
     return card

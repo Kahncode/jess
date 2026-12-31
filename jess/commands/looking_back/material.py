@@ -56,6 +56,17 @@ class Work(BaseModel):
     others: list[str]
 
 
+class Did(BaseModel):
+    said: list[Said]
+    steps: list[Step]
+
+
+async def read_run(session: AsyncSession, run_id: UUID) -> Did:
+    """What each tool was given is whole: a script goes on from where it was only when it is given the same."""
+    tainted = {run_id: (await session.execute(select(Run.tainted).where(Run.id == run_id))).scalar_one()}
+    return Did(said=await _said(session, [run_id], tainted), steps=await _steps(session, [run_id], tainted, None))
+
+
 async def read_work(session: AsyncSession, runs: Sequence[UUID]) -> tuple[Work, Library, dict[str, Content]]:
     """The library and the skills as they were read, so a change is made on nothing else."""
     tainted = {
@@ -114,13 +125,15 @@ async def _said(session: AsyncSession, runs: Sequence[UUID], tainted: dict[UUID,
     return [Said(who="you", text=(output or "")[-_SAID_LENGTH:], untrusted=outside) for output, outside in gave]
 
 
-async def _steps(session: AsyncSession, runs: Sequence[UUID], tainted: dict[UUID, bool]) -> list[Step]:
+async def _steps(
+    session: AsyncSession, runs: Sequence[UUID], tainted: dict[UUID, bool], length: int | None = _STEP_LENGTH
+) -> list[Step]:
     query = select(ToolCall).where(ToolCall.run_id.in_(runs)).order_by(ToolCall.id.desc()).limit(_MOST_STEPS)
     return [
         Step(
             tool=each.tool,
             came_of_it=each.status,
-            said=f"{each.arguments} {each.result or each.refusal or ''}"[:_STEP_LENGTH],
+            said=f"{each.arguments} {each.result or each.refusal or ''}"[:length],
             untrusted=tainted.get(each.run_id, True),
         )
         for each in list((await session.execute(query)).scalars())[::-1]

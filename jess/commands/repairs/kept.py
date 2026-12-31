@@ -128,6 +128,11 @@ async def begin(  # noqa: PLR0913 - what broke, and where
     return repair_id
 
 
+async def note_version(session: AsyncSession, repair_id: UUID, version: str) -> None:
+    """What a fix that is in use made of the script."""
+    await session.execute(update(ScriptRepair).where(ScriptRepair.id == repair_id).values(version=version))
+
+
 async def end(  # noqa: PLR0913 - how it ended
     session: AsyncSession,
     repair_id: UUID,
