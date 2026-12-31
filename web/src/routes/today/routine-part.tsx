@@ -19,7 +19,7 @@ import { LinkRow, Section } from "./parts";
 import { addressOf, iconOf, wordsOf } from "./routine-rows";
 
 /** What Jess did, with its Undo. */
-function UndoIt({ changeSetId, title }: { changeSetId: string; title: string }) {
+export function UndoIt({ changeSetId, title }: { changeSetId: string; title: string }) {
   const undo = useUndo();
   const [undone, setUndone] = useState(false);
   if (undone) return <span className="small muted">Undone</span>;

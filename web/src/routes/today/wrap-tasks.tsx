@@ -18,6 +18,7 @@ import { useSay, useUndo, useWrite } from "@/shell/undo-context";
 import { DidIt, Finishing } from "./did-it";
 import { otherDayQuery } from "./data";
 import { LinkRow, Section } from "./parts";
+import { UndoIt } from "./routine-part";
 import type { Slipped } from "./slipped";
 
 type Took = Schemas["Took"];
@@ -198,12 +199,19 @@ export function DoneToday({
   return (
     <div className="grid gap-2">
       <Section title="Done">
-        {rows.map(({ text, link, asks }) => (
+        {rows.map(({ text, note, link, asks, undo }) => (
           <LinkRow
             key={link?.id ?? text}
             title={text}
             href={link ? itemAt(link.id) : undefined}
-            end={asks && link && !readOnly && <HowLong id={link.id} title={text} />}
+            note={note ?? undefined}
+            end={
+              undo && !readOnly ? (
+                <UndoIt changeSetId={undo} title={text} />
+              ) : (
+                asks && link && !readOnly && <HowLong id={link.id} title={text} />
+              )
+            }
           />
         ))}
         {late.map((task) => (

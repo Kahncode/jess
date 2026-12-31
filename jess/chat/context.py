@@ -23,6 +23,7 @@ from pydantic_ai.messages import ModelMessage, ModelRequest, UserPromptPart
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.agents.about_items import ITEM_LENGTH, tell_items
 from jess.agents.history import restored, settled
 from jess.agents.prompts import prompt
 from jess.ai.failures import RequestRefusedError
@@ -36,7 +37,6 @@ from jess.commands.agreement.texts import how_to_work
 from jess.commands.brain import core
 from jess.commands.brain.loaded import pages_now
 from jess.commands.decisions.views import item_space
-from jess.commands.items.read import read_item
 from jess.commands.library.listing import script_index, spaces_of
 from jess.commands.runs.leases import HeldRun
 from jess.commands.scheduling.rules import list_rules
@@ -49,8 +49,8 @@ from jess.outside.gate import Gate
 from jess.outside.markers import alike, cut
 from jess.tools.loaded import CORE_LOADED, Loaded, loaded_in, record_sources
 
-# The budget of what is true now: the first items of the chat, each cut at this many characters
-_MOST_ITEMS, _ITEM_LENGTH = 5, 12_000
+# The budget of what is true now: the first items of the chat, each cut (`tell_items`)
+_MOST_ITEMS = 5
 _WORK = "work in the background now"
 
 
@@ -165,16 +165,8 @@ async def items_now(work: Work, gate: Gate, chat_id: UUID) -> str:
     Before the turn's own transaction: a check calls a model.
     """
     async with work.transaction() as session:
-        items = [await read_item(session, each) for each in (await linked_items(session, chat_id))[:_MOST_ITEMS]]
-    said = []
-    for item in items:
-        loaded = loaded_in(item)
-        shown = await gate.answer(item, loaded.items, loaded.whole)
-        loaded.untrusted |= shown.untrusted
-        async with work.transaction() as session:
-            await record_sources(session, gate.held.id, loaded)
-        kept = {name: each for name, each in shown.content.items() if each is not None}
-        said.append(cut(json.dumps(kept, ensure_ascii=False), _ITEM_LENGTH))
+        about = (await linked_items(session, chat_id))[:_MOST_ITEMS]
+    said = await tell_items(work, gate, about)
     return _block("items of this chat", "\n".join(said) or "None")
 
 
@@ -190,7 +182,7 @@ async def page_now(work: Work, gate: Gate, path: str | None) -> list[str]:
         page = pages.read(path)
         await record_sources(session, gate.held.id, loaded_in(page))
     shown = (await gate.answer(page, ())).content
-    return [_block("page of the brain", f"{shown['path']}\n{cut(shown['text'], _ITEM_LENGTH)}")]
+    return [_block("page of the brain", f"{shown['path']}\n{cut(shown['text'], ITEM_LENGTH)}")]
 
 
 def _json(models: Iterable[BaseModel]) -> str:

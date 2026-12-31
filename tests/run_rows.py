@@ -147,6 +147,8 @@ SERVICES_IN_SCRIPTS = {"services_use": frozenset({"effects.request"})}
 LOOKS_UP = {"web_research": frozenset[str]()}
 # Long work handed to a run of the background, with its own tools or fewer: only a chat does, so no work hands over any
 HANDS_OVER = {"work_hand_over": frozenset[str]()}
+# Work on a task, which only your words in a chat start
+ON_TASKS = {"task_work": {"items.work"}}
 # An import of the chat, started, paused, gone on with or stopped as you say there
 IMPORTS = {"import_go": {"imports.stop"}, "import_look": set[str]()}
 # The run that looks at a dump and groups it: its two tools read that dump, and nothing leaves (test_importing_security.py)
@@ -206,7 +208,7 @@ AS_THE_KEY = {
 }
 # An agent's run, by what started it. `answer` goes on with the tools of the run that asked (test_background_agents.py)
 AGENT_RUNS: dict[str, Tools | None] = {
-    "chat": WATCHED | CHANGE_ROUTINES | REVIEW | MAIL | GO_THROUGH | HANDS_OVER | THEME | IMPORTS,
+    "chat": WATCHED | CHANGE_ROUTINES | REVIEW | MAIL | GO_THROUGH | HANDS_OVER | ON_TASKS | THEME | IMPORTS,
     # A part of your own in a routine, by itself or as a chat
     "routine_part": WATCHED | KEEP_IN_ROUTINE,
     # A part tried before it is saved: it changes nothing

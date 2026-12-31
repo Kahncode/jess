@@ -43,6 +43,57 @@ def run(given: Given) -> Answer:
 {body}
     return Answer(said=said)
 '''
+FOLLOWS = '''"""Adds a task to follow up on another."""
+
+from uuid import UUID
+
+from pydantic import BaseModel
+
+from library.jess import AddedThing, items_create
+from library.needs import Needs
+
+NEEDS = Needs(tools=("items_create",))
+
+
+class Given(BaseModel):
+    title: str
+    space: UUID
+
+
+class Answer(BaseModel):
+    added: str
+
+
+def run(given: Given) -> Answer:
+    added = items_create(title=f"Follow up on {given.title}", space_id=given.space)
+    if not isinstance(added, AddedThing):
+        msg = "It was there already"
+        raise TypeError(msg)
+    return Answer(added=added.title)
+'''
+FOLLOWS_TEST = """from uuid import UUID
+
+import pytest
+
+from library.jess import AddedThing
+from library.scripts import follow
+from library.scripts.follow import Given, run
+
+
+def test_names_the_other(monkeypatch: pytest.MonkeyPatch) -> None:
+    given: dict[str, str] = {}
+
+    def stand_in(**said: str) -> AddedThing:
+        given.update(said)
+        return AddedThing.model_construct(title=said["title"])
+
+    monkeypatch.setattr(follow, "items_create", stand_in)
+    assert run(Given(title="the fence", space=UUID(int=1))).added == given["title"] == "Follow up on the fence"
+"""
+FOLLOW_FILES = [
+    {"path": "library/scripts/follow.py", "text": FOLLOWS},
+    {"path": "library/scripts/follow_test.py", "text": FOLLOWS_TEST},
+]
 
 
 def script(

@@ -42,6 +42,7 @@ from jess.commands.tidying.looking import digests, note_looked_at
 from jess.commands.updates.results import ReportedResult, record_result
 from jess.db.chat_models import Chat, HandedWork
 from jess.db.connection_models import CalendarRow
+from jess.db.item_work_models import ItemWork
 from jess.db.model_models import EmbeddingModel, SpeechModel, VoiceModel
 from jess.db.run_models import RunReached, ToolCall
 from jess.db.user import require_user
@@ -251,5 +252,7 @@ async def fill_run_tables(session: AsyncSession, item_id: UUID) -> None:
     chat_id = (await session.execute(select(Chat.id).limit(1))).scalar_one()
     work = {"user_id": call["user_id"], "chat_id": chat_id, "run_id": run_id}
     await session.execute(insert(HandedWork).values(id=uuid.uuid7(), title="Skis", task="Compare", makes="It", **work))
+    at_work = {"user_id": call["user_id"], "item_id": item_id, "run_id": run_id, "state": "working"}
+    await session.execute(insert(ItemWork).values(id=uuid.uuid7(), **at_work))
     pages = await in_files(brain_files(session).pages)
     await note_looked_at(session, digests(pages))
