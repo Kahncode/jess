@@ -26,7 +26,8 @@ _NAME = 60
 async def ask_who_wrote(session: AsyncSession, part: ImportPart, pieces: Collection[UUID], source: str) -> None:
     """Of all these notes at once."""
     if pieces:
-        options = [*_who(source), KeptOption(label="Some of each")]
+        apart = len(_folders(await paths_by_id(session, pieces))) > 1
+        options = [*_who(source), *([KeptOption(label="Some of each")] if apart else [])]
         await _ask(session, part, "Who wrote these notes?", options, sorted(pieces), position=0)
 
 
@@ -63,7 +64,7 @@ def _folders(path_of: Mapping[UUID, str]) -> dict[str, list[UUID]]:
     """
     By the deepest folders that aren't too many to ask about. Notes that are all in one are asked about one by one.
 
-    Of more than that in one folder, all at once: whoever can't say it of all leaves them someone else's.
+    Of more than that in one folder, they can only be told apart by all of them: "Some of each" isn't offered.
     """
     parts = {piece_id: path.split("/") for piece_id, path in path_of.items()}
     deepest = max(map(len, parts.values()))
