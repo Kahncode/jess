@@ -17,9 +17,11 @@ from jess.commands.items.common import OPEN_STATUSES, ItemDroppedError, ItemView
 from jess.commands.items.create import example_item
 from jess.commands.items.lifecycle import Complete
 from jess.commands.layer import Actor, Command, Done, execute
+from jess.commands.series import clock
 from jess.db.fencing import fence_of
 from jess.db.item_work_models import ItemWork
 from jess.db.user import require_user
+from jess.db.work_offer_models import TAKEN, WorkOffer
 
 Words = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4_000)]
 
@@ -42,6 +44,9 @@ class StartWork(Command[ItemView]):
     not_right: bool = False
     # What the last work on it was asked, in the same words and with what their chat had read
     again: bool = False
+    # The offer of Jess's it comes from, and the run that thought of it, whose sources it has
+    offer_id: UUID | None = None
+    thought_of_by: UUID | None = None
 
     async def apply(self, session: AsyncSession) -> Done[ItemView]:
         item = await get_item(session, self.item_id, lock=True)
@@ -51,16 +56,20 @@ class StartWork(Command[ItemView]):
         last = await self._end_the_last(session)
         if item.status not in OPEN_STATUSES:
             await ChangeItem(item_id=item.id, status=Status.IN_PROGRESS).apply(session)
-        fence = fence_of(session)
         values = {"id": uuid.uuid7(), "user_id": await require_user(session), "item_id": item.id}
         values |= await self._for_when(session, last)
-        values |= {"asked_by_run_id": None if fence is None else fence.run_id, "asked": self.asked, "said": self.said}
+        values |= {"asked_by_run_id": self._asked_by(session), "asked": self.asked, "said": self.said}
+        values |= {"offer_id": self.offer_id or (last.offer_id if last and (self.again or self.not_right) else None)}
         if self.again and last is not None:
             values |= {"asked_by_run_id": last.asked_by_run_id, "asked": last.asked, "said": last.said}
         await session.execute(insert(ItemWork).values(**values, prepares=item.owner != Owner.JESS))
         await look(session)
         words = "Went back to" if self.not_right else "Started on"
         return Done(f"{words} {quoted(item.title)}", view(await get_item(session, item.id)), space_id=item.space_id)
+
+    def _asked_by(self, session: AsyncSession) -> UUID | None:
+        fence = fence_of(session)
+        return self.thought_of_by or (None if fence is None else fence.run_id)
 
     async def _for_when(self, session: AsyncSession, last: ItemWork | None) -> dict[str, object]:
         """Of a repeating task: the time it is for, and whether that one is over, or none has come."""
@@ -79,6 +88,9 @@ class StartWork(Command[ItemView]):
             return None
         if self.not_right:
             await session.execute(update(ItemWork).where(ItemWork.id == last.id).values(corrected=self.said))
+            # Its kind of work counts it as a no (`jess.commands.work_offers.kinds`)
+            offer = update(WorkOffer).where(WorkOffer.id == last.offer_id, WorkOffer.state.in_(TAKEN))
+            await session.execute(offer.values(corrected_at=clock.now()))
         if last.state == "ended":
             await close_cards(session, self.item_id, None)
         else:

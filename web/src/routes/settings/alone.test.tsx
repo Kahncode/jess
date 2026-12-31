@@ -29,8 +29,20 @@ it("takes a permission back, and allows another in the space chosen up to its li
           connection: "jess",
           name: "Your plan and tasks",
           actions: [
-            { action: "add.photo.task", does: "add photo tasks", ceiling: "silent", rules },
-            { action: "delete.old", does: "delete old ones", ceiling: "tell", rules: [] },
+            {
+              action: "add.photo.task",
+              does: "add photo tasks",
+              ceiling: "silent",
+              space_id: null,
+              rules,
+            },
+            {
+              action: "delete.old",
+              does: "delete old ones",
+              ceiling: "tell",
+              space_id: null,
+              rules: [],
+            },
           ],
         },
       ] satisfies Schemas["ConnectionActions"][]),
@@ -79,6 +91,7 @@ it("opens on the rule asked for, finds actions, and loosens, tightens or removes
     action: "move",
     does: "move events with guests",
     ceiling: "silent",
+    space_id: null,
     rules: [forEva],
   } as const;
   const writes: unknown[] = [];
@@ -93,7 +106,7 @@ it("opens on the rule asked for, finds actions, and loosens, tightens or removes
           name: "Google, work account",
           actions: [
             { ...move, rules },
-            { action: "delete", does: "delete events", ceiling: "ask", rules: [] },
+            { action: "delete", does: "delete events", ceiling: "ask", space_id: null, rules: [] },
           ],
         },
       ] satisfies Schemas["ConnectionActions"][]),

@@ -195,6 +195,7 @@ class RemoveSpace(Command[None]):
         from jess.commands.agreement.working import forget_page  # noqa: PLC0415 - the agreement imports spaces
         from jess.commands.effects.cards import close_cards_of  # noqa: PLC0415 - the effects import spaces
         from jess.commands.learning.trusting import forget_space  # noqa: PLC0415 - so does what Jess learns
+        from jess.commands.work_offers.offering import forget_kinds  # noqa: PLC0415 - and the work it offers
 
         # Its own scheduling rules go with it: the space its things moved to has its own
         rules = select(SchedulingRule.id).where(SchedulingRule.space_id == self.space_id)
@@ -202,6 +203,7 @@ class RemoveSpace(Command[None]):
         await session.execute(delete(SchedulingRule).where(SchedulingRule.space_id == self.space_id))
         await close_cards_of(session, self.space_id)
         await forget_space(session, self.space_id)
+        await forget_kinds(session, self.space_id)
         await forget_page(session, self.space_id)
         # What you allowed there isn't allowed where its things go
         await session.execute(delete(TrustRuleRow).where(TrustRuleRow.space_id == self.space_id))

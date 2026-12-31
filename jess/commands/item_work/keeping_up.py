@@ -31,6 +31,7 @@ from jess.db.item_work_models import ItemWork
 from jess.db.models import Item
 from jess.db.time_models import Run
 from jess.db.user import require_user
+from jess.db.work_offer_models import TAKEN, WorkOffer
 
 MOST_IN_A_ROW = 3
 # Closing its own task is code's alone, from how the run says it ended
@@ -109,7 +110,7 @@ async def _settle(session: AsyncSession, work: ItemWork, known: Known) -> None:
         and work.occurrence_id is not None
         and known.occurrence(work.item_id) != work.occurrence_id
     )
-    if over or not (is_ours or work.prepares):
+    if over or not (is_ours or work.prepares) or await _is_taken_back(session, work):
         await let_go(session, work)
         return
     if is_ours and work.prepares:
@@ -120,6 +121,12 @@ async def _settle(session: AsyncSession, work: ItemWork, known: Known) -> None:
         await change(session, work, state="held", doing=None)
     elif work.state == "held" and by is None and not await at_limit(session, work):
         await _start(session, work, tainted=await _is_tainted(session, work))
+
+
+async def _is_taken_back(session: AsyncSession, work: ItemWork) -> bool:
+    """Your yes to the offer it came from, or its start by itself, was undone."""
+    taken = select(WorkOffer.id).where(WorkOffer.id == work.offer_id, WorkOffer.state.in_(TAKEN))
+    return work.offer_id is not None and await session.scalar(taken) is None
 
 
 async def _is_tainted(session: AsyncSession, work: ItemWork) -> bool:
@@ -231,6 +238,6 @@ async def give_up(session: AsyncSession, work: ItemWork, why: str) -> None:
 
 
 follow_tables(
-    {"allowances", "conditions", "item_links", "items", "occurrences", "spaces", "waiting_on"},
+    {"allowances", "conditions", "item_links", "items", "occurrences", "spaces", "waiting_on", "work_offers"},
     look,
 )

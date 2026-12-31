@@ -5,7 +5,7 @@ Writing a wake that is due notifies `jess_wakes` (a trigger), and so does liftin
 once, so a wake due now runs within a second. Each pass is one transaction: it marks the runs cut short interrupted,
 finds what happened that starts a routine (`jess.commands.routines.watching`), then claims the due wakes (`jess.commands.runs.starting`), holding some back after a restart (the gentle restart).
 While the update pause is on, a pass claims nothing. Then it looks after the work that chats handed over, and Jess's on
-its tasks.
+its tasks, and looks for work to offer on yours.
 """
 
 import asyncio
@@ -21,6 +21,7 @@ from jess.commands.item_work.keeping_up import keep_up
 from jess.commands.routines.chaining import go_on_after_cuts
 from jess.commands.routines.watching import watch_events
 from jess.commands.runs.starting import CLAIM_BATCH, Restart, claim_due_wakes, next_due, recover_interrupted
+from jess.commands.work_offers.looking import look_for_work
 from jess.db.database import Database
 from jess.db.pause import JessIsUpdatingError, wakes_may_be_claimed
 from jess.db.user import act_for_instance_user
@@ -51,6 +52,7 @@ async def claim_pass(database: Database, now: datetime, restart: Restart) -> flo
             return 0
         due_at = await next_due(session, now)
     await _look_after_work(database)
+    await _look_for_work(database)
     if now < restart.models_from:  # the wakes held back since the restart may start then
         due_at = restart.models_from if due_at is None else min(due_at, restart.models_from)
     if due_at is None:
@@ -78,6 +80,18 @@ async def _look_after_work(database: Database) -> None:
                 await keep_up(session)
     except JessIsUpdatingError:
         pass  # at the next pass
+
+
+async def _look_for_work(database: Database) -> None:
+    """What Jess could do on your tasks. Apart, so that whatever stops it, the work under way goes on."""
+    try:
+        async with database.transaction() as session:
+            if await act_for_instance_user(session) is not None:
+                await look_for_work(session)
+    except JessIsUpdatingError:
+        pass  # at the next pass
+    except Exception:  # noqa: BLE001 - at the next pass
+        get_logger().exception("The worker could not look for work to offer")
 
 
 async def _listen_and_claim(database: Database, url: str, restart: Restart, clock: Clock) -> None:

@@ -69,6 +69,7 @@ from jess.commands import (
     updates,
     upkeep,
     watching,
+    work_offers,
     workspaces,
     writing,
 )
@@ -149,6 +150,7 @@ __all__ = [
     "updates",
     "upkeep",
     "watching",
+    "work_offers",
     "workspaces",
     "writing",
 ]

@@ -20,6 +20,7 @@ from jess.commands.captures.views import CaptureState, Outcome, get_capture
 from jess.commands.items.common import OPEN_STATUSES
 from jess.commands.layer import CHANGE_SET_SETTING, Command, CommandError, Done
 from jess.commands.learning.trusting import adds_alone
+from jess.commands.work_offers.states import look_at_found
 from jess.db.capture_models import Capture
 from jess.db.models import Item
 from jess.db.user import require_user
@@ -30,6 +31,7 @@ _WORDS = (
     (Outcome.ASKED, "{} to ask about"),
     (Outcome.UNSORTED, "couldn't read {}"),
     (Outcome.PROPOSED, "found {}"),
+    (Outcome.OFFERED, "{} I could work on"),
     (Outcome.NOTHING, "{} with nothing to do"),
 )
 
@@ -122,15 +124,23 @@ async def propose(
     """
     placing, outcomes = Placing(session, capture), []
     for position, reading in enumerate(readings, start=after):
-        placed = Placed(Outcome.NOTHING if reading.what is What.NOTHING else Outcome.PROPOSED, None)
+        placed = Placed(_at_first(reading), None)
         if placed.outcome is Outcome.PROPOSED and (reading.kind in _OF_SOURCES or await placing.is_new(reading)):
             adding = await adding_of(session, capture, reading)
             if adding is not None and await adds_alone(session, adding):
                 placed = await placing.place(reading)
-        await keep_thing(session, capture, position, reading, placed)
+        thing_id = await keep_thing(session, capture, position, reading, placed)
+        if placed.outcome is Outcome.OFFERED:
+            await look_at_found(session, thing_id)
         outcomes.append(placed.outcome)
     await ask_to_add(session, capture)
     return outcomes
+
+
+def _at_first(reading: Reading) -> Outcome:
+    if reading.what is What.NOTHING:
+        return Outcome.NOTHING
+    return Outcome.OFFERED if reading.offer else Outcome.PROPOSED
 
 
 class ProposeThings(Command[None]):
