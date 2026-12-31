@@ -51,6 +51,11 @@ def named(told: str) -> dict[str, str]:
     return {path: ref for ref, path in _NAMED.findall(MARKS.sub("", told))}
 
 
+def numbered(told: str) -> list[tuple[int, str]]:
+    """The number of each text a run was given, and where it is in the dump."""
+    return [(int(number), path) for number, path in _NUMBER.findall(told)]
+
+
 def task(of: int, title: str, **given: Any) -> dict[str, Any]:  # noqa: ANN401 - of the model's answer
     return {"of": of, "title": title, "why": "It is still to do"} | given
 
@@ -66,6 +71,8 @@ class GoingThrough:
     read: Callable[[int, str], dict[str, Any] | list[dict[str, Any]]] = lambda number, path: task(number, f"Do {path}")
     questions: list[dict[str, Any]] = field(default_factory=list)
     rules: list[str] = field(default_factory=list)
+    # Asked first of any other call: tests/importing_work_desk.py
+    other: Callable[[str], Reply | None] = lambda _: None
     # What each run was told
     grouped: list[str] = field(default_factory=list)
     told: list[str] = field(default_factory=list)
@@ -78,11 +85,13 @@ class GoingThrough:
         return self.importing.desk.desk.outside
 
     def _answer(self, told: str) -> Reply:
+        if (other := self.other(told)) is not None:
+            return other
         if GROUPS in told:
             self.grouped.append(told)
             refs = named(told)
             parts = [
-                {"kind": kind, "title": f"The {kind}", "of": [refs[each] for each in paths]}
+                {"kind": kind, "title": f"The {kind}", "of": [refs.get(each, each) for each in paths]}
                 for paths, kind in self.parts.items()
             ]
             out = [{"of": [refs[each] for each in self.left_out], "reason": "Nobody needs it"}] if self.left_out else []
@@ -90,7 +99,7 @@ class GoingThrough:
             return calls("final_result", page="It is a list of a life", parts=parts, left_out=out, tables=tables)
         assert READS in told
         self.told.append(told)
-        there = [(int(number), path) for number, path in _NUMBER.findall(told)]
+        there = numbered(told)
         if "more characters on their page" in told:
             lines = [
                 {"of": number, "page": "judging", "line": each, "why": "You said so"}

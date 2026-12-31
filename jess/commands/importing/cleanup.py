@@ -1,5 +1,8 @@
 """The task offered once every part is answered (features §4b): what came over, and what to stop where it came from."""
 
+from collections import Counter
+from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any, Self, override
 from uuid import UUID
@@ -12,19 +15,31 @@ from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ConfirmAnswer, ConfirmPayload, Template
 from jess.commands.decisions.views import DecisionView, database_now
-from jess.commands.importing.becoming import BECOMES, PartKind, TaskBecomes
+from jess.commands.importing.becoming import BECOMES, Outcome, PartKind
 from jess.commands.importing.keeping import first_space
 from jess.commands.importing.moving import parts_of
-from jess.commands.importing.proposing import paths_of, pieces_of, things_of
+from jess.commands.importing.proposing import paths_of, things_of
+from jess.commands.importing.work import RoutineBecomes
 from jess.commands.imports.views import Decision, get_import
-from jess.commands.items.common import OriginKind
+from jess.commands.items.body import SaveBody
+from jess.commands.items.common import OPEN_STATUSES, OriginKind
 from jess.commands.items.create import CreateItem
 from jess.commands.layer import Actor, Command, Done, execute
+from jess.commands.routines.rows import list_routines
 from jess.db.import_models import ImportPiece, ImportRow
+from jess.db.item_models import BodyRevision, Item
 
 CARD, MATTER = "imports.cleanup", "import_cleanup:"
 _WITHIN = timedelta(days=7)
-_LISTED, _SOURCE = 200, 60
+_LISTED, _SOURCE, _PLACES = 200, 60, 3
+_CAME = {
+    "task": "tasks",
+    "rule": "lines on how to work with you",
+    "reminder": "reminders",
+    "routine": "routines",
+    "script": "scripts",
+    "skill": "skills",
+}
 
 
 async def offer(session: AsyncSession, row: ImportRow) -> None:
@@ -71,35 +86,83 @@ class AddCleanup(Command[None]):
 
 async def _notes(session: AsyncSession, row: ImportRow) -> str:
     """In code's words, with the names of the dump."""
-    tasks, rules, places, jobs, others = 0, 0, dict[str, None](), list[str](), 0
+    kinds, places, waits = Counter[str](), dict[str, None](), False
     for part in await parts_of(session, row.id):
-        if part.kind == PartKind.JOBS:
-            jobs += [each.path for each in await pieces_of(session, part.id)]
-        others += part.kind in {PartKind.NOTES, PartKind.SCRIPTS, PartKind.SKILLS}
+        waits |= part.kind == PartKind.NOTES
         if part.answer != "kept":
             continue
-        kept = [each for each in await things_of(session, part.id) if each.outcome == "proposed"]
+        kept = [each for each in await things_of(session, part.id) if each.outcome == Outcome.PROPOSED]
         path_of = await paths_of(session, kept)
         for each in kept:
             places |= dict.fromkeys(path_of[piece_id] for piece_id in each.piece_ids if piece_id in path_of)
-            is_task = isinstance(BECOMES.validate_python(each.becomes), TaskBecomes)
-            tasks, rules = tasks + is_task, rules + (not is_task)
-    said = [f"{tasks} tasks and {rules} lines on how to work with you came over from {row.source}, from:"]
-    said += [_list(list(places))]
+            kinds[BECOMES.validate_python(each.becomes).kind] += 1
+    came = [f"{kinds[each]} {words}" for each, words in _CAME.items() if kinds[each]]
+    jobs = await _old_jobs(session, row)
+    ours, theirs = [each.line for each in jobs if each.is_on], [each.name for each in jobs if not each.is_on]
+    said = [f"These came over from {row.source}: {', '.join(came)}. They are from:", _list(list(places)), *ours]
     message = [
-        f"I moved {tasks} tasks and {rules} of my rules to another assistant. They are from the files below.",
+        "I moved to another assistant what I had in the files below.",
         "Stop reminding me of those tasks, and don't add to them. Don't delete anything.",
         _list(list(places)),
     ]
-    if jobs:
-        said += [
-            "These ran by themselves there, and Jess doesn't run them yet. Stop each only once it does:",
-            _list(jobs),
-        ]
+    if theirs:
+        said += ["Jess doesn't run these yet. Stop each there only once it does:", _list(theirs)]
         message.insert(2, "Keep your scheduled jobs running until I ask you to stop them, one by one.")
-    if others:
-        said.append("The notes, scripts and skills there haven't come over yet: keep them.")
+    if ours:
+        message.append("Stop these scheduled jobs:\n" + _list([each.name for each in jobs if each.is_on]))
+    if waits:
+        said.append("The notes there haven't come over yet: keep them.")
     return "\n\n".join([*said, "To paste there:", "\n".join(f"> {line}" for line in "\n".join(message).splitlines())])
+
+
+@dataclass(frozen=True)
+class _OldJob:
+    # The routine it became, and where it was there
+    name: str
+    is_on: bool
+
+    @property
+    def line(self) -> str:
+        return f"Jess runs {self.name} now. Stop it there."
+
+
+async def _old_jobs(session: AsyncSession, row: ImportRow) -> list[_OldJob]:
+    is_on = {each.id: each.is_on for each in await list_routines(session)}
+    found = list[_OldJob]()
+    for part in await parts_of(session, row.id):
+        if part.answer != "kept" or part.kind != PartKind.WORK:
+            continue
+        for thing in await things_of(session, part.id):
+            becomes = BECOMES.validate_python(thing.becomes) if thing.outcome == Outcome.PROPOSED else None
+            # One you removed since is yours to decide on
+            if isinstance(becomes, RoutineBecomes) and becomes.same_as and becomes.same_as in is_on:
+                place = await _place(session, thing.piece_ids)
+                found.append(_OldJob(f"{becomes.name} ({place})", is_on[becomes.same_as]))
+    return found
+
+
+async def _place(session: AsyncSession, piece_ids: Sequence[UUID]) -> str:
+    query = select(ImportPiece).where(ImportPiece.id.in_(piece_ids)).order_by(ImportPiece.id)
+    named = [
+        each.path if each.row_number is None else f"{each.path}, number {each.row_number}"
+        for each in (await session.execute(query)).scalars()
+    ]
+    return "; ".join(named[:_PLACES])
+
+
+async def keep_up(session: AsyncSession, row: ImportRow) -> None:
+    """Add to the open task the old job of each routine turned on since it was made. Once: you may take a line out."""
+    query = select(Item).where(
+        Item.origin_kind == OriginKind.IMPORT, Item.origin_ref == row.id, Item.status.in_(OPEN_STATUSES)
+    )
+    if (item := (await session.execute(query)).scalar_one_or_none()) is None:
+        return
+    bodies = select(BodyRevision.body).where(BodyRevision.item_id == item.id)
+    said = "\n".join([item.body, *(await session.execute(bodies)).scalars()])
+    if new := [each.line for each in await _old_jobs(session, row) if each.is_on and each.line not in said]:
+        body = "\n\n".join([item.body, *new])
+        save = SaveBody(item_id=item.id, body=body, base_revision_id=item.body_revision_id)
+        await execute(session, save, actor=Actor.JESS)
 
 
 def _list(names: list[str]) -> str:

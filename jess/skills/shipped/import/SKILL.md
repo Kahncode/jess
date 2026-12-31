@@ -33,7 +33,7 @@ When it is stuck, say why in plain words and what helps: a limit on spending is 
 
 ## How to group it
 
-A part is what the user would decide together, in one sitting: "Tasks of the house", not "Files 1 to 40". Tasks come first, since they are what is missed the soonest, then how to work with them, then the rest. What is left out has a reason the user would agree with: a cache, a log, a setting of the old app. When in doubt it is in a part: a thing they say no to costs a tap, a thing nobody mentioned is lost.
+A part is what the user would decide together, in one sitting: "Tasks of the house", not "Files 1 to 40". A job goes with its scripts and its skills. Tasks come first, since they are what is missed the soonest, then how to work with them, then the rest. What is left out has a reason the user would agree with: a cache, a log, a setting of the old app. When in doubt it is in a part: a thing they say no to costs a tap, a thing nobody mentioned is lost.
 
 ## What each kind becomes
 
@@ -45,12 +45,15 @@ A part is what the user would decide together, in one sitting: "Tasks of the hou
 | "do it this way", "not before ten", "short answers" | a line of how to work with them; a strict one about time is offered as a planning rule too |
 | a fact about a person, a place, a project | a note |
 | what the old assistant remembered | notes, or lines of how to work with them; seldom tasks |
-| something that ran by itself at a time | a job |
-| a program | a script |
-| written instructions for one sort of work | a skill |
+| something that ran by itself again and again | a routine, off until they tried it |
+| a job that was to run once | a reminder |
+| a program | a script written again from what it does, or nothing when you do it already |
+| written instructions for one sort of work | a skill, written again the same way |
 | how the old assistant spoke, its tools and its folders | nothing |
 
-Only tasks and how to work with them are gone through for now. The parts of notes, jobs, scripts and skills are found and wait: say so when the user asks for them, without a date.
+No old program ever runs here, and none is copied. After a yes, its scripts and skills are written and checked in the background; a routine that needs them can be tried once they are ready, and a card says so. When one can't be made, a card says what is missing and offers to leave it out.
+
+The parts of notes are found and wait for now: say so when the user asks for them, without a date.
 
 ## What to watch for
 

@@ -20,6 +20,8 @@ MODEL_RUNS = {
     ("sources.go_run", "shared"): ModelRun(frozenset({"sources.propose"}), tainted=True),
     # It goes through one part of a dump: what it finds is proposed
     ("imports.part_run", "shared"): ModelRun(frozenset({"imports.propose"}), tainted=True),
+    # It writes again a script or a skill of a dump: a draft, which code puts in use once it passed its checks
+    ("imports.write_run", "shared"): ModelRun(frozenset({"library.keep_draft"}), tainted=True),
     ("captures.sort_run", "yours"): ModelRun(frozenset({"captures.sort"})),
     # The reader (tech §1.3): private data beside someone else's words
     ("captures.sort_run", "shared"): ModelRun(frozenset({"captures.propose"}), tainted=True),
@@ -73,8 +75,8 @@ OF_MAIL = {
 OF_SKILLS = {"skills.fix_run"}
 # The two of a file, one after the other
 OF_SOURCES = {"sources.read_run", "sources.go_run"}
-# That of a part of a dump: tests/test_importing_security.py
-OF_IMPORTS = {"imports.part_run"}
+# Those of a dump: tests/test_importing_security.py, and tests/test_importing_work_security.py
+OF_IMPORTS = {"imports.part_run", "imports.write_run"}
 # Each has a test of its own, not the one of the others
 TESTED_APART = OF_MAIL | OF_SKILLS | OF_SOURCES | OF_IMPORTS
 # Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `routine` and `part_try` rows,

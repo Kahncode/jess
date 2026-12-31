@@ -7,6 +7,7 @@ columns. What seems to give Jess orders is left out, and has a card of its own. 
 
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import select
@@ -55,6 +56,8 @@ from jess.settings import get_settings
 
 # In characters: one call's, and the longest file gone through
 _AT_ONCE, _LONGEST = 40_000, 400_000
+# Of a job, a script or a skill, which is never read in parts
+_LONGEST_WORK = 100_000
 # One whose answer is too long is read again in halves, down to these
 _SMALLEST = 2_000
 _HELD = "This seems to give me orders, so I took nothing from it. It has a card of its own"
@@ -76,6 +79,7 @@ class _Part:
     pieces: list[ImportPiece]
     came: dict[UUID, Came]
     now: str
+    at: datetime
     name: str
     working: WorkingText
     told: str
@@ -110,20 +114,23 @@ async def _go(held_run: HeldRun) -> Outcome:
     async with held_run.record.transaction() as session:
         if (part := await _mine(session, held_run)) is None:
             return Outcome(result=RunResult.SILENT, output="It isn't to go through any more")
-        pieces = await pieces_of(session, part.id)
+        pieces, at = await pieces_of(session, part.id), await database_now(session)
         this = _Part(
             held_run,
             await get_import(session, part.import_id),
             part,
             pieces,
             await came_from(session, pieces),
-            await about_now(session, await database_now(session)),
+            await about_now(session, at),
+            at,
             await assistant_name(session, get_settings().data.root),
             await read_text(session, None),
             await how_to_work(session, None),
         )
     texts = await texts_of(this.row.id, pieces)
-    if part.columns is not None:
+    if part.kind == PartKind.WORK:
+        found = await _work(this, texts)
+    elif part.columns is not None:
         found = await _rows(this, Columns.model_validate(part.columns), texts)
     else:
         found = await _files(this, texts)
@@ -131,6 +138,18 @@ async def _go(held_run: HeldRun) -> Outcome:
     async with held_run.work(frozenset({command.command})).transaction() as session:
         await execute(session, command, actor=Actor.JESS)
     return Outcome(result=RunResult.DELIVER, output=f"Things: {len(found.things)}")
+
+
+async def _work(this: _Part, texts: dict[UUID, str | None]) -> _Found:
+    """All in one call: what works together is seen together."""
+    from jess.commands.importing.work_run import work_things  # noqa: PLC0415 - tools use the commands
+
+    readable = {each: text for each, text in texts.items() if text and len(text) <= _LONGEST_WORK}
+    out = [
+        left_out([each.id], _TOO_LONG if texts[each.id] else _UNREAD) for each in this.pieces if each.id not in readable
+    ]
+    now = (this.now, this.at)
+    return _Found([*await work_things(this.held, this.row, this.pieces, readable, now, this.name), *out])
 
 
 async def _rows(this: _Part, columns: Columns, texts: dict[UUID, str | None]) -> _Found:

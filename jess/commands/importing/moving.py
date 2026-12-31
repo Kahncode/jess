@@ -36,7 +36,7 @@ _COSTLY, _MOST_TRIES = (
     ),
     5,
 )
-_CUT = Failure("cut", "I was cut off before the end")
+CUT = Failure("cut", "I was cut off before the end")
 
 
 async def held(session: AsyncSession, import_id: UUID) -> ImportRow:
@@ -60,19 +60,32 @@ async def queue_next(session: AsyncSession, import_id: UUID) -> None:
 
 async def look_after(session: AsyncSession) -> None:
     """In the worker's loop."""
+    from jess.commands.importing.making import imports_with_work  # noqa: PLC0415 - as below
+
     query = select(ImportRow.id).where(ImportRow.going.in_(AT_WORK)).order_by(ImportRow.id)
-    for each in (await session.execute(query)).scalars().all():
+    going = (await session.execute(query)).scalars().all()
+    for each in dict.fromkeys([*going, *await imports_with_work(session)]):
         await advance(session, each)
 
 
 async def advance(session: AsyncSession, import_id: UUID) -> None:
+    """The parts, then what you kept of them that is still to be written: that goes on once all of them are answered."""
+    from jess.commands.importing.made import after_making  # noqa: PLC0415 - both move the import on
+    from jess.commands.importing.making import make_next  # noqa: PLC0415
+
+    await _next_part(session, await held(session, import_id))
     row = await held(session, import_id)
+    await make_next(session, row)
+    await after_making(session, row)
+
+
+async def _next_part(session: AsyncSession, row: ImportRow) -> None:
     if row.going not in {*AT_WORK, "done"}:
         return
     if row.going == "grouping":
         await _group(session, row)
         return
-    parts = await parts_of(session, import_id)
+    parts = await parts_of(session, row.id)
     waiting = sum(each.state == "asked" and each.answer is None for each in parts)
     for each in parts:
         if each.state == "prepared" and waiting < MOST_CARDS:
@@ -93,7 +106,7 @@ async def advance(session: AsyncSession, import_id: UUID) -> None:
             # You took an answer back
             await note(session, row.id, going="parts")
         return
-    if ahead < MOST_CARDS and await _is_time(session, following.next_try_at):
+    if ahead < MOST_CARDS and await is_time(session, following.next_try_at):
         await _prepare(session, row, following, len(ours))
 
 
@@ -117,16 +130,16 @@ async def _group(session: AsyncSession, row: ImportRow) -> None:
     from jess.tools.grants import grants_for  # noqa: PLC0415 - tools use the commands
 
     if row.go_run_id is not None:
-        state = await _state_of(session, row.go_run_id)
+        state = await state_of(session, row.go_run_id)
         if state == "at_work":
             return
         await in_chat.end(session, row.go_run_id)
         if state == "stopped":
             await note(session, row.id, going="paused", go_run_id=None)
             return
-        if not await cant_group(session, row.id, _CUT):
+        if not await cant_group(session, row.id, CUT):
             return
-    elif not await _is_time(session, row.next_try_at):
+    elif not await is_time(session, row.next_try_at):
         return
     # Tainted, with nothing but the two tools that read the dump
     new = NewRun(
@@ -139,7 +152,7 @@ async def _group(session: AsyncSession, row: ImportRow) -> None:
 
 async def _look_at(session: AsyncSession, row: ImportRow, part: ImportPart, of: int) -> None:
     assert part.run_id is not None  # noqa: S101 - a constraint
-    state = await _state_of(session, part.run_id)
+    state = await state_of(session, part.run_id)
     if state == "at_work":
         return
     await in_chat.end(session, part.run_id)
@@ -147,7 +160,7 @@ async def _look_at(session: AsyncSession, row: ImportRow, part: ImportPart, of: 
         await _part(session, part.id, state="waiting", run_id=None)
         await note(session, row.id, going="paused")
         return
-    if await cant_prepare(session, part, _CUT):
+    if await cant_prepare(session, part, CUT):
         await _prepare(session, row, part, of)
 
 
@@ -162,42 +175,42 @@ async def _prepare(session: AsyncSession, row: ImportRow, part: ImportPart, of: 
     await in_chat.begin(session, row, run_id, f"Part {part.position + 1} of {of}")
 
 
-async def _state_of(session: AsyncSession, run_id: UUID) -> Literal["at_work", "stopped", "lost"]:
+async def state_of(session: AsyncSession, run_id: UUID) -> Literal["at_work", "stopped", "lost"]:
     gone = func.coalesce(Run.lease_expires_at <= func.clock_timestamp(), false())
     status, cut = (await session.execute(select(Run.status, gone).where(Run.id == run_id))).one()
     # With its process, its lease runs out: it can write nothing after it
     return "at_work" if status == "running" and not cut else "stopped" if status == "stopped" else "lost"
 
 
-async def _is_time(session: AsyncSession, at: object) -> bool:
+async def is_time(session: AsyncSession, at: object) -> bool:
     return at is None or at <= await database_now(session)  # pyright: ignore[reportOperatorIssue] - a time
 
 
 async def cant_group(session: AsyncSession, import_id: UUID, failure: Failure) -> bool:
     """Note it, for its next try. False: it waits for you now, as each try costs something, or none would help."""
     row = await get_import(session, import_id, lock=True)
-    ends = _gives_up(failure, row.go_tries)
+    ends = gives_up(failure, row.go_tries)
     values = {"stuck": failure.code, "stuck_why": failure.why, "go_tries": row.go_tries + 1, "go_run_id": None}
-    await note(session, import_id, **values, next_try_at=await _next(session, row.go_tries))
+    await note(session, import_id, **values, next_try_at=await next_time(session, row.go_tries))
     if ends:
         await note(session, import_id, going="paused")
     return not ends
 
 
 async def cant_prepare(session: AsyncSession, part: ImportPart, failure: Failure) -> bool:
-    ends = _gives_up(failure, part.tries)
+    ends = gives_up(failure, part.tries)
     values = {"state": "waiting", "run_id": None, "failure": failure.code, "why": failure.why, "tries": part.tries + 1}
-    await _part(session, part.id, **values, next_try_at=await _next(session, part.tries))
+    await _part(session, part.id, **values, next_try_at=await next_time(session, part.tries))
     if ends:
         await note(session, part.import_id, going="paused")
     return not ends
 
 
-def _gives_up(failure: Failure, tries: int) -> bool:
+def gives_up(failure: Failure, tries: int) -> bool:
     return not failure.again or (failure.code in _COSTLY and tries + 1 >= _MOST_TRIES)
 
 
-async def _next(session: AsyncSession, tries: int) -> object:
+async def next_time(session: AsyncSession, tries: int) -> object:
     wait: timedelta = BACKOFF[min(tries, len(BACKOFF) - 1)]
     return await database_now(session) + wait
 

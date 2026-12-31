@@ -8,6 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, TypeAdapter
 
 from jess.commands.captures.reading import Day
+from jess.commands.importing.work import ReminderBecomes, RoutineBecomes, ScriptBecomes, SkillBecomes, WorkBecomes
 from jess.commands.items.common import Body, Priority, Title
 from jess.commands.items.labels import LabelName
 from jess.commands.mail_sorting.reading import storable
@@ -29,13 +30,12 @@ class PartKind(StrEnum):
     TASKS = "tasks"
     RULES = "rules"
     NOTES = "notes"
-    JOBS = "jobs"
-    SCRIPTS = "scripts"
-    SKILLS = "skills"
+    # What ran by itself, with its scripts and its skills
+    WORK = "work"
 
 
-# The others are grouped, and wait: what writes them isn't built yet
-GONE_THROUGH = (PartKind.TASKS, PartKind.RULES)
+# Notes are grouped, and wait: what writes them isn't built yet
+GONE_THROUGH = (PartKind.TASKS, PartKind.RULES, PartKind.WORK)
 
 
 class Outcome(StrEnum):
@@ -81,8 +81,12 @@ class RuleBecomes(_Kept):
     ]
 
 
-type Becomes = Annotated[TaskBecomes | RuleBecomes, Field(discriminator="kind")]
-BECOMES: TypeAdapter[TaskBecomes | RuleBecomes] = TypeAdapter(Becomes)
+type AnyBecomes = TaskBecomes | RuleBecomes | WorkBecomes
+type Becomes = Annotated[
+    TaskBecomes | RuleBecomes | ScriptBecomes | SkillBecomes | RoutineBecomes | ReminderBecomes,
+    Field(discriminator="kind"),
+]
+BECOMES: TypeAdapter[AnyBecomes] = TypeAdapter(Becomes)
 
 
 class NewThing(_Kept):
@@ -102,7 +106,7 @@ class ChangeThings(_Kept):
     # It is another task than the one there is
     another: bool = False
 
-    def of(self, becomes: TaskBecomes | RuleBecomes) -> TaskBecomes | RuleBecomes:
+    def of(self, becomes: AnyBecomes) -> AnyBecomes:
         if not isinstance(becomes, TaskBecomes):
             return becomes
         given: dict[str, object] = {}

@@ -6,6 +6,7 @@ again: its wake goes with it.
 """
 
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal, Self
 from uuid import UUID
@@ -62,6 +63,15 @@ class NothingInItError(CommandError):
         super().__init__("Every part of it is off, so there is nothing to run")
 
 
+class NotReadyError(CommandError):
+    """A part of it isn't there: it can't be tried or turned on, as nobody would see what it really gives."""
+
+    code = "part_not_ready"
+
+    def __init__(self, parts: Sequence[str]) -> None:
+        super().__init__(f"This isn't ready yet: {', '.join(parts)}")
+
+
 async def label(session: AsyncSession, name: str, *, capital: bool = True) -> str:
     """The routine's name in plain words, as its cards say it: "The invoice check", or "the invoice check"."""
     words = await label_of(session, name)
@@ -114,6 +124,8 @@ class TurnOnRoutine(Command[UUID]):
         routine = await registered(session, self.name)
         if await is_on(session, self.name):
             raise RoutineAlreadyOnError(self.name)
+        if routine.lacks:
+            raise NotReadyError(routine.lacks)
         if not await _tested_by(session, self.name, self.run_id):
             raise RoutineNotTestedError(self.name)
         routine_id = uuid.uuid7()

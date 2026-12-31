@@ -2,8 +2,7 @@
 The tables, as SQLAlchemy models. The migrations create them; a test checks the two agree.
 
 Change sets are in `jess.db.change_models`, the keys of your agents in `jess.db.agent_models`, what you add in `jess.db.capture_models`, the files among it in `jess.db.source_models`, what you import in `jess.db.import_models` and `jess.db.import_part_models`, items and their side tables in `jess.db.item_models`, decision cards in
-`jess.db.decision_models`, the onboarding's progress in `jess.db.onboarding_models`, planning's in `jess.db.planning_models` and `jess.db.passed_models`,
-your windows and scheduling rules in `jess.db.scheduling_models`, models and what they cost in `jess.db.model_models`, the
+`jess.db.decision_models`, the onboarding's progress in `jess.db.onboarding_models`, planning's in `jess.db.planning_models` and `jess.db.passed_models`, your windows and scheduling rules in `jess.db.scheduling_models`, models and what they cost in `jess.db.model_models`, the
 soul file in `jess.db.agreement_models`, repeating series in `jess.db.series_models`, conditions and reminders in
 `jess.db.reminder_models`, routines in `jess.db.routine_models`, the weekly review in `jess.db.review_models`, runs in `jess.db.time_models`, what each did in `jess.db.run_models`, updates in
 `jess.db.update_models`, going back in `jess.db.go_back_models`, the secret inventory in `jess.db.secret_models`, connected accounts in
@@ -71,7 +70,7 @@ from jess.db.effect_models import ApprovalGrant, Decline, EffectRow, TrustRuleRo
 from jess.db.event_models import Event
 from jess.db.go_back_models import GoBack
 from jess.db.import_models import ImportFile, ImportPiece, ImportRow
-from jess.db.import_part_models import ImportPart, ImportQuestion, ImportThing
+from jess.db.import_part_models import ImportMaking, ImportPart, ImportQuestion, ImportThing
 from jess.db.item_models import BodyRevision, Item, ItemEvent, ItemLabel, ItemLink, Label, WaitingOn
 from jess.db.learning_models import ItemArea, ProposalAnswer
 from jess.db.library_models import LibraryCheck, LibraryDraft, LibraryDraftFile, LibraryFile, LibraryRead
@@ -137,6 +136,7 @@ __all__ = [
     "GoBack",
     "IdempotencyKey",
     "ImportFile",
+    "ImportMaking",
     "ImportPart",
     "ImportPiece",
     "ImportQuestion",

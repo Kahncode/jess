@@ -8,7 +8,8 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.importing.becoming import BECOMES, KeptOption, Outcome, PartKind, RuleBecomes, TaskBecomes
+from jess.commands.importing.becoming import BECOMES, AnyBecomes, KeptOption, Outcome, PartKind, TaskBecomes
+from jess.commands.importing.making import STATE, MakingState, makings_of
 from jess.commands.importing.moving import parts_of
 from jess.commands.importing.proposing import get_part, paths_of, pieces_of, questions_of, things_of
 from jess.commands.imports.views import get_import
@@ -49,7 +50,10 @@ class ImportThingView(BaseModel):
     # Where it is in the dump
     paths: list[str]
     # None: nothing was made of it
-    becomes: TaskBecomes | RuleBecomes | None
+    becomes: AnyBecomes | None
+    # Of a script or a skill you kept: how far its writing is, and why one couldn't be made
+    making: MakingState | None
+    missing: str | None
     there: ImportedTaskNow | None
     why: str
     outcome: Outcome
@@ -103,6 +107,7 @@ async def read_part(session: AsyncSession, part_id: UUID) -> ImportPartDetail:
         )
         for each in await questions_of(session, part_id)
     ]
+    makings = await makings_of(session, [each.id for each in found]) if part.answer == "kept" else {}
     shown = [
         ImportThingView(
             id=each.id,
@@ -111,6 +116,8 @@ async def read_part(session: AsyncSession, part_id: UUID) -> ImportPartDetail:
             there=there.get(becomes.same_as) if isinstance(becomes, TaskBecomes) and becomes.same_as else None,
             why=each.why,
             outcome=Outcome(each.outcome),
+            making=STATE.validate_python(makings[each.id].state) if each.id in makings else None,
+            missing=makings[each.id].missing if each.id in makings else None,
         )
         for each, becomes in things
     ]

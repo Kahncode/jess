@@ -7,12 +7,14 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.views import database_now
-from jess.commands.importing.becoming import BECOMES, KeptOption, Outcome, RuleBecomes, TaskBecomes
+from jess.commands.importing.becoming import BECOMES, KeptOption, Outcome, PartKind, RuleBecomes, TaskBecomes
 from jess.commands.importing.keeping import Keeping, keep_rules
+from jess.commands.importing.keeping_work import keep_work
 from jess.commands.importing.moving import queue_next
 from jess.commands.importing.proposing import get_part, pieces_of, questions_of, things_of
 from jess.commands.importing.reading import of_table
 from jess.commands.importing.settling import settle_pieces
+from jess.commands.imports.deciding import Became
 from jess.commands.layer import Command, CommandError, Done, NotFoundError
 from jess.db.import_part_models import ImportPart, ImportQuestion, ImportThing
 
@@ -144,14 +146,17 @@ class KeepPart(Command[None]):
             if each.id in self.skipped_ids and each.outcome == Outcome.PROPOSED:
                 each.outcome = Outcome.SKIPPED
                 await _set(session, each.id, outcome=Outcome.SKIPPED)
-        keeping, became, rules = await self._keeping(session, part), dict[UUID, list[UUID]](), list[RuleBecomes]()
+        keeping, became, rules = await self._keeping(session, part), dict[UUID, list[Became]](), list[RuleBecomes]()
         kept = [each for each in things if each.outcome == Outcome.PROPOSED]
-        for each in kept:
+        for each in kept if part.kind != PartKind.WORK else ():
             becomes = BECOMES.validate_python(each.becomes)
             if isinstance(becomes, TaskBecomes):
-                became[each.id] = await keeping.task(becomes, each.piece_ids)
-            else:
+                items = await keeping.task(becomes, each.piece_ids)
+                became[each.id] = [Became(kind="item", id=item_id) for item_id in items]
+            elif isinstance(becomes, RuleBecomes):
                 rules.append(becomes)
+        if part.kind == PartKind.WORK:
+            became |= await keep_work(session, things)
         await keep_rules(session, rules)
         await settle_pieces(session, part, things, became)
         await _answered(session, part, "kept")

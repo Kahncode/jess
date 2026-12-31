@@ -55,9 +55,7 @@ _WORDS = {
     PartKind.TASKS: ("task part", "task parts"),
     PartKind.RULES: ("part on how to work with you", "parts on how to work with you"),
     PartKind.NOTES: ("part of notes", "parts of notes"),
-    PartKind.JOBS: ("part of scheduled jobs", "parts of scheduled jobs"),
-    PartKind.SCRIPTS: ("part of scripts", "parts of scripts"),
-    PartKind.SKILLS: ("part of skills", "parts of skills"),
+    PartKind.WORK: ("part on what ran by itself, or how", "parts on what ran by itself, or how"),
 }
 _TITLES = 20
 
@@ -174,7 +172,7 @@ async def _found(session: AsyncSession, said: GroupPieces, sizes: dict[UUID, int
         about = "" if cost is None else f" Going through them costs about {cost}."
         text.append(f"I start now, one part at a time.{about} Each one comes to your Inbox, 3 at most at once.")
     if len(now) < len(said.parts):
-        text.append("I can't bring over notes, jobs, scripts and skills yet, so those parts wait.")
+        text.append("I can't bring over notes yet, so those parts wait.")
     return "\n\n".join(text)
 
 

@@ -18,6 +18,8 @@ from jess.db.import_models import ImportPiece
 
 # The most one run is given
 PART_BYTES, _PART_FILES = 60_000, 40
+# What works together is read together, in one call: a job, its scripts and its skills
+WORK_BYTES = 120_000
 _TOLD = 20
 _Ref = Annotated[str, StringConstraints(max_length=12)]
 _Refs = Annotated[list[_Ref], Field(min_length=1, max_length=500)]
@@ -58,7 +60,8 @@ class Grouped(_Said):
 def problem(tree: Tree, columns: dict[str, set[str]], said: Grouped) -> str | None:
     """What doesn't hold of it, for the model. `columns`: the names of those of each table."""
     refs = [ref for each in (*said.parts, *said.left_out) for ref in each.of]
-    if unknown := sorted({*refs, *(ref for each in said.tables for ref in each.of)} - tree.nodes.keys()):
+    named = {*refs, *(ref for each in said.tables for ref in each.of)}
+    if unknown := sorted(each for each in named if not tree.knows(each)):
         return f"These names aren't in the list: {', '.join(unknown[:_TOLD])}"
     if twice := sorted({each for each in refs if refs.count(each) > 1}):
         return f"Each goes in one place only: {', '.join(twice[:_TOLD])}"
@@ -115,7 +118,8 @@ def parts_of(
     found: list[NewPart] = []
     for part, pieces in sorted(zip(said.parts, groups, strict=False), key=lambda each: order.index(each[0].kind)):
         cut: list[NewPart] = []
-        for some, columns in _cut(pieces, size_of, explained if part.kind is PartKind.TASKS else {}, above):
+        most = WORK_BYTES if part.kind is PartKind.WORK else PART_BYTES
+        for some, columns in _cut(pieces, size_of, explained if part.kind is PartKind.TASKS else {}, above, most):
             cut.append(NewPart(kind=part.kind, title=part.title, columns=columns, piece_ids=ids(some)))
         found += [each.named(number, len(cut)) for number, each in enumerate(cut, start=1)]
     return found
@@ -136,6 +140,7 @@ def _cut(
     size_of: Callable[[ImportPiece], int],
     explained: Mapping[Table, Columns],
     above: Mapping[UUID, UUID],
+    most: int,
 ) -> list[tuple[list[ImportPiece], Columns | None]]:
     """A table of tasks by its rows; the rest by how much a run may read."""
     rows: dict[Table, list[ImportPiece]] = {}
@@ -150,7 +155,7 @@ def _cut(
     ]
     now, size = list[ImportPiece](), 0
     for each in others:
-        if now and (size + size_of(each) > PART_BYTES or len(now) == _PART_FILES):
+        if now and (size + size_of(each) > most or len(now) == _PART_FILES):
             found.append((now, None))
             now, size = [], 0
         now.append(each)
