@@ -106,18 +106,24 @@ async def test_each_part_gets_what_those_before_it_found(desk: Desk) -> None:
 
 
 @pytest.mark.parametrize(
-    ("becomes", "shown", "cards"),
+    ("becomes", "shown", "cards", "state"),
     [
-        ("said.append(given.text[:2])", ("shown", "12"), []),
+        ("said.append(given.text[:2])", ("shown", "12"), [], ("mended", 1)),
         (
             "said.append(str(int(given.text)))  # Again",
             ("failed", "It broke, and I couldn't mend it. A card asks you what to do"),
             [{"kind": "scripts.stuck"}],
+            ("stuck", 3),
         ),
     ],
 )
-async def test_a_script_that_breaks_is_mended_there_or_asked_about_and_the_next_part_goes_on(
-    desk: Desk, monkeypatch: pytest.MonkeyPatch, becomes: str, shown: tuple[str, str], cards: list[dict[str, str]]
+async def test_a_script_that_breaks_is_mended_there_or_asked_about_and_the_next_part_goes_on(  # noqa: PLR0913, PLR0917 - a row
+    desk: Desk,
+    monkeypatch: pytest.MonkeyPatch,
+    becomes: str,
+    shown: tuple[str, str],
+    cards: list[dict[str, str]],
+    state: tuple[str, int],
 ) -> None:
     _fixing(monkeypatch, becomes)
     await keep(desk.library, "reads", "said.append(str(int(given.text)))")
@@ -126,7 +132,14 @@ async def test_a_script_that_breaks_is_mended_there_or_asked_about_and_the_next_
     run = await desk.routines.run(routine)
     said = [(each["state"], each["text"] or each["problem"]) for each in run["parts"]]
     assert said == [shown, ("shown", "After")]
-    assert await desk.routines.rows("SELECT kind FROM decisions WHERE kind = 'scripts.stuck'") == cards
+    assert await desk.routines.rows("SELECT kind FROM decisions") == cards
+    failures = "SELECT 1 FROM notifications WHERE kind = 'failure'"
+    assert len(await desk.routines.rows(failures)) == len(cards)
+    # What its page in Automations shows, which the open apps are told to read again at each step
+    (repair,) = next(each["repairs"] for each in await desk.routines.chats.read("/automations") if each["repairs"])
+    assert (repair["state"], repair["tries"], bool(repair["decision_id"])) == (*state, bool(cards))
+    told = "SELECT 1 FROM events WHERE 'script_repairs' = ANY(tables)"
+    assert len(await desk.routines.rows(told)) == 2 + state[1]
 
 
 def _fixing(monkeypatch: pytest.MonkeyPatch, body: str) -> None:
