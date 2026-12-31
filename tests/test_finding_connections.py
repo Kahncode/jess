@@ -9,9 +9,11 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from sqlalchemy import select
 
 from jess.commands.mcp.finding.found import DraftedConnections, kept_of
 from jess.db.database import Database
+from jess.db.mcp_models import FoundRow
 from jess.settings import DataSettings, JessSettings
 from jess.tools.executor import call_tool
 from tests.agent_run import agent_run
@@ -90,6 +92,17 @@ async def test_an_address_that_is_not_on_its_page_is_refused(desk: FindingDesk) 
     assert "isn't on the page" in found["why"]
     assert (await desk.yes(found, status=409))["error"] == "nothing_found"
     assert desk.server.requests == []
+
+
+async def test_a_lookup_that_is_stopped_says_so(desk: FindingDesk) -> None:
+    chat = desk.web.chat
+    looking = await chat.write("POST", "/mcp/found", {"asked": ASKED})
+    async with chat.work.transaction() as session:
+        run_id = (await session.execute(select(FoundRow.run_id))).scalar_one()
+    await chat.write("POST", f"/runs/{run_id}/stop")
+    found = await chat.read(f"/mcp/found/{looking['id']}")
+    assert (looking["state"], found["state"]) == ("looking", "nothing")
+    assert found["why"]
 
 
 async def test_a_page_that_was_not_opened_is_no_source(desk: FindingDesk) -> None:

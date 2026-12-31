@@ -64,6 +64,15 @@ async def test_a_pasted_key_reaches_the_vault_alone(
     assert (await chat.write("POST", f"/mcp/servers/{server['id']}/try"))["value"]["health"] == "working"
 
 
+async def test_removing_a_pasted_one_before_your_yes_closes_its_card(desk: FindingDesk) -> None:
+    chat = desk.web.chat
+    chat.outside.answers = [says("They are on their cards.")]
+    removed, kept = (await chat.talk(json.dumps(PASTED)))["connections"]
+    await chat.write("DELETE", f"/mcp/servers/{removed['server_id']}")
+    states = [(await chat.read(f"/decisions/{each['card']['id']}"))["state"] for each in (removed, kept)]
+    assert states == ["dismissed", "open"]
+
+
 async def test_servers_that_share_a_package_or_an_address_have_a_card_each(desk: FindingDesk) -> None:
     runs = {
         name: {"command": "npx", "args": ["-y", "remote-mcp", f"https://{name}.example.com/mcp"]}

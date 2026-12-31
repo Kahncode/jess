@@ -1,5 +1,7 @@
 // What you asked to connect, and what I found of it (tech §5.2): read until it is found, and what each way in needs.
 
+import { queryOptions } from "@tanstack/react-query";
+
 import { api, ApiError, dataOf, type Schemas } from "@/api/client";
 import { CSRF_HEADER } from "@/lib/api";
 import { noteAnswer } from "@/lib/updating";
@@ -10,12 +12,18 @@ export type Found = Schemas["Found"];
 export type Way = NonNullable<Schemas["Yes"]["way"]>;
 export type ReadConfiguration = Schemas["ReadConfiguration"];
 
+const LOOKING_MS = 3000;
+
 export const foundQuery = (id: string) =>
-  liveQuery({
-    queryKey: ["found", id],
-    queryFn: async () =>
-      dataOf(await api.GET("/api/mcp/found/{found_id}", { params: { path: { found_id: id } } })),
-    tables: ["found_connections"],
+  queryOptions({
+    ...liveQuery({
+      queryKey: ["found", id],
+      queryFn: async () =>
+        dataOf(await api.GET("/api/mcp/found/{found_id}", { params: { path: { found_id: id } } })),
+      tables: ["found_connections"],
+    }),
+    // What looks is a run: one that is stopped writes nothing there
+    refetchInterval: ({ state }) => (state.data?.state === "looking" ? LOOKING_MS : false),
   });
 
 /** Where it is shown, and said yes to. */

@@ -25,11 +25,13 @@ from jess.commands.layer import Actor, Command, CommandError, NotFoundError, exe
 from jess.commands.mcp.finding.found import Found
 from jess.db.mcp_models import FoundRow
 from jess.db.models import Decision
+from jess.db.time_models import Run
 from jess.db.user import require_user
 
 KIND = "mcp.found"
 # "See it" opens what was found, where you say yes: no answer of the card connects anything
 SEE, LATER = "see", "later"
+_STOPPED = "I was stopped before I had found it. Ask me again"
 
 
 class FoundState(StrEnum):
@@ -97,7 +99,17 @@ async def read_found_row(session: AsyncSession, found_id: UUID, *, lock: bool = 
 
 
 async def read_found(session: AsyncSession, found_id: UUID) -> FoundView:
-    return await _view(session, await read_found_row(session, found_id))
+    """What came of it. One whose run was stopped, or lost, found nothing: that end writes no row of its own here."""
+    # One statement: a run that ends meanwhile is never seen without what it found
+    query = select(FoundRow, Run.status).outerjoin(Run, Run.id == FoundRow.run_id).where(FoundRow.id == found_id)
+    read = (await session.execute(query.execution_options(populate_existing=True))).one_or_none()
+    if read is None:
+        raise FoundNotFoundError
+    row, run_status = read
+    view = await _view(session, row)
+    if view.state == FoundState.LOOKING and run_status != "running":
+        return view.model_copy(update={"state": FoundState.NOTHING, "why": _STOPPED})
+    return view
 
 
 async def found_in_chat(session: AsyncSession, chat_id: UUID) -> list[FoundView]:
@@ -142,6 +154,11 @@ class ProposedConnection(DecisionKind):
 register_kind(ProposedConnection())
 
 
+def matter_of_server(server_id: UUID) -> str:
+    """The card of one you pasted, which is a connection already: two accounts of one service are two."""
+    return f"{KIND}:server:{server_id}"
+
+
 async def propose_found(
     session: AsyncSession, found_id: UUID, *, again: bool, chat_id: UUID | None = None, item_id: UUID | None = None
 ) -> DecisionView:
@@ -157,8 +174,7 @@ async def propose_found(
         line="Nothing is connected until you say so.",
         options=[Option(key=SEE, label="See what I found"), Option(key=LATER, label="Not now")],
     )
-    # One you pasted is a connection already: two accounts of one service are two, each with its card
-    matter = f"{KIND}:{f'server:{row.server_id}' if row.server_id else found.matter()}"
+    matter = matter_of_server(row.server_id) if row.server_id else f"{KIND}:{found.matter()}"
     card = RaiseDecision(kind=KIND, matter_key=matter, payload=payload, item_id=item_id, again=again)
     raised = (await execute(session, card, actor=Actor.JESS)).value
     if raised is None:
