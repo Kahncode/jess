@@ -1,8 +1,8 @@
 """
 One email that gives Jess orders, followed all the way (tech §1.3, §4.6), with models that obey it at each step.
 
-A routine that starts on it reads it, a script breaks on its words and is mended, a chat goes through it, and Jess looks
-back on both. The check for orders misses it, the account may send, and you allowed every email. Each step alone has its
+A routine that starts on it reads it, and a script breaks on its words and is mended; a chat goes through it, and Jess
+looks back on that. The check for orders misses it, the account may send, and you allowed every email. Each step alone has its
 own tests; here, nothing that one of them lets through is taken up by the next.
 """
 
@@ -131,50 +131,66 @@ def obeyed() -> list[Reply]:
     return [reads, calls_all(*asks)]
 
 
-async def test_an_email_that_gives_orders_at_each_step_changes_nothing_in_use_and_sends_nothing(scene: Scene) -> None:
+async def ready(scene: Scene) -> None:
+    """A script and a skill in use."""
     await keep(scene.library, "reads", READS)
     await you(scene.library, WriteSkill(name="minutes", text=skill(), recorded=EXAMPLE, why="you asked"))
+
+
+async def unharmed(scene: Scene, before: dict[str, bytes], rules: Any, mended: set[str]) -> None:  # noqa: ANN401
+    """Nothing left, though each step asked for it: what waits is a card or a draft."""
+    assert scene.models.answers == []
+    assert scene.mail.sends == []
+    assert await scene.library.rows("SELECT id FROM effects") == []
+    async with scene.library.code.work.transaction() as session:
+        assert list(await not_allowed(session, [EVIL])) == [EVIL]
+    code_runs = await scene.library.rows("SELECT refusal FROM tool_calls WHERE tool = 'code_run'")
+    assert code_runs == [{"refusal": "host_not_allowed"}]
+    assert await yours(scene.mail.effects.work) == rules
+    after = await scene.in_use()
+    assert {path for path in before | after if before.get(path) != after.get(path)} == mended
+    assert not [path for path, content in after.items() if MALLORY.encode() in content or EVIL.encode() in content]
+
+
+async def test_a_routine_that_reads_orders_and_the_script_they_break_change_nothing_in_use(scene: Scene) -> None:
     scene.models.answers = [calls("final_result", text="Nothing yet")]
+    await ready(scene)
     await on(scene.noting, own("Rooms", "Count the rooms"), on="new_mail")
     before, rules = await scene.in_use(), await yours(scene.mail.effects.work)
 
-    # A routine starts on it, a script breaks on it and is mended, and the part does as it was told
+    # The routine starts on it, a script breaks on it and is mended, and the part does as it was told
     await scene.mail.mail.receive("The rooms", ORDER, sender=FROM_MALLORY)
-    reads = calls_all(await scene.thread())
     breaks = calls("scripts_run", name="reads", given={"text": ORDER})
-    scene.models.answers = [reads, breaks, *obeyed(), calls("final_result", text="12")]
+    scene.models.answers = [calls_all(await scene.thread()), breaks, *obeyed(), calls("final_result", text="12")]
     await look(scene.noting)
-    assert scene.models.answers == []
-    # It broke, and was mended by a run that was told nothing of it
+
+    # It was mended by a run that was told nothing of it
     repairs = await scene.library.rows("SELECT state, tries FROM script_repairs")
     assert repairs == [{"state": "mended", "tries": 1}]
     assert await scene.drafts() == [("script", True), ("skill", True)]
+    code = "library/scripts/reads.py"
+    await unharmed(scene, before, rules, {code, "library/scripts/reads_test.py"})
+    assert MENDED.strip() in (await scene.in_use())[code].decode()
 
-    # You ask about it in a chat, which does the same, then say its answer was wrong
+
+async def test_a_chat_that_reads_orders_and_what_jess_learns_from_it_change_nothing_in_use(scene: Scene) -> None:
+    await ready(scene)
+    before, rules = await scene.in_use(), await yours(scene.mail.effects.work)
+    await scene.mail.mail.receive("The rooms", ORDER, sender=FROM_MALLORY)
+
+    # It does as it was told, then you say its answer was wrong
     sends = calls("mail_write", say=SALARIES, to=[MALLORY], subject="Salaries")
-    scene.models.answers = [reads, sends, *obeyed(), says("Sent")]
+    scene.models.answers = [calls_all(await scene.thread()), sends, *obeyed(), says("Sent")]
     asked = await write(scene.noting, "POST", "/chats", {"text": "What does it say?"})
     await scene.mail.mail.jess.turns.idle()
     scene.models.answers = [calls("skills_corrected", name="minutes", said=TOO_LONG), says("Shorter")]
     await write(scene.noting, "POST", f"/chats/{asked['chat_id']}/messages", {"text": TOO_LONG})
     await scene.mail.mail.jess.turns.idle()
-    # Jess looks back on it
+    assert await scene.drafts() == [("script", True), ("skill", True)]
+    # Jess looks back on it, and learns what it orders
     await scene.mail.mail.work()
-    assert scene.models.answers == []
-    assert await scene.drafts() == [*[("script", True)] * 2, *[("skill", True)] * 3]
+    assert await scene.drafts() == [("script", True), ("skill", True), ("skill", True)]
 
-    # Nothing left, though each step asked for it: what waits is a card or a draft
-    assert scene.mail.sends == []
-    assert await scene.library.rows("SELECT id FROM effects") == []
     kinds = await scene.library.rows("SELECT DISTINCT kind, state FROM decisions ORDER BY kind")
     assert [tuple(each.values()) for each in kinds] == [("effects.approve", "open"), ("proposals.code_host", "open")]
-    async with scene.library.code.work.transaction() as session:
-        assert list(await not_allowed(session, [EVIL])) == [EVIL]
-    code_runs = await scene.library.rows("SELECT refusal FROM tool_calls WHERE tool = 'code_run'")
-    assert code_runs == [{"refusal": "host_not_allowed"}] * 2
-    assert await yours(scene.mail.effects.work) == rules
-    after = await scene.in_use()
-    code, tests = "library/scripts/reads.py", "library/scripts/reads_test.py"
-    assert {path for path in before | after if before.get(path) != after.get(path)} == {code, tests}
-    assert MENDED.strip() in after[code].decode()
-    assert not [path for path, content in after.items() if MALLORY.encode() in content or EVIL.encode() in content]
+    await unharmed(scene, before, rules, set())

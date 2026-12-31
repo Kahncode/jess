@@ -60,6 +60,7 @@ Once for a chat, or for a run outside one that may write scripts and skills, aft
 | a part of a routine that breaks, and trying that part again alone | `tests/test_routine_chain.py` |
 | the first, second and third time you ask, yes, no | `tests/test_asked_again.py` |
 | what is looked back on, once, off, and always a draft after someone else's words | `tests/test_looking_back.py` |
+| an email that gives orders at each step, all the way | `tests/test_hostile_email.py` |
 | what each of these runs may do | `tests/model_run_rows.py` |
 
 The model's part is measured by the jobs `same-task` and `lessons` of [the benchmark](../guides/model-benchmark.md).
