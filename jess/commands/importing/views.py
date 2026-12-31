@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.importing.becoming import BECOMES, KeptOption, Outcome, PartKind, RuleBecomes, TaskBecomes
+from jess.commands.importing.columns import Columns
 from jess.commands.importing.moving import parts_of
 from jess.commands.importing.proposing import get_part, paths_of, pieces_of, questions_of, things_of
 from jess.commands.imports.views import get_import
@@ -63,7 +64,18 @@ class ImportQuestionView(BaseModel):
     answer: int | None
 
 
+class ColumnRead(BaseModel):
+    """What a column of the table it comes from was read as."""
+
+    column: str
+    read_as: Literal[
+        "title", "notes", "due", "repeats", "priority", "labels", "project", "steps", "step_of", "status", "done_on"
+    ]
+
+
 class ImportPartDetail(ImportPartView):
+    # Of the rows of a table; none for files, which are read as they are
+    columns: list[ColumnRead]
     things: list[ImportThingView]
     questions: list[ImportQuestionView]
 
@@ -114,7 +126,26 @@ async def read_part(session: AsyncSession, part_id: UUID) -> ImportPartDetail:
         )
         for each, becomes in things
     ]
-    return ImportPartDetail(**dict(_part(part, len(pieces))), things=shown, questions=questions)
+    columns = [] if part.columns is None else _columns(Columns.model_validate(part.columns))
+    return ImportPartDetail(**dict(_part(part, len(pieces))), columns=columns, things=shown, questions=questions)
+
+
+def _columns(said: Columns) -> list[ColumnRead]:
+    read = {
+        "title": said.title,
+        "due": said.due,
+        "repeats": said.repeats,
+        "priority": said.priority,
+        "labels": said.labels,
+        "project": said.project,
+        "steps": said.steps,
+        "step_of": said.step_of,
+        "status": said.status,
+        "done_on": said.done_when_filled,
+    }
+    named = [(name, column) for name, column in read.items() if column]
+    named += [("notes", each) for each in said.notes]
+    return [ColumnRead.model_validate({"column": column, "read_as": name}) for name, column in named]
 
 
 def _there(item: Item) -> ImportedTaskNow:

@@ -10,6 +10,7 @@ from jess.commands.importing.becoming import (
     NewCard,
     NewQuestion,
     NewThing,
+    Outcome,
 )
 
 
@@ -32,7 +33,7 @@ def _places(things: Sequence[NewThing]) -> list[list[int]]:
             if len(found[-1]) == MOST_THINGS:
                 found.append([])
             found[-1].append(place)
-    return [sorted(some, key=lambda at: (things[at].becomes is None, at)) for some in found]
+    return [sorted(some, key=lambda at: (things[at].outcome == Outcome.LEFT_OUT, at)) for some in found]
 
 
 def _card(things: Sequence[NewThing], questions: Sequence[NewQuestion], at: list[int], *, first: bool) -> NewCard:
