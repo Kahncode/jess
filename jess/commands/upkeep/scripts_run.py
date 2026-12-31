@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from jess.commands.layer import Actor, CommandError, record_failure
 from jess.commands.library.changing import ChecksFailedError, Wanted, checked
 from jess.commands.library.drafts import DraftKind, KeepDraft
+from jess.commands.library.installing import vet
 from jess.commands.library.published import VulnerableError
 from jess.commands.runs.agents import agent_job, queue_run
 from jess.commands.runs.leases import HeldRun, NewRun, RunKind, finish_in
@@ -70,24 +71,34 @@ async def _in_order(held: HeldRun) -> Outcome:
 async def _packages(work: Work) -> None:
     try:
         lock = await newer_packages(work.bench, work.library)
+        if lock is not None and not await _took_newest(work, lock):
+            await vet(work.bench, work.library.in_use)
     except VulnerableError as error:
         work.left.append(str(error))
         async with work.held.record.transaction() as session:
-            said = "A package of your scripts isn't safe, and no newer one can take its place"
+            said = "A package of your scripts isn't safe, and no newer one took its place"
             await record_failure(session, actor=Actor.JESS, summary=said, failure=str(error))
-        return
-    if lock is None:
-        return
+
+
+async def _took_newest(work: Work, lock: bytes) -> bool:
+    """Each set of versions is tried once, so one that an Undo took back isn't used again."""
+    digest = {LOCK: digest_of({LOCK: versions({**work.library.in_use, LOCK: lock}).encode()})}
+    if not await new_among(work, digest):
+        return False
     beside: dict[str, bytes | None] = {LOCK: lock}
     try:
         await use(work, Wanted(beside, "use the newest packages"))
+        took = True
     except ChecksFailedError as error:
-        # Tried once for each set of versions
-        digest = {LOCK: digest_of({LOCK: versions({**work.library.in_use, LOCK: lock}).encode()})}
-        if await new_among(work, digest):
-            reason = "with the newest packages, these fail their checks"
-            await mend(work, error.problems, reason, beside)
-            await note(work, digest)
+        reason = "with the newest packages, these fail their checks"
+        try:
+            took = await mend(work, error.problems, reason, beside)
+        except CommandError:
+            # Stopped before the end, as by the limit: tried again the next time, and those in use stay until then
+            await vet(work.bench, work.library.in_use)
+            raise
+    await note(work, digest)
+    return took
 
 
 async def _groups(work: Work) -> None:

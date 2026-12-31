@@ -1,17 +1,21 @@
 """Scripts that fail their checks, mended by the upkeep a part at a time (tech §4.6), and what no run writes over."""
 
 from collections.abc import AsyncIterator
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 from uuid import UUID
 
 import pytest
 
+from jess.commands.library import changing
+from jess.commands.library.published import VulnerableError
 from jess.commands.library.recorded import Library
-from jess.commands.upkeep import scripts, scripts_run
+from jess.commands.upkeep import asking, scripts, scripts_run
 from jess.db.database import Database
 from jess.library.bench import Bench
-from jess.library.tree import LOCK
+from jess.library.checks import Checked
+from jess.library.tree import LOCK, Tree
 from jess.settings import DataSettings, JessSettings
 from jess.tools.executor import call_tool
 from tests import library_desk as checks
@@ -23,6 +27,7 @@ from tests.upkeep_desk import SHARED, Upkeep, adding, sharing, tidied, upkeep_de
 LETTER, NOTE = "library/scripts/letter.py", "library/scripts/note.py"
 # In every script made here, and what mends it
 BROKEN, MENDED = "plain.split() if", "plain.split(None) if"
+NEWER = "# newer\n"
 
 
 @pytest.fixture
@@ -41,6 +46,26 @@ async def desk(
 def mending(name: str) -> dict[str, str]:
     script = adding(name)[0]
     return {**script, "text": script["text"].replace(BROKEN, MENDED)}
+
+
+async def newer_lock(desk: Upkeep, monkeypatch: pytest.MonkeyPatch) -> bytes:
+    """The lock that the index has for the library from now on, until it is the one in use."""
+    lock = (await desk.in_use())[LOCK] + NEWER.encode()
+
+    async def newer(_: Bench, library: Library) -> bytes | None:
+        return None if library.in_use[LOCK] == lock else lock
+
+    monkeypatch.setattr(scripts_run, "newer_packages", newer)
+    return lock
+
+
+def failing_with(lock: bytes) -> Any:  # noqa: ANN401
+    """In the place of the checks: the script fails with this lock alone."""
+
+    async def check(_: Bench, tree: Tree, *__: Any, **___: Any) -> Checked:  # noqa: ANN401
+        return Checked(tree, (f"{LETTER}: a function it calls is gone",) if tree[LOCK] == lock else ())
+
+    return check
 
 
 async def test_what_still_fails_after_a_mend_is_tried_again_the_next_week(
@@ -90,12 +115,7 @@ async def test_newer_packages_are_used_with_all_that_is_mended_for_them(
     monkeypatch.setattr(scripts, "nearly_the_same", lambda *_: False)
     names = ["bill", "card", "letter", "memo", "note"]
     await desk.write(*(each for name in names for each in adding(name)))
-    lock = (await desk.in_use())[LOCK] + b"# newer\n"
-
-    async def newer(_: Bench, library: Library) -> bytes | None:
-        return None if library.in_use[LOCK] == lock else lock
-
-    monkeypatch.setattr(scripts_run, "newer_packages", newer)
+    lock = await newer_lock(desk, monkeypatch)
     monkeypatch.setattr(checks, "FAILS", BROKEN)
     commits = len(desk.library.commits())
     await desk.sunday(tidied(*map(mending, names[:4])), tidied(mending("note")))
@@ -103,6 +123,42 @@ async def test_newer_packages_are_used_with_all_that_is_mended_for_them(
     assert after[LOCK] == lock
     assert all(MENDED.encode() in after[f"library/scripts/{name}.py"] for name in names)
     assert len(desk.library.commits()) == commits + 1
+
+
+async def test_newer_packages_you_undid_arent_used_again(desk: Upkeep, monkeypatch: pytest.MonkeyPatch) -> None:
+    await desk.write(*adding("letter"))
+    before = await desk.in_use()
+    lock = await newer_lock(desk, monkeypatch)
+    await desk.sunday()
+    assert (await desk.in_use())[LOCK] == lock
+    await desk.undo()
+    await desk.sunday()
+    assert await desk.in_use() == before
+
+
+@pytest.mark.parametrize("limit", [asking.MOST_EACH_TIME, Decimal(0)])
+async def test_an_unsafe_package_that_stays_is_a_failure_in_activity_each_week(
+    desk: Upkeep, monkeypatch: pytest.MonkeyPatch, limit: Decimal
+) -> None:
+    await desk.write(*adding("letter"))
+    lock = await newer_lock(desk, monkeypatch)
+    monkeypatch.setattr(asking, "MOST_EACH_TIME", limit)
+    before = await desk.in_use()
+
+    async def unsafe(_: Bench, tree: Tree) -> None:
+        assert tree[LOCK] != lock
+        msg = "rates 1.0 has a known vulnerability (PYSEC-1), fixed in 1.1"
+        raise VulnerableError(msg)
+
+    monkeypatch.setattr(scripts_run, "vet", unsafe)
+    # The newest are tried with a script that fails with them, which nothing the model says mends
+    monkeypatch.setattr(changing, "check", failing_with(lock))
+    await desk.sunday(*([tidied()] if limit else []))
+    # Tried already, or stopped again by the limit
+    await desk.sunday()
+    assert await desk.in_use() == before
+    failures = await desk.library.rows("SELECT failure FROM change_sets WHERE failure LIKE '%PYSEC-1%'")
+    assert len(failures) == 2
 
 
 async def test_a_new_shared_module_never_takes_the_place_of_one_you_wrote_that_isnt_in_use(desk: Upkeep) -> None:

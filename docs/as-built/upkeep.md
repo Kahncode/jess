@@ -17,7 +17,7 @@ Two runs, one after the other: `library.upkeep_scripts_run`, then `library.upkee
 
 `scripts_run.py`, in this order:
 
-1. **Packages:** the newest versions that may be taken ([a week old, without a known hole](scripts.md#packages)). When a script no longer passes with them, a model mends its code, or they are left out. A package in use that isn't safe any more, with no newer one that is, is a failure in Activity.
+1. **Packages:** the newest versions that may be taken ([a week old, without a known hole](scripts.md#packages)). When a script no longer passes with them, a model mends its code, or they are left out. Each set of versions is tried once, so what you undid stays undone until there are newer ones; one that the limit stopped is tried again. Whenever the newest are left out, those in use are looked up again: one that isn't safe any more is a failure in Activity, each time.
 2. **What fails its checks** is mended (`mending.py`), a part at a time, and everything is checked again after each part that is used. Until everything passes, nothing else is changed. A part that only passes with others still to mend waits for them in the same run, and all are used together. What still fails is tried again the next time; so is a part that waited when the run stopped, as nothing of it is kept.
 3. **What code finds out of order** (`scripts.py`, `alike.py`): functions that are nearly the same in two modules, whatever they call their values; a function of a module's own that nothing names; a module over 300 lines.
 4. **What nothing used for 90 days,** nor changed: a draft that takes it away, at most 5 a week and once each. Used is run, imported by a script, named by a skill in use, or once run for a routine there still is.
@@ -42,4 +42,4 @@ Two runs, one after the other: `library.upkeep_scripts_run`, then `library.upkee
 
 ## Tests
 
-`tests/test_upkeep.py`: a merge of two helpers with the real checks, then its Undo; and with a stand-in for them, what waits for you, what you keep, a routine whose skill was merged, the limit, and what each run may do. `tests/test_upkeep_mending.py`: many scripts that fail, mended in parts, and what isn't Jess's to write over. `tests/test_library_packages.py`: the newest packages.
+`tests/test_upkeep.py`: a merge of two helpers with the real checks, then its Undo; and with a stand-in for them, what waits for you, what you keep, a routine whose skill was merged, the limit, and what each run may do. `tests/test_upkeep_mending.py`: many scripts that fail, mended in parts, newer packages that are undone or left out, and what isn't Jess's to write over. `tests/test_library_packages.py`: the newest packages.
