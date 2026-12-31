@@ -106,7 +106,7 @@ async def library_desk(
     ) -> Checked:
         desk.checked.append(set(changed))
         problems = tuple(path for path, content in files.items() if FAILS.encode() in content)
-        described = Described(takes={"properties": {"amounts": {}}}, gives={"properties": {"total": {}}})
+        described = Described(takes={"properties": {"amounts": {}, "found": {}}}, gives={"properties": {"total": {}}})
         return Checked(files, problems, {path: described for path in changed if tree.is_script(path)})
 
     if not real_checks:

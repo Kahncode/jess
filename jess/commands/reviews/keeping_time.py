@@ -1,10 +1,10 @@
 """
-The 30 minutes kept for the review in the Jess calendar (features §10): one event, at the ritual's next time.
+The 30 minutes kept for the review in the Jess calendar (features §10): one event, at the routine's next time.
 
 It moves when that time does. Moved in Google, the review moves with it; deleted there, that review has no time kept,
 and still comes. The planner leaves it free (`jess.commands.planning.taken`).
 
-`reviews.keep_time` puts it right, as a job: when your hours, the ritual or the calendar change, after each review, and
+`reviews.keep_time` puts it right, as a job: when your hours, the routine or the calendar change, after each review, and
 after a sync that found it elsewhere. A calendar that can't be written to is tried again at its next sync.
 """
 
@@ -25,7 +25,7 @@ from jess.commands.layer import Actor, execute
 from jess.commands.planning.following import as_noted
 from jess.commands.reviews.opening import NAME
 from jess.commands.reviews.time_commands import LENGTH, FollowReviewTime, FreeReviewTime, KeepReviewTime
-from jess.commands.rituals.shipped import shipped_ritual
+from jess.commands.routines.shipped import shipped_routine
 from jess.commands.runs.holds import holds_of
 from jess.commands.runs.pausing import MoveRefusedError
 from jess.commands.runs.registry import routine_named
@@ -36,7 +36,7 @@ from jess.db.calendar_write_models import CalendarWrite
 from jess.db.connection_models import CalendarRow
 from jess.db.models import Change, ChangeSet
 from jess.db.review_models import ReviewTime
-from jess.db.ritual_models import Ritual
+from jess.db.routine_models import MadeRoutine
 from jess.db.time_models import Routine, Wake
 from jess.jobs import defer, job
 from jess.providers.problems import ProviderError
@@ -50,27 +50,27 @@ _NAMED = "Weekly review"
 @dataclass(frozen=True)
 class NextReview:
     # What its event is for: the calendar's own marks have it in the place of an item's
-    ritual_id: UUID
+    routine_id: UUID
     routine: str
-    # What the ritual's schedule gives by itself, and where it runs
+    # What the routine's schedule gives by itself, and where it runs
     for_at: datetime
     starts_at: datetime
 
 
 async def next_review(session: AsyncSession, now: datetime) -> NextReview | None:
     """None: it is off, paused until you resume it, or running now."""
-    if (ritual := await shipped_ritual(session, NAME)) is None or ritual.empty:
+    if (review := await shipped_routine(session, NAME)) is None or review.empty:
         return None
     query = select(Wake.due_at, Routine.id).join(Routine, Routine.id == Wake.routine_id)
-    found = (await session.execute(query.where(Routine.name == ritual.routine, Wake.run_id.is_(None)))).one_or_none()
-    routine = await routine_named(session, ritual.routine)
+    found = (await session.execute(query.where(Routine.name == review.runs_as, Wake.run_id.is_(None)))).one_or_none()
+    routine = await routine_named(session, review.runs_as)
     if found is None or routine is None:
         return None
     holds = await holds_of(session, found.id)
     starts_at = holds.next_shown(routine, found.due_at)
     if starts_at is None or starts_at <= now:
         return None
-    return NextReview(ritual.id, ritual.routine, holds.natural(starts_at), starts_at)
+    return NextReview(review.id, review.runs_as, holds.natural(starts_at), starts_at)
 
 
 async def keep_time(session: AsyncSession, client: SecretsClient, now: datetime) -> None:
@@ -121,7 +121,7 @@ async def _write_new(
     session: AsyncSession, client: SecretsClient, calendar: WritableCalendar, review: NextReview, now: datetime
 ) -> None:
     ends_at, event_id = review.starts_at + LENGTH, new_event_id()
-    event = EventContent(item_id=review.ritual_id, title=_NAMED, starts_at=review.starts_at, ends_at=ends_at)
+    event = EventContent(item_id=review.routine_id, title=_NAMED, starts_at=review.starts_at, ends_at=ends_at)
     command = KeepReviewTime(
         for_at=review.for_at,
         starts_at=review.starts_at,
@@ -207,8 +207,8 @@ async def keep_review_time(session: AsyncSession) -> None:
 
 
 async def queue_time(session: AsyncSession) -> None:
-    """The review's time may have changed, or its ritual."""
-    ships = select(Ritual.id).where(Ritual.shipped == NAME)
+    """The review's time may have changed, or its routine."""
+    ships = select(MadeRoutine.id).where(MadeRoutine.shipped == NAME)
     kept = select(ReviewTime.id).where(ReviewTime.event_id.is_not(None), ReviewTime.starts_at > clock.now())
     is_there = select(ships.exists() | kept.exists())
     if await jess_calendar(session) is not None and (await session.execute(is_there)).scalar_one():
@@ -247,6 +247,6 @@ async def _is_there(session: AsyncSession, row: ReviewTime) -> bool:
 
 
 follow_tables(
-    {"routines", "windows", "time_ranges", "settings", "rituals", "ritual_parts", "jess_calendars", "spaces"},
+    {"routines", "windows", "time_ranges", "settings", "made_routines", "routine_parts", "jess_calendars", "spaces"},
     queue_time,
 )

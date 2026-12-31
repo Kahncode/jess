@@ -17,9 +17,9 @@ from jess.commands.reviews.card import close_card, raise_review_card
 from jess.commands.reviews.loose_ends import ask, find_questions
 from jess.commands.reviews.rows import ReviewState, open_one, review_of
 from jess.commands.reviews.weeks import nearest_week, week_of
-from jess.commands.rituals.routine import outcome_of, show_parts
-from jess.commands.rituals.shipped import runs_by, shipped_ritual
-from jess.commands.rituals.spec import RitualView, Shipped
+from jess.commands.routines.running import outcome_of, show_parts
+from jess.commands.routines.shipped import runs_by, shipped_routine
+from jess.commands.routines.spec import RoutineView, Shipped
 from jess.commands.runs.holds import holds_of
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.series import clock
@@ -65,12 +65,12 @@ class OpenReview(Command[UUID]):
         return cls(week=EXAMPLE_WEEK, run_id=await example_run(session))
 
 
-async def run_review(session: AsyncSession, ritual: RitualView, run_id: UUID) -> Outcome:
-    """The script of the ritual's run. Tried, it only shows its parts."""
+async def run_review(session: AsyncSession, routine: RoutineView, run_id: UUID) -> Outcome:
+    """The script of the routine's run. Tried, it only shows its parts."""
     run = (await session.execute(select(Run).where(Run.id == run_id))).scalar_one()
     if run.trigger != "wake":
-        return outcome_of(await show_parts(session, ritual, run_id))
-    from jess.commands.reviews.keeping_time import queue_time  # noqa: PLC0415 - it asks for this ritual's next time
+        return outcome_of(await show_parts(session, routine, run_id))
+    from jess.commands.reviews.keeping_time import queue_time  # noqa: PLC0415 - it asks for this routine's next time
 
     # Once the run ended, the next one has its time kept
     await queue_time(session)
@@ -79,10 +79,10 @@ async def run_review(session: AsyncSession, ritual: RitualView, run_id: UUID) ->
     if for_at is None and await open_one(session) is not None:
         return Outcome(result=RunResult.SILENT, output="Your weekly review is open already")
     now = clock.now()
-    week = await (nearest_week(session, now) if for_at is None else week_of(session, ritual.schedule, for_at))
+    week = await (nearest_week(session, now) if for_at is None else week_of(session, routine.schedule, for_at))
     if await review_of(session, week) is not None:
         return Outcome(result=RunResult.SILENT, output="That week has its review already")
-    await _open(session, ritual, week, run_id)
+    await _open(session, routine, week, run_id)
     return Outcome(result=RunResult.DELIVER, output="Your weekly review is ready")
 
 
@@ -107,14 +107,14 @@ async def open_review(session: AsyncSession, run_id: UUID) -> WeeklyReview:
     week = await nearest_week(session, clock.now())
     if (row := await review_of(session, week)) is not None:
         return row
-    if (ritual := await shipped_ritual(session, NAME)) is None:
+    if (routine := await shipped_routine(session, NAME)) is None:
         raise NoReviewError
-    await _open(session, ritual, week, run_id)
+    await _open(session, routine, week, run_id)
     row = await open_one(session)
     assert row is not None  # noqa: S101 - just opened
     return row
 
 
-async def _open(session: AsyncSession, ritual: RitualView, week: date, run_id: UUID) -> None:
+async def _open(session: AsyncSession, routine: RoutineView, week: date, run_id: UUID) -> None:
     await execute(session, OpenReview(week=week, run_id=run_id), actor=Actor.JESS)
-    await show_parts(session, ritual, run_id)
+    await show_parts(session, routine, run_id)

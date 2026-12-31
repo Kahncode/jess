@@ -42,7 +42,7 @@ test("the wrap moves a task that slipped, and Undo brings it back", async ({ jes
   await expect.poll(isMoved, PLANNED).toBe(true);
   await expect.poll(async () => timesOf(await desk.blocks()), PLANNED).not.toEqual(slipped);
 
-  await write(jess, "POST", "/api/rituals/keep-shipped", { off: [] });
+  await write(jess, "POST", "/api/routines/keep-shipped", { off: [] });
   await runNow(jess, await routineOf(jess, "wrap"));
   await jess.goto("/today");
   await expect(jess.getByRole("heading", { level: 1, name: /slipped/ })).toBeVisible(PLANNED);

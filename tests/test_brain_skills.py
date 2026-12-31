@@ -43,17 +43,17 @@ async def desk(
 
 
 async def _page(desk: SkillDesk) -> dict[str, Any]:
-    return await desk.rituals.chats.read(PAGE)
+    return await desk.routines.chats.read(PAGE)
 
 
 async def _save(desk: SkillDesk, body: str, version: str, status: int = 200) -> dict[str, Any]:
     said = {"description": "Turning notes into minutes", "body": body, "version": version}
-    return await desk.rituals.chats.write("PUT", PAGE, said, status=status)
+    return await desk.routines.chats.write("PUT", PAGE, said, status=status)
 
 
 async def _draft(desk: SkillDesk, text: str, **said: str) -> None:
     wanted = {"kind": DraftKind.SKILL, "files": {"prose/minutes/SKILL.md": text}} | SAID | said
-    async with desk.rituals.chats.work.transaction() as session:
+    async with desk.routines.chats.work.transaction() as session:
         await execute(session, KeepDraft.model_validate(wanted), actor=Actor.JESS)
 
 
@@ -75,19 +75,19 @@ async def test_your_change_is_used_at_once_or_kept_with_why_and_undone(desk: Ski
     assert "Never wait." in desk.path().read_text(encoding="utf-8")
 
     # Limiting it to a space would write over what is kept
-    async with desk.rituals.chats.work.transaction() as session:
+    async with desk.routines.chats.work.transaction() as session:
         home = await space(session, "Home")
-    refused = await desk.rituals.chats.write("PUT", f"{PAGE}/space", {"space_id": str(home)}, status=409)
+    refused = await desk.routines.chats.write("PUT", f"{PAGE}/space", {"space_id": str(home)}, status=409)
     assert refused["error"] == "edit_waits"
     assert (await _page(desk))["edit"] == kept["value"]["edit"]
     assert "Never wait." in desk.path().read_text(encoding="utf-8")
 
-    async with desk.rituals.chats.work.transaction() as session:
+    async with desk.routines.chats.work.transaction() as session:
         await undo(session, UUID(kept["change_set_id"]), actor=Actor.YOU)
     undone = await _page(desk)
     assert (undone["edit"], undone["text"]["body"].strip()) == (None, "Two lines.")
 
-    back = await desk.rituals.chats.write("POST", f"{PAGE}/go-back", {"id": page["versions"][0]["id"]})
+    back = await desk.routines.chats.write("POST", f"{PAGE}/go-back", {"id": page["versions"][0]["id"]})
     assert back["value"]["text"]["body"].strip() == "Start with what was decided."
 
 
@@ -96,14 +96,14 @@ async def test_a_locked_skill_is_changed_by_neither_jess_nor_a_release(
 ) -> None:
     ships(monkeypatch, skill())
     await desk.settle()
-    await desk.rituals.chats.write("PUT", f"{PAGE}/locked", {"locked": True})
+    await desk.routines.chats.write("PUT", f"{PAGE}/locked", {"locked": True})
     ships(monkeypatch, skill("Of the release."))
     with pytest.raises(LockedError):
         await desk.write(skill("Of Jess."))
     with pytest.raises(LockedError):
         await _draft(desk, skill("A draft."))
     assert (await _page(desk))["text"]["body"].strip() == "Start with what was decided."
-    await desk.rituals.chats.write("PUT", f"{PAGE}/locked", {"locked": False})
+    await desk.routines.chats.write("PUT", f"{PAGE}/locked", {"locked": False})
     assert (await _page(desk))["text"]["body"].strip() == "Of the release."
 
 
@@ -111,16 +111,16 @@ async def test_a_parked_skill_comes_back_and_a_space_is_written_in_its_text(
     desk: SkillDesk, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     await desk.write(skill())
-    async with desk.rituals.chats.work.transaction() as session:
+    async with desk.routines.chats.work.transaction() as session:
         home = await space(session, "Home")
-    limited = await desk.rituals.chats.write("PUT", f"{PAGE}/space", {"space_id": str(home)})
+    limited = await desk.routines.chats.write("PUT", f"{PAGE}/space", {"space_id": str(home)})
     assert limited["value"]["space_id"] == str(home)
     assert "space: Home" in desk.path().read_text(encoding="utf-8")
-    everywhere = await desk.rituals.chats.write("PUT", f"{PAGE}/space", {"space_id": None})
+    everywhere = await desk.routines.chats.write("PUT", f"{PAGE}/space", {"space_id": None})
     assert (everywhere["value"]["space_id"], everywhere["value"]["example"] is None) == (None, False)
 
     async def parked(after: timedelta) -> bool:
-        async with desk.rituals.chats.work.transaction() as session:
+        async with desk.routines.chats.work.transaction() as session:
             found = await list_skills(session, await settle(session), None, datetime.now(UTC) + after)
         return next(each.parked for each in found if each.name == "minutes")
 
@@ -129,7 +129,7 @@ async def test_a_parked_skill_comes_back_and_a_space_is_written_in_its_text(
 
     assert await parked(timedelta(days=91))
     monkeypatch.setattr(deciding, "database_now", later)
-    await desk.rituals.chats.write("POST", f"{PAGE}/bring-back")
+    await desk.routines.chats.write("POST", f"{PAGE}/bring-back")
     assert not await parked(timedelta(days=180))
 
 
@@ -137,13 +137,13 @@ async def test_a_change_that_waits_shows_what_differs_in_words_and_is_edited_bef
     await desk.write(skill("Give one price.\n\nBe kind."))
     await _draft(desk, skill("Give one price with tax.\n\nBe kind.\n\n```python\nprint(price)\n```"))
     (draft,) = await desk.drafts()
-    shown = await desk.rituals.chats.read(f"/library/drafts/{draft['id']}/skill")
+    shown = await desk.routines.chats.read(f"/library/drafts/{draft['id']}/skill")
     (line,) = shown["lines"]
     assert "".join(each["text"] for each in line if each["how"] != "gone") == "Give one price with tax."
     assert [each["how"] for each in line] == ["same", "gone", "new"]
 
     text = {"description": "Minutes", "body": "Give two prices."}
-    await desk.rituals.chats.write("POST", f"/library/drafts/{draft['id']}/use", {"text": text})
+    await desk.routines.chats.write("POST", f"/library/drafts/{draft['id']}/use", {"text": text})
     assert (await _page(desk))["text"] == {"description": "Minutes", "body": "Give two prices.\n"}
     assert await desk.drafts() == []
 
@@ -206,6 +206,6 @@ async def test_the_card_of_a_releases_changes_leaves_its_code_out(
     await desk.settle()
     (draft,) = await desk.drafts()
     assert not any(has_code(draft[name]) for name in SAID)
-    shown = await desk.rituals.chats.read(f"/library/drafts/{draft['id']}/skill")
+    shown = await desk.routines.chats.read(f"/library/drafts/{draft['id']}/skill")
     assert (draft["names"], draft["of_release"], shown["stays"]) == (["minutes"], True, ["Be long."])
     assert [each["text"] for line in shown["lines"] for each in line] == ["Check the contrast."]

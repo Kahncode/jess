@@ -7,7 +7,7 @@ The morning brief and the evening wrap (features §10): their parts, each a quer
 - `evening`: the day a wrap is about, the same for all its parts.
 - `asking`: how long a task took, as the wrap asks.
 
-The rituals themselves are in `jess.commands.rituals.shipped`.
+The routines themselves are in `jess.commands.routines.shipped`.
 """
 
 from jess.commands.briefing import (

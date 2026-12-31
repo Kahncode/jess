@@ -126,7 +126,7 @@ The names users see. The left column is the only word for that thing, everywhere
 | Spare time | What is left in a day | Slack, capacity, buffer |
 | Trip, time off | Being elsewhere, being off | Out of office, OOO |
 | Together | A task the user and Jess do at the same time | Joint session, 1:1, pairing |
-| Brief, wrap, weekly review | The three regular ones | Ritual, digest, report |
+| Brief, wrap, weekly review | The three regular ones, and together with any other, routines | Digest, report |
 | How to work with me | The document of preferences | Working agreement |
 | What I can do alone | The trust page. Its levels are in the [patterns](voice-patterns.md#rules-in-plain-words) | Trust ladder, rung, policy |
 | Fact | Something Jess knows | Memory, knowledge, entity |

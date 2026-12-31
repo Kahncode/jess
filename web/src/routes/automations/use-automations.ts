@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import { useShortcut } from "@/shell/shortcut-registry";
 import { showAllSpaces, useSpace } from "@/shell/space";
-import { type Automation, automationsQuery, filtered, idOf, type Kind, NEW_RITUAL } from "./data";
+import { type Automation, automationsQuery, filtered, idOf, type Kind, NEW_ROUTINE } from "./data";
 
 /** What opens under the open one's buttons: pausing it, or moving its next time. */
 export type Opening = "pausing" | "moving" | null;
@@ -56,7 +56,7 @@ export function useAutomations(open: string | undefined) {
   // One being written in stays open while the list changes around it: by the filters, or as something runs
   const [held, setHeld] = useState<{ id: string; at: string | undefined } | null>(null);
   const kept = held?.at === open ? all.find((automation) => idOf(automation) === held?.id) : null;
-  const adding = open === NEW_RITUAL;
+  const adding = open === NEW_ROUTINE;
   const opened = kept ?? shown.find((automation) => idOf(automation) === open);
   // On a computer one is always open: the first, until another is chosen
   const pane = adding ? undefined : (opened ?? shown[0]);

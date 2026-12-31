@@ -59,7 +59,7 @@ class RunKind(StrEnum):
 @dataclass(frozen=True)
 class NewRun:
     kind: Literal[RunKind.MODEL, RunKind.AGENT]
-    trigger: Literal["wake", "test_fire", "chat", "background", "ritual", "ritual_try", "run", "answer"]
+    trigger: Literal["wake", "test_fire", "chat", "background", "routine_part", "part_try", "run", "answer"]
     # The tools it may use, by name (`jess.tools.grants`): none for a model call
     grants: Iterable[str] = ()
     routine: str | None = None

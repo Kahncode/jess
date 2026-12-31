@@ -10,7 +10,7 @@ import { Button } from "@/components/button";
 import { Line, Lines } from "@/components/surfaces";
 import { Switch } from "@/components/switch";
 import { automationsQuery } from "@/routes/automations/data";
-import { ritualsQuery } from "@/routes/rituals/data";
+import { routinesQuery } from "@/routes/routines/data";
 import { refusalText, type Settings, useChangeSettings } from "@/routes/settings/data";
 import { Where } from "@/routes/settings/notifications-devices";
 import { lessQuery, quietLines, quietQuery } from "@/routes/settings/notifications-data";
@@ -51,12 +51,12 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 function useCheckIns(): string | null {
   const format = useFormat();
   const now = useNow();
-  const { data: rituals = [] } = useQuery(ritualsQuery);
+  const { data: routines = [] } = useQuery(routinesQuery);
   const { data: automations = [] } = useQuery(automationsQuery);
-  const named = rituals
-    .filter((ritual) => ritual.is_on)
-    .map(({ name, routine }) => {
-      const next = automations.find((each) => each.routine === routine)?.next_at;
+  const named = routines
+    .filter((routine) => routine.is_on)
+    .map(({ name, runs_as }) => {
+      const next = automations.find((each) => each.routine === runs_as)?.next_at;
       if (!next) return name;
       const soon = new Date(next).getTime() - now.getTime() <= DAY_MS;
       return `${name} ${soon ? format.time(next) : format.when(next, now)}`;

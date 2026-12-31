@@ -133,6 +133,6 @@ async def note_check_in(session: AsyncSession, routine: str, title: str, run_id:
 
 follow_tables({"decisions"}, follow_cards)
 follow_tables(
-    {"windows", "time_ranges", "settings", "rituals", "routines", "spaces", "less_of_this"},
+    {"windows", "time_ranges", "settings", "made_routines", "routines", "spaces", "less_of_this"},
     look_again,
 )

@@ -14,10 +14,10 @@ from jess.commands.reviews.loose_ends import QuestionView, read_loose_ends
 from jess.commands.reviews.next_week import NextWeek, read_next_week
 from jess.commands.reviews.planning import ReviewPlan, read_review_plan
 from jess.commands.reviews.rows import ReviewState, get_open, get_review
-from jess.commands.rituals.read import ShownPart, ritual_run
+from jess.commands.routines.read import ShownPart, routine_run
 from jess.commands.series import clock
 from jess.db.review_models import WeeklyReview
-from jess.db.ritual_models import RitualRun, RitualRunPart
+from jess.db.routine_models import RoutineRun, RoutineRunPart
 
 
 class WeeklyReviewView(BaseModel):
@@ -46,7 +46,7 @@ class PartNotFoundError(NotFoundError):
 
 
 async def read_review(session: AsyncSession, review: WeeklyReview) -> WeeklyReviewView:
-    now, at = clock.now(), select(RitualRun.at_part_id).where(RitualRun.run_id == review.run_id)
+    now, at = clock.now(), select(RoutineRun.at_part_id).where(RoutineRun.run_id == review.run_id)
     return WeeklyReviewView(
         id=review.id,
         state=ReviewState(review.state),
@@ -55,7 +55,7 @@ async def read_review(session: AsyncSession, review: WeeklyReview) -> WeeklyRevi
         opened_at=review.created_at,
         ended_at=review.ended_at,
         run_id=review.run_id,
-        parts=(await ritual_run(session, review.run_id)).parts,
+        parts=(await routine_run(session, review.run_id)).parts,
         at_part_id=(await session.execute(at)).scalar_one(),
         objectives=await read_last_week(session, review.week),
         loose_ends=await read_loose_ends(session, review),
@@ -71,7 +71,7 @@ async def read_one(session: AsyncSession, review_id: UUID) -> WeeklyReviewView:
 async def stop_at(session: AsyncSession, review_id: UUID, part_id: UUID) -> None:
     """Where you are in it, for any device. Kept with its run, which is history: no change of yours, and no undo."""
     review = await get_open(session, review_id)
-    of_run = select(RitualRunPart.id).where(RitualRunPart.id == part_id, RitualRunPart.run_id == review.run_id)
+    of_run = select(RoutineRunPart.id).where(RoutineRunPart.id == part_id, RoutineRunPart.run_id == review.run_id)
     if (await session.execute(of_run)).scalar_one_or_none() is None:
         raise PartNotFoundError
-    await session.execute(update(RitualRun).where(RitualRun.run_id == review.run_id).values(at_part_id=part_id))
+    await session.execute(update(RoutineRun).where(RoutineRun.run_id == review.run_id).values(at_part_id=part_id))

@@ -19,7 +19,7 @@ from jess.commands.decisions.views import DecisionView
 from jess.commands.layer import Command, CommandError, Done
 from jess.commands.people.views import Channel
 from jess.commands.proposals.asking import ChangedSinceAskedError, propose
-from jess.commands.proposals.rituals import TooLongToShowError
+from jess.commands.proposals.routines import TooLongToShowError
 from jess.commands.settings import read_settings
 from jess.commands.writing.commands import checked
 from jess.commands.writing.facts import name_words, private_in

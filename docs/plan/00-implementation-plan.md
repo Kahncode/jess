@@ -10,7 +10,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - Scope lists are complete for the milestone, not a menu: everything listed is in, everything under "Stretch" is out.
 
 ## First use
-**First use is the end of M11** (D52): by then Jess has the calendar, planning, chat, capture, the security core, the brain, email (reading, sorting and drafting), notifications and the daily rituals. Before first use, a milestone is complete when its tests and exit criteria pass, not when someone could live with it. The rules this sets for code are in the root [AGENTS.md](../../AGENTS.md), Critical Rules, section 3.
+**First use is the end of M11** (D52): by then Jess has the calendar, planning, chat, capture, the security core, the brain, email (reading, sorting and drafting), notifications and the daily routines. Before first use, a milestone is complete when its tests and exit criteria pass, not when someone could live with it. The rules this sets for code are in the root [AGENTS.md](../../AGENTS.md), Critical Rules, section 3.
 
 **First use is not 1.0.** The owner declares 1.0 after using Jess for a long time, once it is stable. Until then anything may break when it makes Jess better, stored data included (D104): migrations may still be rewritten, and expand/contract isn't required (D42).
 
@@ -307,7 +307,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Onboarding and settings:** mail in the same step and sign-in as calendars (what Jess may do, send probe result, how far back to look for people); an account connected before gets one Inbox card (D147). Settings → How you write. Settings → Connections (Gmail scope and probe).
 **Done when:** a week of real mail is triaged with drafts in the right language; a draft that quotes another client's notes is flagged on its card; a "Jess: follow" thread is chased on time; an email thread touching three projects becomes one review card that updates the existing items, and "what did they say about X?" finds the passage.
 
-## M11 — Notifications, inbox and rituals
+## M11 — Notifications, inbox and routines
 **Goal:** Jess reaches the user only when it should, and runs their briefings and reviews the way they want them.
 **Depends on:** M10.
 **Scope:**
@@ -317,7 +317,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - `notifications` table, "why did you ping me?", "less of this", at once (D154) [tech §3.12].
 - **Decide-by times** on every decision; check-in placement [features §9b].
 - Failures of things you depend on notify (backups, calendar reads, connections, the security self-check) [features §22; tech §1.18].
-- **Rituals made of parts** (D156): the morning brief, the evening wrap and the weekly review, parts of your own, rituals of your own, a page from your template; times that follow your hours [features §10; tech §3.13].
+- **Routines made of parts** (D156): the morning brief, the evening wrap and the weekly review, parts of your own, routines of your own, a page from your template; times that follow your hours [features §10; tech §3.13].
 - The weekly review as a page, and a card that stays in the Inbox until done or skipped; last week's objectives scored, projects with no next step, the new week's objectives, plan my week [features §3, §10].
 - **A task that slipped** moves by itself (D153), and put off three times gets a question (D159); "I did it" and "took longer / about right / quicker" in the wrap [features §12].
 - **Send list** in the wrap, or at a time you choose [features §13].
@@ -326,7 +326,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 - **Next step** beside progress on projects, objectives and tasks with steps [features §3; tech §2.2].
 - **Reading aloud:** the `text_to_speech` role, on replies, the brief, the wrap and the review [features §22; tech §6.5].
 
-**Onboarding and settings:** default rituals step (morning brief, evening wrap, weekly review on one card) [features §4b]; push permission on each device; the voice as an optional pick in the models step. Settings → Notifications. A ritual's page in Automations.
+**Onboarding and settings:** default routines step (morning brief, evening wrap, weekly review on one card) [features §4b]; push permission on each device; the voice as an optional pick in the models step. Settings → Notifications. A routine's page in Automations.
 **Done when:** a week of use produces only pushes of an allowed kind, each with a reason, none in quiet hours but reminders and check-ins; the weekly review runs from prep to a solved week with a part of your own in it; an issue dismissed on Monday doesn't come back on Tuesday unless its deadline moved.
 
 ## M11b — Sandbox and egress

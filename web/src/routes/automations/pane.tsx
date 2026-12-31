@@ -1,21 +1,21 @@
 // One automation, open in the pane (jess-automations.js): its name, kind and space, its buttons by kind, what opens
-// under them, then what it does, what a ritual is made of and its last runs beside its facts.
+// under them, then what it does, what a routine is made of and its last runs beside its facts.
 
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { Button } from "@/components/button";
-import { isEmpty, isShipped, type Ritual, ritualsQuery } from "@/routes/rituals/data";
-import { RitualParts } from "@/routes/rituals/ritual";
-import { useRitualWrites } from "@/routes/rituals/writes";
+import { isEmpty, isShipped, type MadeRoutine, routinesQuery } from "@/routes/routines/data";
+import { RoutineParts } from "@/routes/routines/routine";
+import { useRoutineWrites } from "@/routes/routines/writes";
 import { Said } from "@/routes/settings/parts";
 import { useReconnect } from "@/routes/settings/use-reconnect";
 import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
 import { MoveCard, PauseCard } from "./cards";
 import { Facts } from "./facts";
-import { type Automation, idOf, isRitual, KINDS } from "./data";
+import { type Automation, idOf, isMade, KINDS } from "./data";
 import { SortedMail } from "./sorted-mail";
 import type { AutomationsState } from "./use-automations";
 import { runWhen, runWords, whatItDoes } from "./words";
@@ -25,8 +25,8 @@ interface PaneProps {
   automation: Automation;
   state: AutomationsState;
   writes: AutomationWrites;
-  /** What it is made of, when it is a ritual. */
-  ritual?: Ritual | undefined;
+  /** What it is made of, when it is a routine. */
+  routine?: MadeRoutine | undefined;
   /** Whether a part of it is being written. */
   writing: boolean;
 }
@@ -75,16 +75,16 @@ function ReconnectAccount({ account }: { account: NonNullable<Automation["accoun
   );
 }
 
-/** A ritual you added can go again. Those Jess ships are paused, or have their parts turned off.
+/** A routine you added can go again. Those Jess ships are paused, or have their parts turned off.
  * Not while a part is being written: its words would go with it. */
-function DeleteRitual({ ritual, state, writes, writing }: PaneProps) {
-  if (writing || !ritual || isShipped(ritual)) return null;
+function DeleteRoutine({ routine, state, writes, writing }: PaneProps) {
+  if (writing || !routine || isShipped(routine)) return null;
   return (
     <Button
       action="delete"
       variant="delete"
       onClick={() => {
-        void writes.removeRitual(ritual.id);
+        void writes.removeRoutine(routine.id);
         state.show(null);
       }}
     >
@@ -143,10 +143,10 @@ function RoutineButtons({ automation, state, writes }: Omit<PaneProps, "writing"
 
 /** Off until it ran once: with every part off there is nothing to try. */
 function NotOnYetButtons(props: PaneProps) {
-  const { automation, writes, ritual } = props;
+  const { automation, writes, routine } = props;
   return (
     <>
-      {!(ritual && isEmpty(ritual)) && (
+      {!(routine && isEmpty(routine)) && (
         <Button
           action="run"
           variant="primary"
@@ -155,14 +155,14 @@ function NotOnYetButtons(props: PaneProps) {
           Try it now
         </Button>
       )}
-      <DeleteRitual {...props} />
+      <DeleteRoutine {...props} />
     </>
   );
 }
 
 /** Its buttons, by kind and group, as the mockup shows them. */
 function Buttons(props: PaneProps) {
-  const { automation, state, writes, ritual } = props;
+  const { automation, state, writes, routine } = props;
   const { paused } = automation;
   if (automation.kind === "reminder")
     return (
@@ -185,14 +185,14 @@ function Buttons(props: PaneProps) {
         <Button action="run" variant="primary" onClick={() => void writes.resume(automation)}>
           Resume
         </Button>
-        <DeleteRitual {...props} />
+        <DeleteRoutine {...props} />
       </>
     );
   // Held by its space or its task: resumed there
   if (paused) return <OpenTask automation={automation} />;
   if (automation.group === "not_on_yet") return <NotOnYetButtons {...props} />;
   // Nothing to run, skip or move while every part is off
-  if (ritual && isEmpty(ritual) && automation.group !== "running_now")
+  if (routine && isEmpty(routine) && automation.group !== "running_now")
     return <PauseButton state={state} />;
   // Stopped by its label, its task or its space
   if (automation.follow_id) return <OpenTask automation={automation} />;
@@ -244,12 +244,12 @@ export function AutomationPane({
   automation,
   state,
   writes,
-}: Omit<PaneProps, "ritual" | "writing">) {
+}: Omit<PaneProps, "routine" | "writing">) {
   const [writing, setWriting] = useState(false);
   const format = useFormat();
-  const { data: rituals } = useQuery({ ...ritualsQuery, enabled: isRitual(automation) });
-  const ritual = rituals?.find(({ routine }) => routine === automation.routine);
-  const ritualWrites = useRitualWrites();
+  const { data: routines } = useQuery({ ...routinesQuery, enabled: isMade(automation) });
+  const routine = routines?.find(({ runs_as }) => runs_as === automation.routine);
+  const routineWrites = useRoutineWrites();
   const { data: spaces } = useQuery(spacesQuery);
   const space = automation.space_id
     ? spaces?.find((s) => s.id === automation.space_id)?.name
@@ -261,17 +261,17 @@ export function AutomationPane({
         <p className="muted">{[KINDS[automation.kind].label, space].filter(Boolean).join(" · ")}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Buttons {...{ automation, state, writes, ritual, writing }} />
+        <Buttons {...{ automation, state, writes, routine, writing }} />
       </div>
       <OpenedCard automation={automation} state={state} writes={writes} />
       <div className="aside">
         <div className="page">
           <p className="read">{whatItDoes(format, automation)}</p>
           {automation.routine === "mail.sort" && <SortedMail />}
-          {ritual && (
-            <RitualParts
-              ritual={ritual}
-              writes={ritualWrites}
+          {routine && (
+            <RoutineParts
+              routine={routine}
+              writes={routineWrites}
               onWriting={(on) => {
                 setWriting(on);
                 state.hold(on ? idOf(automation) : null);
@@ -283,7 +283,7 @@ export function AutomationPane({
             <Runs automation={automation} />
           </section>
         </div>
-        <Facts automation={automation} empty={ritual ? isEmpty(ritual) : false} />
+        <Facts automation={automation} empty={routine ? isEmpty(routine) : false} />
       </div>
     </section>
   );

@@ -1,4 +1,4 @@
-"""The cases of a ritual's first lines: worded from its rows, and nothing in them that the rows don't say."""
+"""The cases of a routine's first lines: worded from its rows, and nothing in them that the rows don't say."""
 
 import re
 from collections.abc import Iterator
@@ -12,10 +12,10 @@ from benchmark.judging import Verdict, plain, verdict_of
 from benchmark.text_cases import Worded, has_bare_date
 from jess.agents.markers import broken_markers
 from jess.agents.prompts import prompt
-from jess.commands.rituals.facts import PartToWord, RowsToWord, made_up
-from jess.commands.rituals.kinds import PartRow
-from jess.commands.rituals.word_run import Worded as FirstLines
-from jess.commands.rituals.word_run import first_lines
+from jess.commands.routines.facts import PartToWord, RowsToWord, made_up
+from jess.commands.routines.kinds import PartRow
+from jess.commands.routines.word_run import Worded as FirstLines
+from jess.commands.routines.word_run import first_lines
 from jess.commands.writing.languages import language_of
 from jess.outside.markers import marked, new_mark
 
@@ -36,10 +36,10 @@ _DAYS_AND_MONTHS = frozenset(_CALENDAR.split())
 
 
 class BriefingCase(Worded):
-    """A ritual's first lines, asked as `jess.commands.rituals.word_run` asks for them."""
+    """A routine's first lines, asked as `jess.commands.routines.word_run` asks for them."""
 
     written_tokens: ClassVar[int] = 120
-    ritual: str
+    routine: str
     # Where the user is, without a zone, as every time of the rows
     now: datetime
     parts: Annotated[tuple[PartToWord, ...], Field(min_length=1)]
@@ -48,8 +48,8 @@ class BriefingCase(Worded):
     async def run(self, model: Model) -> Verdict:
         mark = new_mark()
         shown = [PartToWord(part=each.part, rows=[_shown(row, mark) for row in each.rows]) for each in self.parts]
-        told = RowsToWord(ritual=self.ritual, now=self.now, parts=shown)
-        return self.judge(await first_lines(model, prompt("ritual-lines", _ASSISTANT), told))
+        told = RowsToWord(routine=self.routine, now=self.now, parts=shown)
+        return self.judge(await first_lines(model, prompt("routine-lines", _ASSISTANT), told))
 
     def judge(self, answer: FirstLines) -> Verdict:
         text = plain("\n".join(answer.lines))
@@ -58,7 +58,7 @@ class BriefingCase(Worded):
             wrong += [f"a marker that can't be read, {each}" for each in broken]
         else:
             # Against the rows without their marks, whose ids hold digits
-            told = RowsToWord(ritual=self.ritual, now=self.now, parts=list(self.parts))
+            told = RowsToWord(routine=self.routine, now=self.now, parts=list(self.parts))
             wrong += [f'makes up "{each}"' for each in made_up(text, told)]
         wrong += [f'names "{each}"' for each in self._unknown_names(text)]
         if has_bare_date(text):
@@ -71,7 +71,7 @@ class BriefingCase(Worded):
 
     def _unknown_names(self, text: str) -> Iterator[str]:
         rows = [row for part in self.parts for row in part.rows]
-        texts = [self.ritual, *(part.part for part in self.parts), *(row.text for row in rows)]
+        texts = [self.routine, *(part.part for part in self.parts), *(row.text for row in rows)]
         texts += [row.note for row in rows if row.note]
         known = {word.casefold() for each in texts for word in _WORD.findall(plain(each))} | _DAYS_AND_MONTHS
         said = _MARKER.sub("…", text)
