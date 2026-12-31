@@ -215,6 +215,16 @@ async def test_an_offer_goes_with_its_task_and_with_its_space(desk: ChatDesk) ->
     assert await found(desk, "SELECT name FROM work_kinds") == []
 
 
+async def test_an_offer_goes_once_the_tasks_new_words_have_none(desk: ChatDesk) -> None:
+    home = await new_space(desk, "Home")
+    item_id = await yours(desk, FIVE[0], home, offers())
+    assert len(await offered(desk)) == 1
+    desk.outside.answers = [nothing()]
+    await do(desk, ChangeItem(item_id=item_id, title="Call the insurer"))
+    await looked(desk)
+    assert await offered(desk) == []
+
+
 async def test_a_look_that_failed_is_tried_again_later(desk: ChatDesk) -> None:
     home = await new_space(desk, "Home")
     await yours(desk, FIVE[0], home, 500)

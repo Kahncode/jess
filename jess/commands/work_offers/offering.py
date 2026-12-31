@@ -164,6 +164,10 @@ async def _unanswered(session: AsyncSession, *of: object) -> list[WorkOffer]:
     return list((await session.scalars(query.with_for_update().execution_options(populate_existing=True))).all())
 
 
+async def is_unanswered(session: AsyncSession, item_id: UUID | None) -> bool:
+    return bool(await _unanswered(session, WorkOffer.item_id == item_id))
+
+
 async def _change(session: AsyncSession, offer: WorkOffer, **values: object) -> None:
     await session.execute(update(WorkOffer).where(WorkOffer.id == offer.id).values(**values))
     await session.refresh(offer)

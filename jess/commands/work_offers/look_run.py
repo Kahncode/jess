@@ -5,6 +5,7 @@ It says what Jess would do and which kind of work it is. Whether that is offered
 """
 
 from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
@@ -30,7 +31,7 @@ from jess.commands.settings import read_settings
 from jess.commands.wording import key_of
 from jess.commands.work_offers.kinds import NamedKind, told_kinds
 from jess.commands.work_offers.looking import look_failed
-from jess.commands.work_offers.offering import Asks, Does, Offered, OfferWork
+from jess.commands.work_offers.offering import Asks, Does, Offered, OfferWork, is_unanswered
 from jess.commands.work_offers.states import words_of_item
 from jess.db.capture_models import CaptureThing
 from jess.db.fencing import RunStoppedError
@@ -41,6 +42,11 @@ from jess.db.time_models import Run
 from jess.db.user import require_user
 from jess.db.work_offer_models import WorkKind, WorkLook, WorkOffer
 from jess.settings import get_settings
+
+if TYPE_CHECKING:
+    from pydantic_ai.models import Model
+
+    from jess.tools.loaded import Loaded
 
 # What is read of a task's notes: the start says what it is about
 _NOTES_READ = 8_000
@@ -136,8 +142,8 @@ async def _look(held: HeldRun, look_id: UUID) -> Outcome:
         outside=about.outside,
     )
     async with held.work(frozenset({OfferWork.command})).transaction() as session:
-        # Nothing to write when a task has nothing to offer
-        if offer is None and look.thing_id is None:
+        # Nothing to write, unless what was offered in its former words is over
+        if offer is None and look.thing_id is None and not await is_unanswered(session, look.item_id):
             return Outcome(result=RunResult.SILENT, output="Nothing to offer")
         done = await execute(session, command, actor=Actor.JESS)
     return Outcome(result=RunResult.DELIVER, output=done.summary or "")
@@ -187,7 +193,7 @@ async def _of_item(session: AsyncSession, item_id: UUID) -> tuple[UUID, UUID | N
     return item.space_id, project_id, Seen(item.title, item.body[:_NOTES_READ], title, before)
 
 
-async def _of_found(session: AsyncSession, thing_id: UUID, loaded: Loaded) -> tuple[UUID, Seen]:  # noqa: F821
+async def _of_found(session: AsyncSession, thing_id: UUID, loaded: Loaded) -> tuple[UUID, Seen]:
     thing = (await session.scalars(select(CaptureThing).where(CaptureThing.id == thing_id))).one()
     reading, capture = Reading.model_validate(thing.reading), await get_capture(session, thing.capture_id)
     if reading.source is not None:
@@ -241,7 +247,7 @@ def problem_of(answer: Looked, refs: frozenset[str], outside: str | None) -> str
     return None
 
 
-async def ask(model: Model, instructions: str, seen: Seen, outside: str | None) -> WorkSeen | None:  # noqa: F821
+async def ask(model: Model, instructions: str, seen: Seen, outside: str | None) -> WorkSeen | None:
     from jess.agents.structured import structured  # noqa: PLC0415 - `jess.ai` and the agents use the commands
 
     refs = frozenset(ref for ref, *_ in seen.kinds)
