@@ -65,8 +65,8 @@ async def count(desk: Upkeep, name: str) -> Any:  # noqa: ANN401
 async def test_two_helpers_that_are_the_same_become_one_and_one_undo_brings_them_back(
     desk: Upkeep, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    await desk.write(*adding("letter"), *adding("note", "_words_of"))
-    # They did a moment ago, and the real checks take seconds each time
+    # The real checks take seconds each time: they are for the merge, with the tests as they were
+    await desk.write_as_passed(*adding("letter"), *adding("note", "_words_of"))
     monkeypatch.setattr(mending, "checked_whole", all_passed)
     before, commits = await desk.in_use(), desk.library.commits()
 

@@ -1,6 +1,6 @@
 """The weekly upkeep for a test: a library and skills, the routine's script, then its runs, with the model a test plays."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Collection
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -8,13 +8,16 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from pydantic import BaseModel, ConfigDict
 
+from jess.commands.library import changing
 from jess.commands.library.recorded import Library
 from jess.commands.runs.registry import Outcome
 from jess.commands.upkeep.routine import the_routine
 from jess.db.database import Database
 from jess.library.bench import Bench
-from jess.library.checks import Checked
+from jess.library.checks import Checked, Described
+from jess.library.tree import Tree, is_script
 from jess.settings import JessSettings
 from tests.code_desk import code_desk
 from tests.fake_openrouter import Reply, calls
@@ -98,6 +101,24 @@ SHARED = [
 ]
 
 
+class _Given(BaseModel):
+    model_config = ConfigDict(title="Given")
+    text: str
+
+
+class _Answer(BaseModel):
+    model_config = ConfigDict(title="Answer")
+    words: int
+
+
+async def _adding_passed(
+    _: Bench, files: Tree, changed: Collection[str], *_more: object, **_options: object
+) -> Checked:
+    """In the place of the real checks of `adding`'s scripts, with what they do take and give."""
+    said = Described(takes=_Given.model_json_schema(), gives=_Answer.model_json_schema(mode="serialization"))
+    return Checked(files, (), {path: said for path in changed if is_script(path)})
+
+
 async def all_passed(_: Bench, library: Library) -> Checked:
     """In the place of checking everything in use again."""
     return Checked(library.in_use)
@@ -116,6 +137,12 @@ class Upkeep:
         async with self.library.code.run() as held:
             wrote = await self.library.write(held, list(files))
             assert wrote.status == "done", wrote
+
+    async def write_as_passed(self, *files: dict[str, str]) -> None:
+        """Those of `adding`, without the seconds the real checks take."""
+        with pytest.MonkeyPatch.context() as patched:
+            patched.setattr(changing, "check", _adding_passed)
+            await self.write(*files)
 
     async def sunday(self, *answers: Any) -> Outcome:  # noqa: ANN401
         """The routine's script, then its runs. `answers`: the model's, one for each call, all of them taken."""
