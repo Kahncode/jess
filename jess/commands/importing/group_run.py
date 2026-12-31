@@ -45,6 +45,7 @@ from jess.db.fencing import RunStoppedError
 from jess.db.import_models import ImportPiece, ImportRow
 from jess.db.model_models import ModelPrice
 from jess.db.pause import JessIsUpdatingError
+from jess.parsing.archives import Sifting
 from jess.settings import get_settings
 
 # Of what a run is told beside the part, and how much it writes for what it reads: an estimate, never a limit
@@ -125,17 +126,18 @@ async def _group(held_run: HeldRun) -> Outcome:
 async def _steps(import_id: UUID, tree: Tree, said: Grouped) -> dict[UUID, UUID]:
     """The row each step is of, in the tables that have some: they stay in one part."""
     found, explained = dict[UUID, UUID](), columns_said(tree, said)
-    for table in tree.tables:
-        columns = explained.get(table_of(table.pieces[0]))
-        if columns is None or columns.step_of is None:
-            continue
-        texts = await texts_of(import_id, table.pieces)
-        rows = [
-            Row(piece_id=each.id, external_id=each.external_id, text=text)
-            for each in table.pieces
-            if (text := texts[each.id])
-        ]
-        found |= above_each(columns, rows)
+    async with Sifting() as sifting:
+        for table in tree.tables:
+            columns = explained.get(table_of(table.pieces[0]))
+            if columns is None or columns.step_of is None:
+                continue
+            texts = await texts_of(import_id, table.pieces, sifting)
+            rows = [
+                Row(piece_id=each.id, external_id=each.external_id, text=text)
+                for each in table.pieces
+                if (text := texts[each.id])
+            ]
+            found |= above_each(columns, rows)
     return found
 
 

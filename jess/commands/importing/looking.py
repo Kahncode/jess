@@ -15,6 +15,7 @@ from jess.commands.importing.tree import Node, Tree
 from jess.commands.imports.content import texts_of
 from jess.commands.injection.checked import Verdict, verdicts
 from jess.db.import_models import ImportPiece, ImportRow
+from jess.parsing.archives import Sifting
 
 if TYPE_CHECKING:
     # `jess.ai` and the agents use the commands
@@ -85,13 +86,14 @@ async def _tables(import_id: UUID, tables: Sequence[Node]) -> tuple[dict[str, se
     """The names of the columns of each, all of them, and what is said of them: once for those with the same ones."""
     columns: dict[str, set[str]] = {}
     sorts: dict[tuple[str, ...], _Sort] = {}
-    for table in tables:
-        texts = await texts_of(import_id, table.pieces[:_ROWS_READ])
-        rows: list[dict[str, Any]] = [json.loads(text) for text in texts.values() if text]
-        columns[table.ref] = {name for row in rows for name in row}
-        sort = sorts.setdefault(tuple(sorted(columns[table.ref])), _Sort())
-        sort.tables.append(table)
-        sort.rows += rows[: _ROWS_READ - len(sort.rows)]
+    async with Sifting() as sifting:
+        for table in tables:
+            texts = await texts_of(import_id, table.pieces[:_ROWS_READ], sifting)
+            rows: list[dict[str, Any]] = [json.loads(text) for text in texts.values() if text]
+            columns[table.ref] = {name for row in rows for name in row}
+            sort = sorts.setdefault(tuple(sorted(columns[table.ref])), _Sort())
+            sort.tables.append(table)
+            sort.rows += rows[: _ROWS_READ - len(sort.rows)]
     found = list(sorts.values())
     # Of many tables, also apart from what they hold: words in one that seem to give orders hide that of all of them
     brief = [_columns_alone(each) for at, each in enumerate(found) if at >= _TABLES or len(each.tables) > 1]

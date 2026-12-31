@@ -3,6 +3,7 @@
 import asyncio
 from collections import defaultdict
 from collections.abc import Collection
+from contextlib import nullcontext
 from pathlib import Path
 from uuid import UUID
 
@@ -59,10 +60,13 @@ async def read_piece(session: AsyncSession, import_id: UUID, piece_id: UUID) -> 
         raise UnreadablePieceError(str(error)) from None
 
 
-async def texts_of(import_id: UUID, pieces: Collection[ImportPiece]) -> dict[UUID, str | None]:
+async def texts_of(
+    import_id: UUID, pieces: Collection[ImportPiece], sifting: Sifting | None = None
+) -> dict[UUID, str | None]:
     """
     What each says, without its secrets; None: it can't be read. A table is read once for all of its rows.
 
+    `sifting`: the caller's, to ask several times of one process, as starting one is slow.
     `ParseError` when the only one asked for couldn't be read. `DumpMissingError` when its file isn't there.
     """
     dump, together = (
@@ -72,7 +76,7 @@ async def texts_of(import_id: UUID, pieces: Collection[ImportPiece]) -> dict[UUI
     for each in pieces:
         together[each.file, each.table_name, each.row_number is not None].append(each)
     said: dict[UUID, str | None] = {each.id: None for each in pieces}
-    async with Sifting() as sifting:
+    async with nullcontext(sifting) if sifting else Sifting() as asking:
         for (file, table, is_row), some in together.items():
             if not some[0].readable:
                 continue
@@ -81,7 +85,7 @@ async def texts_of(import_id: UUID, pieces: Collection[ImportPiece]) -> dict[UUI
             wanted = WantedRows(table=table, rows=tuple(each.row_number or 0 for each in some)) if is_row else None
             asked = Asked(is_csv=some[0].media_type == CSV, text=True, wanted=wanted)
             try:
-                sifted = await sifting.ask(dump.file(file), asked)
+                sifted = await asking.ask(dump.file(file), asked)
             except ParseError:
                 if len(together) == 1:
                     raise
