@@ -26,7 +26,7 @@ Each shows nothing when it has nothing. "Coming up", "To decide", "Waiting on ot
 
 | Wrap | What |
 | --- | --- |
-| `wrap.done` | what got done, in order |
+| `wrap.done` | what got done, in order. [A task Jess finished](own-tasks.md) says so, with Undo |
 | `wrap.slipped` | what slipped, its new time, and the change set that Undo takes back |
 | `wrap.questions` | cards to decide by tomorrow, and what is asked of the tasks that slipped |
 | `wrap.send_list` | [the send list](#the-send-list) |

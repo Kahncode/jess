@@ -36,12 +36,17 @@ async def done(session: AsyncSession, _: NoSettings, now: datetime) -> list[Part
     finished = (await read_finished(session, span)).by_item
     query = select(Item).where(Item.id.in_(finished), Item.status != Status.DROPPED)
     items = sorted((await session.execute(query)).scalars(), key=lambda each: (finished[each.id].at, each.id))
-    asked, outside = _asked(items), await outside_items(session, finished)
+    asked, outside = (
+        _asked([each for each in items if not finished[each.id].by_jess]),
+        await outside_items(session, finished),
+    )
     return [
         PartRow(
             text=each.title,
             untrusted=each.id in outside,
             link=RowLink(to="item", id=str(each.id)),
+            note="Done by me" if finished[each.id].by_jess else None,
+            undo=finished[each.id].change_set_id if finished[each.id].by_jess else None,
             asks="took" if each.id in asked else None,
         )
         for each in items

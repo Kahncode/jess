@@ -8,18 +8,20 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.brain.in_runs import run_at_work
 from jess.commands.calendars.days import zone_or_utc
 from jess.commands.captures.matching import maybe_same, open_items
 from jess.commands.items.at_work import leave_to_agents
 from jess.commands.items.body import SaveBody
 from jess.commands.items.change import ChangeItem
-from jess.commands.items.common import ItemRef, ItemView, Owner, Preset, Status
+from jess.commands.items.common import ItemRef, ItemView, Owner, Preset, Status, get_item
 from jess.commands.items.create import CreateItem, NewItem
 from jess.commands.items.labels import LabelName
 from jess.commands.items.lifecycle import BringBack, Complete, Drop
 from jess.commands.items.lists import ItemFilter, ItemSummary, Sort, list_items
 from jess.commands.items.read import ItemDetail, read_item
 from jess.commands.items.waiting import SetAside, SetWaiting
+from jess.commands.layer import CommandError
 from jess.commands.learning.areas import NoteArea
 from jess.commands.learning.lengths import nearest_project, usual_lengths
 from jess.commands.learning.splitting import SplitItem, SplitView, SplitWanted
@@ -32,6 +34,14 @@ from jess.tools.people import AddedThing, PersonName
 from jess.tools.registry import Call, Result, command_tool, tool
 
 _MOST_CLOSE = 10
+
+
+class NotGivenError(CommandError):
+    status = 403
+    code = "not_given"
+
+    def __init__(self) -> None:
+        super().__init__("A task is yours to do only when the user says so in a chat")
 
 
 class ItemsWanted(BaseModel):
@@ -120,6 +130,8 @@ class MaybeThere(BaseModel):
 )
 async def create(call: Call, new: NewThing) -> Result:
     async with call.transaction() as session:
+        if new.owner is Owner.JESS:
+            await _refuse_unless_in_a_chat(session)
         tainted = await _is_tainted(session, call)
         close = maybe_same(new.title, await open_items(session, without=new.not_same_as))
         now = call.clock().astimezone(await zone_or_utc(session)).date()
@@ -146,6 +158,13 @@ async def create(call: Call, new: NewThing) -> Result:
     return Result(done.summary or "", added)
 
 
+async def _refuse_unless_in_a_chat(session: AsyncSession) -> None:
+    """A task of Jess's starts a run: only you give it one, never a run by itself."""
+    run = await run_at_work(session)
+    if run is None or run.chat_id is None:
+        raise NotGivenError
+
+
 async def _is_tainted(session: AsyncSession, call: Call) -> bool:
     return (await session.execute(select(Run.tainted).where(Run.id == call.held.id))).scalar_one()
 
@@ -160,18 +179,31 @@ async def _is_tainted(session: AsyncSession, call: Call) -> bool:
 )
 async def split(call: Call, wanted: SplitWanted) -> Result:
     async with call.transaction() as session:
+        if (await get_item(session, wanted.item_id)).owner == Owner.JESS:
+            # Its steps would be Jess's too
+            await _refuse_unless_in_a_chat(session)
         tainted = await _is_tainted(session, call)
         await leave_to_agents(session, [wanted.item_id])
     done = await call.execute(SplitItem(item_id=wanted.item_id, steps=wanted.steps, tainted=tainted))
     return Result(done.summary or "", done.value)
 
 
-command_tool(
-    ChangeItem,
+@tool(
     "items_change",
-    "Change an item's title, kind, open status or facets, those given alone. A facet given as null is cleared.",
+    "Change an item's title, kind, open status or facets, those given alone. A facet given as null is cleared."
+    " With `owner` jess, you do the task yourself, in the background, from then on.",
+    ChangeItem,
     answers=ItemView,
+    commands=(ChangeItem,),
 )
+async def change(call: Call, wanted: ChangeItem) -> Result:
+    async with call.transaction() as session:
+        if wanted.owner is Owner.JESS and (await get_item(session, wanted.item_id)).owner != Owner.JESS:
+            await _refuse_unless_in_a_chat(session)
+    done = await call.execute(wanted)
+    return Result(done.summary or "Nothing to change", done.value)
+
+
 command_tool(
     SaveBody,
     "items_write_notes",
