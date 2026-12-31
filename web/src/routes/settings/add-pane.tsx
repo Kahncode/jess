@@ -104,36 +104,38 @@ function LookUp({ onFound, onOpen }: Go) {
   return (
     <>
       <form
-        className="sec"
+        className="contents"
         onSubmit={(event: SubmitEvent<HTMLFormElement>) => {
           event.preventDefault();
           void submit(space);
         }}
       >
-        <label className="label" htmlFor={id}>
-          What do you want to connect?
-        </label>
-        <textarea
-          id={id}
-          ref={field}
-          className="write"
-          rows={3}
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          placeholder="Its name, its address, or a configuration from another assistant"
-          onChange={(event) => {
-            setConfiguration(isConfiguration(event.target.value));
-          }}
-        />
-        {configuration && (
-          <>
-            <span className="small muted">
-              Its keys go straight to your vault. Nothing runs before you say yes to it.
-            </span>
-            <SpaceChoice space={space} onChange={setChosen} />
-          </>
-        )}
+        <div className="sec">
+          <label className="label" htmlFor={id}>
+            What do you want to connect?
+          </label>
+          <textarea
+            id={id}
+            ref={field}
+            className="write"
+            rows={3}
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="Its name, its address, or a configuration from another assistant"
+            onChange={(event) => {
+              setConfiguration(isConfiguration(event.target.value));
+            }}
+          />
+          {configuration && (
+            <>
+              <span className="small muted">
+                Its keys go straight to your vault. Nothing runs before you say yes to it.
+              </span>
+              <SpaceChoice space={space} onChange={setChosen} />
+            </>
+          )}
+        </div>
         <div>
           <Button
             action="show"
