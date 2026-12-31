@@ -44,7 +44,7 @@ A turn hands a long piece of work to a run of its own, and ends (features §9b; 
 - **Stop** (`POST /api/chats/{id}/work/{work_id}/stop`) cuts the run's lease, or drops its question, and the chat says so. Nothing the run writes afterwards is taken. An approval it already raised stays open.
 - **Restarts:** work still queued, or waiting for you, goes on. A run cut at work isn't started again, as it may have acted: the worker's next pass writes in the chat that it was cut.
 - **At a limit** it stops as background work does, and its message says which limit is used up.
-- **An import's runs** are shown the same way ([imports](imports.md#going-through-it)), with where they are. They report nothing: a part is a card. Stopping one stops the import.
+- **An import's runs** are shown the same way ([imports](imports.md#going-through-it)), with where they are. They report nothing: a part is a card, and an app that was read is said in a message. Stopping one stops the import, but for one whose [app is being read](imports.md#from-a-connected-app), refused here: `import_go` stops that.
 
 ## Questions
 

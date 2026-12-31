@@ -952,6 +952,13 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Risk accepted:* a bad change is in use until you notice or it fails again. Undo takes it back, a routine uses a changed skill only once its example passes, and after three fixes in a row that didn't help, Jess stops and asks.
 *Became:* [features §17], [tech §4.6].
 
+## Reading an app for an import (31/12/26)
+
+**D199. The script that reads an app for an import is written from how the app's answers are built, never from what they say.** (31/12/26) The run that writes it gets the app's reading tools as you accepted them, the part you asked for in your own words, and the names and kinds of the fields in its answers. What went wrong is told by code alone. So it isn't tainted, and the script is kept without a question. Extends D188 from files to apps.
+*Why:* the script is used again at each later import, so nothing written in the app may shape it.
+*Rejected:* showing the model some of what the app holds, which would make each script a draft you have to approve; code for each app (D177, D179).
+*Became:* [imports, as built](../as-built/imports.md#from-a-connected-app).
+
 ## Visual direction (06–13/12/26)
 
 Input to the design gate (plan, gate D). Superseded in part: the accent's value and the nod mark by D37, the paper by D43, what amber means by D44, the motion by D45.
