@@ -683,5 +683,96 @@
     "net": 9433,
     "files_changed": 90,
     "largest_commit": 5565
+  },
+  "rework": {
+    "14": {
+      "end": "e86d8cd4cc0f72d82f972f7c8c362faf283c238b",
+      "added": 1978,
+      "survived": 1527,
+      "moved": 184,
+      "reworked": 267,
+      "modules": {
+        ".": {
+          "added": 1717,
+          "survived": 1305,
+          "moved": 170,
+          "reworked": 242
+        },
+        "scripts": {
+          "added": 261,
+          "survived": 222,
+          "moved": 14,
+          "reworked": 25
+        }
+      },
+      "files": {
+        "docs/brand/mockups/header.html": {
+          "added": 149,
+          "survived": 128,
+          "moved": 0,
+          "reworked": 21
+        },
+        "docs/brand/state.json": {
+          "added": 22,
+          "survived": 19,
+          "moved": 0,
+          "reworked": 3
+        },
+        "scripts/app_icons.py": {
+          "added": 92,
+          "survived": 88,
+          "moved": 0,
+          "reworked": 4
+        },
+        "scripts/design_system.py": {
+          "added": 104,
+          "survived": 70,
+          "moved": 14,
+          "reworked": 20
+        },
+        "scripts/tests/test_design_system.py": {
+          "added": 30,
+          "survived": 29,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/design/assets/logo-accent.webp": {
+          "added": 5,
+          "survived": 3,
+          "moved": 0,
+          "reworked": 2
+        },
+        "web/design/assets/logo-line.webp": {
+          "added": 5,
+          "survived": 3,
+          "moved": 0,
+          "reworked": 2
+        },
+        "web/design/src/page.css": {
+          "added": 53,
+          "survived": 17,
+          "moved": 10,
+          "reworked": 26
+        },
+        "web/design/src/page.js": {
+          "added": 137,
+          "survived": 0,
+          "moved": 8,
+          "reworked": 129
+        },
+        "web/design/src/screens.js": {
+          "added": 60,
+          "survived": 7,
+          "moved": 7,
+          "reworked": 46
+        },
+        "web/design/tokens.json": {
+          "added": 69,
+          "survived": 56,
+          "moved": 0,
+          "reworked": 13
+        }
+      }
+    }
   }
 }
