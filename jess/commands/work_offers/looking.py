@@ -72,6 +72,8 @@ async def _start(session: AsyncSession, looks: Sequence[WorkLook], room: int) ->
     from jess.commands.runs.agents import queue_run  # noqa: PLC0415 - it uses the commands
     from jess.commands.work_offers.look_run import look_for_offer  # noqa: PLC0415
 
+    if not looks:
+        return  # most passes: what holds a task takes several queries to know
     known = await read_known(session, [each.item_id for each in looks if each.item_id is not None])
     for look in looks:
         if room == 0:
