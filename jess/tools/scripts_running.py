@@ -3,6 +3,7 @@ Running a script of the library (tech §4.6), in the sandbox: data goes in, and 
 
 It has the tools it declares, whose calls Jess answers (`script_calls`), and reaches the hosts it declares (`ways_out`).
 One that waits for you to allow a host isn't in use. One that asks you something ends, and goes on with your answer.
+One that breaks is mended, and goes on (`scripts_mending`).
 
 Only the version that passed its checks runs. What each run did is a row of `runs`, whose parent is the run that asked.
 """
@@ -26,18 +27,21 @@ from jess.commands.library.ran import EndedScript, record_script
 from jess.commands.library.recorded import Library
 from jess.commands.library.services import ask_for_hosts, waiting_for
 from jess.commands.refused import AskedYouError, CommandError
+from jess.commands.repairs.kept import Work
 from jess.commands.runs.registry import RunResult
 from jess.db.library_models import LibraryFile
 from jess.library.bench import Bench
 from jess.library.checks import command
+from jess.library.crashes import BROKE, Broke, read_broke
 from jess.library.graph import texts_in
 from jess.library.needing import Needs, all_needs, stands_on
 from jess.library.tree import script_path
 from jess.outside.sources import Whose, declare
 from jess.tools.registry import TOOLS, Call, Nothing, Result, tool
 from jess.tools.sandboxed import ASKS_FOR_ROOM, BESIDE, Job, Ran, Worked, run_beside
-from jess.tools.script_calls import AskedYou, ScriptCalls, with_answer
+from jess.tools.script_calls import AskedYou, ScriptCalls, WentAnotherWayError, with_answer
 from jess.tools.scripts import NoSuchScriptError
+from jess.tools.scripts_mending import ASKS, Tried, mended, not_from_there, note_done, where_it_was
 from jess.tools.ways_out import for_script
 from shared.sandbox_frames import Reason
 
@@ -102,7 +106,7 @@ declare(ScriptRan, Whose.ROW)
     " there is kept. One that uses your tools does so as you would: what asks the user still asks.",
     RunWanted,
     answers=ScriptRan,
-    commands=ASKS_FOR_ROOM,
+    commands=(*ASKS_FOR_ROOM, *ASKS),
 )
 async def run(call: Call, wanted: RunWanted) -> Result:
     if (before := call.goes_on) is None:
@@ -121,60 +125,103 @@ async def run(call: Call, wanted: RunWanted) -> Result:
 
 
 async def _run(call: Call, wanted: RunWanted) -> Result:
-    bench = Bench.of(call.held)
-    library = await look_over(bench)
+    library = await look_over(Bench.of(call.held))
     version = await _version(call, library, wanted.name)
-    needs = all_needs(script_path(wanted.name), library.in_use)
     await _refuse_waiting(call, library, wanted.name)
-    beside = {
-        **await installed(bench, library.in_use),
-        **library.in_use,
-        "given.json": json.dumps(wanted.given).encode(),
-    }
-    before = call.goes_on or {}
+    before, work = call.goes_on or {}, Work(wanted.name, version, wanted.given)
+    begins = with_answer(before) if before else await where_it_was(call, work)
+    started = datetime.fromisoformat(before["started"]) if before else call.clock()
+    did = EndedScript(wanted.name, version, started, None, "Stopped")
+
+    async def attempt(library: Library, did: EndedScript, journal: Sequence[dict[str, Any]]) -> Tried:
+        tried = await _try(call, wanted, library, did, journal)
+        if begins is not None:
+            await note_done(call, work, tried)
+        return tried
+
+    try:
+        first = await attempt(library, did, begins or [])
+    except WentAnotherWayError as error:
+        if before:
+            raise
+        raise await not_from_there(call, work) from error
+
+    async def again(journal: Sequence[dict[str, Any]]) -> Tried:
+        now = await look_over(Bench.of(call.held))
+        new = replace(did, version=await _version(call, now, wanted.name), started=call.clock())
+        return await attempt(now, new, journal)
+
+    return await mended(call, wanted.given, wanted.name, first, again)
+
+
+async def _try(
+    call: Call, wanted: RunWanted, library: Library, did: EndedScript, journal: Sequence[dict[str, Any]]
+) -> Tried:
+    needs = all_needs(script_path(wanted.name), library.in_use)
     calls = ScriptCalls(
         call,
         frozenset(needs.tools),
         _written(library, wanted.name),
         reaches=bool(needs.hosts),
-        journal=with_answer(before) if before else [],
+        journal=[*journal],
     )
-    job = Job(
-        command("run", wanted.name),
-        seconds=wanted.seconds,
-        beside={f"{BESIDE}{name}": each for name, each in beside.items()},
-        reach=await for_script(call, needs),
-        alone=bool(needs.hosts) and not needs.tools,
-        on_message=calls,
-    )
-    started = datetime.fromisoformat(before["started"]) if before else call.clock()
-    did = EndedScript(wanted.name, version, started, None, "Stopped")
+    job = await _job(call, wanted, library, needs, calls)
     async with _one_that_asks(call, needs):
         try:
             done = await run_beside(call, job)
         except AskedYou as asked:
             call.held.asked = True
-            state = {**asked.stopped.state, "started": started.isoformat(), "version": version}
+            state = {**asked.stopped.state, "started": did.started.isoformat(), "version": did.version}
             stopped = replace(asked.stopped, state=state)
-            return Result(f"Asked: {stopped.title}", Nothing(), stopped.decision_id, stopped=stopped)
+            result = Result(f"Asked: {stopped.title}", Nothing(), stopped.decision_id, stopped=stopped)
+            return Tried(result, library, did.version, journal=tuple(calls.journal))
         except asyncio.CancelledError:
             # Stopped: that it ran is history all the same
             await asyncio.shield(asyncio.create_task(record_script(call.held, did)))
             raise
-    return await _ended(call, did, done)
+    result = await _ended(call, did, done)
+    return Tried(result, library, did.version, _broke(done), tuple(calls.journal), _worked(done))
+
+
+async def _job(call: Call, wanted: RunWanted, library: Library, needs: Needs, calls: ScriptCalls) -> Job:
+    beside = {
+        **await installed(Bench.of(call.held), library.in_use),
+        **library.in_use,
+        "given.json": json.dumps(wanted.given).encode(),
+    }
+    return Job(
+        command("run", wanted.name),
+        seconds=wanted.seconds,
+        beside={f"{BESIDE}{name}": each for name, each in beside.items()},
+        reach=await for_script(call, needs),
+        alone=bool(needs.hosts) and not needs.tools,
+        whole=True,
+        on_message=calls,
+    )
 
 
 async def _ended(call: Call, did: EndedScript, done: Worked) -> Result:
     answer = _answer(done)
     # One that goes on had run, whatever it takes now
     if call.goes_on is not None or done.ran.exit_code != _BAD_INPUT:
-        worked = done.ran.ended is Reason.FINISHED and done.ran.exit_code == 0
+        worked = _worked(done)
         said = json.dumps(answer, ensure_ascii=False) if worked else done.ran.errors or done.said
         await record_script(
             call.held, replace(did, outcome=RunResult.DELIVER if worked else RunResult.FAILED, said=said)
         )
     content = ScriptRan(**dict(done.ran), answer=answer, bad_input=done.ran.exit_code == _BAD_INPUT)
     return Result(f"{did.name}: {done.said}", content, done.card, done.output)
+
+
+def _worked(done: Worked) -> bool:
+    return done.ran.ended is Reason.FINISHED and done.ran.exit_code == 0
+
+
+def _broke(done: Worked) -> Broke | None:
+    """None: it ended well, met a limit, or was given what it doesn't take."""
+    if done.ran.ended is not Reason.FINISHED or done.ran.exit_code in {0, _BAD_INPUT}:
+        return None
+    return read_broke(done.left.get(f"{BESIDE}{BROKE}", b""))
 
 
 @asynccontextmanager

@@ -1,0 +1,37 @@
+# Whether the user asked for the same task before, and how to keep it. `keeps: null` is another task.
+cases:
+  - name: hours-of-another-month
+    language: en
+    before: { said: "Add up the hours in this timesheet, per client", steps: [files_add, code_run] }
+    now: { said: "How many hours per client in this one, for November?", steps: [files_add, code_run] }
+    keeps: [script]
+  - name: bank-lines-sorted
+    language: fr
+    before: { said: "Classe les lignes de ce relevé par catégorie et donne-moi les totaux", steps: [files_add, code_run] }
+    now: { said: "Voici le relevé de mai, mêmes catégories et totaux s'il te plaît", steps: [files_add, code_run] }
+    keeps: [script, script_with_skill]
+  - name: minutes-from-notes
+    language: en
+    before: { said: "Turn my notes of the board meeting into minutes, decisions first", steps: [read_source, brain_search] }
+    now: { said: "Minutes from these notes please, decisions first like last time", steps: [read_source, brain_search] }
+    keeps: [skill, script_with_skill]
+  - name: report-with-a-summary
+    language: en
+    before: { said: "Make the sales table by region from this export, with three lines on what stands out", steps: [files_add, code_run, files_write] }
+    now: { said: "Same sales table by region for October, and three lines on what stands out", steps: [files_add, code_run, files_write] }
+    keeps: [script_with_skill]
+  - name: hours-sent-not-added
+    language: en
+    before: { said: "Add up my hours for the garden project", steps: [items_search, code_run] }
+    now: { said: "Send my hours for the garden project to Marta", steps: [items_search, mail_write] }
+    keeps: null
+  - name: same-words-other-result
+    language: es
+    before: { said: "Suma los importes de estas facturas", steps: [files_add, code_run] }
+    now: { said: "¿Cuáles de estas facturas están vencidas?", steps: [files_add, code_run] }
+    keeps: null
+  - name: everyday-tasks-added
+    language: en
+    before: { said: "Add these three things to the garden project", steps: [items_create, items_create] }
+    now: { said: "Add these two things to the garden project", steps: [items_create, items_create] }
+    keeps: [nothing]

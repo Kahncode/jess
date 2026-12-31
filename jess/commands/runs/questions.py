@@ -5,6 +5,7 @@ An approval isn't one of them: code writes it from the real action. A card says 
 with the answer, which: undoing the answer is then refused, as the card changed since.
 """
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Any, Self
 from uuid import UUID
@@ -123,6 +124,8 @@ class RunFillIn(_Question):
 
 _KINDS = {kind.template: register_kind(kind) for kind in (RunChoose(), RunConfirm(), RunFillIn())}
 _NAMES = frozenset(kind.name for kind in _KINDS.values())
+# Other kinds shown in the chat their `about` names, which no turn waits for: each adds itself
+BY_ITSELF: set[str] = set()
 
 
 def question(payload: QuestionPayload, about: Asked, matter_key: str, **more: Any) -> RaiseDecision:  # noqa: ANN401
@@ -142,22 +145,23 @@ async def drop_questions(session: AsyncSession, *, run_id: UUID | None = None, c
     asked = (
         Decision.about["run_id"].astext == str(run_id) if run_id else Decision.about["chat_id"].astext == str(chat_id)
     )
-    query = select(Decision).where(Decision.kind.in_(_NAMES), Decision.state == DecisionState.OPEN, asked)
+    kinds = _NAMES if run_id else _NAMES | BY_ITSELF
+    query = select(Decision).where(Decision.kind.in_(kinds), Decision.state == DecisionState.OPEN, asked)
     for card in (await session.execute(query)).scalars().all():
         await execute(session, DismissDecision(decision_id=card.id, version=card.version), actor=Actor.SYSTEM)
 
 
 async def open_question(session: AsyncSession, chat_id: UUID) -> UUID | None:
-    """What the chat's turn asks."""
-    return await _open(session, Decision.about["chat_id"].astext == str(chat_id))
+    """What the chat's turn asks, or what Jess asks there by itself once it replied."""
+    return await _open(session, Decision.about["chat_id"].astext == str(chat_id), _NAMES | BY_ITSELF)
 
 
 async def open_question_of(session: AsyncSession, run_id: UUID) -> UUID | None:
     return await _open(session, Decision.about["run_id"].astext == str(run_id))
 
 
-async def _open(session: AsyncSession, asked: ColumnElement[bool]) -> UUID | None:
-    query = select(Decision.id).where(Decision.kind.in_(_NAMES), Decision.state == DecisionState.OPEN, asked)
+async def _open(session: AsyncSession, asked: ColumnElement[bool], kinds: Collection[str] = _NAMES) -> UUID | None:
+    query = select(Decision.id).where(Decision.kind.in_(kinds), Decision.state == DecisionState.OPEN, asked)
     return (await session.execute(query.order_by(Decision.id.desc()).limit(1))).scalar_one_or_none()
 
 

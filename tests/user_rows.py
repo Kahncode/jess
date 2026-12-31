@@ -127,6 +127,22 @@ _SKILLS: list[LiteralString] = [
 _LOOKED: LiteralString = (
     "INSERT INTO work_looks (id, user_id, item_id, words, seen_at) VALUES (uuidv7(), jess_user_id(), :item, '', now())"
 )
+# What Jess learns from its work: a script that broke, a task asked for in a chat, and a chat looked back on
+_LEARNED: list[LiteralString] = [
+    (
+        "INSERT INTO script_repairs (id, user_id, script, version, digest, state, run_id)"
+        " SELECT uuidv7(), user_id, 'total', repeat('a', 40), repeat('0', 64), 'mended', id FROM runs LIMIT 1"
+    ),
+    (
+        "INSERT INTO asked_tasks (id, user_id, task_id, run_id, chat_id, said, words, steps)"
+        " SELECT uuidv7(), c.user_id, uuidv7(), r.id, c.id, 'Add these up', '{add}', '{items_read}'"
+        " FROM chats c, runs r LIMIT 1"
+    ),
+    (
+        "INSERT INTO look_backs (id, user_id, chat_id, run_id)"
+        " SELECT uuidv7(), c.user_id, c.id, r.id FROM chats c, runs r LIMIT 1"
+    ),
+]
 PLANNING_ROWS: list[LiteralString] = [
     # What a rule in your own words answered, kept by the plan that asked it
     "INSERT INTO rule_answers (user_id, digest, answers) SELECT user_id, repeat('0', 64), '{}' FROM items WHERE id = :item",
@@ -165,7 +181,7 @@ async def fill(session: AsyncSession) -> None:
     await fill_planning_tables(session, item.id)
     await fill_run_tables(session, item.id)
     await session.execute(text(_LOOKED), {"item": item.id})
-    for statement in (_READ, *_SKILLS):
+    for statement in (_READ, *_SKILLS, *_LEARNED):
         await session.execute(text(statement))
     await fill_writing(session)
     await fill_push(session)
