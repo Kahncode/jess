@@ -86,12 +86,14 @@ TESTED_APART = OF_MAIL | OF_SKILLS | OF_SOURCES | OF_IMPORTS | OF_WATCHES
 # Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `routine` and `part_try` rows,
 # and of the `background` row for a chat's work and a task's, less what each may not (test_handed_work_security.py,
 # test_task_work_security.py). The one that groups an import has those of the `import` row, and the one that reads an
-# API's description none, as it starts a researcher: test_apis.py
+# API's description none, as it starts a researcher: test_apis.py. So does the one that looks something up before a task,
+# a model's own run with no tool: test_task_research.py
 AGENT_JOBS = {
     "routines.part_run",
     "routines.try_run",
     "chats.work",
     "items.work",
+    "items.research",
     "connections.describe_api",
     "imports.group_run",
 }
