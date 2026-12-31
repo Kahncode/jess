@@ -17,6 +17,7 @@ from jess.commands.library.listing import ScriptFound, list_modules, nearest, sp
 from jess.commands.library.recorded import Library
 from jess.commands.library.services import waiting
 from jess.commands.refused import NotFoundError
+from jess.commands.watching.keeping import is_watch_script
 from jess.db.library_models import LibraryRead
 from jess.db.user import require_user
 from jess.library import ruling, toolbox
@@ -104,12 +105,15 @@ async def read(call: Call, wanted: ReadWanted) -> Result:
     library = await look_over(Bench.of(call.held), to_run=False)
     known = library.in_use.keys() | library.folder.keys()
     tools = [FileRead(path=toolbox.PATH, text=text) for each in wanted.names if (text := toolbox.function_of(each))]
-    if ruling.PATH in wanted.names:
-        tools.append(FileRead(path=ruling.PATH, text=ruling.contract().decode()))
-    wanted_files = [each for each in wanted.names if each != ruling.PATH and not toolbox.function_of(each)]
+    contracts = {each.path: each for each in ruling.CONTRACTS}
+    tools += [FileRead(path=at, text=contracts[at].content().decode()) for at in wanted.names if at in contracts]
+    wanted_files = [each for each in wanted.names if each not in contracts and not toolbox.function_of(each)]
     named = [each if "/" in each else script_path(each) for each in wanted_files]
     if not named:
         return Result(f"Read {len(tools)} of Jess's own", FilesRead(files=tools))
+    if theirs := [each for each in named if is_watch_script(each)]:
+        # They hold words of what they watch, which would pass for Jess's own
+        raise NoSuchScriptError(theirs)
     if wanted.version is None and (missing := [each for each in named if each not in known]):
         raise NoSuchScriptError(missing)
     paths = list(dict.fromkeys(each for path in named for each in (path, *_tests_beside(path, known))))
@@ -162,7 +166,11 @@ async def modules_for(session: AsyncSession, call: Call, library: Library) -> li
     spaces = await spaces_of(session, item_id=call.held.item_id, chat_id=call.held.about_chat_id)
     waits = await waiting(session, library.in_use)
     found = await list_modules(session, library.in_use, spaces)
-    return [each.model_copy(update={"waits_for": waits.get(each.name or "", [])}) for each in found]
+    return [
+        each.model_copy(update={"waits_for": waits.get(each.name or "", [])})
+        for each in found
+        if not is_watch_script(each.path)
+    ]
 
 
 async def note_read(session: AsyncSession, call: Call, library: Library, paths: Iterable[str]) -> None:

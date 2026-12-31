@@ -63,6 +63,8 @@ class LibraryDesk:
     data: Path
     # What the stand-in was asked to check: the paths that changed, each time
     checked: list[set[str]] = field(default_factory=list)
+    # The stand-in finds fault with what changed alone, as the tests do, and not with every file, as the lint does
+    as_tests: bool = False
 
     async def write(self, held: HeldRun, files: list[dict[str, Any]], **more: Any) -> Answered:  # noqa: ANN401
         return await call_tool(held, "scripts_write", {"files": files, "why": "add up amounts", **more})
@@ -105,7 +107,11 @@ async def library_desk(
         tidy: bool = False,  # noqa: ARG001
     ) -> Checked:
         desk.checked.append(set(changed))
-        problems = tuple(path for path, content in files.items() if FAILS.encode() in content)
+        problems = tuple(
+            path
+            for path, content in files.items()
+            if FAILS.encode() in content and (path in changed or not desk.as_tests)
+        )
         described = Described(takes={"properties": {"amounts": {}, "found": {}}}, gives={"properties": {"total": {}}})
         return Checked(files, problems, {path: described for path in changed if tree.is_script(path)})
 

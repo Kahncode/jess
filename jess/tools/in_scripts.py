@@ -59,6 +59,8 @@ _NEVER = frozenset(
         # Those of the interview, which runs no script
         "writing_ask",
         "writing_propose",
+        # It writes a script itself, for what the user asks a chat
+        "tell_me_when",
     }
 )
 # By how the names of tools start

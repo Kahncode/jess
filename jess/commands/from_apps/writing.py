@@ -18,7 +18,7 @@ from jess.commands.from_apps.running import wrong_needs
 from jess.commands.from_apps.shapes import Shape, said, shape_of
 from jess.commands.library.changing import Wanted, checked, keep
 from jess.commands.library.recorded import Library
-from jess.commands.library.writing_alone import KEEPS, Asked, Failed, shared_offers, written
+from jess.commands.library.writing_alone import KEEPS, Asked, Failed, told_of_shared, written
 from jess.commands.mcp.using import Usable
 from jess.commands.runs.apart import run_apart
 from jess.commands.runs.leases import HeldRun, finish
@@ -29,6 +29,11 @@ from jess.library.tree import script_path
 # Answers of a model for one script, its checks included
 _TRIES = 3
 _SAMPLED, _LONGEST_TOLD = 8, 60_000
+_IMPORTER = re.compile(r"import_of_[a-z0-9_]+_[0-9a-f]{8}")
+
+
+def is_importer(script: str) -> bool:
+    return _IMPORTER.fullmatch(script) is not None
 
 
 @dataclass(frozen=True)
@@ -125,4 +130,4 @@ def _told(
     if like is not None:
         code = library.in_use[script_path(like)].decode()
         lines += ["", "This one reads another part of the same app. Use its kinds, ids, fields and paths:", code]
-    return "\n".join([*lines, *shared_offers(library.in_use)])
+    return "\n".join([*lines, *told_of_shared(library.in_use)])

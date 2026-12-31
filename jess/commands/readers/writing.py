@@ -14,7 +14,7 @@ from uuid import UUID
 from jess.commands.library.changing import Wanted, checked, keep
 from jess.commands.library.installing import installed
 from jess.commands.library.recorded import Library
-from jess.commands.library.writing_alone import KEEPS, Asked, Failed, shared_offers, written
+from jess.commands.library.writing_alone import KEEPS, Asked, Failed, told_of_shared, written
 from jess.commands.readers.kinds import FileKind
 from jess.commands.readers.running import Reader, ReaderFailedError, run_reader
 from jess.commands.runs.apart import run_apart
@@ -116,4 +116,4 @@ def _told(kind: FileKind, shape: Shape, tree: Tree) -> str:
         f"The file: {kind.start.replace('_', ' ') or 'empty'}. {ending} How it is built, as code found it:",
         json.dumps(shape.model_dump(exclude_defaults=True), separators=(",", ":")),
     ]
-    return "\n".join([*lines, *shared_offers(tree)])
+    return "\n".join([*lines, *told_of_shared(tree)])

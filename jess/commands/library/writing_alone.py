@@ -15,14 +15,14 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from jess.assistant import assistant_name
 from jess.commands.costs.ledger import Purpose
-from jess.commands.library.listing import offered
+from jess.commands.library.listing import shared_offers
 from jess.commands.library.recorded import Library
 from jess.commands.models.roles import Role
 from jess.commands.runs.leases import HeldRun
 from jess.db.database import data_root
 from jess.db.user import require_user
 from jess.library.described import misshapen
-from jess.library.tree import SHARED, Tree, is_test, script_path, test_of
+from jess.library.tree import Tree, script_path, test_of
 
 NO_ANSWER = "The answer was cut, or didn't fit its type. Write a shorter script"
 KEEPS = frozenset({"library.keep"})
@@ -93,8 +93,7 @@ async def written(held: HeldRun, library: Library, asked: Asked) -> Script | Fai
         return Failed(None, NO_ANSWER)
 
 
-def shared_offers(tree: Tree) -> list[str]:
+def told_of_shared(tree: Tree) -> list[str]:
     """What the library's shared modules have for a script, for what the model is told."""
-    shared = [path for path in sorted(tree) if path.startswith(SHARED) and not is_test(path)]
-    offers = [f"- {path}: {'; '.join(said)}" for path in shared if (said := offered(tree[path]))]
+    offers = shared_offers(tree)
     return ["", "What library/shared/ offers:", *offers] if offers else []

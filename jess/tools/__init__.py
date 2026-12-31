@@ -23,6 +23,7 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
 - `skills`: the skills: found, read to be followed, and corrected. `skills_writing`: one written. `theme`: the draft of
   the user's own look.
 - `services`: the tools of the servers you connected. `services_in_scripts`: the one by which a script uses them.
+- `watching`: a page, or a read of a connected service, watched until something happens there, from a chat.
 - `imports`: a dump, listed and read by the run that groups it, and an import started or paused in a chat.
   `imports_from_apps`: an app you connected, read for one. `import_apps`: what the script that reads it may use.
 - `sources`: the files you added, searched and read.
@@ -75,6 +76,7 @@ from jess.tools import (
     sources,
     task_work,
     theme,
+    watching,
     ways_out,
     web,
     writing,
@@ -123,6 +125,7 @@ __all__ = [
     "sources",
     "task_work",
     "theme",
+    "watching",
     "ways_out",
     "web",
     "writing",

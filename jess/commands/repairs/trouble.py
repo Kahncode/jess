@@ -47,8 +47,8 @@ def trouble_of(script: str, crash: Crash, data: Mapping[str, object], library: L
     """`data`: by names of code's own, each what the script had."""
     tools = [function_of for each in _tools(script, library) if (function_of := toolbox.function_of(each))]
     known = names_of(script, library.in_use) | {name for each in tools for name in names_in(each.encode())}
-    if ruling.is_rule(library.in_use[script_path(script)]):
-        known |= frozenset(names_in(ruling.contract()))
+    for contract in ruling.beside([library.in_use[script_path(script)]]).values():
+        known |= frozenset(names_in(contract))
     return Trouble(
         script, crash, shape_of(dict(data), known), json.dumps(data, ensure_ascii=False, default=str)[:_MOST_READ]
     )
@@ -72,8 +72,7 @@ def _files(script: str, library: Library) -> list[str]:
     files = {
         path: library.in_use[path] for path in sorted(may_change(script, library.in_use)) if path in library.in_use
     }
-    if ruling.is_rule(library.in_use[script_path(script)]):
-        files[ruling.PATH] = ruling.contract()
+    files |= ruling.beside([library.in_use[script_path(script)]])
     said = [f"{path}:\n\n{content.decode()}" for path, content in files.items()]
     tools = [code for each in _tools(script, library) if (code := toolbox.function_of(each))]
     return [*said, *(["What its tools take and give, in library/jess.py:", *tools] if tools else [])]
