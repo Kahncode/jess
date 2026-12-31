@@ -258,6 +258,8 @@ class OwnAction:
     # After "Jess may": "add tasks from your pictures"
     does: str
     limit: Limit = Limit.NONE
+    # The only space it is in. None: every space
+    space_id: UUID | None = None
     provider: None = None
 
 

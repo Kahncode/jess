@@ -61,6 +61,8 @@ class ItemWork(Base):
     run_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("runs.id"))
     # The run that asked for it, whose sources it has: a chat's turn. None: the task itself says all
     asked_by_run_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("runs.id"))
+    # The offer of Jess's it came from (`jess.db.work_offer_models`). A plain reference: undone, the offer is gone
+    offer_id: Mapped[UUID | None] = mapped_column(Uuid)
     # What to do beyond what the task says, as that run wrote it, and the user's own words, found in their message
     asked: Mapped[str | None] = mapped_column(Text)
     said: Mapped[str | None] = mapped_column(Text)

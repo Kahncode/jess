@@ -26,6 +26,7 @@ from jess.commands.captures.sound import RATE
 from jess.commands.learning import split_run
 from jess.commands.runs import agents
 from jess.commands.spaces import CreateSpace
+from jess.commands.work_offers import look_run
 from jess.db.database import Database
 from jess.settings import CapturesSettings, JessSettings
 from jess.worker.main import run_worker
@@ -129,6 +130,7 @@ async def capture_desk(
         monkeypatch.setattr(sorting_run, "get_settings", lambda: capturing.settings)
         monkeypatch.setattr(strict_run, "get_settings", lambda: capturing.settings)
         monkeypatch.setattr(split_run, "get_settings", lambda: capturing.settings)
+        monkeypatch.setattr(look_run, "get_settings", lambda: capturing.settings)
         monkeypatch.setattr(desk.secrets, "close", _nothing)
         yield capturing
         monkeypatch.undo()

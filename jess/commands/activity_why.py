@@ -13,8 +13,8 @@ from pydantic import BaseModel
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.effects.actions import OWN, allowable
-from jess.commands.effects.tool_actions import tool_action_of
+from jess.commands.effects.actions import OWN
+from jess.commands.effects.work_actions import saved_action_of, work_action
 from jess.commands.runs.routines import label
 from jess.db.agent_models import AgentKeyRow
 from jess.db.capture_models import Capture, CaptureThing
@@ -22,10 +22,13 @@ from jess.db.chat_models import Chat
 from jess.db.effect_models import EffectRow, TrustRuleRow
 from jess.db.models import Change, ChangeSet, Decision, Item, Space
 from jess.db.time_models import Run
+from jess.db.work_offer_models import WorkKind, WorkOffer
 
 # What Jess adds from outside material, by a rule for its kind (`jess.commands.learning.trusting`)
 _FROM_OUTSIDE = "captures.propose"
 _FROM_YOU = "captures.sort"
+# The work it began by itself, by a rule for its kind (`jess.commands.work_offers`)
+_WORK = ("work.offer", "work.catch_up")
 
 
 class WhyCould(BaseModel):
@@ -55,8 +58,8 @@ async def why_of(session: AsyncSession, entry: ChangeSet, effect: EffectRow | No
         return await _of_effect(session, effect)
     if entry.command == _FROM_YOU:
         return WhyCould(by="capture")
-    added = await _of_adding(session, entry) if entry.command == _FROM_OUTSIDE else None
-    return added or await _of_run(session, entry)
+    by_rule = ({_FROM_OUTSIDE: _of_adding} | dict.fromkeys(_WORK, _of_work)).get(entry.command or "")
+    return (await by_rule(session, entry) if by_rule else None) or await _of_run(session, entry)
 
 
 async def _of_run(session: AsyncSession, entry: ChangeSet) -> WhyCould:
@@ -87,7 +90,7 @@ async def _of_effect(session: AsyncSession, effect: EffectRow) -> WhyCould:
 
 
 async def _by_rule(session: AsyncSession, rule: TrustRuleRow | None, action: str, space_id: UUID) -> WhyCould:
-    known = allowable().get(action) or (await tool_action_of(session, rule.connection, rule.action) if rule else None)
+    known = await saved_action_of(session, rule.connection if rule else OWN, action)
     space = (await session.execute(select(Space.name).where(Space.id == space_id))).scalar_one_or_none()
     return WhyCould(
         by="rule",
@@ -113,7 +116,18 @@ async def _of_adding(session: AsyncSession, entry: ChangeSet) -> WhyCould | None
     if (thing := (await session.execute(query)).first()) is None:
         return None
     source, kind, space_id = thing
-    action = f"add.{source}.{kind}"
+    return await _by_own_rule(session, f"add.{source}.{kind}", space_id)
+
+
+async def _of_work(session: AsyncSession, entry: ChangeSet) -> WhyCould | None:
+    """None: it only offered it."""
+    wrote = select(Change.row_id).where(Change.change_set_id == entry.id, Change.table_name == WorkOffer.__tablename__)
+    query = select(WorkKind.id, WorkKind.space_id).join(WorkOffer, WorkOffer.kind_id == WorkKind.id)
+    began = (await session.execute(query.where(WorkOffer.id.in_(wrote), WorkOffer.state == "began"))).first()
+    return await _by_own_rule(session, work_action(began.id), began.space_id) if began else None
+
+
+async def _by_own_rule(session: AsyncSession, action: str, space_id: UUID) -> WhyCould:
     rule = select(TrustRuleRow).where(
         TrustRuleRow.connection == OWN, TrustRuleRow.action == action, TrustRuleRow.space_id == space_id
     )

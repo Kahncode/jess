@@ -108,6 +108,7 @@ FILLING = [
     "travel.follow_google",
     "trust.set_rule",
     "updates.offer",
+    "work.offer",
     "workspaces.more_room",
     "writing.add_part",
 ]
@@ -122,6 +123,10 @@ _SKILLS: list[LiteralString] = [
     "INSERT INTO skill_uses (run_id, skill, user_id) SELECT id, 'theme', user_id FROM runs LIMIT 1",
     "INSERT INTO skill_checks (id, user_id, digest, passed) VALUES (uuidv7(), jess_user_id(), repeat('a', 64), true)",
 ]
+# The state of a task that was looked at for work to offer
+_LOOKED: LiteralString = (
+    "INSERT INTO work_looks (id, user_id, item_id, words, seen_at) VALUES (uuidv7(), jess_user_id(), :item, '', now())"
+)
 PLANNING_ROWS: list[LiteralString] = [
     # What a rule in your own words answered, kept by the plan that asked it
     "INSERT INTO rule_answers (user_id, digest, answers) SELECT user_id, repeat('0', 64), '{}' FROM items WHERE id = :item",
@@ -159,6 +164,7 @@ async def fill(session: AsyncSession) -> None:
     await fill_imports(session)
     await fill_planning_tables(session, item.id)
     await fill_run_tables(session, item.id)
+    await session.execute(text(_LOOKED), {"item": item.id})
     for statement in (_READ, *_SKILLS):
         await session.execute(text(statement))
     await fill_writing(session)

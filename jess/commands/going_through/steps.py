@@ -15,7 +15,7 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstr
 
 from jess.commands.captures.interpreting import Known
 from jess.commands.captures.reading import Day, Name, Reading, ReadingWait, Said, What
-from jess.commands.items.common import Estimate, Owner
+from jess.commands.items.common import Estimate
 from jess.commands.mail_sorting.reading import storable
 
 MOST_TOPICS = 40
@@ -134,7 +134,7 @@ def reading_of(  # noqa: PLR0913 - all that a topic came to
             wait = ReadingWait(who=(kind.who or "Them")[:200], what=kind.title, chase_on=_after(kind.due))
             return Reading(what=What.WAITING, wait=wait, **given)
         case Kind.OFFER:
-            return Reading(what=What.TASK, owner=Owner.JESS, **given)
+            return Reading(what=What.TASK, offer=True, **given)
         case Kind.YOUR_TASK | Kind.YOU_PROMISED:
             return Reading(what=What.TASK, due=kind.due, estimate_min=kind.minutes, **given)
 

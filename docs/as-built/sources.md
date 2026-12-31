@@ -67,7 +67,7 @@ One messy thread or document about several things becomes updates to what you ha
 - **One card for each source:** what is found goes on the card of the source's [capture](captures.md#from-outside), by the command `sources.propose` (`proposing.py`). A thread's is the one its emails' tasks were proposed on, so there is never a second card. `GET /api/captures/{id}/review` gives each thing with its project, its excerpt and the link to its passage; those with nothing to do are `nothing`.
 - **The thread on its card:** how many emails it has, and when the first and the last came. The run notes them in `source_reviews` from the thread as it read it, since the table `emails` may not hold its older ones, and the card gives them (`CaptureBeside.read`). A file has none.
 - **Part of it:** the yes of `captures.proposals` takes `left_out`, the things you skipped, and `POST /api/captures/{id}/accept` takes `skipped_ids`. Both are one change set with what is kept.
-- **Nothing is added before your yes,** but the kinds you allowed from that source ([adding without asking](captures.md#adding-without-asking)): news of a task and facts are kinds of their own (`update`, `fact`), files a source of their own. Work Jess offers always asks.
+- **Nothing is added before your yes,** but the kinds you allowed from that source ([adding without asking](captures.md#adding-without-asking)): news of a task and facts are kinds of their own (`update`, `fact`), files a source of their own. What Jess could do itself is no task to keep: it is [offered as work](work-offers.md), on a card of its own.
 - **What Keep does,** in one change set that one undo takes back:
 
   | Found | Becomes |
@@ -76,7 +76,7 @@ One messy thread or document about several things becomes updates to what you ha
   | something for you to do, or that you promised | a task marked as from outside, in the project it matches, else in the one you added the file with, else in a new one it names |
   | someone's promise | waiting on them, with a nudge the day after it was promised for. The task it is about waits, if you have it |
   | a fact | a line on the page of the person, else of the project, else a new note, as claimed by who said it (`captures/sourced.py`) |
-  | work Jess offers | a task of Jess's |
+  | work Jess offers | an [offer](work-offers.md) (`offered`): a task of yours once you say yes |
 
   Each is linked to its passage in `source_links`, with the excerpt.
 - **Again on the same thread,** only the emails it has since are read, without the lines they quote. A document is gone through once.

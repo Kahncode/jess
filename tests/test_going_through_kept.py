@@ -8,10 +8,13 @@ from uuid import UUID
 
 import pytest
 
+from jess.commands.work_offers import look_run
+from jess.commands.work_offers.looking import look_for_work
 from jess.db.database import Database
 from jess.settings import JessSettings
 from tests.going_through_desk import CARD, Found, add_file, go, label
 from tests.mail_sorting_desk import SortingMail, sorting_mail
+from tests.offers_desk import OFFER, offers
 
 
 @pytest.fixture
@@ -92,3 +95,31 @@ async def read_of(desk: SortingMail) -> tuple[int, datetime, datetime]:
     (card,) = await desk.cards(CARD)
     read = card["beside"]["read"]
     return read["emails"], datetime.fromisoformat(read["first_at"]), datetime.fromisoformat(read["last_at"])
+
+
+@pytest.mark.parametrize(
+    ("option", "tasks", "outcome"),
+    [
+        ("do", [("Compare the prices", "you")], "added"),
+        ("mine", [("Compare the prices", "you")], "added"),
+        ("leave", [], "skipped"),
+    ],
+)
+async def test_what_jess_could_do_is_offered_as_work_and_no_task_before_your_yes(
+    desk: SortingMail, monkeypatch: pytest.MonkeyPatch, option: str, tasks: list[tuple[str, str]], outcome: str
+) -> None:
+    monkeypatch.setattr(look_run, "get_settings", lambda: desk.settings)
+    await label(desk, await desk.receive("Prices", "Can someone compare the prices?"))
+    await go(desk, Found("compare the prices", "Compare the prices", "offer"))
+    async with desk.session() as session:
+        await look_for_work(session)
+    desk.models.answers = [offers("compare the three prices")]
+    await desk.work()
+    (card,) = await desk.cards(OFFER)
+    assert await titles(desk) == []
+
+    await desk.answer(card, option=option)
+    assert [tuple(each) for each in await desk.run("SELECT title, owner FROM items")] == tasks
+    assert [each["outcome"] for each in (await review(desk))["things"]] == [outcome]
+    works = await desk.run("SELECT count(*) FROM item_work WHERE prepares")
+    assert works.scalar_one() == (option == "do")
