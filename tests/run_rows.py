@@ -149,6 +149,7 @@ LOOKS_UP = {"web_research": frozenset[str]()}
 HANDS_OVER = {"work_hand_over": frozenset[str]()}
 # An import of the chat, started, paused, gone on with or stopped as you say there
 IMPORTS = {
+    "import_clean_up": {"effects.request"},
     "import_from_app": set[str](),
     "import_go": {"imports.stop"},
     "import_look": set[str](),

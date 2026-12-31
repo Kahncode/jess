@@ -80,7 +80,7 @@ async def paced_use(work: Work, client: SecretsClient, tool: Usable, arguments: 
     for left in reversed(range(_WAITS + 1)):
         async with opened(work, client, tool) as server:
             answer = await server.use(tool.name, arguments)
-        if (asked := _busy_for(answer)) is None:
+        if (asked := busy_for(answer)) is None:
             return answer
         wait = asked or wait
         if left == 0 or wait > _LONGEST_WAIT:
@@ -90,7 +90,7 @@ async def paced_use(work: Work, client: SecretsClient, tool: Usable, arguments: 
     raise AppBusyError(wait)
 
 
-def _busy_for(answer: CallToolResult) -> int | None:
+def busy_for(answer: CallToolResult) -> int | None:
     """In seconds; 0: it doesn't say. None: it isn't busy."""
     if not answer.is_error:
         return None

@@ -1,14 +1,18 @@
-"""The tool of a chat that brings over what is in an app the user connected, without an export (features §4b)."""
+"""The tools of a chat for an app the user connected (features §4b): bring over what is in it, then clean up there."""
 
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
+from jess.commands.effects.requesting import RequestEffect
+from jess.commands.from_apps.cleaning import clean_up
 from jess.commands.from_apps.starting import start_reading
+from jess.commands.importing.starting import NotGoingError
 from jess.commands.imports.views import read_import
 from jess.commands.layer import CommandError
-from jess.tools.imports import ImportsNow, import_now
+from jess.tools.effects import EffectResult, run_effect
+from jess.tools.imports import ImportsNow, import_now, of_chat
 from jess.tools.registry import CHAT_ONLY, Call, Result, tool
 from jess.tools.services import service_tools
 
@@ -46,3 +50,33 @@ async def from_app(call: Call, wanted: FromAppWanted) -> Result:
         import_id = await start_reading(session, call.held.chat_id, service.server_id, service.service, wanted.bring)
         now = await import_now(session, await read_import(session, import_id))
     return Result(f"Started to read {service.service}", ImportsNow(imports=[now]))
+
+
+class CleanUpWanted(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    import_id: UUID
+    # The app's own name for the action, as import_look lists it: one that archives, best, or that deletes
+    tool: Annotated[str, StringConstraints(min_length=1, max_length=200)]
+    # Which kind of thing, as import_look counts them. Null when there is only one
+    kind: Annotated[str, StringConstraints(max_length=40)] | None = None
+    # What the action takes, with "{id}" where each thing's own id goes: {"task_id": "{id}"}
+    arguments: dict[str, Any]
+
+
+@tool(
+    "import_clean_up",
+    "Archive or delete, in the app it was read from, what this import brought over and the user kept, with the app's own"
+    " action. One card asks for all of it, whatever they allowed. Only once every part is answered, and when they ask"
+    " for it. What it did is said in this chat. Read the skill `import` first.",
+    CleanUpWanted,
+    given_to=CHAT_ONLY,
+    answers=EffectResult,
+    commands=(RequestEffect,),
+)
+async def tidy(call: Call, wanted: CleanUpWanted) -> Result:
+    usable = [each.usable for each in await service_tools(call.held) if each.usable is not None]
+    async with call.transaction() as session:
+        if wanted.import_id not in {each.id for each in await of_chat(call, session)}:
+            raise NotGoingError
+        effect = await clean_up(session, wanted.import_id, usable, wanted.tool, wanted.kind, wanted.arguments)
+    return await run_effect(call, effect)
