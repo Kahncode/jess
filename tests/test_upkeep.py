@@ -13,7 +13,7 @@ import pytest
 
 from jess.commands.runs.leases import HeldRun
 from jess.commands.settings import Upkeep as Often
-from jess.commands.upkeep import asking, scripts
+from jess.commands.upkeep import asking, mending, scripts
 from jess.commands.upkeep.asking import NAME
 from jess.commands.upkeep.routine import next_upkeep, turn_on
 from jess.db.database import Database
@@ -28,7 +28,7 @@ from tests.library_desk import FILES, SCRIPT, TOTAL
 from tests.routine_desk import own
 from tests.run_rows import MODEL_RUNS, OF_UPKEEP
 from tests.skill_desk import EXAMPLE, FAILS, PASSES, answers, skill
-from tests.upkeep_desk import SHARED, WAITS, Upkeep, adding, mended, sharing, tidied, upkeep_desk
+from tests.upkeep_desk import SHARED, WAITS, Upkeep, adding, all_passed, mended, sharing, tidied, upkeep_desk
 
 LETTER, NOTE = "library/scripts/letter.py", "library/scripts/note.py"
 RECAP = skill(name="recap", description="Turning notes into short minutes")
@@ -62,8 +62,12 @@ async def count(desk: Upkeep, name: str) -> Any:  # noqa: ANN401
 
 
 @pytest.mark.parametrize("desk", ["real"], indirect=True)
-async def test_two_helpers_that_are_the_same_become_one_and_one_undo_brings_them_back(desk: Upkeep) -> None:
+async def test_two_helpers_that_are_the_same_become_one_and_one_undo_brings_them_back(
+    desk: Upkeep, monkeypatch: pytest.MonkeyPatch
+) -> None:
     await desk.write(*adding("letter"), *adding("note", "_words_of"))
+    # They did a moment ago, and the real checks take seconds each time
+    monkeypatch.setattr(mending, "checked_whole", all_passed)
     before, commits = await desk.in_use(), desk.library.commits()
 
     note = sharing("note")

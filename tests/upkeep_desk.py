@@ -9,9 +9,12 @@ from uuid import UUID
 
 import pytest
 
+from jess.commands.library.recorded import Library
 from jess.commands.runs.registry import Outcome
 from jess.commands.upkeep.routine import the_routine
 from jess.db.database import Database
+from jess.library.bench import Bench
+from jess.library.checks import Checked
 from jess.settings import JessSettings
 from tests.code_desk import code_desk
 from tests.fake_openrouter import Reply, calls
@@ -93,6 +96,11 @@ SHARED = [
         '    assert read_words("one/two, three") == ["one", "two", "three"]\n',
     },
 ]
+
+
+async def all_passed(_: Bench, library: Library) -> Checked:
+    """In the place of checking everything in use again."""
+    return Checked(library.in_use)
 
 
 @dataclass
