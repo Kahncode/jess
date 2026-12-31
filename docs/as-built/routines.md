@@ -80,6 +80,6 @@ A routine is a check-in: its next time is what [a decision waits for](notificati
 
 `tests/test_routines.py` (a run, without a model, undo, every part off, a try, the next wake, the card), `tests/test_routine_schedule.py` (when it is next), `tests/test_routine_pages.py` (the marked parts, the copies, a chat after a restart), `tests/test_routine_chain.py` (scripts, skills, what each part is given, and a part whose script broke), `tests/test_routine_events.py` (each event, once, after an outage, a pause), `tests/test_routine_asked.py` (the card, the first run, an event that gives orders), `tests/test_routine_security.py` (someone else's words in a part), `tests/test_run_grants.py` and `tests/test_run_table.py` (no run changes a routine).
 
-What the brief, the wrap and the weekly review showed has [its screens](frontend.md), and [a routine's page](frontend.md) makes and changes one by hand, from any part and any start but an answer to one email.
+What the brief, the wrap and the weekly review showed has [its screens](frontend.md), and [a routine's page](frontend.md) makes and changes one by hand, from any part and any start but an answer to one email and a task that gets a status other than done, which are asked for in a chat.
 
 **Not yet:** the screen of what any other routine showed.
