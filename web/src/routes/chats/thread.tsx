@@ -18,11 +18,12 @@ import { CapCard } from "./cap-card";
 import { ChatCard } from "./chat-card";
 import { type Chat, type Message, sortOut } from "./data";
 import { HandedWork } from "./handed-work";
+import { CardInHand, ClosedCard } from "./inbox-cards";
 import { CaughtCard } from "./key-cards";
 import { Sources } from "./sources";
 import { SentPictures } from "./attached";
 import type { Reply } from "./use-reply";
-import { answerWords, doing, endedWords, inBackground, ranIn, workSteps } from "./words";
+import { answerWords, doing, endedWords, inBackground, inHand, ranIn, workSteps } from "./words";
 
 const REMOVED = "[key removed]";
 
@@ -105,6 +106,17 @@ interface Line {
   shown: ReactNode;
 }
 
+/** The Inbox's cards it went through, each when it was closed: right after the one before, when Jess doesn't say. */
+function closedCards({ cards }: Chat): Line[] {
+  let at = cards[0]?.created_at ?? "";
+  return cards
+    .filter(({ state }) => state !== "open")
+    .map((card, i) => {
+      at = card.answered_at ?? at;
+      return { at, key: card.id, shown: <ClosedCard card={card} first={i === 0} /> };
+    });
+}
+
 /** The messages, and your answers to approvals where you gave them. */
 function useLines(chat: Chat, opened: boolean): Line[] {
   const format = useFormat();
@@ -129,7 +141,9 @@ function useLines(chat: Chat, opened: boolean): Line[] {
     return [{ at: card.answered_at ?? card.expires_at ?? card.created_at, key: card.id, shown }];
   });
   // A stable sort: messages keep Jess's order
-  return [...messages, ...answers].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  return [...messages, ...answers, ...closedCards(chat)].sort(
+    (a, b) => Date.parse(a.at) - Date.parse(b.at),
+  );
 }
 
 /** Stay at the end as it grows, unless you scrolled up to read. */
@@ -197,7 +211,7 @@ export function Thread(props: ThreadProps) {
   const lines = useLines(chat, opened);
   const { question } = chat;
   const at = chat.work.map(({ id, doing, question }) => `${id}${doing ?? ""}${question?.id ?? ""}`);
-  const end = useFollowEnd([lines.length, reply?.text, sending, ...at].join(":"));
+  const end = useFollowEnd([lines.length, inHand(chat)?.id, reply?.text, sending, ...at].join(":"));
   return (
     <>
       {chat.agent && <OfAgent agent={chat.agent} />}
@@ -218,6 +232,7 @@ export function Thread(props: ThreadProps) {
         />
       )}
       <HandedWork chat={chat} back={back} />
+      <CardInHand chat={chat} back={back} />
       {caught
         .filter(({ chatId }) => chatId === chat.id)
         .map((key) => (

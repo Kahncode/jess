@@ -5,7 +5,6 @@ An approval isn't one of them: code writes it from the real action. A card says 
 with the answer, which: undoing the answer is then refused, as the card changed since.
 """
 
-from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Any, Self
 from uuid import UUID
@@ -16,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
 from jess.commands.decisions.answering import AnswerDecision, DismissDecision
-from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
+from jess.commands.decisions.kinds import AnyAnswer, CardWords, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import (
     ANSWER,
@@ -81,6 +80,7 @@ def answered(card: Decision) -> Answer | None:
 
 
 class _Question(DecisionKind):
+    words = CardWords.RUN
     undated = "Its run says when it needs an answer, if at all, and waits until then"
 
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:  # noqa: ARG002
@@ -151,17 +151,22 @@ async def drop_questions(session: AsyncSession, *, run_id: UUID | None = None, c
         await execute(session, DismissDecision(decision_id=card.id, version=card.version), actor=Actor.SYSTEM)
 
 
+def asked_in(chat_id: UUID) -> ColumnElement[bool]:
+    """The card is a question of the chat's turns, or one Jess asks there by itself."""
+    return Decision.kind.in_(_NAMES | BY_ITSELF) & (Decision.about["chat_id"].astext == str(chat_id))
+
+
 async def open_question(session: AsyncSession, chat_id: UUID) -> UUID | None:
     """What the chat's turn asks, or what Jess asks there by itself once it replied."""
-    return await _open(session, Decision.about["chat_id"].astext == str(chat_id), _NAMES | BY_ITSELF)
+    return await _open(session, asked_in(chat_id))
 
 
 async def open_question_of(session: AsyncSession, run_id: UUID) -> UUID | None:
-    return await _open(session, Decision.about["run_id"].astext == str(run_id))
+    return await _open(session, Decision.kind.in_(_NAMES) & (Decision.about["run_id"].astext == str(run_id)))
 
 
-async def _open(session: AsyncSession, asked: ColumnElement[bool], kinds: Collection[str] = _NAMES) -> UUID | None:
-    query = select(Decision.id).where(Decision.kind.in_(kinds), Decision.state == DecisionState.OPEN, asked)
+async def _open(session: AsyncSession, asked: ColumnElement[bool]) -> UUID | None:
+    query = select(Decision.id).where(Decision.state == DecisionState.OPEN, asked)
     return (await session.execute(query.order_by(Decision.id.desc()).limit(1))).scalar_one_or_none()
 
 

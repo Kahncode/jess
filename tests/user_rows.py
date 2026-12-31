@@ -272,6 +272,10 @@ async def fill_run_tables(session: AsyncSession, item_id: UUID) -> None:
             session, "people/Marta.md", "Prefers email", (RunAtWork(run_id, tainted=False, chat_id=None), None)
         )
     chat_id = (await session.execute(select(Chat.id).limit(1))).scalar_one()
+    in_chat = (
+        "INSERT INTO chat_cards (id, user_id, chat_id, decision_id) SELECT uuidv7(), user_id, :chat, id FROM decisions"
+    )
+    await session.execute(text(f"{in_chat} LIMIT 1"), {"chat": chat_id})
     work = {"user_id": call["user_id"], "chat_id": chat_id, "run_id": run_id}
     await session.execute(insert(HandedWork).values(id=uuid.uuid7(), title="Skis", task="Compare", makes="It", **work))
     at_work = {"user_id": call["user_id"], "item_id": item_id, "run_id": run_id, "state": "working"}
