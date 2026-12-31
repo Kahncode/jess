@@ -87,6 +87,8 @@ found = jess.items_search(text="paint")
 - **`jess.now()`** is the time, and stays what it was.
 - **A script that asks for something else** the second time is stopped, and says so.
 
+One that breaks is [mended](../as-built/learning.md#a-script-that-breaks) and starts again in the same way, so all this holds for every script, also one that asks nothing. After it reached a service outside `jess.once`, it is mended but not run again.
+
 ## Services
 
 ```python
@@ -130,7 +132,7 @@ def run(given: Given) -> Answer:
 
 - **The same input gets the same answer.** It has no tool, shared module, network, clock or chance. The checks refuse an import beyond `library.planning`, Pydantic and a short list of the standard library, and any use of the clock (`now`, `today`), `open`, `getattr`, `eval` or a name that starts with `__` (`jess/library/ruling.py`).
 - **It has 10 seconds and 256 MB** for all the tasks it is asked about.
-- **It is followed only once the user said yes** on its card, and at that version.
+- **It is followed only once the user said yes** on its card, and at that version, or as [Jess mended it](../as-built/learning.md#a-script-that-breaks).
 
 ## A reader of files
 

@@ -1,8 +1,8 @@
 """
 Watching a page of the web, or a read of a connected service, by a script of the library
 
-Revision ID: 0113
-Revises: 0112
+Revision ID: 0114
+Revises: 0113
 Create Date: 2026-12-31
 """
 
@@ -12,8 +12,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB
 
-revision: str = "0113"
-down_revision: str | None = "0112"
+revision: str = "0114"
+down_revision: str | None = "0113"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

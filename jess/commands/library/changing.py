@@ -142,8 +142,6 @@ class Wanted:
     files: Mapping[str, bytes | None]
     summary: str
     space_id: UUID | None = None
-    # The command that keeps it
-    by: type[KeepFiles] = KeepFiles
 
 
 async def checked(bench: Bench, library: Library, files: Mapping[str, bytes | None], *, tidy: bool = False) -> Checked:
@@ -175,15 +173,21 @@ def differences(library: Library, tree: Tree) -> dict[str, bytes | None]:
     return {path: tree.get(path) for path in paths if tree.get(path) != library.in_use.get(path)}
 
 
-async def keep(
-    bench: Bench, work: Work, wanted: Wanted, library: Library, *, made: Checked | None = None
+async def keep(  # noqa: PLR0913 - a change, and how it is kept
+    bench: Bench,
+    work: Work,
+    wanted: Wanted,
+    library: Library,
+    *,
+    made: Checked | None = None,
+    by: type[KeepFiles] = KeepFiles,
 ) -> tuple[Library, bool]:
     """
     Check the change on the library as it is, and keep it. `ChecksFailedError` when it doesn't pass.
 
     `work`: the transactions it is written in, a run's own when it is one's. `library`: as `look_over` gave it, and as
     the change was made on: `ReadFirstError` when a file it writes changed meanwhile. False: there was nothing to change.
-    `made`: the same change on this library, when it was checked already.
+    `made`: the same change on this library, when it was checked already. `by`: the command that keeps it.
     """
     made_on, limited = library, [path for path, content in wanted.files.items() if content is not None]
     for _ in range(TRIES):
@@ -200,7 +204,7 @@ async def keep(
         ]:
             raise ChangedByHandError(sorted(theirs))
         said = {path: None if content is None else content.decode() for path, content in files.items()}
-        command = wanted.by(
+        command = by(
             files=said,
             scripts=dict(result.scripts),
             summary=wanted.summary,

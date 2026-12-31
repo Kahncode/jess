@@ -166,8 +166,8 @@ async def _try(at: _At, told: str) -> Written | str:
         return _again(f"It passed its checks, then failed on the text above. {error}", said)
     if seen.came_true is not None and seen.came_true != said.happened:
         return _again(f"On the text above, came_true is {seen.came_true}, and you say {said.happened}", said)
-    wanted = Wanted(files, f"tell when {at.asked.says}"[:200], at.asked.space_id, KeepWatch)
-    await keep(bench, at.held.work(_COMMANDS), wanted, at.library, made=result)
+    wanted = Wanted(files, f"tell when {at.asked.says}"[:200], at.asked.space_id)
+    await keep(bench, at.held.work(_COMMANDS), wanted, at.library, made=result, by=KeepWatch)
     return Written(at.name, at.read, seen, said.happened)
 
 
