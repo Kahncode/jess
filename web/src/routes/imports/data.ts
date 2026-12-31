@@ -55,8 +55,8 @@ export const importPartQuery = (partId: string) =>
 
 /** Asked, and not answered: its card is in the Inbox. */
 export const waitsForYou = ({ state, answer }: ImportPart) => state === "asked" && answer === null;
-/** Still to come, whatever it waits for. */
-export const isToCome = ({ state }: ImportPart) => state !== "asked";
+/** Still to come, whatever it waits for; not one of a kind Jess can't bring over yet. */
+export const isToCome = ({ state, not_yet }: ImportPart) => state !== "asked" && !not_yet;
 
 /** Those whose parts are shown: what is under way, else the last one gone through. */
 export function shownBeside(imports: readonly Import[]): Import[] {

@@ -17,10 +17,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const NOTES = part("n", "Notes", { kind: "notes", not_yet: true });
 const EXPORT = new File(["0123456789"], "notion-export-2026.zip");
 
-function open(address: string, held: Partial<FakeImports> = {}) {
+function open(
+  address: string,
+  held: Partial<FakeImports> = {},
+  lost?: (state: FakeImports) => Response | null,
+) {
   const { state, answers } = fakeImports(held);
+  const piece = "PUT /api/imports/*/files/*";
+  const take = answers[piece];
+  if (lost && take)
+    answers[piece] = async (...sent) => {
+      const answer = await take(...sent);
+      return lost(state) ?? answer;
+    };
   const cards = { today: [], this_week: [], no_rush: [partCard("a")] };
   const jess = fakeChats(
     { chats: { c: chat("c") } },
@@ -83,20 +95,52 @@ it("goes on from what Jess has when the same file is added again after a cut", a
   });
 });
 
+it("goes through it all the same when the answer to the last piece is lost", async () => {
+  const cut = { state: "uploading", going: null } as const;
+  const file = { number: 1, name: EXPORT.name, size_bytes: 10, received: 0 };
+  // The first answer never comes; the second try finds an import that is no longer uploading
+  const { state } = open("/chats?open=c", { imports: [bringing(cut)], files: [file] }, (now) => {
+    if (now.offsets.length === 1) throw new TypeError("cut");
+    return Response.json({ error: "not_uploading" }, { status: 409 });
+  });
+  await screen.findByRole("meter", { name: "Added so far" });
+  give("The same files again", [EXPORT]);
+  await screen.findByText(/I can't be reached/);
+  act(() => {
+    window.dispatchEvent(new Event("online"));
+  });
+  await waitFor(() => {
+    expect(state.writes).toEqual([["going", { do: "start" }]]);
+  });
+  expect(state.offsets).toEqual([0, 0]);
+  expect(screen.queryByText(/I couldn't take these files/)).toBeNull();
+});
+
+it("shows no file of yours for what Jess read from an app itself", async () => {
+  open("/chats?open=c", {
+    imports: [bringing({ source: "Tidy", from_app: true, state: "reading", going: null })],
+    files: [{ number: 1, name: "tasks.json", size_bytes: 10, received: 10 }],
+  });
+  expect(await screen.findByText("Going over Tidy")).toBeVisible();
+  expect(screen.queryByText("tasks.json")).toBeNull();
+});
+
 it("shows where each part is, live, and opens the first, pauses, and deletes the file", async () => {
   const asked = part("a", "Tasks", { state: "asked" });
   const { state, router } = open("/chats?open=c", {
     imports: [bringing()],
-    parts: [asked, part("b", "House", { state: "preparing" }), part("n", "Notes")],
+    parts: [asked, part("b", "House", { state: "preparing" }), NOTES, part("g", "Garden")],
   });
   const beside = within(await screen.findByRole("complementary", { name: "The parts" }));
   const house = () => beside.getByText("House").closest(".line");
   await waitFor(() => {
     expect(house()).toHaveTextContent("Working on it");
   });
-  expect(beside.getByText("Notes").closest(".line")).toHaveTextContent("Next");
+  // Nothing brings notes over yet, so they are never what comes next
+  expect(beside.getByText("Notes").closest(".line")).toHaveTextContent("Not yet");
+  expect(beside.getByText("Garden").closest(".line")).toHaveTextContent("Next");
 
-  state.parts = [asked, part("b", "House", { state: "asked" }), part("n", "Notes")];
+  state.parts = [asked, part("b", "House", { state: "asked" }), NOTES];
   act(() => {
     FakeEventSource.latest().emit("changed", { tables: ["imports"] });
   });

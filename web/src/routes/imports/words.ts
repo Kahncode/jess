@@ -176,6 +176,7 @@ export interface Where {
 /** Where a part is; `next`: it is the first of those to come. */
 export function whereIs(part: ImportPart, next: boolean): Where {
   if (part.answer) return part.answer === "kept" ? { word: "Kept", dot: "done" } : SKIPPED;
+  if (part.not_yet) return { word: "Not yet", dot: "idle" };
   if (waitsForYou(part)) return { word: "Waiting for you", dot: "soon" };
   if (part.state === "preparing") return { word: "Working on it", dot: "active" };
   if (part.failure) return { word: "I'll try again", dot: "failed", why: part.why ?? undefined };

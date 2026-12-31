@@ -152,6 +152,7 @@ function Open({ chat, onBack }: { chat: Chat; onBack: () => void }) {
           draft={talk.draft}
           onDraft={talk.setDraft}
           onSend={talk.send}
+          brings
         />
       </div>
       {made && (
@@ -223,6 +224,7 @@ export function NewChat({
           draft={talk.draft}
           onDraft={talk.setDraft}
           onSend={talk.send}
+          brings
           onStarted={onStarted}
         />
       </div>

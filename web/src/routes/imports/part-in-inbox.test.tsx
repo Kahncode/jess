@@ -41,7 +41,11 @@ function inbox(more: Partial<Detail> = {}) {
     ...more,
   };
   const { state, answers } = fakeImports(
-    { imports: [bringing()], parts: [asked, part("n", "Notes")], details: { p: detail } },
+    {
+      imports: [bringing()],
+      parts: [asked, part("g", "Garden"), part("n", "Notes", { kind: "notes", not_yet: true })],
+      details: { p: detail },
+    },
     // "Leave them out" skips the second task
     (now, option) => ({
       ...now,

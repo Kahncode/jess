@@ -8,7 +8,15 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.importing.becoming import BECOMES, KeptOption, Outcome, PartKind, RuleBecomes, TaskBecomes
+from jess.commands.importing.becoming import (
+    BECOMES,
+    GONE_THROUGH,
+    KeptOption,
+    Outcome,
+    PartKind,
+    RuleBecomes,
+    TaskBecomes,
+)
 from jess.commands.importing.columns import Columns
 from jess.commands.importing.moving import parts_of
 from jess.commands.importing.proposing import get_part, paths_of, pieces_of, questions_of, things_of
@@ -24,7 +32,9 @@ class ImportPartView(BaseModel):
     kind: PartKind
     # In someone else's words
     title: str
-    # `waiting` for its turn; for good, for a kind nothing goes through yet. `prepared`: its card waits for room
+    # Of a kind nothing goes through yet: it stays `waiting`
+    not_yet: bool
+    # `waiting` for its turn. `prepared`: its card waits for room
     state: Literal["waiting", "preparing", "prepared", "asked"]
     pieces: int
     # Of its last try, when it failed
@@ -95,7 +105,8 @@ async def list_parts(session: AsyncSession, import_id: UUID) -> list[ImportPartV
 
 def _part(part: ImportPart, pieces: int) -> ImportPartView:
     names = ("id", "import_id", "kind", "title", "state", "failure", "why", "answer", "answered_at")
-    return ImportPartView.model_validate({name: getattr(part, name) for name in names} | {"pieces": pieces})
+    more = {"pieces": pieces, "not_yet": part.kind not in GONE_THROUGH}
+    return ImportPartView.model_validate({name: getattr(part, name) for name in names} | more)
 
 
 async def read_part(session: AsyncSession, part_id: UUID) -> ImportPartDetail:

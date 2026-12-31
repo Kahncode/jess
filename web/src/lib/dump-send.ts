@@ -93,6 +93,8 @@ async function sendPiece(
   const body = (await answer.json().catch(() => null)) as Record<string, unknown> | null;
   // The last answer was lost: Jess says where the file stops
   if (body?.error === "wrong_offset" && typeof body.received === "number") return body.received;
+  // The last answer of all was lost: Jess has every file, and reads them
+  if (body?.error === "not_uploading") return file.size;
   if (answer.status >= 500) return null;
   throw new ApiError(answer.status, typeof body?.error === "string" ? body.error : null, body);
 }
@@ -157,9 +159,11 @@ export async function sendDump(importId: string, pairs: readonly [There, File][]
   note(importId, { share: 0, cut: false });
   try {
     await sendAll(importId, pairs);
+    // Kept until Jess has read it, so that the chat never asks again for what just arrived
+    note(importId, { share: 1, cut: false });
+    // It can still be started from the chat when this fails
+    await goOnceRead(importId).catch(() => undefined);
   } finally {
     note(importId, null);
   }
-  // It can still be started from the chat when this fails
-  await goOnceRead(importId).catch(() => undefined);
 }

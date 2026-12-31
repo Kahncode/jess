@@ -10066,6 +10066,8 @@ export interface components {
              */
             import_id: string;
             kind: components["schemas"]["PartKind"];
+            /** Not Yet */
+            not_yet: boolean;
             /** Pieces */
             pieces: number;
             /** Questions */
@@ -10101,6 +10103,8 @@ export interface components {
              */
             import_id: string;
             kind: components["schemas"]["PartKind"];
+            /** Not Yet */
+            not_yet: boolean;
             /** Pieces */
             pieces: number;
             /**
@@ -10166,6 +10170,8 @@ export interface components {
             dump: components["schemas"]["DumpState"];
             /** Failure */
             failure: string | null;
+            /** From App */
+            from_app: boolean;
             going: components["schemas"]["Going"] | null;
             /**
              * Id

@@ -85,7 +85,7 @@ However large the dump, each run reads one part of it, and you answer one part a
 
 - **Tasks** (`keeping.py`): with their date, repeat, priority, labels, project and steps; paused ones as someday. In a project of that name, made when there is none, else in your first space. They are marked as from elsewhere for good.
 - **Rules:** lines at the end of "How to work with me", within its size. A strict one is then offered as a scheduling rule, as when you write it yourself.
-- **Notes, jobs, scripts and skills** are grouped, and their parts wait: nothing makes them yet.
+- **Notes, jobs, scripts and skills** are grouped, and their parts wait, marked `not_yet`: nothing makes them yet.
 - **Again:** a piece that changed updates all of that in the task it became, and pauses it or takes it up again. What the source has no more, such as a date or a label, stays, and so do the times you gave a repeat. A step that changed alone changes that step. If you changed that task in Jess meanwhile, the card shows both and proposes to leave yours. One you closed isn't brought back.
 
 ### When it stops
