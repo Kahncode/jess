@@ -48,6 +48,12 @@ async def kept_as_they_are(session: AsyncSession) -> set[str]:
     return set((await session.execute(query)).scalars())
 
 
+async def is_locked(session: AsyncSession, name: str) -> bool:
+    """Whether only you change this script, so that nothing mends it for you."""
+    query = select(LibraryFile.id).where(LibraryFile.path == script_path(name), LibraryFile.locked)
+    return (await session.execute(query)).first() is not None
+
+
 def _to_limit(paths: Collection[str], space_id: UUID) -> ColumnElement[bool]:
     scripts = LibraryFile.path.in_([path for path in paths if is_script(path)])
     return scripts & LibraryFile.space_id.is_distinct_from(space_id)

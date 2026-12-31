@@ -58,6 +58,8 @@ class UserSettings(Base):
     web_search: Mapped[str] = mapped_column(Text, server_default=text("'jess'"))
     # How often Jess keeps your scripts and skills in order
     upkeep: Mapped[str] = mapped_column(Text, server_default=text("'weekly'"))
+    # Whether Jess looks back on its work for what to do better
+    looks_back: Mapped[bool] = mapped_column(Boolean, server_default=true())
 
 
 class Shortcut(Base):

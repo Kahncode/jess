@@ -1,6 +1,6 @@
 # Skills
 
-A written way of doing what code can't decide: Jess reads one, follows it with care, and keeps your own changes to it (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D173](../spec/decisions.md). `jess/skills/`, `jess/commands/skills/`, `jess/tools/skills.py`, `skills_writing.py` and `theme.py`, `jess/api/skills.py`; migrations 0108, 0109 and 0113; tables `skills`, `skill_checks` and `skill_uses`, and the drafts of [the script library](scripts.md#changes-that-wait).
+A written way of doing what code can't decide: Jess reads one, follows it with care, and keeps your own changes to it (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D173](../spec/decisions.md). `jess/skills/`, `jess/commands/skills/`, `jess/tools/skills.py`, `skills_writing.py` and `theme.py`, `jess/api/skills.py`; migrations 0108, 0109 and 0114; tables `skills`, `skill_checks` and `skill_uses`, and the drafts of [the script library](scripts.md#changes-that-wait).
 
 | Where | What |
 | --- | --- |
@@ -35,7 +35,7 @@ The version in use is kept in its row, so what a run reads never depends on a fi
 
 ## When it goes wrong
 
-A run that followed a skill went wrong when it failed, or when you corrected what it gave. The correction must be your own words, found in the chat. Saying that [a task's result isn't right](own-tasks.md#how-it-ends) is one too, for each skill its last run followed. After two in a row on the version in use:
+A run that followed a skill went wrong when it failed, or when you corrected what it gave. The correction must be your own words, found in the chat. Saying that [a task's result isn't right](own-tasks.md#how-it-ends) is one too, for each skill its last run followed. One of work that followed no skill is noted too, only for [the look back](learning.md#looking-back). After two in a row on the version in use:
 
 - **A fix is written,** unless you locked the skill, or one is on its way or waits for you, by `skills.fix_run`: a model without tools that reads the skill and what became of both runs. It is a draft. Nothing in use changes. If you changed the skill meanwhile, there is no draft.
 - **A routine that uses it asks first:** its next run ends `blocked`, with a card (`skills.failing`), **Run it anyway** or **Skip this time**. A yes is for one run. It stops once the skill changes or a run goes well. The try right after a correction proves nothing by itself.
@@ -66,7 +66,7 @@ Copied at the first use after a release (`shipping.py`). One you never changed i
 - **`PUT /{name}/pinned`, `/locked` and `/space`:** first in the index, never parked and left alone by the upkeep; changed by you only, not by a run, a draft or a release; for one space. The space is written in the skill's text, so it can't change while a change of yours is kept as `edit` (409 `edit_waits`): it would write over it.
 - **A change that waits:** `GET /api/library/drafts/{id}/skill` has its lines with what is new and what goes, without code, and the text to edit. `POST /api/library/drafts/{id}/use` takes that text as you edited it.
 
-**Not yet:** the other skills that come with Jess and learning by itself.
+**Not yet:** the other skills that come with Jess. What Jess learns by itself is in [learning](learning.md#looking-back).
 
 ## Tests
 

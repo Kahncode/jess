@@ -91,7 +91,8 @@ class SkillRead(BaseModel):
 
 
 class Corrected(Wanting):
-    name: SkillName
+    # The skill you followed. Null: none
+    name: SkillName | None = None
     # Their words, exactly as they wrote them in this chat
     said: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2_000)]
 
@@ -204,8 +205,8 @@ async def _as_it_was(call: Call, name: str, version: str) -> Result:
 
 @tool(
     "skills_corrected",
-    "Note that the user corrected what you gave them by following a skill, with their words. Call it before you try again."
-    " After the second time in a row, a fix is written for them to look at.",
+    "Note that the user corrected what you gave them or how you did it, with their words, and the skill you followed if"
+    " there was one. Call it before you try again. A skill corrected twice in a row gets a fix for them to look at.",
     Corrected,
     given_to=CHATS,
     answers=CorrectionNoted,
@@ -216,6 +217,9 @@ async def corrected(call: Call, wanted: Corrected) -> Result:
         found = None if run is None else await find_said(session, run, wanted.said)
         if found is None:
             raise NotSaidError
+        if wanted.name is None:
+            # Read once this chat is over (`jess.commands.looking_back`)
+            return Result("Noted a correction", CorrectionNoted(fix_on_its_way=False))
         _, row = await _named(session, call, wanted.name)
         await note_correction(session, call.held, row.name, found.sentences[:2_000])
         fixing = await fix_if_failing(session, row)

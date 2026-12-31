@@ -61,7 +61,7 @@ A library that needs nothing but Pydantic installs nothing: the image has it.
 
 ## A run of a script
 
-The version in use runs in the sandbox, in the folder of [the task's files](workspaces.md), without network unless it [declares hosts](#services). The library goes beside them, under `.library/`, and never comes back into them. What the script answers is someone else's words in the same cases as [any program's](workspaces.md#whose-words).
+The version in use runs in the sandbox, in the folder of [the task's files](workspaces.md), without network unless it [declares hosts](#services). The library goes beside them, under `.library/`, and never comes back into them. What it leaves there is kept only when it went to its end: one that broke starts again from the files as they were. What the script answers is someone else's words in the same cases as [any program's](workspaces.md#whose-words).
 
 Each is a row of `runs` once it ended, of kind `script`, with its name (`script`), the version of its file (`script_version`), its result, and what it gave or why it failed. Its parent is the run that asked, or the one that reads the file for [a reader](sources.md#any-other-kind). "Ran 214 times, failed twice" is a query on them, and `scripts_find` gives both. A script given something else than what it takes didn't run, and has no row.
 
@@ -76,7 +76,7 @@ Each is a row of `runs` once it ended, of kind `script`, with its name (`script`
 - **Other people's words:** a script that reads some taints its run, and what the run creates is marked so. One that has a way out, or whose task's files hold such words, taints it before its first call, as nobody can tell what it writes in Jess from what it reads there. The script itself gets the words without their marks; what it gives back is marked for the model.
 - **`jess.decide`** (`deciding.py`) is one typed answer of the `classifier` model, or of `research` when `careful`. The question must be written out in the script's code (`texts_in`), and what it is about is [checked and marked](outside-words.md) once the run read someone else's words. It is metered as the run's, and stops at the spending limit, in a chat too.
 
-**A question** (`ask_user`) ends the program, so a script that waits holds no place in the sandbox. The run then waits [as for any question](chat.md#questions), with the journal of what the script had done: each call and its answer. After your answer the script starts again from the beginning, and each call that is in the journal gets its answer from there, without being done. In a chat, the journal is kept with the turn's run too (`jess/chat/scripts_asked.py`): when the turn is cut with its process, the turn your answer starts goes on with the script first, and the model reads what it gave. One that asks for something else than the journal has is stopped (`WentAnotherWayError`). A question after the script reached a service, outside `jess.once`, is refused (`ask_first`). Scripts that may ask take turns, and none starts while another of its run waits for your answer (`one_at_a_time`). It has its row in `runs` once it ended, one in all: failed, when it may no longer go on, as with a host you took back meanwhile.
+**A question** (`ask_user`) ends the program, so a script that waits holds no place in the sandbox. The run then waits [as for any question](chat.md#questions), with the journal of what the script had done: each call and its answer. After your answer the script starts again from the beginning, and each call that is in the journal gets its answer from there, without being done. In a chat, the journal is kept with the turn's run too (`jess/chat/scripts_asked.py`): when the turn is cut with its process, the turn your answer starts goes on with the script first, and the model reads what it gave. One that asks for something else than the journal has is stopped (`WentAnotherWayError`). A question after the script reached a service, outside `jess.once`, is refused (`ask_first`). A `once` that failed after it reached one counts as outside, as nobody can tell what it sent. Scripts that may ask take turns, and none starts while another of its run waits for your answer (`one_at_a_time`). It has its row in `runs` once it ended, one in all: failed, when it may no longer go on, as with a host you took back meanwhile.
 
 ## What you change and decide
 
@@ -102,6 +102,8 @@ Each is a row of `runs` once it ended, of kind `script`, with its name (`script`
 
 [The upkeep](upkeep.md) merges duplicates, takes newer packages and mends what fails, each week. It leaves alone what you [pinned or locked](#what-you-change-and-decide).
 
+A script that breaks is mended, and what is repeated is offered to be kept: [learning](learning.md).
+
 ## Changes that wait
 
 `drafts.py`, `using_drafts.py`. A change is a draft, and nothing in use moves, when its run had read someone else's words: `scripts_write` then checks it all the same, and asks what would be different in plain words, with an example of before and after. The command that keeps a change refuses such a run too.
@@ -116,10 +118,6 @@ Each is a row of `runs` once it ended, of kind `script`, with its name (`script`
 - **Undo** of a turn takes back its scripts with all else it did, in one more commit. It is refused when something in use depends since on what it would take back. When what it leaves never passed as a whole, everything is checked before the next run.
 - **An older version** is read with `scripts_read`, and put back by writing it again, or by you from [its page](#what-you-change-and-decide), checked like any change.
 - **Going back to a time, and a restore,** bring the files with the data repository and the rows with the database. The packages are installed again at the next use. A version that no commit holds is no longer in use, and the file in the folder is checked instead.
-
-## Not yet
-
-Offering to keep how something was done and repairing a script as soon as it breaks aren't built.
 
 ## Tests
 

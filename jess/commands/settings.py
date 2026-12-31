@@ -97,6 +97,7 @@ LABELS = {
     "notify_limit": "most notifications a day",
     "web_search": "web search",
     "upkeep": "keeping your scripts and skills in order",
+    "looks_back": "learning from my own work",
 }
 
 
@@ -132,6 +133,8 @@ class SettingsView(BaseModel):
     # Never the paid one but by your choice (D181)
     web_search: WebSearch = WebSearch.JESS
     upkeep: Upkeep = Upkeep.WEEKLY
+    # Looking back on a chat or a run for what to do better next time (D164)
+    looks_back: bool = True
 
 
 async def read_settings(session: AsyncSession) -> SettingsView:
@@ -168,6 +171,7 @@ class ChangeSettings(Command[SettingsView]):
     notify_limit: NotifyLimit | None = None
     web_search: WebSearch = WebSearch.JESS
     upkeep: Upkeep = Upkeep.WEEKLY
+    looks_back: bool = True
 
     @field_validator("shortcuts")
     @classmethod
@@ -213,6 +217,7 @@ class ChangeSettings(Command[SettingsView]):
             notify_limit=5,
             web_search=WebSearch.PROVIDER,
             upkeep=Upkeep.MONTHLY,
+            looks_back=False,
             # inbox.open goes, items.new takes its key, items.done is new
             shortcuts={"items.new": "i", "items.done": "d"},
         )

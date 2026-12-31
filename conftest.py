@@ -3,4 +3,7 @@
 import os
 from pathlib import Path
 
+# `--shard K/N`, for CI, and `--store-durations`
+pytest_plugins = ["tests.shard"]
+
 os.environ.setdefault("CONFIG_YAML_PATH", str(Path(__file__).parent / "tests" / "config.yaml"))

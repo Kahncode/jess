@@ -2,7 +2,7 @@
 A script of the library, as a part of a routine (tech §3.13): run with its settings, and no model is called.
 
 What it gives is kept typed, for the parts after it. The words of others in it are marked when a model reads them, not
-here. One that asks you something ends its run, and goes on with your answer.
+here. One that asks you something ends its run, and goes on with your answer. One that breaks is mended, and goes on.
 """
 
 import json
@@ -20,6 +20,7 @@ from jess.db.routine_models import RoutineRunPart
 from jess.library.tree import script_path
 from jess.tools.loaded import Loaded, record_sources
 from jess.tools.registry import TOOLS, Call, Result
+from jess.tools.scripts_mending import LeftOutError, ScriptStuckError
 from jess.tools.scripts_running import RunWanted, ScriptRan
 
 _GIVEN, _WHERE = "given", "script"
@@ -31,7 +32,13 @@ async def run_script(held: HeldRun, shown: RoutineRunPart) -> Outcome | Parked:
     given: dict[str, Any] = before[_GIVEN] if before else await _given(held, shown, shown.script)
     tool = TOOLS["scripts_run"]
     goes_on = None if before is None else {**before[_WHERE], "answer": before["answer"]}
-    ran = await tool.function(Call(held, tool.commands, goes_on=goes_on), RunWanted(name=shown.script, given=given))
+    try:
+        ran = await tool.function(Call(held, tool.commands, goes_on=goes_on), RunWanted(name=shown.script, given=given))
+    except ScriptStuckError:
+        # The tool's own words are for a model, and you read these
+        return Outcome(result=RunResult.FAILED, output="It broke, and I couldn't mend it. A card asks you what to do")
+    except LeftOutError:
+        return Outcome(result=RunResult.SILENT, output="Left out, as you said")
     if ran.stopped is not None:
         return Parked(ran.stopped.title, {_GIVEN: given, _WHERE: ran.stopped.state})
     return await _kept(held, shown, ran)

@@ -1,6 +1,6 @@
 # The upkeep of scripts and skills
 
-What Jess wrote for you, kept small, tested and up to date without you (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md). `jess/commands/upkeep/`; migration 0113; table `library_looks`. It works on [the script library](scripts.md) and [the skills](skills.md).
+What Jess wrote for you, kept small, tested and up to date without you (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md). `jess/commands/upkeep/`; migration 0114; table `library_looks`. It works on [the script library](scripts.md) and [the skills](skills.md).
 
 ## When
 
