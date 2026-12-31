@@ -2,7 +2,7 @@
 Asking your rules in your own words (tech §3.6), all in one run of the sandbox, before the solver, and what they said kept.
 
 A rule that crashes, says something else than times, or doesn't answer in time stops the plan that asked, whatever its
-strength: the current one stays, and it says which rule (D171). Nothing of it reaches the solver, nor any other rule.
+strength: the current one stays, and it says which rule. Jess mends it (D171, `jess.commands.repairs.rules`). Nothing of it reaches the solver, nor any other rule.
 """
 
 import json
@@ -51,7 +51,7 @@ _WHY = {
 _ERROR = re.compile(r"[A-Za-z_]{1,60}(, line \d{1,5})?")
 
 
-class _Said(BaseModel):
+class Said(BaseModel):
     """What the run left: the rules' answers in their order, and why the next one has none."""
 
     answers: list[list[Times]]
@@ -70,23 +70,33 @@ async def answered[T](work: Work | AsyncSession, read: Callable[[], Awaitable[T]
 
 async def ask(work: Work | AsyncSession, asked: Sequence[Asked], *, for_chat: bool = False) -> None:
     """In a job, no transaction is open while they run, and what is kept is no part of any run's change set."""
+    said = await run_rules(work, asked, for_chat=for_chat)
+    async with _step(work) as session:
+        for each, times in zip(asked, said.answers, strict=False):
+            await _keep(session, each, times)
+    if len(said.answers) < len(asked):
+        wrong = asked[len(said.answers)]
+        if isinstance(work, Work):
+            from jess.commands.repairs.rules import broke  # noqa: PLC0415 - which plans again
 
-    def step() -> AbstractAsyncContextManager[AsyncSession]:
-        return work.outside_run().transaction() if isinstance(work, Work) else nullcontext(work)
+            await broke(work, wrong, said.why)
+        raise _refused(wrong, _why(said.why))
 
-    async with step() as session:
+
+async def run_rules(work: Work | AsyncSession, asked: Sequence[Asked], *, for_chat: bool = False) -> Said:
+    """One run of the sandbox, and nothing of it kept."""
+    async with _step(work) as session:
         files = await _files(session, asked)
     limits = Limits(**(vars(LIMITS) | {"seconds": SECONDS * len(asked) + _START}))
     try:
         ended = await run_program(Program(command("rules"), files, limits=limits), for_chat=for_chat)
     except CommandError as error:
         raise _refused(asked[0], str(error)) from error
-    said = _read(asked, ended)
-    async with step() as session:
-        for each, times in zip(asked, said.answers, strict=False):
-            await _keep(session, each, times)
-    if len(said.answers) < len(asked):
-        raise _refused(asked[len(said.answers)], _why(said.why))
+    return _read(asked, ended)
+
+
+def _step(work: Work | AsyncSession) -> AbstractAsyncContextManager[AsyncSession]:
+    return work.outside_run().transaction() if isinstance(work, Work) else nullcontext(work)
 
 
 def _why(code: str) -> str:
@@ -123,19 +133,19 @@ def _name(asked: Asked) -> str:
     return f"rule_{asked.rule.said.version}"
 
 
-def _read(asked: Sequence[Asked], ended: Ended) -> _Said:
+def _read(asked: Sequence[Asked], ended: Ended) -> Said:
     """Written by code nobody believes: read as times, or not at all."""
     if ended.reason is not Reason.FINISHED:
-        return _Said(answers=[], why="limit")
+        return Said(answers=[], why="limit")
     if ended.exit_code != 0:
-        return _Said(answers=[], why="run")
+        return Said(answers=[], why="run")
     try:
-        said = _Said.model_validate_json(ended.files.get("answers.json", b""))
+        said = Said.model_validate_json(ended.files.get("answers.json", b""))
     except ValidationError:
-        return _Said(answers=[], why="other")
+        return Said(answers=[], why="other")
     for index, (each, times) in enumerate(zip(asked, said.answers, strict=False)):
         if len(times) != len(each.tasks):
-            return _Said(answers=said.answers[:index], why="tasks")
+            return Said(answers=said.answers[:index], why="tasks")
     return said
 
 

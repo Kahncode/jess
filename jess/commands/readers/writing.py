@@ -7,8 +7,7 @@ can't come from one: the run isn't tainted, and the reader is kept without a que
 """
 
 import json
-from collections.abc import AsyncIterator, Sequence
-from contextlib import asynccontextmanager
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Annotated
 from uuid import UUID
@@ -17,7 +16,6 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from jess.assistant import assistant_name
 from jess.commands.costs.ledger import Purpose
-from jess.commands.layer import CommandError
 from jess.commands.library.changing import Wanted, checked, keep
 from jess.commands.library.installing import installed
 from jess.commands.library.listing import offered
@@ -25,7 +23,8 @@ from jess.commands.library.recorded import Library
 from jess.commands.models.roles import Role
 from jess.commands.readers.kinds import FileKind
 from jess.commands.readers.running import Reader, ReaderFailedError, run_reader
-from jess.commands.runs.leases import HeldRun, NewRun, RunKind, finish, hold, open_run
+from jess.commands.runs.apart import run_apart
+from jess.commands.runs.leases import HeldRun, finish
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.sources.queueing import STOPPED, CantReadError
 from jess.db.database import data_root
@@ -78,7 +77,8 @@ async def write_reader(  # noqa: PLR0913, PLR0917 - the file, by what each part 
 ) -> WrittenReader | None:
     """Written, checked, tried on the file, then kept. None: none of its tries read it, and nothing is kept."""
     try:
-        async with _run(reading) as held:
+        # Not tainted, though the run that asks is: nothing the file says reaches it
+        async with run_apart(reading) as held:
             told = _told(kind, shape, library.in_use)
             written = await _in_tries(held, library, _File(content, kind, space_id), told)
             said = f"Wrote {kind.reader}" if written else f"Wrote no reader in {TRIES} tries"
@@ -89,22 +89,6 @@ async def write_reader(  # noqa: PLR0913, PLR0917 - the file, by what each part 
             # Both, unless it was this one alone
             await check_fence(session)
         raise CantReadError(STOPPED) from None
-
-
-@asynccontextmanager
-async def _run(reading: HeldRun) -> AsyncIterator[HeldRun]:
-    async with reading.work().transaction() as session:
-        # Not tainted, though the run that asks is: nothing the file says reaches it
-        run_id = await open_run(session, NewRun(RunKind.MODEL, "run", parent_run_id=reading.id))
-    async with hold(reading.record, reading.client, run_id) as held:
-        try:
-            yield held
-        except RunStoppedError:
-            raise
-        except Exception as error:
-            said = str(error) if isinstance(error, CommandError) else type(error).__name__
-            await finish(held, Outcome(result=RunResult.FAILED, output=said))
-            raise
 
 
 async def _in_tries(held: HeldRun, library: Library, file: _File, told: str) -> WrittenReader | None:

@@ -113,11 +113,11 @@ REACHES = {
     "web_download": frozenset({"decisions.raise_approval"}),
 }
 # The scripts Jess wrote, and what runs passed its checks. One reaches the hosts you allowed, or without a tool any it
-# declares, and its card is for a host you didn't allow yet
+# declares, and its cards are for a host you didn't allow yet, and one that can't be mended
 SCRIPTS = {
     "scripts_find": frozenset[str](),
     "scripts_read": frozenset[str](),
-    "scripts_run": frozenset({"decisions.raise_approval"}),
+    "scripts_run": frozenset({"decisions.raise", "decisions.raise_approval"}),
 }
 # Kept once it passed, or waits for you after someone else's words (`library.keep` refuses it then)
 WRITES_SCRIPTS = {"scripts_write": frozenset({"decisions.raise_approval", "library.keep", "library.keep_draft"})}
