@@ -64,7 +64,7 @@ def fix(name: str, body: str, *, until: str, error: str = "ValueError", **needs:
     return calls("final_result", files=[code, {**tests, "text": tests["text"] + test}])
 
 
-async def _stand_in(
+async def stand_in(
     bench: Bench,  # noqa: ARG001
     files: tree.Tree,
     changed: Collection[str],
@@ -101,8 +101,8 @@ async def repair_desk(  # noqa: PLR0913 - what stands around it
         library_desk(code, root, monkeypatch, real_checks=real_checks) as library,
     ):
         if not real_checks:
-            monkeypatch.setattr(changing, "check", _stand_in)
-            monkeypatch.setattr(mending, "run_tests", _stand_in)
+            monkeypatch.setattr(changing, "check", stand_in)
+            monkeypatch.setattr(mending, "run_tests", stand_in)
         models.outside.models = [
             {**listed(model, *prices), "context_length": 200_000, "top_provider": {"max_completion_tokens": 20_000}}
             for model, *prices in ((LARGE, "0.000004", "0.00002"), (SMALL, "0.000001", "0.000005"))

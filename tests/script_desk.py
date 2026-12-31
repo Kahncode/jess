@@ -24,8 +24,7 @@ _SCRIPT = '''"""{name} does its work."""
 
 from pydantic import BaseModel
 
-import library.jess as jess
-from library.needs import Needs
+{jess}from library.needs import Needs
 
 NEEDS = Needs(tools={tools!r}, hosts={hosts!r}, keys={keys!r})
 
@@ -101,7 +100,9 @@ def script(
 ) -> list[dict[str, Any]]:
     """Its files. `body` has `given`, adds to `said`, and calls `jess.<tool>(…)`."""
     lines = "\n".join(f"    {line}" for line in body.strip().splitlines())
-    code = _SCRIPT.format(name=name, body=lines, tools=tuple(tools), hosts=tuple(hosts), keys=tuple(keys))
+    # Without them where it has none: their types take seconds to write and to read
+    jess = "import library.jess as jess\n" if tools or "jess." in body else ""
+    code = _SCRIPT.format(name=name, jess=jess, body=lines, tools=tuple(tools), hosts=tuple(hosts), keys=tuple(keys))
     path = f"library/scripts/{name}"
     return [{"path": f"{path}.py", "text": code}, {"path": f"{path}_test.py", "text": _TESTS}]
 
