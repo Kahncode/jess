@@ -6886,6 +6886,7 @@ export interface components {
             /** Summary */
             summary: string;
         };
+        AnyBecomes: components["schemas"]["TaskBecomes"] | components["schemas"]["RuleBecomes"] | components["schemas"]["NoteBecomes"] | components["schemas"]["CoreBecomes"] | components["schemas"]["FileBecomes"];
         AnyParameters: components["schemas"]["HoursRule"] | components["schemas"]["GapRule"] | components["schemas"]["NoGoRule"] | components["schemas"]["LimitDayRule"] | components["schemas"]["LimitWeekRule"] | components["schemas"]["LongestTaskRule"] | components["schemas"]["PreferredRule"] | components["schemas"]["LongestWithoutBreakRule"] | components["schemas"]["BreakPerHourRule"] | components["schemas"]["OwnWordsRule"];
         /**
          * Api
@@ -8449,6 +8450,20 @@ export interface components {
          * @enum {string}
          */
         CopyProblem: "refused" | "no_answer" | "local";
+        /**
+         * CoreBecomes
+         * @description A line of the core facts. It is added by a yes of its own alone, so it starts skipped.
+         */
+        CoreBecomes: {
+            /**
+             * Kind
+             * @default core
+             * @constant
+             */
+            kind: "core";
+            /** Line */
+            line: string;
+        };
         /** Corrected */
         Corrected: {
             /** Text */
@@ -9332,6 +9347,20 @@ export interface components {
              */
             on: "file_added";
         };
+        /**
+         * FileBecomes
+         * @description A file kept among the sources, and linked from the pages of the notes that show it.
+         */
+        FileBecomes: {
+            /**
+             * Kind
+             * @default file
+             * @constant
+             */
+            kind: "file";
+            /** Name */
+            name: string;
+        };
         /** FileView */
         FileView: {
             /** Name */
@@ -10062,14 +10091,15 @@ export interface components {
         ImportState: "uploading" | "reading" | "ready" | "failed";
         /** ImportThingView */
         ImportThingView: {
-            /** Becomes */
-            becomes: components["schemas"]["TaskBecomes"] | components["schemas"]["RuleBecomes"] | null;
+            becomes: components["schemas"]["AnyBecomes"] | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
             outcome: components["schemas"]["jess__commands__importing__becoming__Outcome"];
+            /** Page */
+            page: string | null;
             /** Paths */
             paths: string[];
             there: components["schemas"]["ImportedTaskNow"] | null;
@@ -10811,6 +10841,16 @@ export interface components {
             /** Was */
             was: string;
             why: components["schemas"]["Left"];
+        };
+        /**
+         * LeftLines
+         * @description Lines of a note that aren't on its page, as they were, and why.
+         */
+        LeftLines: {
+            /** Lines */
+            lines: string;
+            /** Why */
+            why: string;
         };
         /** LessOf */
         LessOf: {
@@ -11946,6 +11986,48 @@ export interface components {
             /** Name */
             name: string;
             why: components["schemas"]["CannotRun"];
+        };
+        /**
+         * NoteBecomes
+         * @description A page of the brain, of one note or of several that are one.
+         *
+         *     Whose words they are isn't here: only your answer to a question of code's says so (`importing.authors`).
+         */
+        NoteBecomes: {
+            /** Claimed By */
+            claimed_by?: string | null;
+            /**
+             * Kind
+             * @default note
+             * @constant
+             */
+            kind: "note";
+            /**
+             * Left Out
+             * @default []
+             */
+            left_out: components["schemas"]["LeftLines"][];
+            /**
+             * Links
+             * @default []
+             */
+            links: string[];
+            /** Name */
+            name: string;
+            /**
+             * Page
+             * @enum {string}
+             */
+            page: "person" | "company" | "project" | "note";
+            /** Page Id */
+            page_id?: string | null;
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+            /** Text */
+            text: string;
         };
         /** NoteLine */
         NoteLine: {
