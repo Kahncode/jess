@@ -32,6 +32,9 @@ USER_SETTING = "jess.user_id"
 # `user_id` is recorded, as tests/test_user_data.py checks
 BOOKKEEPING_TABLES = frozenset(
     {
+        "asked_tasks",
+        "look_backs",
+        "script_repairs",
         "users",
         "change_sets",
         "changes",
@@ -72,6 +75,8 @@ BOOKKEEPING_TABLES = frozenset(
         "message_pictures",
         "chat_items",
         "handed_work",
+        # The engine's, beside the tasks it is on: an undo of what it made leaves how it went
+        "item_work",
         "secrets",
         "secret_uses",
         "connection_reads",

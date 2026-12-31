@@ -1,8 +1,8 @@
 """
 Importing from an app you connected: how far it is read, the ids of its pages, and what was cleaned up there
 
-Revision ID: 0112
-Revises: 0111
+Revision ID: 0114
+Revises: 0113
 Create Date: 2026-12-31
 """
 
@@ -14,8 +14,8 @@ from sqlalchemy.dialects import postgresql
 
 from jess.migrations.user_data import created_at_column, protect_user_rows, run_sql_script, user_fk, user_id_column
 
-revision: str = "0112"
-down_revision: str | None = "0111"
+revision: str = "0114"
+down_revision: str | None = "0113"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

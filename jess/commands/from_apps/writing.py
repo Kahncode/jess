@@ -18,8 +18,9 @@ from jess.commands.from_apps.running import wrong_needs
 from jess.commands.from_apps.shapes import Shape, said, shape_of
 from jess.commands.library.changing import Wanted, checked, keep
 from jess.commands.library.recorded import Library
-from jess.commands.library.writing_alone import KEEPS, Asked, Failed, shared_offers, writing_run, written
+from jess.commands.library.writing_alone import KEEPS, Asked, Failed, shared_offers, written
 from jess.commands.mcp.using import Usable
+from jess.commands.runs.apart import run_apart
 from jess.commands.runs.leases import HeldRun, finish
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.library.bench import Bench
@@ -73,7 +74,8 @@ async def write_script(  # noqa: PLR0913, PLR0917 - what it is told, each part b
 ) -> Library | None:
     """The library with it, once it passed its checks. `like`: one for another part of the app. None: no try passed."""
     told = _told(library, source, reads, shapes, like)
-    async with writing_run(reading) as held:
+    # Not tainted, though the run that asks is: nothing the app says reaches it
+    async with run_apart(reading) as held:
         for _ in range(_TRIES):
             asked = told if failed is None else f"{told}\n\n{failed.again()}"
             tried = await _try(held, library, source, asked)

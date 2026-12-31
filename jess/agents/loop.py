@@ -95,7 +95,7 @@ class AgentLoop[T]:
     most_requests: int = field(default_factory=lambda: MOST_REQUESTS)
     # What is wrong with an output that fits the type, in words for the model; None: nothing is
     problem: Callable[[T], str | None] = lambda _: None
-    # All that was exchanged, once it ended
+    # All that was exchanged, once it ended, or was stopped by a failure
     messages: list[ModelMessage] = field(default_factory=list, init=False)
     # Of these, what its passes added. Never found by the history's length: Pydantic AI joins requests in a row
     _new: list[ModelMessage] = field(default_factory=list, init=False)
@@ -163,8 +163,10 @@ class AgentLoop[T]:
         async with agent.iter(
             prompt, message_history=history, deferred_tool_results=results, usage_limits=limits, usage=self._usage
         ) as run:
-            await self._follow(run)
-            self.messages = run.all_messages()
+            try:
+                await self._follow(run)
+            finally:
+                self.messages = run.all_messages()
             self._new += run.new_messages()
             assert run.result is not None  # noqa: S101 - it ended
             return run.result.output

@@ -14,9 +14,10 @@ from uuid import UUID
 from jess.commands.library.changing import Wanted, checked, keep
 from jess.commands.library.installing import installed
 from jess.commands.library.recorded import Library
-from jess.commands.library.writing_alone import KEEPS, Asked, Failed, shared_offers, writing_run, written
+from jess.commands.library.writing_alone import KEEPS, Asked, Failed, shared_offers, written
 from jess.commands.readers.kinds import FileKind
 from jess.commands.readers.running import Reader, ReaderFailedError, run_reader
+from jess.commands.runs.apart import run_apart
 from jess.commands.runs.leases import HeldRun, finish
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.sources.queueing import STOPPED, CantReadError
@@ -48,7 +49,8 @@ async def write_reader(  # noqa: PLR0913, PLR0917 - the file, by what each part 
 ) -> WrittenReader | None:
     """Written, checked, tried on the file, then kept. None: none of its tries read it, and nothing is kept."""
     try:
-        async with writing_run(reading) as held:
+        # Not tainted, though the run that asks is: nothing the file says reaches it
+        async with run_apart(reading) as held:
             told = _told(kind, shape, library.in_use)
             written = await _in_tries(held, library, _File(content, kind, space_id), told)
             said = f"Wrote {kind.reader}" if written else f"Wrote no reader in {TRIES} tries"

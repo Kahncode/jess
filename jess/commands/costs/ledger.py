@@ -132,6 +132,14 @@ async def limit_reached(session: AsyncSession, purpose: Purpose) -> tuple[Limit,
     return None
 
 
+async def room_left(session: AsyncSession, purpose: Purpose) -> Decimal:
+    """What the purpose's calls may still cost this month: the least of its limits, with what is reserved counted."""
+    purpose, projects = await _charged_to(session, purpose)
+    since = await month_start(session)
+    limits = await _limits_on(session, purpose, projects)
+    return min([limit.amount - await used_since(session, limit.target, since) for limit in limits])
+
+
 async def _charged_to(session: AsyncSession, purpose: Purpose) -> tuple[Purpose, list[UUID]]:
     """The purpose with its item's space and project, and every project above, whose limits hold too. Its run says who asked."""
     if purpose.run_id is not None:

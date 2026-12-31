@@ -6,8 +6,7 @@ run isn't tainted, though the one that asks for it may be, and the script is kep
 it is told, and tries what it wrote: a reader of files (`jess.commands.readers`), or of an app (`..from_apps`).
 """
 
-from collections.abc import AsyncIterator, Callable, Sequence
-from contextlib import asynccontextmanager
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Annotated
 from uuid import UUID
@@ -16,14 +15,11 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from jess.assistant import assistant_name
 from jess.commands.costs.ledger import Purpose
-from jess.commands.layer import CommandError
 from jess.commands.library.listing import offered
 from jess.commands.library.recorded import Library
 from jess.commands.models.roles import Role
-from jess.commands.runs.leases import HeldRun, NewRun, RunKind, finish, hold, open_run
-from jess.commands.runs.registry import Outcome, RunResult
+from jess.commands.runs.leases import HeldRun
 from jess.db.database import data_root
-from jess.db.fencing import RunStoppedError
 from jess.db.user import require_user
 from jess.library.described import misshapen
 from jess.library.tree import SHARED, Tree, is_test, script_path, test_of
@@ -71,23 +67,6 @@ class Asked:
     # What is wrong with what the script says it needs. None: nothing
     wrong_needs: Callable[[Tree], str | None]
     space_id: UUID | None = None
-
-
-@asynccontextmanager
-async def writing_run(asking: HeldRun) -> AsyncIterator[HeldRun]:
-    """Its own end is written by whoever asked, unless something stops it."""
-    async with asking.work().transaction() as session:
-        # Not tainted, though the run that asks is: nothing that one read reaches it
-        run_id = await open_run(session, NewRun(RunKind.MODEL, "run", parent_run_id=asking.id))
-    async with hold(asking.record, asking.client, run_id) as held:
-        try:
-            yield held
-        except RunStoppedError:
-            raise
-        except Exception as error:
-            said = str(error) if isinstance(error, CommandError) else type(error).__name__
-            await finish(held, Outcome(result=RunResult.FAILED, output=said))
-            raise
 
 
 async def written(held: HeldRun, library: Library, asked: Asked) -> Script | Failed:

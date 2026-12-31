@@ -7676,6 +7676,11 @@ export interface components {
             keys_shown: boolean;
             /** Locale */
             locale?: string | null;
+            /**
+             * Looks Back
+             * @default true
+             */
+            looks_back: boolean;
             /** Name */
             name?: string | null;
             /**
@@ -9700,6 +9705,11 @@ export interface components {
             backups_at: string | null;
         };
         /**
+         * HeldBy
+         * @enum {string}
+         */
+        HeldBy: "paused" | "space_paused" | "not_kept" | "set_aside" | "waiting" | "blocked" | "steps" | "agent" | "limit";
+        /**
          * HistoryEntry
          * @description A row of the Updates history: a result, or a version you skipped.
          */
@@ -10304,6 +10314,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            jess_at_work: components["schemas"]["JessAtWork"] | null;
             /** Jess Paused */
             jess_paused: boolean;
             /** Labels */
@@ -10573,6 +10584,22 @@ export interface components {
             /** Title */
             title: string;
             took: components["schemas"]["Took"] | null;
+        };
+        /** JessAtWork */
+        JessAtWork: {
+            /** Doing */
+            doing: string | null;
+            held_by: components["schemas"]["HeldBy"] | null;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "working" | "waiting" | "held";
         };
         /**
          * JessCalendarSetup
@@ -14434,6 +14461,11 @@ export interface components {
             keys_shown: boolean;
             /** Locale */
             locale?: string | null;
+            /**
+             * Looks Back
+             * @default true
+             */
+            looks_back: boolean;
             /** Name */
             name?: string | null;
             /**

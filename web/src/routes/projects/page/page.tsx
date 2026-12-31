@@ -17,7 +17,7 @@ import { repeatState } from "../repeats";
 import { OPEN } from "../search";
 import type { Finish } from "../use-finish";
 import { stateOf } from "../words";
-import { AtWork } from "./at-work";
+import { AtWork, JessAtWork } from "./at-work";
 import { CostPart } from "./cost";
 import { Facts } from "./facts";
 import { LeftAlone } from "./left-alone";
@@ -207,6 +207,7 @@ function Loaded({ item, mode, finish, onOpen, onBack }: { item: Detail } & Omit<
       <Head item={item} mode={mode} onOpen={onOpen} onBack={onBack} />
       <Actions item={item} more={more} finish={finish} split={split} />
       <AtWork item={item} />
+      <JessAtWork item={item} />
       <LeftAlone item={item} more={more} />
       <Opened item={item} more={more} finish={finish} split={split} />
     </>

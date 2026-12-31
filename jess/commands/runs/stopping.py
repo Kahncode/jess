@@ -59,6 +59,16 @@ async def stop_run(session: AsyncSession, client: SecretsClient, run_id: UUID) -
     return StoppedRun.model_validate({"id": run_id, "status": status})
 
 
+async def stop_in(session: AsyncSession, run_id: UUID) -> None:
+    """
+    The same, for what your own change of a task stops, in its transaction: without `secrets`, which it can't wait for.
+
+    An effect checks the run before it is made, and what else it may still ask of `secrets` ends with its lease.
+    """
+    for run in await _going(session, run_id):
+        await _stop(session, run.id)
+
+
 async def _going(session: AsyncSession, run_id: UUID) -> list[Run]:
     """The run and every one under it, of those still going."""
     tree = select(Run.id).where(Run.id == run_id).cte("tree", recursive=True)
