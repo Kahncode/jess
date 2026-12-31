@@ -31,11 +31,11 @@ When it happened, the condition fires and the reminder's card has the page's wor
 
 ## What is never news
 
-An error, a page with no text, a page that now leads to another address (a sign-in, most often), a tool that fails, a text the script doesn't recognise, and a script that fails. Each leaves what it saw last as it was, and the reminder says that it can't be read right now.
+An error, a page with no text, a page that now leads to another address (a sign-in, most often), a tool that fails, a text the script doesn't recognise, a script that fails, and a change that seems to give Jess orders or couldn't be checked for them. Each leaves what it saw last as it was, and the reminder says that it can't be read right now.
 
-- **The text is there and isn't recognised:** after three looks in a row, the script is written again from the page as it is now, once. If that works, Activity says so and it goes on.
+- **The text is there and isn't recognised:** after three looks in a row, the script is written again from the page as it is now, once. If that works, Activity says so and it goes on. At a spending limit, or while the page, the check for orders or the sandbox fails, it isn't tried, and the next look does.
 - **It can't be mended, or can't be read for a day** (and three looks): one card, `conditions.broken`, with Try again and Stop looking. It goes by itself once a look works.
 
 ## Tests
 
-`tests/test_watching.py`, on an invented web and a fake MCP server, at a test's time (`tests/watch_desk.py`): the hourly look without a model, told once; errors, sign-ins and empty pages; a change that only a model can read, at the spending limit too; a page made again; the same on a connected app; and what a run that read outside words can't keep.
+`tests/test_watching.py`, on an invented web and a fake MCP server, at a test's time (`tests/watch_desk.py`): the hourly look without a model, told once; errors, sign-ins and empty pages; a change that only a model can read, at the spending limit too; a change held back; a page made again, at the limit too; and the same on a connected app. `tests/test_watching_keeps.py`: what a run that read outside words can't keep.

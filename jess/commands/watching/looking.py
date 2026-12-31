@@ -40,6 +40,7 @@ from jess.db.user import require_user
 from jess.library.bench import Bench
 from jess.library.tree import script_path
 from jess.library.watching import Look, Seen
+from jess.sandbox.running import NoSandboxError
 
 # A site down for a night is no news
 _LONG = timedelta(hours=24)
@@ -117,7 +118,7 @@ async def _happened(held: HeldRun, watch: _Watch, read: Read, seen: Seen) -> boo
     """What code can tell needs no model; nor does what is as it was."""
     from jess.agents.prompts import prompt  # noqa: PLC0415 - the agents use the commands
     from jess.ai.client import ModelCalls  # noqa: PLC0415 - as above
-    from jess.outside.reader import HeldBackError, Material, read_outside  # noqa: PLC0415 - as above
+    from jess.outside.reader import Material, read_outside  # noqa: PLC0415 - as above
 
     if seen.came_true is not None:
         return seen.came_true
@@ -134,13 +135,12 @@ async def _happened(held: HeldRun, watch: _Watch, read: Read, seen: Seen) -> boo
         said = await read_outside(
             held, model, prompt("watch-changed", name), material, WhetherItHappened, beside=beside
         )
-    except HeldBackError:
-        return False
     except CommandError as error:
         from jess.ai.failures import ModelCallError  # noqa: PLC0415 - as above
 
         if isinstance(error, ModelCallError):
             raise
+        # Held back or not checked, nobody read what changed: it stays to be read
         raise UnreadError(str(error)) from error
     return said.happened
 
@@ -179,6 +179,7 @@ async def _unread(held: HeldRun, watch: _Watch, why: str) -> Outcome:
 async def _unknown(held: HeldRun, watch: _Watch, why: str) -> Outcome:
     """The text is there, and isn't what the script was written for."""
     from jess.ai.failures import ModelCallError  # noqa: PLC0415 - `jess.ai` uses the commands
+    from jess.outside.reader import UncheckedError  # noqa: PLC0415 - as above
 
     state = _failed(watch, clock.now())
     if state.failures < FAILS or state.mended:
@@ -187,7 +188,8 @@ async def _unknown(held: HeldRun, watch: _Watch, why: str) -> Outcome:
     asked = Asked(watch.says, Target.of(condition), watch.item.space_id, condition.script, why, watch.state.lands)
     try:
         written = await write_watch(held, asked)
-    except ModelCallError as error:
+    except (ModelCallError, UncheckedError, UnreadError, NoSandboxError) as error:
+        # It passes, and nothing was tried: the next look mends it
         return await _keep_failed(held, watch, state, str(error), tell=False)
     except CommandError as error:
         failed = state.model_copy(update={"mended": True})
