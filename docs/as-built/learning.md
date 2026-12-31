@@ -39,7 +39,7 @@ When no model can be asked, as at the spending limit, the sandbox is away, or yo
 
 ## Looking back
 
-Once for a chat, or for a run outside one, after 30 quiet minutes (the jobs `runs.once_quiet`, then `runs.look_back`).
+Once for a chat, or for a run outside one that may write scripts and skills, after 30 quiet minutes (the jobs `runs.once_quiet`, then `runs.look_back`).
 
 - **Only when there is something** (`signs.py`, by code): you corrected it (`skills_corrected`, with or without a skill) or undid it, a tool failed and then worked, or it took 10 tool calls. It is looked at when a run ends, and when you undo what one did, which is only possible after its end. Otherwise nothing is queued and no model is asked.
 - **One typed answer** of the `chat` model, without tools (`lesson.py`): nothing, most of the time, or one change to a skill or a script. It reads what was said, the steps, and whole, the skills and scripts used. It can't change one it wasn't shown.

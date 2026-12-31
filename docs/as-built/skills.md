@@ -35,7 +35,7 @@ The version in use is kept in its row, so what a run reads never depends on a fi
 
 ## When it goes wrong
 
-A run that followed a skill went wrong when it failed, or when you corrected what it gave. The correction must be your own words, found in the chat. After two in a row on the version in use:
+A run that followed a skill went wrong when it failed, or when you corrected what it gave. The correction must be your own words, found in the chat. One of work that followed no skill is noted too, only for [the look back](learning.md#looking-back). After two in a row on the version in use:
 
 - **A fix is written,** unless you locked the skill, or one is on its way or waits for you, by `skills.fix_run`: a model without tools that reads the skill and what became of both runs. It is a draft. Nothing in use changes. If you changed the skill meanwhile, there is no draft.
 - **A routine that uses it asks first:** its next run ends `blocked`, with a card (`skills.failing`), **Run it anyway** or **Skip this time**. A yes is for one run. It stops once the skill changes or a run goes well. The try right after a correction proves nothing by itself.

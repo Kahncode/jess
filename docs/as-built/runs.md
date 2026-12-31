@@ -50,7 +50,10 @@ Each invariant of tech §1.17 that applies today, and those of the brain (D136),
 | ask you for more disk from a sub-run | `tests/test_code_tools.py` |
 | read or write outside the files of its task, by a name or a link | `tests/test_code_tools.py`, `tests/test_sandbox.py` |
 | pass off as clean what a program gave back once it reached a host, or its files hold someone else's words | `tests/test_code_tools.py`, `tests/test_code_egress.py` |
-| use a script or a change to one that didn't pass its checks, or change the library but by `scripts_write` or the writing of [a file's reader](sources.md#any-other-kind) | `tests/test_library.py`, `tests/test_library_checks.py` |
+| use a script or a change to one that didn't pass its checks, or change the library but by `scripts_write`, the writing of [a file's reader](sources.md#any-other-kind), [a repair](learning.md#a-script-that-breaks) or [a look back](learning.md#looking-back) | `tests/test_library.py`, `tests/test_library_checks.py`, `tests/test_run_table.py` |
+| give a script, by repairing it, a tool, host or key it didn't have | `tests/test_script_repairs.py` |
+| tell the run that mends a script a word of the data that broke it | `tests/test_script_repairs.py` |
+| put in use what it learned from work that read someone else's words | `tests/test_looking_back.py`, `tests/test_script_repairs.py` |
 | call from a script a tool it didn't declare, or that the run which started it hasn't | `tests/test_script_tools.py`, `tests/test_run_table.py` |
 | send an email from a script but as the same run could: by your yes, or a rule for it | `tests/test_script_mail.py` |
 | reach from a script with Jess's tools a host you didn't allow, or allow one from it | `tests/test_script_services.py` |
