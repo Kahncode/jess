@@ -23,7 +23,7 @@ from tests.conftest import ScratchDatabase
 from tests.fake_openrouter import calls, calls_all, says
 from tests.items import space
 from tests.library_desk import LibraryDesk, library_desk
-from tests.script_desk import HOST, answered, keep, script
+from tests.script_desk import FOLLOW_FILES, FOLLOWS, HOST, answered, keep, script
 from tests.test_chat_steering import WHICH
 
 ASKS = f"""
@@ -65,73 +65,31 @@ async def desk(
         yield desk
 
 
-_FOLLOWS = '''"""Adds a task to follow up on another."""
-
-from uuid import UUID
-
-from pydantic import BaseModel
-
-from library.jess import AddedThing, items_create
-from library.needs import Needs
-
-NEEDS = Needs(tools=("items_create",))
-
-
-class Given(BaseModel):
-    title: str
-    space: UUID
-
-
-class Answer(BaseModel):
-    added: str
-
-
-def run(given: Given) -> Answer:
-    added = items_create(title=f"Follow up on {given.title}", space_id=given.space)
-    if not isinstance(added, AddedThing):
-        msg = "It was there already"
-        raise TypeError(msg)
-    return Answer(added=added.title)
-'''
-_FOLLOWS_TEST = """from uuid import UUID
-
-import pytest
-
-from library.jess import AddedThing
-from library.scripts import follow
-from library.scripts.follow import Given, run
-
-
-def test_names_the_other(monkeypatch: pytest.MonkeyPatch) -> None:
-    given: dict[str, str] = {}
-
-    def stand_in(**said: str) -> AddedThing:
-        given.update(said)
-        return AddedThing.model_construct(title=said["title"])
-
-    monkeypatch.setattr(follow, "items_create", stand_in)
-    assert run(Given(title="the fence", space=UUID(int=1))).added == given["title"] == "Follow up on the fence"
-"""
-
-
 async def home(desk: LibraryDesk) -> str:
     async with desk.code.work.transaction() as session:
         return str(await space(session, "Home"))
 
 
+# The real checks alone, once a test: they check the types of every tool's function, which is slow on a busy machine
 @pytest.mark.parametrize("desk", ["real"], indirect=True)
-async def test_a_script_on_a_typed_tool_passes_the_checks_and_the_turns_undo_takes_back_what_it_did(
-    desk: LibraryDesk, chats: ChatDesk
-) -> None:
-    files = [
-        {"path": "library/scripts/follow.py", "text": _FOLLOWS},
-        {"path": "library/scripts/follow_test.py", "text": _FOLLOWS_TEST},
-    ]
+async def test_a_script_that_misnames_what_a_tool_takes_fails_the_checks(desk: LibraryDesk) -> None:
+    (follows, its_test) = FOLLOW_FILES
+    wrong = [{**follows, "text": FOLLOWS.replace("title=f", "titel=f")}, its_test]
     async with desk.code.run() as held:
-        wrong = [{**files[0], "text": _FOLLOWS.replace("title=f", "titel=f")}, files[1]]
         refused = await desk.write(held, wrong)
-        assert "titel" in "".join(refused.content["problems"])
-        wrote = await desk.write(held, files)
+    assert "titel" in "".join(refused.content["problems"])
+
+
+@pytest.mark.parametrize("desk", ["real"], indirect=True)
+async def test_a_script_on_a_typed_tool_passes_the_checks(desk: LibraryDesk) -> None:
+    async with desk.code.run() as held:
+        wrote = await desk.write(held, FOLLOW_FILES)
+    assert wrote.status == "done", wrote.content
+
+
+async def test_the_turns_undo_takes_back_what_a_script_on_a_typed_tool_did(desk: LibraryDesk, chats: ChatDesk) -> None:
+    async with desk.code.run() as held:
+        wrote = await desk.write(held, FOLLOW_FILES)
         assert wrote.status == "done", wrote.content
     chats.outside.answers = [
         calls("scripts_run", name="follow", given={"title": "the fence", "space": await home(desk)}),
