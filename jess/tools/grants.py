@@ -30,6 +30,7 @@ _BY_TRIGGER = {
     "researcher": GivenTo.RESEARCHER,
     # Nor this one: a run of the background
     "import": GivenTo.IMPORT,
+    "import_app": GivenTo.IMPORT_APP,
 }
 
 # A try of a part changes nothing (features §10): only what reads. Named one by one, so that a new tool isn't given, and

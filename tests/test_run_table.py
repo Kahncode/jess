@@ -35,6 +35,7 @@ from tests.mail_replies_desk import Replies, replies_desk
 from tests.mail_sorting_desk import SortingMail, read, sorting_mail, to_do
 from tests.meeting_notes_desk import Noting, notes
 from tests.model_run_rows import AGENT_JOBS, MODEL_RUNS, TESTED_APART, ModelRun
+from tests.offers_desk import offers, settled
 from tests.routine_desk import EVERY_DAY, GREETING, built_in
 from tests.run_rows import AGENT_RUNS, IN_SCRIPTS, OF_THEIR_OWN, WAY_OUT
 from tests.sorting_desk import add, there
@@ -65,7 +66,7 @@ def test_an_agents_run_gets_the_tools_and_the_way_out_of_its_row(trigger: str) -
     given = {name: commands[name] for name in grants_for(RunKind.AGENT, trigger)}
     assert given == row
     assert {name for name, commands in given.items() if "effects.request" in commands} == row.keys() & (
-        WAY_OUT.keys() | {"mail_write", "services_use", SERVICE_ACTIONS}
+        WAY_OUT.keys() | {"import_clean_up", "mail_write", "services_use", SERVICE_ACTIONS}
     )
 
 
@@ -93,6 +94,12 @@ async def _start(desk: Capturing, job: str, words: str) -> None:
         item = await there(desk, "Paint the house", estimate_min=600)
         desk.desk.outside.answers = [_steps()]
         assert (await desk.api.post(f"/api/items/{item}/split", headers=write_headers())).is_success
+        await desk.work()
+    elif job == "work.look_run":
+        desk.desk.outside.answers = [offers("compare plans")]
+        await there(desk, "Pick a phone plan", tainted=words == "shared")
+        async with desk.desk.database.transaction(user_id=desk.desk.user) as session:
+            await settled(session)
         await desk.work()
     elif job == "routines.word_run":
         desk.desk.outside.answers = [calls("final_result", lines=["A quiet day"])]

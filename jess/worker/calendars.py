@@ -1,4 +1,4 @@
-"""The worker's loop over the calendars: it queues the sync of each account and the read of each mailbox that is due, the reading of what you sent before, the check of writes cut short, and turns on the daily check of the plan, the look for what slipped, the sorting of new mail, following up on emails, the notes before meetings, keeping in touch and the tidying of the brain, and adds the routines Jess ships to an instance set up before them (`jess.commands.calendars`)."""
+"""The worker's loop over the calendars: it queues the sync of each account and the read of each mailbox that is due, the reading of what you sent before, the check of writes cut short, and turns on the daily check of the plan, the look for what slipped, the sorting of new mail, following up on emails, the notes before meetings, the research before tasks, keeping in touch, the tidying of the brain and the upkeep of scripts and skills, and adds the routines Jess ships to an instance set up before them (`jess.commands.calendars`)."""
 
 import asyncio
 from datetime import UTC, datetime
@@ -13,8 +13,10 @@ from jess.commands.people.looking_back import queue_looking_back
 from jess.commands.people.touch_routine import turn_on as keep_in_touch
 from jess.commands.planning.checking import turn_on
 from jess.commands.planning.end_of_day import turn_on as look_for_slipped
+from jess.commands.research.routine import turn_on as research_tasks
 from jess.commands.routines.shipped import ship
 from jess.commands.tidying.routine import turn_on as tidy_the_brain
+from jess.commands.upkeep.routine import turn_on as keep_in_order
 from jess.db.database import Database
 from jess.db.pause import is_read_only
 from jess.db.user import act_for_instance_user
@@ -36,8 +38,10 @@ async def poll_pass(database: Database, now: datetime) -> None:
             await sort_mail(session, now)
             await follow_up(session, now)
             await make_notes(session, now)
+            await research_tasks(session, now)
             await keep_in_touch(session, now)
             await tidy_the_brain(session, now)
+            await keep_in_order(session, now)
             await ship(session)
 
 

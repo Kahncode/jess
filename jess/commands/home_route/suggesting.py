@@ -13,7 +13,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.beside import Beside, HomeRouteBeside
-from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
+from jess.commands.decisions.kinds import AnyAnswer, CardWords, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ChooseAnswer, ChoosePayload, Option, Template
 from jess.commands.decisions.views import DecisionView
@@ -32,6 +32,7 @@ _OFFER = "A computer at home can pass my searches and pages on. I get no access 
 class SuggestHomeRoute(DecisionKind):
     name = MATTER
     template = Template.CHOOSE
+    words = CardWords.OURS
     undated = "A suggestion: until you answer, everything goes out from the server as before"
 
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:  # noqa: ARG002

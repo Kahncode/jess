@@ -84,6 +84,14 @@ export function footOf(
   return undefined;
 }
 
+/** When a card is to be answered by, or the line its kind has instead. */
+export function decideBy(card: Card, soon: boolean, format: Formatter) {
+  const own = footOf(card, soon, format);
+  if (own) return own;
+  if (!card.decide_by) return { text: "No rush" };
+  return { text: `Decide by ${format.when(card.decide_by)}`, soon };
+}
+
 /** How often you said yes to what Jess offers to do without asking. */
 export const inARow = (yeses: number) => `You said yes ${String(yeses)} times in a row`;
 

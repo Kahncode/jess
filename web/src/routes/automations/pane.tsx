@@ -15,10 +15,11 @@ import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
 import { MoveCard, PauseCard } from "./cards";
 import { Facts } from "./facts";
-import { type Automation, idOf, isMade, KINDS } from "./data";
+import { type Automation, idOf, isMade, KINDS, troubleOf } from "./data";
 import { SortedMail } from "./sorted-mail";
 import type { AutomationsState } from "./use-automations";
-import { runWhen, runWords, whatItDoes } from "./words";
+import { Trouble } from "./trouble";
+import { whatHappened, whatItDoes } from "./words";
 import type { AutomationWrites } from "./writes";
 
 interface PaneProps {
@@ -27,7 +28,7 @@ interface PaneProps {
   writes: AutomationWrites;
   /** What it is made of, when it is a routine. */
   routine?: MadeRoutine | undefined;
-  /** Whether a part of it is being written. */
+  /** Whether a part of it is being written, or when it runs isn't saved. */
   writing: boolean;
 }
 
@@ -76,7 +77,7 @@ function ReconnectAccount({ account }: { account: NonNullable<Automation["accoun
 }
 
 /** A routine you added can go again. Those Jess ships are paused, or have their parts turned off.
- * Not while a part is being written: its words would go with it. */
+ * Not while something typed isn't saved: it would go with it. */
 function DeleteRoutine({ routine, state, writes, writing }: PaneProps) {
   if (writing || !routine || isShipped(routine)) return null;
   return (
@@ -201,26 +202,30 @@ function Buttons(props: PaneProps) {
   return <PauseButton state={state} />;
 }
 
-function Runs({ automation }: { automation: Automation }) {
+function WhatHappened({ automation }: { automation: Automation }) {
   const format = useFormat();
-  if (!automation.runs.length)
-    return (
-      <p className="muted">
-        {automation.group === "not_on_yet"
-          ? "Not yet. It stays off until it has run once and you've seen what it does."
-          : "Not yet. This is the first time."}
-      </p>
-    );
+  const lines = whatHappened(format, automation);
   return (
-    <div className="runs num">
-      {automation.runs.map((run) => (
-        <div className="contents" key={run.id}>
-          <span className="muted">{runWhen(format, run)}</span>
-          <span>{runWords(run)}</span>
-          <span className="muted">{run.status === "missed" ? "" : format.dollars(run.cost)}</span>
+    <section className="sec">
+      <h2>What happened</h2>
+      {lines.length ? (
+        <div className="runs num">
+          {lines.map(({ key, when, words, cost }) => (
+            <div className="contents" key={key}>
+              <span className="muted">{when}</span>
+              <span>{words}</span>
+              <span className="muted">{cost}</span>
+            </div>
+          ))}
         </div>
-      ))}
-    </div>
+      ) : (
+        <p className="muted">
+          {automation.group === "not_on_yet"
+            ? "Not yet. It stays off until it has run once and you've seen what it does."
+            : "Not yet. This is the first time."}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -250,6 +255,7 @@ export function AutomationPane({
   const { data: routines } = useQuery({ ...routinesQuery, enabled: isMade(automation) });
   const routine = routines?.find(({ runs_as }) => runs_as === automation.routine);
   const routineWrites = useRoutineWrites();
+  const trouble = troubleOf(automation);
   const { data: spaces } = useQuery(spacesQuery);
   const space = automation.space_id
     ? spaces?.find((s) => s.id === automation.space_id)?.name
@@ -260,13 +266,20 @@ export function AutomationPane({
         <h2>{automation.name}</h2>
         <p className="muted">{[KINDS[automation.kind].label, space].filter(Boolean).join(" · ")}</p>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Buttons {...{ automation, state, writes, routine, writing }} />
-      </div>
-      <OpenedCard automation={automation} state={state} writes={writes} />
+      {automation.kind === "routine" && <Trouble automation={automation} />}
+      {!trouble && (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <Buttons {...{ automation, state, writes, routine, writing }} />
+          </div>
+          <OpenedCard automation={automation} state={state} writes={writes} />
+        </>
+      )}
       <div className="aside">
         <div className="page">
-          <p className="read">{whatItDoes(format, automation)}</p>
+          {/* While it is broken, what happened is what matters: the rest is under it, and stays open */}
+          {trouble && <WhatHappened automation={automation} />}
+          {!trouble && <p className="read">{whatItDoes(format, automation)}</p>}
           {automation.routine === "mail.sort" && <SortedMail />}
           {routine && (
             <RoutineParts
@@ -278,10 +291,7 @@ export function AutomationPane({
               }}
             />
           )}
-          <section className="sec">
-            <h2>What happened</h2>
-            <Runs automation={automation} />
-          </section>
+          {!trouble && <WhatHappened automation={automation} />}
         </div>
         <Facts automation={automation} empty={routine ? isEmpty(routine) : false} />
       </div>

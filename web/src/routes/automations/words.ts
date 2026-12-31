@@ -3,7 +3,7 @@
 
 import { ApiError } from "@/api/client";
 import type { Formatter } from "@/lib/format";
-import { type Automation, isMade, type Run } from "./data";
+import { type Automation, isMade, type Repair, type Run, troubleOf } from "./data";
 
 /** Its name inside a sentence: "Pause the invoice check", "Pause when the parcel ships". */
 export function inSentence(automation: Automation): string {
@@ -35,7 +35,7 @@ function whenItComes(format: Formatter, automation: Automation, now: Date): stri
 
 /** Why nothing may come for now: the calendar of the event it waits for can't be read. */
 function cannotRead(automation: Automation): string {
-  return automation.waits?.unread ? " I can't read its calendar right now, so I'm waiting." : "";
+  return automation.waits?.unread ? " I can't read it right now, so I'm waiting." : "";
 }
 
 /** An email nobody answered yet: "If nobody answers by then, a follow-up is in your Inbox on Fri 18/12 at 09:00". */
@@ -78,6 +78,8 @@ export function pausedWords(format: Formatter, automation: Automation): string |
 
 /** The line under its name in the list. */
 export function subLine(format: Formatter, automation: Automation): string | null {
+  const trouble = troubleOf(automation);
+  if (trouble) return trouble.state === "mending" ? "I'm fixing it" : "One part needs your answer";
   if (automation.group === "not_on_yet") return "Try it once to turn it on";
   if (automation.group === "failed") return "Its last run didn't work";
   return pausedWords(format, automation);
@@ -117,15 +119,54 @@ const ENDED: Record<Exclude<Run["status"], "finished">, string> = {
 };
 
 /** How one run went: "Tried once. Nothing to say". */
-export function runWords(run: Run): string {
+function runWords(run: Run): string {
   const words = run.status === "finished" ? RESULTS[run.result ?? "silent"] : ENDED[run.status];
   return run.trigger === "test_fire" ? `Tried once. ${words}` : words;
 }
 
-/** When one run started: its time today, its day before. */
-export function runWhen(format: Formatter, run: Run, now = new Date()): string {
-  const day = format.day(run.started_at, now);
-  return day === "Today" ? format.time(run.started_at) : day;
+/** When something happened: its time today, its day before. */
+function happenedAt(format: Formatter, at: string, now = new Date()): string {
+  const day = format.day(at, now);
+  return day === "Today" ? format.time(at) : day;
+}
+
+const TRIES = ["first", "second", "third"];
+
+function repairWords({ state, tries }: Repair): string {
+  const nth = TRIES[Math.max(tries, 1) - 1] ?? "last";
+  if (state === "mending") return `Fixing it, ${nth} try`;
+  if (state === "mended") return `Fixed it, ${nth} try`;
+  if (state === "stuck") return `${nth.slice(0, 1).toUpperCase()}${nth.slice(1)} try failed`;
+  return "I couldn't work on it then";
+}
+
+export interface Happened {
+  key: string;
+  when: string;
+  words: string;
+  cost: string;
+}
+
+/** Its last runs, and what broke in them with what came of it, the latest first. */
+export function whatHappened(format: Formatter, { runs, repairs }: Automation): Happened[] {
+  const ran = runs.map((run) => ({
+    key: run.id,
+    at: run.started_at,
+    words: runWords(run),
+    cost: run.status === "missed" ? "" : format.dollars(run.cost),
+  }));
+  const broke = repairs.flatMap((repair) => [
+    {
+      key: `${repair.id} after`,
+      at: repair.ended_at ?? repair.broke_at,
+      words: repairWords(repair),
+      cost: format.dollars(repair.cost),
+    },
+    { key: repair.id, at: repair.broke_at, words: "Broke", cost: "" },
+  ]);
+  return [...broke, ...ran]
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+    .map(({ at, ...rest }) => ({ ...rest, when: happenedAt(format, at) }));
 }
 
 const REFUSED: Record<string, string> = {

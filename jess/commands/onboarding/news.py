@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
+from jess.commands.decisions.kinds import AnyAnswer, CardWords, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ChooseAnswer, ChoosePayload, Markdown, Option, Template, Title
 from jess.commands.decisions.views import DecisionView
@@ -30,6 +30,7 @@ class NewSetup(DecisionKind):
 
     name = "onboarding.new"
     template = Template.CHOOSE
+    words = CardWords.OURS
     undated = "A suggestion: nothing waits for it"
 
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:

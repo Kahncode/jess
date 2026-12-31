@@ -21,6 +21,7 @@ from tests.fake_mcp import ADDRESS, HOST
 from tests.fake_openrouter import Reply, calls, says
 from tests.finding_desk import ELSEWHERE, GUIDE, FindingDesk, drafted, finding_desk, writes
 from tests.mcp_desk import offered
+from tests.test_chat_cards import about, answer, asked, shown, states
 
 SEARCHES, OPENS = calls("web_search", query="Ledgerly MCP server"), calls("web_open", address=GUIDE)
 ASKED = "Connect my Ledgerly"
@@ -45,10 +46,10 @@ def _proposes(told: str) -> Reply:
     return calls("connections_propose", id=re.findall(r'\\?"id\\?":\s*\\?"([0-9a-f-]{36})', told)[-1])
 
 
-async def _in_a_chat(desk: FindingDesk, *steps: Reply) -> dict[str, Any]:
+async def _in_a_chat(desk: FindingDesk, *steps: Reply, chat_id: str | None = None) -> dict[str, Any]:
     chat = desk.web.chat
     chat.outside.answers = [calls("connections_find", wanted="Ledgerly"), *steps, _proposes, says("It is on the card.")]
-    return await chat.talk(ASKED)
+    return await chat.talk(ASKED, chat_id)
 
 
 async def test_asking_in_a_chat_ends_in_a_working_connection(desk: FindingDesk) -> None:
@@ -131,6 +132,17 @@ async def test_one_you_said_no_to_comes_back_only_when_you_ask(desk: FindingDesk
     assert again["connections"][0]["card"]["state"] == "open"
 
 
+async def test_what_a_chat_found_is_not_also_its_next_inbox_card(desk: FindingDesk) -> None:
+    chat = desk.web.chat
+    (card,) = await asked(chat, "the boiler")
+    chat_id = await about(chat, card)
+    found = await _in_a_chat(desk, SEARCHES, OPENS, writes(drafted()), chat_id=chat_id)
+    await answer(chat, card)
+
+    assert [each["card"]["state"] for each in found["connections"]] == ["open"]
+    assert await shown(chat, chat_id) == states((card, "answered"))
+
+
 def test_a_package_is_kept_only_as_its_page_has_it() -> None:
     page = "<pre>uvx ledgerly-mcp</pre> with LEDGERLY_KEY, on api.ledgerly.example"
     package = {"kind": "package", "address": "", "command": "uvx", "arguments": ["ledgerly-mcp"]}
@@ -160,8 +172,8 @@ def test_a_package_that_starts_many_servers_is_another_for_each() -> None:
 
 async def test_what_you_type_may_be_no_configuration_and_no_key(desk: FindingDesk) -> None:
     pasted = json.dumps({"mcpServers": {"Ledger": {"url": ADDRESS, "headers": {"X-Key": "hunter2"}}}})
-    for asked, code in ((pasted, "is_a_configuration"), ("Ledgerly sk-or-v1-" + "7c0e21ab" * 8, "key_in_answer")):
-        assert (await desk.web.chat.write("POST", "/mcp/found", {"asked": asked}, 422))["error"] == code
+    for typed, code in ((pasted, "is_a_configuration"), ("Ledgerly sk-or-v1-" + "7c0e21ab" * 8, "key_in_answer")):
+        assert (await desk.web.chat.write("POST", "/mcp/found", {"asked": typed}, 422))["error"] == code
 
 
 def test_no_service_is_named_where_connections_are_found() -> None:

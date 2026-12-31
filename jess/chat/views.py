@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy import Row, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.chat.cards import has_card_in_hand, read_cards
 from jess.chat.changed import ChangedTask, needs_yes, not_undone, read_approvals, read_changed
 from jess.chat.pictures import PictureRef, picture_refs
 from jess.chat.runs_of import runs_behind
@@ -119,6 +120,8 @@ class ChatView(BaseModel):
     # The turn at work: its stream is `GET /api/runs/{id}/events`
     replying: UUID | None
     question: DecisionView | None
+    # Those of the Inbox it is about: the ones closed, then the one in hand, with what is beside it. Empty: about none
+    cards: list[DecisionView]
     # What its turns asked your yes for, answered or not
     approvals: list[DecisionView]
     # What was found to connect, and shown in it
@@ -164,6 +167,8 @@ async def _listed(session: AsyncSession, chat: Chat) -> ChatListed:
         state = "question"
     elif await turn_at_work(session, chat.id) is not None:
         state = "replying"
+    elif await has_card_in_hand(session, chat.id):
+        state = "question"
     elif await needs_yes(session, chat.id):
         state = "needs_yes"
     elif await waits_in_chat(session, chat.id):
@@ -211,6 +216,7 @@ async def read_chat(session: AsyncSession, chat_id: UUID) -> ChatView:
         made=await read_made(session, chat_id),
         replying=await turn_at_work(session, chat_id),
         question=None if card is None else await read_decision(session, card),
+        cards=await read_cards(session, chat_id),
         approvals=await read_approvals(session, chat_id),
         connections=await found_in_chat(session, chat_id),
         changed=await read_changed(session, chat_id),

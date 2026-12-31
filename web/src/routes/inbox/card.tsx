@@ -9,7 +9,6 @@ import type { Action } from "@/components/actions";
 import { type Answers, type ButtonAnswer, DecisionCard } from "@/components/decision";
 import { FailureCard } from "@/components/failure";
 import { Markdown } from "@/components/markdown";
-import type { Formatter } from "@/lib/format";
 import { AccountCard } from "@/routes/inbox/account-card";
 import { AgentAdded } from "@/routes/inbox/agent-card";
 import { ApproveCard } from "@/routes/inbox/approve-card";
@@ -21,6 +20,7 @@ import {
   isInjection,
   isKit,
   isRestoreTest,
+  isStuck,
   isUncertain,
   isWeeklyReview,
 } from "@/routes/inbox/data";
@@ -30,20 +30,13 @@ import { HandOff, MailDraft, WriteReply } from "@/routes/inbox/mail-cards";
 import { isHandOff, isMailDraft, isWriteReply } from "@/routes/inbox/mail-data";
 import { MailDay, Strangers } from "@/routes/inbox/mail-day";
 import { KitCard } from "@/routes/inbox/kit-card";
-import { besideOf, type BesideOf, FAILED, footOf } from "@/routes/inbox/time-words";
+import { besideOf, type BesideOf, decideBy, FAILED } from "@/routes/inbox/time-words";
 import { ServiceCard } from "@/routes/inbox/service-card";
 import { serviceAddress } from "@/routes/inbox/service-words";
 import { OfferedRule } from "@/routes/rules/offered";
 import { BACKUPS, BUCKET_SETUP } from "@/routes/settings/backups-data";
 import { useFormat } from "@/shell/format";
 import { useAssistant } from "@/lib/theme";
-
-function decideBy(card: Card, soon: boolean, format: Formatter) {
-  const own = footOf(card, soon, format);
-  if (own) return own;
-  if (!card.decide_by) return { text: "No rush" };
-  return { text: `Decide by ${format.when(card.decide_by)}`, soon };
-}
 
 function Unknown({ title }: { title: string | undefined }) {
   const { name } = useAssistant();
@@ -148,13 +141,16 @@ function Question({ card, soon, across, onLater, ...on }: { card: Card } & Askin
   );
 }
 
-/** The answers of a failure's card (jess/commands/runs/cards.py; off_site.py and restore_test.py of jess/commands/backups). */
+/** The answers of a failure's card (jess/commands/runs/cards.py; cards.py of jess/commands/repairs; off_site.py and restore_test.py of jess/commands/backups). */
 const FAILURE_ACTIONS: Record<string, Action> = {
   try_now: "run",
   stop: "close",
   replace_key: "connect",
   see_backups: "show",
   leave: "close",
+  leave_out: "skip",
+  try_again: "run",
+  pause: "pause",
 };
 /** The answers that only open a page: the card stays until what failed works. */
 const FAILURE_PAGES: Record<string, string> = {
@@ -162,7 +158,7 @@ const FAILURE_PAGES: Record<string, string> = {
   see_backups: BACKUPS,
 };
 
-/** A routine that keeps failing, or a restore test that failed: its failed mark, what that means, and its answers as plain buttons. */
+/** A routine that keeps failing, a part of one that couldn't be mended, or a restore test that failed: its failed mark, what that means, and its answers as plain buttons. */
 function Failed({ card, ...on }: { card: Card } & Answering) {
   const keys = useCardKeys();
   const router = useRouter();
@@ -284,7 +280,8 @@ export function InboxCard({
   if (isKit(card)) return <KitCard card={card} />;
   if (isAccount(card)) return <Account card={card} soon={soon} {...on} />;
   if (isWeeklyReview(card)) return <WeeklyReview card={card} {...on} />;
-  if (card.kind === FAILED || isRestoreTest(card)) return <Failed card={card} {...on} />;
+  if (card.kind === FAILED || isRestoreTest(card) || isStuck(card))
+    return <Failed card={card} {...on} />;
   if (serviceAddress(card)) return <Service card={card} soon={soon} onLater={onLater} {...on} />;
   const added = besideOf(card, "agent");
   if (added) return <Added card={card} beside={added} soon={soon} onLater={onLater} {...on} />;

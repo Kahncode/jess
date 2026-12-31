@@ -49,6 +49,11 @@ async def passed(session: AsyncSession, digest: str) -> bool | None:
     return (await session.execute(query)).scalar_one_or_none()
 
 
+async def note_check(session: AsyncSession, digest: str, *, came_out: bool) -> None:
+    row = {"id": uuid7(), "user_id": await require_user(session), "digest": digest, "passed": came_out}
+    await session.execute(insert(SkillCheck).values(**row).on_conflict_do_nothing())
+
+
 async def check(held: HeldRun, name: str, content: Content) -> None:
     """`SkillNotReadyError` unless this version's example passes. No transaction is open meanwhile."""
     async with held.record.transaction() as session:
@@ -58,8 +63,7 @@ async def check(held: HeldRun, name: str, content: Content) -> None:
             raise SkillNotReadyError(name, NO_EXAMPLE)
         known = await _comes_out(held, name, content, content.example)
         async with held.record.transaction() as session:
-            row = {"id": uuid7(), "user_id": await require_user(session), "digest": content.digest, "passed": known}
-            await session.execute(insert(SkillCheck).values(**row).on_conflict_do_nothing())
+            await note_check(session, content.digest, came_out=known)
     if not known:
         raise SkillNotReadyError(name, FAILED)
 

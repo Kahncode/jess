@@ -20,6 +20,7 @@ from jess.db.calendar_models import CalendarEventRow
 from jess.db.calendar_write_models import EventChangeRow
 from jess.db.connection_models import CalendarRow
 from jess.db.effect_models import EffectRow
+from jess.db.item_work_models import ItemWork
 from jess.db.models import Change, ChangeSet, Item, ItemEvent, Label, WaitingOn
 from jess.db.people_models import Organisation, Person
 from jess.db.time_models import Run
@@ -69,8 +70,18 @@ def _whole_is_outside() -> ColumnElement[bool]:
     waits = select(WaitingOn.item_id).where(WaitingOn.id.in_(_changed("waiting_on", "who", "what")))
     noted = select(ItemEvent.item_id).join(Run, Run.id == ItemEvent.run_id).where(Run.tainted, ItemEvent.text != "")
     working = select(AgentNote.item_id).where(AgentNote.id.in_(_changed("agent_notes", "link")))
+    at_it = (
+        select(ItemWork.item_id).join(Run, Run.id == ItemWork.run_id).where(Run.tainted, ItemWork.doing.is_not(None))
+    )
     wrote = _changed("items", "title", "body")
-    return or_(Item.tainted, Item.id.in_(wrote), Item.id.in_(waits), Item.id.in_(noted), Item.id.in_(working))
+    return or_(
+        Item.tainted,
+        Item.id.in_(wrote),
+        Item.id.in_(waits),
+        Item.id.in_(noted),
+        Item.id.in_(working),
+        Item.id.in_(at_it),
+    )
 
 
 async def outside_items(session: AsyncSession, titles: Collection[UUID], whole: Collection[UUID] = ()) -> set[UUID]:

@@ -1,7 +1,7 @@
 """A row in every table of user data, written by the code that writes it in Jess."""
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import LiteralString
 from uuid import UUID
@@ -43,7 +43,9 @@ from jess.commands.tidying.looking import digests, note_looked_at
 from jess.commands.updates.results import ReportedResult, record_result
 from jess.db.chat_models import Chat, HandedWork
 from jess.db.connection_models import CalendarRow
+from jess.db.item_work_models import ItemWork
 from jess.db.model_models import EmbeddingModel, SpeechModel, VoiceModel
+from jess.db.research_models import TaskResearch
 from jess.db.run_models import RunReached, ToolCall
 from jess.db.user import require_user
 from jess.providers.events import CalendarEvent, EventStatus, ReadEvents
@@ -108,6 +110,7 @@ FILLING = [
     "travel.follow_google",
     "trust.set_rule",
     "updates.offer",
+    "work.offer",
     "workspaces.more_room",
     "writing.add_part",
 ]
@@ -121,6 +124,31 @@ _READ: LiteralString = (
 _SKILLS: list[LiteralString] = [
     "INSERT INTO skill_uses (run_id, skill, user_id) SELECT id, 'theme', user_id FROM runs LIMIT 1",
     "INSERT INTO skill_checks (id, user_id, digest, passed) VALUES (uuidv7(), jess_user_id(), repeat('a', 64), true)",
+    # And what the weekly upkeep looked at
+    (
+        "INSERT INTO library_looks (id, user_id, kind, name, digest)"
+        " VALUES (uuidv7(), jess_user_id(), 'skill', 'theme', repeat('a', 64))"
+    ),
+]
+# The state of a task that was looked at for work to offer
+_LOOKED: LiteralString = (
+    "INSERT INTO work_looks (id, user_id, item_id, words, seen_at) VALUES (uuidv7(), jess_user_id(), :item, '', now())"
+)
+# What Jess learns from its work: a script that broke, a task asked for in a chat, and a chat looked back on
+_LEARNED: list[LiteralString] = [
+    (
+        "INSERT INTO script_repairs (id, user_id, script, version, digest, state, run_id)"
+        " SELECT uuidv7(), user_id, 'total', repeat('a', 40), repeat('0', 64), 'mended', id FROM runs LIMIT 1"
+    ),
+    (
+        "INSERT INTO asked_tasks (id, user_id, task_id, run_id, chat_id, said, words, steps)"
+        " SELECT uuidv7(), c.user_id, uuidv7(), r.id, c.id, 'Add these up', '{add}', '{items_read}'"
+        " FROM chats c, runs r LIMIT 1"
+    ),
+    (
+        "INSERT INTO look_backs (id, user_id, chat_id, run_id)"
+        " SELECT uuidv7(), c.user_id, c.id, r.id FROM chats c, runs r LIMIT 1"
+    ),
 ]
 PLANNING_ROWS: list[LiteralString] = [
     # What a rule in your own words answered, kept by the plan that asked it
@@ -159,7 +187,8 @@ async def fill(session: AsyncSession) -> None:
     await fill_imports(session)
     await fill_planning_tables(session, item.id)
     await fill_run_tables(session, item.id)
-    for statement in (_READ, *_SKILLS):
+    await session.execute(text(_LOOKED), {"item": item.id})
+    for statement in (_READ, *_SKILLS, *_LEARNED):
         await session.execute(text(statement))
     await fill_writing(session)
     await fill_push(session)
@@ -251,7 +280,21 @@ async def fill_run_tables(session: AsyncSession, item_id: UUID) -> None:
             session, "people/Marta.md", "Prefers email", (RunAtWork(run_id, tainted=False, chat_id=None), None)
         )
     chat_id = (await session.execute(select(Chat.id).limit(1))).scalar_one()
+    in_chat = (
+        "INSERT INTO chat_cards (id, user_id, chat_id, decision_id) SELECT uuidv7(), user_id, :chat, id FROM decisions"
+    )
+    await session.execute(text(f"{in_chat} LIMIT 1"), {"chat": chat_id})
     work = {"user_id": call["user_id"], "chat_id": chat_id, "run_id": run_id}
     await session.execute(insert(HandedWork).values(id=uuid.uuid7(), title="Skis", task="Compare", makes="It", **work))
+    at_work = {"user_id": call["user_id"], "item_id": item_id, "run_id": run_id, "state": "working"}
+    await session.execute(insert(ItemWork).values(id=uuid.uuid7(), **at_work))
+    looked = {
+        "user_id": call["user_id"],
+        "item_id": item_id,
+        "run_id": run_id,
+        "for_day": date(2026, 12, 25),
+        "digest": "-",
+    }
+    await session.execute(insert(TaskResearch).values(id=uuid.uuid7(), **looked))
     pages = await in_files(brain_files(session).pages)
     await note_looked_at(session, digests(pages))

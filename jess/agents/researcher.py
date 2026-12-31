@@ -36,7 +36,7 @@ async def on_the_web(held: HeldRun, question: str) -> OnTheWeb:
     """What a researcher of this question starts with: the addresses in it that it may open."""
     async with held.work().transaction() as session:
         asked = addresses_in(question, bare=True)
-        given = await _yours(session, held, asked) if asked else asked
+        given = await may_open(session, held, asked) if asked else asked
     return OnTheWeb(given=set(given), unread=_unread(question, asked - given))
 
 
@@ -77,7 +77,7 @@ def _unread(question: str, refused: set[str]) -> dict[str, str]:
     return unread
 
 
-async def _yours(session: AsyncSession, held: HeldRun, asked: set[str]) -> set[str]:
+async def may_open(session: AsyncSession, held: HeldRun, asked: set[str]) -> set[str]:
     """Of these, those the researcher may open. All, for a run that read nothing of anyone else's."""
     run = await session.get_one(Run, held.id, populate_existing=True)
     if not run.tainted:

@@ -22,6 +22,8 @@ _SCHEMA = (
     """CREATE TABLE IF NOT EXISTS grants (
         id TEXT PRIMARY KEY, content TEXT NOT NULL, expires_at TEXT NOT NULL, used_at TEXT
     )""",
+    # Of a grant for several uses of a tool: those that went out
+    "CREATE TABLE IF NOT EXISTS grant_uses (grant_id TEXT NOT NULL, use INTEGER NOT NULL, PRIMARY KEY (grant_id, use))",
     "CREATE TABLE IF NOT EXISTS trust_rules (user_id TEXT PRIMARY KEY, content TEXT NOT NULL)",
 )
 _KEPT = timedelta(days=1)
@@ -35,6 +37,7 @@ class AllowedEffects:
         with transaction(self._path) as db:
             now = datetime.now(UTC)
             _ready(db).execute("DELETE FROM grants WHERE expires_at < ?", (_text(now - _KEPT),))
+            db.execute("DELETE FROM grant_uses WHERE grant_id NOT IN (SELECT id FROM grants)")
             db.execute(
                 "INSERT OR IGNORE INTO grants VALUES (?, ?, ?, NULL)",
                 (str(grant.id), grant.model_dump_json(), _text(grant.expires_at)),
@@ -64,12 +67,24 @@ def _use(db: sqlite3.Connection, request: ForwardRequest | McpRequest | McpUse, 
     grant, now = Grant.model_validate_json(found[0]), datetime.now(UTC)
     asked = (request.user, request.connection, effect.action, effect.digest, effect.target, effect.version)
     given = (grant.user, grant.connection, grant.action, grant.digest, grant.target, grant.version)
-    asked = (*asked, effect.event, effect.mail, effect.send, effect.file, effect.tool)
-    given = (*given, grant.event, grant.mail, grant.send, grant.file, grant.tool)
+    asked = (*asked, effect.event, effect.mail, effect.send, effect.file)
+    given = (*given, grant.event, grant.mail, grant.send, grant.file)
     if asked != given or grant.expires_at <= now:
+        return False
+    if grant.uses:
+        return _use_one(db, grant, effect)
+    if effect.tool != grant.tool:
         return False
     db.execute("UPDATE grants SET used_at = ? WHERE id = ?", (_text(now), str(effect.grant)))
     return True
+
+
+def _use_one(db: sqlite3.Connection, grant: Grant, effect: Claim) -> bool:
+    """One of the uses it is for, unless that one went out. The others still may."""
+    if effect.tool not in grant.uses:
+        return False
+    row = (str(grant.id), grant.uses.index(effect.tool))
+    return db.execute("INSERT OR IGNORE INTO grant_uses VALUES (?, ?)", row).rowcount == 1
 
 
 def _unseen(db: sqlite3.Connection, request: ForwardRequest | McpRequest | McpUse, effect: Claim) -> bool:

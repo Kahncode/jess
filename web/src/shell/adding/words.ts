@@ -88,6 +88,10 @@ export function became({ things }: Pick<Review, "things">, around: Around): Beca
       words: `${count(proposed, "thing")} to look at. Nothing is added yet`,
       review: "needs-you",
     };
+  // No task to add: Jess offers it as work of its own, on a card
+  const left = things.filter(({ outcome }) => outcome !== "nothing" && outcome !== "skipped");
+  if (left.length > 0 && left.every(({ outcome }) => outcome === "offered"))
+    return { words: "Nothing to add in it. I'm looking at what I could do" };
   if (!only || things.every(({ outcome }) => outcome === "nothing" || outcome === "skipped"))
     return { words: "Nothing to add in it" };
   if (things.length === 1) {

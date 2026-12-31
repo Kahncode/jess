@@ -66,6 +66,7 @@ export const chat = (id: string, more: Partial<Chat> = {}): Chat => ({
   messages: [],
   replying: null,
   question: null,
+  cards: [],
   approvals: [],
   connections: [],
   changed: [],

@@ -32,6 +32,9 @@ USER_SETTING = "jess.user_id"
 # `user_id` is recorded, as tests/test_user_data.py checks
 BOOKKEEPING_TABLES = frozenset(
     {
+        "asked_tasks",
+        "look_backs",
+        "script_repairs",
         "users",
         "change_sets",
         "changes",
@@ -73,7 +76,13 @@ BOOKKEEPING_TABLES = frozenset(
         "found_connections",
         "message_pictures",
         "chat_items",
+        "chat_cards",
         "handed_work",
+        # The engine's, beside the tasks it is on: an undo of what it made leaves how it went
+        "item_work",
+        "task_research",
+        # So is what it looked at for work to offer
+        "work_looks",
         "secrets",
         "secret_uses",
         "connection_reads",
@@ -99,11 +108,13 @@ BOOKKEEPING_TABLES = frozenset(
         # The checks of the script library, and what runs read of it
         "library_checks",
         "library_reads",
+        "library_looks",
         "source_segments",
         "source_reviews",
         # What was in a dump that is gone since (`jess.db.import_models`). Of a piece, only what was decided and what it
         # became is recorded (migration 0091)
         "imports",
+        "import_apps",
         "import_files",
         "import_pieces",
         # Of a part, only your answer (migration 0111)

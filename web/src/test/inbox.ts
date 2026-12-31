@@ -63,8 +63,11 @@ export const press = (key: string) => {
 export const tap = (name: RegExp | string) => {
   fireEvent.click(screen.getByRole("button", { name }));
 };
+/** The keys on the open card's answers: "Talk about it", under it, has its own. */
 export const keysShown = () =>
-  [...document.querySelectorAll(".inbox-scroll kbd")].map((kbd) => kbd.textContent);
+  [...document.querySelectorAll(".inbox-scroll kbd")]
+    .filter((kbd) => !kbd.closest("button")?.textContent.startsWith("Talk about it"))
+    .map((kbd) => kbd.textContent);
 export const fillRent = () => {
   fireEvent.change(screen.getByRole("textbox", { name: "Rent (EUR)" }), {
     target: { value: "1200" },

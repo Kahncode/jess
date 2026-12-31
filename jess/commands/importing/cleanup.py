@@ -20,6 +20,8 @@ from jess.commands.imports.views import Decision, get_import
 from jess.commands.items.common import OriginKind
 from jess.commands.items.create import CreateItem
 from jess.commands.layer import Actor, Command, Done, execute
+from jess.commands.mcp.using import usable_tools
+from jess.db.import_app_models import ImportApp
 from jess.db.import_models import ImportPiece, ImportRow
 
 CARD, MATTER = "imports.cleanup", "import_cleanup:"
@@ -91,6 +93,8 @@ async def _notes(session: AsyncSession, row: ImportRow) -> str:
         "Stop reminding me of those tasks, and don't add to them. Don't delete anything.",
         _list(list(places)),
     ]
+    if await _app_acts(session, row.id):
+        said.append("Jess can archive or delete there what you kept: say so in the chat of this import. It asks once.")
     if jobs:
         said += [
             "These ran by themselves there, and Jess doesn't run them yet. Stop each only once it does:",
@@ -100,6 +104,14 @@ async def _notes(session: AsyncSession, row: ImportRow) -> str:
     if others:
         said.append("The notes, scripts and skills there haven't come over yet: keep them.")
     return "\n\n".join([*said, "To paste there:", "\n".join(f"> {line}" for line in "\n".join(message).splitlines())])
+
+
+async def _app_acts(session: AsyncSession, import_id: UUID) -> bool:
+    """It came from an app you connected, that has an action you turned on."""
+    app = await session.get(ImportApp, import_id)
+    if app is None or app.server_id is None:
+        return False
+    return any(each.server_id == app.server_id and each.pin.acts for each in await usable_tools(session))
 
 
 def _list(names: list[str]) -> str:

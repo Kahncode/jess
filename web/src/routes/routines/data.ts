@@ -2,12 +2,14 @@
 // Shown on a routine's page in Automations and on the onboarding's card.
 
 import { api, dataOf, type Schemas } from "@/api/client";
+import { addUnits } from "@/routes/projects/repeats";
 import { liveQuery } from "@/shell/live";
 
 export type MadeRoutine = Schemas["RoutineListed"];
 export type RoutineSpec = Schemas["RoutineSpec"];
 export type PartView = Schemas["RoutinePartView"];
 export type PartSpec = Schemas["RoutinePartSpec"];
+export type Part = PartSpec["part"];
 export type OwnPart = Schemas["OwnPart"];
 export type Schedule = Schemas["Schedule"];
 export type Tried = Schemas["TriedPart"];
@@ -44,6 +46,22 @@ export const slowBurnQuery = liveQuery({
   queryFn: async () => dataOf(await api.GET("/api/slow-burn/spaces")),
   tables: ["spaces"],
 });
+
+/** How far ahead an event can be picked. */
+const AHEAD_DAYS = 90;
+
+/** What is in your calendars from this day on. */
+export const comingQuery = (day: string) =>
+  liveQuery({
+    queryKey: ["routines", "coming", day],
+    queryFn: async () => {
+      const starts_at = `${day}T00:00:00Z`;
+      const ends_at = `${addUnits(day, AHEAD_DAYS, "days")}T00:00:00Z`;
+      const query = { starts_at, ends_at };
+      return dataOf(await api.GET("/api/calendar/events", { params: { query } }));
+    },
+    tables: ["calendar_events", "calendars"],
+  });
 
 /** Every part is off, or there is none: it doesn't run. */
 export const isEmpty = (routine: MadeRoutine) => !routine.parts.some((part) => part.is_on);

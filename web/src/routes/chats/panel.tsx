@@ -17,7 +17,8 @@ import { spacesQuery } from "@/shell/queries";
 import { ChatCard } from "./chat-card";
 import { AboutFound } from "./connect-card";
 import type { Chat } from "./data";
-import { changeWords, forYourYes, toConnect } from "./words";
+import { InYourInbox } from "./inbox-cards";
+import { changeWords, forYourYes, inHand, toConnect } from "./words";
 
 // The first ones: a chat that went over a whole project is about more than a panel shows
 const MOST_ITEMS = 5;
@@ -61,7 +62,11 @@ function About({ item }: { item: Schemas["ItemRef"] }) {
 
 export function Panel({ chat, back }: { chat: Chat; back: string }) {
   const format = useFormat();
-  const { changed, items, made, page } = chat;
+  const { cards, changed, made, page } = chat;
+  // Gone through card by card, it is about the task of the one in hand
+  const items = cards.length
+    ? chat.items.filter(({ id }) => id === inHand(chat)?.item_id)
+    : chat.items;
   const { refused } = useAnswers();
   return (
     <>
@@ -71,6 +76,7 @@ export function Panel({ chat, back }: { chat: Chat; back: string }) {
       {toConnect(chat).map((view) => (
         <AboutFound key={view.id} view={view} />
       ))}
+      <InYourInbox chat={chat} />
       {made && (
         <section className="sec">
           {made.so_far && <h3>So far</h3>}

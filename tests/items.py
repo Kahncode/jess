@@ -44,6 +44,7 @@ async def big_project(session: AsyncSession, space_id: UUID, size: int) -> UUID:
             text(
                 f"INSERT INTO items ({columns}) SELECT uuidv7(), jess_user_id(), :space, p.id, p.title || ' task ' || n,"  # noqa: S608
                 " 'task', 'finite', 'you' FROM items p, generate_series(1, 9) n WHERE p.parent_id = :project"
+                " ORDER BY p.id, n"
             ),
             {"space": space_id, "project": project.id},
         )

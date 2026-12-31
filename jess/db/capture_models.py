@@ -100,11 +100,11 @@ class CaptureThing(Base):
     __table_args__ = (
         UniqueConstraint("capture_id", "position"),
         CheckConstraint(
-            "outcome IN ('added', 'matched', 'asked', 'proposed', 'skipped', 'nothing', 'unsorted', 'remembered')",
+            "outcome IN ('added', 'matched', 'asked', 'proposed', 'skipped', 'nothing', 'unsorted', 'remembered', 'offered')",
             name="outcome",
         ),
         CheckConstraint(
-            "(outcome IN ('proposed', 'skipped', 'nothing', 'remembered')) = (item_id IS NULL)", name="item"
+            "(outcome IN ('proposed', 'skipped', 'nothing', 'remembered', 'offered')) = (item_id IS NULL)", name="item"
         ),
     )
 

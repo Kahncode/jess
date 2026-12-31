@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.answering import DismissDecision
 from jess.commands.decisions.beside import Beside, FailureBeside
-from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
+from jess.commands.decisions.kinds import AnyAnswer, CardWords, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ChoosePayload, Option, Template
 from jess.commands.decisions.views import DecisionState, DecisionView
@@ -33,6 +33,7 @@ SEE_BACKUPS, LEAVE = "see_backups", "leave"
 class RestoreTestFailed(DecisionKind):
     name = "backups.restore_test"
     template = Template.CHOOSE
+    words = CardWords.OURS
     notifies = NotificationKind.FAILURE
 
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:  # noqa: ARG002

@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.conditions.words import at_moment, zone
 from jess.commands.decisions.beside import Beside, ReminderBeside
-from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
+from jess.commands.decisions.kinds import AnyAnswer, CardWords, DecisionKind, register_kind
 from jess.commands.decisions.templates import ChooseAnswer, ChoosePayload, Option, Template
 from jess.commands.decisions.views import DecisionView
 from jess.commands.items.common import ItemView, Status, get_item, view
@@ -114,6 +114,7 @@ def _reminder_id(card: DecisionView) -> UUID:
 class ReminderCard(DecisionKind):
     name = KIND
     template = Template.CHOOSE
+    words = CardWords.ITEMS
     notifies = NotificationKind.ASKED
 
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:

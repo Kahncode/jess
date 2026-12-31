@@ -17,7 +17,7 @@ from jess.db.models import Item
 from jess.db.routine_models import MadeRoutine, RoutinePart
 from jess.db.time_models import Run
 from jess.library.graph import parsed
-from jess.library.tree import Tree, is_module, is_script, is_test, script_name
+from jess.library.tree import SHARED, Tree, is_module, is_script, is_test, script_name
 
 # Characters: about 40 scripts. The others are found with a search
 INDEX_MAX = 4_000
@@ -100,6 +100,12 @@ async def list_modules(session: AsyncSession, tree: Tree, spaces: Collection[UUI
     return found
 
 
+def shared_offers(tree: Tree) -> list[str]:
+    """What each shared module offers, one a line, for whoever writes a script."""
+    shared = [path for path in sorted(tree) if path.startswith(SHARED) and not is_test(path)]
+    return [f"- {path}: {'; '.join(said)}" for path in shared if (said := offered(tree[path]))]
+
+
 async def _routines(session: AsyncSession) -> dict[str, list[str]]:
     query = (
         select(RoutinePart.script, MadeRoutine.name)
@@ -152,7 +158,9 @@ async def script_index(session: AsyncSession, spaces: Collection[UUID]) -> str |
     When they are too many, those you pinned are in it, then those that ran the most.
     """
     query = select(LibraryFile).where(LibraryFile.in_use.is_not(None))
-    rows = [row for row in (await session.execute(query)).scalars() if is_script(row.path)]
+    # Those that watch hold words of what they watch, and are no use to a conversation
+    rows = (await session.execute(query.where(LibraryFile.path.not_like("library/scripts/watch\\_%")))).scalars()
+    rows = [row for row in rows if is_script(row.path)]
     runs = await _runs(session)
     lines = {
         (name := script_name(row.path)): f"- {name}: {row.description}" for row in rows if is_for(row.space_id, spaces)

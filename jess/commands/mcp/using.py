@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
-from mcp_types import CallToolResult, TextContent
+from mcp_types import CallToolResult, ContentBlock, EmbeddedResource, TextContent
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -146,7 +146,12 @@ async def read(work: Work, client: SecretsClient, tool: Usable, arguments: dict[
 
 
 def _said(answer: CallToolResult) -> str:
-    parts = [each.text if isinstance(each, TextContent) else f"({each.type}, not shown)" for each in answer.content]
+    parts = [each.text if isinstance(each, TextContent) else f"({_kind(each)}, not shown)" for each in answer.content]
     if not parts and answer.structured_content is not None:
         parts = [str(answer.structured_content)]
     return plain("\n\n".join(parts))
+
+
+def _kind(part: ContentBlock) -> str:
+    resource = part.resource if isinstance(part, EmbeddedResource) else None
+    return resource.mime_type if resource is not None and resource.mime_type else part.type

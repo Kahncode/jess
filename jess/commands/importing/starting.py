@@ -88,6 +88,10 @@ async def stop_import(session: AsyncSession, client: SecretsClient, import_id: U
 
 
 async def go_as_asked(session: AsyncSession, client: SecretsClient, import_id: UUID, do: GoingTo) -> None:
+    from jess.commands.from_apps.starting import read_as_asked  # noqa: PLC0415 - it uses the imports
+
+    if await read_as_asked(session, client, import_id, do):
+        return
     if do == "stop":
         await stop_import(session, client, import_id)
     elif do == "pause":

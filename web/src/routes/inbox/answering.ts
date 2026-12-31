@@ -5,6 +5,12 @@ import { useShortcutKey } from "@/shell/shortcut-registry";
 
 export type Answer = Card["answer"] & object;
 
+/**
+ * How long a card that took the place of an answered one ignores presses, when it asks for a yes: a second tap meant for
+ * the question before lands on nothing.
+ */
+export const ARMING_MS = 600;
+
 export interface Answering {
   /** The answer, and what it is in words. */
   onAnswer: (answer: Answer, label: string) => void;
