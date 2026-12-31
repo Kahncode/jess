@@ -13,10 +13,10 @@ from jess.db.import_part_models import ImportPart, ImportThing
 
 
 async def settle_pieces(
-    session: AsyncSession, part: ImportPart, things: Sequence[ImportThing], became: Mapping[UUID, Sequence[UUID]]
+    session: AsyncSession, part: ImportPart, things: Sequence[ImportThing], became: Mapping[UUID, Sequence[Became]]
 ) -> None:
     """
-    `became`: of each thing made, the item of each of its pieces.
+    `became`: of each thing made, what each of its pieces is now.
 
     A file with more in it than one card holds is on several: it is decided with the last of them, by them all.
     """
@@ -33,12 +33,12 @@ async def settle_pieces(
         await decide(session, now)
 
 
-def _decided(things: Sequence[ImportThing], became: Mapping[UUID, Sequence[UUID]]) -> list[Decided]:
+def _decided(things: Sequence[ImportThing], became: Mapping[UUID, Sequence[Became]]) -> list[Decided]:
     """Of each piece, once: kept when anything of it was, else refused by you, else left out by Jess."""
     found: dict[UUID, Decided] = {}
     rank = {Outcome.PROPOSED: 2, Outcome.SKIPPED: 1, Outcome.LEFT_OUT: 0}
     for each in sorted(things, key=lambda thing: -rank[Outcome(thing.outcome)]):
-        item_of = dict(zip(each.piece_ids, became.get(each.id, ()), strict=False))
+        now = dict(zip(each.piece_ids, became.get(each.id, ()), strict=False))
         for piece_id in each.piece_ids:
             if piece_id in found:
                 continue
@@ -47,6 +47,5 @@ def _decided(things: Sequence[ImportThing], became: Mapping[UUID, Sequence[UUID]
             elif each.outcome == Outcome.SKIPPED:
                 found[piece_id] = Decided(piece_id=piece_id, decision=Decision.REFUSED)
             else:
-                item = Became(kind="item", id=item_of[piece_id]) if piece_id in item_of else None
-                found[piece_id] = Decided(piece_id=piece_id, decision=Decision.KEPT, became=item)
+                found[piece_id] = Decided(piece_id=piece_id, decision=Decision.KEPT, became=now.get(piece_id))
     return list(found.values())

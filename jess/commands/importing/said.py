@@ -115,7 +115,7 @@ class SameSaid(_Said):
     pairs: Annotated[list[PairSaid], Field(max_length=300)]
 
 
-def _unsaid(numbers: Collection[int], said: Collection[int]) -> str | None:
+def unsaid(numbers: Collection[int], said: Collection[int]) -> str | None:
     if wrong := sorted(set(said) - set(numbers)):
         return f"There is no text {', '.join(map(str, wrong[:_TOLD]))}"
     if missing := sorted(set(numbers) - set(said)):
@@ -124,7 +124,7 @@ def _unsaid(numbers: Collection[int], said: Collection[int]) -> str | None:
 
 
 def tasks_problem(said: TasksSaid, numbers: Collection[int], known: Known) -> str | None:
-    if wrong := _unsaid(numbers, [each.of for each in (*said.tasks, *said.left_out)]):
+    if wrong := unsaid(numbers, [each.of for each in (*said.tasks, *said.left_out)]):
         return wrong
     if unknown := {each.same_as for each in said.tasks if each.same_as} - known.items.keys():
         return f"No task there is has the name {', '.join(sorted(unknown)[:_TOLD])}"
@@ -135,7 +135,7 @@ def tasks_problem(said: TasksSaid, numbers: Collection[int], known: Known) -> st
 
 
 def rules_problem(said: RulesSaid, numbers: Collection[int], room: int) -> str | None:
-    if wrong := _unsaid(numbers, [each.of for each in (*said.rules, *said.left_out)]):
+    if wrong := unsaid(numbers, [each.of for each in (*said.rules, *said.left_out)]):
         return wrong
     if (length := sum(len(each.line) + 1 for each in said.rules)) > room:
         return f"These lines have {length} characters, and there is room for {room}: keep those that matter most"

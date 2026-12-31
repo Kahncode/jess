@@ -1,18 +1,32 @@
 """Your answers about a part of an import (features §4b): a question, a thing skipped or taken back, then Keep or Skip."""
 
+from collections.abc import Sequence
 from typing import Self
 from uuid import UUID
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.brain.recorded import settle
 from jess.commands.decisions.views import database_now
-from jess.commands.importing.becoming import BECOMES, KeptOption, Outcome, RuleBecomes, TaskBecomes
+from jess.commands.importing.authors import ask_by_folder
+from jess.commands.importing.becoming import (
+    BECOMES,
+    AnyBecomes,
+    KeptOption,
+    Outcome,
+    PartKind,
+    RuleBecomes,
+    TaskBecomes,
+)
 from jess.commands.importing.keeping import Keeping, keep_rules
+from jess.commands.importing.keeping_notes import keep_notes
 from jess.commands.importing.moving import queue_next
 from jess.commands.importing.proposing import get_part, pieces_of, questions_of, things_of
 from jess.commands.importing.reading import of_table
 from jess.commands.importing.settling import settle_pieces
+from jess.commands.imports.deciding import Became
+from jess.commands.imports.views import get_import
 from jess.commands.layer import Command, CommandError, Done, NotFoundError
 from jess.db.import_part_models import ImportPart, ImportQuestion, ImportThing
 
@@ -118,6 +132,8 @@ class AnswerQuestion(Command[None]):
                 await _set(session, thing.id, becomes=thing.becomes, outcome=outcome)
         answered = update(ImportQuestion).where(ImportQuestion.id == question.id).values(answer=self.option)
         await session.execute(answered)
+        await session.refresh(question)
+        await ask_by_folder(session, part, question, (await get_import(session, part.import_id)).source)
         return Done(f"{question.title} {option.label}", None)
 
     @classmethod
@@ -144,18 +160,30 @@ class KeepPart(Command[None]):
             if each.id in self.skipped_ids and each.outcome == Outcome.PROPOSED:
                 each.outcome = Outcome.SKIPPED
                 await _set(session, each.id, outcome=Outcome.SKIPPED)
-        keeping, became, rules = await self._keeping(session, part), dict[UUID, list[UUID]](), list[RuleBecomes]()
         kept = [each for each in things if each.outcome == Outcome.PROPOSED]
-        for each in kept:
-            becomes = BECOMES.validate_python(each.becomes)
-            if isinstance(becomes, TaskBecomes):
-                became[each.id] = await keeping.task(becomes, each.piece_ids)
-            else:
-                rules.append(becomes)
-        await keep_rules(session, rules)
+        made = [(each, BECOMES.validate_python(each.becomes)) for each in kept]
+        became = await self._tasks(session, part, made)
+        await keep_rules(session, [each for _, each in made if isinstance(each, RuleBecomes)])
+        if part.kind == PartKind.NOTES:
+            became |= await keep_notes(session, part, made)
         await settle_pieces(session, part, things, became)
         await _answered(session, part, "kept")
         return Done(f'Kept "{part.title}" from an import: {len(kept)} of {len(things)}', None)
+
+    async def prepare(self, session: AsyncSession) -> None:
+        """As any command on the brain: what you changed there by hand is recorded first."""
+        if (await get_part(session, self.part_id)).kind == PartKind.NOTES:
+            await settle(session)
+
+    async def _tasks(
+        self, session: AsyncSession, part: ImportPart, made: Sequence[tuple[ImportThing, AnyBecomes]]
+    ) -> dict[UUID, list[Became]]:
+        keeping, became = await self._keeping(session, part), dict[UUID, list[Became]]()
+        for thing, task in made:
+            if isinstance(task, TaskBecomes):
+                items = await keeping.task(task, thing.piece_ids)
+                became[thing.id] = [Became(kind="item", id=each) for each in items]
+        return became
 
     async def _keeping(self, session: AsyncSession, part: ImportPart) -> Keeping:
         if part.columns is None:

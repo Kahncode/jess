@@ -20,13 +20,23 @@ from jess.commands.decisions.beside import FoundIn
 from jess.commands.decisions.views import database_now
 from jess.commands.going_through.knowing import about_now
 from jess.commands.importing import in_chat
-from jess.commands.importing.becoming import NewQuestion, NewThing, PartKind, left_out
+from jess.commands.importing.becoming import (
+    HELD,
+    LONGEST,
+    TOO_LONG,
+    UNREAD,
+    NewQuestion,
+    NewThing,
+    PartKind,
+    left_out,
+)
 from jess.commands.importing.columns import Columns, Row, tasks_of
 from jess.commands.importing.dealing import dealt, moved
 from jess.commands.importing.failing import failed_with
 from jess.commands.importing.looking import clear_words
 from jess.commands.importing.matching import settled, with_same
 from jess.commands.importing.moving import cant_prepare, held
+from jess.commands.importing.notes_run import go_through_notes
 from jess.commands.importing.proposing import ProposePart, get_part, pieces_of
 from jess.commands.importing.reading import Came, beside, came_from, known_tasks
 from jess.commands.importing.said import (
@@ -53,13 +63,10 @@ from jess.db.pause import JessIsUpdatingError
 from jess.db.user import require_user
 from jess.settings import get_settings
 
-# In characters: one call's, and the longest file gone through
-_AT_ONCE, _LONGEST = 40_000, 400_000
+# In characters: one call's
+_AT_ONCE = 40_000
 # One whose answer is too long is read again in halves, down to these
 _SMALLEST = 2_000
-_HELD = "This seems to give me orders, so I took nothing from it. It has a card of its own"
-_UNREAD = "I can't read any words in this file"
-_TOO_LONG = "This is too long for me to go through"
 
 
 @dataclass
@@ -69,7 +76,7 @@ class _Found:
 
 
 @dataclass(frozen=True)
-class _Part:
+class PartAtWork:
     held: HeldRun
     row: ImportRow
     part: ImportPart
@@ -111,7 +118,7 @@ async def _go(held_run: HeldRun) -> Outcome:
         if (part := await _mine(session, held_run)) is None:
             return Outcome(result=RunResult.SILENT, output="It isn't to go through any more")
         pieces = await pieces_of(session, part.id)
-        this = _Part(
+        this = PartAtWork(
             held_run,
             await get_import(session, part.import_id),
             part,
@@ -123,7 +130,9 @@ async def _go(held_run: HeldRun) -> Outcome:
             await how_to_work(session, None),
         )
     texts = await texts_of(this.row.id, pieces)
-    if part.columns is not None:
+    if part.kind == PartKind.NOTES:
+        found = _Found(await go_through_notes(this, texts))
+    elif part.columns is not None:
         found = await _rows(this, Columns.model_validate(part.columns), texts)
     else:
         found = await _files(this, texts)
@@ -133,7 +142,7 @@ async def _go(held_run: HeldRun) -> Outcome:
     return Outcome(result=RunResult.DELIVER, output=f"Things: {len(found.things)}")
 
 
-async def _rows(this: _Part, columns: Columns, texts: dict[UUID, str | None]) -> _Found:
+async def _rows(this: PartAtWork, columns: Columns, texts: dict[UUID, str | None]) -> _Found:
     """One call at most, for the titles that are close to those of tasks there are."""
     from jess.outside.gate import Gate  # noqa: PLC0415 - `jess.ai` and the agents use the commands
 
@@ -142,9 +151,9 @@ async def _rows(this: _Part, columns: Columns, texts: dict[UUID, str | None]) ->
     known = await clear_words(gate, this.found_in(this.pieces[0]), told)
     for each in this.pieces:
         if not (text := texts[each.id]):
-            out.append(left_out([each.id], _UNREAD))
+            out.append(left_out([each.id], UNREAD))
         elif known[text] is not Verdict.CLEAR:
-            out.append(left_out([each.id], _HELD))
+            out.append(left_out([each.id], HELD))
         else:
             clear.append(Row(piece_id=each.id, external_id=each.external_id, text=text))
     things = settled(tasks_of(columns, clear), this.pieces, this.came)
@@ -152,12 +161,12 @@ async def _rows(this: _Part, columns: Columns, texts: dict[UUID, str | None]) ->
     return _Found([*things, *out], questions)
 
 
-async def _files(this: _Part, texts: dict[UUID, str | None]) -> _Found:
+async def _files(this: PartAtWork, texts: dict[UUID, str | None]) -> _Found:
     found, batches, now, size = _Found(), list[list[tuple[UUID, str]]](), list[tuple[UUID, str]](), 0
     for each in this.pieces:
         text = texts[each.id]
-        if not text or len(text) > _LONGEST:
-            found.things.append(left_out([each.id], _TOO_LONG if text else _UNREAD))
+        if not text or len(text) > LONGEST:
+            found.things.append(left_out([each.id], TOO_LONG if text else UNREAD))
             continue
         for some in _chunks(text):
             if (now and size + len(some) > _AT_ONCE) or any(piece_id == each.id for piece_id, _ in now):
@@ -172,7 +181,7 @@ async def _files(this: _Part, texts: dict[UUID, str | None]) -> _Found:
     return _once(found, this)
 
 
-def _once(found: _Found, this: _Part) -> _Found:
+def _once(found: _Found, this: PartAtWork) -> _Found:
     """A file read in several goes: left out only when nothing came of any."""
     made = {piece_id for each in found.things if each.becomes is not None for piece_id in each.piece_ids}
     seen: set[UUID] = set()
@@ -198,7 +207,7 @@ def _chunks(text: str) -> list[str]:
     return [*found, text]
 
 
-async def _read_all(this: _Part, some: Sequence[tuple[UUID, str]], found: _Found) -> None:
+async def _read_all(this: PartAtWork, some: Sequence[tuple[UUID, str]], found: _Found) -> None:
     """In one call, or in several when there is more in them than one answer holds."""
     from jess.ai.failures import AnswerCutError, InvalidOutputError  # noqa: PLC0415 - `jess.ai` uses the commands
 
@@ -221,7 +230,7 @@ def _halves(some: Sequence[tuple[UUID, str]]) -> list[Sequence[tuple[UUID, str]]
     return [[(piece_id, text[:at])], [(piece_id, text[at:])]]
 
 
-async def _read(this: _Part, some: Sequence[tuple[UUID, str]], found: _Found) -> None:
+async def _read(this: PartAtWork, some: Sequence[tuple[UUID, str]], found: _Found) -> None:
     """One call of the reader about these texts."""
     from jess.agents.prompts import prompt  # noqa: PLC0415 - `jess.ai` and the agents use the commands
     from jess.ai.client import ModelCalls  # noqa: PLC0415
@@ -273,7 +282,7 @@ async def _read(this: _Part, some: Sequence[tuple[UUID, str]], found: _Found) ->
         before = sum(each.becomes is not None for each in found.things)
         found.questions += [moved(each, lambda at: at + before) for each in questions]
         found.things += things
-    found.things += [left_out([each], _HELD) for each in held_back]
+    found.things += [left_out([each], HELD) for each in held_back]
 
 
 def _lines(things: Sequence[NewThing]) -> list[str]:

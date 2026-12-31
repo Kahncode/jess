@@ -67,7 +67,7 @@ class ImportThing(Base):
     part_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("import_parts.id"))
     position: Mapped[int] = mapped_column(Integer)
     piece_ids: Mapped[list[UUID]] = mapped_column(ARRAY(Uuid))
-    # A task or a rule (`importing.becoming`); None: nothing was made of it
+    # A task, a rule, a page… (`importing.becoming`); None: nothing was made of it
     becomes: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     why: Mapped[str] = mapped_column(Text)
     # `skipped`: by you, or by Jess when you changed in Jess what it became
@@ -89,5 +89,7 @@ class ImportQuestion(Base):
     position: Mapped[int] = mapped_column(Integer)
     title: Mapped[str] = mapped_column(Text)
     options: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    # Of the one question code asks by itself, who wrote these pieces: the first option is you (`importing.authors`)
+    written_pieces: Mapped[list[UUID] | None] = mapped_column(ARRAY(Uuid))
     # The number of the option you picked
     answer: Mapped[int | None] = mapped_column(Integer)

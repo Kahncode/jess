@@ -18,6 +18,7 @@ NAME_MAX_LENGTH = 100
 _PATH_MAX_LENGTH = 500
 # Not a name on every system, or what ends a link's name
 _NOT_IN_NAMES = re.compile(r'[\\/:*?"<>|\[\]#^]')
+_NEVER_IN_NAMES = re.compile(r'[\\/:*?"<>|\[\]#^\x00-\x1f\x7f-\x9f]+')
 
 
 class PageKind(StrEnum):
@@ -56,6 +57,12 @@ def is_name(name: str) -> bool:
         and not _NOT_IN_NAMES.search(name)
         and not any(unicodedata.category(character) in {"Cc", "Cs", "Zl", "Zp"} for character in name)
     )
+
+
+def plain_name(said: str) -> str | None:
+    """What someone called it, as a page's name: without what one can't hold. None: nothing is left."""
+    name = " ".join(_NEVER_IN_NAMES.sub(" ", said).split())[:NAME_MAX_LENGTH].strip(" .'")
+    return name if is_name(name) else None
 
 
 def is_page(path: str) -> bool:

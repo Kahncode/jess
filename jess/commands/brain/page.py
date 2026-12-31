@@ -35,8 +35,8 @@ from jess.commands.brain.known import Confidence, Fact, Known, one_line, same_fa
 FACTS, LINKS, HISTORY = "Facts", "Links", "History"
 _KNOWN = frozenset(name.casefold() for name in (FACTS, LINKS, HISTORY))
 BOM = "\ufeff"
-_HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.*)$")
-_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.*)$")
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 _LINK = re.compile(r"\[\[([^\[\]|#\n]+)(?:#[^\[\]|\n]*)?(?:\|[^\[\]\n]*)?\]\]")
 _TYPE = re.compile(r"^type:[ \t]*[\"']?([\w -]{1,40}?)[\"']?[ \t]*$")
 
@@ -86,7 +86,7 @@ class Page:
         fence = ""
         for number in range(self.body, len(self.lines)):
             line = self.lines[number].removeprefix(BOM).rstrip()
-            mark = _FENCE.match(line)
+            mark = FENCE.match(line)
             if fence:
                 if mark and mark[1].startswith(fence) and line.strip() == mark[1]:
                     fence = ""
@@ -98,7 +98,7 @@ class Page:
 
     @cached_property
     def _sections(self) -> list[_Section]:
-        headings = [(number, m) for number, line in self._prose.items() if (m := _HEADING.match(line))]
+        headings = [(number, m) for number, line in self._prose.items() if (m := HEADING.match(line))]
         found = []
         for index, (start, match) in enumerate(headings):
             level = len(match[1])
@@ -159,7 +159,7 @@ class Page:
     @property
     def written(self) -> list[str]:
         """Its own lines: without the frontmatter, the headings and the blank ones."""
-        return [line for each in self.lines[self.body :] if (line := each.strip()) and not _HEADING.match(line)]
+        return [line for each in self.lines[self.body :] if (line := each.strip()) and not HEADING.match(line)]
 
     # What changes it
 
@@ -196,8 +196,12 @@ class Page:
         def named(match: re.Match[str]) -> str:
             return match[0].replace(match[1], name, 1) if leads(match[1].strip()) else match[0]
 
+        return self.changing_lines(lambda line: _LINK.sub(named, line))
+
+    def changing_lines(self, change: Callable[[str], str]) -> Page:
+        """Each line but those of code blocks, as `change` makes it."""
         prose = {*range(self.body), *self._prose}
-        return Page(tuple(_LINK.sub(named, line) if at in prose else line for at, line in enumerate(self.lines)))
+        return Page(tuple(change(line) if at in prose else line for at, line in enumerate(self.lines)))
 
     def correcting(self, text: str, right: Fact) -> Page | None:
         """The fact's line replaced, and any other that said the same removed. None: no such fact."""
@@ -241,11 +245,12 @@ class Page:
     def without(self, entries: Sequence[Entry]) -> Page:
         return self._replacing({entry.start: (entry.end, []) for entry in entries})
 
-    def adding_text(self, text: str) -> Page:
-        """Text of no section of the page's own, after its summary."""
+    def adding_text(self, text: str, *, last: bool = False) -> Page:
+        """Text of no section of the page's own, after its summary. `last`: after all that is there but its sections."""
         end_of_line = line_break(self.lines[0]) if self.lines else "\n"
-        at = next((s.start for s in self._sections if s.level > 1), len(self.lines))
-        new = [f"{line}{end_of_line}" for line in text.strip().splitlines()]
+        before = (s.start for s in self._sections if (s.name in _KNOWN if last else s.level > 1))
+        at = next(before, len(self.lines))
+        new = [f"{line.removesuffix('\r')}{end_of_line}" for line in text.strip("\r\n").split("\n")]
         if at > self.body and self.lines[at - 1].strip():
             new.insert(0, end_of_line)
         if at < len(self.lines):
