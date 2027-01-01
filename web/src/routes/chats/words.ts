@@ -90,8 +90,13 @@ const NOT_DONE: Record<string, string> = {
   "web_open page_unread": "Couldn't read a page",
 };
 
+type Took = Pick<Work, "seconds"> & {
+  cost: string | number;
+  tools: Pick<Work["tools"][number], "tool" | "status" | "said">[];
+};
+
 /** Behind Show work: each step, then how long it took and its cost. */
-export function workSteps(format: Formatter, { tools, seconds, cost }: Work): string[] {
+export function workSteps(format: Formatter, { tools, seconds, cost }: Took): string[] {
   const steps = tools.map(({ tool, status, said }) =>
     status === "done"
       ? (said ?? tool)

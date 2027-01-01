@@ -6864,6 +6864,8 @@ export interface components {
          * @description What Jess offers to do without asking, in which space, and after how many yeses in a row.
          */
         AllowBeside: {
+            /** Answers */
+            answers?: components["schemas"]["SaidYes"][] | null;
             /** Does */
             does: string;
             /**
@@ -7176,7 +7178,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ImportPartBeside"] | components["schemas"]["ImportBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["HomeRouteBeside"] | components["schemas"]["ModelBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ImportPartBeside"] | components["schemas"]["ImportBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["OfferBeside"] | components["schemas"]["WorkBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["HomeRouteBeside"] | components["schemas"]["ModelBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -10391,8 +10393,11 @@ export interface components {
              */
             id: string;
             jess_at_work: components["schemas"]["JessAtWork"] | null;
+            jess_made: components["schemas"]["JessMade"] | null;
             /** Jess Paused */
             jess_paused: boolean;
+            /** Jess Paused Since */
+            jess_paused_since: string | null;
             /** Labels */
             labels: components["schemas"]["LabelView"][];
             /** Left Alone */
@@ -10698,6 +10703,19 @@ export interface components {
              * @enum {string}
              */
             state: "ready" | "made" | "ask" | "elsewhere" | "problem";
+        };
+        /**
+         * JessMade
+         * @description What its last work on the task came to, or has so far.
+         */
+        JessMade: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Text */
+            text: string;
         };
         /**
          * JoinProblem
@@ -12183,6 +12201,22 @@ export interface components {
              */
             series_id: string;
             status: components["schemas"]["OccurrenceStatus"];
+        };
+        /**
+         * OfferBeside
+         * @description The task an offer is for, and what Jess would do: alone, and with your yes.
+         */
+        OfferBeside: {
+            /** Asks Before */
+            asks_before: string | null;
+            /** Does */
+            does: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "offer";
+            task: components["schemas"]["WorkTask"];
         };
         /**
          * OfferedApi
@@ -14091,6 +14125,19 @@ export interface components {
             answer: string;
             /** Question */
             question: string;
+        };
+        /**
+         * SaidYes
+         * @description A yes of yours to work of a kind.
+         */
+        SaidYes: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Title */
+            title: string;
         };
         /** SamePerson */
         SamePerson: {
@@ -16251,6 +16298,62 @@ export interface components {
             strength: components["schemas"]["Strength"] | null;
             /** Windows */
             windows: components["schemas"]["NamedWindow"][];
+        };
+        /**
+         * WorkBeside
+         * @description The task Jess's work is on, and what came of it so far.
+         */
+        WorkBeside: {
+            /** Found */
+            found: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "work";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "asks" | "stuck";
+            task: components["schemas"]["WorkTask"];
+            took: components["schemas"]["WorkTook"];
+        };
+        /** WorkStep */
+        WorkStep: {
+            /** Said */
+            said: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "done" | "refused" | "failed";
+            /** Tool */
+            tool: string;
+        };
+        /** WorkTask */
+        WorkTask: {
+            /** Due */
+            due: string | null;
+            /** Item Id */
+            item_id: string | null;
+            owner: components["schemas"]["Owner"];
+            /** Space */
+            space: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * WorkTook
+         * @description Behind "Show work": what its runs did, with those they started.
+         */
+        WorkTook: {
+            /** Cost */
+            cost: number;
+            /** Seconds */
+            seconds: number;
+            /** Tools */
+            tools: components["schemas"]["WorkStep"][];
         };
         /**
          * WorkView

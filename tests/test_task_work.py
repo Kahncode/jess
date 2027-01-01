@@ -13,6 +13,7 @@ from jess.commands.briefing.wrap import done
 from jess.commands.item_work.commands import StartWork
 from jess.commands.items.change import ChangeItem
 from jess.commands.items.common import Owner
+from jess.commands.items.waiting import SetWaiting
 from jess.commands.pauses import PauseSpace, ResumeSpace
 from jess.commands.routines.kinds import NoSettings
 from jess.commands.series.commands import OnSchedule, SetRepeat
@@ -22,7 +23,7 @@ from jess.settings import JessSettings
 from tests.chat_desk import ChatDesk
 from tests.fake_openrouter import Reply, calls, says
 from tests.series_desk import series_clock
-from tests.task_desk import cards, do, ends, given, notes, pass_over, runs_on
+from tests.task_desk import beside, cards, do, ends, given, notes, pass_over, runs_on
 from tests.test_chat_steering import WHICH, said
 from tests.work_desk import answer, found, work, work_desk
 
@@ -60,8 +61,13 @@ async def test_a_task_given_to_jess_ends_done_with_its_result_and_undo_opens_it_
     assert await runs_on(desk, item_id) == ["deliver"]
 
 
-@pytest.mark.parametrize("asks", [calls("ask_user", card=WHICH), ends("needs_you", "Two fit", question=WHICH)])
-async def test_a_question_holds_no_worker_and_its_answer_goes_on_once(desk: ChatDesk, asks: Reply) -> None:
+@pytest.mark.parametrize(
+    ("asks", "so_far"),
+    [(calls("ask_user", card=WHICH), None), (ends("needs_you", "Two fit", question=WHICH), "Two fit")],
+)
+async def test_a_question_holds_no_worker_and_its_answer_goes_on_once(
+    desk: ChatDesk, asks: Reply, so_far: str | None
+) -> None:
     desk.outside.answers = [asks]
     item_id = await given(desk, "Book the hall")
     await work(desk)
@@ -71,6 +77,7 @@ async def test_a_question_holds_no_worker_and_its_answer_goes_on_once(desk: Chat
     await work(desk)
     assert (await desk.read(f"/items/{other}"))["status"] == "done"
 
+    assert await beside(desk) == [("asks", so_far)]
     (card,) = await cards(desk)
     desk.outside.answers = [ends("done", "Friday it is")]
     await answer(desk, card, option="fri")
@@ -176,6 +183,12 @@ async def test_a_wait_is_looked_at_again_on_its_day(desk: ChatDesk) -> None:
     )
     async with desk.work.transaction() as session:
         await session.execute(text("UPDATE item_work SET looks_on = current_date - 1"))
+    # You put the wait off: its day is the one that counts
+    printer = SetWaiting(item_id=item_id, who="The printer", what="A quote", chase_on=date(2100, 1, 1))
+    await do(desk, printer)
+    await work(desk)
+    assert (await desk.read(f"/items/{item_id}"))["status"] == "waiting"
+    await do(desk, printer.model_copy(update={"chase_on": date(2020, 1, 1)}))
     await work(desk)
     assert (await desk.read(f"/items/{item_id}"))["status"] == "done"
 

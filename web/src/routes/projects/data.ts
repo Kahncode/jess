@@ -44,13 +44,13 @@ export const itemsQuery = (withDropped: boolean) =>
     ],
   });
 
-/** One item with its parts. Its log takes comments, which write no row but their change set. */
+/** One item with its parts. Its log takes comments, which write no row but their change set, and Jess's work on it none. */
 export const itemQuery = (id: string) =>
   liveQuery({
     queryKey: ["item", id],
     queryFn: async () =>
       dataOf(await api.GET("/api/items/{item_id}", { params: { path: { item_id: id } } })),
-    tables: ["change_sets"],
+    tables: ["change_sets", "item_work"],
   });
 
 export const labelsQuery = liveQuery({
