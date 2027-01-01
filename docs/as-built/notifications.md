@@ -17,13 +17,13 @@ No code asks for a notification. Each comes from what is already there (`jess/co
 - The kinds are an enum, and the database refuses another. An import contract keeps the sending to this code, and no run can call its commands.
 - **A time to decide by, or why not:** each kind of card has one, or says why it has none (`undated`); a card with neither is refused. One without a time never notifies.
 - **Once:** a card is a candidate again only when its matter's state (`material`) changed. A failure is one per incident: neither a retry nor the daily reminder is another.
-- **Settled meanwhile:** a card answered, dismissed or expired while it was held sends nothing. Reopened by Undo, it is a candidate again, from then on: a check-in while it was closed didn't have it. A pass locks the cards before their notifications, as an answer does, so an answer on its way is waited for.
+- **Settled meanwhile:** a card answered, dismissed or expired while it was held sends nothing. Reopened by Undo, it is a candidate again, from then on: a check-in while it was closed didn't have it. A pass locks the cards before their notifications, as an answer does, so an answer on its way is waited for. A task you do together is settled once it is closed, no longer done together, moved, taken out of the plan, or past its end (`settling.py`).
 
 ## The gate
 
 `judge` (`gate.py`) is pure, and goes in this order. The job `notifications.look` passes what waits through it, a minute after it came (a reminder, a check-in or a task you do together at once), at each time something is held until, and when what decides changes, such as your windows or settings.
 
-1. **Off, or "Less of this":** refused. It stays in the Inbox.
+1. **Off, or "Less of this":** refused. It stays in the Inbox; a task you do together has its chat in Chats, here and wherever else it is refused.
 2. **Time off:** a hook that lets everything through (M17).
 3. **Quiet hours** (`quiet.py`): outside all your windows, in the zone you are in. Held until they end. A reminder and a check-in come through. Without any window, no time is quiet.
 4. **Your daily limit**, if you set one: over it, refused. It counts what went out since midnight, in the app too, a group as one, but not reminders and check-ins. The last one says how many wait in the Inbox and the first time to decide by.
@@ -33,7 +33,7 @@ All that passes together is one notification, with what is due within 5 minutes.
 
 ## "Less of this"
 
-`POST /api/notifications/less`, with the ids of the notifications one message told you of (20 at most), decisions or failures: each one's kind of card, or its routine or connection, waits for your next check-in from then on. It is one command with undo, and answers in words what they now wait for. `GET /api/notifications/less` lists them and `DELETE /api/notifications/less/{id}` ends one. On a reminder or a check-in: `409 less_not_offered`. What is sent carries in `less` the ids that offer it, so the device can say it.
+`POST /api/notifications/less`, with the ids of the notifications one message told you of (20 at most), decisions, failures or tasks you do together: each one's kind of card, its routine or connection, or all the tasks you do together, waits for your next check-in from then on. It is one command with undo, and answers in words what they now wait for. `GET /api/notifications/less` lists them and `DELETE /api/notifications/less/{id}` ends one. On a reminder or a check-in: `409 less_not_offered`. What is sent carries in `less` the ids that offer it, so the device can say it.
 
 ## Why it came
 

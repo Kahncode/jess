@@ -58,7 +58,7 @@ Any card of the Inbox can be talked about, and the whole Inbox gone through in o
 
 ## A task you do together
 
-Its time opens a chat on it, by code alone ([as built](own-tasks.md#a-task-you-do-together); `together.py`). The chat's `together` says which task, when, and whether it is done; `made` is what was prepared, until work in the chat makes something else. The list says until when it goes on (`together_until`).
+Its time opens a chat on it, by code alone ([as built](own-tasks.md#a-task-you-do-together); `together.py`). The chat's `together` says which task, when, and whether it is done; `made` is what was prepared, until work in the chat makes something else. A message told from a preparation says when that was ready (`prepared_at`); one said with nothing prepared has no run. The list says until when it goes on (`together_until`).
 
 ## Questions
 
