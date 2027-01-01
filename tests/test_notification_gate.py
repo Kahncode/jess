@@ -70,7 +70,7 @@ FULL = replace(OPEN, left=0)
 DECISION = Candidate(NotificationKind.DECISION, "card:plan.moves", NOW + 2 * HOUR, NOW)
 FAILURE = replace(DECISION, kind=NotificationKind.FAILURE, sort="routine:brief")
 REMINDER, CHECK_IN, SESSION = (
-    Candidate(NotificationKind(each), None, None, NOW) for each in ("asked", "check_in", "session")
+    Candidate(NotificationKind(each), None, None, NOW) for each in ("asked", "check_in", "together")
 )
 Why = NotificationReason
 

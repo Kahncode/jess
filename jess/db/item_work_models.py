@@ -55,6 +55,8 @@ class ItemWork(Base):
     off_schedule: Mapped[bool] = mapped_column(Boolean, server_default=false())
     # The task is the user's: Jess prepares what was asked, and never closes it
     prepares: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    # It is Jess's part of a task you do together, prepared before its time (`jess.db.together_models`)
+    together: Mapped[bool] = mapped_column(Boolean, server_default=false())
     # `held`: it starts, or goes on, once nothing holds it. `waiting`: for an answer or a yes of the user's
     state: Mapped[str] = mapped_column(Text, server_default="held")
     # The last run at it
