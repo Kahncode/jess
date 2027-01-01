@@ -49,4 +49,4 @@ It parks on a question or an approval, and goes on, with the code of [a chat's w
 
 ## Tests
 
-`tests/test_task_work.py`, `tests/test_task_work_limits.py` and `tests/test_task_work_security.py`, on `tests/task_desk.py`.
+`tests/test_task_work.py`, `tests/test_task_work_on_screen.py`, `tests/test_task_work_limits.py` and `tests/test_task_work_security.py`, on `tests/task_desk.py`.
