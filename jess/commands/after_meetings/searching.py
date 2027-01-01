@@ -19,7 +19,7 @@ from jess.commands.after_meetings.keeping import keep
 from jess.commands.after_meetings.meetings import Meeting
 from jess.commands.runs.leases import NewRun, RunKind
 from jess.commands.series import clock
-from jess.db.notes_search_models import FoundNotesRow, NotesSearch
+from jess.db.notes_search_models import FoundNotesRow, NotesSearch, NotesWait
 from jess.db.time_models import Run
 from jess.db.user import require_user
 from jess.jobs import defer_at, job
@@ -81,7 +81,7 @@ async def start_look(session: AsyncSession, search_id: str) -> None:
         return
     if status not in {None, "running"} and next_look(search.ends_at, now) is None:
         # The last look failed
-        await _write(session, search, state="none", next_look_at=None, run_id=None)
+        await _end(session, search, "none")
         return
     if status != "running":
         # The reader (tech §1.3): no tools, and someone else's words from the start
@@ -100,16 +100,23 @@ async def found_in(session: AsyncSession, search_id: UUID) -> list[FoundNotesRow
     return list((await session.execute(query)).scalars())
 
 
+async def waits_in(session: AsyncSession, search_id: UUID, now: datetime) -> dict[UUID, datetime]:
+    """The services that asked to wait and may not be asked yet, each with when it may."""
+    query = select(NotesWait.server_id, NotesWait.until).where(NotesWait.search_id == search_id, NotesWait.until > now)
+    return {row.server_id: row.until for row in await session.execute(query)}
+
+
 async def settle(
     session: AsyncSession, search: NotesSearch, places: Collection[UUID], looked: dict[UUID, Looked], now: datetime
 ) -> None:
     """After a look. `places`: all that may have the notes; `looked`: what those asked this time answered."""
-    for each in looked.values():
+    for place, each in looked.items():
         if each.notes is not None:
             await _add(session, search, each.notes)
+        elif each.wait_minutes:
+            await _hold_off(session, search, place, now + timedelta(minutes=each.wait_minutes))
     there = await found_in(session, search.id)
-    waits = max((each.wait_minutes for each in looked.values()), default=0)
-    following = _following(search, now, waits)
+    following = _following(search, now, (await waits_in(session, search.id, now)).values())
     if there:
         since = search.first_found_at or now
         missing = set(places) - {each.connection_id for each in there}
@@ -117,24 +124,30 @@ async def settle(
             await _wait(session, search, min(until, following), first_found_at=since)
             return
         source_id = await keep(session, search, there)
-        await session.execute(delete(FoundNotesRow).where(FoundNotesRow.search_id == search.id))
-        await _write(session, search, state="found", next_look_at=None, source_id=source_id, run_id=None)
+        await _end(session, search, "found", source_id=source_id)
     elif following is None:
-        await _write(session, search, state="none", next_look_at=None, run_id=None)
+        await _end(session, search, "none")
     else:
         await _wait(session, search, following)
 
 
-def _following(search: NotesSearch, now: datetime, waits: int) -> datetime | None:
+def _following(search: NotesSearch, now: datetime, waits: Collection[datetime]) -> datetime | None:
     """The look after this one, no sooner than a service asked, and at the end of the day at the latest."""
     if (following := next_look(search.ends_at, now)) is None:
         return None
-    return min(max(following, now + timedelta(minutes=waits)), search.ends_at + LOOKS[-1])
+    return min(max((following, *waits)), search.ends_at + LOOKS[-1])
 
 
 async def _wait(session: AsyncSession, search: NotesSearch, until: datetime, **more: object) -> None:
     await _write(session, search, next_look_at=until, run_id=None, **more)
     await defer_at(session, until, start_look, search_id=str(search.id))
+
+
+async def _hold_off(session: AsyncSession, search: NotesSearch, server_id: UUID, until: datetime) -> None:
+    ids = {"id": uuid.uuid7(), "user_id": search.user_id, "search_id": search.id}
+    new = insert(NotesWait).values(**ids, server_id=server_id, until=until)
+    there = [NotesWait.search_id, NotesWait.server_id]
+    await session.execute(new.on_conflict_do_update(index_elements=there, set_={"until": until}))
 
 
 async def _add(session: AsyncSession, search: NotesSearch, notes: Notes) -> None:
@@ -145,10 +158,17 @@ async def _add(session: AsyncSession, search: NotesSearch, notes: Notes) -> None
     await session.execute(new.on_conflict_do_nothing())
 
 
+async def _end(session: AsyncSession, search: NotesSearch, state: str, **more: object) -> None:
+    """Nothing that a place gave is kept once the search is over: a source has what is gone through."""
+    for each in (FoundNotesRow, NotesWait):
+        await session.execute(delete(each).where(each.search_id == search.id))
+    await _write(session, search, state=state, next_look_at=None, run_id=None, **more)
+
+
 async def _write(session: AsyncSession, search: NotesSearch, **values: object) -> None:
     await session.execute(update(NotesSearch).where(NotesSearch.id == search.id).values(**values))
 
 
 async def give_up(session: AsyncSession, search: NotesSearch) -> None:
     """The meeting is gone from your calendars: there is nothing to tell of it."""
-    await _write(session, search, state="none", next_look_at=None, run_id=None, told_at=clock.now())
+    await _end(session, search, "none", told_at=clock.now())

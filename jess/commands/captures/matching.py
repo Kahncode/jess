@@ -64,6 +64,14 @@ def alike(one: str, other: str) -> float:
     return share if share >= _ALIKE else 0.0
 
 
+def closeness(one: str, other: str) -> float:
+    """To tell which of several titles is the closest: as `alike`, but the words that only one of them has count too."""
+    if (close := alike(one, other)) in {0.0, 2.0}:
+        return close
+    mine, theirs = _stems(one), _stems(other)
+    return 2 * len(mine & theirs) / (len(mine) + len(theirs))
+
+
 def maybe_same(title: str, items: Iterable[OpenItem]) -> list[OpenItem]:
     """The items whose title is close to this one, exactly the same first."""
     found = [(share, each) for each in items if (share := alike(title, each.title))]

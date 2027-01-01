@@ -38,6 +38,10 @@ _FOUND = (
     "INSERT INTO found_notes (id, user_id, search_id, connection_id, external_id, name, space_id, characters, text)"
     " SELECT uuidv7(), user_id, id, uuidv7(), 'notes', 'Notes', uuidv7(), 3, 'Yes' FROM notes_searches"
 )
+_WAIT = (
+    "INSERT INTO notes_waits (id, user_id, search_id, server_id, until)"
+    " SELECT uuidv7(), user_id, id, uuidv7(), now() FROM notes_searches"
+)
 
 
 async def fill_workspace(session: AsyncSession, item_id: UUID) -> None:
@@ -46,7 +50,7 @@ async def fill_workspace(session: AsyncSession, item_id: UUID) -> None:
 
 
 async def fill_sources(session: AsyncSession, item_id: UUID) -> None:
-    for row in (_SOURCE, _SEGMENT, _REVIEW, _SEARCH, _FOUND):
+    for row in (_SOURCE, _SEGMENT, _REVIEW, _SEARCH, _FOUND, _WAIT):
         await session.execute(text(row))
     await session.execute(text(_KEPT), {"item": item_id})
     async with recording(session, ChangeSetRow(actor=Actor.YOU, summary="Linked")):

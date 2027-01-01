@@ -115,6 +115,9 @@ class AfterMeetings:
         await self.noting.meet(name, with_=with_, hour=11, id=_id(name), **more)
         await self.start()
 
+    async def cancel(self, name: str) -> None:
+        await self.noting.meet(name, hour=11, id=_id(name), status="cancelled")
+
     async def start(self) -> None:
         async with self.desk.session() as session:
             await watch_events(session, self.desk.now)

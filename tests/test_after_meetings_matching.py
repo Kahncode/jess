@@ -22,7 +22,7 @@ MEETING = Meeting(
     others={"ada@example.com": "Ada Example", "tom.lind@example.net": ""},
     yours=frozenset({"you@example.com"}),
     copies=(),
-    rivals=("Budget review",),
+    rivals=("Budget review", "Kitchen budget plans", "Garden plans"),
 )
 ITS = {"title": "Kitchen plans", "when": "2027-01-04T10:02:00Z", "people": ["Ada Example"]}
 
@@ -38,6 +38,12 @@ ITS = {"title": "Kitchen plans", "when": "2027-01-04T10:02:00Z", "people": ["Ada
         ({"title": "Untitled", "people": ["Mallory"]}, False),
         # With one of its guests, and the title of the other one you have then
         ({"title": "Budget review"}, False),
+        # Most of its words are this one's, and it is the other's
+        ({"title": "Kitchen budget plans", "people": ["Mallory"]}, False),
+        ({"title": "Kitchen budget plans, January"}, False),
+        # As close to both: the people tell
+        ({"title": "Plans", "people": ["Mallory"]}, False),
+        ({"title": "Plans"}, True),
         # Its title, with other people alone
         ({"people": ["eve@example.org", "you@example.com"]}, False),
         # Without a zone it is yours, an hour ahead of UTC

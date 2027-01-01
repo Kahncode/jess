@@ -59,8 +59,11 @@ async def test_a_service_that_takes_notes_gives_the_same(after: AfterMeetings) -
     await after.connect()
     await after.ask("notetaker")
     await after.end(MEETING)
-    await after.later(*after.takes(("list_meetings", {"day": "today"})), minutes=5)
-    assert await after.cards() == []
+    # The app is still writing them
+    after.server.answers["open_notes"] = '{"notes": ""}'
+    await after.later(*after.in_service(), minutes=5)
+    assert await after.searches() == [(MEETING, "looking")]
+    assert (await after.desk.run("SELECT count(*) FROM runs WHERE result = 'failed'")).scalar_one() == 0
 
     after.server.answers["open_notes"] = WORDS
     await after.later(*after.in_service(), *about(), minutes=35)
@@ -136,6 +139,35 @@ async def test_notes_in_two_places_are_one_card_on_the_fuller(after: AfterMeetin
     assert await after.things() == THINGS
     await after.later(minutes=600)
     assert (await after.desk.run("SELECT count(*) FROM sources")).scalar_one() == 1
+
+
+async def test_a_service_that_asked_to_wait_is_not_asked_sooner_for_notes_found_elsewhere(after: AfterMeetings) -> None:
+    await after.let_see_drive()
+    await after.connect()
+    await after.ask("Notetaker")
+    await after.end(MEETING)
+    await after.attach(MEETING, "notes", WORDS)
+    after.server.busy = "Too many calls. Try again in 60 minutes."
+    await after.later(picks(0), *after.takes(("list_meetings", {"day": "today"}), wait_minutes=60), minutes=5)
+    asked = len(after.server.calls)
+    await after.later(*no_projects(), minutes=30)
+    assert len(after.server.calls) == asked
+    assert len(await after.cards()) == 1
+
+
+async def test_a_meeting_that_leaves_the_calendar_leaves_no_copy_of_its_notes(after: AfterMeetings) -> None:
+    await after.let_see_drive()
+    await after.connect()
+    await after.ask("Notetaker")
+    await after.end(MEETING)
+    after.server.answers["open_notes"] = WORDS
+    await after.later(*after.in_service(), minutes=5)
+    kept = "SELECT count(*) FROM found_notes"
+    assert (await after.desk.run(kept)).scalar_one() == 1
+    await after.cancel(MEETING)
+    await after.later(minutes=10)
+    assert await after.searches() == [(MEETING, "none")]
+    assert (await after.desk.run(kept)).scalar_one() == 0
 
 
 async def test_what_you_only_link_is_read_where_it_is_and_kept_nowhere(after: AfterMeetings) -> None:

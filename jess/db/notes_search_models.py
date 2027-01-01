@@ -4,6 +4,7 @@ Looking for the notes of a meeting after it (features §5b, tech §2.9): one sea
 - `notes_searches`: a meeting whose notes a routine of yours asked for, whichever calendars it is in, until they are
   gone through or a day is over.
 - `found_notes`: the notes a connection gave for it. The fullest are gone through.
+- `notes_waits`: a service that asked to wait, until when. Both go when the search ends.
 """
 
 from datetime import datetime
@@ -73,3 +74,16 @@ class FoundNotesRow(Base):
     characters: Mapped[int] = mapped_column(Integer)
     # Of those to copy, until the search ends: some services let notes expire. None: they are only linked
     text: Mapped[str | None] = mapped_column(Text)
+
+
+class NotesWait(Base):
+    __tablename__ = "notes_waits"
+    __table_args__ = (UniqueConstraint("search_id", "server_id"),)
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    search_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("notes_searches.id", ondelete="CASCADE"))
+    # A plain id, as in `servers`
+    server_id: Mapped[UUID] = mapped_column(Uuid)
+    # It isn't asked before
+    until: Mapped[datetime] = mapped_column(DateTime(timezone=True))

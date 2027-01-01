@@ -69,7 +69,8 @@ def _held_to(
 ) -> Callable[[HeldRun, NotesSaid], ServiceLook]:
     def held_to(_: HeldRun, said: NotesSaid) -> ServiceLook:
         its = [each for each in given.answers if each.tool == said.tool and each.arguments == said.arguments]
-        if its and its[-1].text.strip() and is_of(said, [each.text for each in given.answers], meeting):
+        # An app may answer with empty notes while it still writes them
+        if its and text_of(its[-1].text).strip() and is_of(said, [each.text for each in given.answers], meeting):
             taken.append(its[-1])
         return ServiceLook(found=bool(taken), wait_minutes=said.wait_minutes or 0)
 

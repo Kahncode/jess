@@ -19,7 +19,7 @@ down_revision: str | None = "0120"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-SEARCHES, FOUND, ROUTINES = "notes_searches", "found_notes", "made_routines"
+SEARCHES, FOUND, WAITS, ROUTINES = "notes_searches", "found_notes", "notes_waits", "made_routines"
 _KINDS = "'document', 'photo', 'recording', 'thread'"
 _ADDED = "'typed', 'voice', 'pasted', 'picture', 'shared', 'mail', 'file'"
 _OUTSIDE = "'pasted', 'picture', 'shared', 'mail', 'file'"
@@ -107,6 +107,24 @@ def _found() -> None:
     )
 
 
+def _waits() -> None:
+    table = WAITS
+    op.create_table(
+        table,
+        sa.Column("id", sa.Uuid(), nullable=False),
+        user_id_column(),
+        sa.Column("search_id", sa.Uuid(), nullable=False),
+        sa.Column("server_id", sa.Uuid(), nullable=False),
+        _time("until", nullable=False),
+        sa.ForeignKeyConstraint(
+            ["search_id"], [f"{SEARCHES}.id"], name=op.f(f"fk_{table}_search_id_{SEARCHES}"), ondelete="CASCADE"
+        ),
+        user_fk(table),
+        sa.PrimaryKeyConstraint("id", name=op.f(f"pk_{table}")),
+        sa.UniqueConstraint("search_id", "server_id", name=op.f(f"uq_{table}_search_id_server_id")),
+    )
+
+
 def upgrade() -> None:
     _checks(", 'meeting'")
     op.add_column("sources", _text("link", nullable=True))
@@ -115,7 +133,8 @@ def upgrade() -> None:
     _replace_check(ROUTINES, "event", _EVENT + _CALENDAR + _CONDITION)
     _searches()
     _found()
-    run_sql_script(protect_user_rows(SEARCHES) + protect_user_rows(FOUND))
+    _waits()
+    run_sql_script("".join(protect_user_rows(each) for each in (SEARCHES, FOUND, WAITS)))
 
 
 def _outside_commands(table: str, statement: str) -> None:
@@ -126,6 +145,7 @@ def _outside_commands(table: str, statement: str) -> None:
 
 
 def downgrade() -> None:
+    op.drop_table(WAITS)
     op.drop_table(FOUND)
     op.drop_table(SEARCHES)
     _replace_check(ROUTINES, "event", _EVENT + _CONDITION)

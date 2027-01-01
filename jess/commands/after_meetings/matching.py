@@ -2,7 +2,7 @@
 Whether notes are those of a meeting (features §5b): a model says where it found them, and code decides. Pure.
 
 What it says of them must be in what the service answered, word for word. Then the time must be the meeting's, and the
-title or the people too: another meeting at the same hour has neither.
+title or the people too. Notes whose title is closer to that of another meeting at the same hour are that one's.
 """
 
 import re
@@ -13,7 +13,7 @@ from typing import Annotated, Any
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from jess.commands.after_meetings.meetings import Meeting
-from jess.commands.captures.matching import alike
+from jess.commands.captures.matching import closeness
 
 # A recording starts before everyone is there, and an app may date its notes by when they were made
 _EARLY, _LATE = timedelta(minutes=30), timedelta(minutes=30)
@@ -48,9 +48,12 @@ def is_of(said: NotesSaid, answers: Collection[str], meeting: Meeting) -> bool:
         return False
     if (at := _time(said, meeting)) is None or not meeting.starts_at - _EARLY <= at <= meeting.ends_at + _LATE:
         return False
-    titled = bool(said.title) and alike(said.title, meeting.title) > 0
-    if not titled and any(alike(said.title, each) for each in meeting.rivals):
+    its = closeness(said.title, meeting.title)
+    another = max((closeness(said.title, each) for each in meeting.rivals), default=0)
+    if another > its:
         return False
+    # As close to both, the title tells nothing: the people must
+    titled = bool(said.title) and its > another
     addresses = {each for one in said.people for each in _addresses(one)} - meeting.yours
     if addresses and not addresses & meeting.others.keys():
         return False
