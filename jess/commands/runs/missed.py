@@ -23,7 +23,7 @@ from sqlalchemy import func, insert, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.beside import Beside, MissedBeside, MissedThing
-from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
+from jess.commands.decisions.kinds import AnyAnswer, CardWords, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ChooseAnswer, ChoosePayload, Option, Template
 from jess.commands.decisions.views import DecisionState, DecisionView, database_now, is_due
@@ -90,6 +90,7 @@ class RunMissed(Command[int]):
 class MissedCard(DecisionKind):
     name = MISSED
     template = Template.CHOOSE
+    words = CardWords.OURS
 
     def command(self, card: DecisionView, answer: AnyAnswer) -> Command[Any] | None:
         if isinstance(answer, ChooseAnswer) and answer.option == RUN_NOW:

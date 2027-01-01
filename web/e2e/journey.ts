@@ -22,6 +22,7 @@ export const STEPS = [
   "trust",
   "home-route",
   "backups",
+  "feature:import",
   "feature:mail",
 ];
 
@@ -51,7 +52,7 @@ export async function createPasskey(page: Page): Promise<void> {
 
 /**
  * Answer a card with this button of it, pressed again while the card stays. One that asks for a yes ignores presses for
- * a moment when it takes the place of an answered one (ARMING_MS, web/src/routes/inbox/inbox.tsx), and the page shows it
+ * a moment when it takes the place of an answered one (ARMING_MS, web/src/routes/inbox/answering.ts), and the page shows it
  * only by staying as it is. Find the button inside its card: the next card may have one with the same name.
  */
 export async function answerCard(button: Locator): Promise<void> {

@@ -87,6 +87,21 @@ async def test_a_yes_lets_its_effect_out_once(bench: Bench) -> None:
     assert len(bench.reached) == 1
 
 
+async def test_a_yes_to_several_uses_lets_each_out_once_and_no_other(bench: Bench) -> None:
+    first, second, other = ({"name": "archive", "arguments": each * 64} for each in "abc")
+    await bench.say_yes(uses=[first, second])
+
+    async def use(tool: dict[str, str] | None, **more: str) -> bool:
+        return await bench.send(grant=bench.grant_id, tool=tool, **more) == httpx2.codes.OK
+
+    assert [await use(each) for each in (other, None, first, first)] == [False, False, True, False]
+    assert not await use(second, digest="1" * 64)
+    # Passed on again, it brings back none
+    await bench.say_yes(uses=[first, second])
+    assert [await use(each) for each in (first, second, second)] == [False, True, False]
+    assert len(bench.reached) == 2
+
+
 @pytest.mark.parametrize(
     "other", [{"action": "tests.rename"}, {"target": "lunch"}, {"version": "2"}, {"digest": "1" * 64}]
 )

@@ -1665,6 +1665,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/decisions/{decision_id}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Talk About
+         * @description The chat about this card, opened the first time. No model is called, and the card stays open.
+         */
+        post: operations["talk_about_api_decisions__decision_id__chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/decisions/{decision_id}/dismiss": {
         parameters: {
             query?: never;
@@ -2840,7 +2860,7 @@ export interface paths {
         get?: never;
         /**
          * Pin
-         * @description A pinned one is always among those every conversation starts with.
+         * @description A pinned one is always among those every conversation starts with, and the weekly upkeep leaves it alone.
          */
         put: operations["pin_api_library_scripts__name__pinned_put"];
         post?: never;
@@ -3015,7 +3035,7 @@ export interface paths {
         get?: never;
         /**
          * Pin
-         * @description A pinned one is never parked.
+         * @description A pinned one is never parked, and the weekly upkeep leaves it alone.
          */
         put: operations["pin_api_library_skills__name__pinned_put"];
         post?: never;
@@ -6582,6 +6602,8 @@ export interface components {
             does: string;
             /** Rules */
             rules: components["schemas"]["TrustRuleView"][];
+            /** Space Id */
+            space_id: string | null;
         };
         /** ActivityPage */
         ActivityPage: {
@@ -7081,6 +7103,11 @@ export interface components {
             paused?: components["schemas"]["PauseView"] | null;
             /** Reminder Id */
             reminder_id?: string | null;
+            /**
+             * Repairs
+             * @default []
+             */
+            repairs: components["schemas"]["RepairView"][];
             /** Routine */
             routine?: string | null;
             /**
@@ -7681,6 +7708,11 @@ export interface components {
             keys_shown: boolean;
             /** Locale */
             locale?: string | null;
+            /**
+             * Looks Back
+             * @default true
+             */
+            looks_back: boolean;
             /** Name */
             name?: string | null;
             /**
@@ -7738,6 +7770,8 @@ export interface components {
             theme_enabled: boolean;
             /** @default auto */
             update_mode: components["schemas"]["UpdateMode"];
+            /** @default weekly */
+            upkeep: components["schemas"]["Upkeep"];
             /** @default jess */
             web_search: components["schemas"]["WebSearch"];
         };
@@ -7875,6 +7909,14 @@ export interface components {
          * @enum {string}
          */
         Channel: "email" | "phone" | "slack" | "whatsapp" | "linkedin";
+        /** ChatAbout */
+        ChatAbout: {
+            /**
+             * Chat Id
+             * Format: uuid
+             */
+            chat_id: string;
+        };
         /** ChatListed */
         ChatListed: {
             /** Agent */
@@ -7923,6 +7965,8 @@ export interface components {
             agent: components["schemas"]["ChatOf"] | null;
             /** Approvals */
             approvals: components["schemas"]["DecisionView"][];
+            /** Cards */
+            cards: components["schemas"]["DecisionView"][];
             /** Changed */
             changed: components["schemas"]["ChangedTask"][];
             guide: components["schemas"]["GuideContext"] | null;
@@ -7999,6 +8043,8 @@ export interface components {
         };
         /** ChooseAnswer */
         ChooseAnswer: {
+            /** Dont Ask Again */
+            dont_ask_again?: boolean | null;
             /** Option */
             option: string;
             /**
@@ -8046,6 +8092,8 @@ export interface components {
              * @enum {string}
              */
             template: "choose";
+            /** Tick */
+            tick?: string | null;
             /** Title */
             title: string;
         };
@@ -8124,6 +8172,19 @@ export interface components {
             size_bytes: number;
             /** Weekly Bytes */
             weekly_bytes: number;
+        };
+        /**
+         * ColumnRead
+         * @description What a column of the table it comes from was read as.
+         */
+        ColumnRead: {
+            /** Column */
+            column: string;
+            /**
+             * Read As
+             * @enum {string}
+             */
+            read_as: "title" | "notes" | "due" | "repeats" | "priority" | "labels" | "project" | "steps" | "step_of" | "status" | "done_on";
         };
         /** ComesAfter */
         ComesAfter: {
@@ -9705,6 +9766,11 @@ export interface components {
             backups_at: string | null;
         };
         /**
+         * HeldBy
+         * @enum {string}
+         */
+        HeldBy: "paused" | "space_paused" | "not_kept" | "set_aside" | "waiting" | "blocked" | "steps" | "agent" | "limit";
+        /**
          * HistoryEntry
          * @description A row of the Updates history: a result, or a version you skipped.
          */
@@ -9962,6 +10028,10 @@ export interface components {
             kind: "import_part";
             /** Left Out */
             left_out: number;
+            /** Number */
+            number: number;
+            /** Of */
+            of: number;
             /**
              * Part Id
              * Format: uuid
@@ -9986,6 +10056,8 @@ export interface components {
             answer: ("kept" | "skipped") | null;
             /** Answered At */
             answered_at: string | null;
+            /** Columns */
+            columns: components["schemas"]["ColumnRead"][];
             /** Failure */
             failure: string | null;
             /**
@@ -9999,6 +10071,8 @@ export interface components {
              */
             import_id: string;
             kind: components["schemas"]["PartKind"];
+            /** Not Yet */
+            not_yet: boolean;
             /** Pieces */
             pieces: number;
             /** Questions */
@@ -10034,6 +10108,8 @@ export interface components {
              */
             import_id: string;
             kind: components["schemas"]["PartKind"];
+            /** Not Yet */
+            not_yet: boolean;
             /** Pieces */
             pieces: number;
             /**
@@ -10064,7 +10140,7 @@ export interface components {
          * ImportState
          * @enum {string}
          */
-        ImportState: "uploading" | "reading" | "ready" | "failed";
+        ImportState: "fetching" | "uploading" | "reading" | "ready" | "failed";
         /** ImportThingView */
         ImportThingView: {
             /** Becomes */
@@ -10099,6 +10175,8 @@ export interface components {
             dump: components["schemas"]["DumpState"];
             /** Failure */
             failure: string | null;
+            /** From App */
+            from_app: boolean;
             going: components["schemas"]["Going"] | null;
             /**
              * Id
@@ -10309,6 +10387,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            jess_at_work: components["schemas"]["JessAtWork"] | null;
             /** Jess Paused */
             jess_paused: boolean;
             /** Labels */
@@ -10578,6 +10657,22 @@ export interface components {
             /** Title */
             title: string;
             took: components["schemas"]["Took"] | null;
+        };
+        /** JessAtWork */
+        JessAtWork: {
+            /** Doing */
+            doing: string | null;
+            held_by: components["schemas"]["HeldBy"] | null;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "working" | "waiting" | "held";
         };
         /**
          * JessCalendarSetup
@@ -13225,6 +13320,11 @@ export interface components {
              * @default
              */
             notes: string;
+            /**
+             * Offer
+             * @default false
+             */
+            offer: boolean;
             /** @default you */
             owner: components["schemas"]["Owner"];
             /**
@@ -13492,6 +13592,35 @@ export interface components {
             name: string;
             /** Path */
             path: string;
+        };
+        /** @enum {string} */
+        RepairState: "mending" | "mended" | "stuck" | "ended";
+        /** RepairView */
+        RepairView: {
+            /**
+             * Broke At
+             * Format: date-time
+             */
+            broke_at: string;
+            /**
+             * Cost
+             * @default 0
+             */
+            cost: number;
+            /** Decision Id */
+            decision_id: string | null;
+            /** Does */
+            does: string;
+            /** Ended At */
+            ended_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            state: components["schemas"]["RepairState"];
+            /** Tries */
+            tries: number;
         };
         Repeat: components["schemas"]["OnSchedule"] | components["schemas"]["AfterDone"];
         /** RepeatBody */
@@ -14057,6 +14186,10 @@ export interface components {
             in_use: boolean;
             /** Name */
             name: string;
+            /** Takes */
+            takes: {
+                [key: string]: unknown;
+            } | null;
         };
         /** ScriptPage */
         ScriptPage: {
@@ -14445,6 +14578,11 @@ export interface components {
             keys_shown: boolean;
             /** Locale */
             locale?: string | null;
+            /**
+             * Looks Back
+             * @default true
+             */
+            looks_back: boolean;
             /** Name */
             name?: string | null;
             /**
@@ -14504,6 +14642,8 @@ export interface components {
             time_zone?: string | null;
             /** @default auto */
             update_mode: components["schemas"]["UpdateMode"];
+            /** @default weekly */
+            upkeep: components["schemas"]["Upkeep"];
             /** @default jess */
             web_search: components["schemas"]["WebSearch"];
         };
@@ -15746,6 +15886,12 @@ export interface components {
             version: string;
             waiting: components["schemas"]["WaitingVersion"] | null;
         };
+        /**
+         * Upkeep
+         * @description How often Jess keeps your scripts and skills in order (tech §4.6).
+         * @enum {string}
+         */
+        Upkeep: "weekly" | "monthly" | "off";
         /** UseEdited */
         UseEdited: {
             text: components["schemas"]["SkillText"];
@@ -16722,7 +16868,7 @@ export interface components {
          * @description What became of one thing found in a capture. Stored: never rename one.
          * @enum {string}
          */
-        jess__commands__captures__views__Outcome: "added" | "matched" | "asked" | "proposed" | "skipped" | "nothing" | "unsorted" | "remembered";
+        jess__commands__captures__views__Outcome: "added" | "matched" | "asked" | "proposed" | "skipped" | "nothing" | "unsorted" | "remembered" | "offered";
         /**
          * Level
          * @enum {string}
@@ -20853,6 +20999,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Written_Answered_"];
+                };
+            };
+            /** @description No such decision */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `stale_decision` with its `reason` and the `current` card, or `standing_decision` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The answer doesn't fit the card */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    talk_about_api_decisions__decision_id__chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatAbout"];
                 };
             };
             /** @description No such decision */

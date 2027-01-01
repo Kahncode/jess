@@ -58,6 +58,11 @@ export function isInjection(card: Card): boolean {
   return card.beside?.kind === "injection";
 }
 
+/** The card of a script that 3 tries didn't mend (jess/commands/repairs/cards.py). */
+export function isStuck(card: Card): boolean {
+  return card.kind === "scripts.stuck";
+}
+
 /** The card of an effect Jess can't tell the end of (jess/commands/effects/uncertain.py). */
 export function isUncertain(card: Card): boolean {
   return card.kind === "effects.uncertain";
@@ -115,7 +120,8 @@ export const inboxQuery = {
   ...liveQuery({
     queryKey: ["inbox"],
     queryFn: readInbox,
-    tables: ["decisions", "mail_corrections"],
+    // The last two: what a part of an import would add now, and what it still asks
+    tables: ["decisions", "mail_corrections", "import_things", "import_questions"],
   }),
   // Also offline: it then reads what the device kept
   networkMode: "always",

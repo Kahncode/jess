@@ -28,6 +28,9 @@ class ImportPartBeside(_Beside):
     left_out: int
     # How many of its questions wait for an answer
     questions: int
+    # Which part it is, from 1, of those gone through
+    number: int
+    of: int
 
 
 class ImportBeside(_Beside):

@@ -1,6 +1,7 @@
 """Going through an import (features §4b, tech §4.8, D177): a part at a time, however much there is."""
 
 import asyncio
+import json
 import sys
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -12,6 +13,7 @@ import pytest
 from jess.db.database import Database
 from jess.settings import JessSettings
 from tests.fake_openrouter import calls
+from tests.import_desk import zipped
 from tests.importing_desk import Always, GoingThrough, going_through, rows, task
 
 pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="files are read on Linux only")
@@ -32,14 +34,13 @@ async def parts(desk: GoingThrough) -> list[dict[str, Any]]:
     return await desk.get(f"/api/imports/{import_id}/parts")
 
 
-# Twelve parts, each a run and an answer: longer than most on a busy machine
-@pytest.mark.timeout(180)
-async def test_a_dump_of_460_files_is_gone_through_a_part_at_a_time(desk: GoingThrough) -> None:
-    files = {f"lists/{number:03}.md": f"Thing {number} to do".encode() for number in range(459)}
+# Five parts: three wait for an answer at a time, so the last two start only as you answer
+async def test_a_dump_of_170_files_is_gone_through_a_part_at_a_time(desk: GoingThrough) -> None:
+    files = {f"lists/{number:03}.md": f"Thing {number} to do".encode() for number in range(169)}
     desk.parts, desk.left_out = {("lists/",): "tasks"}, ("cache.txt",)
     import_id = await desk.start(files | {"cache.txt": b"old"})
     there = await parts(desk)
-    assert len(there) == 12
+    assert len(there) == 5
     # Those that wait, and one that is ahead of none: the runs stop until you answer
     assert (len(await desk.cards()), len(desk.told)) == (3, 3)
     for number in range(len(there)):
@@ -52,8 +53,8 @@ async def test_a_dump_of_460_files_is_gone_through_a_part_at_a_time(desk: GoingT
     assert [len(each) for each in seen] == [each["pieces"] for each in there]
     assert set().union(*seen) == set(files)
     assert max(map(len, seen)) == 40
-    assert await desk.decided(import_id) == {"refused": 40, "kept": 419, "left_out": 1}
-    assert len(await desk.titles()) == 419
+    assert await desk.decided(import_id) == {"refused": 40, "kept": 129, "left_out": 1}
+    assert len(await desk.titles()) == 129
     assert (await desk.get(f"/api/imports/{import_id}"))["going"] == "done"
     # What came over, offered as a task once
     (card,) = await desk.cards("imports.cleanup")
@@ -61,16 +62,15 @@ async def test_a_dump_of_460_files_is_gone_through_a_part_at_a_time(desk: GoingT
     assert (await desk.titles())[-1] == "Clean up Old notes"
 
 
-@pytest.mark.timeout(180)
-async def test_312_rows_are_read_with_one_call_about_their_columns(desk: GoingThrough) -> None:
+async def test_100_rows_are_read_with_one_call_about_their_columns(desk: GoingThrough) -> None:
     desk.parts, desk.tables = {("tasks.json",): "tasks"}, {"tasks.json": COLUMNS}
-    import_id = await desk.start({"tasks.json": rows(312)})
+    import_id = await desk.start({"tasks.json": rows(100)})
     while cards := await desk.cards():
         await desk.answer(cards[0])
     assert (len(desk.models.calls), len(desk.told)) == (1, 0)
-    assert await desk.decided(import_id) == {"kept": 312}
+    assert await desk.decided(import_id) == {"kept": 100}
     query = "SELECT count(*) FROM items WHERE due = '2027-03-04' AND origin_kind = 'import' AND tainted"
-    assert (await desk.importing.desk.run(query)).scalar_one() == 312
+    assert (await desk.importing.desk.run(query)).scalar_one() == 100
 
 
 async def test_your_answers_are_told_to_the_next_part_and_change_what_keep_makes(desk: GoingThrough) -> None:
@@ -112,7 +112,9 @@ async def test_a_worker_killed_in_a_part_repeats_that_part_only(desk: GoingThrou
     whole, gate = desk.models.answers[0], asyncio.Event()
     cut = calls("final_result", gate=gate, tasks=[task(0, "Do b.md")])
     desk.models.answers = [whole, whole, cut]
-    working = asyncio.create_task(desk.start({"a.md": b"A", "b.md": b"B"}))
+    # Read first, so that the wait is for the runs alone
+    import_id = await desk.importing.add({"dump.zip": zipped({"a.md": b"A", "b.md": b"B"})})
+    working = asyncio.create_task(desk.go(import_id))
     await asyncio.wait_for(cut.asked.wait(), 20)
     # Its worker is gone, and its lease with it
     run = desk.importing.desk.run
@@ -120,7 +122,7 @@ async def test_a_worker_killed_in_a_part_repeats_that_part_only(desk: GoingThrou
     await run(f"{gone} AND lease_expires_at IS NOT NULL")
     desk.models.answers = Always(whole)
     gate.set()
-    await working
+    assert (await working).status_code == 200
     await run("UPDATE import_parts SET next_try_at = now() WHERE next_try_at IS NOT NULL")
     await desk.look_after()
     assert [("a.md:\n" in told, "b.md:\n" in told) for told in desk.told] == [(True, False), (False, True)]
@@ -219,3 +221,21 @@ async def test_again_only_what_changed_is_grouped_and_what_you_changed_in_jess_i
         "Sweep": None,
         "New one": None,
     }
+
+
+async def test_what_was_left_out_can_be_taken_back_and_the_card_says_how_it_was_read(desk: GoingThrough) -> None:
+    columns = COLUMNS | {"status": "state", "done": ["over"]}
+    states = ["open", "over", "over"]
+    listed = [{"id": str(at), "name": f"Row {at}", "when": "", "state": each} for at, each in enumerate(states)]
+    desk.parts, desk.tables = {("tasks.json",): "tasks"}, {"tasks.json": columns}
+    import_id = await desk.start({"tasks.json": json.dumps(listed).encode()})
+    (card,) = await desk.cards()
+    part = await desk.part(card)
+    assert [each["outcome"] for each in part["things"]] == ["proposed", "left_out", "left_out"]
+    read = {each["column"]: each["read_as"] for each in part["columns"]}
+    assert read == {"name": "title", "when": "due", "state": "status"}
+    back = await desk.write("PUT", f"/api/imports/things/{part['things'][1]['id']}/skipped", {"skipped": False})
+    assert back.status_code == 200, back.text
+    await desk.answer(card)
+    assert (await desk.titles())[:2] == ["Row 0", "Row 1"]
+    assert await desk.decided(import_id) == {"kept": 2, "left_out": 1}

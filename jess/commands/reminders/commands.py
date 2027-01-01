@@ -13,6 +13,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.conditions.setting import remove_condition
+from jess.commands.conditions.watch_state import broken_matter
 from jess.commands.decisions.effects import close
 from jess.commands.decisions.views import DecisionState
 from jess.commands.items.common import get_item, quoted
@@ -88,7 +89,8 @@ class RemoveReminder(Command[ReminderView]):
         reminder = await get_reminder(session, self.reminder_id, lock=True)
         item = await get_item(session, reminder.item_id)
         view = await _view(session, reminder.id)
-        cards = select(Decision).where(Decision.matter_key == matter_key(reminder.id), Decision.state == "open")
+        keys = [matter_key(reminder.id), broken_matter(reminder.condition_id)]
+        cards = select(Decision).where(Decision.matter_key.in_(keys), Decision.state == "open")
         for card in (await session.execute(cards.with_for_update())).scalars():
             await close(session, card, DecisionState.DISMISSED, None)
         await session.execute(delete(Reminder).where(Reminder.id == reminder.id))

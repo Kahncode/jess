@@ -17,7 +17,6 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
-from decimal import Decimal
 from enum import StrEnum
 from typing import Any, Literal
 from uuid import UUID
@@ -293,8 +292,6 @@ async def finish_in(
         from jess.commands.skills.fixing import after_failed_run  # noqa: PLC0415 - it queues runs
 
         await after_failed_run(session, held.id)
+    from jess.commands.looking_back.quiet import after_run  # noqa: PLC0415 - so does it
 
-
-async def add_cost(session: AsyncSession, run_id: UUID, dollars: Decimal) -> None:
-    """What a call cost, also one that ended after the run was stopped: it is billed all the same."""
-    await session.execute(update(Run).where(Run.id == run_id).values(cost=Run.cost + dollars))
+    await after_run(session, held, outcome.result)

@@ -2,6 +2,7 @@
 
 import ast
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -33,6 +34,8 @@ class ScriptListed(BaseModel):
     # Empty: it was added by hand and never passed its checks
     description: str
     in_use: bool
+    # What it is given, as JSON Schema. None: none ever passed its checks
+    takes: dict[str, Any] | None
 
 
 class ScriptEdit(BaseModel):
@@ -75,7 +78,12 @@ async def list_scripts(session: AsyncSession) -> list[ScriptListed]:
     await settle(session)
     rows = (await session.execute(select(LibraryFile).order_by(LibraryFile.path))).scalars()
     return [
-        ScriptListed(name=script_name(row.path), description=row.description or "", in_use=row.in_use is not None)
+        ScriptListed(
+            name=script_name(row.path),
+            description=row.description or "",
+            in_use=row.in_use is not None,
+            takes=row.takes,
+        )
         for row in rows
         if is_script(row.path)
     ]

@@ -41,6 +41,8 @@ it("goes through the week one part at a time, to a planned week", async () => {
   await part("Check-in");
   expect(await screen.findByText("How was it?")).toBeInTheDocument();
   expect(screen.queryByText("Check-in", { selector: ".said" })).toBeNull();
+  // Nothing here would show how bringing files over goes
+  expect(screen.queryByRole("button", { name: "Bring files over" })).toBeNull();
   const field = screen.getByRole("textbox", { name: "Your answer" });
   fireEvent.change(field, { target: { value: "Busy but good" } });
   fireEvent.submit(field);

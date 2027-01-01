@@ -64,7 +64,7 @@ test("you draw your hours and keep your first plan", async ({ page, google }) =>
 
   await keep.click();
   // Written, the step goes on to the next one
-  const next = page.getByRole("heading", { name: "I ask before I act for you" });
+  const next = page.getByRole("heading", { name: "Three moments together" });
   await expect(next).toBeVisible(PLANNED);
   const blocks = await desk.blocks();
   for (const { title, minutes } of TASKS) {

@@ -1,7 +1,7 @@
 // A part of your own being written (jess-automations.js, "Writing a part"): its name, what you want, where it is kept,
 // and Try it now, which shows what it gives before it is saved. What is typed is the page's, which asks before losing it.
 
-import { type SubmitEvent, useId, useRef, useState } from "react";
+import { type SubmitEvent, useId, useRef } from "react";
 
 import { Button } from "@/components/button";
 import { Field } from "@/components/field";
@@ -12,8 +12,9 @@ import type { OwnPart } from "./data";
 import { KeptOn } from "./kept-on";
 import { TryResult } from "./trying";
 import { ownPart, type TypedPart } from "./typed-part";
+import { useSending } from "./use-sending";
 import { useTry } from "./use-try";
-import { refusal, type RoutineWrites } from "./writes";
+import type { RoutineWrites } from "./writes";
 
 // jess/db/routine_models.py
 const NAME_LENGTH = 100;
@@ -29,26 +30,6 @@ export interface WritingPartProps {
   /** Throws the API's refusal. */
   onSave: (part: OwnPart) => Promise<void> | void;
   onLeave: () => void;
-  /** Of one that is there already. */
-  onRemove?: (() => Promise<void> | void) | undefined;
-}
-
-/** Sending one thing at a time, and why it was refused. */
-function useSending() {
-  const [refused, setRefused] = useState("");
-  const [busy, setBusy] = useState(false);
-  const send = async (what: () => Promise<void> | void) => {
-    if (busy) return;
-    setRefused("");
-    setBusy(true);
-    try {
-      await what();
-    } catch (error) {
-      setRefused(refusal(error));
-      setBusy(false);
-    }
-  };
-  return { refused, setRefused, busy, send };
 }
 
 type Typing = Pick<WritingPartProps, "typed" | "onType">;
@@ -94,10 +75,9 @@ interface ButtonsProps extends Pick<WritingPartProps, "unsaved" | "onLeave"> {
   busy: boolean;
   trying: boolean;
   onTry: () => void;
-  onRemove: (() => void) | undefined;
 }
 
-function Buttons({ busy, trying, onTry, unsaved, onLeave, onRemove }: ButtonsProps) {
+function Buttons({ busy, trying, onTry, unsaved, onLeave }: ButtonsProps) {
   return (
     <div className="flex flex-wrap gap-2">
       <Button type="submit" action="confirm" variant="primary" aria-disabled={busy || undefined}>
@@ -107,17 +87,12 @@ function Buttons({ busy, trying, onTry, unsaved, onLeave, onRemove }: ButtonsPro
         Try it now
       </Button>
       <LeaveIt unsaved={unsaved} onLeave={onLeave} />
-      {onRemove && (
-        <Button action="delete" variant="delete" onClick={onRemove}>
-          Remove it
-        </Button>
-      )}
     </div>
   );
 }
 
 export function WritingPart(props: WritingPartProps) {
-  const { typed, onType, unsaved, answered, writes, onSave, onLeave, onRemove } = props;
+  const { typed, onType, unsaved, answered, writes, onSave, onLeave } = props;
   const form = useRef<HTMLFormElement>(null);
   const trying = useTry(writes);
   const { refused, setRefused, busy, send } = useSending();
@@ -148,7 +123,6 @@ export function WritingPart(props: WritingPartProps) {
         }}
         unsaved={unsaved}
         onLeave={onLeave}
-        onRemove={onRemove && (() => void send(onRemove))}
       />
     </form>
   );

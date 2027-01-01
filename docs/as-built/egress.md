@@ -67,8 +67,9 @@ The authority lasts 10 years and is made again 60 days before its end, at a star
 
 - [tests/test_egress_proxy.py](../../tests/test_egress_proxy.py) runs the real proxy with the shipped files, between the real `secrets` and an invented service: every line of [the spike's table](../research/sandbox-spikes.md), the keys, and [the second proxy](#the-second-proxy). It needs the proxy's program, named by `JESS_TEST_EGRESS_PROXY` or on the `PATH`, and is skipped without it. CI takes it out of the pinned image. With Docker: `docker create` that image, then `docker cp <container>:/usr/local/bin/iron-proxy .` (Linux only).
 - [tests/test_code_egress.py](../../tests/test_code_egress.py): the same proxy, from a tool's call: a script uses a key by its placeholder and can't send it to another host, a run that names no host reaches nothing, and a download taints its run. Skipped without the program too.
+- [tests/test_hostile_package.py](../../tests/test_hostile_package.py): the same proxy, with a package that means harm in a script, and a skill that orders what you know sent out: neither gets past the hosts allowed. Skipped without the program too.
 - `tests/test_secrets_egress.py`: what `secrets` gives and refuses. `tests/test_compose.py`: who mounts what.
-- CI's `stack` job tries the networks: from the sandbox's, nothing answers but the proxy.
+- CI's `stack` job tries the networks: from the sandbox's, nothing answers but the proxy. It also weakens the proxy's settings, and the self-check must [name each](sandbox.md#tests).
 - The [self-check](stack.md#jess-doctor---security) covers a running server.
 
 **To take a new release of iron-proxy**, change the image in `deploy/compose.yaml`; Dependabot proposes it. `tests/test_egress_proxy.py` must pass.

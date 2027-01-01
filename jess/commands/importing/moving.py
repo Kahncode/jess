@@ -63,6 +63,10 @@ async def look_after(session: AsyncSession) -> None:
     query = select(ImportRow.id).where(ImportRow.going.in_(AT_WORK)).order_by(ImportRow.id)
     for each in (await session.execute(query)).scalars().all():
         await advance(session, each)
+    from jess.commands.from_apps.moving import being_read, go_on_reading  # noqa: PLC0415 - it uses the imports
+
+    for each in await being_read(session):
+        await go_on_reading(session, each)
 
 
 async def advance(session: AsyncSession, import_id: UUID) -> None:
@@ -93,7 +97,7 @@ async def advance(session: AsyncSession, import_id: UUID) -> None:
             # You took an answer back
             await note(session, row.id, going="parts")
         return
-    if ahead < MOST_CARDS and await _is_time(session, following.next_try_at):
+    if ahead < MOST_CARDS and await is_time(session, following.next_try_at):
         await _prepare(session, row, following, len(ours))
 
 
@@ -117,7 +121,7 @@ async def _group(session: AsyncSession, row: ImportRow) -> None:
     from jess.tools.grants import grants_for  # noqa: PLC0415 - tools use the commands
 
     if row.go_run_id is not None:
-        state = await _state_of(session, row.go_run_id)
+        state = await state_of(session, row.go_run_id)
         if state == "at_work":
             return
         await in_chat.end(session, row.go_run_id)
@@ -126,7 +130,7 @@ async def _group(session: AsyncSession, row: ImportRow) -> None:
             return
         if not await cant_group(session, row.id, _CUT):
             return
-    elif not await _is_time(session, row.next_try_at):
+    elif not await is_time(session, row.next_try_at):
         return
     # Tainted, with nothing but the two tools that read the dump
     new = NewRun(
@@ -139,7 +143,7 @@ async def _group(session: AsyncSession, row: ImportRow) -> None:
 
 async def _look_at(session: AsyncSession, row: ImportRow, part: ImportPart, of: int) -> None:
     assert part.run_id is not None  # noqa: S101 - a constraint
-    state = await _state_of(session, part.run_id)
+    state = await state_of(session, part.run_id)
     if state == "at_work":
         return
     await in_chat.end(session, part.run_id)
@@ -162,14 +166,14 @@ async def _prepare(session: AsyncSession, row: ImportRow, part: ImportPart, of: 
     await in_chat.begin(session, row, run_id, f"Part {part.position + 1} of {of}")
 
 
-async def _state_of(session: AsyncSession, run_id: UUID) -> Literal["at_work", "stopped", "lost"]:
+async def state_of(session: AsyncSession, run_id: UUID) -> Literal["at_work", "stopped", "lost"]:
     gone = func.coalesce(Run.lease_expires_at <= func.clock_timestamp(), false())
     status, cut = (await session.execute(select(Run.status, gone).where(Run.id == run_id))).one()
     # With its process, its lease runs out: it can write nothing after it
     return "at_work" if status == "running" and not cut else "stopped" if status == "stopped" else "lost"
 
 
-async def _is_time(session: AsyncSession, at: object) -> bool:
+async def is_time(session: AsyncSession, at: object) -> bool:
     return at is None or at <= await database_now(session)  # pyright: ignore[reportOperatorIssue] - a time
 
 

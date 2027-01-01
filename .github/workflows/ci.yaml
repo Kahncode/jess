@@ -144,25 +144,12 @@ jobs:
     needs: paths
     if: needs.paths.outputs.python == 'true'
     runs-on: ubuntu-latest
-    # The test files are dealt out to parallel jobs, each with its own PostgreSQL: in one, they take over 20
-    # minutes. When a part nears its step's limit, add a part here
+    # The suite in shards of whole test files (`--shard K/N`, tests/shard.py), balanced by tests/durations.json, and in each
+    # four processes
     strategy:
       fail-fast: false
       matrix:
-        part: [0, 1, 2, 3, 4]
-    services:
-      # The tests create their accounts and one database per test on it, and migrate each up and down
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready --username postgres"
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 30
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -180,15 +167,15 @@ jobs:
           docker cp "$container:/usr/local/bin/iron-proxy" "$RUNNER_TEMP/iron-proxy"
           docker rm "$container"
           echo "JESS_TEST_EGRESS_PROXY=$RUNNER_TEMP/iron-proxy" >> "$GITHUB_ENV"
-      # In one process: a test reads what is still running on the whole server, so processes can't share this one
+      # The runner has an older PostgreSQL: 18 comes from the PostgreSQL project's own packages, as in .fact/sandboxes/jess
       - run: |
-          git ls-files ':(glob)tests/**/test_*.py' ':(glob)host/tests/**/test_*.py' | awk -v part="$PART" -v parts="$PARTS" 'NR % parts == part' > "$RUNNER_TEMP/files"
-          xargs --arg-file "$RUNNER_TEMP/files" uv run pytest -n 0
-        timeout-minutes: 10
-        env:
-          PART: ${{ matrix.part }}
-          PARTS: ${{ strategy.job-total }}
-          JESS_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install --yes --no-install-recommends postgresql-18
+      # Each process starts a server of its own: a test reads what is still running on the whole server. The options take
+      # their values with `=`: pytest looks for its settings before it knows them, and would take a path apart for a test
+      - run: uv run pytest -n 4 --shard=${{ matrix.shard }}/${{ strategy.job-total }} --postgresql-exec=/usr/lib/postgresql/18/bin/pg_ctl --durations 30
+        # Against a run that hangs, never a target: when a shard nears it, make the tests cost less
+        timeout-minutes: 15
 
   web:
     needs: paths
@@ -235,7 +222,7 @@ jobs:
     # restores its database to a moment seconds before a change, and passes the security self-check. The brain container finds a page as it is added, changed and deleted,
     # reaches Jess alone, and makes its index again. On the sandbox's network, only the proxy answers, and it lets a run
     # reach its own hosts alone. The sandbox runs under its AppArmor profile, keeps runs apart and to their limits (for
-    # memory, on what their processes map), ends one on Stop, and refuses to start with any setting weakened. With the home
+    # memory, on what their processes map), ends one on Stop, and refuses to start with any setting weakened; the self-check names those it can't see itself. With the home
     # route on, and a stand-in for Tailscale, a page goes out by the computer at home while it is on. The door there opens
     # and closes with the `nc` of Tailscale's own image too
     runs-on: ubuntu-latest
@@ -650,6 +637,10 @@ jobs:
           rm "${JESS_ROOT:?}/vault/home-route.json"
       - name: The security self-check passes
         run: uv run jess doctor --security --root "$JESS_ROOT"
+      - name: The security self-check names each setting that keeps code apart once it is weakened
+        run: |
+          read -ra compose <<<"$COMPOSE"
+          uv run python -m tests.sandbox.weakened_stack "$JESS_ROOT" "${compose[@]}"
       - name: The security self-check fails with the brain container on another network
         run: |
           brain=$($COMPOSE ps --quiet brain)

@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
+from typing import override
 from uuid import UUID
 
 import uvicorn
@@ -30,6 +31,22 @@ from tests.fake_openrouter import KEY, LARGE, SMALL, FakeOpenRouter
 from tests.secrets_service import TOKEN, details, service
 
 
+class _Server(uvicorn.Server):
+    """It stops as soon as it is told: uvicorn's own looks every tenth of a second, at the end of every test."""
+
+    def __init__(self, config: uvicorn.Config) -> None:
+        super().__init__(config)
+        self._told = asyncio.Event()
+
+    @override
+    async def main_loop(self) -> None:
+        await self._told.wait()
+
+    def stop(self) -> None:
+        self.should_exit = True
+        self._told.set()
+
+
 @asynccontextmanager
 async def served(vault: Vault, outside: FakeOpenRouter, folder: Path) -> AsyncIterator[SecretsClient]:
     async with served_app(service(vault, outside), folder) as client:
@@ -42,7 +59,9 @@ async def served_app(app: FastAPI, folder: Path) -> AsyncIterator[SecretsClient]
     token_file = folder / "secrets_token"
     token_file.write_text(TOKEN, encoding="utf-8")
     listening = socket.create_server(("127.0.0.1", 0))
-    server = uvicorn.Server(uvicorn.Config(app, log_config=None, timeout_graceful_shutdown=5))
+    # Its connections take it over. asyncio leaves it out for a socket made this way, and each answer waits 40 ms
+    listening.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+    server = _Server(uvicorn.Config(app, log_config=None, timeout_graceful_shutdown=5))
     serving = asyncio.create_task(server.serve([listening]))
     address = HttpUrl(f"http://127.0.0.1:{listening.getsockname()[1]}")
     client = SecretsClient(SecretsSettings(url=address, token_file=token_file))
@@ -50,7 +69,7 @@ async def served_app(app: FastAPI, folder: Path) -> AsyncIterator[SecretsClient]
         yield client
     finally:
         await client.close()
-        server.should_exit = True
+        server.stop()
         await asyncio.wait_for(serving, 10)
 
 

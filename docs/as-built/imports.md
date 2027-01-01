@@ -1,12 +1,13 @@
 # Imports
 
-What you bring from another assistant or app: a dump of any structure, taken in safely, with each thing in it known and what became of it remembered once the dump is gone ([tech §4.8](../spec/technical/04-ai.md); D152, D177; migrations 0091 and 0111). Part of the [backend](backend.md). No screen shows it yet.
+What you bring from another assistant or app: a dump of any structure, taken in safely, with each thing in it known and what became of it remembered once the dump is gone ([tech §4.8](../spec/technical/04-ai.md); D152, D177; migrations 0091, 0111 and 0117). Part of the [backend](backend.md); its screens are [a chat and the Inbox](frontend.md#bringing-things-over).
 
 | Where | What |
 | --- | --- |
 | `jess/commands/imports/`, `jess/parsing/`; tables `imports`, `import_files`, `import_pieces` | taking the dump in, reading, comparing and deleting it. Nothing here calls a model |
 | `jess/commands/importing/`; tables `import_parts`, `import_things`, `import_questions` | [going through it](#going-through-it) in parts, with you |
-| `/api/imports` | both |
+| `jess/commands/from_apps/`, `jess/tools/import_apps.py`; table `import_apps` | [reading an app you connected](#from-a-connected-app) into a dump, and cleaning up there |
+| `/api/imports` | all of them |
 
 ## Adding a dump
 
@@ -38,7 +39,7 @@ What you bring from another assistant or app: a dump of any structure, taken in 
 
 `comparing.py`: each piece beside the earlier ones of the same `source`, whatever its case, each as the last dump that held it had it.
 
-- **Matched** by its id in its table, else by its path, else by its hash for one that moved (`moved_from`). A row with no id is matched by its hash, then by its place among what is left. A table under a new name is the one it shares the most rows with.
+- **Matched** by its id, in its table or, for a page read [from an app](#from-a-connected-app), in that app; else by its path, unless both are pages with ids of their own; else by its hash for one that moved (`moved_from`). A row with no id is matched by its hash, then by its place among what is left. A table under a new name is the one it shares the most rows with.
 - **`compared`** is `same`, `changed`, `new` or `refused` (you refused it, and it is the same). A decision is `kept`, `refused` or `left_out`, which is Jess's own, with its `reason`. What was decided is carried over until the content changes; what it became, always. An answer about an earlier dump is carried over to the later ones already read, unless they have an answer of their own, and Undo takes both back.
 - **What it became** (`versions.py`): an item, by its last recorded change, or a page of the brain, by its version. `became.changed_since` says that it is another now, or is gone.
 - **Your answers** are written by the command `imports.decide`, or by `decide` in the change set that makes something of a piece. That is all the command layer records of these tables, so Undo takes it back.
@@ -76,15 +77,15 @@ However large the dump, each run reads one part of it, and you answer one part a
 | You | What happens |
 | --- | --- |
 | answer a question, `POST /api/imports/questions/{id}/answer` with `option` | what the card proposes changes; to answer again, undo it |
-| skip a thing or take it back, `PUT /api/imports/things/{id}/skipped` | Keep leaves it out, or not |
+| skip a thing or take it back, `PUT /api/imports/things/{id}/skipped` | Keep leaves it out, or not. One Jess left out itself (`left_out`) can be taken back too, when it says what it would become: a task done already, or one that looks like a test, but not one that came over before, as it would be made twice |
 | **Keep**, the card's answer | all that is still proposed is made in one change, with one Undo |
 | **Skip**, the card's answer | nothing of it is made; it isn't asked about again while it stays the same |
 
-`GET /api/imports/{id}/parts` and `GET /api/imports/parts/{part_id}` give the parts, and the things and questions of one. The card itself has only counts beside it (`beside`, kind `import_part`). Each piece of an answered part ends `kept`, `refused` or `left_out`.
+`GET /api/imports/{id}/parts` and `GET /api/imports/parts/{part_id}` give the parts, and the things and questions of one. A part of a table says how it was read (`columns`: which column is the title, the date and so on). The card itself has only counts beside it (`beside`, kind `import_part`), and its place among the parts gone through (`number` of `of`). Each piece of an answered part ends `kept`, `refused` or `left_out`.
 
 - **Tasks** (`keeping.py`): with their date, repeat, priority, labels, project and steps; paused ones as someday. In a project of that name, made when there is none, else in your first space. They are marked as from elsewhere for good.
 - **Rules:** lines at the end of "How to work with me", within its size. A strict one is then offered as a scheduling rule, as when you write it yourself.
-- **Notes, jobs, scripts and skills** are grouped, and their parts wait: nothing makes them yet.
+- **Notes, jobs, scripts and skills** are grouped, and their parts wait, marked `not_yet`: nothing makes them yet.
 - **Again:** a piece that changed updates all of that in the task it became, and pauses it or takes it up again. What the source has no more, such as a date or a label, stays, and so do the times you gave a repeat. A step that changed alone changes that step. If you changed that task in Jess meanwhile, the card shows both and proposes to leave yours. One you closed isn't brought back.
 
 ### When it stops
@@ -92,15 +93,38 @@ However large the dump, each run reads one part of it, and you answer one part a
 - **A failure or a spending limit** is noted on the part, or on the import while grouping, with why. That part alone is tried again, later each time. After 5 failures that cost something, or when trying again can't help, it pauses and waits for you.
 - **Pause:** the run at work ends, and nothing starts after it. **Stop** is for good: the run is cut and the open cards close. What you kept stays.
 - **An undo** of an answer brings its card back, even as a fourth.
-- **At the end,** once every part of tasks and rules is answered, and if you kept any, a card (`imports.cleanup`) offers a task to clean up where it came from: what came over and from where, the jobs there that Jess doesn't run yet, and a message to paste there. It is asked once for an import.
+- **At the end,** once every part of tasks and rules is answered, and if you kept any, a card (`imports.cleanup`) offers a task to clean up where it came from: what came over and from where, the jobs there that Jess doesn't run yet, and a message to paste there. It is asked once for an import. When it came from an app that has an action, the task says that Jess [can do it](#cleaning-up-there).
+
+## From a connected app
+
+What is in [a service you connected](services.md) is brought over without an export, and with no code for any service.
+
+- **In a chat:** `import_look` lists the apps you connected that have a tool that reads, and `import_from_app` starts one, following the skill `import`: all of it, or the part you asked for. That part must be words you wrote in the chat (`find_said`): a script is written by them. The import has the state `fetching`, and one app is read by one import at a time. It keeps the `source` name of that app's earlier imports, also when you renamed the connection since, so it is compared with them.
+- **The script** (`writing.py`) is `import_of_<service>_<8 hex digits>` in [the script library](scripts.md), one for each part you ask for, used again the next time. A run with no tool writes it, as it does [a reader](sources.md): it gets the prompt [write-importer.md](../../jess/agents/prompts/write-importer.md), the app's reading tools as you accepted them, your words, and how the answers of those that need no argument are built (`shapes.py`): the fields' names and their kinds, never a value. So it isn't tainted, and the script is kept without a question. What went wrong is told to it by code alone: the error's kind, the line of the script, the codes of what Jess refused, and counts.
+- **The run that reads** (`fetch_run.py`, `running.py`) is tainted from its start and asks no model anything. Its script runs in the sandbox with no network and four tools, and one that declares anything else never runs:
+  - `import_app_read`: a tool of that one app that you accepted as reading. An action is refused here as unknown, and `secrets` lets none out without a yes.
+  - `import_app_keep`: what was read, what couldn't be and why, how many the app says there are, and where to go on from.
+  - `import_app_where`: that place, and which ids are there already.
+  - `import_app_save`: an attachment or a long text, kept whole without passing through the script.
+  `tool_calls` says that the last three were called, never with what: it is the app's content.
+- **On the disk** (`kept.py`): two files that only grow in `imports/<id>/fetched/`. A run cut at any moment loses one call at most. Another version of the script starts from nothing.
+- **Going on** (`moving.py`): a run cut with its process, an app that is down, or 25 minutes of reading are taken up where they were. An app that answers 429, or says that it gets too many requests, is left alone as long as it asks, up to a minute, three times; then the import goes on later. After 8 tries that brought nothing it pauses and says why in the chat. `import_go` pauses it, goes on or stops it; stopped, what was read is deleted.
+- **Complete, or said** (`telling.py`): the chat says how many of each kind came beside what the app counts, and what couldn't be read, by its id. When a new script ended with fewer than the app counts, it is mended once first; when it can't be, what it read is kept and the difference said.
+- **Then** each kind becomes a table (`tasks.json`) or a folder of pages in `added/`, read as any dump. A page is known by its id in the app, whatever its name, so the next import tells what is new or changed. Going through it starts by itself. When it can't be read after all, as when it holds too many things, the chat says why.
+
+### Cleaning up there
+
+`import_clean_up` (`cleaning_asked.py`, and `cleaning.py` once you say yes) archives or deletes in the app what came over, with an action of it that you turned on. It is refused until every part Jess goes through is answered, and takes only the pieces you kept, whose task or page is still in Jess, and that it didn't clean up before (`import_pieces.cleaned_at`).
+
+It is one [effect](effects.md) for all of them, `imports.clean_up_app`: one card says the action, how many and what each is, 500 at most, whatever your trust rules say. Its grant holds each use of the action, and `secrets` lets each out once. A piece you no longer have when its turn comes is left alone. After 3 refusals in a row it stops, and at once when the service fails or its answer doesn't come: the effect is then `uncertain`. Each time the chat says for how many it was done, whether one more may have been, and how many were left, and you can ask for the rest. When nothing is left there, the task to clean up is done.
 
 ## Deleting it
 
-- **When** (`deleting.py`): 30 days after the last answer, once no piece waits for one, or after you stopped going through it; at once with `DELETE …/{id}/dump`; at once too for one that failed; and 30 days after it was started for one never sent whole. The rows stay. A part of notes, jobs, scripts or skills waits for an answer too, so it keeps the dump until you delete it.
+- **When** (`deleting.py`): 30 days after the last answer, once no piece waits for one, or after you stopped going through it; at once with `DELETE …/{id}/dump`; at once too for one that failed; and 30 days after it was started for one never sent whole, or whose app was never read to its end. The rows stay. A part of notes, jobs, scripts or skills waits for an answer too, so it keeps the dump until you delete it.
 - **How:** the job `imports.delete` deletes the folder, then writes `deleted_at`. The loop queues it again until that is there.
 - **In no backup** and no snapshot. After going back to a time or a restore, an import whose folder isn't there says `dump: missing` and `file_missing`, and asks for the file again: added under the same source, its pieces are told as the same. A cut upload starts again from the beginning.
 - **A folder with no import,** as after going back, is deleted after 30 days.
 
 ## Tests
 
-`tests/test_imports.py` (a cut upload, importing again, deleting, a job cut short, a missing folder), `tests/test_imports_secrets.py` (keys in no table, log or answer), `tests/test_unpacking.py` (each way an archive could get out or never end, and a process taken over), `tests/test_secrets_in_text.py`, and `tests/test_compose.py` (no other container mounts it). Going through it: `tests/test_importing*.py` (the parts, the cards, a cut run, an answer the next part reads, one Undo, and what a file that gives orders can't do). `tests/import_desk.py` has the desk, and `tests/importing_desk.py` the one with a model that groups and reads.
+`tests/test_imports.py` (a cut upload, importing again, deleting, a job cut short, a missing folder), `tests/test_imports_secrets.py` (keys in no table, log or answer), `tests/test_unpacking.py` (each way an archive could get out or never end, and a process taken over), `tests/test_secrets_in_text.py`, and `tests/test_compose.py` (no other container mounts it). Going through it: `tests/test_importing*.py` (the parts, the cards, a cut run, an answer the next part reads, one Undo, and what a file that gives orders can't do). `tests/import_desk.py` has the desk, and `tests/importing_desk.py` the one with a model that groups and reads. From an app: `tests/test_import_from_apps.py` (two invented apps of 300 pieces, stopped halfway, a second import, limits, counts), `tests/test_import_from_apps_security.py` (no action while reading, no word of the app in a prompt or a record) and `tests/test_import_from_apps_cleanup.py`, with the apps of `tests/invented_apps.py`.

@@ -12,6 +12,7 @@ interface Stored extends Item {
   body_revision_id: string | null;
   left_alone: boolean;
   agent_at_work: Schemas["AgentAtWork"] | null;
+  jess_at_work: Schemas["JessAtWork"] | null;
   place?: Schemas["PlaceView"] | null;
   people?: Schemas["NamedPerson"][];
 }
@@ -56,6 +57,7 @@ export function item(id: string, more: Partial<Stored> = {}): Stored {
     body_revision_id: null,
     left_alone: false,
     agent_at_work: null,
+    jess_at_work: null,
     ...more,
   };
 }

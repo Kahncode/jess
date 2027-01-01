@@ -102,8 +102,6 @@ def _thing(columns: Columns, piece_id: UUID, row: dict[str, Any], under: list[tu
     title = " ".join(_said(row, columns.title).split())
     if not title:
         return left_out([piece_id], "It has no title")
-    if _is_done(columns, row):
-        return left_out([piece_id], f'"{title[:200]}" is done already')
     unread: list[str] = []
     given: dict[str, Any] = {"title": title[:_LONGEST], "notes": _notes(columns, row, title)}
     if said := _said(row, columns.due):
@@ -119,15 +117,16 @@ def _thing(columns: Columns, piece_id: UUID, row: dict[str, Any], under: list[tu
     # The rows last, so that each is told from the others by its place
     given["steps"] = (*own[: _STEPS - len(under)], *(step for _, step in under))
     given["someday"] = _is(columns.paused, _said(row, columns.status))
-    why = "It is open there" if not given["someday"] else "It is paused there"
+    done = _is_done(columns, row)
+    why = "It is done already" if done else "It is paused there" if given["someday"] else "It is open there"
     why += f". I couldn't read {' and '.join(unread)}" if unread else ""
     try:
         becomes = TaskBecomes.model_validate(given)
     except ValidationError:
         return left_out([piece_id], "Something in this row can't be a task")
-    return NewThing(
-        piece_ids=(piece_id, *(each for each, _ in under)), becomes=becomes, why=why, outcome=Outcome.PROPOSED
-    )
+    # One that is done can still be taken back
+    outcome = Outcome.LEFT_OUT if done else Outcome.PROPOSED
+    return NewThing(piece_ids=(piece_id, *(each for each, _ in under)), becomes=becomes, why=why, outcome=outcome)
 
 
 def _notes(columns: Columns, row: dict[str, Any], title: str) -> str:

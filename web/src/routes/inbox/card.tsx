@@ -21,9 +21,11 @@ import {
   isInjection,
   isKit,
   isRestoreTest,
+  isStuck,
   isUncertain,
   isWeeklyReview,
 } from "@/routes/inbox/data";
+import { PartToKeep } from "@/routes/imports/part-in-inbox";
 import { FoundThings } from "@/routes/inbox/found-card";
 import { InjectionWarning, Uncertain } from "@/routes/inbox/effect-cards";
 import { HandOff, MailDraft, WriteReply } from "@/routes/inbox/mail-cards";
@@ -146,13 +148,16 @@ function Question({ card, soon, across, onLater, ...on }: { card: Card } & Askin
   );
 }
 
-/** The answers of a failure's card (jess/commands/runs/cards.py; off_site.py and restore_test.py of jess/commands/backups). */
+/** The answers of a failure's card (jess/commands/runs/cards.py; cards.py of jess/commands/repairs; off_site.py and restore_test.py of jess/commands/backups). */
 const FAILURE_ACTIONS: Record<string, Action> = {
   try_now: "run",
   stop: "close",
   replace_key: "connect",
   see_backups: "show",
   leave: "close",
+  leave_out: "skip",
+  try_again: "run",
+  pause: "pause",
 };
 /** The answers that only open a page: the card stays until what failed works. */
 const FAILURE_PAGES: Record<string, string> = {
@@ -160,7 +165,7 @@ const FAILURE_PAGES: Record<string, string> = {
   see_backups: BACKUPS,
 };
 
-/** A routine that keeps failing, or a restore test that failed: its failed mark, what that means, and its answers as plain buttons. */
+/** A routine that keeps failing, a part of one that couldn't be mended, or a restore test that failed: its failed mark, what that means, and its answers as plain buttons. */
 function Failed({ card, ...on }: { card: Card } & Answering) {
   const keys = useCardKeys();
   const router = useRouter();
@@ -277,10 +282,13 @@ export function InboxCard({
   if (isKit(card)) return <KitCard card={card} />;
   if (isAccount(card)) return <Account card={card} soon={soon} {...on} />;
   if (isWeeklyReview(card)) return <WeeklyReview card={card} {...on} />;
-  if (card.kind === FAILED || isRestoreTest(card)) return <Failed card={card} {...on} />;
+  if (card.kind === FAILED || isRestoreTest(card) || isStuck(card))
+    return <Failed card={card} {...on} />;
   const added = besideOf(card, "agent");
   if (added) return <Added card={card} beside={added} soon={soon} onLater={onLater} {...on} />;
   const asked = <Question card={card} soon={soon} across={across} onLater={onLater} {...on} />;
+  const part = besideOf(card, "import_part");
+  if (part) return <PartToKeep key={card.id} beside={part} otherwise={asked} {...on} />;
   return isFound(card) ? (
     <Found card={card} soon={soon} onLater={onLater} otherwise={asked} {...on} />
   ) : (

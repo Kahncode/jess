@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.effects import close
-from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
+from jess.commands.decisions.kinds import AnyAnswer, CardWords, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import FillInField, FillInPayload, Template
 from jess.commands.decisions.views import DecisionState, DecisionView
@@ -29,6 +29,7 @@ class KitNotSaved(DecisionKind):
 
     name = "recovery_kit.save"
     template = Template.FILL_IN
+    words = CardWords.OURS
     standing = True
     undated = "Nothing says when the server could be lost: it stays until it is saved"
 

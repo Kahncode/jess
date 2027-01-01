@@ -129,6 +129,7 @@ it("leads a fresh Jess from the setup code through each step to Today", async ()
           "trust",
           "home-route",
           "backups",
+          "feature:import",
           "feature:mail",
         ],
       },

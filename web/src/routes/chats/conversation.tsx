@@ -8,6 +8,9 @@ import { ConfirmDialog } from "@/components/confirm";
 import { Icon } from "@/components/icon";
 import { Segmented } from "@/components/segmented";
 import { useAssistant } from "@/lib/theme";
+import { importsQuery, shownBeside } from "@/routes/imports/data";
+import { PartsPanel } from "@/routes/imports/parts-panel";
+import { SetupGoesOn } from "@/routes/setup/goes-on";
 import { INTERVIEW_TITLE, useInterviewOf } from "@/routes/writing/interview-chat";
 import { SoFar } from "@/routes/writing/so-far";
 import { useAnswers } from "@/shell/answers-context";
@@ -102,13 +105,16 @@ function Open({ chat, onBack }: { chat: Chat; onBack: () => void }) {
   const back = `/chats?open=${encodeURIComponent(chat.id)}`;
   const { refused } = useAnswers();
   const interview = useInterviewOf(chat.id);
-  const made = interview ? INTERVIEW_TITLE : makes(chat, refused);
+  const { data: imports = [] } = useQuery(importsQuery(chat.id));
+  const parts = shownBeside(imports);
+  const made = interview ? INTERVIEW_TITLE : makes(chat, refused, parts.length > 0);
   return (
     <div className="chat" data-side={made ? side : "chat"} data-panel={made ? "" : undefined}>
       <div className="talk">
         <div className="talk-scroll" data-scroll>
           <div className="talk-read">
             <Back onBack={onBack} />
+            <SetupGoesOn />
             <div className="talk-head">
               <h2>{chat.title}</h2>
               <DeleteChat chat={chat} onGone={onBack} />
@@ -133,6 +139,7 @@ function Open({ chat, onBack }: { chat: Chat; onBack: () => void }) {
                 back={back}
                 sending={talk.held ? null : talk.sending}
                 interview={interview}
+                imports={imports}
               >
                 <Held talk={talk} />
               </Thread>
@@ -145,10 +152,12 @@ function Open({ chat, onBack }: { chat: Chat; onBack: () => void }) {
           draft={talk.draft}
           onDraft={talk.setDraft}
           onSend={talk.send}
+          brings
         />
       </div>
       {made && (
         <aside className="chat-panel" aria-label={made}>
+          <PartsPanel imports={parts} />
           <Panel chat={chat} back={back} />
           {interview && <SoFar interview={interview} />}
         </aside>
@@ -215,6 +224,8 @@ export function NewChat({
           draft={talk.draft}
           onDraft={talk.setDraft}
           onSend={talk.send}
+          brings
+          onStarted={onStarted}
         />
       </div>
     </div>
