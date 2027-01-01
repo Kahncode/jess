@@ -6,6 +6,7 @@ How to write a command: docs/guides/backend.md, Commands.
 
 from jess.commands import (
     accounts,
+    after_meetings,
     agent_keys,
     agreement,
     backups,
@@ -85,6 +86,7 @@ __all__ = [
     "Executed",
     "NotFoundError",
     "accounts",
+    "after_meetings",
     "agent_keys",
     "agreement",
     "backups",

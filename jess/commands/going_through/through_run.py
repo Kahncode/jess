@@ -1,7 +1,8 @@
 """
 The run that goes through a source (tech §1.3, §2.9): the reader, tainted, with no tools and no grant.
 
-A document is read from its passages, a thread live from its account, where its text stays. The answers of the three
+A document is read from its passages; a thread, and a meeting's notes that are only linked, live from where their text
+stays. The answers of the three
 steps only choose among what code gave them; what comes of it is one command, which proposes and adds nothing but what
 you allowed. A passage that seems to give Jess orders is left out: it has a card of its own.
 """
@@ -18,7 +19,8 @@ from jess.commands.brain.core import core_facts
 from jess.commands.costs.ledger import Purpose
 from jess.commands.decisions.beside import FoundIn
 from jess.commands.decisions.thread import ThreadRead
-from jess.commands.going_through.cutting import Cut, Passage, chunks, cut, numbered
+from jess.commands.going_through.cutting import Cut, Passage, chunks, cut, digest_of, numbered
+from jess.commands.going_through.meeting_text import NOTES, read_notes
 from jess.commands.going_through.parts import with_files
 from jess.commands.going_through.proposing import ProposeTopics
 from jess.commands.going_through.starting import cant_go_through, name_thread, note_label
@@ -30,6 +32,7 @@ from jess.commands.models.roles import Role
 from jess.commands.runs.agents import agent_job
 from jess.commands.runs.leases import HeldRun
 from jess.commands.runs.registry import Outcome, RunResult
+from jess.commands.sources.passages import passages
 from jess.commands.sources.queueing import Failure
 from jess.commands.sources.views import SourceKind
 from jess.db.fencing import RunStoppedError
@@ -46,6 +49,7 @@ _LONGEST = 400_000
 _TOO_LONG = Failure("too_long", "This is too long for me to go through. Ask me about a part of it", again=False)
 _HELD = Failure("held_back", "This seems to give me orders. I took nothing from it", again=False)
 _GONE = Failure("gone", "These emails aren't in the mailbox any more", again=False)
+_NO_NOTES = Failure("no_notes", "There is nothing in these notes", again=False)
 _UNCHECKED = Failure("unchecked", "I couldn't check this for orders to me, so I haven't gone through it")
 _MAILBOX = Failure("mailbox", "The mailbox isn't answering now")
 _UNEXPECTED = Failure("unexpected", "Something went wrong on my side")
@@ -98,8 +102,9 @@ async def _go(held: HeldRun) -> Outcome:
     async with held.record.transaction() as session:
         if (source := await _mine(session, held)) is None:
             return Outcome(result=RunResult.SILENT, output="It isn't to go through any more")
-    linked = source.kind == SourceKind.THREAD
-    taken = await (_thread(held, source) if linked else _document(held, source))
+    linked = source.storage == "reference"
+    read = (_thread if source.kind == SourceKind.THREAD else _notes) if linked else _document
+    taken = await read(held, source)
     if sum(len(each.text) for each in taken.passages) > _LONGEST:
         raise _FailedError(_TOO_LONG)
     clear, all_of_it = await _clear(held, source, taken.passages), Cut()
@@ -168,6 +173,19 @@ async def _thread(held: HeldRun, source: SourceRow) -> _Taken:
     dates = [each.headers.at for each in thread.emails]
     read = ThreadRead(emails=len(dates), first_at=min(dates), last_at=max(dates))
     return _Taken(passages, tuple(dict.fromkeys([*before, *ids])), read)
+
+
+async def _notes(held: HeldRun, source: SourceRow) -> _Taken:
+    """A meeting's, only linked: live too, and only when they changed since the last time."""
+    if not (text := await read_notes(held, source)).strip():
+        raise _FailedError(_NO_NOTES)
+    async with held.record.transaction() as session:
+        query = select(SourceReview.emails).where(SourceReview.source_id == source.id)
+        before = (await session.execute(query)).scalar_one()
+    if (digest := digest_of(text)) in before:
+        return _Taken([], tuple(before))
+    found = passages([("", text)])
+    return _Taken([Passage(each.label, each.start, each.end, each.text, part=NOTES) for each in found], (digest,))
 
 
 def _found_in(source: SourceRow) -> FoundIn:

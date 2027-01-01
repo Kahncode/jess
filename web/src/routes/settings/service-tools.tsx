@@ -60,3 +60,28 @@ export function ServiceTools({ service, writes }: { service: Service; writes: Se
       ),
   );
 }
+
+/** What I go through in it, such as the notes of a meeting: copied, or only linked. */
+export function ServiceCopies({ service, writes }: { service: Service; writes: ServiceWrites }) {
+  return (
+    <Section title="What I go through in it">
+      <Lines>
+        <Line
+          main="Keep a copy"
+          note={
+            service.links_only
+              ? "I keep a link and short excerpts, and read it there again"
+              : "It stays here, even when the service deletes it"
+          }
+          end={
+            <Switch
+              label="Keep a copy"
+              on={!service.links_only}
+              onChange={(next) => void writes.setCopies(next)}
+            />
+          }
+        />
+      </Lines>
+    </Section>
+  );
+}

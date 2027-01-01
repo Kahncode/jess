@@ -58,7 +58,7 @@ async def find_review(session: AsyncSession, source_id: UUID, *, lock: bool = Fa
 
 async def go_through(session: AsyncSession, source_id: UUID, *, labelled: bool = False) -> bool:
     """
-    Queue it. False: it is a document gone through already, or it is under way.
+    Queue it. False: it is kept here and was gone through already, or it is under way.
 
     A thread under way goes again once that ends, as its run may have read it before what is new came.
     `labelled`: for the label "Jess" alone, so it is left if you took that off meanwhile.
@@ -85,7 +85,7 @@ async def _queue(session: AsyncSession, source_id: UUID, *, labelled: bool) -> N
 
 
 def _grows(source: SourceRow) -> bool:
-    return source.kind == SourceKind.THREAD
+    return source.storage == "reference"
 
 
 async def go_through_thread(session: AsyncSession, thread: ThreadRef, *, labelled: bool = False) -> tuple[UUID, bool]:

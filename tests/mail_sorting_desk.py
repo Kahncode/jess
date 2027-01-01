@@ -22,6 +22,7 @@ from jess.worker.main import run_worker
 from tests.conftest import write_headers
 from tests.connected_jess import ConnectedJess, connected_jess
 from tests.fake_google import mailbox
+from tests.fake_mcp import FakeMcp
 from tests.fake_openrouter import FakeOpenRouter, Reply, calls
 
 ACCOUNT = "1001"
@@ -122,16 +123,18 @@ async def _nothing() -> None:
 
 
 @asynccontextmanager
-async def sorting_mail(
+async def sorting_mail(  # noqa: PLR0913 - what a desk is made of
     settings: JessSettings,
     database: Database,
     user_id: UUID,
     folder: Path,
     monkeypatch: pytest.MonkeyPatch,
+    *,
+    server: FakeMcp | None = None,
     **choice: bool,
 ) -> AsyncIterator[SortingMail]:
     models = FakeOpenRouter()
-    async with connected_jess(settings, database, user_id, folder, models) as jess:
+    async with connected_jess(settings, database, user_id, folder, models, server=server) as jess:
         desk = SortingMail(jess, models, settings, database, user_id, UUID(await jess.add()), monkeypatch)
 
         async def now(_: object) -> datetime:

@@ -19,7 +19,7 @@ from jess.commands.items.common import OriginKind
 from jess.commands.items.lists import ItemSummary, listed, summaries
 from jess.commands.layer import Actor, CommandError
 from jess.commands.secrets.client import SecretsClient
-from jess.commands.sources.views import PassageOf, passage_of, thread_links
+from jess.commands.sources.views import PassageOf, outside_links, passage_of
 from jess.db.capture_models import Capture
 from jess.db.models import ChangeSet, Decision, Item, PlannedBlock
 from jess.db.source_models import SourceRow, SourceSegment
@@ -96,7 +96,7 @@ async def _passages(session: AsyncSession, readings: Collection[Reading]) -> dic
     ids = {each.source.segment_id for each in readings if each.source is not None}
     query = select(SourceRow, SourceSegment).join(SourceSegment, SourceSegment.source_id == SourceRow.id)
     rows = (await session.execute(query.where(SourceSegment.id.in_(ids)))).all() if ids else []
-    links = await thread_links(session, {source.id for source, _ in rows})
+    links = await outside_links(session, {source.id for source, _ in rows})
     return {segment.id: (source, segment, links.get(source.id)) for source, segment in rows}
 
 

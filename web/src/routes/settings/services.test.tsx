@@ -42,6 +42,7 @@ function server(local: Partial<Local> = {}, more: Partial<Server> = {}): Server 
     key_header: "Authorization",
     key_prefix: "",
     only_you_write: false,
+    links_only: false,
     health: "working",
     problem: null,
     broken_since: null,
@@ -78,6 +79,11 @@ function fakeService(first: Server | null, next: Record<string, Server> = {}) {
       jess.writes.push([`field ${url.pathname.split("/")[6] ?? ""}`, null]);
       now = next.key ?? now;
       return Response.json({ path: "/api/secure-fields/once", seconds: 600 });
+    },
+    "PATCH /api/mcp/servers/*": (_, { body }) => {
+      jess.writes.push(["change", body]);
+      now = now && { ...now, ...(body as Partial<Server>) };
+      return Response.json({ change_set_id: "c1", value: now });
     },
     "PUT /api/mcp/servers/*/hosts": (_, { body }) => {
       jess.writes.push(["hosts", body]);
@@ -175,4 +181,16 @@ it("keeps the version in use until a yes, and changes what it reaches", async ()
   });
   fireEvent.click(await within(pane).findByRole("button", { name: "Use ledger 2.0" }));
   expect(await within(pane).findByText("ledger 2.0")).toBeInTheDocument();
+});
+
+it("keeps a copy of what I go through in it, until you say only a link", async () => {
+  const jess = fakeService(server());
+  renderAt("/settings/connections?open=s");
+  const copy = await screen.findByRole("switch", { name: "Keep a copy" });
+  expect(copy).toBeChecked();
+  fireEvent.click(copy);
+  await waitFor(() => {
+    expect(copy).not.toBeChecked();
+  });
+  expect(jess.writes).toEqual([["change", { links_only: true }]]);
 });

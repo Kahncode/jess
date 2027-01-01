@@ -45,7 +45,7 @@ It parks on a question or an approval, and goes on, with the code of [a chat's w
 
 ## A task you do together
 
-Its `owner` is `together`. Jess prepares its part before the task's time, then is there when it comes (features §9a): `jess/commands/item_work/together.py`, `jess/commands/notifications/together.py`, `jess/chat/together.py`. What was prepared, and the chat, are one row of `together_tasks` for each task, or for each time of a repeating one; migration 0121.
+Its `owner` is `together`. Jess prepares its part before the task's time, then is there when it comes (features §9a): `jess/commands/item_work/together.py`, `jess/commands/notifications/together.py`, `jess/chat/together.py`. What was prepared, and the chat, are one row of `together_tasks` for each task, or for each time of a repeating one; migration 0122.
 
 - **Preparing:** the same run as above, with `item_work.together`, started by the same follower and pass: from 01:00 in the night before its block, or at once when it is planned later than that. It is held by what holds any work. Once: again only when the task's title or notes changed since, by anyone but that run, or when the last one was let go before its end, as when the task was closed and opened again. Not when it moved. It can't ask a question (no `ask_user`), and ends with `done` or `failed` alone. `done` needs `opening`, what the chat begins with, and leaves the task open.
 - **Its time:** the wake `together` (`wakes.block_id`), at the start of each block of such a task. Database triggers on `blocks` and on the task's owner write it, so it moves with the block and goes with it, whoever changed it. A block with a day and no time has none.

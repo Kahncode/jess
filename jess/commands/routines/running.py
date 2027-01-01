@@ -27,6 +27,7 @@ from jess.commands.routines.hours import next_run, your_hours
 from jess.commands.routines.kinds import Moment, PartKind, PartRow, part_kind
 from jess.commands.routines.result import result_line
 from jess.commands.routines.rows import PREFIX, list_routines
+from jess.commands.routines.schedule import WhenHappens
 from jess.commands.routines.shipped import late_limit, own_script, quiet_line, title_of
 from jess.commands.routines.spec import BuiltInPart, OwnPart, RoutinePartView, RoutineView, ScriptPart, SkillPart
 from jess.commands.routines.watching import take_events
@@ -107,9 +108,9 @@ async def show_parts(session: AsyncSession, routine: RoutineView, run_id: UUID) 
     quiet = await quiet_line(session, routine, now)
     kept = {"run_id": run_id, "user_id": user_id, "routine_id": routine.id, "name": routine.name}
     await session.execute(insert(RoutineRun).values(**kept, lines=None if quiet is None else [quiet]))
-    moment = Moment(
-        now, await _since(session, routine, run_id), tuple(await take_events(session, routine, run_id, now))
-    )
+    events = tuple(await take_events(session, routine, run_id, now))
+    starts_on = routine.schedule.event if isinstance(routine.schedule, WhenHappens) else None
+    moment = Moment(now, await _since(session, routine, run_id), events, starts_on)
     told = Told()
     for position, part in enumerate(each for each in routine.parts if each.is_on):
         if not isinstance(part.part, BuiltInPart):

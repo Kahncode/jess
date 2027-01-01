@@ -1,8 +1,8 @@
 """
 Tasks you do together with Jess: its part, the chat, the wake at their start, and the notification named after them
 
-Revision ID: 0121
-Revises: 0120
+Revision ID: 0122
+Revises: 0121
 Create Date: 2027-01-01
 """
 
@@ -13,8 +13,8 @@ from alembic import op
 
 from jess.migrations.user_data import created_at_column, protect_user_rows, run_sql_script, user_fk, user_id_column
 
-revision: str = "0121"
-down_revision: str | None = "0120"
+revision: str = "0122"
+down_revision: str | None = "0121"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
