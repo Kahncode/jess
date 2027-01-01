@@ -13,7 +13,7 @@ What is built of Jess working on tasks (features §9, tech §1.8): `jess/command
 
 ## What holds it
 
-`holding.py` says what: Jess paused on the task or anything it is in, its space paused, not kept yet, set aside, waiting, blocked, open tasks under it, another agent at work, or a spending limit. The task shows it (`jess_at_work` of `GET /api/items/{id}`). What starts to hold a task stops the run under way, in the same transaction, and another follows once nothing does. Open tasks under it are the exception: they keep a run from starting, but stop none, as they may be part of its work. A run stopped after it [may have acted outside Jess](#how-it-ends) isn't followed by another: the card says so. The worker's pass finds what only time ends.
+`holding.py` says what: Jess paused on the task or anything it is in, its space paused, not kept yet, set aside, waiting, blocked, open tasks under it, another agent at work, or a spending limit. The task shows it (`jess_at_work` of `GET /api/items/{id}`). What starts to hold a task stops the run under way, in the same transaction, and another follows once nothing does. Open tasks under it are the exception: they keep a run from starting, but stop none, as they may be part of its work. Those [Jess left for you](slow-burn.md#what-jess-prepares) keep it from nothing it prepares. A run stopped after it [may have acted outside Jess](#how-it-ends) isn't followed by another: the card says so. The worker's pass finds what only time ends.
 
 After a limit stopped a run, the next starts once the limit has more room than was left, or a day later. It goes on from where the stopped one was, so nothing is done twice. After any other stop, only a run that had gone on from an earlier one, as with your answer, is followed by one that does; any other starts anew.
 
@@ -29,7 +29,7 @@ It parks on a question or an approval, and goes on, with the code of [a chat's w
 
 | `how` | What code does |
 | --- | --- |
-| `done` | Finishes a task of Jess's, listed in the evening wrap as "Done by me" with Undo. Leaves one of yours open. When it can't be finished, the card says why |
+| `done` | Finishes a task of Jess's, listed in the evening wrap as "Done by me" with Undo. Leaves one of yours open, with [what is left for you](slow-burn.md#what-jess-prepares) as its steps when it is work Jess offered on what you never get to. When it can't be finished, the card says why |
 | `progress` | Another run, unless its result repeats an earlier one or it is the third in a row: then the card |
 | `needs_you` | One question card. The answer starts the next run, once |
 | `waiting` | The task waits on them, and Jess looks again on the day it said, tomorrow at the earliest |

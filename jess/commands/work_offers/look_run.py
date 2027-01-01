@@ -28,6 +28,7 @@ from jess.commands.runs.agents import agent_job
 from jess.commands.runs.leases import HeldRun
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.settings import read_settings
+from jess.commands.slow_burn.finding import is_never_got_to
 from jess.commands.wording import key_of
 from jess.commands.work_offers.kinds import NamedKind, told_kinds
 from jess.commands.work_offers.looking import look_failed
@@ -78,6 +79,8 @@ class Seen:
     project: str | None = None
     # What Jess did for it already
     done: tuple[str, ...] = ()
+    # Nothing happened to it for weeks
+    never_got_to: bool = False
     # By the short names the model gives back: the kind's name and what belongs to it
     kinds: tuple[tuple[str, str, str | None], ...] = ()
     language: str | None = None
@@ -89,6 +92,7 @@ class Seen:
             f"The task: {self.title}",
             f"Its notes:\n{self.notes}" if self.notes.strip() else "",
             f"It is part of: {self.project}" if self.project else "",
+            "The user never gets to it: nothing happened to it for weeks." if self.never_got_to else "",
             "You did this for it already:\n" + "\n".join(f"- {each}" for each in self.done) if self.done else "",
             "The kinds of work there are:\n" + "\n".join(kinds) if kinds else "There are no kinds of work yet.",
             f"The user's language: {self.language}." if self.language else "",
@@ -158,7 +162,7 @@ async def _read(session: AsyncSession, held: HeldRun, look_id: UUID) -> _About |
     core = await core_facts(session)
     loaded = Loaded(pages=dict(CORE_LOADED) if core else {})
     if look.item_id is not None:
-        space_id, project_id, seen = await _of_item(session, look.item_id)
+        space_id, project_id, seen = await _of_item(session, look.item_id, quiet=look.never_at is not None)
         same = select(Item.id).where(Item.id == look.item_id, words_of_item() == look.words)
         if await session.scalar(same) is None:
             return None
@@ -179,7 +183,7 @@ async def _read(session: AsyncSession, held: HeldRun, look_id: UUID) -> _About |
     return _About(user_id, look, space_id, project_id, seen, kinds, outside, name, working)
 
 
-async def _of_item(session: AsyncSession, item_id: UUID) -> tuple[UUID, UUID | None, Seen]:
+async def _of_item(session: AsyncSession, item_id: UUID, *, quiet: bool) -> tuple[UUID, UUID | None, Seen]:
     item = await get_item(session, item_id)
     project_id = await nearest_project(session, item.parent_id)
     project = None if project_id is None else await get_item(session, project_id)
@@ -190,7 +194,8 @@ async def _of_item(session: AsyncSession, item_id: UUID) -> tuple[UUID, UUID | N
     done = done.where(WorkOffer.state.in_(("accepted", "began")), ~Run.tainted).order_by(WorkOffer.id)
     before = tuple((await session.scalars(done)).all())
     title = None if project is None else project.title
-    return item.space_id, project_id, Seen(item.title, item.body[:_NOTES_READ], title, before)
+    never = quiet and await is_never_got_to(session, item.id)
+    return item.space_id, project_id, Seen(item.title, item.body[:_NOTES_READ], title, before, never)
 
 
 async def _of_found(session: AsyncSession, thing_id: UUID, loaded: Loaded) -> tuple[UUID, Seen]:

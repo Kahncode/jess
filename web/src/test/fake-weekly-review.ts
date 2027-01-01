@@ -83,6 +83,7 @@ export const weeklyReview = (more: Partial<Review> = {}): Review => ({
       answer: null,
       step: null,
       never: null,
+      prepared: null,
     },
   ],
   next_week: {

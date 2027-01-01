@@ -15,6 +15,7 @@ from jess.commands.planning.checking import turn_on
 from jess.commands.planning.end_of_day import turn_on as look_for_slipped
 from jess.commands.research.routine import turn_on as research_tasks
 from jess.commands.routines.shipped import ship
+from jess.commands.slow_burn.preparing import turn_on as prepare_slow_burn
 from jess.commands.tidying.routine import turn_on as tidy_the_brain
 from jess.commands.upkeep.routine import turn_on as keep_in_order
 from jess.db.database import Database
@@ -42,6 +43,7 @@ async def poll_pass(database: Database, now: datetime) -> None:
             await keep_in_touch(session, now)
             await tidy_the_brain(session, now)
             await keep_in_order(session, now)
+            await prepare_slow_burn(session, now)
             await ship(session)
 
 
