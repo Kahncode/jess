@@ -46,9 +46,9 @@ What is built of Jess seeing what it could do on your tasks, and learning what i
 - It asks, unless you allowed that kind yourself: nothing the words say changes a level.
 - A new kind is named in Jess's own words: a name found in the text is asked again once, then the look fails. What belongs to it isn't kept, and no other look and no list in Settings has it before your yes to its card.
 
-## Not yet
+## On screen
 
-The web app shows the offer's card as any card with choices, without its tick. Until then a kind is allowed there by a yes to `work.allow`, or in Settings.
+[The Inbox, What I can do alone and the task's page](frontend.md). What sits beside each card is typed (`jess/commands/decisions/task_work.py`): the offer's task, what Jess would do and what would still ask; for `work.allow`, your last yeses, five at most. The journey is `web/e2e/work.spec.ts`.
 
 ## Tests
 

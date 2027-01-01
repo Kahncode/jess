@@ -74,18 +74,12 @@ describe("What comes next, and what is left alone", () => {
     expect(links.includes(link)).toBe(shown);
   });
 
-  it.each([
-    [
-      "at work",
-      { state: "working", held_by: null, doing: "Reading" },
-      "I'm working on it: Reading",
-    ],
-    ["held", { state: "held", held_by: "limit", doing: null }, /^I reached a spending limit/],
-  ] as const)("says what Jess does on it, %s", async (_, at, says) => {
-    const jess_at_work = { ...at, since: new Date().toISOString() };
+  it("says what holds Jess's work on it", async () => {
+    const since = new Date().toISOString();
+    const jess_at_work = { state: "held", held_by: "limit", doing: null, since } as const;
     serve(new FakeItems([item("t1", { jess_at_work })]).routes());
     renderAt("/projects/t1");
-    expect(await screen.findByText(says)).toBeVisible();
+    expect(await screen.findByText(/^I reached a spending limit/)).toBeVisible();
   });
 
   it("says what you asked to be left alone, and takes it back on its page", async () => {

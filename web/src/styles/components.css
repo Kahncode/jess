@@ -126,8 +126,11 @@ dialog.modal:not([open]) { display: none; }
 .approval .compare dd + dt { margin-top: 8px; }
 .approval mark { background: none; color: inherit; font-weight: 700; text-decoration: underline 3px var(--status-soon); text-underline-offset: 5px; }
 .approval .action { display: flex; gap: 8px; align-items: center; padding-bottom: 0; }
-.approval .allow { display: flex; gap: 10px; align-items: center; min-height: var(--control); cursor: pointer; }
-.approval .allow input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--ink); }
+.allow { display: flex; gap: 10px; align-items: center; min-height: var(--control); cursor: pointer; }
+.allow input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--accent); }
+.approval .allow input { accent-color: var(--ink); }
+.decision .allow { gap: 8px; font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+.decision .allow input { width: 16px; height: 16px; }
 .approval .quoted { background: var(--paper-sunken); border-radius: var(--radius); padding: 8px 12px; white-space: pre-line; }
 .approval .opt, .approval .opt:active, .approval .btn, .approval .btn:active { transform: none; transition: none; }
 .approval .opt[aria-pressed="true"] i { border: 5px solid var(--accent); }

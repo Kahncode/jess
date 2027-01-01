@@ -1,8 +1,8 @@
 """
 What Jess changed by itself in its skills and scripts, in plain words, and which drafts are fixes
 
-Revision ID: 0124
-Revises: 0123
+Revision ID: 0125
+Revises: 0124
 Create Date: 2027-01-01
 """
 
@@ -21,8 +21,8 @@ from jess.migrations.user_data import (
     user_id_column,
 )
 
-revision: str = "0124"
-down_revision: str | None = "0123"
+revision: str = "0125"
+down_revision: str | None = "0124"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -10,9 +10,9 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.decisions.beside import AllowBeside
 from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
+from jess.commands.decisions.task_work import AllowBeside, SaidYes
 from jess.commands.decisions.templates import ConfirmAnswer, ConfirmPayload, Template
 from jess.commands.decisions.views import DecisionView
 from jess.commands.effects.actions import OWN
@@ -22,10 +22,12 @@ from jess.commands.layer import Actor, Command, execute
 from jess.commands.learning.trusting import ENOUGH_YESES
 from jess.commands.work_offers.cards import ALLOW, allow_matter
 from jess.commands.work_offers.kinds import level_of, yeses_in_a_row
-from jess.db.models import Space
-from jess.db.work_offer_models import WorkKind
+from jess.db.models import Item, Space
+from jess.db.work_offer_models import WorkKind, WorkOffer
 from jess.jobs import job
 from shared.effect_contract import Level
+
+_MOST_SHOWN = 5
 
 
 @job(name="work.offer_to_stop_asking")
@@ -75,7 +77,15 @@ class WorkAllowed(DecisionKind):
     async def beside(self, session: AsyncSession, card: DecisionView) -> AllowBeside | None:
         kind = await _kind_of(session, card)
         space = (await session.scalars(select(Space.name).where(Space.id == kind.space_id))).one()
-        return AllowBeside(does=kind.name, space=space, yeses=await yeses_in_a_row(session, kind.id))
+        yeses = await yeses_in_a_row(session, kind.id)
+        return AllowBeside(does=kind.name, space=space, yeses=yeses, answers=await _last_yeses(session, kind, yeses))
+
+
+async def _last_yeses(session: AsyncSession, kind: WorkKind, yeses: int) -> list[SaidYes]:
+    query = select(Item.title, WorkOffer.answered_at).join(Item, Item.id == WorkOffer.item_id)
+    query = query.where(WorkOffer.kind_id == kind.id, WorkOffer.state == "accepted")
+    query = query.order_by(WorkOffer.answered_at.desc()).limit(min(yeses, _MOST_SHOWN))
+    return [SaidYes(title=title, at=at) for title, at in (await session.execute(query)).all() if at is not None]
 
 
 async def _kind_of(session: AsyncSession, card: DecisionView) -> WorkKind:

@@ -107,6 +107,7 @@ export const GIFT: Question = {
 
 export const WHICH: Question = {
   question: "Which is right?",
+  tick: "Don't ask again which one to keep, in Personal",
   why: "Two lines on this page say different things.",
   answers: {
     kind: "choose",

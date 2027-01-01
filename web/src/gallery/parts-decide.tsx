@@ -157,7 +157,7 @@ export function Questions() {
           render={(onDone) => <DecisionCard {...LISBON} fold onAnswer={ignore} onDone={onDone} />}
         />
       </Part>
-      <Part name="Choose, with a quiet answer that changes nothing">
+      <Part name="Choose, with what a tick allows for good, and a quiet answer that changes nothing">
         <Answerable
           render={(onDone) => <DecisionCard {...WHICH} onAnswer={ignore} onDone={onDone} />}
         />

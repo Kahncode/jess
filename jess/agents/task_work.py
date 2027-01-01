@@ -154,7 +154,7 @@ async def _waits_for(held: HeldRun, end: TaskEnd) -> str | None:
             return cards[0].payload.title if cards else None
         await note(session, held, await held_work(session, held), end.result)
         matter = f"items.work:{held.id}"
-        asked = question(end.question, Asked(run_id=held.id), matter, item_id=held.item_id)
+        asked = question(end.question, Asked(run_id=held.id, ready=end.ready), matter, item_id=held.item_id)
         await execute(session, asked, actor=Actor.JESS)
     return end.question.title
 

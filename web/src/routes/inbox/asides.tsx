@@ -17,6 +17,7 @@ import { PlanAside } from "@/routes/inbox/plan-cards";
 import { ThreadAside } from "@/routes/inbox/thread-aside";
 import { TimeAside } from "@/routes/inbox/beside";
 import { UpdateAside } from "@/routes/inbox/update-card";
+import { WorkAside } from "@/routes/inbox/work-cards";
 import { ReviewAside } from "@/routes/review/aside";
 import type { Card } from "@/routes/inbox/data";
 
@@ -40,6 +41,7 @@ export function CardAsides({ card }: { card: Card }) {
       <EffectAside card={card} />
       <MailAside card={card} />
       <ThreadAside card={card} />
+      <WorkAside card={card} />
     </>
   );
 }

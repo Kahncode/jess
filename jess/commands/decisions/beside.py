@@ -19,6 +19,7 @@ from jess.commands.decisions.message import AskedIn, MeetingChecked, MessageBesi
 from jess.commands.decisions.own_rule import OwnRuleBeside
 from jess.commands.decisions.planned import MovesBeside, NoFitBeside, PutOffBeside
 from jess.commands.decisions.recipient import RecipientBeside
+from jess.commands.decisions.task_work import AllowBeside, OfferBeside, WorkBeside
 from jess.commands.decisions.templates import Fact
 from jess.commands.decisions.thread import ThreadBeside, ThreadRead
 from jess.commands.scheduling.kinds import Parameters
@@ -157,16 +158,6 @@ class LabelBeside(_Beside):
     items: list[LabelFor]
 
 
-class AllowBeside(_Beside):
-    """What Jess offers to do without asking, in which space, and after how many yeses in a row."""
-
-    kind: Literal["allow"] = "allow"
-    # After "I": "add tasks from your pictures"
-    does: str
-    space: str
-    yeses: int
-
-
 class RuleBeside(_Beside):
     """The schedule rule a line you wrote would be, and the parameters of the one it takes the place of."""
 
@@ -283,6 +274,8 @@ type Beside = Annotated[
     | LabelBeside
     | AllowBeside
     | ChangeBeside
+    | OfferBeside
+    | WorkBeside
     | RuleBeside
     | OwnRuleBeside
     | InjectionBeside

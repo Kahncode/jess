@@ -8,6 +8,7 @@ import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
 import { Dot, type Status, Warning } from "@/components/surfaces";
+import { usePhone } from "@/lib/phone";
 import { useThisWeek } from "@/routes/week/objectives/this-week";
 import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
@@ -17,13 +18,13 @@ import { repeatState } from "../repeats";
 import { OPEN } from "../search";
 import type { Finish } from "../use-finish";
 import { stateOf } from "../words";
-import { AtWork, JessAtWork } from "./at-work";
+import { AtWork } from "./at-work";
 import { CostPart } from "./cost";
 import { Facts } from "./facts";
 import { LeftAlone } from "./left-alone";
 import { LogPart } from "./log";
 import { FinishQuestion } from "./finish-question";
-import { JessPart } from "./jess-part";
+import { JessPart, MadePart } from "./jess-part";
 import { KIND_WORD, type More, moreEntries, useMore } from "./more";
 import { NoTime } from "./no-time";
 import { Notes } from "./notes";
@@ -178,12 +179,13 @@ function Opened({ item, more, finish, split }: OpenedProps) {
   );
 }
 
-/** Its times, notes, progress and what is under it. */
+/** Its times, what Jess made, its notes, progress and what is under it. */
 function Middle(props: { item: Detail; more: More; finish: Finish; onOpen: (id: string) => void }) {
   const { item, more, finish, onOpen } = props;
   return (
     <>
       <TimesPart item={item} more={more} />
+      <MadePart item={item} />
       <Notes key={item.id} item={item} />
       <ProgressPart item={item} />
       <TasksPart
@@ -202,18 +204,19 @@ function Middle(props: { item: Detail; more: More; finish: Finish; onOpen: (id: 
 function Loaded({ item, mode, finish, onOpen, onBack }: { item: Detail } & Omit<PageProps, "id">) {
   const more = useMore();
   const split = useSplit();
+  const phone = usePhone();
   const top = (
     <>
       <Head item={item} mode={mode} onOpen={onOpen} onBack={onBack} />
       <Actions item={item} more={more} finish={finish} split={split} />
       <AtWork item={item} />
-      <JessAtWork item={item} />
       <LeftAlone item={item} more={more} />
       <Opened item={item} more={more} finish={finish} split={split} />
     </>
   );
   const middle = <Middle item={item} more={more} finish={finish} onOpen={onOpen} />;
-  if (mode === "full")
+  // On a phone, one column: what Jess does on it comes before the rest, as beside the list
+  if (mode === "full" && !phone)
     return (
       <div className="p-full">
         <div className="p-scroller p-main">

@@ -259,8 +259,11 @@ dialog.modal:not([open]) { display: none; }
 .approval .compare dd + dt { margin-top: 8px; }
 .approval mark { background: none; color: inherit; font-weight: 700; text-decoration: underline 3px var(--status-soon); text-underline-offset: 5px; }
 .approval .action { display: flex; gap: 8px; align-items: center; padding-bottom: 0; }
-.approval .allow { display: flex; gap: 10px; align-items: center; min-height: var(--control); cursor: pointer; }
-.approval .allow input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--ink); }
+.allow { display: flex; gap: 10px; align-items: center; min-height: var(--control); cursor: pointer; }
+.allow input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--accent); }
+.approval .allow input { accent-color: var(--ink); }
+.decision .allow { gap: 8px; font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+.decision .allow input { width: 16px; height: 16px; }
 .approval .quoted { background: var(--paper-sunken); border-radius: var(--radius); padding: 8px 12px; white-space: pre-line; }
 .approval .opt, .approval .opt:active, .approval .btn, .approval .btn:active { transform: none; transition: none; }
 .approval .opt[aria-pressed="true"] i { border: 5px solid var(--accent); }
@@ -1498,7 +1501,7 @@ const DAILY = (() => {
   const facts = rows => `<dl class="d-kv">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
 
   /** A question: the text is Jess's, the template is fixed. Tapping an option answers it. `allow`: what the tick allows for good. */
-  const question = ({ q, why, facts = [], options, by, soon, across, allow }) => `<div class="card decision"><div data-from="jess"><h3>${q}</h3><p class="muted">${why}</p>${facts.length ? `<dl class="facts" style="margin-top:12px">${facts.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>` : ''}</div><div class="opts ${across ? 'across' : ''}">${options.map(o => option(...[].concat(o))).join('')}</div>${allow ? `<label class="toggle small"><input type="checkbox">${allow}</label>` : ''}${decideBy(by, soon)}</div>`;
+  const question = ({ q, why, facts = [], options, by, soon, across, allow }) => `<div class="card decision"><div data-from="jess"><h3>${q}</h3><p class="muted">${why}</p>${facts.length ? `<dl class="facts" style="margin-top:12px">${facts.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>` : ''}</div><div class="opts ${across ? 'across' : ''}">${options.map(o => option(...[].concat(o))).join('')}</div>${allow ? `<label class="allow"><input type="checkbox">${allow}</label>` : ''}${decideBy(by, soon)}</div>`;
 
   /** The reserved frame. Rows are [name, value]; every value comes from the real action. Plain buttons, no pencil. `allow`: what the tick allows for good, never beside a warning. `loud`: the large warning, for an address that doesn't fit: what is wrong takes the title bar, and the action moves under it. */
   const loudTop = ({ wrong, compare, why }, title) => `<div class="title">${icon('warn')}<h3>${wrong}</h3></div><div class="compare"><dl>${compare.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><p>${why}</p></div><p class="action">${icon('lock')}<b>${title}</b></p>`;

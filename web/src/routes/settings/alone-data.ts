@@ -11,15 +11,49 @@ import { useWrite } from "@/shell/undo-context";
 /** The page's id in Settings, for what links to it. */
 export const ALONE = "what-i-can-do-alone";
 
-export type ConnectionActions = Schemas["ConnectionActions"];
+/** An entry of the list: a connection's actions, or the work Jess takes, which goes through none. */
+export interface Entry extends Pick<Schemas["ConnectionActions"], "connection" | "actions"> {
+  key: string;
+  title: string;
+  /** Where its actions come from. */
+  note?: string;
+  /** Each kind of work is for one space, and is always told. */
+  work?: true;
+}
 export type Action = Schemas["ActionView"];
 export type Rule = Schemas["TrustRuleView"];
 export type Level = Rule["level"];
 
+const isWork = ({ action }: Action) => action.startsWith("work.");
+
+/** What goes through no connection is what Jess keeps itself: your plan and tasks, then the kinds of work it takes. */
+export function entriesOf(connections: readonly Schemas["ConnectionActions"][]): Entry[] {
+  const entries = connections.flatMap(({ connection, name, actions }): Entry[] => {
+    if (connection !== "jess") return [{ key: connection, connection, title: name, actions }];
+    return [
+      {
+        key: connection,
+        connection,
+        title: "Your plan and tasks",
+        actions: actions.filter((action) => !isWork(action)),
+      },
+      {
+        key: "work",
+        connection,
+        title: "Work I take",
+        note: "Learned from your answers. A new kind of work asks first. Whatever I send, buy or sign asks too.",
+        work: true,
+        actions: actions.filter(isWork),
+      },
+    ];
+  });
+  return entries.filter(({ actions }) => actions.length);
+}
+
 export const trustQuery = liveQuery({
   queryKey: ["trust"],
   queryFn: async () => dataOf(await api.GET("/api/trust")),
-  tables: ["trust_rules", "connections", "spaces"],
+  tables: ["trust_rules", "connections", "spaces", "work_kinds"],
 });
 
 /** What you allowed for the action: a rule that has it ask is not one. */
@@ -33,28 +67,23 @@ export const asksIn = (action: Action, spaceId: string) =>
 export const askedFor = (action: Action) =>
   action.rules.filter(({ level, recipient }) => level === "ask" && recipient !== null);
 
-/** The connection open: by its id, or by a rule of its own, as Activity links to one. */
-const connectionOf = (connections: readonly ConnectionActions[], open?: string) =>
-  connections.find(
-    ({ connection, actions }) =>
-      connection === open || actions.some(({ rules }) => rules.some(({ id }) => id === open)),
+/** The entry open: by its key, or by a rule of its own, as Activity links to one. */
+const entryOf = (entries: readonly Entry[], open?: string) =>
+  entries.find(
+    ({ key, actions }) =>
+      key === open || actions.some(({ rules }) => rules.some(({ id }) => id === open)),
   );
 
-/** The connection open, kept once its rule is gone: taking the rule back leaves you where you were. */
-export function useOpened(connections: readonly ConnectionActions[], open?: string) {
-  const [last, setLast] = useState<{ open?: string | undefined; connection?: string }>({});
-  const found = connectionOf(connections, open);
-  if (found && (last.open !== open || last.connection !== found.connection))
-    setLast({ open, connection: found.connection });
-  return found ?? (last.open === open ? connectionOf(connections, last.connection) : undefined);
+/** The entry open, kept once its rule is gone: taking the rule back leaves you where you were. */
+export function useOpened(entries: readonly Entry[], open?: string) {
+  const [last, setLast] = useState<{ open?: string | undefined; key?: string }>({});
+  const found = entryOf(entries, open);
+  if (found && (last.open !== open || last.key !== found.key)) setLast({ open, key: found.key });
+  return found ?? (last.open === open ? entryOf(entries, last.key) : undefined);
 }
 
-/** What goes through no connection is what Jess keeps itself. */
-export const titleOf = ({ connection, name }: ConnectionActions) =>
-  connection === "jess" ? "Your plan and tasks" : name;
-
 /** "2 of 7 without asking". */
-export function countOf({ actions }: ConnectionActions): string {
+export function countOf({ actions }: Entry): string {
   const alone = actions.filter((action) => allowedOf(action).length).length;
   if (alone) return `${String(alone)} of ${String(actions.length)} without asking`;
   return actions.length === 1 ? "It asks" : `All ${String(actions.length)} ask`;

@@ -31,8 +31,8 @@ It parks on a question or an approval, and goes on, with the code of [a chat's w
 | --- | --- |
 | `done` | Finishes a task of Jess's, listed in the evening wrap as "Done by me" with Undo. Leaves one of yours open, with [what is left for you](slow-burn.md#what-jess-prepares) as its steps when it is work Jess offered on what you never get to. When it can't be finished, the card says why |
 | `progress` | Another run, unless its result repeats an earlier one or it is the third in a row: then the card |
-| `needs_you` | One question card. The answer starts the next run, once |
-| `waiting` | The task waits on them, and Jess looks again on the day it said, tomorrow at the earliest |
+| `needs_you` | One question card. The answer starts the next run, once. With `ready`, the work is done and only a choice is left |
+| `waiting` | The task waits on them, and Jess looks again on the day it said, tomorrow at the earliest, or on the day you move it to |
 | `failed` | The card, with why |
 
 **The card** (`items.stuck`) gives the task back, tries again, with what was asked and your words, or sets it aside. For a task of yours: try again, or leave it to you.
@@ -42,6 +42,10 @@ It parks on a question or an approval, and goes on, with the code of [a chat's w
 **Cut short:** what the run wrote is undone and it starts again, counted among the three in a row; at the third, or when what it wrote was changed since, the card. When it may have acted outside Jess (an effect made or under way, a request that isn't a read, a program still running), it isn't repeated: the card says so. A run you stop yourself ends without a word.
 
 **Undo** of a finished task opens it again, and starts no run.
+
+## On screen
+
+[The task's page and the Inbox](frontend.md) show it. `ItemDetail` has `jess_at_work`, `jess_made` (the last note of its work) and `jess_paused_since`. Its cards have beside them the task, what was found and how (`item_work/views.py`). The engine writes `item_work` with no change set, so a trigger (`0124_work_on_screen.py`) tells the open apps each time its state or what it is at changes.
 
 ## A task you do together
 
@@ -57,4 +61,4 @@ Its `owner` is `together`. Jess prepares its part before the task's time, then i
 
 `tests/test_together.py` has a task you do together. The rest:
 
-`tests/test_task_work.py`, `tests/test_task_work_limits.py` and `tests/test_task_work_security.py`, on `tests/task_desk.py`.
+`tests/test_task_work.py`, `tests/test_task_work_on_screen.py`, `tests/test_task_work_limits.py` and `tests/test_task_work_security.py`, on `tests/task_desk.py`.
