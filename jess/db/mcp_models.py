@@ -88,6 +88,8 @@ class McpServerRow(Base):
     key_prefix: Mapped[str] = mapped_column(Text)
     # You said that only you write in it: its answers don't taint a run
     only_you_write: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    # Of what Jess goes through in it, such as a meeting's notes: only a link is kept, not a copy (tech §5.2)
+    links_only: Mapped[bool] = mapped_column(Boolean, server_default=false())
     # Why it can't be used; None: it works
     problem: Mapped[str | None] = mapped_column(Text)
     # Since when one that worked can't be used: what its card in the Inbox is about

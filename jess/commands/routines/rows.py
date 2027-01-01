@@ -103,6 +103,7 @@ _STARTS_ON: TypeAdapter[StartsOn] = TypeAdapter(StartsOn)
 def schedule_of(row: MadeRoutine) -> Schedule:
     if row.event is not None:
         given = {"who": row.event_who, "project_id": row.event_project_id, "condition": row.event_condition}
+        given |= {"calendar_id": row.event_calendar_id}
         event = _STARTS_ON.validate_python({"on": row.event} | {key: each for key, each in given.items() if each})
         return WhenHappens(event=event)
     if row.follows is not None:
@@ -222,7 +223,8 @@ async def write_routine(
 
 
 def _time_values(schedule: Schedule) -> dict[str, Any]:
-    columns = ("follows", "at", "days", "event", "event_who", "event_project_id", "event_condition")
+    columns = ("follows", "at", "days", "event", "event_who", "event_project_id", "event_calendar_id")
+    columns += ("event_condition",)
     none: dict[str, Any] = dict.fromkeys(columns) | {"monthly": False}
     if isinstance(schedule, FollowsHours):
         return none | {"follows": schedule.follows.value}
@@ -232,6 +234,8 @@ def _time_values(schedule: Schedule) -> dict[str, Any]:
     values = none | {"event": event.on}
     if isinstance(event, NewMail | MeetingEnded):
         values |= {"event_who": event.who, "event_project_id": event.project_id}
+    if isinstance(event, MeetingEnded):
+        values["event_calendar_id"] = event.calendar_id
     elif isinstance(event, ConditionMet):
         values["event_condition"] = event.condition.model_dump(mode="json")
     return values

@@ -40,7 +40,7 @@ from jess.db.capture_models import Capture, CaptureThing
 from jess.db.models import Decision, Item
 
 QUESTION, PROPOSALS = "captures.question", "captures.proposals"
-_WHERE: dict[str, str] = {Source.MAIL: "this email", Source.FILE: "this file"}
+_WHERE: dict[str, str] = {Source.MAIL: "this email", Source.FILE: "this file", Source.MEETING: "these notes"}
 _SHARED = "what you shared"
 _THING, _CAPTURE = "capture_thing:", "capture:"
 # A question is wanted within two days, and before the day its task is due
