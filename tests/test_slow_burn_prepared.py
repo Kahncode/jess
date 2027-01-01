@@ -107,10 +107,14 @@ async def test_its_form_is_ready_and_its_steps_are_what_only_you_can_do(
     assert [each.title for each in question.prepared.left] == ["Take the photo", "Sign the form"]
     assert [each["kind"] for each in await cards(desk)] == ["reviews.weekly"]
 
-    # Not right: the steps of the new work take the place of the others
+    # Not right: the steps of the new work take the place of the others, which it is told of
+    left = await found(desk, "SELECT id FROM items WHERE origin_kind = 'jess_left' ORDER BY id")
+    asked = len(desk.outside.calls)
     desk.outside.answers = [ends("done", "Another form", left=[SIGN])]
     await do(desk, StartWork(item_id=passport, said="It is the wrong form", not_right=True))
     await work(desk)
+    told = desk.outside.calls[asked].content.decode()
+    assert all(f"- {step}" in told for (step,) in left)
     steps = await found(desk, "SELECT title FROM items WHERE origin_kind = 'jess_left' AND status <> 'dropped'")
     assert steps == [("Sign the form",)]
 

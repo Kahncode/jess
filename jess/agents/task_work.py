@@ -29,6 +29,7 @@ from jess.commands.runs.leases import HeldRun, finish_in
 from jess.commands.runs.parking import Parked
 from jess.commands.runs.questions import Asked, question
 from jess.commands.runs.registry import Outcome, RunResult
+from jess.commands.slow_burn.leaving import steps_left
 from jess.db.effect_models import EffectRow
 from jess.db.fencing import RunStoppedError, check_fence
 from jess.db.item_work_models import ItemWork
@@ -43,6 +44,10 @@ _JOB = "items.work"
 _MOST_ABOVE = 4
 _BUG = "I hit a bug of mine. Its details are in my log."
 _NEVER_GOT_TO = "[the user never gets to this task]\nGive in `left` what only they can still do, once this is prepared."
+_LEFT_BEFORE = (
+    "[left by your earlier work, still to do: the ids of these tasks under it]\n{ids}\n"
+    "What you give in `left` takes their place: give again each one that only the user can still do."
+)
 _MADE = {"done": "done", "waiting": "on its way", "running": "on its way", "uncertain": "nobody knows if it was done"}
 
 
@@ -108,6 +113,9 @@ async def _told(held: HeldRun, work: ItemWork, line: list[UUID]) -> list[str]:
         made = await _made_already(session, held, work.item_id)
         if await leaves_steps(session, work):
             told.append(_NEVER_GOT_TO)
+            if before := await steps_left(session, work.item_id):
+                # By id: their titles are in the task above, checked and marked
+                told.append(_LEFT_BEFORE.format(ids="\n".join(f"- {each}" for each in before)))
     return [*told, "[already done outside, never to do again]\n" + "\n".join(made)] if made else told
 
 
