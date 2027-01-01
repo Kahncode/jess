@@ -1,6 +1,6 @@
 # Skills
 
-A written way of doing what code can't decide: Jess reads one, follows it with care, and keeps your own changes to it (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D173](../spec/decisions.md). `jess/skills/`, `jess/commands/skills/`, `jess/tools/skills.py`, `skills_writing.py` and `theme.py`, `jess/api/skills.py`; migrations 0108, 0109, 0116 and 0123; tables `skills`, `skill_checks` and `skill_uses`, and the drafts of [the script library](scripts.md#changes-that-wait).
+A written way of doing what code can't decide: Jess reads one, follows it with care, and keeps your own changes to it (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D173, D198](../spec/decisions.md). `jess/skills/`, `jess/commands/skills/`, `jess/tools/skills.py`, `skills_writing.py` and `theme.py`, `jess/api/skills.py`; migrations 0108, 0109, 0116 and 0123; tables `skills`, `skill_checks` and `skill_uses`, and the drafts of [the script library](scripts.md#changes-that-wait).
 
 | Where | What |
 | --- | --- |
@@ -37,13 +37,13 @@ The version in use is kept in its row, so what a run reads never depends on a fi
 
 A run that followed a skill went wrong when it failed, or when you corrected what it gave. The correction must be your own words, found in the chat. Saying that [a task's result isn't right](own-tasks.md#how-it-ends) is one too, for each skill its last run followed. One of work that followed no skill is noted too, only for [the look back](learning.md#looking-back). After two in a row on the version in use:
 
-- **A fix is written** (`fixing.py`, job `skills.fix_run`), unless you locked the skill, your change by hand isn't in use, or one is on its way or waits for you, by a model without tools. It reads the skill, your corrections in your own words, and the code of what stopped a run never a message. What a run gave after reading someone else's words is left out, so the fix isn't tainted. It is in use at once, as one change set with its Undo.
+- **A fix is written** (`fixing.py`, job `skills.fix_run`) by a model without tools, unless you locked the skill, your change by hand isn't in use, or a fix is on its way or waits for you. It reads the skill, your corrections in your own words, and the code of what stopped a run, never its message. What a run gave after reading someone else's words is left out, so the fix isn't tainted. It is in use at once, as one change set with its Undo.
 - **The example** must come out with the fix, when there is one. Otherwise the version before stays, and nothing is said to be mended.
 - **A second try,** when the first gave no fix that can be used and something was left out: a tainted run reads it all, checked and marked. Its fix is [a draft](scripts.md#changes-that-wait), which waits for your yes.
 - **If the skill changed meanwhile,** there is no fix.
 - **Undo is a no** (`tries.py`): the same fix isn't made again, nor one you dropped, the model is told what you took back, and what went wrong before that undo calls for no other.
 - **Three fixes in a row that didn't help:** no fourth. A card (`skills.not_mended`, `not_mended.py`) asks: leave it as it is, go back to the version before the fixes, or stop using it. A fix helped once a run on it went well. The card closes when the skill changes. Once you answered, no routine asks about it, and no fix is written, until it changes.
-- **A routine that uses it asks first:** its next run ends `blocked`, with a card (`skills.failing`), **Run it anyway** or **Skip this time**. A yes is for one run. It stops once the skill changes or a run goes well. The try right after a correction proves nothing by itself.
+- **A routine that uses it asks first:** its next run ends `blocked`, with a card (`skills.failing`), **Run it anyway** or **Skip this time**. A yes is for one run. It stops once the skill changes, a run goes well, or you answered the card about three fixes. The try right after a correction proves nothing by itself.
 
 A routine uses a skill once a [part of it](routines.md#a-routine-and-its-parts) names it, or one of its runs read it, for as long as there is such a routine.
 

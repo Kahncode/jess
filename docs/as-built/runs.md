@@ -62,13 +62,14 @@ Each invariant of tech §1.17 that applies today, and those of the brain (D136),
 | send an email from a script but as the same run could: by your yes, or a rule for it | `tests/test_script_mail.py` |
 | reach from a script with Jess's tools a host you didn't allow, or allow one from it | `tests/test_script_services.py` |
 | change a script after reading someone else's words, or use a change that waits | `tests/test_library.py`, `tests/test_library_drafts.py` |
-| change what a script does, a test or what a skill asks for in the weekly upkeep, or touch what you pinned or locked | `tests/test_upkeep.py` |
+| change what a script does in the weekly upkeep without a new test, or touch what you pinned or locked | `tests/test_upkeep.py` |
 | tell the run that writes a file's reader a word of the file | `tests/test_readers.py` |
 | write over a change you made by hand to the script library, before it read it | `tests/test_library_by_hand.py` |
 | read what you [brought from elsewhere](imports.md#going-through-it) with a network, an effect or a write of its own, or do what a file of it orders | `tests/test_importing_security.py` |
 | use an action of an app while [it is read for an import](imports.md#from-a-connected-app), read anything else with that script, or tell the run that writes it a word of the app | `tests/test_import_from_apps_security.py` |
 | get a tool from a skill, use one from outside before your yes, or ask for an effect after one whose example wasn't checked | `tests/test_skills_security.py` |
 | let a routine follow a skill whose example didn't pass | `tests/test_skills_in_routines.py` |
+| tell the run whose fix of a skill is used at once a word of what a run gave after reading someone else's, or use at once the fix of one that was told | `tests/test_skills_in_routines.py` |
 | install a package while holding anything of the library or of yours, or reach more than the package index for it | `tests/test_library_packages.py` |
 | let a package or a skill that means harm reach your files, a key, or a host you didn't allow | `tests/test_hostile_package.py` |
 | do again what you declined, without a later message of yours | `tests/test_effects.py`, `tests/test_agent_talk_security.py` |

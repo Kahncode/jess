@@ -1,6 +1,6 @@
 # The script library
 
-The code Jess writes for you, kept in one Python project where nothing is used before it passed its checks (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D22, D161, D163, D166, D167, D170, D171, D187](../spec/decisions.md). How a script is written: [the guide](../guides/scripts.md). `jess/library/`, `jess/commands/library/`, `jess/tools/scripts.py`, `scripts_writing.py`, `scripts_running.py`, `script_calls.py`, `in_scripts.py` and `deciding.py`; `jess/api/library_*.py`; migrations 0095, 0109 and 0123; tables `library_files`, `library_checks`, `library_reads`, `library_drafts`, `library_draft_files` and `library_changes`.
+The code Jess writes for you, kept in one Python project where nothing is used before it passed its checks (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D22, D161, D163, D166, D167, D170, D171, D187, D198](../spec/decisions.md). How a script is written: [the guide](../guides/scripts.md). `jess/library/`, `jess/commands/library/`, `jess/tools/scripts.py`, `scripts_writing.py`, `scripts_running.py`, `script_calls.py`, `in_scripts.py` and `deciding.py`; `jess/api/library_*.py`; migrations 0095, 0109 and 0123; tables `library_files`, `library_checks`, `library_reads`, `library_drafts`, `library_draft_files` and `library_changes`.
 
 | Where | What |
 | --- | --- |
@@ -107,7 +107,7 @@ A script that breaks is mended, and what is repeated is offered to be kept: [lea
 
 ## Changes that wait
 
-`drafts.py`, `using_drafts.py`. A change is a draft, and nothing in use moves, when its run had read someone else's words: `scripts_write` then checks it all the same, and asks what would be different in plain words, with an example of before and after. The command that keeps a change refuses such a run too. One kind of script is used at once all the same: [one that watches](watching.md#the-script), kept by a command of its own (D199).
+`drafts.py`, `using_drafts.py`. A change is a draft, and nothing in use moves, when its run had read someone else's words: `scripts_write` then checks it all the same, and asks what would be different in plain words, with an example of before and after. The command that keeps a change refuses such a run too. An update of a skill that [changed the same lines as you](skills.md#those-that-come-with-jess) is the other draft. One kind of script is used at once all the same: [one that watches](watching.md#the-script), kept by a command of its own (D199).
 
 - **A draft holds** why, what would be different, the example, whether it came from outside words, and what each file would hold with the version it was made on. Its files are in its rows, never in `skills/`. [Skills](skills.md) have the same drafts.
 - **In plain words:** what a draft says to you is refused if it has code in it (`jess/library/plain.py`), so no question shows any. What code writes of a release leaves such lines out.
@@ -117,7 +117,7 @@ A script that breaks is mended, and what is repeated is offered to be kept: [lea
 
 ## What Jess changed by itself
 
-`own_changes.py`, table `library_changes`. Each fix, lesson, weekly change, release put together with yours, and draft you used is noted in its own change set: why, what is different, before and after, in plain words, without code. So Undo takes the note away too.
+`own_changes.py`, table `library_changes`. Each fix of a skill, lesson, release put together with yours, draft you used, and weekly change of what a script does or a skill asks for is noted in the change set that made it: why, what is different, before and after, in plain words, without code. So Undo takes the note away too.
 
 - **Activity** has them on its entry (`own_changes`), also once it was undone.
 - **The page** of a skill or a script has the last one (`last_change`), with its Undo: whether it can still be undone, and whether that takes back other changes made with it, as the upkeep's.

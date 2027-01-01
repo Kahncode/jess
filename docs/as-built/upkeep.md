@@ -1,6 +1,6 @@
 # The upkeep of scripts and skills
 
-What Jess wrote for you, kept small, tested and up to date without you (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md). `jess/commands/upkeep/`; migration 0116; table `library_looks`. It works on [the script library](scripts.md) and [the skills](skills.md).
+What Jess wrote for you, kept small, tested and up to date without you (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D198](../spec/decisions.md). `jess/commands/upkeep/`; migration 0116; table `library_looks`. It works on [the script library](scripts.md) and [the skills](skills.md).
 
 ## When
 
@@ -28,9 +28,9 @@ Two runs, one after the other: `library.upkeep_scripts_run`, then `library.upkee
 
 `skills_run.py`: each skill that changed, with those near it by when they are used or what they say, for the same space.
 
-- **Two that ask for the same become one** (`skills.merge`) once the recorded example of each comes out under the text that stays.
+- **Two that ask for the same become one** (`skills.merge`) once the recorded example of each, where it has one, comes out under the text that stays.
 - **The one that went** keeps its row, with the name of the one left (`merged_into`). A routine whose part names it, a run or a chat that reads it gets the one left, which has its uses and its routines too.
-- **Any other change** is used once the skill's example comes out under it, and is said in plain words.
+- **Any other change** is used once the skill's example, when it has one, comes out under it, and is said in plain words.
 - **What code can do of it** goes in a new script, without a package, a tool, a host or a key. It is written once the example comes out under the text that calls it, and used once it passed its checks.
 - **The unused** are [parked](skills.md#parked) by themselves, and left alone here.
 
