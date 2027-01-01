@@ -61,6 +61,11 @@ class Known:
         now = self._occurrences.get(item_id)
         return None if now is None or now.due_at > clock.now() else now.id
 
+    def next_occurrence(self, item_id: UUID) -> UUID | None:
+        """Of a repeating task, the time that is open, come or not."""
+        now = self._occurrences.get(item_id)
+        return None if now is None else now.id
+
     def repeats(self, item_id: UUID) -> bool:
         return item_id in self._repeating
 

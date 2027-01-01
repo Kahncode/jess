@@ -137,7 +137,7 @@ async def create_chat(session: AsyncSession, new: NewChat) -> Sent:
         else "New chat"
     )
     kept = None if guide is None else guide.model_dump(mode="json")
-    chat = Chat(user_id=await require_user(session), title=_title(title), model=new.model, guide=kept, page=new.page)
+    chat = Chat(user_id=await require_user(session), title=title_of(title), model=new.model, guide=kept, page=new.page)
     chat.id = uuid7()
     session.add(chat)
     await session.flush()
@@ -147,7 +147,7 @@ async def create_chat(session: AsyncSession, new: NewChat) -> Sent:
     return await _send(session, chat.id, checked)
 
 
-def _title(text: str) -> str:
+def title_of(text: str) -> str:
     line = text.splitlines()[0].strip()
     return line if len(line) <= _TITLE_LENGTH else line[: _TITLE_LENGTH - 1].rstrip() + "…"
 
@@ -168,7 +168,7 @@ async def _send(session: AsyncSession, chat_id: UUID, checked: _Checked) -> Sent
     await drop_questions(session, chat_id=chat_id)
     at_work = await turn_at_work(session, chat_id)
     run_id = at_work or await open_turn(session, chat)
-    await touch(session, chat_id, **({"title": _title(checked.text)} if untitled else {}))
+    await touch(session, chat_id, **({"title": title_of(checked.text)} if untitled else {}))
     waits = at_work is not None
     return Sent(chat_id=chat_id, message_id=message_id, run_id=run_id, waits=waits, keys=checked.keys)
 

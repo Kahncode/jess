@@ -46,6 +46,7 @@ from jess.db.item_work_models import ItemWork
 from jess.db.model_models import EmbeddingModel, SpeechModel, VoiceModel
 from jess.db.research_models import TaskResearch
 from jess.db.run_models import RunReached, ToolCall
+from jess.db.together_models import TogetherTask
 from jess.db.user import require_user
 from jess.providers.events import CalendarEvent, EventStatus, ReadEvents
 from jess.providers.writing import EventContent
@@ -286,6 +287,7 @@ async def fill_run_tables(session: AsyncSession, item_id: UUID) -> None:
     await session.execute(insert(HandedWork).values(id=uuid.uuid7(), title="Skis", task="Compare", makes="It", **work))
     at_work = {"user_id": call["user_id"], "item_id": item_id, "run_id": run_id, "state": "working"}
     await session.execute(insert(ItemWork).values(id=uuid.uuid7(), **at_work))
+    await session.execute(insert(TogetherTask).values(id=uuid.uuid7(), user_id=call["user_id"], item_id=item_id))
     looked = {
         "user_id": call["user_id"],
         "item_id": item_id,

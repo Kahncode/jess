@@ -1,7 +1,5 @@
 """Which tasks of a day are looked at: yours, still to do, held by nothing, and not looked at already as they are."""
 
-import hashlib
-import json
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -15,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.calendars.days import starts
 from jess.commands.costs.ledger import Purpose, limit_reached
 from jess.commands.item_work.holding import read_known
-from jess.commands.items.common import DoneKind, Owner, Status
+from jess.commands.items.common import DoneKind, Owner, Status, words_digest
 from jess.commands.models.roles import Role
 from jess.commands.series import clock
 from jess.db.item_models import Item
@@ -36,10 +34,6 @@ class ToLookUp:
 
     now: Sequence[Item]
     limited: Sequence[Item]
-
-
-def digest_of(item: Item) -> str:
-    return hashlib.sha256(json.dumps([item.title, item.body]).encode()).hexdigest()
 
 
 async def to_look_up(session: AsyncSession, day: date, zone: ZoneInfo) -> ToLookUp:
@@ -72,7 +66,7 @@ class _Seen:
     whatever_it_says: frozenset[UUID]
 
     def has(self, item: Item) -> bool:
-        return item.id in self.whatever_it_says or (item.id, digest_of(item)) in self.as_it_was
+        return item.id in self.whatever_it_says or (item.id, words_digest(item)) in self.as_it_was
 
 
 async def _seen(session: AsyncSession, item_ids: list[UUID]) -> _Seen:
@@ -92,7 +86,7 @@ async def _seen(session: AsyncSession, item_ids: list[UUID]) -> _Seen:
 
 async def claim(session: AsyncSession, item: Item, run_id: UUID, day: date) -> None:
     values = {"user_id": await require_user(session), "item_id": item.id, "run_id": run_id, "for_day": day}
-    await session.execute(insert(TaskResearch).values(id=uuid.uuid7(), digest=digest_of(item), **values))
+    await session.execute(insert(TaskResearch).values(id=uuid.uuid7(), digest=words_digest(item), **values))
 
 
 async def let_go_of_cut(session: AsyncSession) -> None:
