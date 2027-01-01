@@ -1,6 +1,6 @@
 # After a meeting
 
-The notes of a meeting that ended, gone through once they are there, whichever app took them ([features §5b](../spec/features/02-onboarding-and-capture.md), [tech §2.9](../spec/technical/02-data.md)). `jess/commands/after_meetings/`, with its tables in `jess/db/notes_search_models.py`. Recording a meeting isn't Jess's; the notes made before one are [another page](meeting-notes.md).
+The notes of a meeting that ended, gone through once they are there, whichever app took them ([features §5b](../spec/features/02-onboarding-and-capture.md), [tech §2.9](../spec/technical/02-data.md)). `jess/commands/after_meetings/`, with its tables in `jess/db/notes_search_models.py` (migration 0121). Recording a meeting isn't Jess's; the notes made before one are [another page](meeting-notes.md).
 
 ## Asking for it
 
@@ -23,7 +23,7 @@ Each meeting has one row in `notes_searches`, by a key that is the same in all y
 ## Going through them
 
 - **Once each:** a place that gave notes isn't asked again. When another place has none yet, Jess waits for it for half an hour, then takes the fullest. The same notes for another meeting are the source already there.
-- **Copied or linked** (`keeping.py`): those of a service are copied, a source of kind `meeting` whose text is kept, unless the service is set to `links_only` (`PATCH /api/mcp/servers/{id}`). Those in Drive are only linked: their text is read again where it is each time, and goes to no table.
+- **Copied or linked** (`keeping.py`): those of a service are copied, a source of kind `meeting` whose text is kept, unless the service is set to `links_only` (`PATCH /api/mcp/servers/{id}`). Those in Drive are only linked: their text is read again where it is each time, and only the excerpts are kept.
 - From there they are [gone through as any source](sources.md#going-through-it), on one card. Their proposals have a line of their own in the [trust rules](captures.md).
 - **Kept meanwhile:** the copy a service gave while another is waited for, in `found_notes`, as some services let notes expire. It is deleted when the search ends, however it ends.
 
