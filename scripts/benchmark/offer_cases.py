@@ -50,7 +50,7 @@ class OfferCase(Case):
         mark = new_mark()
         title, notes = (marked(each, mark) if self.outside and each else each for each in (self.title, self.notes))
         kinds = tuple((ref, each.name, each.belongs) for ref, each in self.kinds.items())
-        seen = Seen(title, notes, self.project, self.done, kinds, self.language)
+        seen = Seen(title, notes, self.project, self.done, kinds=kinds, language=self.language)
         theirs = f"{self.title}\n{self.notes}" if self.outside else None
         return verdict_of(list(self._wrong(await ask(model, prompt("offer-work", _ASSISTANT), seen, theirs))))
 
