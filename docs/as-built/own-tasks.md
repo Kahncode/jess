@@ -29,7 +29,7 @@ It parks on a question or an approval, and goes on, with the code of [a chat's w
 
 | `how` | What code does |
 | --- | --- |
-| `done` | Finishes a task of Jess's, listed in the evening wrap as "Done by me" with Undo. Leaves one of yours open, with [what is left for you](slow-burn.md#what-jess-prepares) as its steps when you never get to it. When it can't be finished, the card says why |
+| `done` | Finishes a task of Jess's, listed in the evening wrap as "Done by me" with Undo. Leaves one of yours open, with [what is left for you](slow-burn.md#what-jess-prepares) as its steps when it is work Jess offered on what you never get to. When it can't be finished, the card says why |
 | `progress` | Another run, unless its result repeats an earlier one or it is the third in a row: then the card |
 | `needs_you` | One question card. The answer starts the next run, once |
 | `waiting` | The task waits on them, and Jess looks again on the day it said, tomorrow at the earliest |

@@ -29,7 +29,7 @@ What is built of Jess seeing what it could do on your tasks, and learning what i
 - **The card** says what Jess would do and what it would still ask, with "Do it", "I'll do it myself", "Not this one", and the tick "Don't ask again to compare offers, in Home", which goes with "Do it". It has no time to decide by, so it never notifies, and it can be left for later.
 - **A yes** starts the work (`items.work`, with the sources of the run that thought of it). The task stays yours. Undone, the work stops and the card is back.
 - **A no**, either of the two, is final for that task: code never looks at it again, whatever its words become. For what a source led to, "I'll do it myself" makes it a task of yours, and "Not this one" leaves it out. When it is about a task there is, that task keeps your no.
-- **A card closes by itself** when its task is done, dropped or given to Jess, or when the task's new words lead to something else. After an agent finished the task with its key, the worker's next pass closes it, and an answer meanwhile is refused.
+- **A card closes by itself** when its task is done, dropped, [left alone](slow-burn.md#settings-and-answers) or given to Jess, or when the task's new words lead to something else. After an agent finished the task with its key, the worker's next pass closes it, and an answer meanwhile is refused.
 - **An offer that waits** is asked, or begun, only for the words and the space that were looked at (`standing.py`): once either changed, the look at the new ones decides. What a source led to is looked at again when it goes in another space now.
 
 ## Learning
