@@ -24,7 +24,7 @@ from jess.db.source_models import KeptFile, SourceRow
 from jess.providers.calendars import Role
 from jess.providers.events import EventKind, Reply
 
-MAIL, FILE = "mail:", "file:"
+MAIL, FILE, MEETING = "mail:", "file:", "meeting:"
 
 
 @dataclass(frozen=True)
@@ -73,10 +73,12 @@ def email_row(email: EmailRow) -> PartRow:
 
 
 async def _files(session: AsyncSession, since: datetime) -> list[Happened]:
-    # Not one that a run made
+    # Not one that a run made, nor the notes of a meeting, which Jess found
     made = select(KeptFile.id).where(KeptFile.source_id == SourceRow.id).exists()
-    query = select(SourceRow).where(
-        SourceRow.storage == "snapshot", SourceRow.state == "ready", SourceRow.created_at > since, ~made
+    query = (
+        select(SourceRow)
+        .where(SourceRow.kind != "meeting", SourceRow.storage == "snapshot", SourceRow.state == "ready", ~made)
+        .where(SourceRow.created_at > since)
     )
     found = (await session.execute(query.order_by(SourceRow.created_at, SourceRow.id))).scalars()
     return [Happened(f"{FILE}{each.id}", file_row(each)) for each in found]
@@ -99,13 +101,15 @@ async def _meetings(session: AsyncSession, event: MeetingEnded, since: datetime,
         .where(row.ends_at > since, row.ends_at <= now, row.ends_at <= CalendarSync.last_read_at)
         .order_by(row.ends_at, row.id)
     )
+    if event.calendar_id is not None:
+        query = query.where(row.calendar_id == event.calendar_id)
     yours, with_ = await your_addresses(session), await wanted(session, event.who, event.project_id)
     found: dict[str, Happened] = {}
     for each in (await session.execute(query)).scalars():
         others = {guest.lower() for guest in each.guests} - yours
         if others and with_.takes(others, [each.title]):
             # One meeting is in the calendars of each of your accounts, under the same name
-            key = f"meeting:{each.uid or each.external_id}:{each.starts_at}"
+            key = f"{MEETING}{each.uid or each.external_id}:{each.starts_at}"
             found.setdefault(key, Happened(key, _meeting_row(each)))
     return list(found.values())
 

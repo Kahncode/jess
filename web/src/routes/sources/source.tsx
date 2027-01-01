@@ -23,6 +23,7 @@ const KINDS: Record<SourceText["kind"], string> = {
   photo: "Picture",
   recording: "Recording",
   thread: "Emails",
+  meeting: "Notes of a meeting",
 };
 
 type Writes = ReturnType<typeof useSourceWrites>;
@@ -76,7 +77,7 @@ function Head({ source, writes }: { source: SourceText; writes: Writes }) {
   const page = pageAt(source.link);
   const about = [
     KINDS[source.kind],
-    thread ? null : format.size(source.size_bytes),
+    source.linked ? null : format.size(source.size_bytes),
     `added ${format.date(source.created_at)}`,
   ];
   return (
@@ -87,11 +88,11 @@ function Head({ source, writes }: { source: SourceText; writes: Writes }) {
         <p className="small muted">{about.filter(Boolean).join(", ")}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {thread ? (
+        {source.linked ? (
           page && (
             <a className="btn" href={page} target="_blank" rel="noopener noreferrer">
               <ActionIcon action="open-elsewhere" />
-              Open in Gmail
+              {thread ? "Open in Gmail" : "Open"}
             </a>
           )
         ) : (
@@ -121,7 +122,7 @@ function Beside({ source, writes }: { source: SourceText; writes: Writes }) {
           {through?.state === "done" ? "Nothing for you to do." : "I haven't gone through it."}
         </p>
       )}
-      {!through && source.kind !== "thread" && (
+      {!through && !source.linked && (
         <div>
           <Button action="run" onClick={() => void writes.goThrough()}>
             Go through it
@@ -177,11 +178,15 @@ export function SourcePage({ id, passage }: { id: string; passage: number | unde
       <div className="aside">
         <div className="page">
           <State source={source} writes={writes} />
-          {source.kind === "thread" && (
-            <p className="muted">These are the excerpts I kept. The emails stay in Gmail.</p>
+          {source.linked && (
+            <p className="muted">
+              {source.kind === "thread"
+                ? "These are the excerpts I kept. The emails stay in Gmail."
+                : "These are the excerpts I kept. The notes stay where they are."}
+            </p>
           )}
           {source.state === "ready" && (
-            <PassagesText id={id} passage={passage} excerpts={source.kind === "thread"} />
+            <PassagesText id={id} passage={passage} excerpts={source.linked} />
           )}
         </div>
         <Beside source={source} writes={writes} />

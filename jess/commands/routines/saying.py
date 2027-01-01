@@ -19,6 +19,7 @@ from jess.commands.routines.schedule import (
 )
 from jess.commands.routines.spec import OwnPart, PartSpec, RoutineView, ScriptPart, SkillPart
 from jess.db.calendar_models import CalendarEventRow
+from jess.db.connection_models import CalendarRow
 from jess.db.item_models import Item
 from jess.db.mail_models import EmailRow
 
@@ -58,6 +59,8 @@ async def starts_on_words(session: AsyncSession, event: StartsOn) -> str:
         return f"{said}, from the people of {project}" if project else said
     assert isinstance(event, MeetingEnded)  # noqa: S101 - the last there is
     said = f"A meeting with {people} ends" if people else "A meeting ends"
+    if event.calendar_id is not None:
+        said += f", in {await _named(session, select(CalendarRow.name).where(CalendarRow.id == event.calendar_id))}"
     return f"{said}, with the people of {project}" if project else said
 
 

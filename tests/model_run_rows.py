@@ -20,6 +20,8 @@ MODEL_RUNS = {
     ("sources.read_run", "shared"): ModelRun(frozenset(), tainted=True),
     # It goes through one: what it finds is proposed, and only what you allowed is added
     ("sources.go_run", "shared"): ModelRun(frozenset({"sources.propose"}), tainted=True),
+    # It looks for a meeting's notes: they become a source, and what looks in a service is a sub-run of its own
+    ("meetings.look_run", "shared"): ModelRun(frozenset(), tainted=True),
     # It goes through one part of a dump: what it finds is proposed
     ("imports.part_run", "shared"): ModelRun(frozenset({"imports.propose"}), tainted=True),
     ("captures.sort_run", "yours"): ModelRun(frozenset({"captures.sort"})),
@@ -95,10 +97,12 @@ OF_UPKEEP = {"library.upkeep_scripts_run", "library.upkeep_skills_run"}
 OF_SOURCES = {"sources.read_run", "sources.go_run"}
 # That of a part of a dump: tests/test_importing_security.py
 OF_IMPORTS = {"imports.part_run"}
+# That of the notes after a meeting: tests/test_after_meetings_security.py
+OF_MEETINGS = {"meetings.look_run"}
 # That of a watch, with the one that mends its script: tests/test_watching.py
 OF_WATCHES = {"conditions.look"}
 # Each has a test of its own, not the one of the others
-TESTED_APART = OF_MAIL | OF_ITS_WORK | OF_UPKEEP | OF_SOURCES | OF_IMPORTS | OF_WATCHES
+TESTED_APART = OF_MAIL | OF_ITS_WORK | OF_UPKEEP | OF_SOURCES | OF_IMPORTS | OF_WATCHES | OF_MEETINGS
 # Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `routine` and `part_try` rows,
 # and of the `background` row for a chat's work and a task's, less what each may not (test_handed_work_security.py,
 # test_task_work_security.py). The one that groups an import has those of the `import` row, and the one that reads an

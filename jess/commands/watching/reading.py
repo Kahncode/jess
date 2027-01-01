@@ -9,7 +9,7 @@ from jess.commands.conditions.watch_state import plain_line
 from jess.commands.decisions.beside import FoundIn
 from jess.commands.layer import CommandError
 from jess.commands.mcp.apis.asking import check_arguments
-from jess.commands.mcp.using import read, read_usable
+from jess.commands.mcp.using import answer_of, read_usable, read_whole
 from jess.commands.runs.leases import HeldRun
 from jess.db.reminder_models import Condition
 from jess.providers.problems import ProviderError
@@ -76,7 +76,8 @@ async def _service(held: HeldRun, target: Target) -> Read:
     async with held.record.transaction() as session:
         usable = await read_usable(session, target.tool_id)
     check_arguments(usable.pin, arguments)
-    answer = await read(held.record, held.client, usable, arguments)
+    text, failed = await read_whole(held.record, held.client, usable, arguments)
+    answer = answer_of(usable, text, failed=failed)
     if answer.failed or not answer.text.strip():
         msg = f"{usable.service} answered with an error" if answer.failed else f"{usable.service} answered nothing"
         raise UnreadError(msg)

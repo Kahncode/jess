@@ -58,7 +58,7 @@ it("keeps the excerpts of a thread apart, though one began where the other ended
     start: ends[i] ?? 0,
     end: ends[i + 1] ?? 0,
   }));
-  open(source("lease", { kind: "thread", name: "Next quarter", passages }));
+  open(source("lease", { kind: "thread", linked: true, name: "Next quarter", passages }));
   const text = await screen.findByText(/Friday is enough/);
   expect(text.textContent).toBe("Friday is enough for the quote.\n\nThey pay in two parts.");
 });

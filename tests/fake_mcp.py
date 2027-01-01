@@ -45,6 +45,9 @@ class FakeMcp:
     seconds: int = 3600
     tools: dict[str, dict[str, Any]] = field(default_factory=lambda: {"find_notes": READ, "add_note": ACT})
     said: str = "Buy milk"
+    # What one tool says instead, by its name; and what all of them do when they are asked too often
+    answers: dict[str, str] = field(default_factory=dict)
+    busy: str | None = None
     # Each call that reached a tool, as (name, arguments)
     calls: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
     # Every request, whichever host it was for
@@ -156,6 +159,10 @@ class FakeMcp:
                 return {"result": {"tools": list(self.tools.values())}}
             case "tools/call" if asked["name"] in self.tools.keys() - self.refuses:
                 self.calls.append((asked["name"], asked.get("arguments", {})))
+                if self.busy is not None:
+                    return {"result": {"content": [{"type": "text", "text": self.busy}], "isError": True}}
+                if (said := self.answers.get(asked["name"])) is not None:
+                    return {"result": {"content": [{"type": "text", "text": said}], "isError": False}}
                 # It repeats what it was sent, as a careless server might
                 text = f"{self.said} ({request.headers.get('authorization', '')})"
                 return {"result": {"content": [{"type": "text", "text": text}], "isError": False}}

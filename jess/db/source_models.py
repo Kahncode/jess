@@ -39,7 +39,7 @@ class SourceRow(Base):
     __table_args__ = (
         UniqueConstraint("user_id", "sha256"),
         UniqueConstraint("connection_id", "external_id"),
-        CheckConstraint("kind IN ('document', 'photo', 'recording', 'thread')", name="kind"),
+        CheckConstraint("kind IN ('document', 'photo', 'recording', 'thread', 'meeting')", name="kind"),
         CheckConstraint("storage IN ('snapshot', 'reference')", name="storage"),
         CheckConstraint(
             "CASE storage WHEN 'snapshot' THEN sha256 IS NOT NULL"
@@ -61,7 +61,7 @@ class SourceRow(Base):
     kind: Mapped[str] = mapped_column(Text, server_default="document")
     # Copied here, or linked to at its provider
     storage: Mapped[str] = mapped_column(Text, server_default="snapshot")
-    # A plain id: what was taken from an account's thread stays once the account is removed, and is its own again if that is undone
+    # Of an account, or of a connected service. A plain id: what was taken from an account's thread stays once the account is removed, and is its own again if that is undone
     connection_id: Mapped[UUID | None] = mapped_column(Uuid)
     external_id: Mapped[str | None] = mapped_column(Text)
     sha256: Mapped[str | None] = mapped_column(Text)
@@ -71,6 +71,8 @@ class SourceRow(Base):
     media_type: Mapped[str] = mapped_column(Text)
     size_bytes: Mapped[int] = mapped_column(BigInteger)
     space_id: Mapped[UUID | None] = mapped_column(Uuid)
+    # Of one that is only linked, its page at its provider, but a thread's, which its account gives
+    link: Mapped[str | None] = mapped_column(Text)
     occurred_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # `waiting` to be read, `failed` to be, `to_check` for orders, `ready` to be found, `unreadable`: of another kind
     state: Mapped[str] = mapped_column(Text)
@@ -84,6 +86,10 @@ class SourceRow(Base):
     # The run that reads it
     run_id: Mapped[UUID | None] = mapped_column(Uuid)
     created_at: Mapped[datetime] = created_at_column()
+
+    @property
+    def linked(self) -> bool:
+        return self.storage == "reference"
 
 
 class KeptFile(Base):
@@ -130,7 +136,7 @@ class SourceSegment(Base):
     start: Mapped[int] = mapped_column(Integer)
     end: Mapped[int] = mapped_column(Integer)
     text: Mapped[str] = mapped_column(Text)
-    # Of a thread: the email, by the provider's id, whose text `start` and `end` count in, and the hash of the words there
+    # Of one that is only linked: the email, by the provider's id, or `notes` for those of a meeting, whose text `start` and `end` count in, and the hash of the words there
     part: Mapped[str | None] = mapped_column(Text)
     digest: Mapped[str | None] = mapped_column(Text)
     summary: Mapped[str | None] = mapped_column(Text)
@@ -164,7 +170,8 @@ class SourceReview(Base):
     why: Mapped[str | None] = mapped_column(Text)
     tries: Mapped[int] = mapped_column(Integer, server_default="0")
     next_try_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # The emails of a thread gone through already, by the provider's ids: the next time is about the others
+    # The emails of a thread gone through already, by the provider's ids: the next time is about the others. Of a
+    # meeting's notes that are only linked, the hash of the text: as long as it is the same, there is nothing new
     emails: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
     # The thread as its last run read it: how many emails, and when the first and the last came. NULL: none ended, or it
     # is a document

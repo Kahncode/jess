@@ -51,11 +51,12 @@ async def files(session: AsyncSession, wanted: Wanted) -> str | None:
             found.append("a file you deleted since")
         elif project_id in projects or person_id in people or _named(yours, source.name):
             continue
-        elif source.connection_id is not None and source.external_id is not None:
+        elif source.kind == "thread" and source.connection_id is not None and source.external_id is not None:
             thread = ThreadRef(connection_id=source.connection_id, thread_id=source.external_id)
             found += await other_threads(session, [thread], declared, linked)
         else:
-            found.append(f"the file {bold(source.name)}")
+            what = "the notes of" if source.kind == "meeting" else "the file"
+            found.append(f"{what} {bold(source.name)}")
     if not found:
         return None
     whom = [bold(each.address) for each in declared.recipients]

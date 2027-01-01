@@ -3384,7 +3384,7 @@ export interface paths {
         head?: never;
         /**
          * Change Server
-         * @description Its name, its space, or whether only you write in it.
+         * @description Its name, its space, whether only you write in it, or whether what I go through in it is only linked.
          */
         patch: operations["change_server_api_mcp_servers__server_id__patch"];
         trace?: never;
@@ -6647,6 +6647,11 @@ export interface components {
              * @default Bearer
              */
             key_prefix: string;
+            /**
+             * Links Only
+             * @default false
+             */
+            links_only: boolean;
             /** Name */
             name: string;
             /**
@@ -11313,9 +11318,11 @@ export interface components {
         };
         /**
          * MeetingEnded
-         * @description A meeting with other people ended: any, or only with someone or with the people of a project.
+         * @description A meeting with other people ended: any, or only one of a calendar, with someone or with the people of a project.
          */
         MeetingEnded: {
+            /** Calendar Id */
+            calendar_id?: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -14448,6 +14455,8 @@ export interface components {
          * @description What to change. None: as it is.
          */
         ServerChange: {
+            /** Links Only */
+            links_only?: boolean | null;
             /** Name */
             name?: string | null;
             /** Only You Write */
@@ -14485,6 +14494,8 @@ export interface components {
             key_header: string;
             /** Key Prefix */
             key_prefix: string;
+            /** Links Only */
+            links_only: boolean;
             local: components["schemas"]["LocalView"] | null;
             /** Name */
             name: string;
@@ -14985,12 +14996,12 @@ export interface components {
          * Source
          * @enum {string}
          */
-        Source: "typed" | "voice" | "pasted" | "picture" | "shared" | "mail" | "file";
+        Source: "typed" | "voice" | "pasted" | "picture" | "shared" | "mail" | "file" | "meeting";
         /**
          * SourceKind
          * @enum {string}
          */
-        SourceKind: "document" | "photo" | "recording" | "thread";
+        SourceKind: "document" | "photo" | "recording" | "thread" | "meeting";
         /**
          * SourceState
          * @enum {string}
@@ -15017,6 +15028,8 @@ export interface components {
             kind: components["schemas"]["SourceKind"];
             /** Link */
             link: string | null;
+            /** Linked */
+            linked: boolean;
             /** Media Type */
             media_type: string;
             /** Name */
@@ -15050,6 +15063,8 @@ export interface components {
              */
             id: string;
             kind: components["schemas"]["SourceKind"];
+            /** Linked */
+            linked: boolean;
             /** Media Type */
             media_type: string;
             /** Name */

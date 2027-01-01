@@ -13,12 +13,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.sources.views import (
     SourceFile,
-    SourceKind,
     SourcePassage,
     SourceState,
     as_file,
     as_passage,
-    thread_links,
+    outside_links,
 )
 from jess.db.source_models import LANGUAGES, SourceRow, SourceSegment
 
@@ -51,12 +50,12 @@ async def search_sources(session: AsyncSession, words: str, limit: int) -> Found
     name = func.to_tsvector(_SIMPLE, func.regexp_replace(SourceRow.name, "[^[:alnum:]]+", " ", "g"))
     files = (
         select(SourceRow)
-        .where(name.op("@@")(some), SourceRow.kind != SourceKind.THREAD)
+        .where(name.op("@@")(some), SourceRow.storage == "snapshot")
         .order_by(SourceRow.id.desc())
         .limit(limit)
     )
     rows = (await session.execute(passages)).all()
-    links = await thread_links(session, {each.SourceSegment.source_id for each in rows})
+    links = await outside_links(session, {each.SourceSegment.source_id for each in rows})
     return Found(
         [as_passage(each.name, each.SourceSegment, links.get(each.SourceSegment.source_id)) for each in rows],
         [as_file(each) for each in (await session.execute(files)).scalars()],

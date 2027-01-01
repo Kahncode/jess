@@ -11,7 +11,7 @@ import { Warning } from "@/components/surfaces";
 import { useForSpace } from "@/routes/connect/data";
 import { Section } from "@/routes/settings/section";
 import { ServiceKeys } from "@/routes/settings/service-keys";
-import { ServiceTools } from "@/routes/settings/service-tools";
+import { ServiceCopies, ServiceTools } from "@/routes/settings/service-tools";
 import { hostsIn, nextStep, type Service, serviceHealth } from "@/routes/settings/services-data";
 import { type ServiceWrites, useService } from "@/routes/settings/use-service";
 import { useSay } from "@/shell/undo-context";
@@ -245,6 +245,7 @@ export function ServicePane({ service, onRemoved }: { service: Service; onRemove
         </div>
         <div className="page">
           <ServiceTools {...part} />
+          <ServiceCopies {...part} />
           <Remove {...part} onRemoved={onRemoved} />
         </div>
       </div>

@@ -96,15 +96,15 @@ class ProposeTopics(Command[None]):
             update(SourceReview).where(SourceReview.source_id == source.id).values(capture_id=capture.id)
         )
         await gone_through(session, review, list(self.emails), self.read)
-        if source.connection_id is not None and source.external_id is not None:
+        if source.kind == SourceKind.THREAD and source.connection_id is not None and source.external_id is not None:
             await close_offer(session, ThreadRef(connection_id=source.connection_id, thread_id=source.external_id))
         found = sum(each is not Outcome.NOTHING for each in outcomes)
         return Done(f"Went through a source: found {found}", None, space_id=source.space_id)
 
     async def _cut(self, session: AsyncSession, source: SourceRow) -> None:
-        """A document's passages are cut again by topic; a thread's topics come after those it had."""
+        """Those of a text kept here are cut again by topic; the topics of one only linked come after those it had."""
         after = 0
-        if source.kind == SourceKind.THREAD:
+        if source.storage == "reference":
             query = select(SourceSegment.position).where(SourceSegment.source_id == source.id)
             after = max((await session.execute(query)).scalars(), default=-1) + 1
         else:
@@ -154,7 +154,8 @@ async def _capture_of(session: AsyncSession, source: SourceRow, review: SourceRe
         found = (await session.execute(added)).scalar_one_or_none()
     if found is None:
         found = uuid.uuid7()
-        kind = Source.MAIL if source.kind == SourceKind.THREAD else Source.FILE
+        by_kind = {SourceKind.THREAD: Source.MAIL, SourceKind.MEETING: Source.MEETING}
+        kind = by_kind.get(SourceKind(source.kind), Source.FILE)
         values = {"source": kind, "outside": True, "state": CaptureState.SORTED, "space_id": source.space_id}
         user_id = await require_user(session)
         await session.execute(insert(Capture).values(id=found, user_id=user_id, source_id=source.id, **values))
