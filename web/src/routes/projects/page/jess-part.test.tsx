@@ -53,7 +53,7 @@ it("takes the task over, and gives it back", async () => {
 
 it("puts off who it chases by a week, then pauses with that on hold, and resumes", async () => {
   const wait = { who: "Mr. Brandt", what: "Access", chase_on: "2026-12-18" };
-  const fake = show("t1", { status: "waiting", wait: wait as never });
+  const fake = show("t1", { status: "waiting", wait });
   fireEvent.click((await part()).getByRole("button", { name: /^Skip: Chase Mr. Brandt/ }));
   await waitFor(() => {
     expect(fake.sent[0]?.body).toEqual({ ...wait, chase_on: "2026-12-25" });

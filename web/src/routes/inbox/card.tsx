@@ -147,7 +147,7 @@ function Question({ card, soon, across, onLater, ...on }: { card: Card } & Askin
       }
       decideBy={{ ...decideBy(card, soon, format), onLater }}
       answers={across ? beside(answers) : answers}
-      tick={(payload.template === "choose" && payload.tick) || undefined}
+      tick={payload.template === "choose" ? (payload.tick ?? undefined) : undefined}
       onAnswer={(pressed, ticked) => {
         on.onAnswer(...meaning(pressed, ticked));
       }}

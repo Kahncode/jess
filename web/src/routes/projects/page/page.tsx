@@ -8,6 +8,7 @@ import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
 import { Dot, type Status, Warning } from "@/components/surfaces";
+import { usePhone } from "@/lib/phone";
 import { useThisWeek } from "@/routes/week/objectives/this-week";
 import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
@@ -203,6 +204,7 @@ function Middle(props: { item: Detail; more: More; finish: Finish; onOpen: (id: 
 function Loaded({ item, mode, finish, onOpen, onBack }: { item: Detail } & Omit<PageProps, "id">) {
   const more = useMore();
   const split = useSplit();
+  const phone = usePhone();
   const top = (
     <>
       <Head item={item} mode={mode} onOpen={onOpen} onBack={onBack} />
@@ -213,7 +215,8 @@ function Loaded({ item, mode, finish, onOpen, onBack }: { item: Detail } & Omit<
     </>
   );
   const middle = <Middle item={item} more={more} finish={finish} onOpen={onOpen} />;
-  if (mode === "full")
+  // On a phone, one column: what Jess does on it comes before the rest, as beside the list
+  if (mode === "full" && !phone)
     return (
       <div className="p-full">
         <div className="p-scroller p-main">
