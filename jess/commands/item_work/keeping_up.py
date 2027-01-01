@@ -158,6 +158,8 @@ async def _start(session: AsyncSession, work: ItemWork, *, tainted: bool) -> Non
 
     last = None if work.run_id is None else await session.get(Run, work.run_id, populate_existing=True)
     if last is not None and last.status in {"stopped", "interrupted"} and await may_have_acted(session, last.id):
+        if work.together:
+            await keep_failed(session, work, CUT_AFTER_ACTING)
         await (await stuck(session, work, CUT_AFTER_ACTING)).apply(session)
         await change(session, work, state="ended", ended_at=func.now())
         return

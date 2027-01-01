@@ -101,16 +101,18 @@ async def _say(session: AsyncSession, row: TogetherTask, text: str, run_id: UUID
     await lock_chat(session, row.chat_id)
     tainted = run_id is not None and await session.scalar(select(Run.tainted).where(Run.id == run_id)) is not False
     ids = {"id": uuid.uuid7(), "user_id": row.user_id, "chat_id": row.chat_id, "run_id": run_id}
-    steps = stored([ModelRequest(parts=[UserPromptPart(content=_told(row, text, tainted=tainted))])])
+    steps = stored(
+        [ModelRequest(parts=[UserPromptPart(content=_told(row, text, tainted=tainted, ended=run_id is not None))])]
+    )
     await session.execute(insert(Message).values(**ids, author="jess", text=text, ended="answer", steps=steps))
     await touch(session, row.chat_id, **({"tainted": True} if tainted else {}))
 
 
-def _told(row: TogetherTask, text: str, *, tainted: bool) -> str:
-    """The same for the model of the turns to come."""
+def _told(row: TogetherTask, text: str, *, tainted: bool, ended: bool) -> str:
+    """The same for the model of the turns to come. What was made goes with its run alone, whose taint and sources it has."""
     head = "[the time of a task done together came, and this chat was opened for it. You said first]"
     said = text
-    if row.made is not None:
+    if ended and row.made is not None:
         beside = f'[beside the chat, "{row.makes}", which you prepared. To change it there, use `task_work`]'
         said = f"{text}\n\n{beside}\n{row.made}"
     return f"{head}\n{marked(said, new_mark()) if tainted else said}"

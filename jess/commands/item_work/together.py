@@ -63,13 +63,20 @@ async def prepare_next(session: AsyncSession) -> None:
     for item in due.values():
         occurrence = known.next_occurrence(item.id)
         row = await row_of(session, item.id, occurrence)
-        if row.digest == (digest := words_digest(item)):
+        if row.digest == (digest := words_digest(item)) and not await _was_let_go(session, item.id, occurrence):
             continue
         await session.execute(update(TogetherTask).where(TogetherTask.id == row.id).values(digest=digest))
         values = {"id": uuid.uuid7(), "user_id": row.user_id, "item_id": item.id, "occurrence_id": occurrence}
         # Before the time of a repeating one came, and it ends none
         values |= {"prepares": True, "together": True, "off_schedule": known.repeats(item.id)}
         await session.execute(insert(ItemWork).values(**values).on_conflict_do_nothing())
+
+
+async def _was_let_go(session: AsyncSession, item_id: UUID, occurrence_id: UUID | None) -> bool:
+    """Its last preparation never ended by itself: the task was closed, or no longer done together, meanwhile."""
+    last = select(ItemWork.let_go).where(ItemWork.item_id == item_id, ItemWork.together)
+    last = last.where(ItemWork.occurrence_id.is_not_distinct_from(occurrence_id))
+    return bool(await session.scalar(last.order_by(ItemWork.id.desc()).limit(1)))
 
 
 async def row_of(session: AsyncSession, item_id: UUID, occurrence_id: UUID | None) -> TogetherTask:

@@ -69,7 +69,7 @@ NIGHT = replace(OPEN, quiet_until=NOW + 9 * HOUR)
 FULL = replace(OPEN, left=0)
 DECISION = Candidate(NotificationKind.DECISION, "card:plan.moves", NOW + 2 * HOUR, NOW)
 FAILURE = replace(DECISION, kind=NotificationKind.FAILURE, sort="routine:brief")
-REMINDER, CHECK_IN, SESSION = (
+REMINDER, CHECK_IN, TOGETHER = (
     Candidate(NotificationKind(each), None, None, NOW) for each in ("asked", "check_in", "together")
 )
 Why = NotificationReason
@@ -94,7 +94,7 @@ Why = NotificationReason
         # At night
         (DECISION, NIGHT, Why.QUIET_HOURS, NIGHT.quiet_until),
         (FAILURE, NIGHT, Why.QUIET_HOURS, NIGHT.quiet_until),
-        (SESSION, NIGHT, Why.QUIET_HOURS, NIGHT.quiet_until),
+        (TOGETHER, NIGHT, Why.QUIET_HOURS, NIGHT.quiet_until),
         (REMINDER, NIGHT, Why.ASKED, None),
         (CHECK_IN, NIGHT, Why.CHECK_IN, None),
         # Past your daily limit

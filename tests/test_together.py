@@ -9,14 +9,16 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from sqlalchemy import delete, insert, update
+from sqlalchemy import delete, insert, text, update
 
 from jess.commands.costs.limits import SetLimit
+from jess.commands.item_work.keeping_up import CUT_AFTER_ACTING
 from jess.commands.items.change import ChangeItem
 from jess.commands.items.common import Owner
 from jess.commands.items.lifecycle import Complete
 from jess.commands.layer import Actor, ChangeSetRow, recording
 from jess.commands.notifications.passing import pass_over
+from jess.commands.pauses import PauseSpace, ResumeSpace
 from jess.commands.planning.passed import find_slipped
 from jess.commands.runs.starting import Restart, claim_due_wakes
 from jess.commands.scheduling.windows import AddWindow
@@ -208,6 +210,37 @@ async def test_it_is_prepared_again_only_when_the_task_changed(desk: Together) -
     assert await runs_on(desk.desk, item_id) == ["deliver", "deliver"]
 
 
+async def test_let_go_before_its_end_it_is_prepared_once_the_task_is_together_again(desk: Together) -> None:
+    item_id, _ = await desk.planned()
+    await do(desk.desk, SetLimit(amount=Decimal(0)))
+    desk.now = AT - HOUR
+    await desk.prepare()
+    await do(desk.desk, ChangeItem(item_id=item_id, owner=Owner.YOU))
+    await do(desk.desk, ChangeItem(item_id=item_id, owner=Owner.TOGETHER))
+    await do(desk.desk, SetLimit(amount=Decimal(20)))
+    await desk.prepare(prepared())
+    await desk.prepare()
+    assert await runs_on(desk.desk, item_id) == ["deliver"]
+
+
+async def test_stopped_by_a_pause_after_it_may_have_acted_the_chat_says_it_failed(desk: Together) -> None:
+    item_id, _ = await desk.planned()
+    desk.now = AT - HOUR
+    await keep_up(desk.desk)
+    async with desk.desk.work.transaction() as session:
+        reached = (
+            "INSERT INTO run_reached (id, user_id, run_id, at, host, method, result, status)"
+            " SELECT uuidv7(), user_id, id, now(), 'shop.example', 'POST', 'reached', 200 FROM runs"
+        )
+        await session.execute(text(reached))
+    where = UUID((await desk.desk.read(f"/items/{item_id}"))["space_id"])
+    await do(desk.desk, PauseSpace(space_id=where))
+    await do(desk.desk, ResumeSpace(space_id=where))
+    (told,) = await desk.at(AT)
+    assert await runs_on(desk.desk, item_id) == ["stopped"]
+    assert (await desk.chat(told))["messages"][0]["text"] == f"I couldn't prepare my part. {CUT_AFTER_ACTING}"
+
+
 async def test_not_done_it_slipped_and_its_new_time_opens_the_same_chat(desk: Together) -> None:
     item_id, block_id = await desk.planned()
     (first,) = await desk.at(AT)
@@ -217,6 +250,31 @@ async def test_not_done_it_slipped_and_its_new_time_opens_the_same_chat(desk: To
     await desk.move(block_id, AT + timedelta(days=1))
     again, _ = await desk.at(AT + timedelta(days=1))
     assert again["opens"] == first["opens"]
+
+
+@pytest.mark.parametrize("told_later", [False, True])
+async def test_what_its_part_read_is_a_source_of_the_chats_next_turn(desk: Together, *, told_later: bool) -> None:
+    """What the chat sends out is checked against it (tech §1.5)."""
+    other = await given(desk.desk, "Notes of another client", owner=Owner.YOU)
+    item_id, _ = await desk.planned()
+    reads = calls("items_read", item_id=str(other))
+    if told_later:
+        (told,) = await desk.at(AT)
+        desk.desk.outside.answers = [says("Go on.")]
+        chat_id = (await desk.desk.talk("Hello", (await desk.chat(told))["id"]))["id"]
+        await do(desk.desk, ChangeItem(item_id=item_id, title="Write two exercises"))
+        desk.now = AT - HOUR
+        await desk.prepare(reads, prepared())
+    else:
+        desk.now = AT - HOUR
+        await desk.prepare(reads, prepared())
+        (told,) = await desk.at(AT)
+        chat_id = (await desk.chat(told))["id"]
+    desk.desk.outside.answers = [says("Sent.")]
+    await desk.desk.talk("Send it", chat_id)
+    turn = f"SELECT id FROM runs WHERE chat_id = '{chat_id}' ORDER BY id DESC LIMIT 1"  # noqa: S608
+    query = f"SELECT run_id FROM run_sources WHERE item_id = '{other}' AND run_id = ({turn})"  # noqa: S608
+    assert len(await found(desk.desk, query)) == 1
 
 
 async def test_what_it_read_from_others_taints_the_chat(desk: Together) -> None:
