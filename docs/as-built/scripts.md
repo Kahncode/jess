@@ -1,6 +1,6 @@
 # The script library
 
-The code Jess writes for you, kept in one Python project where nothing is used before it passed its checks (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D22, D161, D163, D166, D167, D170, D171, D187](../spec/decisions.md). How a script is written: [the guide](../guides/scripts.md). `jess/library/`, `jess/commands/library/`, `jess/tools/scripts.py`, `scripts_writing.py`, `scripts_running.py`, `script_calls.py`, `in_scripts.py` and `deciding.py`; `jess/api/library_*.py`; migrations 0095 and 0109; tables `library_files`, `library_checks`, `library_reads`, `library_drafts` and `library_draft_files`.
+The code Jess writes for you, kept in one Python project where nothing is used before it passed its checks (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D22, D161, D163, D166, D167, D170, D171, D187](../spec/decisions.md). How a script is written: [the guide](../guides/scripts.md). `jess/library/`, `jess/commands/library/`, `jess/tools/scripts.py`, `scripts_writing.py`, `scripts_running.py`, `script_calls.py`, `in_scripts.py` and `deciding.py`; `jess/api/library_*.py`; migrations 0095, 0109 and 0123; tables `library_files`, `library_checks`, `library_reads`, `library_drafts`, `library_draft_files` and `library_changes`.
 
 | Where | What |
 | --- | --- |
@@ -113,6 +113,14 @@ A script that breaks is mended, and what is repeated is offered to be kept: [lea
 - **In plain words:** what a draft says to you is refused if it has code in it (`jess/library/plain.py`), so no question shows any. What code writes of a release leaves such lines out.
 - **Using one is yours alone:** no run may. It is put on the version in use now, checked again, then written. When a file changed since, code puts the two together. Where both changed the same lines, it is refused (`draft_outdated`) and goes on waiting. A skill has no code to check: it is held to [its limits](skills.md#a-skill) again.
 - **The API:** `GET /api/library/drafts`, `POST /api/library/drafts/{id}/use`, which answers once the checks ran, and `POST /api/library/drafts/{id}/drop`. The [Brain](frontend.md#skills-and-scripts) shows each on its page, and Settings lists them.
+- **One card each in the Inbox** (`waiting.py`, kind `library.change`), which never notifies: what would be different, Use it, Drop it. It follows the drafts in the same transaction, so what is answered anywhere is answered everywhere, and Undo brings the card back. It can't be answered as a decision (409 `standing_decision`): using a draft runs its checks.
+
+## What Jess changed by itself
+
+`own_changes.py`, table `library_changes`. Each fix, lesson, weekly change, release put together with yours, and draft you used is noted in its own change set: why, what is different, before and after, in plain words, without code. So Undo takes the note away too.
+
+- **Activity** has them on its entry (`own_changes`), also once it was undone.
+- **The page** of a skill or a script has the last one (`last_change`), with its Undo: whether it can still be undone, and whether that takes back other changes made with it, as the upkeep's.
 
 ## Undo, past versions and restore
 
@@ -131,5 +139,5 @@ A script that breaks is mended, and what is repeated is offered to be kept: [lea
 - `tests/test_script_tools.py`: the tools in a script, what is refused, the taint, a question in a chat, also in a turn that is cut, and undo, with the real checks once. `tests/test_script_questions.py`: a question that ends a job's run, and `jess.decide`. `tests/test_script_services.py`: the card, waiting, a no, a key, and taking back. `tests/test_script_mail.py`: an email from a script waits on the card a chat gets.
 - `tests/test_brain_scripts.py`: the page, a change saved with an error, going back, pinned, locked and for one space, and that no run may.
 - `tests/test_library_restored.py`: going back to a time and a restore, with a real dump of the database: the scripts, a draft still to be used, and the services allowed then.
-- `tests/test_library_drafts.py`: drafts used, merged, refused and undone.
+- `tests/test_library_drafts.py`: drafts used, merged, refused and undone, each with its card.
 - CI's `stack` job runs the checks on the seed in the real container.

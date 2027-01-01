@@ -1,6 +1,6 @@
 # Skills
 
-A written way of doing what code can't decide: Jess reads one, follows it with care, and keeps your own changes to it (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D173](../spec/decisions.md). `jess/skills/`, `jess/commands/skills/`, `jess/tools/skills.py`, `skills_writing.py` and `theme.py`, `jess/api/skills.py`; migrations 0108, 0109 and 0116; tables `skills`, `skill_checks` and `skill_uses`, and the drafts of [the script library](scripts.md#changes-that-wait).
+A written way of doing what code can't decide: Jess reads one, follows it with care, and keeps your own changes to it (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D173](../spec/decisions.md). `jess/skills/`, `jess/commands/skills/`, `jess/tools/skills.py`, `skills_writing.py` and `theme.py`, `jess/api/skills.py`; migrations 0108, 0109, 0116 and 0123; tables `skills`, `skill_checks` and `skill_uses`, and the drafts of [the script library](scripts.md#changes-that-wait).
 
 | Where | What |
 | --- | --- |
@@ -37,7 +37,12 @@ The version in use is kept in its row, so what a run reads never depends on a fi
 
 A run that followed a skill went wrong when it failed, or when you corrected what it gave. The correction must be your own words, found in the chat. Saying that [a task's result isn't right](own-tasks.md#how-it-ends) is one too, for each skill its last run followed. One of work that followed no skill is noted too, only for [the look back](learning.md#looking-back). After two in a row on the version in use:
 
-- **A fix is written,** unless you locked the skill, or one is on its way or waits for you, by `skills.fix_run`: a model without tools that reads the skill and what became of both runs. It is a draft. Nothing in use changes. If you changed the skill meanwhile, there is no draft.
+- **A fix is written** (`fixing.py`, job `skills.fix_run`), unless you locked the skill, or one is on its way or waits for you, by a model without tools. It reads the skill, your corrections in your own words, and the code of what stopped a run never a message. What a run gave after reading someone else's words is left out, so the fix isn't tainted. It is in use at once, as one change set with its Undo.
+- **The example** must come out with the fix, when there is one. Otherwise the version before stays, and nothing is said to be mended.
+- **A second try,** when the first gave no fix that can be used and something was left out: a tainted run reads it all, checked and marked. Its fix is [a draft](scripts.md#changes-that-wait), which waits for your yes.
+- **If the skill changed meanwhile,** there is no fix.
+- **Undo is a no** (`tries.py`): the same fix isn't made again, nor one you dropped, the model is told what you took back, and what went wrong before that undo calls for no other.
+- **Three fixes in a row that didn't help:** no fourth. A card (`skills.not_mended`, `not_mended.py`) asks: leave it as it is, go back to the version before the fixes, or stop using it. A fix helped once a run on it went well. The card closes when the skill changes. Once you answered, no routine asks about it, and no fix is written, until it changes.
 - **A routine that uses it asks first:** its next run ends `blocked`, with a card (`skills.failing`), **Run it anyway** or **Skip this time**. A yes is for one run. It stops once the skill changes or a run goes well. The try right after a correction proves nothing by itself.
 
 A routine uses a skill once a [part of it](routines.md#a-routine-and-its-parts) names it, or one of its runs read it, for as long as there is such a routine.
@@ -48,11 +53,11 @@ Nothing read it for 90 days, and it didn't change: it is out of the index, still
 
 ## Kept in order
 
-[The upkeep](upkeep.md) makes one of two skills that ask for the same, each week. A draft may do so too, with the text of the one that stays and those that go. Whoever reads a name that went gets the one left.
+[The upkeep](upkeep.md) makes one of two skills that ask for the same, each week. Whoever reads a name that went gets the one left.
 
 ## Those that come with Jess
 
-Copied at the first use after a release (`shipping.py`). One you never changed is updated, unless a change of yours by hand isn't in use: the update would write over it. One you changed is put together with the release: what is new is added to yours, and where both changed the same thing, yours stays. It waits as a draft that says what is new and what stays yours. When the two together would be over a limit, there is no draft: yours stays, and that release's changes are set aside. The draft is made again when either version changes, and goes once there is nothing left to put together; dropping it sets aside that release's changes only, never a later one's. What you undo of a release is set aside the same way: an update, a draft, or a skill it added. One you removed stays away, and a skill of yours with the same name is left alone. One you locked takes nothing of a release until you unlock it.
+Copied at the first use after a release (`shipping.py`). One you never changed is updated, unless a change of yours by hand isn't in use: the update would write over it. One you changed is put together with the release: what is new is added to yours, and it is in use at once. **Where both changed the same lines,** or the example, yours stay and it waits as a draft that says what is new, what stays yours, and what the update wanted there. When the two together would be over a limit, yours stays, and that release's changes are set aside. The draft is made again when either version changes, and goes once there is nothing left to put together; dropping it sets aside that release's changes only, never a later one's. What you undo of a release is set aside the same way: an update, the two put together, a draft, or a skill it added. One you removed stays away, and a skill of yours with the same name is left alone. One you locked takes nothing of a release until you unlock it.
 
 **The theme:** with `theme_read` and `theme_write`, in a chat only, Jess writes the files of `data/theme/draft/`, never the live ones. What the draft held is committed first. Its text is read as someone else's words, since a theme you uploaded may come from anyone. You preview it and keep it in Settings, Theme ([the theme](backend.md#theme)).
 
@@ -60,7 +65,7 @@ Copied at the first use after a release (`shipping.py`). One you never changed i
 
 `/api/library/skills`: the list, each with when it was used, by which routines, and whether it is parked, failing, pinned or locked. The rest is about one, for [its page in the Brain](frontend.md#skills-and-scripts); each write is yours alone, answers with the whole page and can be undone.
 
-- **`GET /{name}`:** its text, its file, its example with whether it passes, how often it was used and went wrong, who uses it, and its versions.
+- **`GET /{name}`:** its text, its file, its example with whether it passes, how often it was used and went wrong, who uses it, its versions, and [the last change Jess made to it](scripts.md#what-jess-changed-by-itself).
 - **`PUT /{name}`:** when it is used and how. One that can't be used, yours from here or by hand, is kept as the page's `edit` with why, and the version before goes on. A save names the version it started from (409 `changed_meanwhile`).
 - **`POST /{name}/go-back`,** to an earlier version; **`POST /{name}/bring-back`,** when it is parked.
 - **`PUT /{name}/pinned`, `/locked` and `/space`:** first in the index, never parked and left alone by the upkeep; changed by you only, not by a run, a draft or a release; for one space. The space is written in the skill's text, so it can't change while a change of yours is kept as `edit` (409 `edit_waits`): it would write over it.
@@ -70,4 +75,4 @@ Copied at the first use after a release (`shipping.py`). One you never changed i
 
 ## Tests
 
-`tests/test_skills.py` (limits, changes by hand, parking, releases), `tests/test_skills_in_routines.py` (the example, corrections, the fix, the card), `tests/test_brain_skills.py` (the page, editing, going back, locked, a draft edited then used, no code in what a card says), `tests/test_skills_security.py` (no tool from a skill, no effect from one unchecked, one from outside, the theme's draft), `tests/test_hostile_package.py` (one you took that orders what you know sent out, [with the real proxy](egress.md#tests)).
+`tests/test_skills.py` (limits, changes by hand, parking, releases), `tests/test_skills_in_routines.py` (the example, corrections, a fix with no word of the thread, its Undo, the second try, and the card after three), `tests/test_brain_skills.py` (the page, editing, going back, locked, a draft edited then used, no code in what a card says), `tests/test_skills_security.py` (no tool from a skill, no effect from one unchecked, one from outside, the theme's draft), `tests/test_hostile_package.py` (one you took that orders what you know sent out, [with the real proxy](egress.md#tests)).
