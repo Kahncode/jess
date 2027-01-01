@@ -710,5 +710,294 @@
     "net": 6123,
     "files_changed": 75,
     "largest_commit": 5903
+  },
+  "rework": {
+    "14": {
+      "end": "e2b7333d08fe6be5e734581751799fb22a36c20e",
+      "added": 2579,
+      "survived": 2149,
+      "moved": 50,
+      "reworked": 380,
+      "modules": {
+        ".": {
+          "added": 2533,
+          "survived": 2120,
+          "moved": 50,
+          "reworked": 363
+        },
+        "scripts": {
+          "added": 46,
+          "survived": 29,
+          "moved": 0,
+          "reworked": 17
+        }
+      },
+      "files": {
+        ".fact/project.yaml": {
+          "added": 24,
+          "survived": 20,
+          "moved": 0,
+          "reworked": 4
+        },
+        ".fact/repo.yaml": {
+          "added": 12,
+          "survived": 9,
+          "moved": 0,
+          "reworked": 3
+        },
+        "scripts/app_icons.py": {
+          "added": 3,
+          "survived": 1,
+          "moved": 0,
+          "reworked": 2
+        },
+        "scripts/design_system.py": {
+          "added": 42,
+          "survived": 27,
+          "moved": 0,
+          "reworked": 15
+        },
+        "web/design/src/actions.js": {
+          "added": 34,
+          "survived": 30,
+          "moved": 0,
+          "reworked": 4
+        },
+        "web/design/src/components.css": {
+          "added": 17,
+          "survived": 0,
+          "moved": 10,
+          "reworked": 7
+        },
+        "web/design/src/mockups/daily-0-kit.js": {
+          "added": 98,
+          "survived": 93,
+          "moved": 0,
+          "reworked": 5
+        },
+        "web/design/src/mockups/daily-1-items.js": {
+          "added": 57,
+          "survived": 54,
+          "moved": 0,
+          "reworked": 3
+        },
+        "web/design/src/mockups/daily-1-today.js": {
+          "added": 107,
+          "survived": 90,
+          "moved": 1,
+          "reworked": 16
+        },
+        "web/design/src/mockups/daily-2-inbox.js": {
+          "added": 126,
+          "survived": 111,
+          "moved": 0,
+          "reworked": 15
+        },
+        "web/design/src/mockups/daily-4-chats.js": {
+          "added": 60,
+          "survived": 47,
+          "moved": 2,
+          "reworked": 11
+        },
+        "web/design/src/mockups/daily-5-capture.js": {
+          "added": 32,
+          "survived": 16,
+          "moved": 0,
+          "reworked": 16
+        },
+        "web/design/src/mockups/daily-6-notification.js": {
+          "added": 23,
+          "survived": 16,
+          "moved": 0,
+          "reworked": 7
+        },
+        "web/design/src/mockups/daily.css": {
+          "added": 112,
+          "survived": 105,
+          "moved": 0,
+          "reworked": 7
+        },
+        "web/design/src/mockups/jess-0-kit.js": {
+          "added": 73,
+          "survived": 72,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/design/src/mockups/jess-1-windows.js": {
+          "added": 35,
+          "survived": 34,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/design/src/mockups/jess-activity.js": {
+          "added": 38,
+          "survived": 18,
+          "moved": 0,
+          "reworked": 20
+        },
+        "web/design/src/mockups/jess-automations.js": {
+          "added": 64,
+          "survived": 22,
+          "moved": 0,
+          "reworked": 42
+        },
+        "web/design/src/mockups/jess-brain-1-files.js": {
+          "added": 67,
+          "survived": 63,
+          "moved": 0,
+          "reworked": 4
+        },
+        "web/design/src/mockups/jess-brain.js": {
+          "added": 38,
+          "survived": 30,
+          "moved": 0,
+          "reworked": 8
+        },
+        "web/design/src/mockups/jess.css": {
+          "added": 144,
+          "survived": 132,
+          "moved": 0,
+          "reworked": 12
+        },
+        "web/design/src/mockups/plan-2.css": {
+          "added": 78,
+          "survived": 72,
+          "moved": 0,
+          "reworked": 6
+        },
+        "web/design/src/mockups/plan-base.js": {
+          "added": 49,
+          "survived": 47,
+          "moved": 0,
+          "reworked": 2
+        },
+        "web/design/src/mockups/plan-item-1-data.js": {
+          "added": 89,
+          "survived": 85,
+          "moved": 0,
+          "reworked": 4
+        },
+        "web/design/src/mockups/plan-item-2-page.js": {
+          "added": 103,
+          "survived": 94,
+          "moved": 0,
+          "reworked": 9
+        },
+        "web/design/src/mockups/plan-projects.js": {
+          "added": 76,
+          "survived": 63,
+          "moved": 0,
+          "reworked": 13
+        },
+        "web/design/src/mockups/plan-time-off.js": {
+          "added": 69,
+          "survived": 68,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/design/src/mockups/plan-week.js": {
+          "added": 114,
+          "survived": 95,
+          "moved": 0,
+          "reworked": 19
+        },
+        "web/design/src/mockups/plan.css": {
+          "added": 198,
+          "survived": 182,
+          "moved": 0,
+          "reworked": 16
+        },
+        "web/design/src/mockups/setup-alone.js": {
+          "added": 27,
+          "survived": 18,
+          "moved": 0,
+          "reworked": 9
+        },
+        "web/design/src/mockups/setup-connections.js": {
+          "added": 43,
+          "survived": 25,
+          "moved": 3,
+          "reworked": 15
+        },
+        "web/design/src/mockups/setup-keys.js": {
+          "added": 62,
+          "survived": 60,
+          "moved": 0,
+          "reworked": 2
+        },
+        "web/design/src/mockups/setup-notices.js": {
+          "added": 24,
+          "survived": 14,
+          "moved": 0,
+          "reworked": 10
+        },
+        "web/design/src/mockups/setup-onboarding-1.js": {
+          "added": 39,
+          "survived": 34,
+          "moved": 0,
+          "reworked": 5
+        },
+        "web/design/src/mockups/setup-onboarding-2.js": {
+          "added": 47,
+          "survived": 31,
+          "moved": 0,
+          "reworked": 16
+        },
+        "web/design/src/mockups/setup-rules.js": {
+          "added": 20,
+          "survived": 18,
+          "moved": 0,
+          "reworked": 2
+        },
+        "web/design/src/mockups/setup-settings.js": {
+          "added": 16,
+          "survived": 11,
+          "moved": 0,
+          "reworked": 5
+        },
+        "web/design/src/mockups/shell.css": {
+          "added": 46,
+          "survived": 41,
+          "moved": 1,
+          "reworked": 4
+        },
+        "web/design/src/mockups/shell.js": {
+          "added": 51,
+          "survived": 48,
+          "moved": 0,
+          "reworked": 3
+        },
+        "web/design/src/mockups/start.js": {
+          "added": 31,
+          "survived": 28,
+          "moved": 0,
+          "reworked": 3
+        },
+        "web/design/src/moments.js": {
+          "added": 16,
+          "survived": 12,
+          "moved": 0,
+          "reworked": 4
+        },
+        "web/design/src/page.css": {
+          "added": 3,
+          "survived": 2,
+          "moved": 0,
+          "reworked": 1
+        },
+        "web/design/src/page.js": {
+          "added": 22,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 22
+        },
+        "web/design/src/screens.js": {
+          "added": 6,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 6
+        }
+      }
+    }
   }
 }
