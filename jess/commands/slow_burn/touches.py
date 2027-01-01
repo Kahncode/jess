@@ -18,10 +18,12 @@ from jess.commands.items.common import Status
 from jess.commands.layer import Actor
 from jess.commands.objectives.weeks import WEEK
 from jess.db.item_models import Item, ItemEvent, WaitingOn
+from jess.db.item_work_models import ItemWork
 from jess.db.models import Change, ChangeSet
 from jess.db.passed_models import PassedTime
 from jess.db.planning_models import PlannedBlock, WeekObjective
 from jess.db.series_models import Occurrence, Series
+from jess.db.time_models import Run
 
 # The rows beside an item that say what it is, by the tables that hold them
 _BESIDE = ("item_labels", "item_people", "waiting_on")
@@ -98,3 +100,11 @@ async def read_touches(session: AsyncSession, zone: ZoneInfo) -> dict[UUID, dict
     for item_id, how, at in await session.execute(query):
         found.setdefault(item_id, {})[Touch(how)] = at
     return found
+
+
+async def added_by_work(session: AsyncSession) -> frozenset[UUID]:
+    """The items a run of Jess's added as it worked on a task by itself. A chat's turn is you."""
+    worked_on = select(ItemWork.item_id)
+    query = select(Change.row_id).join(Run, Run.change_set_id == Change.change_set_id)
+    query = query.where(Change.table_name == "items", Change.before.is_(None))
+    return frozenset(await session.scalars(query.where(Run.item_id.in_(worked_on), Run.trigger != "chat")))

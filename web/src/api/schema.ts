@@ -12410,7 +12410,7 @@ export interface components {
          * OriginKind
          * @enum {string}
          */
-        OriginKind: "you" | "jess_breakdown" | "extracted" | "import" | "agent";
+        OriginKind: "you" | "jess_breakdown" | "jess_left" | "extracted" | "import" | "agent";
         /**
          * OverLimit
          * @description You are over this limit: the turn was answered all the same (D99).
@@ -13207,6 +13207,15 @@ export interface components {
              */
             starts: string;
         };
+        /** Prepared */
+        Prepared: {
+            /** Left */
+            left: components["schemas"]["ItemRef"][];
+            /** Ready */
+            ready: string[];
+            /** Untrusted */
+            untrusted: boolean;
+        };
         /**
          * Preset
          * @enum {string}
@@ -13326,6 +13335,7 @@ export interface components {
             item: components["schemas"]["ItemRef"];
             never: components["schemas"]["NeverGotTo"] | null;
             parent: components["schemas"]["ItemRef"] | null;
+            prepared: components["schemas"]["Prepared"] | null;
             step: components["schemas"]["ItemRef"] | null;
         };
         /** QuietTime */

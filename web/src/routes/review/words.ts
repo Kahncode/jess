@@ -75,12 +75,20 @@ export function questionOf({ about, item }: LooseEnd): string {
   return about === "never" ? `${item.title}: next week?` : `What is in the way of ${item.title}?`;
 }
 
-export function whyAsked(format: Formatter, { about, never }: LooseEnd): string {
+/** What Jess did on it, and what only you can do: "Done by me: fill in the form. Left for you: Take the photo." */
+function preparedWords({ prepared }: LooseEnd): string {
+  if (!prepared) return "";
+  const left = prepared.left.map(({ title }) => title).join(", ");
+  return ` Done by me: ${prepared.ready.join(", ")}.${left && ` Left for you: ${left}.`}`;
+}
+
+export function whyAsked(format: Formatter, asked: LooseEnd): string {
+  const { about, never } = asked;
   if (about === "no_step") return "Nothing is left for you to do in it.";
-  if (!never) return "";
+  if (!never) return preparedWords(asked).trim();
   const long = never.left_min ? ` It takes about ${length(never.left_min)}.` : "";
   const planned = never.was_planned ? "" : ", and it never had a time";
-  return `Nothing happened to it since ${format.date(never.since)}${planned}.${long}`;
+  return `Nothing happened to it since ${format.date(never.since)}${planned}.${long}${preparedWords(asked)}`;
 }
 
 export function askedBy(format: Formatter, { never }: LooseEnd): string | undefined {
