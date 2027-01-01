@@ -17,6 +17,7 @@ from jess.commands.layer import Actor, Command, CommandError, Done, NotForRunsEr
 from jess.commands.library.changing import ClaimedChangeError
 from jess.commands.library.decided import LockedError
 from jess.commands.library.drafts import BadDraftError, DraftKind, KeepDraft, Why, read_draft, remove_draft
+from jess.commands.library.own_changes import InWords, Versions, note_own_change, of_draft
 from jess.commands.skills.drafted import by_skill, draft_as_used
 from jess.commands.skills.recorded import NoSuchSkillError, content_of, read_rows, settle, write, write_merged
 from jess.commands.skills.shipping import as_shipped
@@ -54,6 +55,12 @@ class SkillCommand[T](Command[T]):
         await settle(session)
 
 
+async def note_skill_change(session: AsyncSession, name: str, said: InWords, was: Content, now: Content) -> None:
+    """Its page shows it while there is one."""
+    versions = Versions(was.digest, now.digest, was.text)
+    await note_own_change(session, DraftKind.SKILL, [name] if now.text is not None else [], said, versions)
+
+
 class WriteSkill(SkillCommand[None]):
     """The skill from now on. No text: it goes, with its example."""
 
@@ -63,6 +70,8 @@ class WriteSkill(SkillCommand[None]):
     # Its `example.json`
     recorded: str | None = None
     why: Why
+    # Of a change Jess makes by itself: what it says of it
+    said: InWords | None = None
 
     async def apply(self, session: AsyncSession) -> Done[None]:
         run = await run_at_work(session)
@@ -75,8 +84,10 @@ class WriteSkill(SkillCommand[None]):
             raise NoSuchSkillError(self.name)
         verb = "Removed" if content.text is None else "Changed" if self.name in rows else "Wrote"
         summary = f"{verb} the skill {self.name}: {self.why}"
-        if content != content_of(rows.get(self.name)):
+        if content != (was := content_of(rows.get(self.name))):
             await write(session, self.name, content, summary)
+            if self.said is not None:
+                await note_skill_change(session, self.name, self.said, was, content)
         space_id = (await read_rows(session))[self.name].space_id if content.text is not None else None
         return Done(summary, None, space_id)
 
@@ -144,6 +155,7 @@ class UseSkillDraft(SkillCommand[None]):
                 raise EditWaitsError(row.name, row.problem)
         used = await draft_as_used(session, view, files, rows)
         name, content, gone = used.name, used.content, used.gone
+        was = content_of(rows.get(name))
         if self.text is not None:
             content = rewritten(name, rows.get(name), content, self.text)
         summary = f"Used the change to the skill {name}"
@@ -152,6 +164,7 @@ class UseSkillDraft(SkillCommand[None]):
         else:
             release = written.shipped().get(name) if view.of_release else None
             await write(session, name, content, summary, **(as_shipped(release) if release is not None else {}))
+        await note_skill_change(session, name, of_draft(view), was, content)
         await remove_draft(session, self.draft_id)
         return Done(summary, None, (await read_rows(session))[name].space_id if content.text is not None else None)
 

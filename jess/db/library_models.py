@@ -6,6 +6,7 @@ The script library (tech §4.6), as the command layer last left it, and what is 
 - `library_checks`: each whole version of the library that was checked, and whether it passed. Nothing runs without it.
 - `library_reads`: what each run read of it, so that none writes over what it hasn't seen.
 - `library_drafts` and `library_draft_files`: changes to scripts and skills that wait for you.
+- `library_changes`: what Jess changed by itself in them, in plain words.
 - `library_looks`: each version of a script or a skill that the weekly upkeep looked at.
 """
 
@@ -14,7 +15,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Text, UniqueConstraint, Uuid, false
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from jess.db.base import Base, created_at_column, user_id_column
@@ -116,6 +117,8 @@ class LibraryDraft(Base):
     # A release's changes to a skill, put together with yours by code: the skill, and the digests of the release's
     # version and of yours
     release: Mapped[str | None] = mapped_column(Text)
+    # A fix of a skill that kept going wrong
+    of_fix: Mapped[bool] = mapped_column(Boolean, server_default=false())
     created_at: Mapped[datetime] = created_at_column()
 
 
@@ -136,6 +139,40 @@ class LibraryDraftFile(Base):
     made_on: Mapped[str | None] = mapped_column(Text)
     # What it would hold, kept here and never in `skills/`. None: it would go
     content: Mapped[str | None] = mapped_column(Text)
+
+
+class LibraryChange(Base):
+    """
+    A change of Jess's own that is in use (D198), in plain words: for Activity, its page, and how often a fix was tried.
+
+    It is in the change set of the change, so an undo takes it away.
+    """
+
+    __tablename__ = "library_changes"
+    __table_args__ = (
+        CheckConstraint("kind IN ('script', 'skill')", name="kind"),
+        CheckConstraint("source IN ('fix', 'look_back', 'upkeep', 'release', 'draft')", name="source"),
+        CheckConstraint("made_on ~ '^[0-9a-f]{64}$' AND digest ~ '^[0-9a-f]{64}$'", name="digests"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    kind: Mapped[str] = mapped_column(Text)
+    # The scripts, or the skill, it changed and that are still there. Empty: only what scripts share, or what went
+    names: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    # What it came from. `draft`: you said yes to it
+    source: Mapped[str] = mapped_column(Text)
+    why: Mapped[str] = mapped_column(Text)
+    different: Mapped[str] = mapped_column(Text)
+    before: Mapped[str] = mapped_column(Text)
+    after: Mapped[str] = mapped_column(Text)
+    # Someone else's words may have shaped these
+    from_outside: Mapped[bool] = mapped_column(Boolean)
+    # Of a skill: the versions it was made on and that it made, and the whole text before it
+    made_on: Mapped[str | None] = mapped_column(Text)
+    digest: Mapped[str | None] = mapped_column(Text)
+    was: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = created_at_column()
 
 
 class LibraryLook(Base):

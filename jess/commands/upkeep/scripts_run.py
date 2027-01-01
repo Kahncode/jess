@@ -2,16 +2,16 @@
 The run that keeps the scripts in order (tech §4.6), a group of modules at a time, then starts the one for the skills.
 
 Newer packages first, then what fails its checks, then what code found out of order, then what nothing uses. A model
-writes the files whole, and code decides what becomes of them: used once they passed their checks when every script
-does what it did (`same`), a draft otherwise. All it does is one change set, so one Undo brings all of it back.
+writes the files whole, and they are used once they passed their checks. When a script no longer does all it did (`same`),
+that takes a new test, and Activity says in plain words what is different. One change set, so one Undo brings it all back.
 """
 
 from datetime import UTC, datetime
 
 from jess.commands.layer import Actor, CommandError, record_failure
 from jess.commands.library.changing import ChecksFailedError, Wanted, checked
-from jess.commands.library.drafts import DraftKind, KeepDraft
 from jess.commands.library.installing import vet
+from jess.commands.library.own_changes import InWords
 from jess.commands.library.published import VulnerableError
 from jess.commands.runs.agents import agent_job, queue_run
 from jess.commands.runs.leases import HeldRun, NewRun, RunKind, finish_in
@@ -26,18 +26,19 @@ from jess.commands.upkeep.working import (
     Work,
     ask,
     files_of,
-    keep_apart,
     look_now,
     new_among,
     note,
     use,
-    use_or_draft,
+    use_what_passed,
 )
 from jess.library.bench import Bench
 from jess.library.described import description_of
-from jess.library.tree import LOCK, SHARED, digest_of, is_script, script_name
+from jess.library.naming import title_of
+from jess.library.plain import has_code
+from jess.library.tree import LOCK, digest_of, is_script
 
-# Offered to go, in one week
+# That go, in one week
 _MOST_UNUSED = 5
 
 
@@ -64,7 +65,7 @@ async def _in_order(held: HeldRun) -> Outcome:
     if await all_pass(work):
         await _groups(work)
         await _unused(work)
-    done = RunResult.PROGRESS if work.changed or work.drafts else RunResult.SILENT
+    done = RunResult.PROGRESS if work.changed else RunResult.SILENT
     return Outcome(result=RunResult.FAILED if work.left else done, output=str(work))
 
 
@@ -108,7 +109,7 @@ async def _groups(work: Work) -> None:
         result = await checked(work.bench, work.library, files_of(answer), tidy=True)
         if not result.passed:
             return "\n\n".join(result.problems)
-        return await use_or_draft(work, answer, files_of(answer), result)
+        return await use_what_passed(work, answer, files_of(answer), result)
 
     changed = await new_among(work, work.shelf.digests)
     groups, looked = work.shelf.groups(changed), work.shelf.digests
@@ -129,21 +130,24 @@ async def _groups(work: Work) -> None:
 
 
 async def _unused(work: Work) -> None:
-    """Offered to go, once each. No model has to say so."""
+    """They go, once each: one you brought back stays. No model has to say so."""
     async with work.held.record.transaction() as session:
         paths = await unused(session, work.shelf, datetime.now(UTC))
     files = {path: work.shelf.files(path) for path in paths}
     digests = {path: digest_of(each | {"unused": b""}) for path, each in files.items()}
     for path in sorted(await new_among(work, digests))[:_MOST_UNUSED]:
         does = description_of(work.shelf.tree[path])
-        name = f"script {script_name(path)}" if is_script(path) else f"shared module {path.removeprefix(SHARED)}"
-        draft = KeepDraft(
-            kind=DraftKind.SCRIPT,
-            files=dict.fromkeys(files[path]),
+        title = title_of(path.rpartition("/")[2].removesuffix(".py"))
+        name = f"script “{title}”" if is_script(path) else f"part “{title}” that scripts share"
+        said = InWords(
+            source="upkeep",
             why="Nothing used it for 90 days",
-            different=f"I'd no longer have the {name}",
-            before=does,
+            different=f"I no longer have the {name}",
+            before="It was there" if not does or has_code(does) else does,
             after="Nothing",
         )
-        await keep_apart(work, draft)
         await note(work, {path: digests[path]})
+        try:
+            await use(work, Wanted(dict.fromkeys(files[path]), f"remove the {name}, unused for 90 days", said=said))
+        except ChecksFailedError as error:
+            work.left.append(f"The {name} can't go: {'; '.join(error.problems)[:200]}")

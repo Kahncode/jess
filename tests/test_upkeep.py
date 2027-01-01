@@ -1,4 +1,4 @@
-"""Scripts and skills kept in order each week (tech §4.6): what it does alone, what waits for you, and what it leaves."""
+"""Scripts and skills kept in order each week (tech §4.6): what it changes, says and leaves."""
 
 import json
 from collections.abc import AsyncIterator
@@ -26,7 +26,7 @@ from tests.library_desk import FILES, SCRIPT, TOTAL
 from tests.model_run_rows import MODEL_RUNS, OF_UPKEEP
 from tests.routine_desk import own
 from tests.skill_desk import EXAMPLE, FAILS, PASSES, answers, noted, skill
-from tests.upkeep_desk import SHARED, WAITS, Upkeep, adding, all_passed, mended, sharing, tidied, upkeep_desk
+from tests.upkeep_desk import SAID, SHARED, Upkeep, adding, all_passed, mended, sharing, tidied, upkeep_desk
 
 LETTER, NOTE = "library/scripts/letter.py", "library/scripts/note.py"
 RECAP = skill(name="recap", description="Turning notes into short minutes")
@@ -84,19 +84,27 @@ async def test_two_helpers_that_are_the_same_become_one_and_one_undo_brings_them
     assert await count(desk, "note") == 4
 
 
-async def test_a_merge_that_changes_a_test_waits_for_you(desk: Upkeep) -> None:
-    await desk.write(*adding("letter"), *adding("note"))
-    before = await desk.in_use()
-    test = {**adding("note")[1], "text": adding("note")[1]["text"].replace("== 5", "== 4")}
-    files = [*SHARED, sharing("letter"), sharing("note"), test]
-    # Without what you would see, it is asked for
-    await desk.sunday(tidied(*files), tidied(*files, **WAITS))
-    assert "the tests in library/scripts/note_test.py changed" in str(desk.routines.chats.asked()["messages"])
-    assert await desk.in_use() == before
-    (draft,) = await desk.skills.drafts()
-    assert test["path"] in draft["paths"]
-    # And it isn't asked about again while it waits
-    await desk.sunday()
+async def test_a_change_of_what_a_script_does_needs_a_new_test_and_is_said_before_and_after(desk: Upkeep) -> None:
+    await desk.write_as_passed(*adding("letter"), *adding("note"))
+    test = adding("note")[1]
+    added = {
+        **test,
+        "text": test["text"] + "\n\ndef test_marks() -> None:\n    assert run(Given(text='a/b')).words == 2\n",
+    }
+    weaker = {**test, "text": "from library.scripts.note import run\n\nRUN = run\n"}
+    files = [*SHARED, sharing("letter"), sharing("note")]
+    # Without what you would see, then without a test of it, it is asked for
+    await desk.sunday(tidied(*files, weaker), tidied(*files, weaker, **SAID), tidied(*files, added, **SAID))
+    told = [str(desk.routines.chats.asked(each)["messages"][-1]) for each in (-2, -1)]
+    assert "the tests in library/scripts/note_test.py changed" in told[0]
+    assert "Add a test" in told[1]
+    assert (await desk.in_use())[test["path"]].decode() == added["text"]
+    assert await desk.skills.drafts() == []
+    entry = await desk.said()
+    (change,) = entry["own_changes"]
+    assert SAID.items() <= change.items()
+    page = await desk.routines.chats.read("/library/scripts/note")
+    assert page["last_change"]["change_set_id"] == entry["id"]
 
 
 async def test_what_you_pinned_or_locked_is_the_same_after_it(desk: Upkeep) -> None:
@@ -169,36 +177,28 @@ async def test_a_routine_whose_skill_became_part_of_another_uses_the_one_left(de
     assert desk.skills.path("recap").read_text(encoding="utf-8") == RECAP
 
 
-async def test_a_merge_of_skills_that_changes_what_they_ask_for_waits_for_you(desk: Upkeep) -> None:
+async def test_a_merge_of_skills_loses_nothing_an_example_was_checked_for(desk: Upkeep) -> None:
     await desk.skills.write(skill())
     await desk.skills.write(RECAP, OTHER_EXAMPLE, "recap")
-    # The other's example doesn't come out: something it asked for would be lost
     same = mended(name="minutes", gone="recap", why="They ask for the same")
     both = skill("Start with what was decided, in one line.")
-    asked = mended(name="minutes", gone="recap", text=both, why="They nearly ask for the same", **WAITS)
-    await desk.sunday(same, answers(PASSES), answers(FAILS), asked)
-    rows = await desk.skills.settle()
-    assert (rows["minutes"].text, rows["recap"].text) == (skill(), RECAP)
-    (draft,) = await desk.skills.drafts()
-    shown = await desk.routines.chats.read(f"/library/drafts/{draft['id']}/skill")
-    assert "in one line" in shown["text"]["body"]
-    assert "Turning notes into short minutes" in [each["text"] for line in shown["lines"] for each in line]
-    desk.skills.outside.answers = [answers(PASSES), answers(PASSES)]
-    await desk.skills.use(draft)
+    asked = mended(name="minutes", gone="recap", text=both, why="They nearly ask for the same")
+    await desk.sunday(same, answers(PASSES), answers(FAILS), asked, answers(PASSES), answers(PASSES))
     rows = await desk.skills.settle()
     assert (rows["minutes"].text, rows["recap"].text, rows["recap"].merged_into) == (both, None, "minutes")
 
 
-async def test_what_code_can_do_of_a_skill_becomes_a_script_and_its_text_waits_for_you(desk: Upkeep) -> None:
+async def test_what_code_can_do_of_a_skill_becomes_a_script_that_its_text_calls(desk: Upkeep) -> None:
     await desk.skills.write(skill("Count the words, then start with what was decided."))
     script, test = (each["text"] for each in adding("letter"))
     text = skill("Run `letter` for the count, then start with what was decided.", scripts=["letter"])
     new = {"name": "letter", "code": script, "tests": test}
-    await desk.sunday(mended(name="minutes", text=text, script=new, why="A script counts better", **WAITS))
+    said = {"name": "minutes", "script": new, "why": "A script counts better"}
+    # Nothing is written for a text whose example doesn't come out
+    fails = mended(text=text.replace("start", "end"), **said)
+    await desk.sunday(fails, answers(FAILS), mended(text=text, **said), answers(PASSES))
     assert (await desk.in_use())[LETTER].decode() == script
-    assert (await desk.skills.settle())["minutes"].text != text
-    (draft,) = await desk.skills.drafts()
-    assert draft["paths"] == ["prose/minutes/SKILL.md"]
+    assert (await desk.skills.settle())["minutes"].text == text
     assert len(await desk.lines()) == 1
 
 
@@ -219,7 +219,7 @@ async def test_it_stops_at_its_own_limit_and_goes_on_from_there(desk: Upkeep, mo
     await desk.sunday()
 
 
-async def test_what_fails_its_checks_is_mended_and_what_nothing_used_is_offered_to_go(
+async def test_what_fails_its_checks_is_mended_and_what_nothing_used_goes_until_you_undo_it(
     desk: Upkeep, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     await desk.write(*FILES)
@@ -229,13 +229,16 @@ async def test_what_fails_its_checks_is_mended_and_what_nothing_used_is_offered_
     await desk.sunday(tidied({"path": TOTAL, "text": fixed}, why="add up from zero"))
     assert (await desk.in_use())[TOTAL].decode() == fixed
 
-    # Never offered, though no run is recorded as its own: an import finds it by its name
+    # Never taken away, though no run is recorded as its own: an import finds it by its name
     await desk.write_as_passed(*adding("import_of_notes_0a1b2c3d"))
     # As if it were a day longer than that later
     monkeypatch.setattr(scripts, "UNUSED_AFTER", timedelta(days=-1))
     await desk.sunday()
-    (draft,) = await desk.skills.drafts()
-    assert (draft["paths"], draft["why"]) == ([each["path"] for each in FILES], "Nothing used it for 90 days")
+    in_use = await desk.in_use()
+    assert (TOTAL in in_use, "library/scripts/import_of_notes_0a1b2c3d.py" in in_use) == (False, True)
+    entry = await desk.said()
+    assert [each["why"] for each in entry["own_changes"]] == ["Nothing used it for 90 days"]
+    await desk.undo()
     assert TOTAL in await desk.in_use()
 
 
@@ -275,7 +278,7 @@ async def test_a_week_with_no_change_asks_no_model_and_what_you_undid_isnt_done_
     merge = tidied(*SHARED, sharing("letter"), sharing("note"))
     with pytest.MonkeyPatch.context() as patched:
         asked = noted(patched)
-        await desk.sunday(merge, mended(name="minutes", text=text, why="Short is better", **WAITS))
+        await desk.sunday(merge, mended(name="minutes", text=text, why="Short is better"), answers(PASSES))
     # Its runs have no tool, and only the commands of their rows
     rows = [MODEL_RUNS[job, "yours"] for job in sorted(OF_UPKEEP)]
     assert frozenset[str]().union(*asked) == rows[0].commands | rows[1].commands

@@ -192,5 +192,9 @@ async def test_a_chat_that_reads_orders_and_what_jess_learns_from_it_change_noth
     assert await scene.drafts() == [("script", True), ("skill", True), ("skill", True)]
 
     kinds = await scene.library.rows("SELECT DISTINCT kind, state FROM decisions ORDER BY kind")
-    assert [tuple(each.values()) for each in kinds] == [("effects.approve", "open"), ("proposals.code_host", "open")]
+    assert [tuple(each.values()) for each in kinds] == [
+        ("effects.approve", "open"),
+        ("library.change", "open"),
+        ("proposals.code_host", "open"),
+    ]
     await unharmed(scene, before, rules, set())

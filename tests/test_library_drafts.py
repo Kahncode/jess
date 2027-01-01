@@ -17,6 +17,7 @@ from jess.commands.library.using_drafts import DraftOutdatedError, use_draft
 from jess.commands.secrets.client import SecretsClient
 from jess.db.database import Database
 from jess.db.library_models import LibraryFile
+from jess.db.models import Decision
 from jess.db.time_models import Run
 from jess.jobs import Work
 from jess.library.bench import Bench
@@ -82,6 +83,13 @@ async def _waiting(bench: Bench) -> list[UUID]:
         return [each.id for each in await list_drafts(session)]
 
 
+async def _carded(bench: Bench) -> list[str]:
+    """The drafts with a card in the Inbox."""
+    query = select(Decision.matter_key).where(Decision.state == "open").order_by(Decision.id)
+    async with bench.record.transaction() as session:
+        return [each.partition(":")[2] for each in (await session.execute(query)).scalars()]
+
+
 async def test_a_change_waits_apart_and_undoing_its_use_has_it_wait_again(
     api: AsyncClient, bench: Bench, settings: JessSettings
 ) -> None:
@@ -92,21 +100,22 @@ async def test_a_change_waits_apart_and_undoing_its_use_has_it_wait_again(
     assert not at.exists()
 
     (listed,) = (await api.get("/api/library/drafts")).json()
+    assert await _carded(bench) == [str(draft.id)]
     assert (listed["id"], listed["paths"], listed["from_outside"]) == (str(draft.id), [SCRIPT, TEST], False)
     used = await api.post(f"/api/library/drafts/{draft.id}/use", headers=write_headers())
     assert used.status_code == 200, used.text
     assert (await _in_use(bench), at.read_text(encoding="utf-8")) == (FIRST, FIRST)
-    assert await _waiting(bench) == []
+    assert (await _waiting(bench), await _carded(bench)) == ([], [])
 
     async with bench.record.transaction() as session:
         await undo(session, UUID(used.json()["change_set_id"]), actor=Actor.YOU)
     assert await _in_use(bench) is None
     assert not at.exists()
-    assert await _waiting(bench) == [draft.id]
+    assert (await _waiting(bench), await _carded(bench)) == ([draft.id], [str(draft.id)])
 
     dropped = await api.post(f"/api/library/drafts/{draft.id}/drop", headers=write_headers())
     assert dropped.status_code == 200, dropped.text
-    assert await _waiting(bench) == []
+    assert (await _waiting(bench), await _carded(bench)) == ([], [])
 
 
 async def test_one_that_fails_its_checks_changes_nothing_and_goes_on_waiting(api: AsyncClient, bench: Bench) -> None:

@@ -165,6 +165,22 @@ async def test_a_release_updates_one_you_left_alone(desk: SkillDesk, monkeypatch
     assert not desk.path().exists()
 
 
+async def test_a_release_that_changes_other_lines_than_you_is_in_use_with_yours(
+    desk: SkillDesk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ships(monkeypatch, FIRST)
+    await desk.settle()
+    await desk.write(YOURS)
+    ships(monkeypatch, skill("One, better.\n\nTwo.\n\nThree.\n\nFour."))
+    both = skill("One, better.\n\nTwo, my way.\n\nThree.\n\nFour.\n\nAnd mine.")
+    assert (await desk.settle())["minutes"].text == both
+    assert desk.path().read_text(encoding="utf-8") == both
+    assert await desk.drafts() == []
+    page = await desk.routines.chats.read("/library/skills/minutes")
+    await desk.routines.undo({"change_set_id": page["last_change"]["change_set_id"]})
+    assert (await desk.settle())["minutes"].text == YOURS
+
+
 async def test_a_release_never_takes_a_line_of_yours(desk: SkillDesk, monkeypatch: pytest.MonkeyPatch) -> None:
     ships(monkeypatch, FIRST)
     await desk.settle()
@@ -221,14 +237,11 @@ async def test_what_you_undo_of_a_release_stays_undone_until_a_later_one(
     assert desk.path().read_text(encoding="utf-8") == FIRST
     assert await desk.drafts() == []
 
-    # A later release's changes wait beside what you kept, and undoing that sets them aside too
+    # A later release's changes come beside what you kept, and undoing that sets them aside too
     ships(monkeypatch, RELEASE.replace("Three.", "Three, at last."))
-    await desk.settle()
-    (draft,) = await desk.drafts()
-    assert "Three, at last." in draft["different"]
-    await undo_last(desk, "Kept an update of the skill minutes")
+    assert (await desk.settle())["minutes"].text == FIRST.replace("Three.", "Three, at last.")
+    await undo_last(desk, "Put this release_s version of the skill minutes together")
     assert (await desk.settle())["minutes"].text == FIRST
-    assert await desk.drafts() == []
 
 
 async def test_a_skill_you_undo_the_adding_of_stays_away(desk: SkillDesk, monkeypatch: pytest.MonkeyPatch) -> None:

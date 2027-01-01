@@ -23,6 +23,8 @@ from jess.commands.skills.text import SkillText, as_text
 from jess.db.library_models import LibraryDraftFile
 from jess.db.skill_models import SkillRow
 from jess.library.plain import without_code
+from jess.skills import written
+from jess.skills.merging import kept_against
 from jess.skills.written import Content, skill_of
 
 _SHOWN = 6
@@ -40,6 +42,12 @@ class LinePiece(BaseModel):
     text: str
 
 
+class StaysYours(BaseModel):
+    text: str
+    # What the update wanted in its place. None: nothing
+    wanted: str | None
+
+
 class SkillDraft(BaseModel):
     # As it would be, to edit before it is used. None: the skill would go
     text: SkillText | None
@@ -48,7 +56,7 @@ class SkillDraft(BaseModel):
     # How many more there are
     more: int
     # Of a release put together with yours: the first few lines that stay as you wrote them
-    stays: list[str]
+    stays: list[StaysYours]
 
 
 @dataclass(frozen=True)
@@ -108,10 +116,11 @@ def _words(name: str, row: SkillRow | None, content: Content) -> list[str]:
     return [each for each in without_code([said.description, *said.body.splitlines()]) if each.strip()]
 
 
-def _stays(name: str, row: SkillRow, now: Content) -> list[str]:
+def _stays(name: str, row: SkillRow, now: Content) -> list[StaysYours]:
     """What you wrote that the version you started from hasn't."""
-    base = set(_words(name, row, shipped_of(row)))
-    return [each for each in _words(name, row, now) if each not in base][:_SHOWN]
+    release = written.shipped().get(name, Content(None, None))
+    base, yours, theirs = (_words(name, row, each) for each in (shipped_of(row), now, release))
+    return [StaysYours(text=text, wanted=wanted) for text, wanted in kept_against(base, yours, theirs)][:_SHOWN]
 
 
 def _changed(was: list[str], now: list[str]) -> Iterator[list[LinePiece]]:

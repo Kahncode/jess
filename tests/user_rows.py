@@ -84,7 +84,7 @@ FILLING = [
     "items.split",
     "library.keep",
     "library.keep_draft",
-    "skills.write",
+    "skills.merge",
     "mail.close_meeting",
     "mail.correct",
     "mail.record_move",

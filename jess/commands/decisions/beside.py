@@ -12,6 +12,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from jess.commands.decisions.better_model import ModelBeside
+from jess.commands.decisions.changed import ChangeBeside
 from jess.commands.decisions.day_email import MailDayBeside
 from jess.commands.decisions.imported import AgentBeside, ImportBeside, ImportPartBeside
 from jess.commands.decisions.message import AskedIn, MeetingChecked, MessageBeside, MessageShown
@@ -281,6 +282,7 @@ type Beside = Annotated[
     | AgentBeside
     | LabelBeside
     | AllowBeside
+    | ChangeBeside
     | RuleBeside
     | OwnRuleBeside
     | InjectionBeside

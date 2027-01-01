@@ -201,11 +201,16 @@ async def test_the_card_of_a_releases_changes_leaves_its_code_out(
     ships(monkeypatch, skill(first))
     await desk.settle()
     await desk.write(skill(first.replace("Be short.", "Be long.")))
-    ships(monkeypatch, skill(f"{first}\n\nCheck the contrast.\n\n```css\n:root {{ --ink: #000; }}\n```"))
+    released = first.replace("Be short.", "Be brief.")
+    ships(monkeypatch, skill(f"{released}\n\nCheck the contrast.\n\n```css\n:root {{ --ink: #000; }}\n```"))
     # The release is taken in when the skills are read
     await desk.settle()
     (draft,) = await desk.drafts()
     assert not any(has_code(draft[name]) for name in SAID)
     shown = await desk.routines.chats.read(f"/library/drafts/{draft['id']}/skill")
-    assert (draft["names"], draft["of_release"], shown["stays"]) == (["minutes"], True, ["Be long."])
+    assert (draft["names"], draft["of_release"], shown["stays"]) == (
+        ["minutes"],
+        True,
+        [{"text": "Be long.", "wanted": "Be brief."}],
+    )
     assert [each["text"] for line in shown["lines"] for each in line] == ["Check the contrast."]

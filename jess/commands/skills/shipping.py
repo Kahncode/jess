@@ -1,9 +1,10 @@
 """
 The skills that come with Jess (tech §4.6, D173): copied for use, and what a new release brings to them.
 
-One you never changed is updated. One you changed is put together with the release's, and waits as a draft that says what
-is new and what stays yours: until you use it, yours is used, and it is made again when you change yours meanwhile. One
-you removed stays away, and what you undo of a release isn't brought again.
+One you never changed is updated. One you changed is put together with the release's, and is in use at once. When both
+changed the same lines, it waits as a draft that says what is new and what stays yours: until you use it, yours is used,
+and it is made again when you change yours meanwhile. One you removed stays away, and what you undo of a release isn't
+brought again.
 """
 
 import asyncio
@@ -17,6 +18,7 @@ from jess.commands.changes import RecordedChange
 from jess.commands.decisions.views import database_now
 from jess.commands.layer import Actor, ChangeSetRow, recording
 from jess.commands.library.drafts import DraftKind, Said, keep_draft_rows, remove_draft
+from jess.commands.library.own_changes import InWords, Versions, note_own_change
 from jess.commands.skills.recorded import Skills, content_of, save, shipped_of, write
 from jess.db.library_models import LibraryDraft
 from jess.db.skill_models import SkillRow
@@ -96,7 +98,7 @@ def as_shipped(release: Content) -> dict[str, str | None]:
 
 
 async def _put_together(session: AsyncSession, name: str, row: SkillRow, release: Content) -> None:
-    """A draft, unless there is nothing to say."""
+    """In use, or a draft when both changed the same lines. Neither when there is nothing to say."""
     yours = content_of(row)
     both = await asyncio.to_thread(together, shipped_of(row), yours, release)
     try:
@@ -106,6 +108,22 @@ async def _put_together(session: AsyncSession, name: str, row: SkillRow, release
         return
     if both.content.text == (yours.text or "").replace("\r\n", "\n") and both.content.example == yours.example:
         await _keep_yours(session, name, row, release, None)
+        return
+    if not both.clash:
+        summary = f"Put this release's version of the skill {name} together with yours"
+        # Its words are of the two texts, less their lines of code
+        said = InWords.model_construct(
+            source="release",
+            why=_WHY,
+            different=both.different,
+            before=both.before,
+            after=both.after,
+            from_outside=False,
+        )
+        async with recording(session, ChangeSetRow(Actor.SYSTEM, summary, of_run=False)):
+            await write(session, name, both.content, summary, **as_shipped(release))
+            versions = Versions(yours.digest, both.content.digest, yours.text)
+            await note_own_change(session, DraftKind.SKILL, [name], said, versions)
         return
     said = Said(_WHY, both.different, both.before, both.after)
     made_on = yours.files(name)

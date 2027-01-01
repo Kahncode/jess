@@ -56,8 +56,12 @@ function PutTogether({ lines, stays }: SkillDraft) {
       {fresh.map((text, i) => (
         <Line key={`new-${String(i)}`} main="New" note={text} />
       ))}
-      {stays.map((text, i) => (
-        <Line key={`stays-${String(i)}`} main="Stays yours" note={text} />
+      {stays.map(({ text, wanted }, i) => (
+        <Line
+          key={`stays-${String(i)}`}
+          main="Stays yours"
+          note={wanted ? `${text} The update wanted: “${wanted}”` : text}
+        />
       ))}
     </Lines>
   );
@@ -79,7 +83,7 @@ export function Said({ draft, changes }: { draft: Draft; changes?: SkillDraft | 
 }
 
 function headline({ of_release: ofRelease, kind }: Draft, isNew: boolean): string {
-  if (ofRelease) return "I put the update into your version";
+  if (ofRelease) return "You and the update changed the same line";
   return isNew ? `A new ${kind} waits for you` : "One change waits for you";
 }
 
