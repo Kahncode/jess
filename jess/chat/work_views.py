@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.chat.runs_of import live_work, runs_behind
+from jess.chat.together import together_of
 from jess.commands.decisions.views import DecisionView, read_decision
 from jess.commands.runs.questions import open_question_of
 from jess.db.chat_models import HandedWork
@@ -55,7 +56,8 @@ async def read_made(session: AsyncSession, chat_id: UUID) -> Made | None:
     query = query.order_by(HandedWork.id.desc()).limit(1)
     last = (await session.execute(query.execution_options(populate_existing=True))).scalar_one_or_none()
     if last is None or last.made is None:
-        return None
+        row = await together_of(session, chat_id)
+        return Made(name=row.makes, text=row.made, so_far=False) if row and row.makes and row.made else None
     return Made(name=last.makes, text=last.made, so_far=last.state != "ended")
 
 

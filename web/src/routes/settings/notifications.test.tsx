@@ -19,7 +19,7 @@ const SETTINGS: Held["settings"] = {
   notify_failures: true,
   notify_asked: true,
   notify_check_ins: true,
-  notify_sessions: true,
+  notify_together: true,
   notify_limit: null,
 };
 

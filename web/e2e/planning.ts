@@ -59,6 +59,19 @@ async function planNextWeek(jess: Page): Promise<void> {
     await write(jess, "PUT", `/api/windows/${id}`, { name, zone_mode, hours: { ...hours, dates } });
 }
 
+/** Hours all day today and tomorrow, once the plan is made: outside all windows is quiet, and little interrupts you then. */
+export async function openAllDay(jess: Page): Promise<void> {
+  const [first] = await read<Window[]>(jess, "/api/windows");
+  if (!first) throw new Error("No windows");
+  const { id, name, zone_mode, hours } = first;
+  const now = new Date();
+  const dates = [0, 1].map((more) => ({
+    on: dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() + more)),
+    ranges: [{ starts: "00:00", ends: "00:00" }],
+  }));
+  await write(jess, "PUT", `/api/windows/${id}`, { name, zone_mode, hours: { ...hours, dates } });
+}
+
 const routineAt = (name: string) => `/api/automations/routines/${encodeURIComponent(name)}`;
 
 /** Run a routine now. One that was never on is only tried, which turns it on. */

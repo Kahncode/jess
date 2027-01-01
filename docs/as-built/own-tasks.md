@@ -43,6 +43,18 @@ It parks on a question or an approval, and goes on, with the code of [a chat's w
 
 **Undo** of a finished task opens it again, and starts no run.
 
+## A task you do together
+
+Its `owner` is `together`. Jess prepares its part before the task's time, then is there when it comes (features §9a): `jess/commands/item_work/together.py`, `jess/commands/notifications/together.py`, `jess/chat/together.py`. What was prepared, and the chat, are one row of `together_tasks` for each task, or for each time of a repeating one; migration 0122.
+
+- **Preparing:** the same run as above, with `item_work.together`, started by the same follower and pass: from 01:00 in the night before its block, or at once when it is planned later than that. It is held by what holds any work. Once: again only when the task's title or notes changed since, by anyone but that run, or when the last one was let go before its end, as when the task was closed and opened again. Not when it moved. It can't ask a question (no `ask_user`), and ends with `done` or `failed` alone. `done` needs `opening`, what the chat begins with, and leaves the task open.
+- **Its time:** the wake `together` (`wakes.block_id`), at the start of each block of such a task. Database triggers on `blocks` and on the task's owner write it, so it moves with the block and goes with it, whoever changed it. A block with a day and no time has none.
+- **When it comes:** `together.came` opens a chat named after the task, by code alone: its first message is what Jess says of its part, or that it has nothing yet, or why it failed. The same chat when the task comes again at another time, and one for each time of a repeating task. Then the [notification](notifications.md). Off in Settings, the chat is there all the same. Claimed late, as after Jess was offline, it still comes while the block lasts. Nothing comes, no chat either, when the task is closed or its block moved meanwhile, or while Jess is paused on the task or its space.
+- **Prepared only after the chat opened,** it is said there, as a message of Jess's. The chat's turns have the sources of each run that prepared something told there.
+- **Not done by its end,** it [slipped](scheduling.md#what-slipped) as any task does.
+
 ## Tests
+
+`tests/test_together.py` has a task you do together. The rest:
 
 `tests/test_task_work.py`, `tests/test_task_work_limits.py` and `tests/test_task_work_security.py`, on `tests/task_desk.py`.

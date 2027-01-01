@@ -7738,10 +7738,10 @@ export interface components {
             /** Notify Limit */
             notify_limit?: number | null;
             /**
-             * Notify Sessions
+             * Notify Together
              * @default true
              */
-            notify_sessions: boolean;
+            notify_together: boolean;
             /**
              * Planning Weeks
              * @default 1
@@ -7932,6 +7932,8 @@ export interface components {
             state: ("question" | "replying" | "needs_yes" | "working" | "reported_back" | "stopped" | "failed" | "interrupted") | null;
             /** Title */
             title: string;
+            /** Together Until */
+            together_until: string | null;
             /**
              * Updated At
              * Format: date-time
@@ -7988,6 +7990,7 @@ export interface components {
             replying: string | null;
             /** Title */
             title: string;
+            together: components["schemas"]["TogetherView"] | null;
             /** Work */
             work: components["schemas"]["WorkView"][];
         };
@@ -12071,13 +12074,13 @@ export interface components {
          * @description The only five reasons to interrupt you (features §22). Stored: never rename one.
          * @enum {string}
          */
-        NotificationKind: "decision" | "failure" | "asked" | "check_in" | "session";
+        NotificationKind: "decision" | "failure" | "asked" | "check_in" | "together";
         /**
          * NotificationReason
          * @description Why it was sent, held or refused. Stored: never rename one.
          * @enum {string}
          */
-        NotificationReason: "before_check_in" | "failed" | "asked" | "check_in" | "session" | "gathering" | "time_off" | "quiet_hours" | "next_check_in" | "kind_off" | "less_of_this" | "daily_limit" | "told_at_check_in" | "no_device" | "settled";
+        NotificationReason: "before_check_in" | "failed" | "asked" | "check_in" | "together" | "gathering" | "time_off" | "quiet_hours" | "next_check_in" | "kind_off" | "less_of_this" | "daily_limit" | "told_at_check_in" | "no_device" | "settled";
         /**
          * NotificationState
          * @enum {string}
@@ -13671,6 +13674,8 @@ export interface components {
             change_set_id: string | null;
             /** Cost */
             cost: string;
+            /** Prepared At */
+            prepared_at: string | null;
             /**
              * Run Id
              * Format: uuid
@@ -14608,10 +14613,10 @@ export interface components {
             /** Notify Limit */
             notify_limit?: number | null;
             /**
-             * Notify Sessions
+             * Notify Together
              * @default true
              */
-            notify_sessions: boolean;
+            notify_together: boolean;
             /**
              * Planning Weeks
              * @default 1
@@ -15558,6 +15563,25 @@ export interface components {
              * @enum {string}
              */
             kind: "time.passed";
+        };
+        /**
+         * TogetherView
+         * @description The task a chat was opened for, at its time.
+         */
+        TogetherView: {
+            /** Block Id */
+            block_id: string | null;
+            /** Done */
+            done: boolean;
+            /** Ends At */
+            ends_at: string | null;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Starts At */
+            starts_at: string | null;
         };
         /**
          * Took

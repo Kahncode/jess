@@ -14,8 +14,8 @@ export type Work = Schemas["ReplyWork"];
 export type Handed = Schemas["WorkView"];
 export type Changed = Schemas["ChangedTask"];
 
-// A chat's words, its cards, and what its turns changed or you undid
-const TABLES = ["chats", "decisions", "change_sets"];
+// A chat's words, its cards, what its turns changed or you undid, and the time of the task you do together
+const TABLES = ["chats", "decisions", "change_sets", "items", "blocks"];
 
 export const chatsQuery = infiniteQueryOptions({
   queryKey: ["chats"],

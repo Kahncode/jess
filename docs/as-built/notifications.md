@@ -12,28 +12,28 @@ No code asks for a notification. Each comes from what is already there (`jess/co
 | `failure` | a card of something you depend on: a routine that keeps failing (the copy to your bucket is one) or can't run as something it needs is missing, an account or calendar that can't be read, a [connected server](services.md#health) whose sign-in or key ended, [a page or an app](watching.md#what-is-never-news) that Jess watches and can't tell from any more, the restore test, the [self-check](updater.md), or [a script Jess couldn't mend](learning.md#a-script-that-breaks) |
 | `asked` | a reminder's card, at a time or on a condition |
 | `check_in` | a [routine](routines.md) that has something to show; the brief and the wrap [say what they found](brief-and-wrap.md#what-they-say) |
-| `session` | nothing yet: a task you do together starts (M15, which renames it) |
+| `together` | the start of [a task you do together](own-tasks.md#a-task-you-do-together). It has no card: it opens the task's chat |
 
 - The kinds are an enum, and the database refuses another. An import contract keeps the sending to this code, and no run can call its commands.
 - **A time to decide by, or why not:** each kind of card has one, or says why it has none (`undated`); a card with neither is refused. One without a time never notifies.
 - **Once:** a card is a candidate again only when its matter's state (`material`) changed. A failure is one per incident: neither a retry nor the daily reminder is another.
-- **Settled meanwhile:** a card answered, dismissed or expired while it was held sends nothing. Reopened by Undo, it is a candidate again, from then on: a check-in while it was closed didn't have it. A pass locks the cards before their notifications, as an answer does, so an answer on its way is waited for.
+- **Settled meanwhile:** a card answered, dismissed or expired while it was held sends nothing. Reopened by Undo, it is a candidate again, from then on: a check-in while it was closed didn't have it. A pass locks the cards before their notifications, as an answer does, so an answer on its way is waited for. A task you do together is settled once it is closed, no longer done together, moved, taken out of the plan, or past its end (`settling.py`).
 
 ## The gate
 
-`judge` (`gate.py`) is pure, and goes in this order. The job `notifications.look` passes what waits through it, a minute after it came (a reminder or check-in at once), at each time something is held until, and when what decides changes, such as your windows or settings.
+`judge` (`gate.py`) is pure, and goes in this order. The job `notifications.look` passes what waits through it, a minute after it came (a reminder, a check-in or a task you do together at once), at each time something is held until, and when what decides changes, such as your windows or settings.
 
-1. **Off, or "Less of this":** refused. It stays in the Inbox.
+1. **Off, or "Less of this":** refused. It stays in the Inbox; a task you do together has its chat in Chats, here and wherever else it is refused.
 2. **Time off:** a hook that lets everything through (M17).
 3. **Quiet hours** (`quiet.py`): outside all your windows, in the zone you are in. Held until they end. A reminder and a check-in come through. Without any window, no time is quiet.
 4. **Your daily limit**, if you set one: over it, refused. It counts what went out since midnight, in the app too, a group as one, but not reminders and check-ins. The last one says how many wait in the Inbox and the first time to decide by.
 5. **The next check-in,** for a decision only: held while the check-in comes before its time to decide by, and refused as told once a check-in that had something to show began after it was raised or reopened. If none comes before, it goes out now.
 
-All that passes together is one notification, with what is due within 5 minutes. One of a single card opens it, any other opens the Inbox. When no device is in front or takes notifications, it is refused (`no_device`) and waits in the Inbox.
+All that passes together is one notification, with what is due within 5 minutes. One of a single card opens it, one of a task you do together opens its chat, any other opens the Inbox. When no device is in front or takes notifications, it is refused (`no_device`) and waits in the Inbox.
 
 ## "Less of this"
 
-`POST /api/notifications/less`, with the ids of the notifications one message told you of (20 at most), decisions or failures: each one's kind of card, or its routine or connection, waits for your next check-in from then on. It is one command with undo, and answers in words what they now wait for. `GET /api/notifications/less` lists them and `DELETE /api/notifications/less/{id}` ends one. On a reminder or a check-in: `409 less_not_offered`. What is sent carries in `less` the ids that offer it, so the device can say it.
+`POST /api/notifications/less`, with the ids of the notifications one message told you of (20 at most), decisions, failures or tasks you do together: each one's kind of card, its routine or connection, or all the tasks you do together, waits for your next check-in from then on. It is one command with undo, and answers in words what they now wait for. `GET /api/notifications/less` lists them and `DELETE /api/notifications/less/{id}` ends one. On a reminder or a check-in: `409 less_not_offered`. What is sent carries in `less` the ids that offer it, so the device can say it.
 
 ## Why it came
 
@@ -41,7 +41,7 @@ All that passes together is one notification, with what is due within 5 minutes.
 
 ## Settings
 
-- In `GET`/`PATCH /api/settings`: `notify_decisions`, `notify_failures`, `notify_asked`, `notify_check_ins` and `notify_sessions` (all on), and `notify_limit` (none). In a chat, Jess reads them and proposes a change on a card, as any other setting.
+- In `GET`/`PATCH /api/settings`: `notify_decisions`, `notify_failures`, `notify_asked`, `notify_check_ins` and `notify_together` (all on), and `notify_limit` (none). In a chat, Jess reads them and proposes a change on a card, as any other setting.
 - **Quiet hours** aren't a setting: `GET /api/notifications/quiet` gives those of the week from now, as your windows leave them.
 - **Hidden details,** for each device: `PUT /api/push/devices/{id}/details`. What is sent then has the assistant's name as its title and "Something needs you." as its text, before it is encrypted; the last one your daily limit allows also says how many wait and by when.
 

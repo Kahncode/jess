@@ -7,12 +7,12 @@ import { useFormat } from "@/shell/format";
 import { useNow } from "@/shell/now";
 import type { Listed } from "./data";
 import type { useChatList } from "./use-chat-list";
-import { gistOf, STATES } from "./words";
+import { gistOf, stateOf } from "./words";
 
 function Row({ chat, on, onOpen }: { chat: Listed; on: boolean; onOpen: () => void }) {
   const format = useFormat();
   const now = useNow();
-  const state = chat.state && STATES[chat.state];
+  const state = stateOf(format, chat, now);
   const day = format.day(chat.updated_at, now);
   return (
     <button
