@@ -124,8 +124,8 @@ describe("a decision", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /Tuesday/ }));
     fireEvent.click(screen.getByRole("button", { name: "Keep home time" }));
-    expect(first.mock.calls).toEqual([["thu"]]);
-    expect(second.mock.calls).toEqual([["home"]]);
+    expect(first.mock.calls).toEqual([["thu", false]]);
+    expect(second.mock.calls).toEqual([["home", false]]);
   });
 });
 
