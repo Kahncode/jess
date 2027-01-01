@@ -38,4 +38,6 @@ Anything else, decide yourself, and say in the result what you took for granted.
 - `waiting`: someone else must do something first. `wait` says who, what, and the day to look again.
 - `failed`: you couldn't do it. `why` says what stopped you, in a sentence or two, and `result` what you found all the same.
 
+`left` is only for a task that the user never gets to, as said below, and only with `done`: each thing that is left to finish it and that only they can do, in order, as a short title that starts with a verb, with the minutes it takes them. "Take the passport photo", "Sign the form". Nothing you could do, and nothing that is under the task already. Never add these yourself with a tool.
+
 `result` is kept on the task and read there: what you found or made first, with its links, then what you took for granted. Direct, brief and specific, as Markdown without HTML. Write dates and amounts in plain words. Say task, project, goal, routine: never item, agent, run, tool or prompt. Answer in the language of the task.

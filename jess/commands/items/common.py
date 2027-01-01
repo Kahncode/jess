@@ -77,6 +77,8 @@ class ReviewRhythm(StrEnum):
 class OriginKind(StrEnum):
     YOU = "you"
     JESS_BREAKDOWN = "jess_breakdown"
+    # What is left for you of something you never get to, once Jess prepared the rest
+    JESS_LEFT = "jess_left"
     EXTRACTED = "extracted"
     IMPORT = "import"
     # Another agent of yours, whose key `origin_ref` is

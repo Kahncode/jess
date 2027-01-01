@@ -11,8 +11,8 @@ What is built of Jess seeing what it could do on your tasks, and learning what i
 ## Looking
 
 - **What is looked at:** a task of yours that is open and kept, whoever added it, and what [going through a source](sources.md#going-through-it) found that nobody asked for but Jess could do.
-- **Once for each state:** a state is the task's title, its notes and its space, by their hash. The worker's pass (`looking.py`) finds the new ones, waits until the words stayed the same for two minutes, and starts five looks at a time at most. A new date, length or status is no new state.
-- **Never looked at:** a task you refused an offer on, one Jess is on, and one that [something holds](own-tasks.md#what-holds-it), until nothing does. Over a spending limit, or with no model picked, looks wait.
+- **Once for each state:** a state is the task's title, its notes and its space, by their hash. The worker's pass (`looking.py`) finds the new ones, waits until the words stayed the same for two minutes, and starts five looks at a time at most. A new date, length or status is no new state. What you never get to is [looked at again](slow-burn.md#what-jess-prepares) in the same words.
+- **Never looked at:** a task you refused an offer on, one you left alone or that is in something you did, a step Jess left for you, one Jess is on, and one that [something holds](own-tasks.md#what-holds-it), until nothing does. Over a spending limit, or with no model picked, looks wait.
 - **The look** (`look_run.py`, run `work.look_run`) is one typed answer of the cheap model, with no tools: nothing, or what Jess would do, what would still need your yes, and its kind, by the short name of one there is or as a new one. One that fails is tried again after one and two hours, then not until the task changes.
 
 ## What code makes of it

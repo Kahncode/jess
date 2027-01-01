@@ -19,7 +19,7 @@ from jess.commands.calendars.days import zone_or_utc
 from jess.commands.items.common import ItemRef, Owner, Preset, Priority
 from jess.commands.items.next_step import Step, Tree, read_tree
 from jess.commands.series import clock
-from jess.commands.slow_burn.touches import Touch, Touched, read_touches
+from jess.commands.slow_burn.touches import Touch, Touched, added_by_work, read_touches
 from jess.db.models import Space
 from jess.db.series_models import Series
 from jess.db.slow_burn_models import SlowBurn
@@ -62,6 +62,8 @@ class _Known:
     spaces: frozenset[UUID]
     repeating: frozenset[UUID]
     marks: dict[UUID, tuple[int, bool]]
+    # Added by Jess as it worked on a task: nothing that happened to what they are in
+    added_by_work: frozenset[UUID]
     now: datetime
     today: date
 
@@ -83,9 +85,14 @@ class _Known:
 
     def last(self, item_id: UUID) -> Touched:
         _, *above = self.tree.line(item_id)
-        own = [found for each in (item_id, *self.tree.everything_under(item_id)) for found in self._of(each)]
+        under = [
+            found
+            for each in self.tree.everything_under(item_id)
+            for found in self._of(each)
+            if found.how is not Touch.ADDED or each not in self.added_by_work
+        ]
         shared = [found for each in above for found in self._of(each) if found.how in (Touch.CHOSEN, Touch.PLANNED)]
-        return max((*own, *shared), key=lambda found: found.at)
+        return max((*self._of(item_id), *under, *shared), key=lambda found: found.at)
 
     def _of(self, item_id: UUID) -> Iterator[Touched]:
         return (Touched(at, how) for how, at in self.touches.get(item_id, {}).items())
@@ -102,6 +109,7 @@ async def _read(session: AsyncSession) -> _Known:
         spaces=frozenset(spaces),
         repeating=frozenset(repeating),
         marks={item_id: (passed_over, left_alone) for item_id, passed_over, left_alone in marks},
+        added_by_work=await added_by_work(session),
         now=now,
         today=now.astimezone(zone).date(),
     )
@@ -158,3 +166,9 @@ async def never_got_to(session: AsyncSession) -> list[NeverGotTo]:
     tops = [row.id for row in known.tree.rows.values() if row.parent_id not in known.tree.rows]
     found = _found(known, (each for each in tops if known.tree.rows[each].space_id in known.spaces))
     return sorted(found, key=lambda each: (-_points(each, known.now, known.today), each.since, each.item.id))
+
+
+async def is_never_got_to(session: AsyncSession, item_id: UUID) -> bool:
+    """Whether it is found itself, or is the next step of what is."""
+    found = await never_got_to(session)
+    return any(item_id == each.item.id or (each.step is not None and item_id == each.step.id) for each in found)

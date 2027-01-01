@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.agents.about_items import tell_items
 from jess.agents.background import AgentTask, attempt
 from jess.agents.prompts import prompt
-from jess.agents.task_end import TaskEnd, apply_end, end_at_limit, end_failed, held_work, note
+from jess.agents.task_end import TaskEnd, apply_end, end_at_limit, end_failed, held_work, leaves_steps, note
 from jess.agents.telling import Telling
 from jess.ai.failures import ModelCallError, OverLimitError
 from jess.assistant import assistant_name
@@ -42,6 +42,7 @@ from shared.core.logging import get_logger
 _JOB = "items.work"
 _MOST_ABOVE = 4
 _BUG = "I hit a bug of mine. Its details are in my log."
+_NEVER_GOT_TO = "[the user never gets to this task]\nGive in `left` what only they can still do, once this is prepared."
 _MADE = {"done": "done", "waiting": "on its way", "running": "on its way", "uncertain": "nobody knows if it was done"}
 
 
@@ -105,6 +106,8 @@ async def _told(held: HeldRun, work: ItemWork, line: list[UUID]) -> list[str]:
         told.append(f"[the user's own words]\n{work.said}")
     async with held.record.transaction() as session:
         made = await _made_already(session, held, work.item_id)
+        if await leaves_steps(session, work):
+            told.append(_NEVER_GOT_TO)
     return [*told, "[already done outside, never to do again]\n" + "\n".join(made)] if made else told
 
 

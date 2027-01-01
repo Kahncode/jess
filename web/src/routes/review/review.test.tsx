@@ -96,6 +96,23 @@ it("shows the part you left, with what you answered and unticked, when you come 
   expect(said).toHaveTextContent("I'll wait");
 });
 
+it("says what is ready and what is left for you on what you never get to", async () => {
+  const passport = { id: "passport", title: "Renew the passport" };
+  const [asked] = weeklyReview().loose_ends;
+  if (!asked) throw new Error("It has a loose end");
+  const prepared = {
+    ready: ["fill in the form"],
+    left: ["Take the photo", "Sign the form"].map((title) => ({ id: title, title })),
+    untrusted: false,
+  };
+  const loose = { ...asked, about: "never" as const, item: passport, prepared };
+  fakeReview(weeklyReview({ at_part_id: "loose", loose_ends: [loose] }));
+  renderAt("/review");
+  await screen.findByText(
+    "Done by me: fill in the form. Left for you: Take the photo, Sign the form.",
+  );
+});
+
 it("keeps the focus on the plan's title while it runs, and once it is written", async () => {
   let answer: (() => void) | undefined;
   const asked = new Promise<void>((resolve) => {

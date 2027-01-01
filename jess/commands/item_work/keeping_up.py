@@ -115,7 +115,7 @@ async def _settle(session: AsyncSession, work: ItemWork, known: Known) -> None:
         return
     if is_ours and work.prepares:
         await change(session, work, prepares=False)
-    by = known.held_by(work.item_id, off_schedule=work.off_schedule)
+    by = known.held_by(work.item_id, off_schedule=work.off_schedule, prepares=work.prepares)
     if work.state == "working" and by not in {None, HeldBy.STEPS} and work.run_id is not None:
         await stop_in(session, work.run_id)
         await change(session, work, state="held", doing=None)
