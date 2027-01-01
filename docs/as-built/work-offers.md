@@ -11,8 +11,8 @@ What is built of Jess seeing what it could do on your tasks, and learning what i
 ## Looking
 
 - **What is looked at:** a task of yours that is open and kept, whoever added it, and what [going through a source](sources.md#going-through-it) found that nobody asked for but Jess could do.
-- **Once for each state:** a state is the task's title, its notes and its space, by their hash. The worker's pass (`looking.py`) finds the new ones, waits until the words stayed the same for two minutes, and starts five looks at a time at most. A new date, length or status is no new state.
-- **Never looked at:** a task you refused an offer on, one Jess is on, and one that [something holds](own-tasks.md#what-holds-it), until nothing does. Over a spending limit, or with no model picked, looks wait.
+- **Once for each state:** a state is the task's title, its notes and its space, by their hash. The worker's pass (`looking.py`) finds the new ones, waits until the words stayed the same for two minutes, and starts five looks at a time at most. A new date, length or status is no new state. What you never get to is [looked at again](slow-burn.md#what-jess-prepares) in the same words.
+- **Never looked at:** a task you refused an offer on, one you left alone or that is in something you did, a step Jess left for you, one Jess is on, and one that [something holds](own-tasks.md#what-holds-it), until nothing does. Over a spending limit, or with no model picked, looks wait.
 - **The look** (`look_run.py`, run `work.look_run`) is one typed answer of the cheap model, with no tools: nothing, or what Jess would do, what would still need your yes, and its kind, by the short name of one there is or as a new one. One that fails is tried again after one and two hours, then not until the task changes.
 
 ## What code makes of it
@@ -29,7 +29,7 @@ What is built of Jess seeing what it could do on your tasks, and learning what i
 - **The card** says what Jess would do and what it would still ask, with "Do it", "I'll do it myself", "Not this one", and the tick "Don't ask again to compare offers, in Home", which goes with "Do it". It has no time to decide by, so it never notifies, and it can be left for later.
 - **A yes** starts the work (`items.work`, with the sources of the run that thought of it). The task stays yours. Undone, the work stops and the card is back.
 - **A no**, either of the two, is final for that task: code never looks at it again, whatever its words become. For what a source led to, "I'll do it myself" makes it a task of yours, and "Not this one" leaves it out. When it is about a task there is, that task keeps your no.
-- **A card closes by itself** when its task is done, dropped or given to Jess, or when the task's new words lead to something else. After an agent finished the task with its key, the worker's next pass closes it, and an answer meanwhile is refused.
+- **A card closes by itself** when its task is done, dropped, [left alone](slow-burn.md#settings-and-answers) or given to Jess, or when the task's new words lead to something else. After an agent finished the task with its key, the worker's next pass closes it, and an answer meanwhile is refused.
 - **An offer that waits** is asked, or begun, only for the words and the space that were looked at (`standing.py`): once either changed, the look at the new ones decides. What a source led to is looked at again when it goes in another space now.
 
 ## Learning

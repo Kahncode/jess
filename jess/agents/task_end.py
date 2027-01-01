@@ -24,10 +24,12 @@ from jess.commands.layer import Actor, CommandError, execute
 from jess.commands.runs.leases import HeldRun, finish_in
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.series import clock
+from jess.commands.slow_burn.leaving import LeaveSteps, StepLeft, StepsLeft, may_leave_steps
 from jess.db.fencing import RunStoppedError, fenced
 from jess.db.item_work_models import ItemWork
 from jess.db.models import ItemEvent
 from jess.db.plain import plain
+from jess.db.time_models import Run
 from jess.outside.markers import unmarked
 
 _NOTE_LENGTH = 9_000
@@ -62,6 +64,8 @@ class TaskEnd(BaseModel):
     how: Literal["done", "progress", "needs_you", "waiting", "failed"]
     # What came of it, as Markdown: kept on the task
     result: Annotated[str, Field(max_length=_NOTE_LENGTH)] = ""
+    # Only with `done`, on a task the user never gets to: what only they can do
+    left: StepsLeft = ()
     # Only with `needs_you`
     question: QuestionPayload | None = None
     # Only with `needs_you`: what was asked is prepared, and their choice is all that is left
@@ -82,6 +86,9 @@ class TaskEnd(BaseModel):
             raise ValueError(msg)
         if self.how in {"done", "progress"} and not self.result.strip():
             msg = f"`{self.how}` needs `result`: what came of it"
+            raise ValueError(msg)
+        if self.left and self.how != "done":
+            msg = "`left` goes with `done`: what is left once the rest is prepared"
             raise ValueError(msg)
         shown = [self.result] + ([self.opening.says, self.opening.line] if self.opening else [])
         if broken := [each for said in shown for each in broken_markers(said)]:
@@ -129,6 +136,7 @@ async def apply_end(held: HeldRun, end: TaskEnd) -> None:
         match end.how:
             case "done":
                 await _done(session, work)
+                await _leave(session, held, work, end.left)
             case "waiting" if end.wait is not None:
                 await _wait(session, held, work, end.wait)
             case "progress":
@@ -167,6 +175,25 @@ async def _done(session: AsyncSession, work: ItemWork) -> None:
         await give_up(session, work, f"It isn't finished yet: {error}.")
         return
     await change(session, work, finished_by=finished.change_set_id)
+
+
+async def _leave(session: AsyncSession, held: HeldRun, work: ItemWork, left: StepsLeft) -> None:
+    """What only the user can do: the task's steps. Once they got to it, only a note, as it may have its time already."""
+    titles = [(unmarked(plain(each.title)).strip(), each.minutes) for each in left]
+    steps = tuple(StepLeft(title=title, minutes=minutes) for title, minutes in titles if title)
+    if not steps:
+        return
+    if not await leaves_steps(session, work):
+        await note(session, held, work, "Left for you:\n" + "\n".join(f"- {each.title}" for each in steps))
+        return
+    tainted = bool(await session.scalar(select(Run.tainted).where(Run.id == held.id)))
+    with fenced(session, replace(held.fence, commands=frozenset({LeaveSteps.command}))):
+        await execute(session, LeaveSteps(item_id=work.item_id, steps=steps, tainted=tainted), actor=Actor.JESS)
+
+
+async def leaves_steps(session: AsyncSession, work: ItemWork) -> bool:
+    """Whether what is left becomes steps: of work Jess offered on something of yours you never get to."""
+    return work.prepares and work.offer_id is not None and await may_leave_steps(session, work.item_id)
 
 
 async def _wait(session: AsyncSession, held: HeldRun, work: ItemWork, wait: Wait) -> None:
