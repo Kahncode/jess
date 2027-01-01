@@ -93,8 +93,8 @@ async def after_failed_run(session: AsyncSession, run_id: object) -> None:
 
 
 async def fix_if_failing(session: AsyncSession, row: SkillRow) -> bool:
-    """Whether a fix is on its way: it fails twice in a row, you didn't lock it, and no fix or card waits for you."""
-    if row.locked or not (wrong := await failing(session, row)) or await is_left_alone(session, row):
+    """Whether a fix is on its way: it fails twice in a row, it may be written, and no fix or card waits for you."""
+    if not _may_write(row) or not (wrong := await failing(session, row)) or await is_left_alone(session, row):
         return False
     undone = await last_undone(session, row.name)
     if undone is not None and any(each.run_id < undone for each in wrong):
@@ -109,6 +109,11 @@ async def fix_if_failing(session: AsyncSession, row: SkillRow) -> bool:
     return True
 
 
+def _may_write(row: SkillRow) -> bool:
+    """You didn't lock it, and no change of yours by hand waits in the folder, where a fix would write over it."""
+    return not row.locked and row.problem is None
+
+
 @agent_job(name=_JOB)
 async def fix(held: HeldRun) -> Outcome:
     state = held.state or {}
@@ -116,7 +121,7 @@ async def fix(held: HeldRun) -> Outcome:
     async with held.record.transaction() as session:
         row = (await settle(session)).rows.get(name)
         wrong = await failing(session, row) if row is not None and row.text is not None else []
-        if row is None or row.locked or not wrong or await is_left_alone(session, row):
+        if row is None or not _may_write(row) or not wrong or await is_left_alone(session, row):
             return _changed_meanwhile(name)
         tried = await fixes_in_a_row(session, row)
         no = await said_no_to(session, name)
@@ -157,7 +162,7 @@ async def _keep(held: HeldRun, name: str, fixed: Fixed, read: Content, made: Con
     async with held.work(frozenset({command.command})).transaction() as session:
         # Its whole text is the model's: on another version, it would take away what you wrote meanwhile
         now = await settle(session)
-        if now.in_use(name) != read or now.rows[name].locked:
+        if now.in_use(name) != read or not _may_write(now.rows[name]):
             return _changed_meanwhile(name)
         await execute(session, command, actor=Actor.JESS)
     done = f"A fix for the skill {name} waits for the user" if waits else f"Mended the skill {name}"

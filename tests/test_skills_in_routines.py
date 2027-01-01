@@ -191,18 +191,37 @@ async def test_after_three_fixes_that_didnt_help_one_card_asks_and_its_routine_w
     assert await cards(desk) == []
 
 
-async def test_a_fix_never_takes_what_you_wrote_while_it_was_drafted(desk: SkillDesk) -> None:
+@pytest.mark.parametrize(
+    ("yours", "in_use"),
+    [
+        (skill("Start with what was decided.\n\nAnd mine."), skill("Start with what was decided.\n\nAnd mine.")),
+        ("Without a header, so not in use.\n", skill()),
+    ],
+)
+async def test_a_fix_never_takes_what_you_wrote_while_it_was_drafted(desk: SkillDesk, yours: str, in_use: str) -> None:
     await corrected_twice(desk)
     gate = asyncio.Event()
     reply = calls("final_result", gate=gate, **FIXED)
-    desk.routines.chats.outside.answers = [reply]
+    desk.routines.chats.outside.answers = [reply, answers(PASSES)]
     async with asyncio.timeout(30), asyncio.TaskGroup() as group:
         group.create_task(desk.routines.work())
         await reply.asked.wait()
-        desk.path().write_text(skill("Start with what was decided.\n\nAnd mine."), encoding="utf-8")
+        desk.path().write_text(yours, encoding="utf-8")
         gate.set()
+    # It came out, so only what you wrote keeps it out
+    assert desk.outside.answers == []
     assert await desk.drafts() == []
-    assert (await desk.settle())["minutes"].text == skill("Start with what was decided.\n\nAnd mine.")
+    assert (await desk.settle())["minutes"].text == in_use
+    assert desk.path().read_text(encoding="utf-8") == yours
+
+
+async def test_no_fix_is_written_while_your_change_by_hand_is_not_in_use(desk: SkillDesk) -> None:
+    await corrected_twice(desk)
+    desk.path().write_text("Without a header.\n", encoding="utf-8")
+    calls_before = len(desk.outside.calls)
+    assert await fixes(desk) == skill()
+    assert len(desk.outside.calls) == calls_before
+    assert desk.path().read_text(encoding="utf-8") == "Without a header.\n"
 
 
 async def test_only_your_own_words_correct_a_skill(desk: SkillDesk) -> None:

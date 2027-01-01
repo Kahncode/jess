@@ -18,8 +18,8 @@ from jess.commands.library.changing import ClaimedChangeError
 from jess.commands.library.decided import LockedError
 from jess.commands.library.drafts import BadDraftError, DraftKind, KeepDraft, Why, read_draft, remove_draft
 from jess.commands.library.own_changes import InWords, Versions, note_own_change, of_draft
-from jess.commands.skills.drafted import by_skill, draft_as_used
-from jess.commands.skills.recorded import NoSuchSkillError, content_of, read_rows, settle, write, write_merged
+from jess.commands.skills.drafted import draft_as_used
+from jess.commands.skills.recorded import NoSuchSkillError, content_of, read_rows, settle, write
 from jess.commands.skills.shipping import as_shipped
 from jess.commands.skills.text import SkillText, rewritten
 from jess.db.fencing import fence_of
@@ -120,18 +120,17 @@ class PinSkill(SkillCommand[None]):
 
 
 async def check_draft(session: AsyncSession, files: Mapping[str, str | None]) -> None:
-    """A change to one skill, which could be used as it is. Those that go beside it become part of it."""
+    """A change to one skill, which could be used as it is."""
     if other := next((path for path in files if skill_of(path) is None), None):
         raise BadDraftError(other)
-    rows = await read_rows(session)
-    changed = {name: content_of(rows.get(name)).with_files(of) for name, of in by_skill(files).items()}
-    for name in changed:
-        refuse_locked(rows.get(name))
-    stay = [name for name, content in changed.items() if content.text is not None]
-    if len(changed) > 1 and len(stay) != 1:
+    name, *others = sorted({str(skill_of(path)) for path in files})
+    if others:
         raise BadDraftError(max(files))
-    for name in stay:
-        read_skill(name, changed[name])
+    row = (await read_rows(session)).get(name)
+    refuse_locked(row)
+    content = content_of(row).with_files(files)
+    if content.text is not None:
+        read_skill(name, content)
 
 
 class UseSkillDraft(SkillCommand[None]):
@@ -150,20 +149,16 @@ class UseSkillDraft(SkillCommand[None]):
         if view.kind is not DraftKind.SKILL:
             raise BadDraftError(view.paths[0])
         rows = await read_rows(session)
-        for row in (rows[each] for each in sorted(view.names) if each in rows):
-            if row.problem is not None:
-                raise EditWaitsError(row.name, row.problem)
-        used = await draft_as_used(session, view, files, rows)
-        name, content, gone = used.name, used.content, used.gone
-        was = content_of(rows.get(name))
+        (name,) = view.names
+        row = rows.get(name)
+        if row is not None and row.problem is not None:
+            raise EditWaitsError(name, row.problem)
+        content, was = await draft_as_used(session, name, files, row), content_of(row)
         if self.text is not None:
-            content = rewritten(name, rows.get(name), content, self.text)
+            content = rewritten(name, row, content, self.text)
         summary = f"Used the change to the skill {name}"
-        if gone:
-            await write_merged(session, name, content, gone, f"{summary}, with {', '.join(gone)} in it")
-        else:
-            release = written.shipped().get(name) if view.of_release else None
-            await write(session, name, content, summary, **(as_shipped(release) if release is not None else {}))
+        release = written.shipped().get(name) if view.of_release else None
+        await write(session, name, content, summary, **(as_shipped(release) if release is not None else {}))
         await note_skill_change(session, name, of_draft(view), was, content)
         await remove_draft(session, self.draft_id)
         return Done(summary, None, (await read_rows(session))[name].space_id if content.text is not None else None)

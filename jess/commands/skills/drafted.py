@@ -6,15 +6,14 @@ What it shows are words of the skill: a line of code in one is left out, as nobo
 
 import difflib
 import re
-from collections.abc import Iterator, Mapping
-from dataclasses import dataclass
+from collections.abc import Iterator
 from enum import StrEnum
 from uuid import UUID
 
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.library.drafts import BadDraftError, DraftKind, DraftView, read_draft
+from jess.commands.library.drafts import BadDraftError, DraftKind, read_draft
 from jess.commands.library.files import in_files
 from jess.commands.library.using_drafts import on_what_is_in_use
 from jess.commands.skills.files import skill_files
@@ -25,7 +24,7 @@ from jess.db.skill_models import SkillRow
 from jess.library.plain import without_code
 from jess.skills import written
 from jess.skills.merging import kept_against
-from jess.skills.written import Content, skill_of
+from jess.skills.written import Content
 
 _SHOWN = 6
 _WORD = re.compile(r"\s+|[^\s]+")
@@ -59,47 +58,26 @@ class SkillDraft(BaseModel):
     stays: list[StaysYours]
 
 
-@dataclass(frozen=True)
-class AsUsed:
-    # The skill that changes, or that stays when others become part of it
-    name: str
-    content: Content
-    gone: tuple[str, ...]
-
-
-def by_skill[T](files: Mapping[str, T]) -> dict[str, dict[str, T]]:
-    found: dict[str, dict[str, T]] = {}
-    for path, content in files.items():
-        found.setdefault(str(skill_of(path)), {})[path] = content
-    return found
-
-
 async def draft_as_used(
-    session: AsyncSession, view: DraftView, files: list[LibraryDraftFile], rows: Mapping[str, SkillRow]
-) -> AsUsed:
+    session: AsyncSession, name: str, files: list[LibraryDraftFile], row: SkillRow | None
+) -> Content:
     """The draft put on what is in use now. `DraftOutdatedError` when it can't be."""
-    if view.kind is not DraftKind.SKILL:
-        raise BadDraftError(view.paths[0])
-    now = {name: content_of(rows.get(name)) for name in sorted(view.names)}
-    held = {path: each.encode() for name in now for path, each in now[name].files(name).items() if each is not None}
+    now = content_of(row)
+    held = {path: each.encode() for path, each in now.files(name).items() if each is not None}
     repo = skill_files(session).repo
     wanted = await in_files(lambda: on_what_is_in_use(repo, files, held))
-    texts = {path: None if each is None else each.decode() for path, each in wanted.items()}
-    contents = {name: now[name].with_files(of) for name, of in by_skill(texts).items()}
-    name = max(contents, key=lambda each: contents[each].text is not None)
-    return AsUsed(name, contents.pop(name), tuple(sorted(contents)))
+    return now.with_files({path: None if each is None else each.decode() for path, each in wanted.items()})
 
 
 async def skill_draft(session: AsyncSession, draft_id: UUID) -> SkillDraft:
     await settle(session)
     view, files = await read_draft(session, draft_id)
-    rows = await read_rows(session)
-    used = await draft_as_used(session, view, files, rows)
-    name, content, row = used.name, used.content, rows.get(used.name)
-    now = content_of(row)
+    if view.kind is not DraftKind.SKILL:
+        raise BadDraftError(view.paths[0])
+    (name,) = view.names
+    row = (await read_rows(session)).get(name)
+    content, now = await draft_as_used(session, name, files, row), content_of(row)
     lines = list(_changed(_words(name, row, now), _words(name, row, content)))
-    for each in used.gone:
-        lines += _changed(_words(each, rows.get(each), content_of(rows.get(each))), [])
     return SkillDraft(
         text=None if content.text is None else as_text(name, row, content),
         lines=lines[:_SHOWN],

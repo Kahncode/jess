@@ -23,7 +23,7 @@ from tests.brain_desk import data_folder
 from tests.conftest import ScratchDatabase
 from tests.items import space
 from tests.skill_desk import SkillDesk, skill, skill_desk
-from tests.test_skills import ships
+from tests.test_skill_releases import ships
 
 PAGE = "/library/skills/minutes"
 SAID = {"why": "You asked", "different": "Shorter", "before": "Ten lines", "after": "Two lines"}

@@ -46,15 +46,15 @@ async def take_in_release(session: AsyncSession, skills: Skills) -> bool:
         row = skills.rows.get(name)
         if row is None:
             await _use(session, name, release, f"Added the skill {name}, which comes with Jess")
-        elif row.locked:
-            # Only you change it: it is taken in once you unlock it
+        elif row.locked or row.problem is not None:
+            # Only you change one you locked, and a change by hand that isn't in use waits in the folder, where an
+            # update would write over it: the release is taken in once you unlock it, or mend yours
             continue
         elif name in offers:
             if offers[name] in waiting:
                 continue
             await _put_together(session, name, row, release)
-        elif _is_as_shipped(row) and shipped_of(row) != release and row.problem is None:
-            # With a problem, your change by hand waits in the folder: the update would write over it
+        elif _is_as_shipped(row) and shipped_of(row) != release:
             await _use(session, name, release, f"Updated the skill {name} with this release of Jess")
         else:
             continue
