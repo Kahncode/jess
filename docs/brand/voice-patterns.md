@@ -172,7 +172,7 @@ Numbers and names first. Skip any part that is empty; say nothing about skipping
 | Everything on your mind | "Tell me what's on your mind" | "Talk or type, in any order. I'll sort it and show you what I understood." |
 | Import | "Coming from another assistant?" | "Paste this into it, then give me the file it makes. Nothing from it runs until you've seen it." |
 | First plan | "Your first plan" | "Move anything. Nothing is sent or booked." |
-| Routines | "Three moments together" | "A morning brief, a weekly review, and a session with me. Turn off what you don't want." |
+| Routines | "Three moments together" | "A morning brief, an evening wrap and a weekly review. Turn off what you don't want." |
 | Trust | "I ask before I act for you" | "Nothing is sent, booked, paid or deleted without your yes. You can loosen that later, one thing at a time." |
 | Backups | "Where should backups go?" | "A storage bucket you own." |
 
