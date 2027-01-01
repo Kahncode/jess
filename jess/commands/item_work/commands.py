@@ -58,6 +58,7 @@ class StartWork(Command[ItemView]):
             await ChangeItem(item_id=item.id, status=Status.IN_PROGRESS).apply(session)
         values = {"id": uuid.uuid7(), "user_id": await require_user(session), "item_id": item.id}
         values |= await self._for_when(session, last)
+        values |= {"together": item.owner == Owner.TOGETHER and self._goes_on_together(last)}
         values |= {"asked_by_run_id": self._asked_by(session), "asked": self.asked, "said": self.said}
         values |= {"offer_id": self.offer_id or (last.offer_id if last and (self.again or self.not_right) else None)}
         if self.again and last is not None:
@@ -66,6 +67,10 @@ class StartWork(Command[ItemView]):
         await look(session)
         words = "Went back to" if self.not_right else "Started on"
         return Done(f"{words} {quoted(item.title)}", view(await get_item(session, item.id)), space_id=item.space_id)
+
+    def _goes_on_together(self, last: ItemWork | None) -> bool:
+        """It takes the place of Jess's part, still under way, or makes it again."""
+        return last is not None and last.together and (last.let_go or self.again or self.not_right)
 
     def _asked_by(self, session: AsyncSession) -> UUID | None:
         fence = fence_of(session)

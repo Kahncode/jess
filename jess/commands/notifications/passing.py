@@ -18,6 +18,7 @@ from jess.commands.calendars.days import zone_or_utc
 from jess.commands.notifications.gate import Candidate, Moment, Verdict, counts, judge
 from jess.commands.notifications.moments import read_moment
 from jess.commands.notifications.out import send_out
+from jess.commands.notifications.settling import settle_together
 from jess.commands.notifications.words import why
 from jess.commands.series import clock
 from jess.db.models import Decision
@@ -58,6 +59,7 @@ async def look_again(session: AsyncSession) -> None:
 async def pass_over(session: AsyncSession, now: datetime) -> None:
     turn = text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))")
     await session.execute(turn, {"key": f"notifications:{await require_user(session)}"})
+    await settle_together(session)
     rows = await _lock_due(session, now + TOGETHER)
     if any(row.look_at is not None and row.look_at <= now for row in rows):
         await _go_through(session, rows, now)
@@ -85,7 +87,7 @@ async def _go_through(session: AsyncSession, rows: Sequence[NotificationRow], no
     for row in rows:
         kind = NotificationKind(row.kind)
         verdict = judge(Candidate(kind, row.sort, row.decide_by, row.since), moment)
-        await _keep(session, row, verdict, why(verdict, row.decide_by, moment, zone))
+        await _keep(session, row, verdict, why(verdict, kind, row.decide_by, moment, zone))
         if verdict.state is NotificationState.SENT:
             out.append(row)
     if not out:
@@ -93,7 +95,7 @@ async def _go_through(session: AsyncSession, rows: Sequence[NotificationRow], no
     if await send_out(session, out, now, zone, last=_is_last(out, moment)) is None:
         verdict = Verdict(NotificationState.REFUSED, NotificationReason.NO_DEVICE)
         for row in out:
-            await _keep(session, row, verdict, why(verdict, row.decide_by, moment, zone))
+            await _keep(session, row, verdict, why(verdict, NotificationKind(row.kind), row.decide_by, moment, zone))
 
 
 def _is_last(rows: Sequence[NotificationRow], moment: Moment) -> bool:

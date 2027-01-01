@@ -13,7 +13,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.agents.about_items import tell_items
 from jess.agents.background import AgentTask, attempt
 from jess.agents.prompts import prompt
-from jess.agents.task_end import TaskEnd, apply_end, end_at_limit, end_failed, held_work, leaves_steps, note
+from jess.agents.task_end import (
+    TaskEnd,
+    apply_end,
+    end_at_limit,
+    end_failed,
+    held_work,
+    leaves_steps,
+    note,
+    wrong_together,
+)
 from jess.agents.telling import Telling
 from jess.ai.failures import ModelCallError, OverLimitError
 from jess.assistant import assistant_name
@@ -74,7 +83,10 @@ async def _task(held: HeldRun) -> AgentTask[TaskEnd]:
     async with held.record.transaction() as session:
         work = await held_work(session, held)
         now = (await database_now(session)).astimezone(zone := await zone_or_utc(session))
-        stable = prompt("task-work", await assistant_name(session, get_settings().data.root))
+        name = await assistant_name(session, get_settings().data.root)
+        stable = prompt("task-work", name)
+        if work.together:
+            stable += f"\n\n{prompt('task-together', name)}"
         line = list((await read_tree(session, [work.item_id])).line(work.item_id))[: _MOST_ABOVE + 1]
     text = ""
     if held.state is None:
@@ -91,7 +103,11 @@ async def _task(held: HeldRun) -> AgentTask[TaskEnd]:
     async def waits(end: TaskEnd) -> str | None:
         return await _waits_for(held, end)
 
-    return AgentTask(Role.CHAT, stable, text, TaskEnd, _outcome, watcher=Telling(tell), waits=waits)
+    watcher = Telling(tell)
+    if work.together:
+        # A card it raised for your yes is answered without it
+        return AgentTask(Role.CHAT, stable, text, TaskEnd, _outcome, watcher=watcher, problem=wrong_together)
+    return AgentTask(Role.CHAT, stable, text, TaskEnd, _outcome, watcher=watcher, waits=waits)
 
 
 def _outcome(end: TaskEnd) -> Outcome:
@@ -102,6 +118,8 @@ async def _told(held: HeldRun, work: ItemWork, line: list[UUID]) -> list[str]:
     """What it starts from: the task, what it is in, what was asked for it and what is done outside already."""
     task, *above = await tell_items(held.work(), Gate(held), line)
     whose = "the user's: prepare what was asked, and leave it open" if work.prepares else "yours to finish"
+    if work.together:
+        whose = "done together with the user: prepare your part"
     told = [f"[the task, {whose}]\n{task}"]
     if above:
         told.append("[what it is part of, the nearest first]\n" + "\n".join(above))

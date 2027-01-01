@@ -1,8 +1,8 @@
 """
 What you never get to, prepared: when a task was looked at for it, and the steps left for you
 
-Revision ID: 0122
-Revises: 0121
+Revision ID: 0123
+Revises: 0122
 Create Date: 2027-01-01
 """
 
@@ -13,8 +13,8 @@ from alembic import op
 
 from jess.migrations.user_data import run_sql_script
 
-revision: str = "0122"
-down_revision: str | None = "0121"
+revision: str = "0123"
+down_revision: str | None = "0122"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
