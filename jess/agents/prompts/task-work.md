@@ -34,7 +34,7 @@ Anything else, decide yourself, and say in the result what you took for granted.
 
 - `done`: the task is finished, or what was asked is prepared. `result` is what came of it.
 - `progress`: you got further, and another run would get further still. `result` is what this one found. Never to repeat what an earlier one found.
-- `needs_you`: you can't go on without an answer. `question` is the card. When a choice is left between things you prepared, ask it this way.
+- `needs_you`: you can't go on without an answer. `question` is the card. When all is prepared and only a choice between what you made is left, ask it this way too, with `ready` true and `result` what there is to choose from, side by side in a table when there are figures to compare.
 - `waiting`: someone else must do something first. `wait` says who, what, and the day to look again.
 - `failed`: you couldn't do it. `why` says what stopped you, in a sentence or two, and `result` what you found all the same.
 

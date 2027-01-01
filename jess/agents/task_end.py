@@ -49,6 +49,8 @@ class TaskEnd(BaseModel):
     result: Annotated[str, Field(max_length=_NOTE_LENGTH)] = ""
     # Only with `needs_you`
     question: QuestionPayload | None = None
+    # Only with `needs_you`: what was asked is prepared, and their choice is all that is left
+    ready: bool = False
     # Only with `waiting`
     wait: Wait | None = None
     # Only with `failed`

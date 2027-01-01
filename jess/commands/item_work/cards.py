@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.decisions.effects import close
 from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
+from jess.commands.decisions.task_work import WorkBeside
 from jess.commands.decisions.templates import ChooseAnswer, ChoosePayload, Option, Template
 from jess.commands.decisions.views import DecisionState, DecisionView
 from jess.commands.items.change import ChangeItem
@@ -49,6 +50,11 @@ class ItemStuck(DecisionKind):
                 return SetAside(item_id=item_id)
             case _:
                 return None
+
+    async def beside(self, session: AsyncSession, card: DecisionView) -> WorkBeside | None:
+        from jess.commands.item_work.views import work_beside  # noqa: PLC0415 - which reads what these cards close
+
+        return await work_beside(session, UUID(card.matter_key.partition(":")[2]), "stuck")
 
 
 register_kind(ItemStuck())

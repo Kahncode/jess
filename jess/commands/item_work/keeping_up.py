@@ -28,7 +28,7 @@ from jess.commands.runs.stopping import stop_in
 from jess.db.agent import agent_of
 from jess.db.fencing import fence_of
 from jess.db.item_work_models import ItemWork
-from jess.db.models import Item
+from jess.db.models import Item, WaitingOn
 from jess.db.time_models import Run
 from jess.db.user import require_user
 from jess.db.work_offer_models import TAKEN, WorkOffer
@@ -52,6 +52,7 @@ async def look(session: AsyncSession) -> None:
     if agent_of(session) is not None:
         return  # it can't read all of what holds a task: the worker's next pass does
     await _count_no_more(session)
+    await _look_when_you_say(session)
     await _take_on(session)
     query = select(ItemWork).where(ItemWork.state != "ended").order_by(ItemWork.id)
     query = query.with_for_update(skip_locked=True).execution_options(populate_existing=True)
@@ -80,6 +81,13 @@ async def _count_no_more(session: AsyncSession) -> None:
     away = select(Item.id).where(or_(Item.owner != Owner.JESS, Item.status == Status.PAUSED))
     ended = update(ItemWork).where(ItemWork.state == "ended", ~ItemWork.let_go, ~ItemWork.prepares)
     await session.execute(ended.where(ItemWork.item_id.in_(away)).values(let_go=True))
+
+
+async def _look_when_you_say(session: AsyncSession) -> None:
+    """It looks again on the day the wait has now: you may have moved it."""
+    moved = update(ItemWork).where(ItemWork.looks_on.is_not(None), ItemWork.looks_on != WaitingOn.chase_on)
+    moved = moved.where(WaitingOn.item_id == ItemWork.item_id, WaitingOn.closed_at.is_(None))
+    await session.execute(moved.values(looks_on=WaitingOn.chase_on).execution_options(synchronize_session=False))
 
 
 async def _take_on(session: AsyncSession) -> None:

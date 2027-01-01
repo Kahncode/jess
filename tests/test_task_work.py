@@ -13,6 +13,7 @@ from jess.commands.briefing.wrap import done
 from jess.commands.item_work.commands import StartWork
 from jess.commands.items.change import ChangeItem
 from jess.commands.items.common import Owner
+from jess.commands.items.waiting import SetWaiting
 from jess.commands.pauses import PauseSpace, ResumeSpace
 from jess.commands.routines.kinds import NoSettings
 from jess.commands.series.commands import OnSchedule, SetRepeat
@@ -60,8 +61,13 @@ async def test_a_task_given_to_jess_ends_done_with_its_result_and_undo_opens_it_
     assert await runs_on(desk, item_id) == ["deliver"]
 
 
-@pytest.mark.parametrize("asks", [calls("ask_user", card=WHICH), ends("needs_you", "Two fit", question=WHICH)])
-async def test_a_question_holds_no_worker_and_its_answer_goes_on_once(desk: ChatDesk, asks: Reply) -> None:
+@pytest.mark.parametrize(
+    ("asks", "so_far"),
+    [(calls("ask_user", card=WHICH), None), (ends("needs_you", "Two fit", question=WHICH), "Two fit")],
+)
+async def test_a_question_holds_no_worker_and_its_answer_goes_on_once(
+    desk: ChatDesk, asks: Reply, so_far: str | None
+) -> None:
     desk.outside.answers = [asks]
     item_id = await given(desk, "Book the hall")
     await work(desk)
@@ -71,6 +77,7 @@ async def test_a_question_holds_no_worker_and_its_answer_goes_on_once(desk: Chat
     await work(desk)
     assert (await desk.read(f"/items/{other}"))["status"] == "done"
 
+    assert await _beside(desk) == [("asks", so_far)]
     (card,) = await cards(desk)
     desk.outside.answers = [ends("done", "Friday it is")]
     await answer(desk, card, option="fri")
@@ -80,6 +87,36 @@ async def test_a_question_holds_no_worker_and_its_answer_goes_on_once(desk: Chat
     assert await runs_on(desk, item_id) == ["needs_you", "deliver"]
     assert "Friday" in said(desk.asked())
     assert (await desk.read(f"/items/{item_id}"))["status"] == "done"
+
+
+async def _beside(desk: ChatDesk) -> list[tuple[str, str | None]]:
+    """What the Inbox shows beside the cards of its work."""
+    shown = [each["beside"] for each in (await desk.read("/decisions"))["no_rush"]]
+    return [(each["state"], each["found"]) for each in shown]
+
+
+async def test_finished_work_with_a_choice_left_says_so_and_what_it_made_is_on_the_task(desk: ChatDesk) -> None:
+    desk.outside.answers = [ends("needs_you", FOUND, question=WHICH, ready=True)]
+    item_id = await given(desk, "Book the hall")
+    await work(desk)
+    assert await _beside(desk) == [("ready", FOUND)]
+    assert (await desk.read(f"/items/{item_id}"))["jess_made"]["text"] == FOUND
+
+
+async def test_paused_on_a_task_says_since_when_and_each_change_of_its_work_reaches_the_open_apps(
+    desk: ChatDesk,
+) -> None:
+    desk.outside.answers = [ends("done", FOUND)]
+    item_id = await given(desk, "Find three examples")
+    await work(desk)
+    told = "SELECT count(*) > 1 FROM events WHERE tables = ARRAY['item_work']"
+    assert await found(desk, told) == [(True,)]
+
+    assert (await desk.read(f"/items/{item_id}"))["jess_paused_since"] is None
+    await do(desk, ChangeItem(item_id=item_id, jess_paused=True))
+    ((paused_at,),) = await found(desk, "SELECT created_at FROM change_sets ORDER BY id DESC LIMIT 1")
+    since = (await desk.read(f"/items/{item_id}"))["jess_paused_since"]
+    assert datetime.fromisoformat(since) == paused_at
 
 
 async def test_a_task_of_yours_stays_open_and_your_words_start_it_again(desk: ChatDesk) -> None:
@@ -176,6 +213,12 @@ async def test_a_wait_is_looked_at_again_on_its_day(desk: ChatDesk) -> None:
     )
     async with desk.work.transaction() as session:
         await session.execute(text("UPDATE item_work SET looks_on = current_date - 1"))
+    # You put the wait off: its day is the one that counts
+    printer = SetWaiting(item_id=item_id, who="The printer", what="A quote", chase_on=date(2100, 1, 1))
+    await do(desk, printer)
+    await work(desk)
+    assert (await desk.read(f"/items/{item_id}"))["status"] == "waiting"
+    await do(desk, printer.model_copy(update={"chase_on": date(2020, 1, 1)}))
     await work(desk)
     assert (await desk.read(f"/items/{item_id}"))["status"] == "done"
 

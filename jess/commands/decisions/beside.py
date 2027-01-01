@@ -18,6 +18,7 @@ from jess.commands.decisions.message import AskedIn, MeetingChecked, MessageBesi
 from jess.commands.decisions.own_rule import OwnRuleBeside
 from jess.commands.decisions.planned import MovesBeside, NoFitBeside, PutOffBeside
 from jess.commands.decisions.recipient import RecipientBeside
+from jess.commands.decisions.task_work import OfferBeside, SaidYes, WorkBeside
 from jess.commands.decisions.templates import Fact
 from jess.commands.decisions.thread import ThreadBeside, ThreadRead
 from jess.commands.scheduling.kinds import Parameters
@@ -164,6 +165,8 @@ class AllowBeside(_Beside):
     does: str
     space: str
     yeses: int
+    # Of a kind of work: the last ones, the latest first. None: of something else
+    answers: list[SaidYes] | None = None
 
 
 class RuleBeside(_Beside):
@@ -281,6 +284,8 @@ type Beside = Annotated[
     | AgentBeside
     | LabelBeside
     | AllowBeside
+    | OfferBeside
+    | WorkBeside
     | RuleBeside
     | OwnRuleBeside
     | InjectionBeside
