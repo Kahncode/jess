@@ -17,13 +17,13 @@ import { repeatState } from "../repeats";
 import { OPEN } from "../search";
 import type { Finish } from "../use-finish";
 import { stateOf } from "../words";
-import { AtWork, JessAtWork } from "./at-work";
+import { AtWork } from "./at-work";
 import { CostPart } from "./cost";
 import { Facts } from "./facts";
 import { LeftAlone } from "./left-alone";
 import { LogPart } from "./log";
 import { FinishQuestion } from "./finish-question";
-import { JessPart } from "./jess-part";
+import { JessPart, MadePart } from "./jess-part";
 import { KIND_WORD, type More, moreEntries, useMore } from "./more";
 import { NoTime } from "./no-time";
 import { Notes } from "./notes";
@@ -178,12 +178,13 @@ function Opened({ item, more, finish, split }: OpenedProps) {
   );
 }
 
-/** Its times, notes, progress and what is under it. */
+/** Its times, what Jess made, its notes, progress and what is under it. */
 function Middle(props: { item: Detail; more: More; finish: Finish; onOpen: (id: string) => void }) {
   const { item, more, finish, onOpen } = props;
   return (
     <>
       <TimesPart item={item} more={more} />
+      <MadePart item={item} />
       <Notes key={item.id} item={item} />
       <ProgressPart item={item} />
       <TasksPart
@@ -207,7 +208,6 @@ function Loaded({ item, mode, finish, onOpen, onBack }: { item: Detail } & Omit<
       <Head item={item} mode={mode} onOpen={onOpen} onBack={onBack} />
       <Actions item={item} more={more} finish={finish} split={split} />
       <AtWork item={item} />
-      <JessAtWork item={item} />
       <LeftAlone item={item} more={more} />
       <Opened item={item} more={more} finish={finish} split={split} />
     </>

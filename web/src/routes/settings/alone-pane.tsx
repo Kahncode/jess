@@ -12,10 +12,9 @@ import {
   allowedOf,
   askedFor,
   asksIn,
-  type ConnectionActions,
+  type Entry,
   type Level,
   type Rule,
-  titleOf,
   type useAllow,
 } from "@/routes/settings/alone-data";
 import type { Space } from "@/routes/settings/data";
@@ -32,18 +31,21 @@ const named = ({ does }: Action) => does.charAt(0).toUpperCase() + does.slice(1)
 
 /** How much Jess asks for the action: what no permission goes beyond can't be chosen. */
 function Levels({
+  of,
   action,
   label,
   value,
   onChange,
 }: {
+  of: Entry;
   action: Action;
   label: string;
   value: Level;
   onChange: (level: Level) => void;
 }) {
   const most = LEVELS.findIndex(({ id }) => id === action.ceiling);
-  const segments = LEVELS.map((level, i) => ({ ...level, disabled: i > most }));
+  const offered = of.work ? LEVELS.filter(({ id }) => id !== "silent") : LEVELS;
+  const segments = offered.map((level, i) => ({ ...level, disabled: i > most }));
   return (
     <Segmented
       label={label}
@@ -57,7 +59,7 @@ function Levels({
 }
 
 interface PartProps {
-  of: ConnectionActions;
+  of: Entry;
   actions: Action[];
   spaces: Space[];
   allow: ReturnType<typeof useAllow>;
@@ -85,6 +87,7 @@ function RuleLine({
       end={
         <>
           <Levels
+            of={of}
             action={action}
             label={label}
             value={rule.level}
@@ -130,6 +133,54 @@ function Alone({ actions, ...on }: PartProps) {
   );
 }
 
+/** What still asks: allowed in the space given. */
+function AskingLine({
+  of,
+  action,
+  space,
+  note,
+  allow,
+}: Pick<PartProps, "of" | "allow"> & { action: Action; space: Space; note?: string }) {
+  return (
+    <Line
+      wrap
+      main={named(action)}
+      note={note}
+      end={
+        <Levels
+          of={of}
+          action={action}
+          label={`${named(action)}, ${space.name}`}
+          value="ask"
+          onChange={(level) => {
+            const { connection } = of;
+            allow.allow({ connection, action: action.action, space_id: space.id, level });
+          }}
+        />
+      }
+    />
+  );
+}
+
+/** Kinds of work, each in the space it is for. */
+function AskingWork({ of, actions, spaces, allow }: PartProps) {
+  const rows = actions.flatMap((action) => {
+    const space = spaces.find(({ id }) => id === action.space_id);
+    return space && asksIn(action, space.id) ? [{ action, space }] : [];
+  });
+  if (!rows.length) return null;
+  return (
+    <section className="sec">
+      <h3>These ask first</h3>
+      <Lines>
+        {rows.map(({ action, space }) => (
+          <AskingLine key={action.action} {...{ of, action, space, allow }} note={space.name} />
+        ))}
+      </Lines>
+    </section>
+  );
+}
+
 function Asking({ actions, ...on }: PartProps) {
   const { of, spaces, allow } = on;
   const [chosen, setChosen] = useState<string | null>(null);
@@ -151,26 +202,7 @@ function Asking({ actions, ...on }: PartProps) {
       {asking.length + forOne.length > 0 ? (
         <Lines>
           {asking.map((action) => (
-            <Line
-              key={action.action}
-              wrap
-              main={named(action)}
-              end={
-                <Levels
-                  action={action}
-                  label={`${named(action)}, ${space.name}`}
-                  value="ask"
-                  onChange={(level) => {
-                    allow.allow({
-                      connection: of.connection,
-                      action: action.action,
-                      space_id: space.id,
-                      level,
-                    });
-                  }}
-                />
-              }
-            />
+            <AskingLine key={action.action} {...{ of, action, space, allow }} />
           ))}
           {forOne.map(({ action, rule }) => (
             <RuleLine key={rule.id} action={action} rule={rule} {...on} />
@@ -235,13 +267,16 @@ export function AlonePane({
     body = (
       <>
         <Alone {...on} actions={actions} />
-        <Asking {...on} actions={actions} />
+        {of.work ? <AskingWork {...on} actions={actions} /> : <Asking {...on} actions={actions} />}
       </>
     );
   return (
-    <section ref={pane} aria-label={titleOf(of)}>
+    <section ref={pane} aria-label={of.title}>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2>{titleOf(of)}</h2>
+        <div className="grid gap-1">
+          <h2>{of.title}</h2>
+          {of.note && <p className="small muted">{of.note}</p>}
+        </div>
         <Find total={of.actions.length} value={find} onFind={setFind} />
       </div>
       {!of.actions.some((action) => allowedOf(action).length) && (

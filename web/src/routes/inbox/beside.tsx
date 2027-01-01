@@ -24,12 +24,12 @@ export function Part({ title, children }: { title: string; children: ReactNode }
   );
 }
 
-export function Facts({ rows }: { rows: [string, string][] }) {
+export function Facts({ rows }: { rows: [string, ReactNode][] }) {
   return (
     <dl className="facts">
-      {rows.map(([name, value]) => [
-        <dt key={`${name}:dt`}>{name}</dt>,
-        <dd key={name}>{value}</dd>,
+      {rows.map(([name, value], i) => [
+        <dt key={`dt:${String(i)}`}>{name}</dt>,
+        <dd key={`dd:${String(i)}`}>{value}</dd>,
       ])}
     </dl>
   );

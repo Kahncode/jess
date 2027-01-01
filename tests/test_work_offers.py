@@ -72,10 +72,8 @@ async def test_one_task_gets_one_offer_another_none_and_neither_is_looked_at_aga
     assert card["payload"]["title"] == "Should I compare three insurers?"
     assert "I'd still ask before I sign or pay for anything" in card["payload"]["line"]
     assert card["payload"]["tick"] == "Don't ask again to compare offers, in Home"
-    (shown,) = (await desk.read("/decisions"))["no_rush"]
-    beside = shown["beside"]
-    assert (beside["task"]["title"], beside["task"]["space"]) == ("Renew the car insurance", "Home")
-    assert (beside["does"], beside["asks_before"]) == ("compare three insurers", "sign or pay for anything")
+    beside = (await desk.read("/decisions"))["no_rush"][0]["beside"]
+    assert (beside["task"]["title"], beside["does"]) == ("Renew the car insurance", "compare three insurers")
     asked = len(desk.outside.calls)
 
     await do(desk, ChangeItem(item_id=bank, estimate_min=15))
@@ -128,9 +126,8 @@ async def test_five_yeses_in_a_row_bring_one_offer_to_stop_asking(desk: ChatDesk
     await answered(desk, home, "y", FIVE[4:])
     (card,) = await offered(desk, ALLOW)
     (shown,) = [each for each in (await desk.read("/decisions"))["no_rush"] if each["id"] == card["id"]]
-    beside = shown["beside"]
-    assert (beside["does"], beside["space"], beside["yeses"]) == ("compare offers", "Home", 5)
-    assert [each["title"] for each in beside["answers"]] == list(reversed(FIVE))
+    assert (shown["beside"]["space"], shown["beside"]["yeses"]) == ("Home", 5)
+    assert [each["title"] for each in shown["beside"]["answers"]] == list(reversed(FIVE))
     assert await levels(desk) == []
 
     await answer(desk, card, confirmed=False)

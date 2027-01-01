@@ -4,10 +4,11 @@
 import { Link } from "@tanstack/react-router";
 
 import { Line, Lines } from "@/components/surfaces";
-import { Part } from "@/routes/inbox/beside";
+import { Facts, Part } from "@/routes/inbox/beside";
 import type { Card } from "@/routes/inbox/data";
-import { besideOf, type BesideOf, inARow } from "@/routes/inbox/time-words";
+import { besideOf, type BesideOf, inARow, spokenDay } from "@/routes/inbox/time-words";
 import { ALONE } from "@/routes/settings/alone-data";
+import { useFormat } from "@/shell/format";
 
 function WouldGetIt({ beside }: { beside: BesideOf<"label"> }) {
   return (
@@ -52,6 +53,27 @@ function Allowing({ beside }: { beside: BesideOf<"allow"> }) {
   );
 }
 
+type Answers = NonNullable<BesideOf<"allow">["answers"]>;
+
+/** What you said yes to last, for an offer to take a kind of work without asking. */
+function LastAnswers({ answers }: { answers: Answers }) {
+  const format = useFormat();
+  return (
+    <>
+      <Part title="Your last answers">
+        <Facts rows={answers.map(({ title, at }) => [title, `Yes, ${spokenDay(format, at)}`])} />
+      </Part>
+      <p className="small muted">
+        You can take it back in{" "}
+        <Link className="link" to="/settings/$page" params={{ page: ALONE }}>
+          What I can do alone
+        </Link>
+        .
+      </p>
+    </>
+  );
+}
+
 /** Beside the card open, when it comes from what Jess learned. */
 export function LearningAside({ card }: { card: Card }) {
   const label = besideOf(card, "label");
@@ -60,7 +82,8 @@ export function LearningAside({ card }: { card: Card }) {
   return (
     <aside className="inbox-aside">
       {label && <WouldGetIt beside={label} />}
-      {allow && <Allowing beside={allow} />}
+      {allow && !allow.answers && <Allowing beside={allow} />}
+      {allow?.answers && <LastAnswers answers={allow.answers} />}
     </aside>
   );
 }

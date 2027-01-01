@@ -77,6 +77,10 @@ export function footOf(
   if (besideOf(card, "home_route")) return { text: "About 5 minutes. No rush" };
   if (besideOf(card, "model") && !card.decide_by) return { text: "No rush. I look once a month" };
   if (besideOf(card, "rule")) return { text: "This is about one line of How to work with me." };
+  if (besideOf(card, "work")?.state === "asks" && !card.decide_by)
+    return { text: "The task waits for this. I go on with my other work." };
+  const allow = besideOf(card, "allow");
+  if (allow?.answers) return { text: `For ${allow.space} only. I ask this once.` };
   const cleanup = besideOf(card, "cleanup");
   if (cleanup)
     return {
@@ -124,20 +128,28 @@ export function gistOf(card: Card, format: Formatter): string | undefined {
   if (failure?.next_at) return `Next try ${spokenAt(format, failure.next_at)}`;
   const part = besideOf(card, "import_part");
   if (part) return partGist(part);
+  const offer = besideOf(card, "offer");
+  if (offer) return `For "${offer.task.title}"`;
   const injection = besideOf(card, "injection");
   if (injection) return inFound(injection.found_in);
   if (isUncertain(card)) return "I was cut off halfway";
   return learnedGist(card);
 }
 
+/** Of Jess's work on a task: it is done, it asks, or it couldn't be done. */
+const WORK_ICONS = { ready: "check", asks: "chat", stuck: "warn" } as const;
+
 /** The icon of a card in the list, for the kinds that have their own. */
 export function iconOf(card: Card): IconName | undefined {
   const part = besideOf(card, "import_part");
   if (part) return partIcon(part);
+  const work = besideOf(card, "work");
+  if (work) return WORK_ICONS[work.state];
+  if (besideOf(card, "offer")) return "plus";
   if (card.kind === REMINDER) return "bell";
   if (card.kind === MISSED) return "history";
   if (PLAN.includes(card.kind) || besideOf(card, "rule") || isWeeklyReview(card)) return "cal";
-  if (besideOf(card, "model")) return "sliders";
+  if (besideOf(card, "model") ?? besideOf(card, "allow")?.answers) return "sliders";
   if (besideOf(card, "home_route")) return "plug";
   if (besideOf(card, "label") ?? besideOf(card, "allow") ?? besideOf(card, "agent")) return "plus";
   if (card.kind === FAILED || isRestoreTest(card) || isEnded(card)) return "warn";

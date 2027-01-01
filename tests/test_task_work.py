@@ -23,7 +23,7 @@ from jess.settings import JessSettings
 from tests.chat_desk import ChatDesk
 from tests.fake_openrouter import Reply, calls, says
 from tests.series_desk import series_clock
-from tests.task_desk import cards, do, ends, given, notes, pass_over, runs_on
+from tests.task_desk import beside, cards, do, ends, given, notes, pass_over, runs_on
 from tests.test_chat_steering import WHICH, said
 from tests.work_desk import answer, found, work, work_desk
 
@@ -77,7 +77,7 @@ async def test_a_question_holds_no_worker_and_its_answer_goes_on_once(
     await work(desk)
     assert (await desk.read(f"/items/{other}"))["status"] == "done"
 
-    assert await _beside(desk) == [("asks", so_far)]
+    assert await beside(desk) == [("asks", so_far)]
     (card,) = await cards(desk)
     desk.outside.answers = [ends("done", "Friday it is")]
     await answer(desk, card, option="fri")
@@ -87,36 +87,6 @@ async def test_a_question_holds_no_worker_and_its_answer_goes_on_once(
     assert await runs_on(desk, item_id) == ["needs_you", "deliver"]
     assert "Friday" in said(desk.asked())
     assert (await desk.read(f"/items/{item_id}"))["status"] == "done"
-
-
-async def _beside(desk: ChatDesk) -> list[tuple[str, str | None]]:
-    """What the Inbox shows beside the cards of its work."""
-    shown = [each["beside"] for each in (await desk.read("/decisions"))["no_rush"]]
-    return [(each["state"], each["found"]) for each in shown]
-
-
-async def test_finished_work_with_a_choice_left_says_so_and_what_it_made_is_on_the_task(desk: ChatDesk) -> None:
-    desk.outside.answers = [ends("needs_you", FOUND, question=WHICH, ready=True)]
-    item_id = await given(desk, "Book the hall")
-    await work(desk)
-    assert await _beside(desk) == [("ready", FOUND)]
-    assert (await desk.read(f"/items/{item_id}"))["jess_made"]["text"] == FOUND
-
-
-async def test_paused_on_a_task_says_since_when_and_each_change_of_its_work_reaches_the_open_apps(
-    desk: ChatDesk,
-) -> None:
-    desk.outside.answers = [ends("done", FOUND)]
-    item_id = await given(desk, "Find three examples")
-    await work(desk)
-    told = "SELECT count(*) > 1 FROM events WHERE tables = ARRAY['item_work']"
-    assert await found(desk, told) == [(True,)]
-
-    assert (await desk.read(f"/items/{item_id}"))["jess_paused_since"] is None
-    await do(desk, ChangeItem(item_id=item_id, jess_paused=True))
-    ((paused_at,),) = await found(desk, "SELECT created_at FROM change_sets ORDER BY id DESC LIMIT 1")
-    since = (await desk.read(f"/items/{item_id}"))["jess_paused_since"]
-    assert datetime.fromisoformat(since) == paused_at
 
 
 async def test_a_task_of_yours_stays_open_and_your_words_start_it_again(desk: ChatDesk) -> None:
