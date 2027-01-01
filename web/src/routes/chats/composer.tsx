@@ -11,6 +11,7 @@ import { usePhone } from "@/lib/phone";
 import { useAssistant } from "@/lib/theme";
 import { choicesQuery, modelsQuery } from "@/routes/models/data";
 import { modelWords } from "@/routes/models/words";
+import { AddImport } from "@/routes/imports/add";
 import { AddButton, MicButton } from "@/shell/adding/mic";
 import { useFormat } from "@/shell/format";
 import { useSay } from "@/shell/undo-context";
@@ -124,13 +125,18 @@ export interface ComposerProps {
   draft: string;
   onDraft: (text: string) => void;
   onSend: (text: string) => void;
+  /** Files can be brought over here: only where the chat shows how that goes. */
+  brings?: boolean | undefined;
+  /** Bringing something over started a chat. */
+  onStarted?: ((chatId: string) => void) | undefined;
   /** Without the model and the cost, beside a guide. */
   bare?: boolean | undefined;
   /** Pictures go with it, beside a guide. */
   attaching?: Attaching | undefined;
 }
 
-export function Composer({ chat, label, draft, onDraft, onSend, bare, attaching }: ComposerProps) {
+export function Composer(props: ComposerProps) {
+  const { chat, label, draft, onDraft, onSend, brings, onStarted, bare, attaching } = props;
   const format = useFormat();
   const say = useSay();
   // In the place of the Jess bar, which has the + elsewhere
@@ -188,6 +194,7 @@ export function Composer({ chat, label, draft, onDraft, onSend, bare, attaching 
         {phone && !bare && <AddButton />}
       </div>
       {attaching && <Attached {...attaching} />}
+      {brings && !chat?.agent && <AddImport chatId={chat?.id ?? null} onStarted={onStarted} />}
       {chat && !bare && (
         <div className="under small muted">
           <ModelPicker chat={chat} />

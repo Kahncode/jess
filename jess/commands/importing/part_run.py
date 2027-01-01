@@ -21,7 +21,7 @@ from jess.commands.decisions.beside import FoundIn
 from jess.commands.decisions.views import database_now
 from jess.commands.going_through.knowing import about_now
 from jess.commands.importing import in_chat
-from jess.commands.importing.becoming import NewQuestion, NewThing, PartKind, left_out
+from jess.commands.importing.becoming import NewQuestion, NewThing, PartKind, is_out, left_out
 from jess.commands.importing.columns import Columns, Row, tasks_of
 from jess.commands.importing.dealing import dealt, moved
 from jess.commands.importing.failing import failed_with
@@ -193,16 +193,16 @@ async def _files(this: _Part, texts: dict[UUID, str | None]) -> _Found:
 
 def _once(found: _Found, this: _Part) -> _Found:
     """A file read in several goes: left out only when nothing came of any."""
-    made = {piece_id for each in found.things if each.becomes is not None for piece_id in each.piece_ids}
+    made = {piece_id for each in found.things if not is_out(each) for piece_id in each.piece_ids}
     seen: set[UUID] = set()
     kept: list[NewThing] = []
     for each in found.things:
-        if each.becomes is None and (each.piece_ids[0] in made or each.piece_ids[0] in seen):
+        if is_out(each) and (each.piece_ids[0] in made or each.piece_ids[0] in seen):
             continue
         seen |= set(each.piece_ids)
         kept.append(each)
     # What was made comes first, as the questions count it
-    kept.sort(key=lambda each: each.becomes is None)
+    kept.sort(key=is_out)
     return _Found(settled(kept, this.pieces, this.came), found.questions)
 
 
@@ -289,7 +289,7 @@ async def _read(this: _Part, some: Sequence[tuple[UUID, str]], found: _Found) ->
     elif said is not None:
         things, questions = tasks_as_things(said, pieces, known)
         # The answers count the tasks from the first of this call
-        before = sum(each.becomes is not None for each in found.things)
+        before = sum(not is_out(each) for each in found.things)
         found.questions += [moved(each, lambda at: at + before) for each in questions]
         found.things += things
     found.things += [left_out([each], _HELD) for each in held_back]

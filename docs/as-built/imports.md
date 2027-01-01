@@ -1,6 +1,6 @@
 # Imports
 
-What you bring from another assistant or app: a dump of any structure, taken in safely, with each thing in it known and what became of it remembered once the dump is gone ([tech §4.8](../spec/technical/04-ai.md); D152, D177; migrations 0091, 0111, 0117 and 0121). Part of the [backend](backend.md). No screen shows it yet.
+What you bring from another assistant or app: a dump of any structure, taken in safely, with each thing in it known and what became of it remembered once the dump is gone ([tech §4.8](../spec/technical/04-ai.md); D152, D177; migrations 0091, 0111, 0117 and 0121). Part of the [backend](backend.md); its screens are [a chat and the Inbox](frontend.md#bringing-things-over).
 
 | Where | What |
 | --- | --- |
@@ -77,16 +77,16 @@ However large the dump, each run reads one part of it, and you answer one part a
 | You | What happens |
 | --- | --- |
 | answer a question, `POST /api/imports/questions/{id}/answer` with `option` | what the card proposes changes; to answer again, undo it |
-| skip a thing or take it back, `PUT /api/imports/things/{id}/skipped` | Keep leaves it out, or not |
+| skip a thing or take it back, `PUT /api/imports/things/{id}/skipped` | Keep leaves it out, or not. One Jess left out itself (`left_out`) can be taken back too, when it says what it would become: a task done already, or one that looks like a test, but not one that came over before, as it would be made twice |
 | **Keep**, the card's answer | all that is still proposed is made in one change, with one Undo |
 | **Skip**, the card's answer | nothing of it is made; it isn't asked about again while it stays the same |
 
-`GET /api/imports/{id}/parts` and `GET /api/imports/parts/{part_id}` give the parts, and the things and questions of one. The card itself has only counts beside it (`beside`, kind `import_part`). Each piece of an answered part ends `kept`, `refused` or `left_out`.
+`GET /api/imports/{id}/parts` and `GET /api/imports/parts/{part_id}` give the parts, and the things and questions of one. A part of a table says how it was read (`columns`: which column is the title, the date and so on). The card itself has only counts beside it (`beside`, kind `import_part`), and its place among the parts gone through (`number` of `of`). Each piece of an answered part ends `kept`, `refused` or `left_out`.
 
 - **Tasks** (`keeping.py`): with their date, repeat, priority, labels, project and steps; paused ones as someday. In a project of that name, made when there is none, else in your first space. They are marked as from elsewhere for good.
 - **Rules:** lines at the end of "How to work with me", within its size. A strict one is then offered as a scheduling rule, as when you write it yourself.
 - **Jobs, scripts and skills:** [below](#jobs-scripts-and-skills).
-- **Notes** are grouped, and their parts wait: nothing makes them yet.
+- **Notes** are grouped, and their parts wait, marked `not_yet`: nothing makes them yet.
 - **Again:** a piece that changed updates all of that in the task it became, and pauses it or takes it up again. What the source has no more, such as a date or a label, stays, and so do the times you gave a repeat. A step that changed alone changes that step. If you changed that task in Jess meanwhile, the card shows both and proposes to leave yours. One you closed isn't brought back.
 
 ### Jobs, scripts and skills

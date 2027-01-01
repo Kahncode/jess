@@ -33,7 +33,14 @@ export function useUploaded(id: string): number | null {
 type Said = Record<string, string>;
 type Content = ArrayBuffer | Uint8Array<ArrayBuffer>;
 
-function send(address: string, headers: Said, content: Content, id: string): Promise<Response> {
+/** Send bytes, and say how much of them went as they go, 0 to 1. Rejects as fetch does when no answer came. */
+export function sendBytes(
+  method: "POST" | "PUT",
+  address: string,
+  headers: Said,
+  content: Content,
+  onShare: (share: number) => void,
+): Promise<Response> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -43,11 +50,11 @@ function send(address: string, headers: Said, content: Content, id: string): Pro
         request.abort();
       }, ms);
     };
-    request.open("POST", address);
+    request.open(method, address);
     for (const [name, value] of Object.entries(headers)) request.setRequestHeader(name, value);
     request.upload.addEventListener("progress", ({ loaded, total }) => {
       within(STALLED_MS);
-      if (total) note(id, loaded / total);
+      if (total) onShare(loaded / total);
     });
     request.upload.addEventListener("load", () => {
       within(ANSWER_MS);
@@ -67,9 +74,7 @@ function send(address: string, headers: Said, content: Content, id: string): Pro
       });
     request.addEventListener("loadend", () => {
       clearTimeout(timer);
-      note(id, null);
     });
-    note(id, 0);
     within(STALLED_MS);
     request.send(content);
   });
@@ -82,7 +87,14 @@ export function upload(
   content: Content,
   id: string,
 ): Promise<Response> {
-  if (typeof XMLHttpRequest !== "undefined") return send(address, headers, content, id);
+  if (typeof XMLHttpRequest !== "undefined") {
+    note(id, 0);
+    return sendBytes("POST", address, headers, content, (share) => {
+      note(id, share);
+    }).finally(() => {
+      note(id, null);
+    });
+  }
   return fetch(address, {
     method: "POST",
     credentials: "same-origin",

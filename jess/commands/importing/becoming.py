@@ -138,3 +138,7 @@ class NewCard(_Kept):
 
 def left_out(piece_ids: Sequence[UUID], why: str) -> NewThing:
     return NewThing(piece_ids=tuple(piece_ids), becomes=None, why=why, outcome=Outcome.LEFT_OUT)
+
+
+def is_out(thing: NewThing) -> bool:
+    return thing.outcome == Outcome.LEFT_OUT

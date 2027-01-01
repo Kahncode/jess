@@ -40,11 +40,13 @@ function uploading(fetch: (input: string, init: RequestInit) => Promise<Response
   return class extends EventTarget {
     readonly upload = new EventTarget();
     private readonly headers: Record<string, string> = {};
+    private method = "POST";
     private address = "";
     private answer = new Response(null);
     status = 0;
     responseText = "";
-    open(_method: string, address: string) {
+    open(method: string, address: string) {
+      this.method = method;
       this.address = address;
     }
     setRequestHeader(name: string, value: string) {
@@ -57,7 +59,7 @@ function uploading(fetch: (input: string, init: RequestInit) => Promise<Response
     send(body: ArrayBuffer | Uint8Array<ArrayBuffer>) {
       const total = body.byteLength;
       this.upload.dispatchEvent(new ProgressEvent("progress", { loaded: total / 2, total }));
-      const init = { method: "POST", headers: this.headers, body };
+      const init = { method: this.method, headers: this.headers, body };
       void fetch(this.address, init)
         .then(async (answer) => {
           this.answer = answer;

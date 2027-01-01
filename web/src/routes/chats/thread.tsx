@@ -9,6 +9,8 @@ import { Icon } from "@/components/icon";
 import { Markdown } from "@/components/markdown";
 import { Working } from "@/components/progress";
 import { written } from "@/lib/markers";
+import type { Import } from "@/routes/imports/data";
+import { AddedImport } from "@/routes/imports/in-chat";
 import { type InterviewChat, questionOf } from "@/routes/writing/interview-chat";
 import { useChats } from "@/shell/chats-context";
 import { useFormat } from "@/shell/format";
@@ -117,8 +119,8 @@ function closedCards({ cards }: Chat): Line[] {
     });
 }
 
-/** The messages, and your answers to approvals where you gave them. */
-function useLines(chat: Chat, opened: boolean): Line[] {
+/** The messages, your answers to approvals and what you added, where you gave them. */
+function useLines(chat: Chat, opened: boolean, imports: readonly Import[]): Line[] {
   const format = useFormat();
   const said = sortOut(chat).said.slice(opened ? 1 : 0);
   const last = said.findLast(({ author }) => author === "jess");
@@ -141,7 +143,12 @@ function useLines(chat: Chat, opened: boolean): Line[] {
     return [{ at: card.answered_at ?? card.expires_at ?? card.created_at, key: card.id, shown }];
   });
   // A stable sort: messages keep Jess's order
-  return [...messages, ...answers, ...closedCards(chat)].sort(
+  const added = imports.map((it) => ({
+    at: it.created_at,
+    key: it.id,
+    shown: <AddedImport it={it} />,
+  }));
+  return [...messages, ...answers, ...closedCards(chat), ...added].sort(
     (a, b) => Date.parse(a.at) - Date.parse(b.at),
   );
 }
@@ -201,14 +208,16 @@ export interface ThreadProps {
   interview?: InterviewChat | null | undefined;
   /** Jess opened it, with its name as if you had said it, so that Jess speaks first: that isn't shown, as you didn't. */
   opened?: boolean | undefined;
+  /** What you added to it to bring it over. */
+  imports?: readonly Import[] | undefined;
   children?: ReactNode;
 }
 
 export function Thread(props: ThreadProps) {
-  const { chat, reply, back, sending, interview = null, children } = props;
+  const { chat, reply, back, sending, interview = null, imports = [], children } = props;
   const opened = props.opened ?? interview !== null;
   const { caught } = useChats();
-  const lines = useLines(chat, opened);
+  const lines = useLines(chat, opened, imports);
   const { question } = chat;
   const at = chat.work.map(({ id, doing, question }) => `${id}${doing ?? ""}${question?.id ?? ""}`);
   const end = useFollowEnd([lines.length, inHand(chat)?.id, reply?.text, sending, ...at].join(":"));

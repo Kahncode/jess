@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.imports.folder import Dumps
 from jess.commands.imports.versions import versions_now
 from jess.commands.layer import CommandError, NotFoundError
+from jess.db.import_app_models import ImportApp
 from jess.db.import_models import ImportFile, ImportPiece, ImportRow
 from jess.db.import_part_models import ImportPart
 
@@ -64,6 +65,7 @@ class ImportView(BaseModel):
     id: UUID
     chat_id: UUID | None
     source: str
+    from_app: bool
     state: ImportState
     # A code and a sentence, when it failed or its dump is missing
     failure: str | None
@@ -187,17 +189,16 @@ async def list_imports(session: AsyncSession, chat_id: UUID | None) -> list[Impo
 
 
 async def _views(session: AsyncSession, rows: Sequence[ImportRow]) -> list[ImportView]:
-    piece = ImportPiece
+    piece, part, ids = ImportPiece, ImportPart, [row.id for row in rows]
     query = (
         select(piece.import_id, piece.compared, piece.left_out, piece.decision.is_(None), func.count())
-        .where(piece.import_id.in_([row.id for row in rows]))
+        .where(piece.import_id.in_(ids))
         .group_by(piece.import_id, piece.compared, piece.left_out, piece.decision.is_(None))
     )
     counts = [(this, kind, out, waits, n) for this, kind, out, waits, n in await session.execute(query)]
-    failed = select(ImportPart.import_id, ImportPart.failure, ImportPart.why).where(
-        ImportPart.import_id.in_([row.id for row in rows]), ImportPart.failure.is_not(None)
-    )
+    failed = select(part.import_id, part.failure, part.why).where(part.import_id.in_(ids), part.failure.is_not(None))
     stuck = {this: (failure, why) for this, failure, why in await session.execute(failed)}
+    apps = set(await session.scalars(select(ImportApp.import_id).where(ImportApp.import_id.in_(ids))))
     views = []
     for row in rows:
         of_this = [(kind, out, waits, n) for this, kind, out, waits, n in counts if this == row.id]
@@ -208,6 +209,7 @@ async def _views(session: AsyncSession, rows: Sequence[ImportRow]) -> list[Impor
                 id=row.id,
                 chat_id=row.chat_id,
                 source=row.source,
+                from_app=row.id in apps,
                 state=ImportState(row.state),
                 failure=MISSING if dump == "missing" else row.failure,
                 why=SAY_MISSING if dump == "missing" else row.why,

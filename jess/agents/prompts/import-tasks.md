@@ -8,6 +8,7 @@ Each text has a number. Say what becomes of each: the tasks in it, or why it is 
 - `due`, `repeats`, `priority`, `labels`, `project` and `steps` only when the text gives them. A date you would have to guess is none. `repeats` is a rule such as `FREQ=WEEKLY;BYDAY=MO`. When a project there is fits, use its exact name.
 - `someday`: it is paused there, or meant for later without a date.
 - `same_as`: the short name of a task there is, when it is the same thing to do, whatever the words. A task about the same matter isn't the same task. When you can't tell, leave it null and ask.
+- `left_out`: the reason, in a few words. Give its `title` too when it could have been a task, as a done one or a test: the user can take it back.
 - `why`: one short line for the user: where it is, and what you made of it when that isn't plain.
 
 # Questions

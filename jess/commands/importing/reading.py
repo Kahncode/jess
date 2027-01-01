@@ -85,7 +85,7 @@ async def answers_so_far(session: AsyncSession, row: ImportRow) -> list[str]:
             if question.answer is not None:
                 option = KeptOption.model_validate(question.options[question.answer])
                 lines.append(f"- {question.title} {option.label}")
-        things = [each for each in await things_of(session, part.id) if each.becomes is not None]
+        things = [each for each in await things_of(session, part.id) if each.outcome != Outcome.LEFT_OUT]
         kept = [each for each in things if each.outcome == Outcome.PROPOSED]
         skipped = [_title(each.becomes) for each in things if each.outcome == Outcome.SKIPPED]
         lines.append(f"- Kept {len(kept)} of {len(things)}")
