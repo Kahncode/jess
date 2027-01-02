@@ -21,7 +21,7 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
   - **A task to clean up** is offered for each import: archive or delete what came over where it was, or stop the old assistant's jobs. Jess can do it, with your yes, where it is connected.
 - **New after you've finished:** a setup step added by a later release arrives as one Inbox card, "Set it up" or "Skip for now". The same card can suggest trying a new feature, only for the few that are really worth it. Each is shown once, in the Inbox only, never as a notification; a skipped one stays in Settings. Which ones exist is fixed in the release, not chosen by a model.
 - Works for someone with no system today (brain dump path) as well as for power users.
-- Learning month afterwards: conservative capacity, questions that can wait are Inbox cards that never notify.
+- The first weeks afterwards: plans get closer to what you really do from the first answers (§9c, D202). Questions that can wait are Inbox cards that never notify.
 - No password typed into Jess's chat; nothing sent, booked or deleted during onboarding.
 
 ## 5. Capture and triage

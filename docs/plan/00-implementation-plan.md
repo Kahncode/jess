@@ -23,7 +23,7 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 6. **No effect leaves Jess before M8.** Until then, Jess only writes its own database, its Jess calendar and travel blocks. M8's effects are on your own calendar events; mail drafts start in M10.
 7. **Provenance from the first model call.** `run_sources` is recorded from M6; the confidentiality check is enforced from M8 (items, projects, threads); brain links ("same person or organisation") extend it in M9.
 8. **The solver ships without AI (M5).** Items entered by hand can be planned before any model is wired. AI-filled fields (mode, estimate…) arrive with capture in M7.
-9. **Capacity starts conservative.** From M5 the solver plans to a fixed conservative capacity with a buffer (the "learning month" default [features §4b]); learned capacity replaces it in M16.
+9. **Capacity starts conservative.** From M5 the solver plans to your daily limit rule (D85); from M16, capacity is learned from the first answers, with no learning month (D202).
 10. **Time-zone modes from the start, trips later.** Every series, window and reminder stores its zone mode (follows me / fixed) from M2, resolving "follows me" to the home zone; trips change the current zone in M17. Out-of-office events mean "fully off" from M5; described time-off rules come in M17.
 11. **In the main plan (not stretch):** Slack, browser actions with live-view handoff, the Claude subscription bridge.
 12. **Stretch, after the end of this plan:** listed at the bottom; not designed for beyond keeping the interfaces in the spec open.
@@ -429,26 +429,28 @@ Status: first pass, 14/12/26. Updated 15/12/26 to place the items added to both 
 **Scope:**
 - **Capacity statistics:** nightly script comparing planned vs done per weekday, mode and window; outside-event slips separated from overcommitment; trip and time-off days excluded [tech §3.9].
 - Estimate learning from signals (blocks moved, split, extended, edited in Google; time to done; wrap feedback), ratio per mode and project, bigger buffer for more uncertainty [tech §3.8].
-- Solver uses realistic capacity plus buffer, replacing the conservative default; learning month ends [features §9c].
-- Drift raised on an Inbox card, with the coaching skill, which ships here, with the numbers it rests on (factual, dated evidence, never shaming) [features §9c].
-- **Goals and objectives:** measures with targets and readings (script where possible, derived from tasks, or asked in review), serves-links, review rhythm, time boxes, key results as child items [features §3].
+- Solver uses realistic capacity plus buffer, under the daily limit, from the first answers (D201, D202), with overtime for urgent work alone (D205) [features §7, §9c].
+- Coaching as a part of the weekly review, yours to move, change or turn off, with its skill, which ships here, and the numbers it rests on (factual, dated evidence, never shaming) [features §9c; D203].
+- **Goals and objectives:** measures with targets and readings (script where possible, derived from tasks, or asked in review), a number for every goal, at risk, serves-links, review rhythm, time boxes, key results as child items [features §3; D204].
 - **Progress:** finite projects against their backlog with a growth indicator; ongoing projects as throughput; goals by measures [features §3].
-- Quarterly objectives review, booked by itself, with its prep: measures, at-risk items and stalled key results [features §10].
+- Goals review every three months, for yearly goals and the quarter's objectives, booked by itself [features §10; D208].
 
-**Onboarding and settings:** none new.
-**Done when:** after four weeks of data the plan's daily load matches the done rate within the buffer; an objective with two measured key results shows progress and appears in its review.
+**Onboarding and settings:** the goals review beside the other routines; what you usually get done beside the daily limit in Schedule rules.
+**Done when:** on recorded weeks, the plan's daily load comes closer to what gets done from the first week on, and nears it within the buffer; an urgent task makes a day of overtime that says why; an objective with two measured key results shows progress and appears in the goals review.
 
 ## M17 — Trips and time off
 **Goal:** Jess plans correctly when the user travels or is off, by their own rules.
 **Depends on:** M16.
 **Scope:**
 - **Trips:** detection from flights and hotel events or a device zone change, one-card confirmation, current zone resolution, follows-me windows and routines, reduced capacity on travel days, home-tied items held, travel modes switched to trip defaults, base address for travel blocks, trip as a project [tech §3.10; features §7b].
-- **Time off:** description → typed rules (blocked time, allowed windows with limits, exception kinds, routines paused, notifications, spaces affected), confirmation card with a typical-day preview, fully off by default, saved profiles [tech §3.11].
-- Integration: solver (exceptions as approval cards), notification gate, routines paused without missed cards, decisions held, invitations never accepted, out-of-office detection with "describe it?" card [tech §3.11, §3.4, §3.12].
+- **Time off:** by space, from the calendar (out-of-office events, an ordinary event where Google has none); description → typed rules (blocked time, allowed windows with limits, exception kinds, routines paused, notifications), confirmation card with a typical-day preview, fully off by default, last time's rules offered [tech §3.11; D206].
+- **Public holidays** as days off work, those you respect [features §7b; D209].
+- **Gmail's automatic reply,** on a card [tech §3.11; D207].
+- Integration: solver (exceptions as approval cards), notification gate, routines paused without missed cards, decisions held, invitations never accepted, personal tasks in work hours when off work only [tech §3.11, §3.4, §3.12].
 - **Return briefing** [features §10].
 - Week view: trips and time off as bands across days [features §19b].
 
-**Onboarding and settings:** Settings → Time off profiles.
+**Onboarding and settings:** the permission for automatic replies, in the Google sign-in; public holidays in Schedule rules.
 **Done when:** a described ski week produces the right typical-day preview and holds; a Lisbon trip shifts the morning brief to 07:00 local without moving meetings.
 
 ## M18 — Views and files
