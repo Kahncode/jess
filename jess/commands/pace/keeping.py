@@ -193,7 +193,7 @@ def _row(task: Task, day: date, what: What, minutes: int, said: int | None) -> _
 async def _meetings(session: AsyncSession, first: date, now: datetime, zone: ZoneInfo) -> dict[date, int]:
     """The minutes of each whole day since then that your calendars tell, two at once counted once."""
     from jess.commands.planning.result import RefusedError  # noqa: PLC0415 - planning reads what is learned here
-    from jess.commands.planning.taken import taken_time  # noqa: PLC0415
+    from jess.commands.planning.taken import for_every_space, taken_time  # noqa: PLC0415
 
     today, covers = now.astimezone(zone).date(), await covered_period(session)
     days = {first + index * _DAY: Span(*_whole(first + index * _DAY, zone)) for index in range((today - first).days)}
@@ -204,7 +204,9 @@ async def _meetings(session: AsyncSession, first: date, now: datetime, zone: Zon
         busy = await taken_time(session, min(days.values())[0], max(days.values())[1])
     except RefusedError:
         return {}
-    meetings = merged(Span(each.starts_at, each.ends_at) for each in busy if not each.out_of_office)
+    # Time off is no meeting, whatever kind of event says it
+    busy = [each for each in for_every_space(busy) if not each.out_of_office]
+    meetings = merged(Span(each.starts_at, each.ends_at) for each in busy)
     return {
         day: round(sum((end - start).total_seconds() for start, end in meeting(meetings, (whole,))) / 60)
         for day, whole in days.items()

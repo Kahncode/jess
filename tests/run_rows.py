@@ -16,6 +16,7 @@ READS: dict[str, frozenset[str]] = dict.fromkeys(
         "days_read",
         "drive_find",
         "drive_read",
+        "holidays_read",
         "items_read",
         "items_search",
         "labels_list",
@@ -70,10 +71,12 @@ OWN_EVENTS = dict.fromkeys(
 WAY_OUT = OWN_EVENTS | dict.fromkeys(
     ("drive_change", "drive_create", "drive_delete", "drive_move", "drive_share"), frozenset({"effects.request"})
 )
+WAY_OUT |= {"time_off_add": frozenset({"effects.request", "time_off.record"})}
 # Jess's own blocks, on its own calendar
 PLAN = {
     "blocks_move": {"blocks.move"},
     "blocks_unpin": {"blocks.unpin"},
+    "holidays_work": {"holidays.work"},
     "plan_next_week": {"plan.next_week"},
     "plan_replan": {"decisions.raise", "plan.close_cards", "plan.write"},
 }

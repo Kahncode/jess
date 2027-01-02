@@ -38,6 +38,7 @@ def free_days(gathered: Gathered, item_id: UUID, blocks: Sequence[TaskBlock], du
     taken = (*week.busy, *blocks, *trips_beside(gathered, blocks))
     free = spans.without(free, spans.merged(spans.Span(each.starts_at, each.ends_at) for each in taken))
     away = [spans.Span(each.starts_at, each.ends_at) for each in gathered.events if not each.is_meeting]
+    away += gathered.off.get(item_id, ())
     found = []
     for day in list(spans.days_of(spans.Span(week.now, due_at - timedelta(microseconds=1)), zone))[:_MOST_DAYS]:
         whole = (spans.Span(comes_at(day, None, zone), comes_at(day + _DAY, None, zone)),)

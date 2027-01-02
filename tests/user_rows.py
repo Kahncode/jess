@@ -119,6 +119,10 @@ FILLING = [
     "workspaces.more_room",
     "views.keep",
     "writing.add_part",
+    "holidays.leave_out",
+    "holidays.set_calendar",
+    "holidays.work",
+    "time_off.record",
     "trips.add",  # last: the project it makes would be one of the review's above
 ]
 
@@ -155,12 +159,10 @@ _LEARNED: list[LiteralString] = [
     "INSERT INTO look_backs (id, user_id, chat_id, run_id) SELECT uuidv7(), c.user_id, c.id, r.id FROM chats c, runs r LIMIT 1",
 ]
 PLANNING_ROWS: list[LiteralString] = [
+    "INSERT INTO time_off_looks (id, user_id, calendar_id, event_id, title) VALUES (uuidv7(), jess_user_id(), 'a', 'b', 'c')",
     # What a rule in your own words answered, kept by the plan that asked it
     "INSERT INTO rule_answers (user_id, digest, answers) SELECT user_id, repeat('0', 64), '{}' FROM items WHERE id = :item",
-    (
-        "INSERT INTO seen_conflicts (id, user_id, key, until)"
-        " SELECT uuidv7(), jess_user_id(), 'a', now() FROM items WHERE id = :item"
-    ),
+    "INSERT INTO seen_conflicts (id, user_id, key, until) VALUES (uuidv7(), jess_user_id(), 'a', now())",
     (
         "INSERT INTO passed_times (id, user_id, item_id, block_id, day, starts_at, ends_at, event_there)"
         " VALUES (uuidv7(), jess_user_id(), :item, uuidv7(), '2027-01-04', now(), now() + interval '1 hour', false)"
@@ -218,10 +220,9 @@ async def fill(session: AsyncSession) -> None:
             id=uuid.uuid7(), outcome="updated", version="0.2.0", from_version="0.1.0", happened_at=happened_at
         ),
     )
-    undone = ReportedGoBack(id=uuid.uuid7(), action=Action.UNDO, outcome="done", happened_at=happened_at)
-    await record_going_back(session, undone)
-    tested = ReportedRestoreTest(id=uuid.uuid7(), outcome="passed", happened_at=happened_at)
-    await record_restore_test(session, tested)
+    undone = {"action": Action.UNDO, "outcome": "done"}
+    await record_going_back(session, ReportedGoBack(id=uuid.uuid7(), happened_at=happened_at, **undone))
+    await record_restore_test(session, ReportedRestoreTest(id=uuid.uuid7(), outcome="passed", happened_at=happened_at))
 
 
 async def fill_calendar(session: AsyncSession) -> None:
@@ -285,10 +286,8 @@ async def fill_run_tables(session: AsyncSession, item_id: UUID) -> None:
             session, "people/Marta.md", "Prefers email", (RunAtWork(run_id, tainted=False, chat_id=None), None)
         )
     chat_id = (await session.execute(select(Chat.id).limit(1))).scalar_one()
-    in_chat = (
-        "INSERT INTO chat_cards (id, user_id, chat_id, decision_id) SELECT uuidv7(), user_id, :chat, id FROM decisions"
-    )
-    await session.execute(text(f"{in_chat} LIMIT 1"), {"chat": chat_id})
+    card = "INSERT INTO chat_cards (id, user_id, chat_id, decision_id)"
+    await session.execute(text(f"{card} SELECT uuidv7(), user_id, :chat, id FROM decisions LIMIT 1"), {"chat": chat_id})  # noqa: S608 - no input
     work = {"user_id": call["user_id"], "chat_id": chat_id, "run_id": run_id}
     await session.execute(insert(HandedWork).values(id=uuid.uuid7(), title="Skis", task="Compare", makes="It", **work))
     at_work = {"user_id": call["user_id"], "item_id": item_id, "run_id": run_id, "state": "working"}

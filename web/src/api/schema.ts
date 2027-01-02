@@ -6426,6 +6426,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/time-off/holidays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Holidays
+         * @description The public holidays calendars of your accounts, and what you said of them. One counts until you turn it off.
+         */
+        get: operations["get_holidays_api_time_off_holidays_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/time-off/holidays/calendars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Calendar
+         * @description Whether the holidays of a calendar are days off work.
+         */
+        put: operations["set_calendar_api_time_off_holidays_calendars_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/time-off/holidays/days/{day}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Day
+         * @description Whether you work on one date that is a holiday, that date alone.
+         */
+        put: operations["set_day_api_time_off_holidays_days__day__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/time-off/holidays/names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Holiday
+         * @description Whether you work on a holiday, every year.
+         */
+        put: operations["set_holiday_api_time_off_holidays_names_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/travel": {
         parameters: {
             query?: never;
@@ -7852,6 +7932,12 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** CalendarCounts */
+        CalendarCounts: {
+            calendar_id: components["schemas"]["CalendarId"];
+            /** Is On */
+            is_on: boolean;
+        };
         /** CalendarEventView */
         CalendarEventView: {
             /** Author */
@@ -7929,6 +8015,7 @@ export interface components {
             /** Untrusted */
             untrusted: boolean;
         };
+        CalendarId: string;
         /** CalendarView */
         CalendarView: {
             /** Color */
@@ -9204,6 +9291,8 @@ export interface components {
             events: components["schemas"]["CalendarEventView"][];
             /** Free */
             free: components["schemas"]["FreeTime"][] | null;
+            /** Off */
+            off: components["schemas"]["Off"][];
             /** Tasks */
             tasks: components["schemas"]["DayTask"][];
             /** Trips */
@@ -9231,6 +9320,11 @@ export interface components {
              * Format: uuid
              */
             window_id: string;
+        };
+        /** DayWorked */
+        DayWorked: {
+            /** Works */
+            works: boolean;
         };
         /** DaysPart */
         DaysPart: {
@@ -10681,6 +10775,44 @@ export interface components {
              * @default 0
              */
             tasks: number;
+        };
+        /** HolidayCalendarView */
+        HolidayCalendarView: {
+            /** Calendar Id */
+            calendar_id: string;
+            /** Holidays */
+            holidays: components["schemas"]["HolidayView"][];
+            /** Is On */
+            is_on: boolean;
+            /** Name */
+            name: string;
+        };
+        /** HolidayCounts */
+        HolidayCounts: {
+            calendar_id: components["schemas"]["CalendarId"];
+            /** Left Out */
+            left_out: boolean;
+            name: components["schemas"]["HolidayName"];
+        };
+        HolidayName: string;
+        /**
+         * HolidayView
+         * @description `next_on`: its next date the calendar has, None when none is ahead.
+         */
+        HolidayView: {
+            /** Left Out */
+            left_out: boolean;
+            /** Name */
+            name: string;
+            /** Next On */
+            next_on: string | null;
+        };
+        /** HolidaysView */
+        HolidaysView: {
+            /** Calendars */
+            calendars: components["schemas"]["HolidayCalendarView"][];
+            /** Worked */
+            worked: string[];
         };
         /**
          * HomeComputer
@@ -13351,6 +13483,32 @@ export interface components {
             status: components["schemas"]["OccurrenceStatus"];
         };
         /**
+         * Off
+         * @description A time a space is off. `title`: its event's, or the holiday's name.
+         */
+        Off: {
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Space */
+            space: string;
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Title */
+            title: string;
+            why: components["schemas"]["WhyOff"];
+        };
+        /**
          * OfferBeside
          * @description The task an offer is for, and what Jess would do: alone, and with your yes.
          */
@@ -14145,6 +14303,8 @@ export interface components {
              * Format: date
              */
             day: string;
+            /** Off */
+            off: components["schemas"]["Off"][];
             /** Spare Minutes */
             spare_minutes: number | null;
             /** Windows */
@@ -17755,6 +17915,11 @@ export interface components {
          */
         WhyObjective: "not_reached" | "goal";
         /**
+         * WhyOff
+         * @enum {string}
+         */
+        WhyOff: "time_off" | "holiday";
+        /**
          * WhyRefused
          * @enum {string}
          */
@@ -18055,6 +18220,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["GoalsReviewView"];
+        };
+        /** Written[HolidaysView] */
+        Written_HolidaysView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["HolidaysView"];
         };
         /** Written[ImportPartDetail] */
         Written_ImportPartDetail_: {
@@ -33972,6 +34145,148 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_holidays_api_time_off_holidays_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HolidaysView"];
+                };
+            };
+        };
+    };
+    set_calendar_api_time_off_holidays_calendars_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarCounts"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_HolidaysView_"];
+                };
+            };
+            /** @description No such public holidays calendar, or no such holiday in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_day_api_time_off_holidays_days__day__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DayWorked"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_HolidaysView_"];
+                };
+            };
+            /** @description `not_a_holiday`: no public holiday that counts is on that day */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_holiday_api_time_off_holidays_names_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HolidayCounts"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_HolidaysView_"];
+                };
+            };
+            /** @description No such public holidays calendar, or no such holiday in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

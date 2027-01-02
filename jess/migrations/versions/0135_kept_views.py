@@ -1,8 +1,8 @@
 """
 The views you keep, and the address of the app a tool opens
 
-Revision ID: 0134
-Revises: 0133
+Revision ID: 0135
+Revises: 0134
 Create Date: 2027-01-02
 """
 
@@ -20,8 +20,8 @@ from jess.migrations.user_data import (
     user_id_column,
 )
 
-revision: str = "0134"
-down_revision: str | None = "0133"
+revision: str = "0135"
+down_revision: str | None = "0134"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

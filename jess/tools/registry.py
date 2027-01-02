@@ -60,14 +60,13 @@ RUN_COMMANDS = frozenset(
         "conditions.watch",
         # What comes out of a part of a routine, on the page you gave it: the marked parts of one that has any
         "routines.keep",
-        # The weekly review, opened and settled in a chat, as you say there
+        # The weekly review, then the goals review, opened and settled in a chat, as you say there
         "reviews.open",
         "reviews.correct",
         "reviews.answer",
         "reviews.keep",
         "reviews.finish",
         "reviews.skip",
-        # And the goals review
         "reviews.say_how_it_went",
         "reviews.keep_quarter",
         "reviews.end_goal",
@@ -90,6 +89,8 @@ RUN_COMMANDS = frozenset(
         "blocks.unpin",
         "plan.write",
         "plan.next_week",
+        # The user works on one public holiday, as they say in a chat
+        "holidays.work",
         # The scripts Jess writes, once they passed their checks. From a run that read someone else's words, only a draft
         "library.keep",
         "library.keep_draft",
@@ -106,6 +107,7 @@ RUN_COMMANDS = frozenset(
         # What an effect did to an event of yours, which the turn's undo puts back: the write itself is the effect's
         "own_events.record",
         "own_events.record_told",
+        "time_off.record",
     }
 )
 
@@ -224,8 +226,7 @@ class Tool:
     function: ToolFunction[Any]
     given_to: frozenset[GivenTo]
     commands: frozenset[str]
-    # What it answers: whose words those types hold is declared in `jess.outside.sources`. None: nobody said, so all of
-    # it is someone else's
+    # What it answers: `jess.outside.sources` declares whose words those types hold. None: all of it is someone else's
     answers: Answers | None = None
     # It waits for you: the model gets your answer, not what the function returns
     waits: bool = False

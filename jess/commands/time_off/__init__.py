@@ -1,0 +1,13 @@
+"""
+When you are off, by space (features §7b; tech §3.11): an event in your calendar says it, and nothing is planned there.
+
+- `rows`: each period, tied to its event, and the command that adds one. `rules`: the shape of what may still happen.
+- `following`: the periods follow their events, in each sync. `off`: when each space is off, and why.
+- `adding`: the event Jess writes when you ask for time off.
+- `holidays`: the public holidays that count as days off work. `respecting`: what you said of them.
+- `candidates`: the ordinary events that may be time off. `looking`: what a model says of each. `found`: the card that asks.
+"""
+
+from jess.commands.time_off import adding, following, found, looking, respecting, rows
+
+__all__ = ["adding", "following", "found", "looking", "respecting", "rows"]
