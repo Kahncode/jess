@@ -138,6 +138,26 @@ A planned block that passed, its task not done ([features §7](../spec/features/
 - **By day:** `GET /api/plan/slipped/{day}` (`slipped_day.py`) has what passed that day, how often each was put off, where each went, and the calendar that can't be read when that is why something waits.
 - **Tests:** `tests/test_slipped.py` (each case, Undo and Google, an unread calendar) and `tests/test_slipped_never.py` (a property test: nothing else moves, and no new time is past, after its due date or against a rule).
 
+## What is learned
+
+How long things take you, and how much you get done ([features §9c](../spec/features/04-delegation.md), [tech §3.8, §3.9](../spec/technical/03-time.md), [D201, D202](../spec/decisions.md); migration 0128): `jess/commands/pace/`. Statistics alone: no model is called.
+
+- **When:** the routine `plan.learn` (`learning.py`), turned on with the daily check, each day at 03:30 UTC, before it. Turned off, it stays off, and plans go on with what was learned last.
+- **What happened** is kept first (`keeping.py`, `happened.py`), the last 14 days anew each night, so what you say or undo a little later still counts:
+  - `finished_tasks`: each task done, or occurrence of it, with its estimate as said, the planned time it had and how much of it was over when it was done, the wrap's answer, and how often its blocks were moved, resized, split, slipped, or taken by an event.
+  - `day_times`: where each past day's time went: done, slipped, slipped with an event in its place, and the minutes of meetings. A day your calendars don't tell stays as it was.
+  - `block_changes`: each block you move or give another length, in Jess or in Google, written and undone with the change itself (`changes.py`). A shorter block of a task that can be split is a split: it says nothing of the task's length.
+- **How long it took** (`ratios.py`): what you answered in the wrap, beside the time it had (30% more or less); else the length you gave its blocks; else its planned time up to when you ticked it, which counts half. A time that slipped was no work, but for the last one of a task ticked within a day. One ticked as it began tells nothing.
+- **The ratios:** for everything, each mode, and each project in each mode, against the estimate as said, between a third and three. Each starts at 1, which counts as six tasks seen, and leans on the wider one without its own tasks (`leaning.py`). So one task, however late, makes the next ones at most a fifth longer. What is 8 weeks older counts half.
+- **The length planned** is `Wanted.length`: the estimate by the ratio of its project in its mode, or of its mode, or of everything, to 5 minutes. `estimate_min` is never changed: `GET /api/items/{id}` has it, and `planned_min` beside it. A block whose length you set keeps it. What is learned after a task was planned is given to it by the next replan, never by a card.
+- **How much gets done** (`amounts.py`): a day something of yours slipped on counts for what was done in it, by corrected length, with its meetings and breaks. A day all done counts only when it is more than was thought. It starts at the daily limit, which counts as six days, and is never over it nor under a quarter of it. What is 4 weeks older counts half. The same for each weekday, which leans on the others, and, by tasks alone, for each mode and each window.
+- **In a plan** (`planning/capacity.py`): `gather` adds a limit for each day, and for a mode or a window that holds less than the day, as rules "when possible" that come from none of yours: so the result never lists them as relaxed, and no card offers an exception. Each is less a buffer, a quarter of how far apart the lengths were, 20% at most. With nothing learned there is none of them, and no daily limit on the whole day and everything means none either.
+- **Days left out:** another part registers a function with `leave_out`, which gives the days nothing is learned from. None does yet.
+- **The API:** `GET /api/plan/learned` has the usual day, what it is planned up to, and each ratio, with how many days or tasks each rests on.
+- **Tests:** `tests/test_pace.py` (ten weeks of writing that takes half as long again, one very late task, and property tests of the bounds), `tests/test_pace_plan.py` (from a block made longer to the next plan, an event in a task's place, a day filled up to what gets done).
+
+**Not yet:** overtime (D205), days off and trips left out (M17), and their screens.
+
 ## Free times for a meeting
 
 Three times to offer someone in a message ([features §14](../spec/features/05-routines-and-daily-work.md); migration 0071): `jess/commands/free_times/`, given by the tool `calendar_free_times` (`jess/tools/free_times.py`) to every run but a sub-run. Code finds them, on the [solver](#the-solver): no model does.

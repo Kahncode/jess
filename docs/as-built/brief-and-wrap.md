@@ -35,7 +35,7 @@ Each shows nothing when it has nothing. "Coming up", "To decide", "Waiting on ot
 | `wrap.tomorrow` | the first thing, when to leave, and that a spending limit stops [the research before its tasks](task-research.md) |
 
 - **Would miss its due date:** it is overdue, the last replan flagged it, or it is due within seven days with some of its work not planned before then.
-- **How long it took:** with three tasks done or more, up to three rows, never all, have `asks: "took"`: the longest that have an estimate. `POST /api/items/{id}/took` (`items.took`) keeps `quicker`, `about_right` or `longer` on the task (409 `not_done` before it is done). Nothing reads it yet.
+- **How long it took:** with three tasks done or more, up to three rows, never all, have `asks: "took"`: the longest that have an estimate. `POST /api/items/{id}/took` (`items.took`) keeps `quicker`, `about_right` or `longer` on the task (409 `not_done` before it is done). [The next night](scheduling.md#what-is-learned) learns from it.
 - **A day with nothing** planned, done, slipped or begun by Jess, and no notes to say that they never came, is one line in the wrap, `silent`, with no notification. A calendar that can't be read isn't such a day, nor one before a day whose research a spending limit stops. The built-in parts aren't asked, so an open question or a message to send isn't shown that evening. The parts of your own still run.
 - **The wrap's day** ends at 04:00, for work that ends past midnight. All its parts take it from `briefing/evening.py`: at midnight, tomorrow is the day that just began.
 
@@ -59,4 +59,4 @@ The messages only you can send: a message [handed to you for WhatsApp](mail-repl
 
 Their screens are [Today's](frontend.md).
 
-**Not yet:** weather and news (M14), and learning from how long tasks took (M16).
+**Not yet:** weather and news (M14).

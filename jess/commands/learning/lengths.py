@@ -2,7 +2,7 @@
 Usual lengths (tech §3.8): how long a kind of work takes in a project, from the tasks already done.
 
 The median of the lengths they had when they were finished, which you may have corrected. What planned blocks and their
-changes say comes in M16.
+changes say corrects them in a plan (`jess.commands.pace`).
 """
 
 from collections import defaultdict

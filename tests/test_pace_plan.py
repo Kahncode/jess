@@ -1,9 +1,10 @@
 """What was learned in a plan: from the time a task took to the next week's blocks (tech §3.8, §3.9; D201, D202)."""
 
 from collections.abc import AsyncIterator
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from uuid import UUID, uuid7
 
 import psycopg
 import pytest
@@ -25,7 +26,7 @@ from tests.planning_desk import PlanningDesk, at, planning_desk
 
 @pytest.fixture
 async def desk(
-    settings: JessSettings, database: Database, user_id: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[PlanningDesk]:
     async with planning_desk(settings, database, user_id, tmp_path) as desk:
         monkeypatch.setattr(clock, "now", lambda: desk.now)
@@ -45,6 +46,7 @@ async def learned(desk: PlanningDesk) -> dict[str, Any]:
 
 async def finish(desk: PlanningDesk, kept: ScratchDatabase, title: str, done_at: datetime) -> None:
     """Done then: a change takes the database's own clock, and its trigger lets no test write another."""
+    desk.now = done_at
     await desk.run(Complete(item_id=desk.ids[title]))
     with psycopg.connect(libpq(kept.admin_url)) as connection:
         connection.execute("SET LOCAL session_replication_role = replica")
@@ -148,3 +150,27 @@ async def test_each_length_you_give_a_block_is_noted_and_undone_with_it(desk: Pl
     assert sorted(noted) == [("longer", 60, 120), ("moved", 60, 60), ("split", 60, 30)]
     assert (await desk.desk.undo(split)).status_code == 200
     assert {row.kind for row in await desk.desk.rows(BlockChange)} == {"longer", "moved"}
+
+
+async def test_a_wrong_estimate_on_what_was_done_isnt_taken_for_doing_less(desk: PlanningDesk) -> None:
+    item_id, mode = await desk.task("Old", 60), Mode.DEEP
+    user = {"user_id": desk.desk.copy.user}
+    days = [date(2026, 11, 2) + timedelta(days=each) for each in range(20)]
+    of = user | {"item_id": item_id, "mode": mode}
+    done = [of | {"day": day, "what": "done", "minutes": 60, "said_min": 60} for day in days for _ in range(3)]
+    missed = [of | {"day": day, "what": "slipped", "minutes": 60, "said_min": None} for day in days]
+    async with desk.work.transaction() as session:
+        for rows in (done, missed):
+            await session.execute(insert(DayTime), [{"id": uuid7()} | each for each in rows])
+    await night(desk, desk.now)
+    as_said = (await learned(desk))["usual_day"]["minutes"]
+
+    counts = dict.fromkeys(("moved", "split", "slipped", "event_there"), 0) | {"resized": 1}
+    took = {"said_min": 60, "planned_min": 120, "spent_min": 120} | counts
+    finished = [
+        of | took | {"day": day, "done_at": datetime(day.year, day.month, day.day, 17, tzinfo=UTC)} for day in days
+    ]
+    async with desk.work.transaction() as session:
+        await session.execute(insert(FinishedTask), [{"id": uuid7()} | each for each in finished])
+    await night(desk, desk.now)
+    assert as_said < (await learned(desk))["usual_day"]["minutes"] <= 480
