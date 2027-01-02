@@ -11,6 +11,7 @@ import type { Choice, Entry } from "../menu";
 import type { Occurrence } from "../repeats";
 import { OPEN } from "../search";
 import type { Finish } from "../use-finish";
+import { refusedWords } from "./refused";
 import { canSplit, type Split } from "./split";
 import { type ItemWrites, useItemWrites } from "../writes";
 
@@ -27,8 +28,6 @@ export type Panel =
   | "blocked"
   | "measure"
   | null;
-
-const FAILED = "That didn't go through. Try again.";
 
 export interface More {
   panel: Panel;
@@ -51,8 +50,8 @@ export function useMore(): More {
   const [failed, setFailed] = useState<string | null>(null);
   const run = (write: (w: ItemWrites) => Promise<unknown>) => {
     setFailed(null);
-    write(writes).catch(() => {
-      setFailed(FAILED);
+    write(writes).catch((error: unknown) => {
+      setFailed(refusedWords(error));
     });
   };
   const moveOne = (occurrence: Occurrence) => {

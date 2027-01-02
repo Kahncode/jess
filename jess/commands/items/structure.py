@@ -11,6 +11,7 @@ from uuid import UUID
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.items.circles import check_moved
 from jess.commands.items.common import (
     ItemView,
     Preset,
@@ -50,6 +51,29 @@ async def _move_tree(session: AsyncSession, item_id: UUID, space_id: UUID) -> in
     return (await session.execute(statement)).rowcount  # pyright: ignore[reportAttributeAccessIssue]
 
 
+async def _new_parent(session: AsyncSession, item_id: UUID, parent_id: UUID) -> Item:
+    parent = await get_item(session, parent_id)
+    if await count(session, select(Item.id).where(Item.id.in_(subtree(item_id)), Item.id == parent.id)):
+        raise ParentLoopError
+    if parent.status == Status.DROPPED:
+        raise ParentDroppedError(parent)
+    return parent
+
+
+async def put_under(session: AsyncSession, item_id: UUID, parent_id: UUID | None) -> str:
+    """`ChangeParent` without `check_moved`, which the caller runs once all that moves has: what it did, in words."""
+    # Locked first, so two requests can't make a loop together: the second one sees what the first did
+    await lock_tree(session)
+    item = await get_item(session, item_id)
+    title = quoted(item.title)
+    parent = None if parent_id is None else await _new_parent(session, item.id, parent_id)
+    await session.execute(update(Item).where(Item.id == item.id).values(parent_id=parent_id))
+    if parent is None:
+        return f"Moved {title} out of its parent"
+    await _move_tree(session, item.id, parent.space_id)
+    return f"Moved {title} into {quoted(parent.title)}"
+
+
 class ChangeParent(Command[ItemView]):
     """Put the item under another parent, or under none. It moves to the parent's space, with everything under it."""
 
@@ -57,25 +81,10 @@ class ChangeParent(Command[ItemView]):
     item_id: UUID
     parent_id: UUID | None
 
-    async def _parent(self, session: AsyncSession, item_id: UUID) -> Item:
-        parent = await get_item(session, self.parent_id)  # pyright: ignore[reportArgumentType]
-        if await count(session, select(Item.id).where(Item.id.in_(subtree(item_id)), Item.id == parent.id)):
-            raise ParentLoopError
-        if parent.status == Status.DROPPED:
-            raise ParentDroppedError(parent)
-        return parent
-
     async def apply(self, session: AsyncSession) -> Done[ItemView]:
-        # Locked first, so two requests can't make a loop together: the second one sees what the first did
-        await lock_tree(session)
+        summary = await put_under(session, self.item_id, self.parent_id)
+        await check_moved(session, [self.item_id])
         item = await get_item(session, self.item_id)
-        summary = f"Moved {quoted(item.title)} out of its parent"
-        parent = None if self.parent_id is None else await self._parent(session, item.id)
-        await session.execute(update(Item).where(Item.id == item.id).values(parent_id=self.parent_id))
-        if parent is not None:
-            await _move_tree(session, item.id, parent.space_id)
-            summary = f"Moved {quoted(item.title)} into {quoted(parent.title)}"
-        item = await get_item(session, item.id)
         return Done(summary, view(item), space_id=item.space_id)
 
     @classmethod
@@ -94,6 +103,8 @@ class MoveToSpace(Command[ItemView]):
     space_id: UUID
 
     async def apply(self, session: AsyncSession) -> Done[ItemView]:
+        # As it may leave its parent
+        await lock_tree(session)
         item = await get_item(session, self.item_id)
         name = await _space_name(session, self.space_id)
         summary = f'Moved {quoted(item.title)} to "{name}"'
@@ -101,6 +112,7 @@ class MoveToSpace(Command[ItemView]):
             # One change set, so one undo puts it back in its parent: an item always has its parent's space
             parent = await get_item(session, item.parent_id)
             await session.execute(update(Item).where(Item.id == item.id).values(parent_id=None))
+            await check_moved(session, [item.id])
             summary = f'Moved {quoted(item.title)} out of {quoted(parent.title)} to "{name}"'
         moved = await _move_tree(session, item.id, self.space_id)
         if moved > 1:

@@ -83,13 +83,14 @@ it("says what it still waits for, leads there, and removes one", async () => {
 
 it("names what a loop goes through", async () => {
   const fake = open([{ id: "l1", from: "invite", to: "menus" }]);
-  fake.loop = ["venue", "menus", "invite"];
+  fake.loop = ["venue", "menus", "guests", "invite"];
+  fake.inNext = "menus";
   const blocked = await part();
   fireEvent.click(blocked.getByRole("button", { name: "Edit what blocks it" }));
   const field = blocked.getByRole("textbox", { name: "Add what has to come first" });
   fireEvent.change(field, { target: { value: "venue" } });
   fireEvent.click(await blocked.findByRole("button", { name: "Add Book the venue" }));
   expect(await blocked.findByRole("alert")).toHaveTextContent(
-    `"Book the venue" already waits for "Print the menus", which waits for this one. They can't wait for each other.`,
+    `"Book the venue" already waits for "Print the menus", which is in "Agree the guest list", which waits for this one. They can't wait for each other.`,
   );
 });

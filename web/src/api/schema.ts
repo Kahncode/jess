@@ -2661,6 +2661,8 @@ export interface paths {
         /**
          * Change Parent
          * @description Refused with 409 `parent_loop` when the parent is the item or under it.
+         *
+         *     And with 409 `blocks_loop` or `blocks_what_is_in_it`, as a link is, when something would wait for itself there.
          */
         put: operations["change_parent_api_items__item_id__parent_put"];
         post?: never;
@@ -2826,6 +2828,8 @@ export interface paths {
         /**
          * Move To Space
          * @description Moves the item out of its parent, if it has one, in the same change set.
+         *
+         *     Refused with 409 `blocks_loop` when something would then wait for itself.
          */
         put: operations["move_to_space_api_items__item_id__space_put"];
         post?: never;
@@ -3354,7 +3358,9 @@ export interface paths {
         put?: never;
         /**
          * Link
-         * @description Refused with 409 `blocks_loop` when the items would block each other, even through others: `chain` says through which.
+         * @description Refused with 409 `blocks_loop` when the items would block each other, even through others or what they are in.
+         *
+         *     `chain` says through which: each waits for the next, or is in it (`is_in_next`).
          *
          *     And with 409 `blocks_what_is_in_it` when the one that waits is in the other.
          */

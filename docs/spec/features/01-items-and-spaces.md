@@ -85,7 +85,7 @@ blocks, each a link to that item with its status, and you add or remove them the
 Undo. Jess can also propose some when it breaks work down. Something blocked is never planned before what blocks it, and
 says what it waits for. Two items can't block each other, directly or through others: Jess refuses and says which ones
 would. A blocker done or dropped no longer blocks. What is in a blocked item waits with it, and nothing waits for what
-it is itself in.
+it is itself in, so a move that would make two items wait for each other is refused too.
 
 **Dropping.** Drop is the only way to get rid of an item; there is no delete. A dropped item leaves your lists with
 everything under it, and can be brought back.

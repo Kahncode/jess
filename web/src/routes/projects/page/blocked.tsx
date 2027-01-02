@@ -6,7 +6,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
-import { ApiError, type Schemas } from "@/api/client";
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
 import { Warning } from "@/components/surfaces";
@@ -17,12 +16,11 @@ import { OPEN } from "../search";
 import { linkedWords } from "../words";
 import { useItemWrites } from "../writes";
 import type { More } from "./more";
+import { FAILED, refusedWords } from "./refused";
 
 type LinkOut = Detail["links"][number];
-type Ref = Schemas["ItemRef"];
 
 const SHOWN = 6;
-const FAILED = "That didn't go through. Try again.";
 
 interface Side {
   /** Whether the other items block this one, or wait for it. */
@@ -37,20 +35,6 @@ const HOLDS: Side = { blocks: false, name: "blocks", add: "Add what has to wait"
 /** The links of one side, in the order they were made. */
 const linksOf = (item: Detail, { blocks }: Side) =>
   item.links.filter((each) => each.kind === "blocks" && (each.direction === "from") === blocks);
-
-/** Why a link was refused, in words: a loop names each item it goes through. */
-function refusedWords(error: unknown, item: Detail, other: Item): string {
-  const { code, body } = error instanceof ApiError ? error : { code: null, body: null };
-  if (code === "blocks_what_is_in_it")
-    return "One of these is in the other, so it can't wait for it.";
-  const chain = (body as { chain?: Ref[] } | null)?.chain;
-  if (code !== "blocks_loop" || !chain || chain.length < 2) return FAILED;
-  const name = ({ id, title }: Ref) => (id === item.id ? "this one" : `"${title}"`);
-  const [first = other, ...rest] = chain;
-  const start = first.id === item.id ? "This one" : name(first);
-  const waits = rest.map(name).join(", which waits for ");
-  return `${start} already waits for ${waits}. They can't wait for each other.`;
-}
 
 function Row({ link, side, onRemove }: { link: LinkOut; side: Side; onRemove?: () => void }) {
   const format = useFormat();
@@ -162,7 +146,7 @@ function Editing({ item, side, focused }: { item: Detail; side: Side; focused: b
     setRefused(null);
     const [from, to] = side.blocks ? [other.id, item.id] : [item.id, other.id];
     writes.block(from, to).catch((error: unknown) => {
-      setRefused(refusedWords(error, item, other));
+      setRefused(refusedWords(error, item.id));
     });
   };
   const remove = (link: LinkOut) => {

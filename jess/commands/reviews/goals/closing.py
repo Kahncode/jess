@@ -14,10 +14,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.goals.views import Goals, read_all
 from jess.commands.goals.work import GOALS
+from jess.commands.items.circles import check_moved
 from jess.commands.items.common import OPEN_STATUSES, Preset, get_item, quoted
 from jess.commands.items.lifecycle import Complete
 from jess.commands.items.links import LinkKind
-from jess.commands.items.structure import ChangeParent
+from jess.commands.items.structure import put_under
 from jess.commands.items.time_boxes import is_quarter, year_from
 from jess.commands.layer import Command, CommandError, Done
 from jess.commands.reviews.goals.making import NewGoal, make_goal, serve
@@ -48,12 +49,14 @@ class NotTheLastError(CommandError):
 async def _end(session: AsyncSession, goals: Goals, goal: Item, after: UUID | None) -> None:
     """Finish it. What is open in it goes to the goal set after it, or to what it was in."""
     tree, ends, left = goals.served.tree, [goal.id], list(goals.served.tree.under.get(goal.id, ()))
+    moved: list[UUID] = []
     while left:
         each = left.pop()
         if _is_key_result(goals, each):
             ends.append(each)
         elif tree.rows[each].status in OPEN_STATUSES:
-            await ChangeParent(item_id=each, parent_id=after or goal.parent_id).apply(session)
+            await put_under(session, each, after or goal.parent_id)
+            moved.append(each)
             continue
         left += tree.under.get(each, ())
     if after is not None:
@@ -65,6 +68,8 @@ async def _end(session: AsyncSession, goals: Goals, goal: Item, after: UUID | No
     # From the inside out: one with something open in it isn't finished
     for each in reversed(ends):
         await Complete(item_id=each).apply(session)
+    # Only now: halfway, one could wait for another that has yet to move
+    await check_moved(session, moved)
 
 
 def _is_key_result(goals: Goals, item_id: UUID) -> bool:

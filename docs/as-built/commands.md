@@ -26,17 +26,22 @@ A link of kind `blocks` (D220, `jess/commands/items/links.py`): one item has to 
   tasks, its other tasks don't.
 - **On its page:** `GET /api/items/{id}` gives each link's other item with its state, its next planned time, when it was
   done and whom it waits on; and in `waits_above`, what the item waits for by what it is in.
-- **Changed** by `POST /api/links` and `DELETE /api/links/{id}`, each with Undo. Refused, with the items' names:
-  - `blocks_loop`, when they would wait for each other: `chain` has each item that already waits for the next. A key of
-    another agent's gets only those it can see;
+- **Changed** by `POST /api/links` and `DELETE /api/links/{id}`, each with Undo.
+- **Nothing waits for itself** (`jess/commands/items/circles.py`), through links or through what an item is in: it waits
+  for what blocks what it is in, and ends after all that is in it. Refused, with the items' names:
+  - `blocks_loop`: `chain` has each item that waits for the next, or is in it (`is_in_next`). A key of another agent's
+    gets only those it can see;
   - `blocks_what_is_in_it`, when the one that would wait is in the other.
+- **Checked** as a link is made, done and dropped items included, as they may be opened again; and as an item moves into
+  a parent or out of one, for it and all that is in it, among what is open.
 - **In chats and runs:** `items_read` reads them and `items_set_blockers` adds and removes them
   (`jess/tools/blockers.py`), found by name with `items_search`. `items_split` links the steps it adds. Another agent's
   key changes them with `after` ([agents' keys](agent-keys.md)).
 - **Followed by** [the plan](replanning.md#replanning), [the next step](next-step.md) and
   [Jess's own tasks](own-tasks.md#what-holds-it).
 - **On screen:** [the item's page](web-plan.md#what-blocks-it).
-- **Tests:** `tests/test_blockers.py`, `tests/test_items.py`, `tests/test_next_step.py`.
+- **Tests:** `tests/test_blockers.py`, `tests/test_circles.py`, `tests/test_items.py`,
+  `tests/test_next_step.py`.
 
 ## The command layer
 

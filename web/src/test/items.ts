@@ -80,8 +80,9 @@ export class FakeItems {
   private made = 0;
   /** What blocks what. */
   links: { id: string; from: string; to: string }[] = [];
-  /** Why the next link is refused: the chain it would close. */
+  /** Why the next link is refused: the chain it would close, and the one in it that is in the next. */
   loop: string[] | null = null;
+  inNext: string | null = null;
   /** What the people of an item are called, by their ids. */
   readonly names: Record<string, string> = {};
 
@@ -127,7 +128,11 @@ export class FakeItems {
       this.links = this.links.filter((each) => each.id !== id);
       return this.written(null, "Unlinked");
     }
-    const chain = this.loop?.map((each) => ({ id: each, title: this.items.get(each)?.title }));
+    const chain = this.loop?.map((each) => ({
+      id: each,
+      title: this.items.get(each)?.title,
+      is_in_next: each === this.inNext,
+    }));
     if (chain) return Response.json({ error: "blocks_loop", chain }, { status: 409 });
     const { from_item_id: from, to_item_id: to } = body as Schemas["Link"];
     this.links.push({ id: `link-${String(++this.made)}`, from, to });

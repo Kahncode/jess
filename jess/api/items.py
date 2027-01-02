@@ -250,13 +250,21 @@ async def set_people(session: Session, item_id: UUID, body: People) -> Written[I
 
 @router.put("/{item_id}/parent", responses=REFUSED)
 async def change_parent(session: Session, item_id: UUID, body: Parent) -> Written[ItemView]:
-    """Refused with 409 `parent_loop` when the parent is the item or under it."""
+    """
+    Refused with 409 `parent_loop` when the parent is the item or under it.
+
+    And with 409 `blocks_loop` or `blocks_what_is_in_it`, as a link is, when something would wait for itself there.
+    """
     return await run(session, ChangeParent(item_id=item_id, parent_id=body.parent_id))
 
 
 @router.put("/{item_id}/space", responses=REFUSED)
 async def move_to_space(session: Session, item_id: UUID, body: SpaceMove) -> Written[ItemView]:
-    """Moves the item out of its parent, if it has one, in the same change set."""
+    """
+    Moves the item out of its parent, if it has one, in the same change set.
+
+    Refused with 409 `blocks_loop` when something would then wait for itself.
+    """
     return await run(session, MoveToSpace(item_id=item_id, space_id=body.space_id))
 
 

@@ -114,7 +114,8 @@ neither.
   or Add. Each link is saved at once, with its Undo.
 - It says how many it still waits for, and which item holds it when that is by what it is in. Jess's part names
   them too.
-- A loop is refused in words, naming every item it goes through ([as built](commands.md#what-blocks-an-item)).
+- A loop is refused in words, naming every item it goes through ([as built](commands.md#what-blocks-an-item)), also when
+  a move to another project would make it (`page/refused.ts`).
 - Tests: `blocked.test.tsx`.
 
 ### How a goal goes

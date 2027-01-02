@@ -13,9 +13,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands import Actor, Command, execute, undo
 from jess.commands.items.change import ChangeItem
+from jess.commands.items.circles import BlocksLoopError, BlocksWhatIsInItError
 from jess.commands.items.common import Owner, Preset, Status
 from jess.commands.items.lifecycle import BringBack, Complete, Drop, OpenItemsError
-from jess.commands.items.links import BlocksLoopError, BlocksWhatIsInItError, Link, LinkKind
+from jess.commands.items.links import Link, LinkKind
 from jess.commands.items.structure import ChangeParent, MoveToSpace, ParentLoopError
 from jess.commands.items.waiting import SetWaiting
 from jess.commands.layer import ChangeSetRow, RuleBrokenError, recording
