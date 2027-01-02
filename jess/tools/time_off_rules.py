@@ -31,7 +31,7 @@ from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.scheduling import spans
 from jess.commands.time_off.off import read_periods
 from jess.commands.time_off.offering import note_offered
-from jess.commands.time_off.rules import TimeOffRules
+from jess.commands.time_off.rules import ExceptionKind, TimeOffRules
 from jess.commands.time_off.understanding import Understood, understand
 from jess.commands.zones import zone_or_utc
 from jess.db.calendar_models import CalendarEventRow
@@ -81,6 +81,8 @@ class RulesAsked(BaseModel):
 
 
 # The user's own words, and what code made of them: no title
+declare(ExceptionKind, Whose.YOURS)
+declare(TimeOffListed, Whose.YOURS)
 declare(TimesOff, Whose.YOURS)
 declare(RulesAsked, Whose.YOURS)
 
