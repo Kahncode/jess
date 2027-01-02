@@ -10,10 +10,11 @@ from httpx2 import AsyncClient
 from sqlalchemy import event
 
 from jess.commands.items.common import Owner, Preset
+from jess.commands.items.filters import ItemFilter
 from jess.commands.items.labels import LabelItem
 from jess.commands.items.lifecycle import Complete, Drop
 from jess.commands.items.links import Link, LinkKind
-from jess.commands.items.lists import ItemFilter, list_items
+from jess.commands.items.lists import list_items
 from jess.db.database import Database
 from tests.conftest import write_headers
 from tests.items import big_project, item, run, space
@@ -100,7 +101,7 @@ async def test_a_waiting_item_comes_with_its_open_wait(api: AsyncClient, ids: Id
     assert {entry["title"]: entry["wait"] for entry in listed} == {"Outline": wait, "Handouts": None, "Print": None}
 
 
-async def test_a_list_of_2000_items_takes_seven_queries(database: Database, user_id: UUID) -> None:
+async def test_a_list_of_2000_items_takes_nine_queries(database: Database, user_id: UUID) -> None:
     async with database.transaction(user_id=user_id) as session:
         project = await big_project(session, await space(session, "Work"), size=2000)
         await run(session, LabelItem(item_id=project, name="Big"))
@@ -120,4 +121,4 @@ async def test_a_list_of_2000_items_takes_seven_queries(database: Database, user
     assert step is not None
     assert step.step is not None
     assert step.step.title == "Part 1 task 1"
-    assert len(statements) == 7
+    assert len(statements) == 9

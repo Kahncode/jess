@@ -211,6 +211,8 @@
 .p-event[data-movable] { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .p-event[data-moving] { opacity: 0.45; cursor: grabbing; }
 .p-event.landing { inset-inline: 3px; z-index: 3; pointer-events: none; background: var(--accent-soft); box-shadow: var(--shadow-popover); }
+:is(.p-event, .p-allday)[data-faded] { opacity: 0.4; }
+:is(.p-event, .p-allday)[data-faded]:is(:hover, :focus-visible, [aria-current]) { opacity: 1; }
 :is(.p-event, .p-allday)[data-stale] { border-style: dashed; }
 .p-event.jess[data-clash] { border-color: var(--status-soon); }
 .muted-day .p-event.jess:not(.done) { border-style: dashed; border-color: var(--ink-muted); background: var(--paper); }

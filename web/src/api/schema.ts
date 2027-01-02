@@ -3989,7 +3989,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/models/key/fields": {
+    "/api/models/lists/{slot}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Order Models
+         * @description The first is tried first.
+         */
+        put: operations["order_models_api_models_lists__slot__put"];
+        /**
+         * Add Model
+         * @description At the end of the main list, the cheap one, or a role's own. One that is there already moves.
+         */
+        post: operations["add_model_api_models_lists__slot__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/lists/{slot}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove Model */
+        post: operations["remove_model_api_models_lists__slot__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Places
+         * @description Where models can come from, and what each keeps of what it is sent.
+         */
+        get: operations["get_places_api_models_places_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/places/{place}/fields": {
         parameters: {
             query?: never;
             header?: never;
@@ -4000,16 +4061,16 @@ export interface paths {
         put?: never;
         /**
          * Open Models Key Field
-         * @description Open a secure field for OpenRouter's key, in place of the one there was. Test it once saved.
+         * @description Open a secure field for the place's key, in place of the one there was. Test it once saved.
          */
-        post: operations["open_models_key_field_api_models_key_fields_post"];
+        post: operations["open_models_key_field_api_models_places__place__fields_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/models/key/test": {
+    "/api/models/places/{place}/test": {
         parameters: {
             query?: never;
             header?: never;
@@ -4020,9 +4081,9 @@ export interface paths {
         put?: never;
         /**
          * Test Models Key
-         * @description Try the key and its credit, which costs nothing, then read the models: from then on, they are read daily.
+         * @description Try the key, which costs nothing, then read the place's models: from then on, they are read daily.
          */
-        post: operations["test_models_key_api_models_key_test_post"];
+        post: operations["test_models_key_api_models_places__place__test_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4038,7 +4099,7 @@ export interface paths {
         };
         /**
          * Get Roles
-         * @description The main and the cheap model, and the roles this release uses, each with its own model if it has one.
+         * @description The main and the cheap models, and the roles this release uses, each with its own models if it has some.
          */
         get: operations["get_roles_api_models_roles_get"];
         put?: never;
@@ -4046,7 +4107,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Pick Models */
+        /**
+         * Pick Models
+         * @description The first of the main list, the first of the cheap one, or both. The rest of each list stays.
+         */
         patch: operations["pick_models_api_models_roles_patch"];
         trace?: never;
     };
@@ -6919,6 +6983,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Views
+         * @description Every view you keep, in your order.
+         */
+        get: operations["get_views_api_views_get"];
+        put?: never;
+        /**
+         * Keep View
+         * @description Refused with 409 `view_name_taken` when another view has that name, whatever its case.
+         */
+        post: operations["keep_view_api_views_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/views/{view_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete View */
+        delete: operations["delete_view_api_views__view_id__delete"];
+        options?: never;
+        head?: never;
+        /** Change View */
+        patch: operations["change_view_api_views__view_id__patch"];
+        trace?: never;
+    };
+    "/api/views/{view_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move View */
+        post: operations["move_view_api_views__view_id__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/weeks/{week}/objectives": {
         parameters: {
             query?: never;
@@ -7638,6 +7761,16 @@ export interface components {
             /** Summary */
             summary: string;
         };
+        /** AnsweredBy */
+        AnsweredBy: {
+            /** Instead */
+            instead: boolean;
+            /** Model */
+            model: string;
+            place: components["schemas"]["Place"];
+            /** Role */
+            role: string;
+        };
         AnyBecomes: components["schemas"]["TaskBecomes"] | components["schemas"]["RuleBecomes"] | components["schemas"]["NoteBecomes"] | components["schemas"]["CoreBecomes"] | components["schemas"]["FileBecomes"] | components["schemas"]["WorkBecomes"];
         AnyParameters: components["schemas"]["HoursRule"] | components["schemas"]["GapRule"] | components["schemas"]["NoGoRule"] | components["schemas"]["LimitDayRule"] | components["schemas"]["LimitTravelDayRule"] | components["schemas"]["LimitWeekRule"] | components["schemas"]["LongestTaskRule"] | components["schemas"]["PreferredRule"] | components["schemas"]["LongestWithoutBreakRule"] | components["schemas"]["BreakPerHourRule"] | components["schemas"]["OwnWordsRule"];
         /**
@@ -7922,7 +8055,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ImportPartBeside"] | components["schemas"]["ImportBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["TripBeside"] | components["schemas"]["DeviceBeside"] | components["schemas"]["WaitsBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["ChangeBeside"] | components["schemas"]["OfferBeside"] | components["schemas"]["WorkBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["HomeRouteBeside"] | components["schemas"]["FoundBeside"] | components["schemas"]["ModelBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ImportPartBeside"] | components["schemas"]["ImportBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["TripBeside"] | components["schemas"]["DeviceBeside"] | components["schemas"]["WaitsBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["ChangeBeside"] | components["schemas"]["OfferBeside"] | components["schemas"]["WorkBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["HomeRouteBeside"] | components["schemas"]["FoundBeside"] | components["schemas"]["ModelBeside"] | components["schemas"]["TimeOffRulesBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -8204,6 +8337,11 @@ export interface components {
             /** Name */
             name: string;
             problem: components["schemas"]["Problem"] | null;
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
             /** Untrusted */
             untrusted: boolean;
         };
@@ -8447,8 +8585,7 @@ export interface components {
          */
         ChangeChat: {
             guide?: components["schemas"]["GuideContext"] | null;
-            /** Model */
-            model?: string | null;
+            model?: components["schemas"]["Pick"] | null;
         };
         /** ChangeOut */
         ChangeOut: {
@@ -8774,8 +8911,7 @@ export interface components {
             made: components["schemas"]["Made"] | null;
             /** Messages */
             messages: components["schemas"]["MessageView"][];
-            /** Model */
-            model: string | null;
+            model: components["schemas"]["Pick"] | null;
             page: components["schemas"]["PageName"] | null;
             question: components["schemas"]["DecisionView"] | null;
             /** Replying */
@@ -8826,13 +8962,11 @@ export interface components {
         /** ChoicesView */
         ChoicesView: {
             /** Cheap */
-            cheap: string | null;
+            cheap: components["schemas"]["PickView"][];
             /** Cheapest Speech */
             cheapest_speech: string | null;
-            /** Gone */
-            gone: string[];
             /** Main */
-            main: string | null;
+            main: components["schemas"]["PickView"][];
             /** Roles */
             roles: components["schemas"]["RoleView"][];
         };
@@ -9838,6 +9972,11 @@ export interface components {
             folders: components["schemas"]["PickedFolder"][];
             problem: components["schemas"]["ProblemView"] | null;
         };
+        /**
+         * DueWhen
+         * @enum {string}
+         */
+        DueWhen: "this_month";
         /** @enum {string} */
         DumpState: "there" | "deleted" | "missing";
         /** @enum {string} */
@@ -11804,12 +11943,15 @@ export interface components {
             place_id: string | null;
             /** Plan From */
             plan_from: string | null;
+            planned: components["schemas"]["PlannedTimes"] | null;
             preset: components["schemas"]["Preset"];
             priority: components["schemas"]["Priority"] | null;
             progress: components["schemas"]["Progress"] | null;
             /** Reach People */
             reach_people: boolean;
             review_rhythm: components["schemas"]["ReviewRhythm"] | null;
+            /** Serves */
+            serves: string[];
             /**
              * Space Id
              * Format: uuid
@@ -11995,6 +12137,25 @@ export interface components {
              */
             kept_at: string;
             theme_json: components["schemas"]["ThemeJson"];
+        };
+        /** KeptViewOut */
+        KeptViewOut: {
+            /** Asked */
+            asked: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            filter: components["schemas"]["ViewFilter"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["ViewKind"];
+            /** Name */
+            name: string;
         };
         /** KeyView */
         KeyView: {
@@ -12412,6 +12573,11 @@ export interface components {
              * Format: uuid
              */
             to_item_id: string;
+        };
+        /** ListModels */
+        ListModels: {
+            /** Models */
+            models: components["schemas"]["Pick"][];
         };
         /** Liveness */
         Liveness: {
@@ -12898,6 +13064,18 @@ export interface components {
             slot: string;
             yours: components["schemas"]["ModelSide"];
         };
+        /** ModelPlaceView */
+        ModelPlaceView: {
+            /** Get Key */
+            get_key: string;
+            /** Keeps */
+            keeps: string | null;
+            /** Label */
+            label: string;
+            place: components["schemas"]["Place"];
+            /** Ready */
+            ready: boolean;
+        };
         /**
          * ModelSide
          * @description A model, its price in dollars, and what it makes of last month's use. None: it isn't known, or not of its kind.
@@ -12911,6 +13089,7 @@ export interface components {
             name: string;
             /** Per Hour */
             per_hour?: number | null;
+            place: components["schemas"]["Place"];
             /** Read Per Million */
             read_per_million?: number | null;
             /** Score */
@@ -12929,6 +13108,7 @@ export interface components {
             model: string;
             /** Name */
             name: string;
+            place: components["schemas"]["Place"];
             /** Read Per Million */
             read_per_million: number;
             /** Sees */
@@ -13110,8 +13290,7 @@ export interface components {
              * @default []
              */
             item_ids: string[];
-            /** Model */
-            model?: string | null;
+            model?: components["schemas"]["Pick"] | null;
             /** Page */
             page?: string | null;
             /**
@@ -13381,6 +13560,15 @@ export interface components {
         NewValue: {
             /** Expires At */
             expires_at?: string | null;
+        };
+        /** NewView */
+        NewView: {
+            /** Asked */
+            asked?: string | null;
+            filter: components["schemas"]["ViewFilter"];
+            kind: components["schemas"]["ViewKind"];
+            /** Name */
+            name: string;
         };
         /**
          * NewWindow
@@ -13729,6 +13917,8 @@ export interface components {
             ends_at: string;
             /** Event Id */
             event_id?: string | null;
+            /** Id */
+            id?: string | null;
             /** Space */
             space: string;
             /**
@@ -13744,6 +13934,43 @@ export interface components {
             /** Title */
             title: string;
             why: components["schemas"]["WhyOff"];
+        };
+        /**
+         * OffDay
+         * @description Stored with its card: never rename a field. `closed` and `open`: what the rules say of the spaces that are off.
+         */
+        OffDay: {
+            /** Closed */
+            closed: components["schemas"]["OffHours"][];
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Events */
+            events: components["schemas"]["EventShown"][];
+            /** Open */
+            open: components["schemas"]["OffHours"][];
+            /** Planned */
+            planned: components["schemas"]["EventShown"][];
+            /**
+             * Which
+             * @enum {string}
+             */
+            which: "before" | "typical" | "back";
+        };
+        /** OffHours */
+        OffHours: {
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
         };
         /**
          * OfferBeside
@@ -14365,14 +14592,34 @@ export interface components {
             page: string | null;
         };
         /**
+         * Pick
+         * @description A model, by the place it comes from and the name it has there.
+         */
+        Pick: {
+            /** Model */
+            model: string;
+            place: components["schemas"]["Place"];
+        };
+        /**
          * PickModels
-         * @description Pick the main model, the cheap one, or both. Roles with their own keep it.
+         * @description Pick the first main model, the first cheap one, or both. Roles with their own keep it, and so does the rest of the list.
          */
         PickModels: {
-            /** Cheap */
-            cheap?: string | null;
-            /** Main */
-            main?: string | null;
+            cheap?: components["schemas"]["Pick"] | null;
+            main?: components["schemas"]["Pick"] | null;
+        };
+        /**
+         * PickView
+         * @description A model of a list, in its order.
+         */
+        PickView: {
+            /** Gone */
+            gone: boolean;
+            /** Model */
+            model: string;
+            place: components["schemas"]["Place"];
+            /** Rests Until */
+            rests_until: string | null;
         };
         /** PickedFolder */
         PickedFolder: {
@@ -14488,6 +14735,12 @@ export interface components {
             /** Title */
             title: string;
         };
+        /**
+         * Place
+         * @description Stored: never rename one.
+         * @enum {string}
+         */
+        Place: "openrouter" | "openai" | "anthropic";
         /**
          * PlaceNow
          * @description Google's words, to show with "Google Maps" beside them. Either may be empty.
@@ -14696,6 +14949,23 @@ export interface components {
             /** Starts At */
             starts_at: string | null;
         };
+        /**
+         * PlannedTimes
+         * @description An item's planned times to come: the first one, from when or only its day, and the windows they start in.
+         */
+        PlannedTimes: {
+            /** On Date */
+            on_date: string | null;
+            /** Starts At */
+            starts_at: string | null;
+            /** Window Ids */
+            window_ids: string[];
+        };
+        /**
+         * PlannedWhen
+         * @enum {string}
+         */
+        PlannedWhen: "today" | "no_time";
         /**
          * PreferredRule
          * @description What it applies to is planned then, rather than at another time.
@@ -15407,6 +15677,10 @@ export interface components {
             change_set_id: string | null;
             /** Cost */
             cost: string;
+            /** Models */
+            models: components["schemas"]["AnsweredBy"][];
+            /** Opens */
+            opens: string | null;
             /** Prepared At */
             prepared_at: string | null;
             /**
@@ -15494,8 +15768,7 @@ export interface components {
         "Role-Input": "chat" | "planning" | "drafting" | "research" | "vision" | "classifier" | "summaries" | "speech_to_text" | "embeddings" | "text_to_speech";
         /** RoleModel */
         RoleModel: {
-            /** Model */
-            model: string | null;
+            model: components["schemas"]["Pick"] | null;
             /** Voice */
             voice?: string | null;
         };
@@ -15503,7 +15776,7 @@ export interface components {
         RoleView: {
             follows: components["schemas"]["Slot"] | null;
             /** Own */
-            own: string | null;
+            own: components["schemas"]["PickView"][];
             role: components["schemas"]["jess__commands__models__roles__Role"];
             /** Voice */
             voice?: string | null;
@@ -15805,6 +16078,11 @@ export interface components {
             id: string;
             /** Late For */
             late_for: string | null;
+            /**
+             * Models
+             * @default []
+             */
+            models: components["schemas"]["AnsweredBy"][];
             /** Output */
             output: string | null;
             result: components["schemas"]["RunResult"] | null;
@@ -17427,6 +17705,31 @@ export interface components {
             last_at: string;
         };
         /**
+         * TimeOffRulesBeside
+         * @description As it was when Jess asked.
+         */
+        TimeOffRulesBeside: {
+            /** Days */
+            days: components["schemas"]["OffDay"][];
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "time_off_rules";
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /** Spaces */
+            spaces: string[];
+        };
+        /**
          * TimePasses
          * @description When a moment has come.
          */
@@ -18133,6 +18436,45 @@ export interface components {
             untrusted: boolean;
         };
         /**
+         * ViewChanges
+         * @description What changes; left out, it stays. A filter replaces the whole of the one there was.
+         */
+        ViewChanges: {
+            filter?: components["schemas"]["ViewFilter"] | null;
+            /** Name */
+            name?: string | null;
+        };
+        /**
+         * ViewFilter
+         * @description Each field given narrows the view.
+         */
+        ViewFilter: {
+            due?: components["schemas"]["DueWhen"] | null;
+            /** Goal Id */
+            goal_id?: string | null;
+            /** Label Id */
+            label_id?: string | null;
+            owner?: components["schemas"]["Owner"] | null;
+            planned?: components["schemas"]["PlannedWhen"] | null;
+            /** Project Id */
+            project_id?: string | null;
+            /** Space Id */
+            space_id?: string | null;
+            status?: components["schemas"]["Status"] | null;
+            /** Window Id */
+            window_id?: string | null;
+        };
+        /**
+         * ViewKind
+         * @enum {string}
+         */
+        ViewKind: "list" | "week";
+        /** ViewPlace */
+        ViewPlace: {
+            /** To */
+            to: number;
+        };
+        /**
          * VoiceModelView
          * @description A model that reads aloud, with about what a morning brief costs, in dollars, and its voices.
          */
@@ -18772,6 +19114,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["JessCalendarSetup"];
+        };
+        /** Written[KeptViewOut] */
+        Written_KeptViewOut_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["KeptViewOut"];
         };
         /** Written[LabelView] */
         Written_LabelView_: {
@@ -25078,6 +25428,9 @@ export interface operations {
                 due_before?: string | null;
                 due_after?: string | null;
                 goal_id?: string | null;
+                window_id?: string | null;
+                due?: components["schemas"]["DueWhen"] | null;
+                planned?: components["schemas"]["PlannedWhen"] | null;
                 sort?: components["schemas"]["Sort"];
                 offset?: number;
                 limit?: number;
@@ -29268,7 +29621,148 @@ export interface operations {
             };
         };
     };
-    open_models_key_field_api_models_key_fields_post: {
+    order_models_api_models_lists__slot__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slot: ("main" | "cheap") | components["schemas"]["Role-Input"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListModels"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ChoicesView_"];
+                };
+            };
+            /** @description The place lists no such model with a price, or it isn't in the list */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `list_changed`: these aren't all the models of the list */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `one_model`: this role keeps a single model */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    add_model_api_models_lists__slot__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slot: ("main" | "cheap") | components["schemas"]["Role-Input"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Pick"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ChoicesView_"];
+                };
+            };
+            /** @description The place lists no such model with a price, or it isn't in the list */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `list_changed`: these aren't all the models of the list */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `one_model`: this role keeps a single model */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_model_api_models_lists__slot__remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slot: ("main" | "cheap") | components["schemas"]["Role-Input"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Pick"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ChoicesView_"];
+                };
+            };
+            /** @description The place lists no such model with a price, or it isn't in the list */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `list_changed`: these aren't all the models of the list */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `one_model`: this role keeps a single model */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_places_api_models_places_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -29283,7 +29777,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["ModelPlaceView"][];
+                };
+            };
+        };
+    };
+    open_models_key_field_api_models_places__place__fields_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                place: components["schemas"]["Place"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["SecureField"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description The vault doesn't answer, or can't be opened */
@@ -29295,11 +29820,13 @@ export interface operations {
             };
         };
     };
-    test_models_key_api_models_key_test_post: {
+    test_models_key_api_models_places__place__test_post: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                place: components["schemas"]["Place"];
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -29320,14 +29847,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `key_refused`: OpenRouter refused it; `no_credit`: its account has none left; `key_limit_reached`: the key used all of its own limit */
+            /** @description `key_refused`: the place refused it; `no_credit`: OpenRouter's account has none left; `key_limit_reached`: the key used all of its own limit */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description `no_answer` or `prices_unread`: OpenRouter didn't answer */
+            /** @description `no_answer` or `prices_unread`: the place didn't answer */
             502: {
                 headers: {
                     [name: string]: unknown;
@@ -29385,7 +29912,7 @@ export interface operations {
                     "application/json": components["schemas"]["Written_ChoicesView_"];
                 };
             };
-            /** @description OpenRouter lists no such model with a price */
+            /** @description The place lists no such model with a price */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -29425,7 +29952,7 @@ export interface operations {
                     "application/json": components["schemas"]["Written_ChoicesView_"];
                 };
             };
-            /** @description OpenRouter lists no such model with a price */
+            /** @description The place lists no such model with a price */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -31629,7 +32156,11 @@ export interface operations {
                 project_id?: string | null;
                 label_id?: string | null;
                 owner?: components["schemas"]["Owner"] | null;
+                status?: components["schemas"]["Status"] | null;
+                window_id?: string | null;
                 goal_id?: string | null;
+                due?: components["schemas"]["DueWhen"] | null;
+                planned?: components["schemas"]["PlannedWhen"] | null;
             };
             header?: never;
             path?: never;
@@ -35963,6 +36494,216 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VaultView"];
+                };
+            };
+        };
+    };
+    get_views_api_views_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeptViewOut"][];
+                };
+            };
+        };
+    };
+    keep_view_api_views_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewView"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_KeptViewOut_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_view_api_views__view_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                view_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_view_api_views__view_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                view_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ViewChanges"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_KeptViewOut_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_view_api_views__view_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                view_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ViewPlace"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

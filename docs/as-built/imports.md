@@ -319,7 +319,8 @@ What is in [a service you connected](services.md) is brought over without an exp
   call at most. Another version of the script starts from nothing.
 - **Going on** (`moving.py`): a run cut with its process, an app that is down, or 25 minutes of reading are taken up
   where they were. An app that answers 429, or says that it gets too many requests, is left alone as long as it asks, up
-  to a minute, three times; then the import goes on later. After 8 tries that brought nothing it pauses and says why in
+  to a minute, three times; then the import goes on later. After 8 tries that brought nothing (one while
+  [all its models rest](models.md#models-and-costs) isn't counted) it pauses and says why in
   the chat. `import_go` pauses it, goes on or stops it; stopped, what was read is deleted.
 - **Complete, or said** (`telling.py`): the chat says how many of each kind came beside what the app counts, and what
   couldn't be read, by its id. When a new script ended with fewer than the app counts, it is mended once first; when it

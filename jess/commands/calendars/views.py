@@ -67,6 +67,8 @@ class BlockView(BaseModel):
 class CalendarHealth(BaseModel):
     id: UUID
     connection_id: UUID
+    # Its account's
+    space_id: UUID
     # Its account's name
     account: str
     name: str
@@ -179,6 +181,7 @@ async def read_health(session: AsyncSession) -> list[CalendarHealth]:
         select(
             CalendarRow.id,
             CalendarRow.connection_id,
+            Connection.space_id,
             Connection.name.label("account"),
             CalendarRow.name,
             CalendarRow.color,

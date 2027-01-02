@@ -10,7 +10,8 @@ import pytest
 from httpx2 import AsyncClient
 from sqlalchemy import text
 
-from jess.ai.metering import Meter, Price, bounds_of
+from jess.ai.billing import Bill
+from jess.ai.metering import ByCharge, Meter, Price, bounds_of
 from jess.commands import Actor, execute
 from jess.commands.costs.ledger import OverLimit, Purpose, Reserved, Used, reserve, settle
 from jess.commands.costs.limits import month_start, next_month
@@ -21,6 +22,7 @@ from jess.commands.settings import ChangeSettings
 from jess.commands.spaces import CreateSpace
 from jess.db.database import Database
 from tests.conftest import write_headers
+from tests.fake_openrouter import picked
 
 
 @dataclass
@@ -31,7 +33,7 @@ class Ledger:
 
     async def spend(self, cost: str, purpose: Purpose, model: str = "cedar/large") -> None:
         async with self.database.transaction(user_id=self.user) as session:
-            entry = await reserve(session, purpose, model, Decimal(cost), typed=True)
+            entry = await reserve(session, purpose, picked(model), Decimal(cost), typed=True)
             assert isinstance(entry, Reserved)
             await settle(session, entry.entry_id, Used(Decimal(cost)))
 
@@ -56,7 +58,7 @@ async def ledger(api: AsyncClient, database: Database, user_id: UUID) -> Ledger:
 async def test_the_month_is_metered_and_broken_down_by_use_space_and_model(ledger: Ledger) -> None:
     async with ledger.database.transaction(user_id=ledger.user) as session:
         space = (await execute(session, CreateSpace(name="Work"), actor=Actor.YOU)).value.id
-        await reserve(session, Purpose(Role.CHAT), "cedar/large", Decimal("0.5"), typed=False)
+        await reserve(session, Purpose(Role.CHAT), picked("cedar/large"), Decimal("0.5"), typed=False)
     await ledger.spend("2", Purpose(Role.CHAT, space_id=space))
     await ledger.spend("1", Purpose(Role.CLASSIFIER, routine="models.prices"), "cedar/small")
 
@@ -155,7 +157,7 @@ async def test_a_call_with_no_room_has_a_card_of_its_own_and_the_limits_comes_on
 
     async def refused(worst: str) -> None:
         async with ledger.database.transaction(user_id=ledger.user) as session:
-            entry = await reserve(session, Purpose(Role.CHAT), "cedar/large", Decimal(worst), typed=False)
+            entry = await reserve(session, Purpose(Role.CHAT), picked("cedar/large"), Decimal(worst), typed=False)
         assert isinstance(entry, OverLimit)
 
     await refused("1.2")
@@ -166,7 +168,7 @@ async def test_a_call_with_no_room_has_a_card_of_its_own_and_the_limits_comes_on
 
     # A call under way fills the limit for a moment: nothing is spent yet, and the card was answered
     async with ledger.database.transaction(user_id=ledger.user) as session:
-        under_way = await reserve(session, Purpose(Role.CHAT), "cedar/large", Decimal(1), typed=False)
+        under_way = await reserve(session, Purpose(Role.CHAT), picked("cedar/large"), Decimal(1), typed=False)
         assert isinstance(under_way, Reserved)
     await refused("0.1")
     assert await ledger.cards() == []
@@ -175,6 +177,21 @@ async def test_a_call_with_no_room_has_a_card_of_its_own_and_the_limits_comes_on
         await settle(session, under_way.entry_id, Used(Decimal(1)))
     (reached,) = await ledger.cards()
     assert reached["id"] != no_room["id"]
+
+
+async def test_a_call_that_costs_nothing_passes_a_limit_and_keeps_its_tokens(ledger: Ledger) -> None:
+    await ledger.limit(0)
+    async with ledger.database.transaction(user_id=ledger.user) as session:
+        entry = await reserve(session, Purpose(Role.CHAT), picked("cedar/large"), None, typed=False)
+    assert isinstance(entry, Reserved)
+
+    bill = Bill(ledger.database, ledger.user, entry.entry_id, free=True)
+    await bill.settle(Used(Decimal(2), read_tokens=30, written_tokens=4))
+
+    async with ledger.database.transaction(user_id=ledger.user) as session:
+        kept = await session.execute(text("SELECT reserved, cost, read_tokens, written_tokens FROM cost_entries"))
+    assert kept.one() == (0, 0, 30, 4)
+    assert (await ledger.get("/api/costs"))["used"] == 0
 
 
 async def test_a_limit_goes_whatever_its_project_became(ledger: Ledger) -> None:
@@ -204,7 +221,15 @@ async def test_a_month_starts_at_midnight_at_home_and_forgets_the_last(ledger: L
     assert (await ledger.get("/api/costs"))["used"] == 0
 
 
-PRICE = Price(Decimal("0.01"), Decimal("0.1"), Decimal(1), context_tokens=1000, max_written_tokens=50)
+PRICE = Price(
+    Decimal("0.01"),
+    Decimal("0.1"),
+    Decimal(1),
+    context_tokens=1000,
+    max_written_tokens=50,
+    plain=Decimal("0.01"),
+    cached=Decimal("0.01"),
+)
 
 
 @pytest.mark.parametrize(
@@ -225,7 +250,7 @@ def test_the_cost_said_is_read_wherever_the_parts_end_with_your_own_providers_sh
         b': waiting\n\ndata: {"choices": [], "usage": {"cost": 0.5, "is_byok": true, "prompt_tokens": 3,'
         b' "cost_details": {"upstream_inference_cost": 2}}}\n\ndata: [DONE]\n\n'
     )
-    meter = Meter(bounds_of(PRICE, {}, 30), streamed=True)
+    meter = Meter(bounds_of(PRICE, {}, 30), ByCharge(), streamed=True)
     for start in range(0, len(said), 7):
         meter.feed(said[start : start + 7])
     assert meter.used() == Used(Decimal("2.5"), 3, None)

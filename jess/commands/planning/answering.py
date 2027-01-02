@@ -7,10 +7,13 @@ free now. While a calendar can't be read, nothing is moved and the card stays.
 """
 
 import asyncio
+import uuid
 from datetime import datetime
 from typing import Any, Self
 from uuid import UUID
 
+from pydantic import AwareDatetime, BaseModel, ConfigDict
+from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.answering import open_card
@@ -37,6 +40,7 @@ from jess.commands.planning.cards import (
 from jess.commands.planning.freeing import free_blocks
 from jess.commands.planning.fresh import get_around, refresh
 from jess.commands.planning.gathering import Focus, Gathered, gather
+from jess.commands.planning.in_time_off import or_in_time_off
 from jess.commands.planning.late import for_late
 from jess.commands.planning.offer_words import MOVE, moment_words, moved_words, planned_words
 from jess.commands.planning.offers import NoPlace, Offer, WhyOffered, for_conflicts, for_task, still_good
@@ -51,6 +55,8 @@ from jess.commands.planning.ways_out import MoveToNextWeek, next_week
 from jess.commands.planning.writing import AllowedException, WritePlan, changes_of
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.series import clock
+from jess.db.time_off_models import TimeOffYes
+from jess.db.user import require_user
 
 _TAKEN = "That time was taken meanwhile."
 
@@ -69,6 +75,13 @@ class RuleUnansweredError(CommandError):
         super().__init__(why_words(refusal))
 
 
+class AllowedTime(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    item_id: UUID
+    starts_at: AwareDatetime
+    ends_at: AwareDatetime
+
+
 class AnswerPlanCard(Command[Answered]):
     """A yes to the times a card offered, with the plan's write. It goes with the write of their events."""
 
@@ -77,12 +90,17 @@ class AnswerPlanCard(Command[Answered]):
     version: int
     option: str
     write: WritePlan
+    # Your yes to this very thing at this very time, while its space is off: a later plan leaves it there
+    in_time_off: AllowedTime | None = None
 
     async def apply(self, session: AsyncSession) -> Done[Answered]:
         row, _ = await open_card(session, self.decision_id, self.version)
         # First, so that it stays as you answered it: the write closes the open cards about what it moves
         await close(session, row, DecisionState.ANSWERED, ChooseAnswer(option=self.option))
         done = await self.write.apply(session)
+        if self.in_time_off is not None:
+            ids = {"id": uuid.uuid7(), "user_id": await require_user(session)}
+            await session.execute(insert(TimeOffYes).values(**ids, **self.in_time_off.model_dump()))
         answered = Answered(card=card_view(row, await database_now(session)), summary=done.summary)
         return Done(done.summary, answered, space_id=await item_space(session, row.item_id))
 
@@ -90,7 +108,9 @@ class AnswerPlanCard(Command[Answered]):
     async def example(cls, session: AsyncSession) -> Self:
         write = await WritePlan.example(session)
         card = await example_card(session)
-        return cls(decision_id=card.id, version=card.version, option=MOVE, write=write)
+        [new] = write.added
+        allowed = AllowedTime(item_id=new.item_id, starts_at=new.starts_at, ends_at=new.ends_at)
+        return cls(decision_id=card.id, version=card.version, option=MOVE, write=write, in_time_off=allowed)
 
 
 class TakeWayOut(Command[None]):
@@ -183,7 +203,8 @@ async def _take(
     gathered = await _gathered(session, client, now)
 
     def within(write: WritePlan) -> AnswerPlanCard:
-        return AnswerPlanCard(decision_id=card.id, version=card.version, option=option, write=write)
+        ids = {"decision_id": card.id, "version": card.version}
+        return AnswerPlanCard(**ids, option=option, write=write, in_time_off=_in_time_off(about))
 
     changes, exception, zone = None, None, gathered.horizon.zone
     if isinstance(about, Offer):
@@ -216,6 +237,14 @@ async def _take(
     )
 
 
+def _in_time_off(about: Offer | NoPlace) -> AllowedTime | None:
+    if isinstance(about, NoPlace) or about.why is not WhyOffered.TIME_OFF:
+        return None
+    [one] = about.moves
+    assert one.now is not None  # noqa: S101 - the time it asks for
+    return AllowedTime(item_id=one.item_id, starts_at=one.now.starts_at, ends_at=one.now.ends_at)
+
+
 def _allowed(gathered: Gathered, item_id: UUID, rule_id: UUID) -> AllowedException:
     return AllowedException(item_id=item_id, rule_id=rule_id, until=gathered.week.period.ends_at)
 
@@ -227,8 +256,9 @@ def _now_free(gathered: Gathered, about: Offer | NoPlace) -> Offer | NoPlace | N
     if about.item_id is None or about.item_id not in gathered.wanted:
         return None
     if isinstance(about, Offer) and about.slipped:
-        return for_slipped(gathered, about.item_id)
-    return for_late(gathered, about.item_id) or for_task(gathered, about.item_id)
+        return or_in_time_off(gathered, about.item_id, for_slipped(gathered, about.item_id))
+    found = for_late(gathered, about.item_id) or for_task(gathered, about.item_id)
+    return or_in_time_off(gathered, about.item_id, found)
 
 
 async def _offer_again(

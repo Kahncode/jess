@@ -20,7 +20,7 @@ from jess.chat.store import lock_chat
 from jess.commands.decisions.templates import ApproveAnswer, Template
 from jess.commands.decisions.views import DecisionState, DecisionView, card_view, database_now
 from jess.commands.item_work.holding import may_go_on
-from jess.commands.runs.parking import UNDO_FOR, go_on_from, go_on_with_answer
+from jess.commands.runs.parking import UNDO_FOR, go_on_from, go_on_with_answer, rests_until
 from jess.commands.runs.questions import asked_by
 from jess.commands.runs.registry import RunResult
 from jess.db.change_models import Change, ChangeSet
@@ -45,8 +45,8 @@ def _not_told(runs: ColumnElement[bool]) -> CTE:
     The `id` of these runs, and of those before them whose approvals the work wasn't told the end of yet.
 
     A run that asked you a question ended there: the next was given that answer alone. One that waited for approvals had
-    the next told what came of them all, so nothing before it counts any more. One that a spending limit stopped, the
-    only one gone on from that ended in silence, told the next nothing.
+    the next told what came of them all, so nothing before it counts any more. One that a spending limit stopped, or whose
+    models all rested, told the next nothing: they alone are gone on from and ended in silence.
     """
     behind = select(Run.id, Run.resumes_run_id).where(runs).cte("not_told", recursive=True)
     before = aliased(Run)
@@ -93,6 +93,10 @@ async def _go_on_if_settled(session: AsyncSession, of: type[HandedWork | ItemWor
     query = query.where(of.id == work_id, of.state == "waiting").with_for_update(of=Run)
     run = (await session.execute(query.execution_options(populate_existing=True))).scalar_one_or_none()
     if run is None or run.state is None:
+        return
+    if (until := rests_until(run)) is not None:
+        if until <= await database_now(session):
+            await go_on_from(session, run, {})
         return
     asked = select(Decision).where(asked_by(run.id)).order_by(Decision.id.desc()).limit(1).with_for_update()
     card = (await session.execute(asked.execution_options(populate_existing=True))).scalar_one_or_none()

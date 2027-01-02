@@ -16,11 +16,10 @@ from structlog.testing import capture_logs
 
 from jess.ai.failures import (
     AnswerCutError,
-    ModelBusyError,
     ModelCallError,
-    ModelDownError,
     ModelGoneError,
     ModelKeyRefusedError,
+    ModelsRestError,
     NoCreditError,
     NoModelKeyError,
     NoModelPickedError,
@@ -215,9 +214,9 @@ async def test_a_call_stopped_midway_is_settled_too(desk: ModelDesk) -> None:
         (401, ModelKeyRefusedError),
         (402, NoCreditError),
         (404, ModelGoneError),
-        (429, ModelBusyError),
-        (503, ModelDownError),
-        (httpx2.ConnectError("no"), ModelDownError),
+        (429, ModelsRestError),
+        (503, ModelsRestError),
+        (httpx2.ConnectError("no"), ModelsRestError),
     ],
 )
 async def test_a_call_that_failed_has_its_own_error_and_costs_nothing(
@@ -241,7 +240,7 @@ async def test_a_call_that_may_have_arrived_counts_as_the_most_it_could_write(
 
         monkeypatch.setattr(Broker, "stream", broken)
 
-    with pytest.raises(ModelDownError if lost == "service" else VaultUnreachableError):
+    with pytest.raises(ModelsRestError if lost == "service" else VaultUnreachableError):
         await _ask(desk)
 
     (entry,) = await desk.entries()
@@ -262,8 +261,9 @@ async def test_a_whole_answer_that_was_cut_counts_as_the_most_it_could_write(des
 
 async def test_an_error_inside_a_reply_and_one_that_is_not_a_reply_have_theirs(desk: ModelDesk) -> None:
     desk.outside.answer = Reply([event(error={"code": 429, "message": "busy"}), b"data: [DONE]\n\n"])
-    with pytest.raises(ModelBusyError):
+    with pytest.raises(ModelsRestError):
         await _ask(desk)
+    await desk.wake()
     desk.outside.answer = Reply([b"data: {}\n\n", b"data: [DONE]\n\n"])
     with pytest.raises(UnreadableAnswerError):
         await _ask(desk)

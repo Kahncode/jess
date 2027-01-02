@@ -57,7 +57,8 @@ export function TripPreview({
   const all = [...new Set([first, next, last ?? addDays(first, 2)])];
   const days = phone ? [next] : all;
   const { entries, plan } = useTimes(first, last ?? addDays(first, 2), mine);
-  const shown = { entries, days, clashes: [], unsure: false, plan, over: [], windowsBy: yours };
+  const clear = { clashes: [], unsure: false, over: [], faded: new Set<string>() };
+  const shown = { entries, days, plan, windowsBy: yours, ...clear };
   const week = weekProps(shown, format, now);
   const time = homeTime ? "home" : cityOf(trip.time_zone);
   return (

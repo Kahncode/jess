@@ -224,6 +224,7 @@ async def test_a_reply_the_provider_refuses_says_why_it_stopped(desk: ChatDesk) 
     chat = await desk.talk("Hello")
     reply = chat["messages"][-1]
     assert (reply["ended"], bool(reply["reason"]["words"])) == ("failed", True)
+    await desk.models.wake()
     desk.outside.answers = [says("Here")]
     await desk.talk("Again?", chat["id"])
     assert "Hello" in said(desk.asked())
@@ -232,6 +233,7 @@ async def test_a_reply_the_provider_refuses_says_why_it_stopped(desk: ChatDesk) 
 async def test_what_you_wrote_after_a_reply_that_failed_is_kept_even_when_it_was_asked_about(desk: ChatDesk) -> None:
     desk.outside.answers = [402]
     chat = await desk.talk("Hello")
+    await desk.models.wake()
     sent, card = await _asked(desk, chat["id"])
     answer = {"version": card["version"], "answer": {"template": "choose", "option": "fri"}}
     await desk.write("POST", f"/decisions/{card['id']}/answer", answer)

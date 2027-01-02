@@ -47,7 +47,7 @@ once the name is resolved.
 ## Keys
 
 - **Which:** API keys and bot tokens of outside services. Never those Jess itself uses: Google's, Google Maps' and
-  OpenRouter's.
+  those of [the places its models come from](models.md#models-and-costs).
 - **Where:** a key goes to the run's hosts, over TLS. Its own list in the vault must allow every one of them, or
   `secrets` refuses the run (D174): a service may repeat the key in a redirect, and the proxy can't find it in every
   form an address holds it. So a script that uses the keys of two services needs a run for each. It takes its

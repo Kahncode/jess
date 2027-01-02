@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.backups.first import try_first
-from jess.commands.models.key import NEEDS_KEY
+from jess.commands.models.places import NEEDS_PLACE
 from jess.commands.runs.leases import NewRun, RunKind
 from jess.commands.runs.registry import Outcome, Routine, RunResult, Source, register_routine
 from jess.commands.series import clock
@@ -51,7 +51,7 @@ ROUTINE = register_routine(
         label="finding your trips",
         script=_script,
         next_time=lambda after: after + _EVERY,
-        needs=(NEEDS_KEY,),
+        needs=(NEEDS_PLACE,),
         sources=(Source(name="travel_to_read", marker=_marker),),
         calls_model=True,
     )

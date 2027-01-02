@@ -8,8 +8,8 @@ import { MODELS } from "./stack";
 
 // The fake one's (tests/fake_openrouter.py)
 const KEY = "sk-or-v1-7c0f5e21";
-const MAIN = "cedar/large";
-const CHEAP = "cedar/small";
+const MAIN = { place: "openrouter", model: "cedar/large" };
+const CHEAP = { place: "openrouter", model: "cedar/small" };
 
 /** One answer of a model: words, or a tool it calls. `held`: it begins, and ends once released. */
 type Reply = ({ says: string } | { calls: string; arguments?: object }) & { held?: boolean };
@@ -35,8 +35,8 @@ export class Models {
   release = () => this.tell("release");
   /** The key saved and tested, then the main and the cheap model picked. */
   setUp = async (jess: Page): Promise<void> => {
-    await saveSecret(jess, "/api/models/key/fields", KEY);
-    await write(jess, "POST", "/api/models/key/test");
+    await saveSecret(jess, "/api/models/places/openrouter/fields", KEY);
+    await write(jess, "POST", "/api/models/places/openrouter/test");
     await write(jess, "PATCH", "/api/models/roles", { main: MAIN, cheap: CHEAP });
   };
 

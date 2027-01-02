@@ -20,7 +20,7 @@ from jess_secrets.runs import RevokedRuns
 from jess_secrets.vault import Vault
 from shared.egress_contract import Reach, RunKey, StartEgress
 from shared.forward_contract import RevokeRun, RunLease
-from shared.models_contract import MODELS_CONNECTION
+from shared.models_contract import Place
 from shared.secrets_contract import Kind, SecretDetails
 
 _USER = UUID("00000000-0000-4000-8000-000000000001")
@@ -37,7 +37,7 @@ def probe() -> dict[str, bool]:
 
 
 def _tried(vault: Vault, runs: EgressRuns) -> dict[str, bool]:
-    key, models = _key(vault, "example"), _key(vault, MODELS_CONNECTION)
+    key, models = _key(vault, "example"), _key(vault, Place.OPENROUTER)
 
     def rules(asked: StartEgress) -> object:
         return runs.config(runs.start(asked).token)["rules"]

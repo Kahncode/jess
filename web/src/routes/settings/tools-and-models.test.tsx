@@ -82,7 +82,10 @@ it("shows what turns speech into text with the price of an hour, and gives it an
   fireEvent.click(screen.getByRole("button", { name: "Back to the cheapest" }));
   await screen.findByText(/Cedar Voice · About/);
   expect(models.writes).toEqual([
-    ["PUT /api/models/roles/speech_to_text", { model: "cedar/scribe" }],
+    [
+      "PUT /api/models/roles/speech_to_text",
+      { model: { place: "openrouter", model: "cedar/scribe" } },
+    ],
     ["PUT /api/models/roles/speech_to_text", { model: null }],
   ]);
 });
@@ -100,7 +103,7 @@ it("searches the brain by words alone until you pick a model for it, and again o
   fireEvent.click(screen.getByRole("button", { name: "Search by words alone" }));
   await screen.findByText(/Without it, by the words in them/);
   expect(models.writes).toEqual([
-    ["PUT /api/models/roles/embeddings", { model: "cedar/find" }],
+    ["PUT /api/models/roles/embeddings", { model: { place: "openrouter", model: "cedar/find" } }],
     ["PUT /api/models/roles/embeddings", { model: null }],
   ]);
 });
@@ -166,8 +169,14 @@ it("reads nothing aloud until you pick a model and its voice, then lets you hear
   fireEvent.click(screen.getByRole("button", { name: "Read nothing aloud" }));
   await screen.findByText(/Without it, there is no Listen/);
   expect(models.writes).toEqual([
-    ["PUT /api/models/roles/text_to_speech", { model: "cedar/say" }],
-    ["PUT /api/models/roles/text_to_speech", { model: "cedar/say", voice: "tom" }],
+    [
+      "PUT /api/models/roles/text_to_speech",
+      { model: { place: "openrouter", model: "cedar/say" } },
+    ],
+    [
+      "PUT /api/models/roles/text_to_speech",
+      { model: { place: "openrouter", model: "cedar/say" }, voice: "tom" },
+    ],
     ["PUT /api/models/roles/text_to_speech", { model: null }],
   ]);
 });

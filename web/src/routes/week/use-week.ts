@@ -10,6 +10,9 @@ import { useNow } from "@/shell/now";
 import { useShortcut } from "@/shell/shortcut-registry";
 import { awayQuery } from "@/routes/trips/data";
 import { clashesOf, entriesOf, type Entry, firstToOpen, isOn } from "./arrange";
+import { parseView, type ViewAddress } from "@/routes/views/filter";
+import { useView } from "@/routes/views/use-view";
+import { useMatching } from "./matching";
 import { addDays, weekOf, weekQuery } from "./data";
 import { timesOff } from "./draw";
 import type { WeekSearch } from "./search";
@@ -42,7 +45,10 @@ export type ShownWeek = ReturnType<typeof useShownWeek>;
 /** Going to a day, or opening one of its entries: each is a new address. */
 function useMoves(search: WeekSearch, day: string, today: string, phone: boolean) {
   const navigate = useNavigate();
-  const go = (next: WeekSearch) => void navigate({ to: "/week", search: next });
+  // What the week is filtered by stays from one to the next
+  const viewed = parseView({ ...search });
+  const go = (next: Pick<WeekSearch, "day">) =>
+    void navigate({ to: "/week", search: { ...viewed, ...next } });
   const open = useCallback(
     (id: string) =>
       void navigate({ to: "/week", search: (now) => ({ ...now, tab: undefined, open: id }) }),
@@ -107,6 +113,7 @@ const stoppedBy = (unread: Unread[]) =>
 export function useWeek(search: WeekSearch) {
   const format = useFormat();
   const phone = usePhone();
+  const navigate = useNavigate();
   const shown = useShownWeek(search);
   const { now, today, day, week } = shown;
   const moves = useMoves(search, day, today, phone);
@@ -114,10 +121,14 @@ export function useWeek(search: WeekSearch) {
   const { query, moving, entries } = useEntries(shown, planned);
 
   const days = phone ? [day] : week;
+  const go = (next: ViewAddress) =>
+    void navigate({ to: "/week", search: { ...next, ...(search.day && { day: search.day }) } });
+  const view = useView(search, go);
+  const matching = useMatching(view, entries, today);
   const unread = useMemo(() => unreadOf(query.data?.calendars ?? []), [query.data]);
   const chosen = entries.find((entry) => entry.id === search.open);
-  const { view } = planned.planning;
-  const waiting = view !== undefined && (view.to_plan > 0 || !view.last);
+  const plan = planned.planning.view;
+  const waiting = plan !== undefined && (plan.to_plan > 0 || !plan.last);
   // What was read has a day more on each side of the week
   const hasBlock = entries.some((entry) => entry.kind === "jess" && isOn(entry, week, format));
   const empty = planned.planned && waiting && query.data !== undefined && !hasBlock;
@@ -131,6 +142,8 @@ export function useWeek(search: WeekSearch) {
     phone,
     days,
     entries,
+    view,
+    ...matching,
     unread,
     opened,
     pane,

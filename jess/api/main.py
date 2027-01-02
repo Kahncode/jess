@@ -42,6 +42,7 @@ from jess.api.home_route import router as home_route_router
 from jess.api.import_parts import router as import_parts_router
 from jess.api.imports import router as imports_router
 from jess.api.items import router as items_router
+from jess.api.kept_views import router as kept_views_router
 from jess.api.labels import router as labels_router
 from jess.api.library_drafts import router as library_drafts_router
 from jess.api.library_scripts import router as library_scripts_router
@@ -146,6 +147,7 @@ def _all_routes() -> APIRouter:
         home_route_router,
         import_parts_router,
         imports_router,
+        kept_views_router,
         labels_router,
         library_drafts_router,
         library_scripts_router,

@@ -26,6 +26,7 @@ export interface TimeOff {
   /** The event it is drawn in place of. */
   event: string | null;
   spaces: string[];
+  space_ids: string[];
   starts_at: string;
   ends_at: string;
 }

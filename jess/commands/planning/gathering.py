@@ -28,6 +28,8 @@ from jess.commands.scheduling import spans
 from jess.commands.scheduling.parts import Unmet
 from jess.commands.series.rules import comes_at
 from jess.commands.settings import read_settings
+from jess.commands.time_off.off import Asking
+from jess.commands.time_off.rules import TimeOffRules
 from jess.commands.zones import current_zone
 from jess.db.models import ChangeSet
 from jess.db.planning_models import PlanRun
@@ -114,8 +116,9 @@ class Gathered:
     places: Places
     # What your calendars have, never a trip Jess worked out: the week's taken time has those too, once it has travel
     events: tuple[Busy, ...]
-    # When the space of each item is off, for those whose space ever is
+    # As `Hours` has them
     off: Mapping[UUID, tuple[spans.Span, ...]] = field(default_factory=dict)
+    asking: Mapping[UUID, tuple[Asking, ...]] = field(default_factory=dict)
 
 
 async def gather(  # noqa: PLR0913, PLR0917 - what a run is asked for
@@ -127,6 +130,7 @@ async def gather(  # noqa: PLR0913, PLR0917 - what a run is asked for
     keep_day: date | None = None,
     *,
     own_words: bool = True,
+    as_if: Mapping[UUID, TimeOffRules] | None = None,
 ) -> Gathered:
     """
     `held`: the events that can't be written, so their blocks stay.
@@ -137,6 +141,7 @@ async def gather(  # noqa: PLR0913, PLR0917 - what a run is asked for
     `keep_day`: this day is to be kept to your limit, whatever is urgent.
 
     `own_words`: with your rules in your own words. Without, none has to be asked, and nothing may be placed.
+    `as_if`: with these rules for these periods of time off, as if you had confirmed them.
     """
     horizon = await Horizon.read(session, now)
     first = horizon.first if week_asked is None else max(horizon.first, await in_formats(session, week_asked))
@@ -158,7 +163,7 @@ async def gather(  # noqa: PLR0913, PLR0917 - what a run is asked for
     ids = {*minutes, *(each.task_id for each in fixed)}
     events = await taken_time(session, horizon.starts_at, until)
     every_id = {*ids, *further}
-    kept = {"keep_day": keep_day, "own_words": own_words}
+    kept = {"keep_day": keep_day, "own_words": own_words, "wanted": every, "as_if": as_if}
     hours = await read_hours(session, every_id, horizon.days, until, now, horizon.zone, events, **kept)
     busy = for_every_space(events)
     taken = spans.merged(spans.Span(each.starts_at, each.ends_at) for each in busy)
@@ -178,7 +183,7 @@ async def gather(  # noqa: PLR0913, PLR0917 - what a run is asked for
     places = await read_places(session, week, {each.id: each.item_id for each in movable})
     left = room.tasks(further)
     what = (horizon, week, left, every, titles, movable, staying_blocks)
-    return Gathered(*what, hours.origins, hours.unmet, places, week.busy, hours.off)
+    return Gathered(*what, hours.origins, hours.unmet, places, week.busy, hours.off, hours.asking)
 
 
 def _later(wanted: Wanted, horizon: Horizon) -> bool:

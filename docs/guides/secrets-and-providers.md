@@ -90,7 +90,7 @@ The `secrets` container is `jess_secrets/`; how its vault, key and service work:
   secret off with it, and never without one.
 - **A new service's keys** get their form in `host/jess_host/doctor/checks/credentials.py`, so that the
   [self-check](../as-built/self-check.md#jess-doctor---security) finds one outside the vault.
-- **What uses a secret waits for it:** a routine declares `needs=(needs_secret("openrouter", "the OpenRouter key"),)`,
+- **What uses a secret waits for it:** a routine declares `needs=(needs_secret("backups", "the backup bucket"),)`,
   so it is blocked, saying so, while the secret is missing or not tested yet.
 - The recovery kit and the master key leave `secrets` only as the output of `python -m jess secrets recovery-kit`, for
   root on the host (D62): never add a route that answers with either. What the kit holds changes only through `Vault`,
@@ -151,6 +151,8 @@ provider's:
     (`jess/commands/planning/taken.py`).
   - Ask `off_times` (`jess/commands/time_off/off.py`) when each space is off, public holidays included ([as
     built](../as-built/time-off.md#what-is-planned)).
+    When nothing of one item may be planned is its `closed`, which counts [the rules you confirmed and your
+    yeses](../as-built/time-off.md#what-is-still-fine).
   - An event with `untrusted` set holds someone else's words (tech §1.3).
 - **To write Jess's own events**, use `write_events` of `jess/commands/calendars/writing.py` and nothing else: it takes
   the events, each with the version Jess read (`EventWrite`), and the command that records them, which must change a

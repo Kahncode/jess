@@ -15,6 +15,7 @@ from jess.commands.decisions.better_model import ModelBeside
 from jess.commands.decisions.changed import ChangeBeside
 from jess.commands.decisions.day_email import MailDayBeside
 from jess.commands.decisions.found import FoundBeside
+from jess.commands.decisions.home_route import HomeRouteBeside
 from jess.commands.decisions.imported import AgentBeside, ImportBeside, ImportPartBeside
 from jess.commands.decisions.message import AskedIn, MeetingChecked, MessageBeside, MessageShown
 from jess.commands.decisions.own_rule import OwnRuleBeside
@@ -23,6 +24,7 @@ from jess.commands.decisions.recipient import RecipientBeside
 from jess.commands.decisions.task_work import AllowBeside, OfferBeside, WorkBeside
 from jess.commands.decisions.templates import Fact
 from jess.commands.decisions.thread import ThreadBeside, ThreadRead
+from jess.commands.decisions.time_off import TimeOffRulesBeside
 from jess.commands.decisions.trip import DeviceBeside, TripBeside, WaitsBeside
 from jess.commands.scheduling.kinds import Parameters
 from jess.commands.scheduling.scope import ScopeView
@@ -254,12 +256,6 @@ class UncertainBeside(_Beside):
     page: str | None
 
 
-class HomeRouteBeside(_Beside):
-    """The offer to go out from your home: what changes is the same for everyone, so the app says it."""
-
-    kind: Literal["home_route"] = "home_route"
-
-
 type Beside = Annotated[
     ReminderBeside
     | MissedBeside
@@ -293,6 +289,7 @@ type Beside = Annotated[
     | UncertainBeside
     | HomeRouteBeside
     | FoundBeside
-    | ModelBeside,
+    | ModelBeside
+    | TimeOffRulesBeside,
     Field(discriminator="kind"),
 ]

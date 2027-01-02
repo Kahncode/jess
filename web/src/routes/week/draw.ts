@@ -30,6 +30,8 @@ export interface Shown {
   over: LongDay[];
   /** By the clock your windows were read for, when they will follow you to another. */
   windowsBy?: Formatter | undefined;
+  /** What the filter doesn't find. */
+  faded: ReadonlySet<string>;
 }
 
 /** What its look says, in words. */
@@ -68,12 +70,14 @@ function lookOf(entry: Entry, clash: boolean, format: Formatter): Partial<WeekEn
 function drawn(entry: Entry, shown: Shown, format: Formatter, now: Date): WeekEntry {
   const clash = shown.clashes.some(({ block }) => block.id === entry.id);
   const words = [nameOf(entry), whenOf(entry, format), ...said(entry, clash, format, now)];
+  if (shown.faded.has(entry.id)) words.push("not in this view");
   return {
     id: entry.id,
     kind: entry.kind,
     name: nameOf(entry),
     time: hoursOf(entry, format),
     label: words.join(", "),
+    faded: shown.faded.has(entry.id),
     ...lookOf(entry, clash, format),
   };
 }
@@ -85,12 +89,17 @@ const WHOLE_DAY_MS = 23 * 60 * 60 * 1000;
 export function timesOff(days: readonly PlanDay[]): Extract<Entry, { kind: "off" }>[] {
   const found = new Map<string, TimeOff>();
   for (const each of days.flatMap((day) => day.off)) {
-    const { why, title, starts_at, ends_at, space, event_id: event = null } = each;
+    const { why, title, starts_at, ends_at, space, space_id, event_id: event = null } = each;
     if (Date.parse(ends_at) - Date.parse(starts_at) < WHOLE_DAY_MS) continue;
     const id = `off:${why} ${title} ${starts_at} ${ends_at}`.slice(0, 100);
     const known = found.get(id);
-    if (!known) found.set(id, { why, title, event, starts_at, ends_at, spaces: [space] });
-    else if (!known.spaces.includes(space)) known.spaces.push(space);
+    if (!known) {
+      const of = { spaces: [space], space_ids: [space_id] };
+      found.set(id, { why, title, event, starts_at, ends_at, ...of });
+    } else if (!known.space_ids.includes(space_id)) {
+      known.spaces.push(space);
+      known.space_ids.push(space_id);
+    }
   }
   return [...found].map(([id, off]) => ({ kind: "off", id, off }));
 }

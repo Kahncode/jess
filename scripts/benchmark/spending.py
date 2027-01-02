@@ -18,13 +18,16 @@ from pydantic_ai.models import Model
 
 from jess.ai.client import model_over
 from jess.ai.failures import AnswerCutError, ModelCallError, ModelDownError, ModelKeyRefusedError, of_status
-from jess.ai.metering import Meter, Price, bounds_of
+from jess.ai.metering import ByCharge, Meter, Price, bounds_of
 from jess.commands.costs.ledger import Used
-from jess.commands.models.key import API
+from jess.commands.models.picks import Pick
+from jess.commands.models.places import ABOUT
 from jess.commands.models.prices import Listed, entries_of, row_of
+from shared.models_contract import Place
 
 # A token is about this many bytes of what is sent
 _BYTES_A_TOKEN = 3
+_ABOUT = ABOUT[Place.OPENROUTER]
 
 
 class LimitReachedError(ModelCallError):
@@ -58,7 +61,7 @@ class Paid(httpx2.AsyncBaseTransport):
         body = json.loads(content)
         bounds = bounds_of(self._price, body, len(content))
         self._spending.make_room(bounds.worst)
-        meter = Meter(bounds, streamed=body.get("stream") is True)
+        meter = Meter(bounds, ByCharge(), streamed=body.get("stream") is True)
         request.headers["authorization"] = f"Bearer {self._key}"
         # The meter reads the answer as it arrives, before anything decodes it
         request.headers["accept-encoding"] = "identity"
@@ -75,7 +78,7 @@ class Paid(httpx2.AsyncBaseTransport):
             raise
         if answer.status_code >= HTTPStatus.BAD_REQUEST:
             await answer.aclose()
-            raise of_status(answer.status_code)
+            raise of_status(answer.status_code, _ABOUT.label)
         assert isinstance(answer.stream, httpx2.AsyncByteStream)  # noqa: S101 - of an async transport
         encoded = answer.headers.get("content-encoding", "identity").lower() != "identity"
         stream = _Metered(answer.stream, meter, self, encoded=encoded)
@@ -132,14 +135,14 @@ class Offered:
     price: Price
 
     def model(self, outside: httpx2.AsyncBaseTransport, key: str, spending: Spending) -> Model:
-        return model_over(Paid(outside, key, self.price, spending), self.name)
+        return model_over(Paid(outside, key, self.price, spending), _pick(self.name))
 
 
 async def weigh(run: Callable[[Model], Awaitable[object]], name: str) -> int:
     """About how many tokens it sends, with nothing sent."""
     scale = _Scale()
     with suppress(_WeighedError):
-        await run(model_over(scale, name))
+        await run(model_over(scale, _pick(name)))
     return scale.size // _BYTES_A_TOKEN
 
 
@@ -149,18 +152,19 @@ async def offered(outside: httpx2.AsyncBaseTransport, key: str) -> dict[str, Off
     # Not closed: it would close `outside` with it
     client = httpx2.AsyncClient(transport=outside, headers=headers, trust_env=False)
     try:
-        answer = await client.get(f"{API}/models")
+        answer = await client.get(f"{_ABOUT.api}/models")
     except httpx2.HTTPError:
         raise ModelDownError from None
     if answer.status_code == HTTPStatus.UNAUTHORIZED:
-        raise ModelKeyRefusedError
+        raise ModelKeyRefusedError(_ABOUT.label)
     if answer.status_code != HTTPStatus.OK:
-        raise of_status(answer.status_code)
+        raise of_status(answer.status_code, _ABOUT.label)
     return {each.id: Offered(each.id, _price(each)) for each in entries_of(answer.json()["data"])}
 
 
 def _price(entry: Listed) -> Price:
-    row = row_of(entry)
-    return Price(
-        row["read_price"], row["written_price"], row["call_price"], row["context_tokens"], row["max_written_tokens"]
-    )
+    return Price.of(row_of(entry))
+
+
+def _pick(name: str) -> Pick:
+    return Pick(place=Place.OPENROUTER, model=name)

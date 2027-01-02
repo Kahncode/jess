@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.backups.first import try_first
 from jess.commands.item_work.holding import read_known
-from jess.commands.models.key import NEEDS_KEY
+from jess.commands.models.places import NEEDS_PLACE
 from jess.commands.runs.registry import Kept, Outcome, Routine, RunResult, register_kept
 from jess.commands.slow_burn.finding import never_got_to
 from jess.commands.tidying.routine import next_sunday
@@ -67,7 +67,7 @@ async def the_routine(session: AsyncSession) -> Routine:
     def next_time(after: datetime) -> datetime:
         return next_sunday(after, zone, _AT)
 
-    return Routine(name=NAME, label=LABEL, script=_script, next_time=next_time, needs=(NEEDS_KEY,))
+    return Routine(name=NAME, label=LABEL, script=_script, next_time=next_time, needs=(NEEDS_PLACE,))
 
 
 async def _read(session: AsyncSession) -> Mapping[str, Routine]:
@@ -80,5 +80,5 @@ register_kept(Kept(prefix=NAME, read=_read, gone=LABEL))
 async def turn_on(session: AsyncSession, now: datetime) -> None:
     """Once there is something of yours in a space it is on for. Turned off afterwards, it stays off."""
     some = select(Item.id).join(Space, Space.id == Item.space_id).where(Space.slow_burn).limit(1)
-    if await session.scalar(some) is not None and await NEEDS_KEY.present(session):
+    if await session.scalar(some) is not None and await NEEDS_PLACE.present(session):
         await try_first(session, await the_routine(session), now)

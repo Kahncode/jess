@@ -207,6 +207,7 @@ Those of the `secrets` container, for `jess` alone.
 | `POST /fields` | opens a secure field for a new secret (or, with its `id`, one the vault lost) |
 | `POST /fields/{token}` | takes the value |
 | `POST /forward` | the broker (types in `shared/forward_contract.py`) |
+| `GET /public-models` | OpenRouter's public list of models, read without a key ([models](models.md#models-and-costs)) |
 | `POST /forward/stream` | the broker, for an answer passed on as it arrives (types in `shared/forward_contract.py`) |
 | `POST /grants` | takes [what you allowed](effects.md) (types in `shared/effect_contract.py`) |
 | `GET /health` | whether the vault opens |

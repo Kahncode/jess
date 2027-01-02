@@ -18,10 +18,11 @@ from jess.ai.failures import NoModelKeyError, NoModelPickedError, UnreadableAnsw
 from jess.ai.metering import WEB_SEARCH
 from jess.ai.transport import Caller, PaidTransport
 from jess.commands.costs.ledger import Purpose
-from jess.commands.models.key import API, models_key
-from jess.commands.models.roles import model_for
+from jess.commands.models.places import ABOUT, place_key
+from jess.commands.models.roles import models_for
 from jess.commands.secrets.client import SecretsClient
 from jess.db.database import Database
+from shared.models_contract import Place
 
 # The fewest that every provider takes
 _WRITTEN_TOKENS = 16
@@ -64,20 +65,22 @@ async def provider_search(
     database: Database, secrets: SecretsClient, user_id: UUID, purpose: Purpose, query: str
 ) -> list[ProviderResult]:
     """
-    What OpenRouter finds for these words, by the model the purpose's role uses, as a background call.
+    What OpenRouter finds for these words, by its first model of those the purpose's role uses, as a background call.
 
     OverLimitError: there is no room for it, and nothing was sent. Any other failure is a `ModelCallError` too, but a
     stopped run's `RunStoppedError`.
     """
     async with database.transaction(user_id=user_id) as session:
-        model, key = await model_for(session, purpose.role), await models_key(session)
+        picks, key = await models_for(session, purpose.role), await place_key(session, Place.OPENROUTER)
+    # The one place that searches: what it writes is never read, so any of its models will do
+    model = next((each.model for each in picks if each.place is Place.OPENROUTER), None)
     if model is None:
         raise NoModelPickedError
     if key is None:
         raise NoModelKeyError
-    transport = PaidTransport(database, secrets, Caller(user_id, key, purpose))
+    transport = PaidTransport(database, secrets, Caller(user_id, Place.OPENROUTER, key, purpose))
     async with httpx2.AsyncClient(transport=transport, trust_env=False) as client:
-        answer = await client.post(f"{API}/chat/completions", json=_asked(model, query))
+        answer = await client.post(f"{ABOUT[Place.OPENROUTER].api}/chat/completions", json=_asked(model, query))
     return _results(answer.content)
 
 

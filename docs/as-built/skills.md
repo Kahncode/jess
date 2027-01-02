@@ -84,6 +84,8 @@ skill its last run followed. One of work that followed no skill is noted too, on
 - **A routine that uses it asks first:** its next run ends `blocked`, with a card (`skills.failing`), **Run it anyway**
   or **Skip this time**. A yes is for one run. It stops once the skill changes, a run goes well, or you answered the
   card about three fixes. The try right after a correction proves nothing by itself.
+- **A run that isn't over counts for neither:** it asked you, or [its models rest](models.md), and the run that goes on
+  from it says how it went.
 
 A routine uses a skill once a [part of it](routines.md#a-routine-and-its-parts) names it, or one of its runs read it,
 for as long as there is such a routine.

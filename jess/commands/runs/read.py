@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.money import Dollars
+from jess.commands.runs.answered import AnsweredBy, answered_by
 from jess.commands.runs.registry import RunResult
 from jess.db.model_models import CostEntry
 from jess.db.time_models import Run
@@ -32,6 +33,8 @@ class RunView(BaseModel):
     finished_at: datetime | None
     # What its models cost, calls under way counted at their most
     cost: Dollars = Decimal(0)
+    # The models that answered in it
+    models: list[AnsweredBy] = []
 
 
 async def last_runs(session: AsyncSession) -> dict[str, list[RunView]]:
@@ -43,9 +46,10 @@ async def last_runs(session: AsyncSession) -> dict[str, list[RunView]]:
     spent = func.sum(func.coalesce(CostEntry.cost, CostEntry.reserved))
     of_runs = select(CostEntry.run_id, spent).where(CostEntry.run_id.in_([run.id for run in shown]))
     costs = dict((await session.execute(of_runs.group_by(CostEntry.run_id))).all())
+    answered = await answered_by(session, [run.id for run in shown])
     runs: dict[str, list[RunView]] = {}
     for run in shown:
         view = RunView.model_validate(run, from_attributes=True)
-        view.cost = costs.get(run.id, Decimal(0))
+        view.cost, view.models = costs.get(run.id, Decimal(0)), answered.get(run.id, [])
         runs.setdefault(run.of_routine, []).append(view)
     return runs

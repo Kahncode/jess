@@ -37,7 +37,7 @@ from jess_secrets.off_site import OffSite
 from jess_secrets.vault import Vault
 from shared.secrets_contract import VALUE_MEDIA_TYPE, CopyProblem, Kind
 from tests.conftest import ADDRESS, signed_in_token, write_headers
-from tests.fake_bucket import BUCKET, FakeBucket, refusal
+from tests.fake_bucket import BUCKET, FakeBucket, beside_public_models, refusal
 from tests.secrets_service import TOKEN, client_of, details, service
 from tests.test_recovery_kit import _routes
 
@@ -196,7 +196,7 @@ async def jess(settings: JessSettings, database: Database, user_id: UUID, tmp_pa
         token = await signed_in_token(session)
     server = Server(tmp_path / "srv jess é")
     server.write_settled(SENTINEL, "whole")
-    secrets = service(server.vault, server.bucket, server.backups)
+    secrets = service(server.vault, beside_public_models(server.bucket), server.backups)
     app = create_app(settings)
     await app.state.secrets.close()
     app.state.secrets = client_of(secrets, server.vault_folder)
