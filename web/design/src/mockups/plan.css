@@ -148,9 +148,6 @@
 .p-can i.on { background: var(--accent-soft); color: var(--ink); }
 .p-can i.half { background: linear-gradient(var(--paper-sunken) 50%, var(--accent-soft) 50%); color: var(--ink); }
 .p-section { display: grid; gap: 12px; min-width: 0; }
-.p-scroll { overflow-x: auto; }
-.p-table { max-width: 620px; }
-.p-table th, .p-table tr > td:first-child { color: var(--ink-muted); }
 .p-sources { display: grid; }
 .p-source { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; }
 .p-source .icon { margin-top: 4px; color: var(--ink-muted); }

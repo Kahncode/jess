@@ -4,6 +4,8 @@ import { useState } from "react";
 
 import { Button } from "@/components/button";
 import { Field } from "@/components/field";
+import { MarkdownField } from "@/components/markdown-field";
+import { PageLinks } from "@/components/page-links";
 import { Segmented } from "@/components/segmented";
 import { Warning } from "@/components/surfaces";
 import type { Schemas } from "@/api/client";
@@ -11,6 +13,8 @@ import { KINDS, notSaved } from "./words";
 import { useBrainWrites } from "./writes";
 
 const OFFERED = ["note", "person", "company", "project"] as const;
+// Which pages it will lead to is known once it is saved: until then a link is its name
+const NO_PAGES = new Map<string, string | null>();
 
 export function NewPage({
   onMade,
@@ -67,17 +71,15 @@ export function NewPage({
             }}
           />
         </div>
-        <label className="grid gap-1">
-          <span className="label">What you know</span>
-          <textarea
-            className="write"
-            rows={8}
+        <PageLinks value={NO_PAGES}>
+          <MarkdownField
+            label="What you know"
             value={page.text}
-            onChange={(event) => {
-              setPage({ ...page, text: event.target.value });
+            onChange={(text) => {
+              setPage({ ...page, text });
             }}
           />
-        </label>
+        </PageLinks>
         {refused && <Warning>{refused}</Warning>}
         <div className="flex flex-wrap gap-2">
           <Button action="add" variant="primary" type="submit" disabled={saving}>

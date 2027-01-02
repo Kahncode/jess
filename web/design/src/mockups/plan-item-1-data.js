@@ -6,7 +6,8 @@
   Plan.items = () => ({
     'Compare boiler quotes': {
       kind: 'task', parent: 'Home repairs', state: ['', 'Planned, moved three times'], owner: 'You',
-      facts: [['When', 'Sat 19/12, 10:00'], ['Takes', '45 min. You said 30 min'], ['Can happen', can(['half', 'half', 'half', 'half', 'half', 'on', 'on'], 'Evenings and weekends')], ['After', 'Boiler access'], ['Where', 'Home'], ['Holds up', 'Book the installer'], ['Priority', 'Medium'], ['Label', 'Home']],
+      facts: [['When', 'Sat 19/12, 10:00'], ['Takes', '45 min. You said 30 min'], ['Can happen', can(['half', 'half', 'half', 'half', 'half', 'on', 'on'], 'Evenings and weekends')], ['Where', 'Home'], ['Priority', 'Medium'], ['Label', 'Home']],
+      blocked: { by: [['Boiler access', 'waiting', 'on Mr. Brandt'], ['Ask for a second quote', 'done', 'Thu 10/12']], holds: [['Book the installer', '', 'Mon 04/01']] },
       docBy: 'Jess, Thu 10/12',
       doc: `Two quotes are in, and they are closer than they look: the first leaves out taking the old boiler away. <span class="sure claimed">The old one is from 2004</span>, so it needs replacing this winter.
 
@@ -34,7 +35,7 @@
       doc: 'A half-day workshop for 20 people on 14/01/27. The outline is done. Slides come next, then a run-through in the first week of January.\n\n- They want two breaks, not one\n- The room needs a second screen',
       progress: { part: 33, text: '3 of 9 tasks done, 14 h left', note: '2 tasks added this week. It still fits, with 5 days of room.' },
       tasks: [['Slides, first pass', 'Wed 16/12 09:00'], ['Slides, second pass', 'Thu 17/12 13:30'], ['Run-through', 'Tue 05/01']],
-      files: [['file', 'Workshop plan', 'I keep this up to date. 2 comments'], ['file', 'Three examples', 'I am writing this now'], ['link', 'Northwind shared folder', 'Google Drive. I can read it, not change it']],
+      files: [['file', 'Workshop plan', 'I keep this up to date. You commented twice'], ['file', 'Workshop slides', 'Made by Jess, 12 slides. Today 11:20'], ['link', 'Northwind shared folder', 'Google Drive. I can read it, not change it']],
       jess: { working: 'Finding three examples', next: [['Today, 14:00', 'Put the examples in the plan'], ['Fri 18/12', 'Ask Northwind about the room again'], ['Mon 04/01', 'Chase the list of guests']] },
       log: [['Jess', 'today 10:31', 'Found two of three examples. They are in the plan.'], ['You', 'today 10:30', 'Finished the outline.'], ['Jess', 'Mon 14/12', 'Added 2 tasks from the weekly call: handouts and the guest list.']],
     },
@@ -67,7 +68,8 @@
     },
     'Find three examples': {
       kind: 'task', parent: 'Northwind workshop', state: ['active', 'In progress'], owner: 'Jess',
-      facts: [['Who', 'Jess'], ['Started', 'Today, 10:02'], ['Cost so far', '$0.09'], ['Holds up', 'Slides, first pass']],
+      facts: [['Who', 'Jess'], ['Started', 'Today, 10:02'], ['Cost so far', '$0.09']],
+      blocked: { by: [], holds: [['Slides, first pass', '', 'Wed 16/12']] },
       docBy: 'Jess, now',
       doc: 'Workshops of about 20 people that open with an exercise.\n\n- [A pricing game in pairs](#item), 15 min, needs cards\n- [Rewrite one bad page](#item), 20 min, needs laptops\n\nStill looking for one that works without any material.',
       sources: [['link', '14 pages read', 'Two used, with links in the notes']],

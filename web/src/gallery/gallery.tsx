@@ -5,6 +5,7 @@ import { Section } from "@/gallery/frame";
 import { Moments } from "@/gallery/moments";
 import { Approvals, Around, Buttons, Fields, Guides, Questions } from "@/gallery/parts-decide";
 import { Finals, Frames, Lists, Reading, States } from "@/gallery/parts-other";
+import { Writing } from "@/gallery/parts-writing";
 import { YourDay } from "@/gallery/today";
 import { Colors, Contrast, Type } from "@/gallery/tokens";
 import { Windows } from "@/gallery/windows";
@@ -120,6 +121,11 @@ function Components() {
           <Fields />
           <Guides />
           <Finals />
+        </Cards>
+      </Section>
+      <Section title="Writing">
+        <Cards>
+          <Writing />
         </Cards>
       </Section>
       <Section title="Frames">

@@ -1,26 +1,34 @@
 # Connecting another agent
 
-How to let Claude Code, or any other agent of yours, work with your tasks, projects and goals in Jess. What is built, and how: [keys for your other agents](../as-built/agent-keys.md).
+How to let Claude Code, or any other agent of yours, work with your tasks, projects and goals in Jess. What is built,
+and how: [keys for your other agents](../as-built/agent-keys.md).
 
-**On your tailnet only:** the agent must run on a device of your tailnet. One that runs in someone's cloud can't reach Jess.
+**On your tailnet only:** the agent must run on a device of your tailnet. One that runs in someone's cloud can't reach
+Jess.
 
-The examples use an invented address, `jess.example.ts.net`, and an invented key, `jess_example_key`. Put yours in their place.
+The examples use an invented address, `jess.example.ts.net`, and an invented key, `jess_example_key`. Put yours in their
+place.
 
 ## Make a key
 
 One for each agent, so you can see what each did and remove one alone. You choose:
 
-- **what it may do:** read, add, update, and talk to Jess, which is off at first: with it, the agent can learn anything Jess knows in these spaces, and the core facts about you;
+- **what it may do:** read, add, update, and talk to Jess, which is off at first: with it, the agent can learn anything
+  Jess knows in these spaces, and the core facts about you;
 - **its spaces:** it sees nothing of the others;
 - **its last day,** if it should end;
 - **the most a month,** in dollars, that Jess's answers to it may cost;
-- **whether you trust it.** Leave this off unless only your own words reach that agent: with it, what the agent adds is there at once, and Jess reads what it writes as yours.
+- **whether you trust it.** Leave this off unless only your own words reach that agent: with it, what the agent adds is
+  there at once, and Jess reads what it writes as yours.
 
-In Jess, open Settings, Connections, and choose "Let another agent in". Once made, Jess shows the key and the configuration to copy, for MCP and for the API. **The key is shown once:** copy it now. If you lose it, replace it from its page in Connections, where you also see what the agent did lately and can remove it.
+In Jess, open Settings, Connections, and choose "Let another agent in". Once made, Jess shows the key and the
+configuration to copy, for MCP and for the API. **The key is shown once:** copy it now. If you lose it, replace it from
+its page in Connections, where you also see what the agent did lately and can remove it.
 
 ## By MCP
 
-The address is `https://jess.example.ts.net/mcp`, over streamable HTTP. In Claude Code's `.mcp.json`, with the key in the environment variable `JESS_KEY`:
+The address is `https://jess.example.ts.net/mcp`, over streamable HTTP. In Claude Code's `.mcp.json`, with the key in
+the environment variable `JESS_KEY`:
 
 ```json
 {
@@ -34,7 +42,8 @@ The address is `https://jess.example.ts.net/mcp`, over streamable HTTP. In Claud
 }
 ```
 
-Other clients take the same address and header, though some name the fields differently, or want the key itself in place of `${JESS_KEY}`. Never commit a file that holds the key.
+Other clients take the same address and header, though some name the fields differently, or want the key itself in place
+of `${JESS_KEY}`. Never commit a file that holds the key.
 
 | Tool | What it does |
 | --- | --- |
@@ -50,7 +59,8 @@ An agent sees only the tools its key opens.
 
 ## By the API
 
-Everything is under `https://jess.example.ts.net/api/agent`. Send the key as `Authorization: Bearer`, and with each write an `Idempotency-Key`: a new one for each change, the same one to send that change again.
+Everything is under `https://jess.example.ts.net/api/agent`. Send the key as `Authorization: Bearer`, and with each
+write an `Idempotency-Key`: a new one for each change, the same one to send that change again.
 
 ```sh
 export JESS_KEY=jess_example_key
@@ -79,15 +89,20 @@ curl https://jess.example.ts.net/api/agent/messages \
   -d '{"text": "What did Northwind decide about the logo?"}'
 ```
 
-Give the client 60 seconds. While `state` is `working` or `waiting_for_user`, ask again with `GET /api/agent/messages/{message_id}`, or by MCP with `message_id` alone. To go on in the same chat, send its `chat_id`.
+Give the client 60 seconds. While `state` is `working` or `waiting_for_user`, ask again with
+`GET /api/agent/messages/{message_id}`, or by MCP with `message_id` alone. To go on in the same chat, send its
+`chat_id`.
 
-What Jess would send or change outside waits for your yes, whatever the agent says: `asked` tells it that it waits, then what came of it. You read these chats in Chats, under the agent's name, and can write in them.
+What Jess would send or change outside waits for your yes, whatever the agent says: `asked` tells it that it waits, then
+what came of it. You read these chats in Chats, under the agent's name, and can write in them.
 
 ## What waits for your yes
 
-What an agent adds waits in the Inbox, on one card for each agent and space: "Keep what Claude Code added to Work?". Nothing of it is planned before you keep it. With a key you trust, it is added at once.
+What an agent adds waits in the Inbox, on one card for each agent and space: "Keep what Claude Code added to Work?".
+Nothing of it is planned before you keep it. With a key you trust, it is added at once.
 
-What it changes or marks done applies at once, with any key that may update. It is all in Activity, where you can undo it.
+What it changes or marks done applies at once, with any key that may update. It is all in Activity, where you can undo
+it.
 
 A key never answers a card, approves anything, reaches a secret, or changes a setting or a rule.
 

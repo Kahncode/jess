@@ -12,10 +12,11 @@ import { Working } from "@/components/progress";
 import { Warning } from "@/components/surfaces";
 import { written } from "@/lib/markers";
 import { choicesQuery } from "@/routes/models/data";
+import { plainPassage } from "@/lib/markdown";
 import { useFormat } from "@/shell/format";
 import type { Answer, PageName } from "./data";
 import type { useSearch } from "./use-search";
-import { filesWord, folderOf, howSure, lineWords, notAnswered } from "./words";
+import { filesWord, folderOf, howSure, notAnswered } from "./words";
 
 type Search = ReturnType<typeof useSearch>;
 type Open = (path: string) => void;
@@ -52,7 +53,7 @@ function Files({ files, search, onOpen }: { files: PageName[]; search: Search; o
               {file.name}
               <br />
               <span className="small muted">
-                <Found text={lineWords(passages.get(file.path) ?? "")} words={search.text} />
+                <Found text={plainPassage(passages.get(file.path) ?? "")} words={search.text} />
               </span>
             </span>
             <span className="small muted">{folderOf(file)}</span>

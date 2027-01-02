@@ -1,6 +1,9 @@
 # Backend conventions
 
-How the Python side of Jess is laid out and written: the API, the worker and the host tools. The target design is in the [technical spec](../spec/technical/01-backbone.md) (§1.8, §1.11, §1.14, §1.17) and its [data principles](../spec/technical/02-data.md) (§2.1); this guide is how the code follows it.
+How the Python side of Jess is laid out and written: the API, the worker and the host tools. The target design is in the
+[technical spec](../spec/technical/01-backbone.md) (§1.8, §1.11,
+[§1.14, §1.17](../spec/technical/08-interface-and-checks.md)) and its [data principles](../spec/technical/02-data.md)
+(§2.1); this guide is how the code follows it.
 
 ## Package layout
 
@@ -14,10 +17,14 @@ How the Python side of Jess is laid out and written: the API, the worker and the
 
 import-linter enforces the last column (`[tool.importlinter]` in `pyproject.toml`); CI runs it.
 
-- Each container of Jess's own code but `jess` gets its own top-level folder, and its own contract that it never imports `jess`.
-- `jess_brain/`, the [`brain` container](../as-built/stack.md#compose-stack), has its own image too, of the standard library alone, so it doesn't import `shared` either.
-- `jess_sandbox/`, the [`sandbox` container](../as-built/sandbox.md), is the same, but for the frames of its connection with Jess (`shared/sandbox_frames.py`).
-- The contracts of `jess/solver` and `jess/parsing` list what each may not import by name, so whoever adds a module directly under `jess/` adds it to both.
+- Each container of Jess's own code but `jess` gets its own top-level folder, and its own contract that it never imports
+  `jess`.
+- `jess_brain/`, the [`brain` container](../as-built/stack.md#compose-stack), has its own image too, of the standard
+  library alone, so it doesn't import `shared` either.
+- `jess_sandbox/`, the [`sandbox` container](../as-built/sandbox.md), is the same, but for the frames of its connection
+  with Jess (`shared/sandbox_frames.py`).
+- The contracts of `jess/solver` and `jess/parsing` list what each may not import by name, so whoever adds a module
+  directly under `jess/` adds it to both.
 
 The API and the worker are two processes of one image (`jess/Dockerfile`), started by `python -m jess`:
 
@@ -37,7 +44,10 @@ The API and the worker are two processes of one image (`jess/Dockerfile`), start
 | `python -m jess sandbox-probe` | what a run in the [sandbox](../as-built/sandbox.md) could reach, tried from inside runs, as JSON: exits 1 when a rule doesn't hold. `jess doctor --security` reads it |
 | `python -m jess routes` | the API's routes under `/api` as JSON, with whether each is public: `jess doctor --security` reads it |
 
-In the image, the API also serves the built web app at every address no route answers, except under `/api`, where every new route goes (`jess/api/web_app.py`, `web.dist`; the [front-end guide](frontend.md), Addresses). Neither `api` nor `worker` runs the migrations: they are a step of their own, before the app starts (§1.11). `python -m jess` sets the umask to `002` before anything else, so files Jess writes are group-readable and group-writable (§1.14).
+In the image, the API also serves the built web app at every address no route answers, except under `/api`, where every
+new route goes (`jess/api/web_app.py`, `web.dist`; the [front-end guide](frontend.md#addresses)). Neither `api` nor
+`worker` runs the migrations: they are a step of their own, before the app starts (§1.11). `python -m jess` sets the
+umask to `002` before anything else, so files Jess writes are group-readable and group-writable (§1.14).
 
 ### The parts of `jess/`
 
@@ -105,44 +115,72 @@ In the image, the API also serves the built web app at every address no route an
 
 ## Settings
 
-- Typed in `shared/core/config.py` (what every app needs) and `jess/settings.py` (Jess's own sections). Every section is a `Section`: frozen, and an unknown key is an error.
-- Values come from environment variables first, then `.env`, then the YAML file that `CONFIG_YAML_PATH` names: `jess/config/config.local.yaml` in development, `config.prod.yaml` in the image (`config.prod.migrate.yaml` for the migrations' step), `tests/config.yaml` in tests. In production the database passwords are mounted secret files that these configs reference, never environment variables ([deploy/compose.yaml](../../deploy/compose.yaml)). A nested key is overridden with `__`: `DATABASE__URL` sets `database.url`.
+- Typed in `shared/core/config.py` (what every app needs) and `jess/settings.py` (Jess's own sections). Every section is
+  a `Section`: frozen, and an unknown key is an error.
+- Values come from environment variables first, then `.env`, then the YAML file that `CONFIG_YAML_PATH` names:
+  `jess/config/config.local.yaml` in development, `config.prod.yaml` in the image (`config.prod.migrate.yaml` for the
+  migrations' step), `tests/config.yaml` in tests. In production the database passwords are mounted secret files that
+  these configs reference, never environment variables ([deploy/compose.yaml](../../deploy/compose.yaml)). A nested key
+  is overridden with `__`: `DATABASE__URL` sets `database.url`.
 - In YAML, `${NAME}` is the environment variable `NAME`, or the content of the file at path `NAME` (a mounted secret).
-- A missing, misspelled or mistyped setting stops the process at startup. Secrets are `SecretStr`, so they never show in a `repr`, a log or a validation error.
+- A missing, misspelled or mistyped setting stops the process at startup. Secrets are `SecretStr`, so they never show in
+  a `repr`, a log or a validation error.
 - A new setting ships in its safe position: the default is the one that holds if nobody touches it.
 
 ## The data repository
 
 The data folder is one git repository (§1.13), and `jess.data_repo` alone runs git in it.
 
-- Only the commands of `jess/commands/brain/` write the pages of `brain/` ([as built](../as-built/brain.md)), those of `jess/commands/writing/` the page of `writing/` ([as built](../as-built/writing.md)), those of `jess/commands/library/` the script library in `skills/` ([as built](../as-built/scripts.md)), and those of `jess/commands/skills/` the skills in `skills/prose/` ([as built](../as-built/skills.md)).
-- Code that writes other files under `skills/`, `files/` or `theme/` then commits them, in a thread, as every call here blocks:
+- Only the commands of `jess/commands/brain/` write the pages of `brain/` ([as built](../as-built/brain.md)), those of
+  `jess/commands/writing/` the page of `writing/` ([as built](../as-built/writing.md)), those of
+  `jess/commands/library/` the script library in `skills/` ([as built](../as-built/scripts.md)), and those of
+  `jess/commands/skills/` the skills in `skills/prose/` ([as built](../as-built/skills.md)).
+- Code that writes other files under `skills/`, `files/` or `theme/` then commits them, in a thread, as every call here
+  blocks:
 
 ```python
 await asyncio.to_thread(DataRepo(root).commit, Area.SKILL, "add triage")  # "skill: add triage"
 ```
 
-- A commit takes everything that changed in the area's folder; `within=("draft", "live")` limits it to those paths of the folder. With nothing changed there is no commit, and it returns `False`.
-- `save()`, `go_back(at)`, `return_to(commit)`, `write_bundle(path)` and `restore(bundle)` work on the whole repository ([as built](../as-built/backend.md#data-repository)). `committed(area)`, `content(blob)`, `content_at(commit, area, path)` and `history(area, path, limit)` read what the commits hold; `blob_id(content)` is the id git gives a content.
+- A commit takes everything that changed in the area's folder; `within=("draft", "live")` limits it to those paths of
+  the folder. With nothing changed there is no commit, and it returns `False`.
+- `save()`, `go_back(at)`, `return_to(commit)`, `write_bundle(path)` and `restore(bundle)` work on the whole repository
+  ([as built](../as-built/backend.md#data-repository)). `committed(area)`, `content(blob)`,
+  `content_at(commit, area, path)` and `history(area, path, limit)` read what the commits hold; `blob_id(content)` is
+  the id git gives a content.
 - A git command that fails raises `DataRepoError`: put back what the caller changed, or let it fail; never ignore it.
 
 ## Health
 
-- `GET /health`: the process is alive, and which build it is: `{"status": "ok", "version": …, "commit": …}`. It never touches the database. The image sets the version and commit from its build (`APP_VERSION` and `APP_COMMIT`, see [releasing](releasing.md)); elsewhere they come from the config file, and the commit is `unknown`.
-- `GET /ready`: 200 when the database answers and the worker ticked recently, 503 otherwise. The body reports each separately: `{"database": "ok" | "unavailable", "worker": "ok" | "stale" | "unknown", "seconds_since_worker_tick": …}`. It answers within 2 seconds, even when the database hangs.
+- `GET /health`: the process is alive, and which build it is: `{"status": "ok", "version": …, "commit": …}`. It never
+  touches the database. The image sets the version and commit from its build (`APP_VERSION` and `APP_COMMIT`, see
+  [releasing](releasing.md)); elsewhere they come from the config file, and the commit is `unknown`.
+- `GET /ready`: 200 when the database answers and the worker ticked recently, 503 otherwise. The body reports each
+  separately:
+  `{"database": "ok" | "unavailable", "worker": "ok" | "stale" | "unknown", "seconds_since_worker_tick": …}`. It answers
+  within 2 seconds, even when the database hangs.
 
 ## Event loop and Windows
 
-psycopg's async mode doesn't support Windows' default event loop. Every process runs on the selector loop, on every OS (`shared/core/event_loop.py`): uvicorn through its `loop` option, the worker through `shared.core.event_loop.run`, and async tests through the `pytest_asyncio_loop_factories` hook in `tests/conftest.py`. Code that starts its own loop uses `shared.core.event_loop.run`, never `asyncio.run` alone. Starlette's synchronous `TestClient` runs its own loop: tests that reach the database use `httpx2.AsyncClient` with `ASGITransport` instead.
+psycopg's async mode doesn't support Windows' default event loop. Every process runs on the selector loop, on every OS
+(`shared/core/event_loop.py`): uvicorn through its `loop` option, the worker through `shared.core.event_loop.run`, and
+async tests through the `pytest_asyncio_loop_factories` hook in `tests/conftest.py`. Code that starts its own loop uses
+`shared.core.event_loop.run`, never `asyncio.run` alone. Starlette's synchronous `TestClient` runs its own loop: tests
+that reach the database use `httpx2.AsyncClient` with `ASGITransport` instead.
 
 ## Logging
 
-- structlog, configured by `shared.core.logging.configure_logging`: a colored console in `local`, JSON lines elsewhere. Get a logger with `get_logger()`; pass values as keywords, never in the message.
-- Each request has an ID (`X-Request-ID`), on every log line of the request. Headers, query parameters and JSON keys that look like secrets are masked by name (`shared/core/log_masking.py`); a secret under an ordinary name is not, so never log one. A route whose query or body is private, such as a search typed letter by letter, is declared `@unlogged`, under its route decorator (`jess/api/guard.py`).
+- structlog, configured by `shared.core.logging.configure_logging`: a colored console in `local`, JSON lines elsewhere.
+  Get a logger with `get_logger()`; pass values as keywords, never in the message.
+- Each request has an ID (`X-Request-ID`), on every log line of the request. Headers, query parameters and JSON keys
+  that look like secrets are masked by name (`shared/core/log_masking.py`); a secret under an ordinary name is not, so
+  never log one. A route whose query or body is private, such as a search typed letter by letter, is declared
+  `@unlogged`, under its route decorator (`jess/api/guard.py`).
 
 ## Models, secrets and providers
 
-How code calls a model, and what it is charged to: [Calling a model](calling-models.md). How code uses a secret, reaches Google and talks to the providers of your accounts: [Secrets and providers](secrets-and-providers.md).
+How code calls a model, and what it is charged to: [Calling a model](calling-models.md). How code uses a secret, reaches
+Google and talks to the providers of your accounts: [Secrets and providers](secrets-and-providers.md).
 
 ## Tests
 

@@ -66,7 +66,7 @@ In the app: brief, specific, "I", no padding. A change, not a promise. In public
 
 **Kept from fact:** radius, flat surfaces, status colors, the pencil style. The paper, the fonts and the motion are Jess's own (D43 and D45): see [DESIGN.md](../../design/DESIGN.md).
 
-**Accent: deep terracotta**, `#9c5a3c` in light and `#d39a7c` in dark (D37 in [decisions.md](../../spec/decisions.md)). Measured against fact's tokens, light theme:
+**Accent: deep terracotta**, `#9c5a3c` in light and `#d39a7c` in dark (D37 in [the decisions](../../spec/decisions/d001-d050.md)). Measured against fact's tokens, light theme:
 
 | Candidate | Light / dark | Button text contrast (needs 4.5) | Note |
 | --- | --- | --- | --- |

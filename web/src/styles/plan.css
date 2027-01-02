@@ -93,8 +93,8 @@
 .btn.p-value { white-space: normal; height: auto; min-height: var(--control-small); padding-block: 5px; line-height: 20px; text-align: left; }
 .p-field.short { max-width: 160px; }
 .p-field select, .p-field textarea { font: inherit; color: var(--ink); background: var(--paper-sunken); border: 1px solid var(--line); border-radius: var(--radius); min-height: var(--control); padding: 0 8px; }
-.p-field textarea, .p-notes-edit { font: inherit; color: var(--ink); background: var(--paper-sunken); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; min-height: 200px; resize: vertical; width: 100%; }
-.p-notes-edit:focus, .p-field select:focus { background: var(--paper-raised); border-color: var(--ink-muted); outline: 0; }
+.p-field textarea { font: inherit; color: var(--ink); background: var(--paper-sunken); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; min-height: 200px; resize: vertical; width: 100%; }
+.p-field select:focus { background: var(--paper-raised); border-color: var(--ink-muted); outline: 0; }
 .p-big { display: grid; grid-template-columns: minmax(0, 280px) auto; gap: 16px; align-items: center; justify-content: start; }
 /* A goal's number: its way from a start to a target, and its readings over time */
 .p-measure { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 12px; }
@@ -128,17 +128,6 @@
 .p-dates .btn { padding-inline: 0; }
 .p-dates .btn:last-child { grid-column: span 4; }
 
-/* The notes: Markdown in, a fixed set of elements out */
-.p-doc { display: grid; gap: 12px; max-width: 68ch; overflow-wrap: anywhere; }
-.p-doc ul, .p-doc ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
-.p-doc ul { list-style: disc; }
-.p-doc ol { list-style: decimal; }
-.p-doc a { color: var(--accent-ink); }
-.p-doc h3, .p-doc h4 { margin: 0; font: 600 var(--text-question) var(--font-heading); }
-.p-doc blockquote { margin: 0; padding-left: 12px; border-left: 3px solid var(--line); color: var(--ink-muted); }
-.p-doc pre { margin: 0; font-family: var(--font-code); font-size: 13px; line-height: 20px; background: var(--paper-sunken); border-radius: var(--radius); padding: 12px; overflow: auto; }
-.p-doc code { font-family: var(--font-code); font-size: 0.9em; }
-.p-scroll { overflow-x: auto; }
 .p-table { max-width: 620px; border-collapse: collapse; width: 100%; }
 .p-table td, .p-table th { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); font-weight: 400; vertical-align: baseline; font-variant-numeric: tabular-nums; }
 .p-table th, .p-table tr > td:first-child { color: var(--ink-muted); }

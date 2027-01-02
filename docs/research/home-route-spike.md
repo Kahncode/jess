@@ -55,7 +55,7 @@ So the rule you paste protects you, until it is wrong or another one is wider. R
 3. **Tailscale's rule alone,** checked by the guide's test and the self-check. Nothing of Jess's refuses these addresses, and a wider rule added later opens the tailnet until the next check.
 4. **Have iron-proxy check the target itself,** by a change proposed to its authors. The home route waits for them.
 
-**Chosen on 30/12/26:** the third, Tailscale's rule alone, checked by the guide's test and the self-check ([D191](../spec/decisions.md)).
+**Chosen on 30/12/26:** the third, Tailscale's rule alone, checked by the guide's test and the self-check ([D191](../spec/decisions/d151-d200.md)).
 
 ## Left for a real tailnet
 
