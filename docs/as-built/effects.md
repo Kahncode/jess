@@ -97,6 +97,17 @@ What Jess does to events you own (features §9, tech §5.1, D119; migration 0055
 - **The calendar's copy** follows at its next sync, asked for at once.
 - **Tests:** `tests/test_own_events.py` and `tests/test_own_event_guests.py` (from the tool to the fake Google and back), `tests/test_own_events_outside.py` (what a run wrote after reading someone else), `tests/test_own_event_writes.py` and `tests/test_guest_writes.py` (what `secrets` refuses).
 
+### Time off
+
+The tool `time_off_add` (features §7b, D119, D206; `jess/tools/time_off.py`, `jess/commands/time_off/adding.py`) takes whole days off in one or more spaces, each with an event of its own. The action is `calendar.create_time_off`, an event of yours without guests.
+
+- **Which event:** on the main calendar of an account of the space, an out of office when that account is for work. It is at times, from midnight to midnight where you are, and always says `declineNone`: Google declines nobody for it. An account of the kind personal, a space with no account of its own, which uses another's main calendar, or an account where Google refuses the kind, gets an ordinary event on whole days.
+- **Only a refusal leads to the ordinary event.** After no answer, the event is read as for any other, and nothing else is tried. When a card asked first, a refusal fails the effect and says so: your yes was for an out of office.
+- **What is fine meanwhile,** in your words, is kept in `time_off`, never in the event.
+- **What `secrets` checks itself:** an out of office goes out only as this action, on `primary`, for a new event, at times, with no guest and with `declineNone`. Any other value, or an ordinary event under this action that isn't on whole days, is refused.
+- **Undo:** `time_off.record` writes the event's row and the time off in the turn's change set, so the turn's one Undo deletes the event and ends the time off.
+- **Tests:** `tests/test_time_off_asked.py` (from the tool to the fake Google and back) and `tests/test_own_event_writes.py` (what `secrets` refuses).
+
 ### Guests
 
 `inviting.py` (features §14, D39): three effects that always reach others and can't be undone, 20 people at most at once.

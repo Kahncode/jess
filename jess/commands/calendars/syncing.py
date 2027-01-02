@@ -106,6 +106,7 @@ async def sync_accounts(
     await _note_meetings(session, now)
     await _close_agreed(session)
     await _follow_offers(session, now)
+    await _look_for_time_off(session, now)
     return unread
 
 
@@ -212,6 +213,12 @@ async def _follow_offers(session: AsyncSession, now: datetime) -> None:
     from jess.commands.free_times.offers import follow_offers  # noqa: PLC0415 - as above
 
     await follow_offers(session, now)
+
+
+async def _look_for_time_off(session: AsyncSession, now: datetime) -> None:
+    from jess.commands.time_off.looking import look_for_time_off  # noqa: PLC0415 - as above
+
+    await look_for_time_off(session, now)
 
 
 async def _close_agreed(session: AsyncSession) -> None:

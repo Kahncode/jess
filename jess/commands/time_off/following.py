@@ -81,9 +81,9 @@ class FollowTimeOff(Command[None]):
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
-        from jess.commands.time_off.rows import AddTimeOff  # noqa: PLC0415 - for the example alone
+        from jess.commands.time_off.adding import RecordTimeOff  # noqa: PLC0415 - for the example alone
 
-        added = await AddTimeOff.example(session)
+        added = await RecordTimeOff.example(session)
         await execute(session, added, actor=Actor.YOU)
         query = select(TimeOff).where(TimeOff.event_id == added.event_id)
         row = (await session.execute(query)).scalar_one()

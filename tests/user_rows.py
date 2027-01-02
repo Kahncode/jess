@@ -114,7 +114,10 @@ FILLING = [
     "work.offer",
     "workspaces.more_room",
     "writing.add_part",
-    "time_off.add",
+    "holidays.leave_out",
+    "holidays.set_calendar",
+    "holidays.work",
+    "time_off.record",
 ]
 
 # What a run read of the library, which its tools note
@@ -153,6 +156,7 @@ _LEARNED: list[LiteralString] = [
     ),
 ]
 PLANNING_ROWS: list[LiteralString] = [
+    "INSERT INTO time_off_looks (id, user_id, calendar_id, event_id, title) VALUES (uuidv7(), jess_user_id(), 'a', 'b', 'c')",
     # What a rule in your own words answered, kept by the plan that asked it
     "INSERT INTO rule_answers (user_id, digest, answers) SELECT user_id, repeat('0', 64), '{}' FROM items WHERE id = :item",
     "INSERT INTO measures (id, user_id, item_id, name, method) VALUES (uuidv7(), jess_user_id(), :item, 'km', 'asked')",
@@ -215,10 +219,9 @@ async def fill(session: AsyncSession) -> None:
             id=uuid.uuid7(), outcome="updated", version="0.2.0", from_version="0.1.0", happened_at=happened_at
         ),
     )
-    undone = ReportedGoBack(id=uuid.uuid7(), action=Action.UNDO, outcome="done", happened_at=happened_at)
-    await record_going_back(session, undone)
-    tested = ReportedRestoreTest(id=uuid.uuid7(), outcome="passed", happened_at=happened_at)
-    await record_restore_test(session, tested)
+    undone = {"action": Action.UNDO, "outcome": "done"}
+    await record_going_back(session, ReportedGoBack(id=uuid.uuid7(), happened_at=happened_at, **undone))
+    await record_restore_test(session, ReportedRestoreTest(id=uuid.uuid7(), outcome="passed", happened_at=happened_at))
 
 
 async def fill_calendar(session: AsyncSession) -> None:

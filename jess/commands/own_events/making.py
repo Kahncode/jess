@@ -18,7 +18,7 @@ from jess.commands.calendars.events import Providers, says
 from jess.commands.calendars.writes import Noted, WritableCalendar
 from jess.commands.connections.reading import save_reading
 from jess.commands.effects.actions import Doing, EffectFailedError
-from jess.commands.layer import Actor, CommandError, execute
+from jess.commands.layer import Actor, Command, CommandError, execute
 from jess.commands.own_events.recording import RecordEventChange, RecordToldChange
 from jess.db.connection_models import Connection
 from jess.providers.calendars import CalendarProvider
@@ -123,9 +123,19 @@ async def write_once(
     return now.etag if now and written.after else None
 
 
-async def record(doing: Doing, written: Written, etag: str | None, started: datetime) -> None:
-    """In the change set of the run's turn, unless guests were told. The calendar's copy follows at its next sync, now."""
-    command = RecordToldChange if written.told else RecordEventChange
+async def record(
+    doing: Doing,
+    written: Written,
+    etag: str | None,
+    started: datetime,
+    command: Callable[..., Command[None]] | None = None,
+) -> None:
+    """
+    In the change set of the run's turn, unless guests were told. The calendar's copy follows at its next sync, now.
+
+    `command`: what records it, when the change says more than itself.
+    """
+    command = command or (RecordToldChange if written.told else RecordEventChange)
     calendar = written.calendar
     said = command(
         effect_id=UUID(doing.key),

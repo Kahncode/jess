@@ -22,8 +22,8 @@ from jess.commands.scheduling.windows import AddWindow, WindowView
 from jess.commands.series import clock
 from jess.commands.series.engine import ZoneMode
 from jess.commands.spaces import CreateSpace, RenameSpace
+from jess.commands.time_off.adding import RecordTimeOff
 from jess.commands.time_off.off import Off, OffTimes, WhyOff
-from jess.commands.time_off.rows import AddTimeOff
 from jess.db.database import Database
 from jess.db.time_off_models import TimeOff
 from jess.settings import JessSettings
@@ -80,6 +80,11 @@ async def test_off_work_plans_no_work_and_lends_its_hours_to_personal_tasks(desk
     office = (at(24, 12), at(24, 17)), (at(25, 9), at(25, 17))
     starts_at, ends_at, _ = (await desk.blocks())["Shelves"]
     assert any(first <= starts_at and ends_at <= last for first, last in office)
+    said = [("Work", "time_off", "Away")]
+    day = (await desk.api.api.get("/api/days/2026-12-25", params={"zone": "Europe/Brussels"})).json()
+    days = (await desk.api.api.get("/api/plan/days", params={"first": "2026-12-25", "last": "2026-12-26"})).json()
+    found = [[(each["space"], each["why"], each["title"]) for each in one["off"]] for one in (day, *days)]
+    assert found == [said, said, []]
 
 
 async def test_time_off_follows_its_event_and_blocks_move_out_of_its_way(desk: PlanningDesk) -> None:
@@ -120,10 +125,10 @@ async def test_off_everywhere_plans_nothing(desk: PlanningDesk) -> None:
     await desk.task("Quote", 60)
     mine = await personal(desk)
     await desk.task("Shelves", 60, space_id=mine)
-    days = {"starts_on": date(2026, 12, 24), "ends_on": date(2026, 12, 28)}
-    await desk.desk.copy.sync(desk.now)
     desk.desk.google.events.put(ME, event("Ski week", "2026-12-24", "2026-12-28"))
-    await desk.run(AddTimeOff(space_ids=(mine,), calendar_id=ME, event_id="Ski week", **days))
+    said = {"effect_id": uuid7(), "summary": "Off", "space_id": mine, "calendar_id": ME, "event_id": "Ski week"}
+    days = {"starts_on": date(2026, 12, 24), "ends_on": date(2026, 12, 28)}
+    await desk.run(RecordTimeOff.model_validate(said | days))
     await desk.replan()
     assert await desk.blocks() == {}
 

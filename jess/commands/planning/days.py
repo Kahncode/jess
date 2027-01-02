@@ -14,7 +14,7 @@ from jess.commands.calendars.busy import covered_period
 from jess.commands.calendars.markers import changes_marker
 from jess.commands.items.common import Status
 from jess.commands.planning.result import RefusedError
-from jess.commands.planning.taken import taken_time
+from jess.commands.planning.taken import for_every_space, taken_time
 from jess.commands.scheduling import spans
 from jess.commands.scheduling.can_happen import Book, read_book
 from jess.commands.scheduling.inheritance import read_hours_rules
@@ -24,6 +24,7 @@ from jess.commands.scheduling.scope import ScopeView
 from jess.commands.scheduling.spans import MIDNIGHT, Span
 from jess.commands.series.engine import NoTimeZoneError, home_zone
 from jess.commands.series.rules import comes_at
+from jess.commands.time_off.off import Off, OffTimes, off_times
 from jess.db.item_models import Item
 from jess.db.planning_models import PlannedBlock, TravelBlock
 from jess.providers.events import Period
@@ -48,6 +49,8 @@ class PlanDay(BaseModel):
     # From now on. None: it is over, has no window, or your calendars don't tell
     spare_minutes: int | None
     windows: list[DayWindow]
+    # What you are off from on it, and why
+    off: list[Off]
 
 
 @dataclass(frozen=True)
@@ -64,10 +67,11 @@ async def read_days(session: AsyncSession, first: date, last: date, now: datetim
     try:
         zone = await home_zone(session)
     except NoTimeZoneError:
-        return [PlanDay(day=day, spare_minutes=None, windows=[]) for day in days]
+        return [PlanDay(day=day, spare_minutes=None, windows=[], off=[]) for day in days]
     period = Period(starts_at=comes_at(first, None, zone), ends_at=comes_at(last + _DAY, None, zone))
     book = await read_book(session, period, await read_hours_rules(session), [])
-    taken, limits = await _taken(session, period), await _Limits.read(session)
+    off = await off_times(session, Span(period.starts_at, period.ends_at), zone)
+    taken, limits = await _taken(session, period, off), await _Limits.read(session)
     found = []
     for day in days:
         whole = _whole(day, zone)
@@ -78,7 +82,7 @@ async def read_days(session: AsyncSession, first: date, last: date, now: datetim
             open_ = spans.merged(Span(each.starts_at, each.ends_at) for each in windows)
             left = spans.meeting(open_, (Span(max(now, whole.starts_at), whole.ends_at),))
             spare = limits.spare(day, zone, spans.without(left, taken.all), taken.work)
-        found.append(PlanDay(day=day, spare_minutes=spare, windows=windows))
+        found.append(PlanDay(day=day, spare_minutes=spare, windows=windows, off=off.within(whole)))
     return found
 
 
@@ -95,7 +99,7 @@ def _windows_on(book: Book, whole: Span) -> list[DayWindow]:
     return sorted(found, key=lambda each: (each.starts_at, each.ends_at, each.name))
 
 
-async def _taken(session: AsyncSession, period: Period) -> _Taken | None:
+async def _taken(session: AsyncSession, period: Period, off: OffTimes) -> _Taken | None:
     """None while a calendar can't be read: the time left isn't known then."""
     covers = await covered_period(session)
     if covers is None or await changes_marker(session) is None:
@@ -104,7 +108,7 @@ async def _taken(session: AsyncSession, period: Period) -> _Taken | None:
     if starts_at >= ends_at:
         return None
     try:
-        busy = await taken_time(session, starts_at, ends_at)
+        busy = for_every_space(await taken_time(session, starts_at, ends_at))
     except RefusedError:
         return None
     # A finished task's blocks to come are freed, and those that passed took their time
@@ -117,7 +121,7 @@ async def _taken(session: AsyncSession, period: Period) -> _Taken | None:
     meetings = [Span(each.starts_at, each.ends_at) for each in busy if not each.out_of_office]
     away = [Span(each.starts_at, each.ends_at) for each in busy if each.out_of_office]
     work = spans.merged([*planned, *meetings])
-    return _Taken(spans.merged([*work, *away, *_spans(await session.execute(trips))]), work, covers)
+    return _Taken(spans.merged([*work, *away, *off.everywhere, *_spans(await session.execute(trips))]), work, covers)
 
 
 def _spans(rows: Iterable[Row[datetime | None, datetime | None]]) -> list[Span]:
