@@ -1,7 +1,7 @@
 """
 The command layer: every write of user data, recorded as a change set, with undo and Activity (tech §2.1, §2.7).
 
-How to write a command: docs/guides/backend.md, Commands.
+How to write a command: docs/guides/commands.md, Commands.
 """
 
 from jess.commands import (

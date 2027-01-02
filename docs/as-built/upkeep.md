@@ -22,7 +22,11 @@ Two runs, one after the other: `library.upkeep_scripts_run`, then `library.upkee
 3. **What code finds out of order** (`scripts.py`, `alike.py`): functions that are nearly the same in two modules, whatever they call their values; a function of a module's own that nothing names; a module over 300 lines.
 4. **What nothing used for 90 days,** nor changed, goes, at most 5 a week and once each, so one you brought back stays. Used is run, imported by a script, named by a skill in use, or, for a routine there still is, once run for it or named by a part of it. What a new instance starts with never goes so.
 
-**What changes what a script does** (`same.py`) is used at once too, once its checks pass: it needs a new test, or a changed one, of something there was, and is said for you in plain words, with one example before and after. Code decides whether a change is one: a test that isn't there word for word, or a script that says, takes, gives or needs something else, or other packages asked for. A script that came with Jess has nothing recorded of what it takes and gives until it is checked here: it counts as changed only when it, or a module it uses, is. **No script gets a tool, a host or a key** it didn't have: that is refused.
+**What changes what a script does** (`same.py`) is used at once too, once its checks pass: it needs a new test, or a changed one, of something there was, and is said for you in plain words, with one example before and after.
+
+- Code decides whether a change is one: a test that isn't there word for word, or a script that says, takes, gives or needs something else, or other packages asked for.
+- A script that came with Jess has nothing recorded of what it takes and gives until it is checked here: it counts as changed only when it, or a module it uses, is.
+- **No script gets a tool, a host or a key** it didn't have: that is refused.
 
 ## Skills
 
