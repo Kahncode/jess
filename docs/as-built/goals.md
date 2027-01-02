@@ -42,7 +42,7 @@ Two minutes after a goal is added without a measure, and only on its first day, 
 
 - **Tools,** for a chat alone: `goals_read`, `goals_measure`, `goals_add_reading`, and `goals_serve`, which links what serves a goal or takes the link away. A goal itself is an item, added and changed as any other. An address has the rules of [Tell me when](watching.md#asking).
 - **Routes:** `GET /api/goals` (the open ones, key results in theirs), `GET /api/goals/{id}` (with its last 100 readings), `PUT` and `DELETE /api/goals/{id}/measure`, `POST /api/goals/{id}/readings`.
-- **The weekly review** suggests the next steps of goals that are behind [right after what is due](weekly-review.md).
+- **The weekly review** suggests the next steps of goals that are behind [right after what is due](weekly-review.md), and [the coaching](coaching.md) says which are behind, with their numbers.
 
 ## Progress of projects
 
