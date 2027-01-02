@@ -228,3 +228,24 @@ async def test_coach_me_gives_the_same_in_a_chat(desk: SkillDesk) -> None:
         chosen = {"item_ids": [str(task["id"])], "week": found["to_try"]["week"]}
         assert (await call_tool(held, "objectives_choose", chosen)).status == "done"
     assert len(await desk.routines.rows("SELECT id FROM week_objectives")) == 1
+
+
+async def test_a_yes_for_a_goal_that_is_behind_makes_its_next_step_an_objective(desk: SkillDesk) -> None:
+    chats, today = desk.routines.chats, clock.now().date()
+    async with chats.work.transaction() as session:
+        home, box = await space(session, "Home"), {"time_box_start": today - timedelta(days=50)}
+        box |= {"time_box_end": today + timedelta(days=50)}
+        goal = await item(session, "A garden to eat from", preset=Preset.GOAL, space_id=home, **box)
+        step = await item(session, "Buy planks", parent_id=goal.id, estimate_min=60)
+    desk.outside.answers = [calls("final_result", **EXAMPLE), coached("It is at 0%, where 50% is on track.", ask=1)]
+    run = await desk.routines.run(await desk.routines.add(COACHING))
+
+    (part,) = run["parts"]
+    (row,) = part["rows"]
+    assert row["text"] == "A garden to eat from: at 0%, and 50% would be on track"
+    assert (part["question"]["rule"], part["question"]["item"]["id"]) == (None, str(step.id))
+    done = await chats.write("POST", f"/coaching/questions/{part['question']['id']}", {"yes": True})
+    chosen = "SELECT item_id, week::text FROM week_objectives"
+    assert await desk.routines.rows(chosen) == [{"item_id": step.id, "week": part["question"]["week"]}]
+    await desk.routines.undo(done)
+    assert await desk.routines.rows(chosen) == []
