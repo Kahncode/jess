@@ -112,15 +112,17 @@ def _did_not_fit(gathered: Gathered, out: NotPlaced) -> DidNotFit:
     if out.way_out is not None:
         rule_id = gathered.origins[out.way_out.rule_id]
         exception = OfferedException(rule_id=rule_id, starts_at=out.way_out.starts_at)
+    rules = tuple(dict.fromkeys(gathered.origins[each] for each in out.rules if each in gathered.origins))
     return DidNotFit(
         item_id=wanted.id,
         title=wanted.title,
         due=wanted.due,
         plan_from=wanted.plan_from,
         minutes=out.minutes,
-        why=out.why,
+        # The most you allowed in a day of time off is no rule in the list of yours
+        why=WhyNot.FULL if out.why is WhyNot.RULES and not rules else out.why,
         waits_for=tuple(sorted(out.waits_for)),
-        rules=tuple(dict.fromkeys(gathered.origins[each] for each in out.rules)),
+        rules=rules,
         unmet=gathered.unmet.get(wanted.id) if out.why is WhyNot.NOT_ALLOWED else None,
         ways_out=tuple(ways),
         exception=exception,

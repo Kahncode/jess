@@ -90,6 +90,8 @@ async def no_place_words(session: AsyncSession, about: NoPlace, zone: ZoneInfo, 
 
 
 async def offer_words(session: AsyncSession, about: Offer, zone: ZoneInfo, now: datetime) -> ChoosePayload:
+    if about.why is WhyOffered.TIME_OFF:
+        return _time_off_words(about, zone, now)
     if about.slipped:
         return slipped_card(about, zone, now)
     if about.why is WhyOffered.CONFLICT:
@@ -109,6 +111,15 @@ async def offer_words(session: AsyncSession, about: Offer, zone: ZoneInfo, now: 
     line = f"{due or 'It is urgent'}, and it fits {at} only if {what} {'moves' if len(others) == 1 else 'move'}."
     options = _options(f"Move {'it' if len(others) == 1 else 'them'}", "Wait for the next replan")
     return ChoosePayload(title=f"Make room for {title}?", line=markdown(line), options=options)
+
+
+def _time_off_words(about: Offer, zone: ZoneInfo, now: datetime) -> ChoosePayload:
+    [one] = about.moves
+    assert one.now is not None  # noqa: S101 - the time it asks for
+    at = moment_words(one.now.starts_at, zone, now)
+    title = f"{named(one.title)} only fits during your time off"
+    line = f'{_due_words(about, zone, now)}. You said this may ask: "{about.asks_as}". No answer keeps your time off.'
+    return ChoosePayload(title=title, line=markdown(line), options=_options(f"Allow {at}", "Keep my time off"))
 
 
 def _due_words(about: Offer, zone: ZoneInfo, now: datetime) -> str:

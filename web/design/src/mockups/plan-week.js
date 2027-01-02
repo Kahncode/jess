@@ -26,6 +26,8 @@
     { day: 'Sun', date: '27', weekend: true, events: [] },
   ];
 
+  // What the filter doesn't find is faded, never hidden: the time it takes isn't free
+  const FILTERED = 'With a filter', HOME = ['Compare boiler quotes', 'Water the plants'], SET = { [FILTERED]: { Label: 'home' } };
   function daysFor(state) {
     const days = state === 'Next week' ? nextWeek() : thisWeek();
     if (state === 'Conflict') {
@@ -38,6 +40,7 @@
       days[3].events = [g(9, 10, 'Contoso kickoff', 'client'), j(10.25, 12.25, 'Contoso quote'), j(13, 15, 'Slides, second pass'), j(15.25, 17.25, 'Contoso quote'), j(17.5, 19, 'Contoso quote')];
       days[3].spare = 'Overtime, 8 h 30';
     }
+    if (state === FILTERED) days.forEach(d => d.events.forEach(e => { e.faded = !HOME.includes(e.name); }));
     if (state === 'Nothing planned') days.forEach(d => { d.events = d.events.filter(e => e.kind !== 'jess'); d.spare = ''; });
     if (state === "Can't read a calendar") days.forEach(d => { d.spare = ''; d.muted = !d.past; });
     return days;
@@ -87,7 +90,7 @@
       <section class="p-section" data-from="fixed"><h3>Move it to</h3><div class="row">${fits.map(f => `<button class="btn sm num">${f}</button>`).join('')}<button class="btn sm">Another time</button></div><p class="small muted">Or drag it in the week. Nothing else moves until you replan.</p></section>
       <div data-from="setup">${Plan.facts([['Project', `<a href="#item">${project}</a>`], ['Takes', Plan.length(e.to - e.from)]])}</div>`;
   }
-  const firstOf = state => ({ 'A block open': '2.0', 'Notes for a meeting': '3.0', 'A block you moved': '5.0', Travel: '1.2', Conflict: '2.1', Overtime: '3.1' }[state] || '1.1');
+  const firstOf = state => ({ 'A block open': '2.0', 'Notes for a meeting': '3.0', 'A block you moved': '5.0', [FILTERED]: '5.0', Travel: '1.2', Conflict: '2.1', Overtime: '3.1' }[state] || '1.1');
   const at = (days, key) => { const [d, i] = key.split('.').map(Number); return [days[d].events[i], days[d]]; };
 
   /** What the pane holds in a state that isn't about one block. */
@@ -107,17 +110,17 @@
     const days = daysFor(state), next = /next week/i.test(state), first = Plan.objectives.STATES[state];
     const title = `<div class="p-titlebar"><h1>${next ? 'Next week' : 'This week'}</h1>${tabs(state)}<span class="grow"></span><span class="row">${tools(state)}<button class="btn sm p-square" aria-label="Week before">${icon('left')}</button><button class="btn sm">Today</button><button class="btn sm p-square" aria-label="Week after">${icon('right')}</button></span></div>`;
     if (isList(state)) return `<div class="body full"><div class="p-split timeline"><div class="p-scroller">${title}${Plan.objectives.body(state)}</div><div class="p-scroller p-pane"><div class="p-main" data-detail>${first ? Plan.objectives.pane(first) : ''}</div></div></div></div>`;
-    const calendar = `${next ? `<p class="small muted">${LATER}</p>` : ''}<div class="p-calendar"><div class="p-grid p-heads"><div></div>${days.map(head).join('')}</div>${allDay(days)}<div class="p-grid">${Plan.hours(GRID)}${days.map((d, i) => Plan.column(d, GRID, i)).join('')}</div></div>`;
+    const calendar = `${Plan.filters(SET[state])}${next ? `<p class="small muted">${LATER}</p>` : ''}<div class="p-calendar"><div class="p-grid p-heads"><div></div>${days.map(head).join('')}</div>${allDay(days)}<div class="p-grid">${Plan.hours(GRID)}${days.map((d, i) => Plan.column(d, GRID, i)).join('')}</div></div>`;
     return `<div class="body full"><div class="p-split calendar"><div class="p-scroller">${title}${calendar}</div><div class="p-scroller p-pane">${NOTICES[state] || ''}<div class="p-main" data-detail>${paneFor(days, state)}</div></div></div></div>`;
   }
   function phone(state) {
-    const days = daysFor(state), i = { 'A block open': 2, 'Notes for a meeting': 3, Conflict: 2, Overtime: 3, 'A block you moved': 5 }[state] ?? 1, d = days[i], open = ['A block open', 'Notes for a meeting', 'A block you moved', 'Travel'].includes(state);
+    const days = daysFor(state), i = { 'A block open': 2, 'Notes for a meeting': 3, Conflict: 2, Overtime: 3, 'A block you moved': 5, [FILTERED]: 5 }[state] ?? 1, d = days[i], open = ['A block open', 'Notes for a meeting', 'A block you moved', 'Travel'].includes(state);
     const fresh = state === 'Nothing planned';
     if (PANES[state] && !fresh) return `<button class="p-crumb small" data-pane-home>${icon('left')}This week</button><div class="p-main" data-detail>${PANES[state]()}</div>`;
     if (state === 'An objective open') return `<button class="p-crumb small" data-tabto="Objectives">${icon('left')}Objectives</button><div class="p-main" data-detail>${Plan.objectives.pane(Plan.objectives.STATES[state])}</div>`;
     if (isList(state)) return `<div class="p-titlebar"><h1 class="grow">${/next/.test(state) ? 'Next week' : 'This week'}</h1></div>${tabs(state)}<div class="col" data-phonelist>${Plan.objectives.body(state, true)}</div>`;
     const strip = days.map((x, n) => `<button aria-pressed="${n === i}" aria-label="${x.day} ${x.date}"><span>${x.day[0]}</span><b class="num">${x.date}</b><i class="${x.off ? 'off-mark' : x.trip ? 'trip-mark' : ''}"></i></button>`).join('');
-    return `${tabs(state)}<div class="p-strip">${strip}</div>${NOTICES[state] || ''}<div class="p-titlebar"><div class="grow"><h1>${LONG[d.day]}</h1><p class="small muted">${state === 'Next week' ? 'Lisbon trip, in Lisbon time. ' : ''}${spare(d)}</p></div>${tools(state)}</div>${fresh ? Plan.week.fresh() : ''}<div class="p-day">${Plan.hours(PHONE)}${Plan.column(d, PHONE, i)}</div><div class="p-sheet" data-detail ${open ? '' : 'hidden'}>${open ? paneFor(days, state) : ''}</div>`;
+    return `${tabs(state)}<div class="p-strip">${strip}</div><div class="row">${Plan.phoneFilter(SET[state])}</div>${NOTICES[state] || ''}<div class="p-titlebar"><div class="grow"><h1>${LONG[d.day]}</h1><p class="small muted">${state === 'Next week' ? 'Lisbon trip, in Lisbon time. ' : ''}${spare(d)}</p></div>${tools(state)}</div>${fresh ? Plan.week.fresh() : ''}<div class="p-day">${Plan.hours(PHONE)}${Plan.column(d, PHONE, i)}</div><div class="p-sheet" data-detail ${open ? '' : 'hidden'}>${open ? paneFor(days, state) : ''}</div>`;
   }
 
   function ready(root, state) {
@@ -148,6 +151,6 @@
   screen({
     id: 'week', group: 'Plan', name: 'Week', tab: 'Week',
     note: 'Your calendars and the blocks I placed around them, and beside them what you want done this week. Pick a block to see why it is there. Move what you like, then replan: what you moved stays where you put it.',
-    states: ['Plan', 'A block open', 'Notes for a meeting', 'A block you moved', 'Just replanned', 'Overtime', 'Objectives', 'An objective open', 'Adding an objective', 'Objectives, next week', 'No objectives yet', 'A new week', 'Travel', 'Nothing planned', 'Conflict', "Can't read a calendar", 'Next week'], desktop, phone, ready,
+    states: ['Plan', FILTERED, 'A block open', 'Notes for a meeting', 'A block you moved', 'Just replanned', 'Overtime', 'Objectives', 'An objective open', 'Adding an objective', 'Objectives, next week', 'No objectives yet', 'A new week', 'Travel', 'Nothing planned', 'Conflict', "Can't read a calendar", 'Next week'], desktop, phone, ready,
   });
 })();

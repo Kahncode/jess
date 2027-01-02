@@ -60,7 +60,7 @@ RUN_COMMANDS = frozenset(
         "conditions.watch",
         # What comes out of a part of a routine, on the page you gave it: the marked parts of one that has any
         "routines.keep",
-        # The weekly review and the goals review, opened and settled in a chat, as you say there
+        # The weekly review, then the goals review, opened and settled in a chat, as you say there
         "reviews.open",
         "reviews.correct",
         "reviews.answer",
@@ -81,6 +81,7 @@ RUN_COMMANDS = frozenset(
         # What another agent of yours asked for in its chat, as the key's own and by its rights (tech §1.20)
         "agents.add_item",
         "agents.update_item",
+        "views.keep",  # A view you asked for, once you say to keep it
         "labels.create",
         "labels.rename",
         "labels.add_to_item",
@@ -89,8 +90,7 @@ RUN_COMMANDS = frozenset(
         "blocks.unpin",
         "plan.write",
         "plan.next_week",
-        # The user works on one public holiday, as they say in a chat
-        "holidays.work",
+        "holidays.work",  # The user works on one public holiday, as they say in a chat
         # The scripts Jess writes, once they passed their checks. From a run that read someone else's words, only a draft
         "library.keep",
         "library.keep_draft",
@@ -181,6 +181,7 @@ class Result:
     content: BaseModel
     # The card it raised for you
     decision_id: UUID | None = None
+    opens: str | None = None  # The address of the app it opens for you, which only code writes: `/projects?…`
     # What the program it ran printed, for Show work: the model reads `content` alone
     output: str | None = None
     # It hasn't ended: `content` is only for the record
@@ -225,8 +226,7 @@ class Tool:
     function: ToolFunction[Any]
     given_to: frozenset[GivenTo]
     commands: frozenset[str]
-    # What it answers: whose words those types hold is declared in `jess.outside.sources`. None: nobody said, so all of
-    # it is someone else's
+    # What it answers: `jess.outside.sources` declares whose words those types hold. None: all of it is someone else's
     answers: Answers | None = None
     # It waits for you: the model gets your answer, not what the function returns
     waits: bool = False

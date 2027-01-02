@@ -8,7 +8,7 @@ import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
 import { type Detail, isProject, itemsQuery, labelsQuery } from "../data";
 import { Menu } from "../menu";
-import { OPEN } from "../search";
+import { OPEN } from "../statuses";
 import type { More } from "./more";
 
 /** A week from today, YYYY-MM-DD, as a first chase date. */

@@ -9,9 +9,11 @@ import { Segmented } from "@/components/segmented";
 import { Dot } from "@/components/surfaces";
 import { Timeline, TimelineLegend } from "@/components/timeline";
 import { usePhone } from "@/lib/phone";
+import { AskedFor } from "@/routes/views/asked";
+import { ViewBar } from "@/routes/views/bar";
+import { isSet } from "@/routes/views/filter";
 import { useItemOnScreen } from "@/shell/chats-context";
 import { useFormat } from "@/shell/format";
-import { Filters } from "../filters";
 import { ItemPage } from "../page/page";
 import { useFinish } from "../use-finish";
 import { ViewSwitch } from "../view-switch";
@@ -26,19 +28,18 @@ interface Props {
   search: TimelineSearch;
 }
 
-const Filtered = ({ timeline, search }: Props) => (
-  <Filters
-    names={["space", "project"]}
-    search={search}
-    space={timeline.space}
-    items={timeline.items}
-    onFilter={timeline.filter}
-    shown
-  />
-);
+/** The name of the view open, and what you asked for. */
+function Title({ timeline: { view } }: { timeline: ShownTimeline }) {
+  return (
+    <div className="min-w-0 flex-1">
+      <h1>{view.kept?.name ?? view.called ?? "Projects"}</h1>
+      <AskedFor view={view} />
+    </div>
+  );
+}
 
 /** Why there is nothing to draw, if there isn't. */
-function Nothing({ timeline, search }: Props) {
+function Nothing({ timeline }: { timeline: ShownTimeline }) {
   const { query, found } = timeline;
   if (query.isError)
     return (
@@ -55,7 +56,7 @@ function Nothing({ timeline, search }: Props) {
       </div>
     );
   if (!found || found.groups.length) return null;
-  const narrowed = Boolean(search.project) || timeline.space !== null;
+  const narrowed = isSet(timeline.view.filter);
   const none = narrowed ? "Nothing matches these filters" : "No projects yet";
   return (
     <div className="p-empty">
@@ -159,9 +160,7 @@ function Computer({ timeline, search }: Props) {
     <div className="p-split timeline">
       <div className="p-scroller">
         <div className="p-titlebar">
-          <h1>Projects</h1>
-          <Filtered timeline={timeline} search={search} />
-          <span className="grow" />
+          <Title timeline={timeline} />
           <Segmented
             label="Time shown"
             segments={[...SCALES]}
@@ -171,9 +170,10 @@ function Computer({ timeline, search }: Props) {
               timeline.rescale(scale === "5w" ? undefined : scale);
             }}
           />
-          <ViewSwitch view="timeline" search={search} />
+          <ViewSwitch view="timeline" search={timeline.address} />
         </div>
-        <Nothing timeline={timeline} search={search} />
+        <ViewBar view={timeline.view} items={timeline.items} />
+        <Nothing timeline={timeline} />
         <Chart timeline={timeline} search={search} />
       </div>
       <Pane timeline={timeline} />
@@ -197,11 +197,10 @@ function Phone({ timeline, search }: Props) {
   return (
     <div className="p-timephone">
       <div className="p-titlebar">
-        <h1 className="grow">Projects</h1>
-        <ViewSwitch view="timeline" search={search} />
+        <Title timeline={timeline} />
+        <ViewSwitch view="timeline" search={timeline.address} />
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Filtered timeline={timeline} search={search} />
+      <ViewBar view={timeline.view} items={timeline.items}>
         {found && found.unplanned.length > 0 && (
           <button
             type="button"
@@ -214,9 +213,9 @@ function Phone({ timeline, search }: Props) {
             No time yet, {found.unplanned.length}
           </button>
         )}
-      </div>
+      </ViewBar>
       {listed && found && <Unplanned found={found} now={now} onOpen={timeline.open} />}
-      <Nothing timeline={timeline} search={search} />
+      <Nothing timeline={timeline} />
       {found && <Steps found={found} now={now} onOpen={timeline.open} />}
     </div>
   );

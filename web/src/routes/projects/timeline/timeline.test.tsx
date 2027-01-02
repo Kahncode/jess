@@ -50,11 +50,19 @@ const laidOut = (): TimelineData => ({
   ],
 });
 
-function shown(data: TimelineData) {
+function shown(data: TimelineData, address = "/projects/timeline") {
   const titles = [...data.projects, ...data.items].map((each) => each.title);
   const fake = new FakeItems(titles.map((title) => item(idOf(title), { title })));
-  serve(fake.routes({ "GET /api/plan/timeline": () => Response.json(data) }));
-  return renderAt("/projects/timeline");
+  const asked: string[] = [];
+  serve(
+    fake.routes({
+      "GET /api/plan/timeline": (url) => {
+        asked.push(url.search);
+        return Response.json(data);
+      },
+    }),
+  );
+  return { asked, ...renderAt(address) };
 }
 
 beforeEach(() => {
@@ -106,6 +114,20 @@ describe("Projects on a timeline", () => {
       opened.push((router.state.location.search as { open: string }).open);
     }
     expect(opened).toEqual(["Run-through", "Next-year", "Invite-the-guests"]);
+  });
+
+  it("asks for what the list's filters find, and keeps them when you go to the list", async () => {
+    const { asked, router } = shown(
+      laidOut(),
+      "/projects/timeline?space=home&status=waiting&scale=2w",
+    );
+    await screen.findByRole("button", { name: /^Slides/ });
+    expect(asked).toEqual(["?space_id=home&status=waiting"]);
+    fireEvent.click(screen.getByRole("button", { name: "List" }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/projects");
+    });
+    expect(router.state.location.search).toEqual({ space: "home", status: "waiting" });
   });
 
   it("moves an item planned again without a reload", async () => {

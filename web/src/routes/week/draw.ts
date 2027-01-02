@@ -18,6 +18,8 @@ export interface Shown {
   plan: PlanDay[];
   /** The days over your limit. */
   over: LongDay[];
+  /** What the filter doesn't find. */
+  faded: ReadonlySet<string>;
 }
 
 /** What its look says, in words. */
@@ -54,12 +56,14 @@ function lookOf(entry: Entry, clash: boolean, format: Formatter): Partial<WeekEn
 function drawn(entry: Entry, shown: Shown, format: Formatter, now: Date): WeekEntry {
   const clash = shown.clashes.some(({ block }) => block.id === entry.id);
   const words = [nameOf(entry), whenOf(entry, format), ...said(entry, clash, format, now)];
+  if (shown.faded.has(entry.id)) words.push("not in this view");
   return {
     id: entry.id,
     kind: entry.kind,
     name: nameOf(entry),
     time: hoursOf(entry, format),
     label: words.join(", "),
+    faded: shown.faded.has(entry.id),
     ...lookOf(entry, clash, format),
   };
 }

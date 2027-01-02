@@ -144,7 +144,7 @@ describe("Projects", () => {
     expect(rows()).toEqual(["Fix the drawer"]);
     fireEvent.click(screen.getByRole("button", { name: /Space: Home/ }));
     await waitFor(() => {
-      expect(shared.router.state.location.search).toEqual({ label: "l1" });
+      expect(shared.router.state.location.search).toEqual({ space: "all", label: "l1" });
     });
   });
 

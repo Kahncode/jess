@@ -6854,6 +6854,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Views
+         * @description Every view you keep, in your order.
+         */
+        get: operations["get_views_api_views_get"];
+        put?: never;
+        /**
+         * Keep View
+         * @description Refused with 409 `view_name_taken` when another view has that name, whatever its case.
+         */
+        post: operations["keep_view_api_views_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/views/{view_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete View */
+        delete: operations["delete_view_api_views__view_id__delete"];
+        options?: never;
+        head?: never;
+        /** Change View */
+        patch: operations["change_view_api_views__view_id__patch"];
+        trace?: never;
+    };
+    "/api/views/{view_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move View */
+        post: operations["move_view_api_views__view_id__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/weeks/{week}/objectives": {
         parameters: {
             query?: never;
@@ -7857,7 +7916,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ImportPartBeside"] | components["schemas"]["ImportBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["WaitsBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["ChangeBeside"] | components["schemas"]["OfferBeside"] | components["schemas"]["WorkBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["HomeRouteBeside"] | components["schemas"]["FoundBeside"] | components["schemas"]["ModelBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ImportPartBeside"] | components["schemas"]["ImportBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["WaitsBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["ChangeBeside"] | components["schemas"]["OfferBeside"] | components["schemas"]["WorkBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["HomeRouteBeside"] | components["schemas"]["FoundBeside"] | components["schemas"]["ModelBeside"] | components["schemas"]["TimeOffRulesBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -8139,6 +8198,11 @@ export interface components {
             /** Name */
             name: string;
             problem: components["schemas"]["Problem"] | null;
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
             /** Untrusted */
             untrusted: boolean;
         };
@@ -9758,6 +9822,11 @@ export interface components {
             folders: components["schemas"]["PickedFolder"][];
             problem: components["schemas"]["ProblemView"] | null;
         };
+        /**
+         * DueWhen
+         * @enum {string}
+         */
+        DueWhen: "this_month";
         /** @enum {string} */
         DumpState: "there" | "deleted" | "missing";
         /** @enum {string} */
@@ -11724,12 +11793,15 @@ export interface components {
             place_id: string | null;
             /** Plan From */
             plan_from: string | null;
+            planned: components["schemas"]["PlannedTimes"] | null;
             preset: components["schemas"]["Preset"];
             priority: components["schemas"]["Priority"] | null;
             progress: components["schemas"]["Progress"] | null;
             /** Reach People */
             reach_people: boolean;
             review_rhythm: components["schemas"]["ReviewRhythm"] | null;
+            /** Serves */
+            serves: string[];
             /**
              * Space Id
              * Format: uuid
@@ -11915,6 +11987,25 @@ export interface components {
              */
             kept_at: string;
             theme_json: components["schemas"]["ThemeJson"];
+        };
+        /** KeptViewOut */
+        KeptViewOut: {
+            /** Asked */
+            asked: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            filter: components["schemas"]["ViewFilter"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["ViewKind"];
+            /** Name */
+            name: string;
         };
         /** KeyView */
         KeyView: {
@@ -13307,6 +13398,15 @@ export interface components {
             /** Expires At */
             expires_at?: string | null;
         };
+        /** NewView */
+        NewView: {
+            /** Asked */
+            asked?: string | null;
+            filter: components["schemas"]["ViewFilter"];
+            kind: components["schemas"]["ViewKind"];
+            /** Name */
+            name: string;
+        };
         /**
          * NewWindow
          * @description A window as you give it: its hours follow you, unless they are fixed in a time zone.
@@ -13652,6 +13752,8 @@ export interface components {
              * Format: date-time
              */
             ends_at: string;
+            /** Id */
+            id?: string | null;
             /** Space */
             space: string;
             /**
@@ -13667,6 +13769,43 @@ export interface components {
             /** Title */
             title: string;
             why: components["schemas"]["WhyOff"];
+        };
+        /**
+         * OffDay
+         * @description Stored with its card: never rename a field. `closed` and `open`: what the rules say of the spaces that are off.
+         */
+        OffDay: {
+            /** Closed */
+            closed: components["schemas"]["OffHours"][];
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Events */
+            events: components["schemas"]["EventShown"][];
+            /** Open */
+            open: components["schemas"]["OffHours"][];
+            /** Planned */
+            planned: components["schemas"]["EventShown"][];
+            /**
+             * Which
+             * @enum {string}
+             */
+            which: "before" | "typical" | "back";
+        };
+        /** OffHours */
+        OffHours: {
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
         };
         /**
          * OfferBeside
@@ -14411,6 +14550,11 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** Place */
+        Place: {
+            /** To */
+            to: number;
+        };
         /**
          * PlaceNow
          * @description Google's words, to show with "Google Maps" beside them. Either may be empty.
@@ -14619,6 +14763,23 @@ export interface components {
             /** Starts At */
             starts_at: string | null;
         };
+        /**
+         * PlannedTimes
+         * @description An item's planned times to come: the first one, from when or only its day, and the windows they start in.
+         */
+        PlannedTimes: {
+            /** On Date */
+            on_date: string | null;
+            /** Starts At */
+            starts_at: string | null;
+            /** Window Ids */
+            window_ids: string[];
+        };
+        /**
+         * PlannedWhen
+         * @enum {string}
+         */
+        PlannedWhen: "today" | "no_time";
         /**
          * PreferredRule
          * @description What it applies to is planned then, rather than at another time.
@@ -15330,6 +15491,8 @@ export interface components {
             change_set_id: string | null;
             /** Cost */
             cost: string;
+            /** Opens */
+            opens: string | null;
             /** Prepared At */
             prepared_at: string | null;
             /**
@@ -17350,6 +17513,31 @@ export interface components {
             last_at: string;
         };
         /**
+         * TimeOffRulesBeside
+         * @description As it was when Jess asked.
+         */
+        TimeOffRulesBeside: {
+            /** Days */
+            days: components["schemas"]["OffDay"][];
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "time_off_rules";
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /** Spaces */
+            spaces: string[];
+        };
+        /**
          * TimePasses
          * @description When a moment has come.
          */
@@ -17877,6 +18065,40 @@ export interface components {
             /** Untrusted */
             untrusted: boolean;
         };
+        /**
+         * ViewChanges
+         * @description What changes; left out, it stays. A filter replaces the whole of the one there was.
+         */
+        ViewChanges: {
+            filter?: components["schemas"]["ViewFilter"] | null;
+            /** Name */
+            name?: string | null;
+        };
+        /**
+         * ViewFilter
+         * @description Each field given narrows the view.
+         */
+        ViewFilter: {
+            due?: components["schemas"]["DueWhen"] | null;
+            /** Goal Id */
+            goal_id?: string | null;
+            /** Label Id */
+            label_id?: string | null;
+            owner?: components["schemas"]["Owner"] | null;
+            planned?: components["schemas"]["PlannedWhen"] | null;
+            /** Project Id */
+            project_id?: string | null;
+            /** Space Id */
+            space_id?: string | null;
+            status?: components["schemas"]["Status"] | null;
+            /** Window Id */
+            window_id?: string | null;
+        };
+        /**
+         * ViewKind
+         * @enum {string}
+         */
+        ViewKind: "list" | "week";
         /**
          * VoiceModelView
          * @description A model that reads aloud, with about what a morning brief costs, in dollars, and its voices.
@@ -18492,6 +18714,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["JessCalendarSetup"];
+        };
+        /** Written[KeptViewOut] */
+        Written_KeptViewOut_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["KeptViewOut"];
         };
         /** Written[LabelView] */
         Written_LabelView_: {
@@ -24785,6 +25015,9 @@ export interface operations {
                 due_before?: string | null;
                 due_after?: string | null;
                 goal_id?: string | null;
+                window_id?: string | null;
+                due?: components["schemas"]["DueWhen"] | null;
+                planned?: components["schemas"]["PlannedWhen"] | null;
                 sort?: components["schemas"]["Sort"];
                 offset?: number;
                 limit?: number;
@@ -31336,7 +31569,11 @@ export interface operations {
                 project_id?: string | null;
                 label_id?: string | null;
                 owner?: components["schemas"]["Owner"] | null;
+                status?: components["schemas"]["Status"] | null;
+                window_id?: string | null;
                 goal_id?: string | null;
+                due?: components["schemas"]["DueWhen"] | null;
+                planned?: components["schemas"]["PlannedWhen"] | null;
             };
             header?: never;
             path?: never;
@@ -35461,6 +35698,216 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VaultView"];
+                };
+            };
+        };
+    };
+    get_views_api_views_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeptViewOut"][];
+                };
+            };
+        };
+    };
+    keep_view_api_views_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewView"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_KeptViewOut_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_view_api_views__view_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                view_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_view_api_views__view_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                view_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ViewChanges"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_KeptViewOut_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_view_api_views__view_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                view_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Place"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -303,7 +303,8 @@ of yours without guests.
   is tried. When a card asked first, a refusal fails the effect and says so: your yes was for an out of office.
 - **Each space is asked about by itself,** also when several share a calendar: the card and a no are for the event's
   start and the space (`Declared.matter`). A space you declined doesn't hold back the others.
-- **What is fine meanwhile,** in your words, is kept in `time_off`, never in the event.
+- **What is fine meanwhile,** in your words, is kept in `time_off`, never in the event. After the next sync, a card asks
+  for the [rules](time-off.md#what-is-still-fine) made of it.
 - **What `secrets` checks itself:** an out of office goes out only as this action, on `primary`, for a new event, at
   times, with no guest and with `declineNone`. Any other value, or an ordinary event under this action that isn't on
   whole days, is refused.
@@ -357,7 +358,7 @@ yours on them. No tool offers them to a run: code calls `organize`.
 
 ## The automatic reply
 
-Gmail's own automatic reply while you are away (features §7b, D207; migration 0137; `jess/commands/auto_reply/`,
+Gmail's own automatic reply while you are away (features §7b, D207; migration 0139; `jess/commands/auto_reply/`,
 `jess/tools/auto_reply.py`). Gmail sends it: Jess only asks, then sets it.
 
 - **Always a card:** `mail.auto_reply` turns it on and `mail.auto_reply_off` turns it off. Both have the ceiling "ask",

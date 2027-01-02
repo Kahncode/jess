@@ -17,8 +17,9 @@ from jess.commands.items.body import SaveBody
 from jess.commands.items.change import ChangeItem, ItemChanges
 from jess.commands.items.common import Body, ItemView, Owner, Status, Took
 from jess.commands.items.create import CreateItem, NewItem
+from jess.commands.items.filters import DueWhen, ItemFilter, PlannedWhen
 from jess.commands.items.lifecycle import BringBack, Complete, Drop
-from jess.commands.items.lists import ItemFilter, ItemSummary, Sort, list_items
+from jess.commands.items.lists import ItemSummary, Sort, list_items
 from jess.commands.items.log import EntryKind, EntryText, EventView, write_to_log
 from jess.commands.items.read import ItemDetail, read_item
 from jess.commands.items.structure import ChangeParent, MoveToSpace
@@ -142,6 +143,9 @@ async def get_items(  # noqa: PLR0913 - the filters
     due_before: date | None = None,
     due_after: date | None = None,
     goal_id: UUID | None = None,
+    window_id: UUID | None = None,
+    due: DueWhen | None = None,
+    planned: PlannedWhen | None = None,
     sort: Sort = Sort.CREATED,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE)] = 100,
@@ -155,6 +159,9 @@ async def get_items(  # noqa: PLR0913 - the filters
         due_before=due_before,
         due_after=due_after,
         goal_id=goal_id,
+        window_id=window_id,
+        due=due,
+        planned=planned,
     )
     page = await list_items(session, where, sort=sort, offset=offset, limit=limit)
     return ItemPageOut(items=page.items, next_offset=page.next_offset)

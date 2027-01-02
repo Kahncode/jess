@@ -1,5 +1,5 @@
 """
-Lists of items: filtered, sorted and paged, each with its labels, its progress, its next step and its current occurrence.
+Lists of items: filtered (`filters.py`), sorted and paged, each with its labels, its progress, its next step and its current occurrence.
 
 A page takes a fixed number of queries, however many items it holds: labels, progress, next steps and the occurrence of
 each repeating item are read for the whole page.
@@ -18,9 +18,11 @@ from sqlalchemy import ColumnElement, Float, Select, case, cast, exists, func, l
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, aliased
 
-from jess.commands.items.common import OPEN_STATUSES, ItemFields, Owner, Priority, Status, subtree
+from jess.commands.items.common import OPEN_STATUSES, ItemFields, Priority, Status
+from jess.commands.items.filters import ItemFilter, conditions
 from jess.commands.items.labels import LabelView
 from jess.commands.items.next_step import NextStep, next_steps
+from jess.commands.items.planned import PlannedTimes, read_planned
 from jess.commands.series.views import OccurrenceView, current_occurrences
 from jess.db.models import Item, ItemEvent, ItemLabel, ItemLink, Label, WaitingOn
 
@@ -28,7 +30,6 @@ from jess.db.models import Item, ItemEvent, ItemLabel, ItemLink, Label, WaitingO
 UNKNOWN_MIN = 30
 # Over how long the open work of a project is seen to grow, and how long it takes to set one up
 _GREW_OVER, _SETTING_UP = timedelta(weeks=4), timedelta(weeks=1)
-DEFAULT_STATUSES = tuple(status for status in Status if status != Status.DROPPED)
 
 
 class Progress(BaseModel):
@@ -71,6 +72,10 @@ class ItemSummary(ItemFields):
     wait: OpenWait | None
     # A repeating item's oldest open occurrence: the one ticking it finishes
     occurrence: OccurrenceView | None
+    # Its planned times to come. None: it has none
+    planned: PlannedTimes | None
+    # The goals it serves, by their ids
+    serves: list[UUID]
 
 
 class Sort(StrEnum):
@@ -78,23 +83,6 @@ class Sort(StrEnum):
     DUE = "due"
     PRIORITY = "priority"
     TITLE = "title"
-
-
-@dataclass(frozen=True)
-class ItemFilter:
-    space_id: UUID | None = None
-    # Everything under the project, at any depth
-    project_id: UUID | None = None
-    label_id: UUID | None = None
-    owner: Owner | None = None
-    # None: every status but dropped
-    statuses: tuple[Status, ...] | None = None
-    due_before: date | None = None
-    due_after: date | None = None
-    # What serves the goal, and everything under it
-    goal_id: UUID | None = None
-    # These words, in its title or its notes, whatever their case
-    text: str | None = None
 
 
 @dataclass(frozen=True)
@@ -113,29 +101,6 @@ _ORDER: dict[Sort, tuple[ColumnElement[Any] | InstrumentedAttribute[Any], ...]] 
 }
 
 
-def conditions(where: ItemFilter) -> list[ColumnElement[bool]]:
-    found: list[ColumnElement[bool]] = [Item.status.in_(where.statuses or DEFAULT_STATUSES)]
-    if where.space_id is not None:
-        found.append(Item.space_id == where.space_id)
-    if where.project_id is not None:
-        found.append(Item.id.in_(subtree(where.project_id)) & (Item.id != where.project_id))
-    if where.label_id is not None:
-        found.append(Item.id.in_(select(ItemLabel.item_id).where(ItemLabel.label_id == where.label_id)))
-    if where.owner is not None:
-        found.append(Item.owner == where.owner)
-    if where.due_before is not None:
-        found.append(Item.due <= where.due_before)
-    if where.due_after is not None:
-        found.append(Item.due >= where.due_after)
-    if where.text is not None:
-        in_title = Item.title.icontains(where.text, autoescape=True)
-        found.append(in_title | Item.body.icontains(where.text, autoescape=True))
-    if where.goal_id is not None:
-        serving = select(ItemLink.from_item_id).where(ItemLink.kind == "serves", ItemLink.to_item_id == where.goal_id)
-        found.append(Item.id.in_(subtree(serving)))
-    return found
-
-
 def listed() -> Select[Item, WaitingOn]:
     """Items with their open wait, if any: an item has one exactly while it waits."""
     open_wait = (WaitingOn.item_id == Item.id) & WaitingOn.closed_at.is_(None)
@@ -145,7 +110,7 @@ def listed() -> Select[Item, WaitingOn]:
 async def list_items(
     session: AsyncSession, where: ItemFilter, *, sort: Sort = Sort.CREATED, offset: int = 0, limit: int = 100
 ) -> ItemPage:
-    query = listed().where(*conditions(where)).order_by(*_ORDER[sort]).offset(offset).limit(limit + 1)
+    query = listed().where(*await conditions(session, where)).order_by(*_ORDER[sort]).offset(offset).limit(limit + 1)
     rows = list(await session.execute(query))
     page, more = rows[:limit], len(rows) > limit
     return ItemPage(await summaries(session, page), offset + limit if more else None)
@@ -156,6 +121,7 @@ async def summaries(session: AsyncSession, rows: Sequence[tuple[Item, WaitingOn 
     ids = [item.id for item, _ in rows]
     labels, progress = await labels_of(session, ids), await progress_of(session, ids)
     steps, occurrences = await next_steps(session, list(progress)), await current_occurrences(session, ids)
+    planned, serves = await read_planned(session, ids), await _serves(session, ids)
     return [
         ItemSummary.model_validate(
             ItemFields.model_validate(item, from_attributes=True).model_dump()
@@ -165,10 +131,21 @@ async def summaries(session: AsyncSession, rows: Sequence[tuple[Item, WaitingOn 
                 "next_step": steps.get(item.id),
                 "wait": None if wait is None else OpenWait.model_validate(wait, from_attributes=True),
                 "occurrence": occurrences.get(item.id),
+                "planned": planned.get(item.id),
+                "serves": serves.get(item.id, []),
             }
         )
         for item, wait in rows
     ]
+
+
+async def _serves(session: AsyncSession, item_ids: Sequence[UUID]) -> dict[UUID, list[UUID]]:
+    query = select(ItemLink.from_item_id, ItemLink.to_item_id)
+    query = query.where(ItemLink.kind == "serves", ItemLink.from_item_id.in_(item_ids)).order_by(ItemLink.id)
+    found: dict[UUID, list[UUID]] = defaultdict(list)
+    for item_id, goal_id in await session.execute(query):
+        found[item_id].append(goal_id)
+    return found
 
 
 async def labels_of(session: AsyncSession, item_ids: Sequence[UUID]) -> dict[UUID, list[LabelView]]:

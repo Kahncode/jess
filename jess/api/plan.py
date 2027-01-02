@@ -12,8 +12,8 @@ from jess.api.calendar import LONGEST
 from jess.api.dependencies import Session
 from jess.api.items import REFUSED, run
 from jess.api.written import Written
-from jess.commands.items.common import ItemView, Owner
-from jess.commands.items.lists import ItemFilter
+from jess.commands.items.common import ItemView
+from jess.commands.items.filters import ViewFilter
 from jess.commands.pace.reading import LearnedPace, read_pace
 from jess.commands.planning.days import PlanDay, read_days
 from jess.commands.planning.moving import UnpinBlock, move_block
@@ -74,17 +74,8 @@ async def get_days(
 
 
 @router.get("/plan/timeline")
-async def get_timeline(  # noqa: PLR0913 - the filters
-    session: Session,
-    *,
-    space_id: UUID | None = None,
-    project_id: UUID | None = None,
-    label_id: UUID | None = None,
-    owner: Owner | None = None,
-    goal_id: UUID | None = None,
-) -> Timeline:
+async def get_timeline(session: Session, where: Annotated[ViewFilter, Query()]) -> Timeline:
     """What a project or a filter finds, over time: when each is planned, what it comes after and how far it can slip."""
-    where = ItemFilter(space_id=space_id, project_id=project_id, label_id=label_id, owner=owner, goal_id=goal_id)
     return await read_timeline(session, where, clock.now())
 
 

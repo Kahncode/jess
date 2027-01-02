@@ -99,6 +99,10 @@ In `jess/commands/`. Every write goes through a command.
 | `labels.suggest` | actor Jess: [a new label](captures.md#suggesting-a-label) |
 | `labels.add_suggested` | its card's answer: [a new label](captures.md#suggesting-a-label) |
 | `labels.decline` | its card's answer: [a new label](captures.md#suggesting-a-label) |
+| `views.keep` | [the views you keep](views.md#the-views-you-keep) |
+| `views.change` | [the views you keep](views.md#the-views-you-keep) |
+| `views.move` | [the views you keep](views.md#the-views-you-keep) |
+| `views.delete` | [the views you keep](views.md#the-views-you-keep) |
 | `captures.add_line` | [what a capture became](captures.md#sorting) |
 | `captures.sort` | actor Jess: [what a capture became](captures.md#sorting) |
 | `captures.propose` | actor Jess: [what a capture became](captures.md#sorting) |
@@ -199,6 +203,7 @@ In `jess/commands/`. Every write goes through a command.
 | `time_off.follow` | actor Jess: [time off](time-off.md) |
 | `time_off.close_found` | actor Jess: [time off](time-off.md) |
 | `time_off.answer` | its card's answer: [time off](time-off.md) |
+| `time_off.keep_rules` | its card's yes: [time off](time-off.md#what-is-still-fine) |
 | `holidays.*` | [public holidays](time-off.md#public-holidays) |
 
 ### Accounts, effects, runs and skills
@@ -320,5 +325,6 @@ In `jess/commands/decisions/`.
 | `effect` | `effects.approve` | [what an effect's cards need](effects.md) |
 | `uncertain` | `effects.uncertain` | [what an effect's cards need](effects.md) |
 | `model` | `models.better` and `models.ending` | [your model and the one suggested](models.md#models-and-costs), each with its score, its prices and last month's cost where they are known, the pick they are for, and when yours ends |
+| `time_off_rules` | `time_off.rules` | the spaces that are off, the first and the last day, and [three days](time-off.md#what-is-still-fine), each with its events, what is planned, and the hours that are off and open |
 | `home_route` | `home_route.suggest` | nothing more, as what [browsing from home](home-route.md#the-card) changes is the same for everyone |
 | `found_connection` | `mcp.found` | the id of [what was found to connect](services.md#finding-one), and of the chat it was found in |

@@ -12,7 +12,8 @@ from sqlalchemy import func, or_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.decisions.beside import Beside, HomeRouteBeside
+from jess.commands.decisions.beside import Beside
+from jess.commands.decisions.home_route import HomeRouteBeside
 from jess.commands.decisions.kinds import AnyAnswer, CardWords, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ChooseAnswer, ChoosePayload, Option, Template
