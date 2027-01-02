@@ -13,6 +13,7 @@ from jess.commands.calendars.jess_calendar import jess_calendar
 from jess.commands.calendars.writing import hold_syncs, write_events
 from jess.commands.items.common import quoted
 from jess.commands.layer import Actor, Command, CommandError, Done, Executed, execute
+from jess.commands.pace.changes import note_change
 from jess.commands.planning.blocks import Placing, place_events
 from jess.commands.planning.cards import follow_blocks
 from jess.commands.planning.examples import DAY, HOUR, example_blocks
@@ -50,6 +51,7 @@ class MoveBlock(Command[None]):
     async def apply(self, session: AsyncSession) -> Done[None]:
         item = await _item_of(session, self.block_id)
         await keep_moved_on(session, self.block_id, self.starts_at)
+        await note_change(session, self.block_id, self.starts_at, self.ends_at)
         values = {"starts_at": self.starts_at, "ends_at": self.ends_at, "on_date": None, "pinned": True}
         values |= {"google_calendar_id": self.calendar_id, "google_event_id": self.event_id}
         await session.execute(update(PlannedBlock).where(PlannedBlock.id == self.block_id).values(**values))

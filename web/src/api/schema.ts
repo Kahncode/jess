@@ -4806,6 +4806,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plan/learned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Learned
+         * @description What you usually get done in a day, and how long things take against what was said, each with what it rests on.
+         */
+        get: operations["get_learned_api_plan_learned_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plan/replan": {
         parameters: {
             query?: never;
@@ -10894,6 +10914,8 @@ export interface components {
             place_id: string | null;
             /** Plan From */
             plan_from: string | null;
+            /** Planned Min */
+            planned_min: number | null;
             preset: components["schemas"]["Preset"];
             priority: components["schemas"]["Priority"] | null;
             progress: components["schemas"]["Progress"] | null;
@@ -11414,6 +11436,30 @@ export interface components {
             matters: boolean;
             /** Sender */
             sender: string;
+        };
+        /**
+         * LearnedLength
+         * @description How long things take against what was said: 1.5 is half as long again. A project has one for each mode.
+         */
+        LearnedLength: {
+            mode?: components["schemas"]["Mode"] | null;
+            /**
+             * Of
+             * @enum {string}
+             */
+            of: "everything" | "mode" | "project";
+            /** Project Id */
+            project_id?: string | null;
+            /** Ratio */
+            ratio: number;
+            /** Tasks */
+            tasks: number;
+        };
+        /** LearnedPace */
+        LearnedPace: {
+            /** Lengths */
+            lengths: components["schemas"]["LearnedLength"][];
+            usual_day: components["schemas"]["UsualDay"] | null;
         };
         /**
          * Left
@@ -16762,6 +16808,24 @@ export interface components {
             name: string;
         };
         /**
+         * UsualDay
+         * @description With its meetings and breaks, as the daily limit counts them. It starts at that limit, and is never over it.
+         */
+        UsualDay: {
+            /** Days */
+            days: number;
+            /** Minutes */
+            minutes: number;
+            /** Modes */
+            modes: components["schemas"]["UsualMode"][];
+            /** Planned Minutes */
+            planned_minutes: number;
+            /** Weekdays */
+            weekdays: components["schemas"]["UsualWeekday"][];
+            /** Windows */
+            windows: components["schemas"]["UsualWindow"][];
+        };
+        /**
          * UsualHours
          * @description In your time zone, the same hours on each of these days (0 is Monday). An end at 00:00 is the day's end.
          */
@@ -16778,6 +16842,35 @@ export interface components {
              * Format: time
              */
             starts: string;
+        };
+        /** UsualMode */
+        UsualMode: {
+            /** Days */
+            days: number;
+            /** Minutes */
+            minutes: number;
+            mode: components["schemas"]["Mode"];
+        };
+        /** UsualWeekday */
+        UsualWeekday: {
+            /** Days */
+            days: number;
+            /** Minutes */
+            minutes: number;
+            /** Weekday */
+            weekday: number;
+        };
+        /** UsualWindow */
+        UsualWindow: {
+            /** Days */
+            days: number;
+            /** Minutes */
+            minutes: number;
+            /**
+             * Window Id
+             * Format: uuid
+             */
+            window_id: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -29543,6 +29636,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_learned_api_plan_learned_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearnedPace"];
                 };
             };
         };

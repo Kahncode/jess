@@ -21,8 +21,8 @@ from jess.commands.captures.views import get_capture
 from jess.commands.costs.ledger import Purpose
 from jess.commands.injection.origins import outside_items
 from jess.commands.items.common import get_item
+from jess.commands.items.projects import nearest_project
 from jess.commands.layer import Actor, CommandError, execute
-from jess.commands.learning.lengths import nearest_project
 from jess.commands.models.roles import Role
 from jess.commands.runs.agents import agent_job
 from jess.commands.runs.leases import HeldRun
