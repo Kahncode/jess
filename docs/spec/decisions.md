@@ -1015,6 +1015,13 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Rejected:* a list of holidays kept in Jess; asking before each one; treating them as time off, with paused routines and a briefing.
 *Became:* [features §7b], [tech §3.11].
 
+## The Inbox's groups (02/01/27)
+
+**D210. "This week" in the Inbox always reaches at least three days ahead.** (02/01/27) It ends on Sunday, or three days after today when that is later. The heading stays "This week".
+*Why:* ending on Sunday alone, it put what Monday morning needs under "No rush" from Friday on.
+*Rejected:* two days, which still hides Monday's cards on a Friday; always seven days; the heading "Soon", since each card says when to decide by.
+*Became:* [features §9a].
+
 ## Visual direction (06–13/12/26)
 
 Input to the design gate (plan, gate D). Superseded in part: the accent's value and the nod mark by D37, the paper by D43, what amber means by D44, the motion by D45.
