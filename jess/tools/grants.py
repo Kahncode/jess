@@ -55,6 +55,7 @@ _IN_A_TRY = frozenset(
         "search_sources",
         "settings_read",
         "spaces_list",
+        "trips_read",
     }
 )
 

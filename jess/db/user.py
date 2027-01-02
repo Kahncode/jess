@@ -140,6 +140,8 @@ BOOKKEEPING_TABLES = frozenset(
         "sorted_emails",
         "mail_drafts",
         "meeting_notes",
+        # Which travel events were read for trips
+        "trip_looks",
         "notes_searches",
         "found_notes",
         "notes_waits",

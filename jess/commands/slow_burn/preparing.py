@@ -15,11 +15,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.backups.first import try_first
 from jess.commands.item_work.holding import read_known
 from jess.commands.models.key import NEEDS_KEY
-from jess.commands.runs.cards import home_zone
 from jess.commands.runs.registry import Kept, Outcome, Routine, RunResult, register_kept
 from jess.commands.slow_burn.finding import never_got_to
 from jess.commands.tidying.routine import next_sunday
 from jess.commands.work_offers.states import look_at_never_got_to, may_have_offers
+from jess.commands.zones import zone_or_utc
 from jess.db.item_models import Item
 from jess.db.models import Space
 from jess.db.time_models import Run
@@ -62,7 +62,7 @@ async def _script(session: AsyncSession) -> Outcome:
 
 
 async def the_routine(session: AsyncSession) -> Routine:
-    zone = await home_zone(session)
+    zone = await zone_or_utc(session)
 
     def next_time(after: datetime) -> datetime:
         return next_sunday(after, zone, _AT)

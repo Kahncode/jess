@@ -13,9 +13,10 @@ from jess.commands.items.create import example_item
 from jess.commands.items.lifecycle import Complete
 from jess.commands.runs.starting import Restart, claim_due_wakes
 from jess.commands.series.commands import AfterDone, OnSchedule, SetRepeat
-from jess.commands.series.engine import IfMissed, NoTimeZoneError, ZoneMode
+from jess.commands.series.engine import IfMissed, ZoneMode
 from jess.commands.series.occurrences import MoveOccurrence, SkipOccurrence
 from jess.commands.series.rules import Unit
+from jess.commands.zones import NoTimeZoneError
 from jess.db.database import Database
 from jess.settings import JessSettings, WorkerSettings
 from jess.worker.main import run_worker

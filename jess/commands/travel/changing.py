@@ -11,7 +11,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.calendars.writing import hold_syncs
 from jess.commands.layer import Actor, Command, CommandError, Done, Executed, NotFoundError
 from jess.commands.secrets.client import SecretsClient
-from jess.commands.series.engine import home_zone
 from jess.commands.settings import read_settings
 from jess.commands.travel.between import Between, Key, Way, betweens_of
 from jess.commands.travel.rows import TripRow, example_row, read_rows, save_example, save_rows
@@ -19,6 +18,7 @@ from jess.commands.travel.rules import TravelMode
 from jess.commands.travel.situation import AHEAD, Situation, ToWrite, read_around
 from jess.commands.travel.stops import Stop, read_stops
 from jess.commands.travel.writing import TITLES, Known, changes_for, ways_of, write_changes
+from jess.commands.zones import current_zone
 from jess.db.connection_models import Connection
 from jess.db.planning_models import TravelBlock
 
@@ -95,7 +95,7 @@ async def find_trip(session: AsyncSession, trip_id: UUID, now: datetime) -> Foun
         raise TripNotFoundError
     if at <= now:
         raise TripOverError
-    zone = await home_zone(session)
+    zone = await current_zone(session)
     today = now.astimezone(zone).replace(hour=0, minute=0, second=0, microsecond=0)
     betweens = betweens_of(await read_stops(session, today, today + AHEAD), zone)
     rows = await read_rows(session, today, [anchor for each in betweens for anchor, _ in each.keys])

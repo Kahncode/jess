@@ -13,13 +13,13 @@ from pydantic import BaseModel
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.goals.common import GoalNotFoundError, Method, Source, made_for
 from jess.commands.goals.standing import Going, Line
 from jess.commands.goals.work import GOALS, Served, read_served
 from jess.commands.items.common import OPEN_STATUSES, ItemRef, ReviewRhythm, Status
 from jess.commands.items.next_step import Tree, read_tree
 from jess.commands.series import clock
+from jess.commands.zones import zone_or_utc
 from jess.db.goal_models import Measure, MeasureLook, MeasureReading
 from jess.db.item_models import Item
 

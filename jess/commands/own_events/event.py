@@ -53,7 +53,7 @@ class OwnEvent(Effect):
     connection: Connection
     space_id: UUID
     calendar: WritableCalendar
-    # Your time zone, for the card
+    # Your time zone when it is to be, for the card
     zone: str
     # Its title when it was asked for
     name: str
@@ -89,6 +89,8 @@ class OwnEvent(Effect):
 
 class ExistingEvent(OwnEvent):
     event_id: str
+    # Your time zone when it is now, as a trip may be between the two. None: the same
+    zone_before: str | None = None
     # Of a repeating one
     part: Part | None = None
     # Its title is your own words, no run's and no one else's
@@ -116,7 +118,7 @@ class ExistingEvent(OwnEvent):
     async def read_target(self, doing: Doing) -> TargetState | None:
         _, kept, content = await read_yours(doing, self.calendar, self.event_id)
         self._check(content)
-        return state_of(kept, content, self._zone)
+        return state_of(kept, content, ZoneInfo(self.zone_before or self.zone))
 
     def _check(self, content: EventContent) -> None:
         """Raises `EffectFailedError` when it can't be made on the event as it is."""

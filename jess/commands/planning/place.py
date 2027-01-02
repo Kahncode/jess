@@ -22,9 +22,9 @@ from jess.commands.planning.result import RefusedError, When
 from jess.commands.planning.rules import as_spans
 from jess.commands.planning.runs import read_run
 from jess.commands.scheduling import spans
-from jess.commands.series.engine import NoTimeZoneError
 from jess.commands.series.rules import comes_at
 from jess.commands.travel.between import Way
+from jess.commands.zones import NoTimeZoneError
 from jess.db.item_models import Item, ItemLink
 from jess.db.planning_models import PlannedBlock, TravelBlock
 from jess.solver.types import Busy, Why

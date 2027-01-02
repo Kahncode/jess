@@ -49,7 +49,7 @@ from jess.commands.planning.slipping import for_slipped, new_times
 from jess.commands.planning.taking import changes_from, write_changes
 from jess.commands.planning.writing import PlanOutdatedError
 from jess.commands.secrets.client import SecretsClient
-from jess.commands.series.engine import NoTimeZoneError
+from jess.commands.zones import NoTimeZoneError
 from jess.jobs import Work, defer_at, long_job
 from jess.settings import get_settings
 

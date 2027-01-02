@@ -8,7 +8,6 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.captures.interpreting import Known, Named
 from jess.commands.captures.matching import OpenItem, open_items, shortlist
 from jess.commands.injection.origins import label_is_outside
@@ -21,6 +20,7 @@ from jess.commands.objectives.weeks import WEEK, in_formats
 from jess.commands.people.naming import everyone
 from jess.commands.scheduling.windows import list_windows
 from jess.commands.settings import read_settings
+from jess.commands.zones import zone_or_utc
 from jess.db.capture_models import Capture
 from jess.db.models import Label, Place
 

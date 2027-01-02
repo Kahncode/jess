@@ -4,6 +4,7 @@ import asyncio
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +25,7 @@ from jess.settings import JessSettings
 from jess.tools.executor import call_tool
 from jess.tools.registry import TOOLS, Call, Result
 from tests.agent_run import agent_run, rows
-from tests.planning_desk import PlanningDesk, at, planning_desk
+from tests.planning_desk import BRUSSELS, PlanningDesk, at, planning_desk
 
 
 @pytest.fixture
@@ -219,3 +220,35 @@ async def test_a_chat_links_only_who_a_name_surely_is_and_asks_before_it_sets_th
     answered = await desk.api.write(f"/api/decisions/{card['id']}/answer", body)
     assert answered.status_code == 200, answered.text
     assert (await hours())["time_zone"] == "America/New_York"
+
+
+async def test_a_trip_a_chat_proposes_is_one_only_with_your_yes(desk: PlanningDesk) -> None:
+    async def yes() -> None:
+        inbox = (await desk.api.api.get("/api/decisions")).json()
+        (card,) = [each for group in ("today", "this_week", "no_rush") for each in inbox[group]]
+        body = {"version": card["version"], "answer": {"template": "approve", "approved": True}}
+        answered = await desk.api.write(f"/api/decisions/{card['id']}/answer", body)
+        assert answered.status_code == 200, answered.text
+
+    days = {"first_day": "2027-01-11", "last_day": "2027-01-15"}
+    async with agent_run(desk.work, desk.client) as held:
+        await use(desk, held, "trips_propose_add", place="Lisbon", time_zone="Europe/Lisbon", **days)
+        assert (await use(desk, held, "trips_read"))["trips"] == []
+        await yes()
+        (trip,) = (await use(desk, held, "trips_read"))["trips"]
+        assert (trip["place"], trip["time_zone"]) == ("Lisbon", "Europe/Lisbon")
+        # Whole days, at home
+        span = (trip["starts_at"], trip["ends_at"])
+        assert [datetime.fromisoformat(each) for each in span] == [
+            datetime(2027, 1, 11, tzinfo=BRUSSELS),
+            datetime(2027, 1, 16, tzinfo=BRUSSELS),
+        ]
+        longer = days | {"last_day": "2027-01-17"}
+        await use(desk, held, "trips_propose_change", trip_id=trip["id"], days=longer)
+        await yes()
+        (changed,) = (await use(desk, held, "trips_read"))["trips"]
+        assert datetime.fromisoformat(changed["ends_at"]) == datetime(2027, 1, 18, tzinfo=BRUSSELS)
+        await use(desk, held, "trips_propose_remove", trip_id=trip["id"])
+        await yes()
+        assert (await use(desk, held, "trips_read"))["trips"] == []
+        await finish(held, Outcome(result=RunResult.SILENT, output="Asked"))

@@ -24,7 +24,7 @@ from jess.commands.planning.result import RefusedError
 from jess.commands.planning.taken import taken_time
 from jess.commands.runs.cards import as_markdown, when
 from jess.commands.scheduling import spans
-from jess.commands.series.engine import NoTimeZoneError
+from jess.commands.zones import NoTimeZoneError
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.mail_models import EmailRow
 from jess.db.offered_time_models import OfferedTimes

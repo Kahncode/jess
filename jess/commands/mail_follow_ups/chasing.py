@@ -12,7 +12,6 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.connections.views import read_row
 from jess.commands.decisions.views import database_now
 from jess.commands.layer import CommandError
@@ -31,6 +30,7 @@ from jess.commands.mail_replies.writing import write_email
 from jess.commands.runs.agents import agent_job, queue_run
 from jess.commands.runs.leases import HeldRun, NewRun, RunKind
 from jess.commands.runs.registry import Outcome, RunResult
+from jess.commands.zones import zone_or_utc
 from jess.db.item_models import WaitingOn
 from jess.db.mail_follow_models import MailFollow
 from jess.db.mail_models import EmailRow

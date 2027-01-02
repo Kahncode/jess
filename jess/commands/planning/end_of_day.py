@@ -82,4 +82,4 @@ async def follow_hours(session: AsyncSession) -> None:
     await keep_next_time(session, NAME, lambda after: next_end(hours, after))
 
 
-follow_tables({"windows", "time_ranges", "settings"}, follow_hours)
+follow_tables({"windows", "time_ranges", "settings", "trips"}, follow_hours)

@@ -22,8 +22,8 @@ from jess.commands.costs.limits import (
 )
 from jess.commands.items.common import Preset, get_item, subtree
 from jess.commands.money import Dollars
-from jess.commands.runs.cards import home_zone
 from jess.commands.runs.registry import label_of
+from jess.commands.zones import zone_or_utc
 from jess.db.model_models import CostEntry, ModelPrice, SpeechModel
 from jess.db.models import Item, Space
 
@@ -152,7 +152,7 @@ def _with_name(line: CostLine, names: Mapping[Any, str]) -> CostLine:
 
 
 async def _bounds(session: AsyncSession, month: date | None) -> tuple[datetime, datetime]:
-    zone = await home_zone(session)
+    zone = await zone_or_utc(session)
     since = await month_start(session) if month is None else datetime(month.year, month.month, 1, tzinfo=zone)
     return since, next_month(since)
 

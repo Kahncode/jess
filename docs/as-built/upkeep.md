@@ -4,7 +4,7 @@ What Jess wrote for you, kept small, tested and up to date without you (M12). Th
 
 ## When
 
-The routine `library.upkeep`, Sundays at 04:00 at home. The setting `upkeep` (`GET`/`PATCH /api/settings`, or asked in a chat) is `weekly`, `monthly` (the first Sunday) or `off`. It turns on by itself, with a first look, once there is a script or a skill of yours and a key for the models.
+The routine `library.upkeep`, Sundays at 04:00 [where you are](trips.md). The setting `upkeep` (`GET`/`PATCH /api/settings`, or asked in a chat) is `weekly`, `monthly` (the first Sunday) or `off`. It turns on by itself, with a first look, once there is a script or a skill of yours and a key for the models.
 
 Two runs, one after the other: `library.upkeep_scripts_run`, then `library.upkeep_skills_run`. Neither has a tool. They write to one change set, so all they did is one line in Activity with its changes, and one Undo.
 

@@ -8,7 +8,7 @@ from jess.commands.calendars.markers import changes_marker
 from jess.commands.planning.gathering import Gathered, gather, task_block
 from jess.commands.planning.reporting import day_over_limit
 from jess.commands.planning.result import DayOverLimit, RefusedError
-from jess.commands.series.engine import NoTimeZoneError
+from jess.commands.zones import NoTimeZoneError
 from jess.solver.over import over_limits
 
 

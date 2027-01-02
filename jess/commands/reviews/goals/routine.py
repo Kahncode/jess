@@ -6,7 +6,6 @@ from uuid import UUID, uuid7
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.goals.views import read_all
 from jess.commands.reviews.goals.keeping import read_next_quarter
 from jess.commands.reviews.goals.quarters import Quarters, quarter_goals, read_said, year_goals
@@ -16,6 +15,7 @@ from jess.commands.reviews.kinds import ReviewKind
 from jess.commands.reviews.routine import ABOUT, GOING, item_rows
 from jess.commands.reviews.rows import open_one
 from jess.commands.routines.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
+from jess.commands.zones import zone_or_utc
 from jess.db.review_models import Review
 
 

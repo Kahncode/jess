@@ -17,7 +17,7 @@ from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from jess.commands.calendars.days import starts, zone_or_utc
+from jess.commands.calendars.days import starts
 from jess.commands.items.change import ChangeItem
 from jess.commands.items.common import OPEN_STATUSES, ItemRef, Status, get_item, quoted
 from jess.commands.items.lifecycle import Complete
@@ -28,6 +28,7 @@ from jess.commands.objectives.views import Objective, ObjectiveState, PlannedTim
 from jess.commands.objectives.weeks import WEEK, same_week
 from jess.commands.reviews.kinds import ReviewKind
 from jess.commands.reviews.rows import get_open
+from jess.commands.zones import zone_or_utc
 from jess.db.item_models import Item, ItemEvent
 from jess.db.passed_models import PassedTime
 from jess.db.planning_models import WeekObjective

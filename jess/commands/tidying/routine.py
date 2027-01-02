@@ -16,11 +16,11 @@ from jess.commands.backups.first import try_first
 from jess.commands.brain.paths import CORE_FACTS
 from jess.commands.brain.recorded import brain_files, in_files, settle
 from jess.commands.models.key import NEEDS_KEY
-from jess.commands.runs.cards import home_zone
 from jess.commands.runs.leases import NewRun, RunKind
 from jess.commands.runs.registry import Kept, Outcome, Routine, RunResult, Source, register_kept
 from jess.commands.tidying.looking import changed_since, digests, look, note_looked_at
 from jess.commands.tidying.tidying_run import NAME, tidy
+from jess.commands.zones import zone_or_utc
 from jess.db.brain_models import BrainPage
 
 LABEL = "the tidying of the brain"
@@ -62,7 +62,7 @@ async def _script(session: AsyncSession) -> Outcome:
 
 
 async def the_routine(session: AsyncSession) -> Routine:
-    zone = await home_zone(session)
+    zone = await zone_or_utc(session)
     return Routine(
         name=NAME,
         label=LABEL,

@@ -14,7 +14,6 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, date, datetime
 from pathlib import Path
 from uuid import UUID, uuid7
-from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,7 +30,7 @@ from jess.commands.brain.paths import CORE_FACTS, name_of
 from jess.commands.brain.provenance import move_sources
 from jess.commands.changes import RecordedChange
 from jess.commands.layer import ACTOR_SETTING, Actor, ChangeSetRow, CommandError, recording
-from jess.commands.settings import read_settings
+from jess.commands.zones import zone_or_utc
 from jess.data_repo import Area, DataRepo
 from jess.db.brain_models import BrainPage, FactConflict
 from jess.db.database import data_root, in_thread_to_its_end
@@ -84,9 +83,8 @@ async def in_files[T](work: Callable[[], T]) -> T:
 
 
 async def day_of(session: AsyncSession, at: datetime) -> date:
-    """Where the user is at home."""
-    settings = await read_settings(session)
-    return at.astimezone(ZoneInfo(settings.home_time_zone or settings.time_zone or "UTC")).date()
+    """The day it is where the user is."""
+    return at.astimezone(await zone_or_utc(session)).date()
 
 
 async def today(session: AsyncSession) -> date:

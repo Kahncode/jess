@@ -9,7 +9,6 @@ from uuid import UUID
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.captures.reading import Reading, What
 from jess.commands.captures.views import Outcome
 from jess.commands.items.change import ChangeItem
@@ -25,6 +24,7 @@ from jess.commands.places.views import PlaceSource
 from jess.commands.scheduling.item_hours import ItemHours, SetItemHours
 from jess.commands.series import clock
 from jess.commands.settings import read_settings
+from jess.commands.zones import zone_or_utc
 from jess.db.models import Item, ItemPerson, Person, Place
 from jess.db.scheduling_models import Window
 

@@ -14,7 +14,6 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.commands import KeepJessCalendar
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.calendars.writes import WritableCalendar
 from jess.commands.connections.broker import calendars_through
 from jess.commands.connections.commands import SaveCalendars
@@ -23,6 +22,7 @@ from jess.commands.connections.views import read_row
 from jess.commands.layer import Actor, execute
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.refusals import AddressNotAllowedError
+from jess.commands.zones import zone_or_utc
 from jess.db.calendar_write_models import JessCalendarRow
 from jess.db.connection_models import CalendarRow, Connection
 from jess.db.pause import refuse_while_read_only

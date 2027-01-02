@@ -14,7 +14,6 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.assistant import assistant_name
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.decisions.beside import FoundIn
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.views import database_now
@@ -33,6 +32,7 @@ from jess.commands.own_events.inviting import MOST_INVITED, CreateEventWithGuest
 from jess.commands.own_events.recording import RecordToldChange
 from jess.commands.people.from_mail import own_addresses
 from jess.commands.runs.leases import HeldRun
+from jess.commands.zones import zone_or_utc
 from jess.db.mail_meeting_models import MailMeeting
 from jess.db.models import Decision
 from jess.providers.mail import Email, MailProvider, Person, Thread
@@ -216,7 +216,7 @@ async def _ask(held: HeldRun, meeting: MailMeeting, when: When, found: Found) ->
         connection=found.connection,
         space_id=found.space_id,
         calendar=found.calendar,
-        zone=found.zone.key,
+        zone=found.zone_at(when.starts_at),
         name=meeting.title,
         calendar_name=found.calendar_name,
         place=meeting.place,

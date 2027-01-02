@@ -15,7 +15,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from jess.assistant import assistant_name
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.costs.ledger import Purpose
 from jess.commands.decisions.beside import FoundIn
 from jess.commands.decisions.views import database_now
@@ -27,6 +26,7 @@ from jess.commands.models.roles import Role
 from jess.commands.runs.agents import agent_job, queue_run
 from jess.commands.runs.leases import HeldRun, NewRun, RunKind
 from jess.commands.runs.registry import Outcome, RunResult
+from jess.commands.zones import zone_or_utc
 from jess.db.connection_models import Connection
 from jess.db.mail_models import EmailRow, Mailbox, MailDraftRow
 from jess.db.time_models import Run

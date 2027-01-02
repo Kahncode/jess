@@ -11,7 +11,6 @@ from jess.commands.briefing.began import began
 from jess.commands.briefing.day import appointments
 from jess.commands.briefing.evening import wrapped_span
 from jess.commands.briefing.slipped import slipped_rows
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.day.finished import read_finished
 from jess.commands.day.views import read_day
 from jess.commands.injection.origins import outside_items
@@ -20,6 +19,7 @@ from jess.commands.research.routine import held_by_a_limit
 from jess.commands.routines.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
 from jess.commands.routines.shipped import quiet_when
 from jess.commands.routines.spec import Shipped
+from jess.commands.zones import zone_or_utc
 from jess.db.item_models import Item
 
 # How many you are asked how long they took, never all of them

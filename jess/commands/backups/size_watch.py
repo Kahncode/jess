@@ -26,9 +26,9 @@ from jess.commands.backups.cleanup import (
 from jess.commands.decisions.answering import DismissDecision, open_card
 from jess.commands.decisions.views import DecisionState, DecisionView, database_now
 from jess.commands.layer import Actor, CommandError, Executed, NotFoundError, execute
-from jess.commands.runs.cards import home_zone
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.settings import read_settings
+from jess.commands.zones import zone_or_utc
 from jess.db.models import Decision
 from jess.db.user import require_user
 from shared.secrets_contract import LOCK_DAYS, BucketView, Cleanup
@@ -101,7 +101,7 @@ async def _proposal(
     session: AsyncSession, secrets: SecretsClient, bucket: BucketView, limit: int, months: int
 ) -> DeleteOldBackups | None:
     """The cleanup that keeps this many months; None when nothing is older."""
-    before = keeps_from(await database_now(session), months, await home_zone(session))
+    before = keeps_from(await database_now(session), months, await zone_or_utc(session))
     asked = Cleanup(user=await require_user(session), secret_id=bucket.secret_id, before=before)
     old = await secrets.old_backups(asked)
     if old.count == 0:

@@ -6,12 +6,12 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.items.common import Status
 from jess.commands.mail_follow_ups.standing import Stands, standing
 from jess.commands.mail_replies.kept import draft_row
 from jess.commands.mail_replies.offering import cards_of
 from jess.commands.routines.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
+from jess.commands.zones import zone_or_utc
 from jess.db.connection_models import Connection
 from jess.db.item_models import Item, WaitingOn
 from jess.db.mail_follow_models import MailFollow

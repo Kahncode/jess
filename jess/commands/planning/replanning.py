@@ -59,8 +59,8 @@ from jess.commands.planning.writing import (
     events_of,
 )
 from jess.commands.secrets.client import SecretsClient
-from jess.commands.series.engine import NoTimeZoneError
 from jess.commands.travel.following import queue_travel
+from jess.commands.zones import NoTimeZoneError
 from jess.db.fencing import RunStoppedError
 from jess.db.item_models import Item
 from jess.db.pause import JessIsUpdatingError

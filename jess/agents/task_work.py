@@ -27,7 +27,6 @@ from jess.agents.telling import Telling
 from jess.ai.failures import ModelCallError, OverLimitError
 from jess.assistant import assistant_name
 from jess.chat.work_waiting import cards_waited_for
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.decisions.views import database_now
 from jess.commands.item_work.keeping_up import change
 from jess.commands.items.next_step import read_tree
@@ -39,6 +38,7 @@ from jess.commands.runs.parking import Parked
 from jess.commands.runs.questions import Asked, question
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.slow_burn.leaving import steps_left
+from jess.commands.zones import zone_or_utc
 from jess.db.effect_models import EffectRow
 from jess.db.fencing import RunStoppedError, check_fence
 from jess.db.item_work_models import ItemWork
