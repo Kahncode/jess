@@ -158,7 +158,10 @@ async def test_a_project_says_when_its_open_work_grew(
         dropped = await item(session, "Dropped since", parent_id=shrinks.id, estimate_min=60)
     with migrated_database.owner_connection() as owner:
         ids = [each.id for each in (grows, shrinks, *old, dropped)]
+        # Only the command layer writes an item, and no command sets when it was made
+        owner.execute("ALTER TABLE items DISABLE TRIGGER USER")
         owner.execute("UPDATE items SET created_at = now() - interval '60 days' WHERE id = ANY(%s)", (ids,))
+        owner.execute("ALTER TABLE items ENABLE TRIGGER USER")
     async with database.transaction(user_id=user_id) as session:
         await run(session, Drop(item_id=dropped.id))
         await item(session, "More", parent_id=grows.id, estimate_min=90)

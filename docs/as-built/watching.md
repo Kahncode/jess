@@ -36,6 +36,10 @@ An error, a page with no text, a page that now leads to another address (a sign-
 - **The text is there and isn't recognised:** after three looks in a row, the script is written again from the page as it is now, once. If that works, Activity says so and it goes on. At a spending limit, or while the page, the check for orders or the sandbox fails, it isn't tried, and the next look does.
 - **It can't be mended, or can't be read for a day** (and three looks): one card, `conditions.broken`, with Try again, which looks at once and ends a pause, and Stop looking, which removes the reminder and keeps the item. It goes by itself once a look works.
 
+## The number of a goal
+
+A [goal's measure](goals.md#read-by-a-script) is read the same way: its script gives a number (`Seen.number`) in place of whether something happened.
+
 ## Tests
 
 `tests/test_watching.py`, on an invented web and a fake MCP server, at a test's time (`tests/watch_desk.py`): the hourly look without a model, told once; errors, sign-ins and empty pages; a change that only a model can read, at the spending limit too; a change held back; a page made again, at the limit too; and the same on a connected app. `tests/test_watching_keeps.py`: what a run that read outside words can't keep.
