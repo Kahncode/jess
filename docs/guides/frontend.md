@@ -5,7 +5,7 @@ How the web app in `web/` is laid out and written. The target design is in the [
 The rest of the guide:
 
 - [Screens](frontend-screens.md): adding a screen, a settings page, an onboarding step or a setup guide, decision cards, adding things.
-- [Styles](frontend-styles.md): layers, tokens, modes, fonts and images, components, the theme.
+- [Styles](frontend-styles.md): layers, tokens, modes, fonts and images, components, Markdown, the theme.
 - [End-to-end journeys](end-to-end.md): the real stack, in a browser.
 
 ## Tools
@@ -91,7 +91,7 @@ Code with no UI:
 - What other apps share (`shared-in.ts`).
 - The `#`, `@` and `p1` of a line (`shortcuts.ts`).
 - Pictures (`pictures.ts`).
-- The words alone of Jess's Markdown (`markdown.ts`).
+- The one parser of [Markdown](frontend-styles.md#markdown) and a text's words alone (`markdown.ts`).
 - The user's theme in this tab (`theme.ts`).
 
 ## Addresses

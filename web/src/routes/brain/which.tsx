@@ -5,10 +5,11 @@ import { useState } from "react";
 
 import { DecisionCard } from "@/components/decision";
 import { Warning } from "@/components/surfaces";
+import { plainLine } from "@/lib/markdown";
 import { useFormat } from "@/shell/format";
 import type { Conflict, Page } from "./data";
 import { useDeciding } from "./use-deciding";
-import { howKnown, lineWords } from "./words";
+import { howKnown } from "./words";
 
 const BOTH = "both";
 const LEAVE = "leave";
@@ -39,7 +40,7 @@ export function WhichIsRight({ page }: { page: Page }) {
             options: [
               ...conflict.facts.map((fact, i) => ({
                 id: String(i),
-                label: lineWords(fact.text),
+                label: plainLine(fact.text),
                 line: howKnown(format, fact),
               })),
               { id: BOTH, label: "Both" },

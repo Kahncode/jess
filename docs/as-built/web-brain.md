@@ -14,7 +14,8 @@ What Jess knows, what it learned to do, and what it does by itself. Part of the 
 - **New page** (`create.tsx`): a name, a kind (note, person, company or project) and what you know; once added, the page opens. What you type there isn't kept on the device.
 - **Search** (`use-search.ts`, `search.tsx`): the files, a quarter of a second after you stop typing, with the words typed in bold. Only Enter asks Jess: the answer, how sure it is (or that Jess can't tell) and the files it was read from, or that none has it. While no search model is picked, a card under the results leads to its pick.
 - **Tell me** opens Chats on a new chat that knows the page (`/chats?open=new&page=<path>`); the chat's side panel names it.
-- **Safe text:** everything is drawn as React elements, never as HTML: pages and facts with the renderer and link rules of a task's notes (`projects/markdown.tsx`), passages as plain text; an answer goes through `<Markdown>`, as all Jess writes. `[[Marta]]` is a link only to a page the API says is there.
+- **Safe text:** pages, facts and answers go through [the one renderer](frontend.md#tools-and-components), passages are
+  plain text. `[[Marta]]` is a link only to a page the API says is there.
 - **Tests:** `brain.test.tsx`, `person.test.tsx`, `text.test.ts`, and the journey `web/e2e/brain.spec.ts`.
 
 ### A person's page
@@ -37,7 +38,8 @@ Besides what every page has, from [their row](people.md) (`person.tsx`, `hours-f
 - **What Jess last changed by itself** (`changed.tsx`): "I changed this yesterday", why, before and now, with Undo. An Activity entry says the same of each (`activity/own-changes.tsx`), with a link to its page.
 - **Editing** (`forms.tsx`): a skill as when it is used and how it is done, a script as its code and tests. What you type stays on the device until it is saved or left (`use-edit.ts`). If the page changed meanwhile, nothing is written over until you say so. One that can't be used is kept, and the page says that the last good one goes on; what the checks said is on the code's side. A script's change they haven't run on yet is said to be unchecked, not failed.
 - **The menu** (`menu.tsx`): Pin, Lock, Go back to an earlier version, which opens History, and the one space it is for.
-- **Nothing in them can run:** a script's description, name and code are text, and a skill's text is the notes' Markdown, never HTML, with links only to the web or mail.
+- **Nothing in them can run:** a script's description, name and code are text, and a skill's text goes
+  through [the one renderer](frontend.md#tools-and-components) of Markdown.
 - **Every change** has Undo on the line. Tests: `library.test.tsx`, with `web/src/test/fake-library.ts`.
 
 ### Settings, Skills and scripts

@@ -22,7 +22,7 @@ The item page, beside the list or whole:
 
 - Its state.
 - The More menu (wait for someone, repeat, remind me, [do it this week](weekly-objectives.md#the-objectives-tab), choose a place, when it can happen, who it is with, add a subtask, [split it into steps](captures.md#splitting-a-big-task), move to another project or space, labels, set aside, finish, drop, and back again).
-- Facts and their editing, notes in Markdown (built as React elements: no HTML from them, links only on the web or in mail, images never loaded).
+- Facts and their editing, notes in Markdown.
 - The notes' conflict with both versions, kept on the device until one is chosen (`jess-notes-<id>`).
 - Progress, tasks or subtasks, and the log with your comments.
 

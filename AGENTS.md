@@ -76,7 +76,8 @@ What to read first:
 - Before writing or reviewing a test: [docs/guides/testing.md](docs/guides/testing.md).
 - Before writing front-end code: [docs/guides/frontend.md](docs/guides/frontend.md): structure, addresses, the API, formats, the service worker and tests.
 - Before adding a screen, a settings page, an onboarding step, a setup guide or a card: [docs/guides/frontend-screens.md](docs/guides/frontend-screens.md).
-- Before writing styles or a component: [docs/guides/frontend-styles.md](docs/guides/frontend-styles.md): layers, tokens, modes and the theme.
+- Before writing styles or a component, or showing Markdown: [docs/guides/frontend-styles.md](docs/guides/frontend-styles.md):
+  layers, tokens, modes, Markdown and the theme.
 - Before writing an end-to-end journey: [docs/guides/end-to-end.md](docs/guides/end-to-end.md).
 - Before changing the Release workflow or the image's signature: [docs/guides/releasing.md](docs/guides/releasing.md).
 - Before changing the installer: [docs/guides/installing.md](docs/guides/installing.md).
@@ -96,7 +97,7 @@ Settled in `docs/spec/technical/01-backbone.md` §1.11. Don't substitute or add 
 | Scheduling | OR-Tools CP-SAT                                             | A solver places time slots, never a model              |
 | Recordings | PyAV (FFmpeg's libraries)                                   | Decoded and cut on the server for any speech model (D114) |
 | Files      | pypdf, PDFium (pypdfium2), openpyxl; the standard library for the rest | Read in a process that can reach nothing (D152) |
-| Front end  | React and Vite PWA, Tailwind, TanStack Router and Query, Web Push | One home on desktop and phone, no app stores (D12, D51) |
+| Front end  | React and Vite PWA, Tailwind, TanStack Router and Query, Web Push; `mdast-util-from-markdown` with its GitHub extensions | One home on desktop and phone, no app stores (D12, D51); one parser for every Markdown text (D211) |
 | Live data  | REST and Server-Sent Events                                 | Streams replay from an event log (§1.16)               |
 | Deployment | Docker Compose on a VPS, Tailscale, images on GHCR          | Self-hosted, with a host updater that can roll back    |
 

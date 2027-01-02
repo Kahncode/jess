@@ -59,7 +59,7 @@
   gap: 16px;
 }
 /* A heading of the text sits right on what it opens: no gap of the text between them */
-.brain .p-doc :is(h3, h4) {
+.brain .md :is(h3, h4) {
   margin-bottom: -12px;
 }
 /* The page's menu is at its right edge: it opens towards the page */

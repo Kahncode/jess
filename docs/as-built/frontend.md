@@ -18,6 +18,14 @@ What each screen does is on a page of its own:
 - **Tools:** React 19, TypeScript, Vite 8, Tailwind v4, TanStack Router and Query, ESLint and Prettier, Vitest with Testing Library, `vite-plugin-pwa`; pnpm 12.
 - **Components:** every component of DESIGN.md's Components table in `web/src/components/`, and for the setup screens `Warning`, `Command` (with Copy in its corner), `Lines` and `Line`, `Switch`, a square icon button, and `LinkButton`, with the pencil and its moments in `web/src/pencil/`, and their look in `web/src/styles/components.css`, from which `mockups.html` is also built. Not yet: the pencil's sound (off by default, and the setting to turn it on is M1).
 - **Gallery:** `/gallery` in development builds only: every component and state, every pencil moment, colors, type and measured contrast, with switches for the mode, the phone's width and reduced motion.
+- **Markdown** (D211; [how to use it](../guides/frontend-styles.md#markdown)): one parser, `web/src/lib/markdown.ts`, on
+  `mdast-util-from-markdown` with GitHub's tables, strikethrough, checkboxes and bare links. No footnotes and no HTML.
+  - **Shown** by `web/src/components/markdown.tsx` on every screen, as a fixed set of React elements. A checkbox is
+    drawn, named Done or Not done, and can't be ticked; an image is a link.
+  - **Written** in `web/src/components/markdown-field.tsx`, with Write and Preview: an item's notes, a page of the
+    Brain, "What you know" of a new one, and "How I do it" of a skill. Switching keeps the text and the place in it.
+  - **Read aloud, and in a row,** as the words of the same tree (`web/src/lib/spoken.ts`, `plainText`).
+  - **Tests:** `markdown.test.tsx`, the security test among them, `markdown-field.test.tsx` and `spoken.test.ts`.
 - **Pencil images:** `scripts/pencil_masks.py` makes the masks of `brand/pencil/` into `web/design/assets/`; `PencilImage` shows them.
 
 ## The frame
