@@ -14,6 +14,7 @@ from jess.commands.layer import Actor, CommandError, Executed, execute
 from jess.commands.library import changing
 from jess.commands.library.drafts import DraftKind, UseDraft, read_draft
 from jess.commands.library.recorded import NotCheckedError
+from jess.commands.library.services import ask_for_changed
 from jess.data_repo import DataRepo, blob_id
 from jess.db.database import data_root
 from jess.db.library_models import LibraryDraftFile
@@ -65,7 +66,7 @@ async def use_draft(bench: Bench, draft_id: UUID, text: SkillText | None = None)
         try:
             async with bench.record.transaction() as session:
                 used = await execute(session, command, actor=Actor.YOU)
-                await changing.ask_for_changed(session, command.files)
+                await ask_for_changed(session, command.files)
                 return used
         except NotCheckedError:
             if not left:

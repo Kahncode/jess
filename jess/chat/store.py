@@ -170,6 +170,12 @@ async def open_turn(session: AsyncSession, chat: Chat) -> UUID | None:
         )
         for each in (last.id, *(await session.execute(reported)).scalars()):
             await carry_sources(session, each, run_id)
+    # And of what prepared the task it was opened for (`jess.chat.together`), told before its first turn or since
+    told = select(Message.run_id).join(Run, Run.id == Message.run_id).distinct()
+    told = told.where(Message.chat_id == chat.id, Message.author == "jess", Run.chat_id.is_(None))
+    for each in (await session.scalars(told.where(Run.works_for_id.is_(None)))).all():
+        if each is not None:
+            await carry_sources(session, each, run_id)
     return run_id
 
 

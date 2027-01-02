@@ -67,6 +67,8 @@ class DraftView(BaseModel):
     space_id: UUID | None
     # A release's changes to a skill of Jess's own that you changed, put together with yours
     of_release: bool
+    # A fix of a skill that kept going wrong
+    of_fix: bool
     created_at: datetime
 
 
@@ -138,6 +140,7 @@ async def keep_draft_rows(  # noqa: PLR0913 - a draft's columns
     *,
     space_id: UUID | None = None,
     release: str | None = None,
+    of_fix: bool = False,
 ) -> UUID:
     """
     Its rows. Whether it comes from outside is read from the run that keeps it, and what it was made on from what is in use.
@@ -149,7 +152,7 @@ async def keep_draft_rows(  # noqa: PLR0913 - a draft's columns
         run = None  # met on the way of a run, and none of its words
     versions = await _in_use(session, kind, files)
     about = {"kind": kind.value, "from_outside": run is not None and run.tainted, "space_id": space_id}
-    about |= {"run_id": None if run is None else run.id, "release": release}
+    about |= {"run_id": None if run is None else run.id, "release": release, "of_fix": of_fix}
     await session.execute(insert(LibraryDraft).values(id=draft_id, user_id=user_id, **asdict(said), **about))
     rows = [
         {"id": uuid7(), "user_id": user_id, "draft_id": draft_id, "path": path}
@@ -194,6 +197,7 @@ class KeepDraft(LibraryCommand[DraftView]):
     before: Example
     after: Example
     space_id: UUID | None = None
+    of_fix: bool = False
 
     async def prepare(self, session: AsyncSession) -> None:
         await _settle(session, self.kind)
@@ -210,7 +214,9 @@ class KeepDraft(LibraryCommand[DraftView]):
         if self.space_id is not None and await session.get(Space, self.space_id) is None:
             raise SpaceNotFoundError
         said = Said(self.why, self.different, self.before, self.after)
-        draft_id = await keep_draft_rows(session, self.kind, self.files, said, space_id=self.space_id)
+        draft_id = await keep_draft_rows(
+            session, self.kind, self.files, said, space_id=self.space_id, of_fix=self.of_fix
+        )
         view, _ = await read_draft(session, draft_id)
         return Done(f"Kept a change to {named(view.paths)} for you to look at", view, self.space_id)
 
@@ -265,6 +271,8 @@ class UseDraft(LibraryCommand[None]):
     scripts: Mapping[str, Described] = {}
 
     async def apply(self, session: AsyncSession) -> Done[None]:
+        from jess.commands.library.own_changes import note_own_change, of_draft  # noqa: PLC0415 - it says what they do
+
         if fence_of(session) is not None:
             raise NotForRunsError(self.command)
         view, _ = await read_draft(session, self.draft_id)
@@ -274,6 +282,8 @@ class UseDraft(LibraryCommand[None]):
         files = {path: None if text is None else text.encode() for path, text in self.files.items()}
         await write_files(session, files, self.scripts, summary)
         await limit(session, view.paths, view.space_id)
+        there = [path for path in view.paths if self.files.get(path, "") is not None]
+        await note_own_change(session, view.kind, names_of(there), of_draft(view))
         await remove_draft(session, self.draft_id)
         return Done(summary, None, view.space_id)
 

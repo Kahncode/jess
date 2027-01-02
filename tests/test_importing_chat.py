@@ -41,6 +41,7 @@ async def test_what_was_found_and_its_cost_are_said_once_in_the_chat(desk: Going
     assert chat["work"] == []
     (tasks, scripts) = await desk.get(f"/api/imports/{(await desk.get('/api/imports'))[0]['id']}/parts")
     assert (tasks["state"], scripts["state"]) == ("asked", "waiting")
+    assert (tasks["not_yet"], scripts["not_yet"]) == (False, True)
 
 
 async def test_a_chat_starts_its_import_and_stops_it(desk: GoingThrough) -> None:

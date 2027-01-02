@@ -56,7 +56,8 @@ export function PartRows({ part, readOnly, endOf }: RowsProps) {
     const key = `${String(i)} ${row.text}`;
     if (row.link?.to === "email")
       return <EmailRow key={key} id={row.link.id} row={row} part={part} />;
-    const undo = row.note === "Done by me" && !readOnly ? row.undo : null;
+    const byJess = row.note === "Done by me" || part.kind === "wrap.began";
+    const undo = byJess && !readOnly ? row.undo : null;
     return (
       <LinkRow
         key={key}

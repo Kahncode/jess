@@ -8,9 +8,9 @@ import { Icon } from "@/components/icon";
 import { Warning } from "@/components/surfaces";
 import {
   ALONE,
-  type ConnectionActions,
   countOf,
-  titleOf,
+  entriesOf,
+  type Entry,
   trustQuery,
   useAllow,
   useOpened,
@@ -19,7 +19,7 @@ import { AlonePane } from "@/routes/settings/alone-pane";
 import { spacesQuery } from "@/shell/queries";
 import type { SettingsSearch } from "@/shell/settings-routes";
 
-function Row({ of, on, onOpen }: { of: ConnectionActions; on: boolean; onOpen: () => void }) {
+function Row({ of, on, onOpen }: { of: Entry; on: boolean; onOpen: () => void }) {
   return (
     <button
       type="button"
@@ -28,7 +28,7 @@ function Row({ of, on, onOpen }: { of: ConnectionActions; on: boolean; onOpen: (
       onClick={onOpen}
     >
       <span>
-        {titleOf(of)}
+        {of.title}
         <br />
         <span className="small muted">{countOf(of)}</span>
       </span>
@@ -42,15 +42,15 @@ export function AlonePage() {
   const { open }: SettingsSearch = useSearch({ strict: false });
   const navigate = useNavigate();
   const allow = useAllow();
-  const connections = (data ?? []).filter(({ actions }) => actions.length);
-  const chosen = useOpened(connections, open);
+  const entries = entriesOf(data ?? []);
+  const chosen = useOpened(entries, open);
   if (!data || !spaces) return null;
-  const shown = chosen ?? connections[0];
-  const show = (connection?: string) => {
+  const shown = chosen ?? entries[0];
+  const show = (key?: string) => {
     void navigate({
       to: "/settings/$page",
       params: { page: ALONE },
-      search: connection ? { open: connection } : {},
+      search: key ? { open: key } : {},
     });
   };
   return (
@@ -62,13 +62,13 @@ export function AlonePage() {
           card.
         </p>
         <div>
-          {connections.map((of) => (
+          {entries.map((of) => (
             <Row
-              key={of.connection}
+              key={of.key}
               of={of}
               on={of === shown}
               onOpen={() => {
-                show(of.connection);
+                show(of.key);
               }}
             />
           ))}
@@ -88,11 +88,11 @@ export function AlonePage() {
         {allow.refused && <Warning>{allow.refused}</Warning>}
         {shown && (
           <AlonePane
-            key={shown.connection}
+            key={shown.key}
             of={shown}
             spaces={spaces}
             allow={allow}
-            rule={chosen && open !== chosen.connection ? open : undefined}
+            rule={chosen && open !== chosen.key ? open : undefined}
           />
         )}
       </div>

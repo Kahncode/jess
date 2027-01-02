@@ -81,6 +81,8 @@ class AddServer(Command[UUID]):
     way: WebWay
     key_header: HeaderName = "Authorization"
     key_prefix: HeaderPrefix = "Bearer "
+    # Of what Jess goes through in it, such as a meeting's notes, keep a link and no copy
+    links_only: bool = False
 
     async def apply(self, session: AsyncSession) -> Done[UUID]:
         server_id, user_id = uuid.uuid7(), await require_user(session)
@@ -103,7 +105,7 @@ class AddServer(Command[UUID]):
 
 
 class ChangeServer(Command[None]):
-    """Its name, its space, and whether only you write in it. None: as it is."""
+    """Its name, its space, whether only you write in it, and whether what is in it is only linked. None: as it is."""
 
     command = "mcp.change"
     final = True
@@ -112,6 +114,7 @@ class ChangeServer(Command[None]):
     name: ServerName | None = None
     space_id: UUID | None = None
     only_you_write: bool | None = None
+    links_only: bool | None = None
 
     async def apply(self, session: AsyncSession) -> Done[None]:
         row = await read_server_row(session, self.server_id, lock=True)

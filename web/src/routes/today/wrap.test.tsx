@@ -66,6 +66,9 @@ function jess() {
         row(name, { link: link(name), asks: i ? null : "took" }),
       ),
     }),
+    part("wrap.began", "Started by me", {
+      rows: [row("Renew the insurance", { note: "Started by me: compare offers", undo: "began" })],
+    }),
     part("wrap.slipped", "Slipped", {
       rows: tasks.map((each) => row(each.title, { link: link(each.item_id) })),
     }),
@@ -156,9 +159,14 @@ it("closes the day in the place of Today", async () => {
     expect(left).toEqual([{ how: "opened" }]);
   });
 
+  // What Jess began by itself, as you allowed its kind
+  tap(/^Undo.*Renew the insurance/);
+  await waitFor(() => {
+    expect(state.undone).toEqual(["began"]);
+  });
   tap("Undo both");
   await waitFor(() => {
-    expect(state.undone).toEqual(["moved-bank", "moved-parcel"]);
+    expect(state.undone).toEqual(["began", "moved-bank", "moved-parcel"]);
   });
   await queryClient.invalidateQueries({ queryKey: ["slipped"] });
   expect(await screen.findAllByText("No new time yet")).toHaveLength(2);

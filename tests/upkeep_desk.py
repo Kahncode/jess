@@ -25,12 +25,13 @@ from tests.library_desk import LibraryDesk, library_desk
 from tests.routine_desk import RoutineDesk
 from tests.skill_desk import SkillDesk, skill_desk
 
-WAITS = {"different": "One line first", "before": "Three paragraphs", "after": "Decided: the blue one"}
+SAID = {"different": "One line first", "before": "Three paragraphs", "after": "Decided: the blue one"}
 
 
 def mended(**said: Any) -> Reply:  # noqa: ANN401
     """What the model says of a group of skills. Nothing: they are fine."""
-    return calls("final_result", **said)
+    answer: dict[str, Any] = SAID | said if said else {}
+    return calls("final_result", **answer)
 
 
 def tidied(*files: dict[str, Any], **said: Any) -> Reply:  # noqa: ANN401
@@ -169,6 +170,11 @@ class Upkeep:
             "SELECT id, summary FROM change_sets WHERE id IN (SELECT change_set_id FROM runs WHERE kind = 'model')"
             " AND EXISTS (SELECT 1 FROM changes WHERE change_set_id = change_sets.id) ORDER BY id DESC"
         )
+
+    async def said(self) -> dict[str, Any]:
+        """Activity's last entry that says a change in words."""
+        entries = (await self.routines.chats.read("/activity"))["entries"]
+        return next(each for each in entries if each["own_changes"])
 
     async def undo(self) -> None:
         (line, *_) = await self.lines()

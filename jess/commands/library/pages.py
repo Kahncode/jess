@@ -9,9 +9,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.library.decided import ScriptNotFoundError, script_row
+from jess.commands.library.drafts import DraftKind
 from jess.commands.library.editing import text_of, version_of
 from jess.commands.library.files import in_files, library_files
 from jess.commands.library.listing import ran_of
+from jess.commands.library.own_changes import LastChange, last_own_change
 from jess.commands.library.recorded import Library, settle
 from jess.commands.library.services import waiting_for
 from jess.commands.library.used_by import (
@@ -72,6 +74,8 @@ class ScriptPage(PageDecided):
     # Your planning rules it says, in your words
     rules: list[str]
     versions: list[PageVersion]
+    # The last change Jess made to it by itself
+    last_change: LastChange | None
 
 
 async def list_scripts(session: AsyncSession) -> list[ScriptListed]:
@@ -116,6 +120,7 @@ async def script_page(session: AsyncSession, name: str) -> ScriptPage:
         skills=await skills_calling(session, name),
         rules=await rules_of(session, name),
         versions=[PageVersion(id=each.id, at=each.at, summary=each.summary) for each in past],
+        last_change=await last_own_change(session, DraftKind.SCRIPT, name),
         space_id=row.space_id,
         pinned=row.pinned,
         locked=row.locked,

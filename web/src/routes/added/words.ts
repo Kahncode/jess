@@ -15,6 +15,7 @@ const SOURCES: Record<Capture["source"], string> = {
   shared: "what you shared",
   mail: "an email",
   file: "your file",
+  meeting: "the notes of a meeting",
 };
 export const sourceOf = ({ source }: Capture) => SOURCES[source];
 
@@ -31,6 +32,7 @@ const OUTSIDE: Record<Capture["source"], string> = {
   shared: "What you shared",
   mail: "An email",
   file: "Your file",
+  meeting: "Notes of a meeting",
 };
 /** Over the words it comes from: "Your voice note, today 09:40". */
 export function sourceLine(format: Formatter, capture: Capture): string {
@@ -53,7 +55,9 @@ export const isListed = (thing: Thing) => isSettled(thing) || (isNothing(thing) 
 
 /** "5 things from your note", "3 things in what you shared". */
 export function reviewTitle({ capture, things }: Review): string {
-  const found = things.filter((thing) => thing.outcome !== "skipped" && !isNothing(thing)).length;
+  const found = things.filter(
+    (thing) => !["skipped", "offered"].includes(thing.outcome) && !isNothing(thing),
+  ).length;
   const name = things.find(({ passage }) => passage)?.passage?.name;
   const source = name ? `"${name}"` : sourceOf(capture);
   if (!found) return `Nothing to add from ${source}`;

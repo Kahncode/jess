@@ -29,8 +29,20 @@ it("takes a permission back, and allows another in the space chosen up to its li
           connection: "jess",
           name: "Your plan and tasks",
           actions: [
-            { action: "add.photo.task", does: "add photo tasks", ceiling: "silent", rules },
-            { action: "delete.old", does: "delete old ones", ceiling: "tell", rules: [] },
+            {
+              action: "add.photo.task",
+              does: "add photo tasks",
+              ceiling: "silent",
+              space_id: null,
+              rules,
+            },
+            {
+              action: "delete.old",
+              does: "delete old ones",
+              ceiling: "tell",
+              space_id: null,
+              rules: [],
+            },
           ],
         },
       ] satisfies Schemas["ConnectionActions"][]),
@@ -79,6 +91,7 @@ it("opens on the rule asked for, finds actions, and loosens, tightens or removes
     action: "move",
     does: "move events with guests",
     ceiling: "silent",
+    space_id: null,
     rules: [forEva],
   } as const;
   const writes: unknown[] = [];
@@ -93,7 +106,7 @@ it("opens on the rule asked for, finds actions, and loosens, tightens or removes
           name: "Google, work account",
           actions: [
             { ...move, rules },
-            { action: "delete", does: "delete events", ceiling: "ask", rules: [] },
+            { action: "delete", does: "delete events", ceiling: "ask", space_id: null, rules: [] },
           ],
         },
       ] satisfies Schemas["ConnectionActions"][]),
@@ -140,4 +153,42 @@ it("opens on the rule asked for, finds actions, and loosens, tightens or removes
   expect(heading.closest(".panes")).toHaveAttribute("data-open", "entry");
   fireEvent.change(find, { target: { value: "sell" } });
   expect(screen.getByText("Nothing matches.")).toBeInTheDocument();
+});
+
+it("lists the work it takes apart, each kind in its space, told at least, and takes one back", async () => {
+  const rule = { id: "r1", space_id: "p", recipient: null, level: "tell" } as const;
+  const kind = { ceiling: "silent", space_id: "p" } as const;
+  const taken: string[] = [];
+  fakeSettings({ spaces: [space("w", "Work"), space("p", "Personal")] }, undefined, {
+    "GET /api/trust": () =>
+      Response.json([
+        {
+          connection: "jess",
+          name: "Jess",
+          actions: [
+            { ...kind, action: "own", does: "move tasks", space_id: null, rules: [] },
+            { ...kind, action: "work.a", does: "compare offers", rules: [rule] },
+            { ...kind, action: "work.b", does: "prepare bills", rules: [] },
+          ],
+        },
+      ] satisfies Schemas["ConnectionActions"][]),
+    "DELETE /api/trust/rules/*": (url) => {
+      taken.push(url.pathname);
+      return Response.json({ change_set_id: "c1", summary: "OK", value: null });
+    },
+  });
+  renderAt("/settings/what-i-can-do-alone?open=work");
+  await screen.findByRole("heading", { name: "Work I take" });
+  expect(screen.getByRole("button", { name: /^Work I take/ })).toHaveTextContent("1 of 2");
+  expect(screen.queryByRole("group", { name: "Move tasks, Work" })).toBeNull();
+
+  const names = (group: string) =>
+    levels(group)
+      .getAllByRole("button")
+      .map((button) => button.textContent);
+  expect(names("Prepare bills, Personal")).toEqual(["Ask me", "Tell me after"]);
+  fireEvent.click(levels("Compare offers, Personal").getByRole("button", { name: "Ask me" }));
+  await waitFor(() => {
+    expect(taken).toEqual(["/api/trust/rules/r1"]);
+  });
 });

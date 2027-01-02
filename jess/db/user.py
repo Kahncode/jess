@@ -79,6 +79,9 @@ BOOKKEEPING_TABLES = frozenset(
         # The engine's, beside the tasks it is on: an undo of what it made leaves how it went
         "item_work",
         "task_research",
+        "together_tasks",
+        # So is what it looked at for work to offer
+        "work_looks",
         "secrets",
         "secret_uses",
         "connection_reads",
@@ -125,6 +128,9 @@ BOOKKEEPING_TABLES = frozenset(
         "sorted_emails",
         "mail_drafts",
         "meeting_notes",
+        "notes_searches",
+        "found_notes",
+        "notes_waits",
         "contacts_made",
         "offered_times",
         "people_lookbacks",

@@ -13,7 +13,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.agents.about_items import tell_items
 from jess.agents.background import AgentTask, attempt
 from jess.agents.prompts import prompt
-from jess.agents.task_end import TaskEnd, apply_end, end_at_limit, end_failed, held_work, note
+from jess.agents.task_end import (
+    TaskEnd,
+    apply_end,
+    end_at_limit,
+    end_failed,
+    held_work,
+    leaves_steps,
+    note,
+    wrong_together,
+)
 from jess.agents.telling import Telling
 from jess.ai.failures import ModelCallError, OverLimitError
 from jess.assistant import assistant_name
@@ -29,6 +38,7 @@ from jess.commands.runs.leases import HeldRun, finish_in
 from jess.commands.runs.parking import Parked
 from jess.commands.runs.questions import Asked, question
 from jess.commands.runs.registry import Outcome, RunResult
+from jess.commands.slow_burn.leaving import steps_left
 from jess.db.effect_models import EffectRow
 from jess.db.fencing import RunStoppedError, check_fence
 from jess.db.item_work_models import ItemWork
@@ -42,6 +52,11 @@ from shared.core.logging import get_logger
 _JOB = "items.work"
 _MOST_ABOVE = 4
 _BUG = "I hit a bug of mine. Its details are in my log."
+_NEVER_GOT_TO = "[the user never gets to this task]\nGive in `left` what only they can still do, once this is prepared."
+_LEFT_BEFORE = (
+    "[left by your earlier work, still to do: the ids of these tasks under it]\n{ids}\n"
+    "What you give in `left` takes their place: give again each one that only the user can still do."
+)
 _MADE = {"done": "done", "waiting": "on its way", "running": "on its way", "uncertain": "nobody knows if it was done"}
 
 
@@ -68,7 +83,10 @@ async def _task(held: HeldRun) -> AgentTask[TaskEnd]:
     async with held.record.transaction() as session:
         work = await held_work(session, held)
         now = (await database_now(session)).astimezone(zone := await zone_or_utc(session))
-        stable = prompt("task-work", await assistant_name(session, get_settings().data.root))
+        name = await assistant_name(session, get_settings().data.root)
+        stable = prompt("task-work", name)
+        if work.together:
+            stable += f"\n\n{prompt('task-together', name)}"
         line = list((await read_tree(session, [work.item_id])).line(work.item_id))[: _MOST_ABOVE + 1]
     text = ""
     if held.state is None:
@@ -85,7 +103,11 @@ async def _task(held: HeldRun) -> AgentTask[TaskEnd]:
     async def waits(end: TaskEnd) -> str | None:
         return await _waits_for(held, end)
 
-    return AgentTask(Role.CHAT, stable, text, TaskEnd, _outcome, watcher=Telling(tell), waits=waits)
+    watcher = Telling(tell)
+    if work.together:
+        # A card it raised for your yes is answered without it
+        return AgentTask(Role.CHAT, stable, text, TaskEnd, _outcome, watcher=watcher, problem=wrong_together)
+    return AgentTask(Role.CHAT, stable, text, TaskEnd, _outcome, watcher=watcher, waits=waits)
 
 
 def _outcome(end: TaskEnd) -> Outcome:
@@ -96,6 +118,8 @@ async def _told(held: HeldRun, work: ItemWork, line: list[UUID]) -> list[str]:
     """What it starts from: the task, what it is in, what was asked for it and what is done outside already."""
     task, *above = await tell_items(held.work(), Gate(held), line)
     whose = "the user's: prepare what was asked, and leave it open" if work.prepares else "yours to finish"
+    if work.together:
+        whose = "done together with the user: prepare your part"
     told = [f"[the task, {whose}]\n{task}"]
     if above:
         told.append("[what it is part of, the nearest first]\n" + "\n".join(above))
@@ -105,6 +129,11 @@ async def _told(held: HeldRun, work: ItemWork, line: list[UUID]) -> list[str]:
         told.append(f"[the user's own words]\n{work.said}")
     async with held.record.transaction() as session:
         made = await _made_already(session, held, work.item_id)
+        if await leaves_steps(session, work):
+            told.append(_NEVER_GOT_TO)
+            if before := await steps_left(session, work.item_id):
+                # By id: their titles are in the task above, checked and marked
+                told.append(_LEFT_BEFORE.format(ids="\n".join(f"- {each}" for each in before)))
     return [*told, "[already done outside, never to do again]\n" + "\n".join(made)] if made else told
 
 
@@ -125,7 +154,7 @@ async def _waits_for(held: HeldRun, end: TaskEnd) -> str | None:
             return cards[0].payload.title if cards else None
         await note(session, held, await held_work(session, held), end.result)
         matter = f"items.work:{held.id}"
-        asked = question(end.question, Asked(run_id=held.id), matter, item_id=held.item_id)
+        asked = question(end.question, Asked(run_id=held.id, ready=end.ready), matter, item_id=held.item_id)
         await execute(session, asked, actor=Actor.JESS)
     return end.question.title
 

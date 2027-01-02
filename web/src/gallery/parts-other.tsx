@@ -17,6 +17,7 @@ import { Week } from "@/components/week";
 import { CONNECTIONS, DAY, STEPS, TABS, WEEK } from "@/gallery/data";
 import { Part } from "@/gallery/frame";
 import { NoteParts } from "@/gallery/parts-found";
+import { ImportParts } from "@/gallery/parts-import";
 import { Listens } from "@/gallery/parts-listen";
 import { toggle } from "@/gallery/state";
 
@@ -93,6 +94,7 @@ export function Lists() {
         </div>
       </Part>
       <NoteParts />
+      <ImportParts />
       <Part name="Connections: a failure says what it stops">
         <div className="card">
           {CONNECTIONS.map((connection) => (

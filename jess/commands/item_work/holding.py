@@ -11,14 +11,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.costs.ledger import Purpose, limit_reached, room_left
 from jess.commands.items.at_work import at_work
-from jess.commands.items.common import Status
+from jess.commands.items.common import OPEN_STATUSES, OriginKind, Status
 from jess.commands.items.next_step import Tree, read_tree
 from jess.commands.models.roles import Role
 from jess.commands.pauses import pause_covers
 from jess.commands.series import clock
 from jess.commands.series.views import OccurrenceView, current_occurrences
 from jess.db.item_work_models import ItemWork
-from jess.db.models import Condition, Reminder, Series, Space
+from jess.db.models import Condition, Item, Reminder, Series, Space
 
 # A refused call may have met what others under way had reserved: it is tried again then, whatever the room
 _TRY_AGAIN = timedelta(days=1)
@@ -55,17 +55,33 @@ class Known:
     _occurrences: Mapping[UUID, OccurrenceView]
     _on_conditions: frozenset[UUID]
     _of_agents: frozenset[UUID]
+    # The steps Jess left for you
+    _left: frozenset[UUID]
 
     def occurrence(self, item_id: UUID) -> UUID | None:
         """Of a repeating task, the time to work for, once it has come."""
         now = self._occurrences.get(item_id)
         return None if now is None or now.due_at > clock.now() else now.id
 
+    def next_occurrence(self, item_id: UUID) -> UUID | None:
+        """Of a repeating task, the time that is open, come or not."""
+        now = self._occurrences.get(item_id)
+        return None if now is None else now.id
+
     def repeats(self, item_id: UUID) -> bool:
         return item_id in self._repeating
 
-    def held_by(self, item_id: UUID, *, off_schedule: bool = False) -> HeldBy | None:
-        """All but the spending limits, which change with each call. `off_schedule`: it waits for none of its times."""
+    def _has_steps(self, item_id: UUID, *, prepares: bool) -> bool:
+        """What is open under it. The steps Jess left for you are of its last work, so they hold no other."""
+        rows = (self.tree.rows[each] for each in self.tree.under[item_id] if not prepares or each not in self._left)
+        return any(row.status in OPEN_STATUSES for row in rows)
+
+    def held_by(self, item_id: UUID, *, off_schedule: bool = False, prepares: bool = False) -> HeldBy | None:
+        """
+        All but the spending limits, which change with each call.
+
+        `off_schedule`: it waits for none of its times. `prepares`: the task is yours.
+        """
         line = [self.tree.rows[each] for each in self.tree.line(item_id)]
         statuses = {row.status for row in line}
         comes_later = not off_schedule and self.repeats(item_id) and self.occurrence(item_id) is None
@@ -76,7 +92,7 @@ class Known:
             HeldBy.SET_ASIDE: Status.PAUSED in statuses,
             HeldBy.WAITING: Status.WAITING in statuses or comes_later or item_id in self._on_conditions,
             HeldBy.BLOCKED: self.tree.is_held(item_id),
-            HeldBy.STEPS: not self.tree.is_leaf(item_id),
+            HeldBy.STEPS: self._has_steps(item_id, prepares=prepares),
             HeldBy.AGENT: item_id in self._of_agents,
         }
         return next((by for by, holds in found.items() if holds), None)
@@ -88,6 +104,7 @@ async def read_known(session: AsyncSession, item_ids: Collection[UUID]) -> Known
     repeating = select(Series.item_id).where(Series.item_id.in_(ids), Series.stopped_at.is_(None))
     conditions = select(Reminder.item_id).join(Condition, Condition.id == Reminder.condition_id)
     conditions = conditions.where(Reminder.item_id.in_(ids), Condition.fired_at.is_(None))
+    left = select(Item.id).where(Item.parent_id.in_(ids), Item.origin_kind == OriginKind.JESS_LEFT)
     return Known(
         await read_tree(session, ids),
         frozenset(await session.scalars(paused)),
@@ -95,6 +112,7 @@ async def read_known(session: AsyncSession, item_ids: Collection[UUID]) -> Known
         await current_occurrences(session, ids),
         frozenset(await session.scalars(conditions)),
         frozenset(await at_work(session, ids)),
+        frozenset(await session.scalars(left)),
     )
 
 
@@ -112,7 +130,7 @@ async def held_by(session: AsyncSession, work: ItemWork) -> HeldBy | None:
     known = await read_known(session, [work.item_id])
     if work.item_id not in known.tree.rows:
         return None
-    by = known.held_by(work.item_id, off_schedule=work.off_schedule)
+    by = known.held_by(work.item_id, off_schedule=work.off_schedule, prepares=work.prepares)
     return by or (HeldBy.LIMIT if await at_limit(session, work) else None)
 
 

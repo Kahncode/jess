@@ -13,7 +13,7 @@ How Jess looks something up, with a link for each thing it says, and why a hosti
 ## The researcher
 
 - **It knows nothing of yours but its question:** no chat, item, space, name, time zone or way of working. It has two tools and no command. Its first message is today's date and the question.
-- **A sub-run** has a run's lease and is stopped with the run that waits for it. Whatever it was granted, it is refused a tool that isn't for sub-runs, any question or card to you, any effect, and a sub-run of its own (`NEVER_IN_A_SUB_RUN`, and the executor). It gets 25 requests and 10 minutes.
+- **A sub-run** has a run's lease and is stopped with the run that waits for it. Whatever it was granted, it is refused a tool that isn't for sub-runs, any question or card to you, any effect, and a sub-run of its own (`NEVER_IN_A_SUB_RUN`, and the executor). It gets 25 requests and 10 minutes, unless what starts it sets others.
 - **The report** is typed: the answer, each claim with its page and that page's words, the pages used, and what couldn't be read with why. Code drops a claim whose page wasn't read in this run, and then the answer is only what the claims left say. With no claim left, or none made, the answer is empty. It doesn't check that a page says what the claim quotes.
 - **Another task of its own:** drafting [an API's description](services.md#an-api) from its documentation (`jess/agents/describing_apis.py`), with the same tools and limits, other instructions and another typed result. It starts from the page you gave and the addresses on it, and is told nothing but that page's address.
 - **It taints** the run and the chat that read it, even when it is empty.

@@ -27,6 +27,8 @@ class Source(StrEnum):
     MAIL = "mail"
     # A file of any kind, which becomes a source of its own (`jess.commands.sources`)
     FILE = "file"
+    # The notes of a meeting, found after it (`jess.commands.after_meetings`): no device adds one
+    MEETING = "meeting"
 
 
 # Your own words. All else is outside material, a new source too until it is declared here (tech §1.3)
@@ -64,6 +66,8 @@ class Outcome(StrEnum):
     UNSORTED = "unsorted"
     # A fact, kept in the brain: it has no item
     REMEMBERED = "remembered"
+    # Work Jess could do about it, of a source: it has a card of its own, if any
+    OFFERED = "offered"
 
 
 class CaptureView(BaseModel):

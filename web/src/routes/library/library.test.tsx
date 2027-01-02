@@ -108,21 +108,57 @@ it("uses a change to a skill as you edited it", async () => {
 });
 
 it("says what an update brings to your version and what stays yours", async () => {
-  const changes = { d1: { ...CHANGES.d1, stays: ["Start from your green"] } };
+  const changes = {
+    d1: { ...CHANGES.d1, stays: [{ text: "Start from your green.", wanted: "Ask each time" }] },
+  };
   const library = fakeLibrary({
     skills: [skillPage({ shipped: true, yours: true })],
     drafts: [draft({ of_release: true, why: "" })],
     changes,
   });
   renderAt(QUOTE);
-  const card = await screen.findByRole("region", { name: "I put the update into your version" });
+  const card = await screen.findByRole("region", {
+    name: "You and the update changed the same line",
+  });
   await waitFor(() => {
     expect(card).toHaveTextContent("New2. Give one price, with tax");
   });
-  expect(card).toHaveTextContent("Stays yoursStart from your green");
+  expect(card).toHaveTextContent(
+    "Stays yoursStart from your green. The update wanted: “Ask each time”",
+  );
   press("Keep mine as it was");
   await waitFor(() => {
     expect(library.writes[0]?.[0]).toBe("POST /api/library/drafts/d1/drop");
+  });
+});
+
+const LAST = {
+  kind: "script",
+  names: ["invoice_check"],
+  source: "upkeep",
+  why: "You asked twice about an invoice",
+  different: "I tell you earlier",
+  before: "A week before <b>it</b> is due",
+  after: "Two weeks before",
+  change_set_id: "c9",
+  at: "2026-12-12T10:00:00Z",
+  can_undo: true,
+  with_others: true,
+} as const;
+
+it("says what it last changed by itself, before and after, with Undo", async () => {
+  const undone = vi.fn(() =>
+    Response.json({ change_set_id: "u1", summary: "Undid it", value: null }),
+  );
+  const held = { scripts: [scriptPage({ last_change: { ...LAST, names: [...LAST.names] } })] };
+  fakeLibrary(held, { "POST /api/activity/c9/undo": undone });
+  renderAt("/brain?open=scripts/invoice_check");
+  const card = await screen.findByRole("region", { name: /^I changed this/ });
+  expect(card).toHaveTextContent("BeforeA week before <b>it</b> is dueNowTwo weeks before");
+  expect(card).toHaveTextContent("Undo takes back everything I changed with it.");
+  fireEvent.click(within(card).getByRole("button", { name: "Undo" }));
+  await waitFor(() => {
+    expect(undone).toHaveBeenCalledOnce();
   });
 });
 

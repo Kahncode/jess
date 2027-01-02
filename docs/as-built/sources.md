@@ -1,6 +1,6 @@
 # Sources
 
-The files you add and the threads of emails you ask about: kept or linked, gone through by topic, and found again by what they say ([features §5b](../spec/features/02-onboarding-and-capture.md), [tech §2.9](../spec/technical/02-data.md); D149, D152, D188; migrations 0074, 0076 and 0088). `jess/commands/sources/`, `jess/commands/going_through/`, `jess/commands/readers/`, `jess/parsing/`, `/api/sources`, tables `sources`, `source_segments`, `source_reviews` and `source_links`. Part of the [backend](backend.md). Their screens: [frontend](frontend.md).
+The files you add, the threads of emails you ask about and the notes of your meetings: kept or linked, gone through by topic, and found again by what they say ([features §5b](../spec/features/02-onboarding-and-capture.md), [tech §2.9](../spec/technical/02-data.md); D149, D152, D188; migrations 0074, 0076 and 0088). `jess/commands/sources/`, `jess/commands/going_through/`, `jess/commands/readers/`, `jess/parsing/`, `/api/sources`, tables `sources`, `source_segments`, `source_reviews` and `source_links`. Part of the [backend](backend.md). Their screens: [frontend](frontend.md).
 
 ## Adding a file
 
@@ -60,6 +60,7 @@ One messy thread or document about several things becomes updates to what you ha
 
 - **What starts it** (`starting.py`): the label "Jess" on a thread; a chat, with the tool `sources_go_through`, for a file, a thread or an email; a file just read, once; a [routine](routines.md#a-routine-and-its-parts) that goes through your new mail or documents; your yes to the card `Go through "…" for you?` (`sources.offer`, `offering.py`), which the [sorting of mail](mail-sorting.md) raises for a thread it says is about several matters; and `POST /api/sources/{id}/go-through`. A no to that card holds until the thread has a new email. The label is followed: each new email is gone through while the thread has it, and no more once you take it off. A thread asked for again while it is under way, as when an email comes meanwhile, goes again once that ends.
 - **A thread is a source** of kind `thread`, only linked: its ids and its subject. Its text is read live from the mailbox and goes to no table and no log. A segment of it keeps the email it is in, the characters it spans there, the hash of the words, and as its text the excerpt alone. Attachments are read by [the process that reads documents](#the-process-that-reads-a-document) and not kept: 5 documents an email, no picture, sound or invitation. Its source stays when you remove the account.
+- **The notes of a meeting** are a source of kind `meeting`, copied or only linked, and Jess finds them by itself: [after a meeting](after-meetings.md). Of linked ones, `read_source` reads the text where it is each time (`going_through/meeting_text.py`), and `linked` on the source says so. Only the excerpts are kept of them, as of a thread.
 - **The run** `sources.go_run` (`through_run.py`) is the reader: of the kind `model`, tainted from the start, with no tools. Every passage is checked for orders first, and one that gives some is left out. When all of them do, nothing is taken (`held_back`). Over 400,000 characters, it isn't gone through (`too_long`).
 - **Three typed steps** (`steps.py`, `topics.py`), 40,000 characters at a time, by the model for `classifier`: split it into topics, each with its first and last sentence and an excerpt; say what each is (`nothing`, `fact`, `your_task`, `you_promised`, `they_promised`, `offer`, `reference`); match each to a task, a project and a person of the lists code gives, by short names.
 - **Code checks the places** (`places.py`): an excerpt that isn't in the text, word for word, is dropped with its topic. An answer with a name that wasn't given is asked for once more, then refused.
@@ -67,7 +68,7 @@ One messy thread or document about several things becomes updates to what you ha
 - **One card for each source:** what is found goes on the card of the source's [capture](captures.md#from-outside), by the command `sources.propose` (`proposing.py`). A thread's is the one its emails' tasks were proposed on, so there is never a second card. `GET /api/captures/{id}/review` gives each thing with its project, its excerpt and the link to its passage; those with nothing to do are `nothing`.
 - **The thread on its card:** how many emails it has, and when the first and the last came. The run notes them in `source_reviews` from the thread as it read it, since the table `emails` may not hold its older ones, and the card gives them (`CaptureBeside.read`). A file has none.
 - **Part of it:** the yes of `captures.proposals` takes `left_out`, the things you skipped, and `POST /api/captures/{id}/accept` takes `skipped_ids`. Both are one change set with what is kept.
-- **Nothing is added before your yes,** but the kinds you allowed from that source ([adding without asking](captures.md#adding-without-asking)): news of a task and facts are kinds of their own (`update`, `fact`), files a source of their own. Work Jess offers always asks.
+- **Nothing is added before your yes,** but the kinds you allowed from that source ([adding without asking](captures.md#adding-without-asking)): news of a task and facts are kinds of their own (`update`, `fact`), files a source of their own. What Jess could do itself is no task to keep: it is [offered as work](work-offers.md) (outcome `offered`), on a card of its own, which Keep doesn't touch. It becomes a task of yours once you say yes, or that you'll do it yourself.
 - **What Keep does,** in one change set that one undo takes back:
 
   | Found | Becomes |
@@ -76,10 +77,9 @@ One messy thread or document about several things becomes updates to what you ha
   | something for you to do, or that you promised | a task marked as from outside, in the project it matches, else in the one you added the file with, else in a new one it names |
   | someone's promise | waiting on them, with a nudge the day after it was promised for. The task it is about waits, if you have it |
   | a fact | a line on the page of the person, else of the project, else a new note, as claimed by who said it (`captures/sourced.py`) |
-  | work Jess offers | a task of Jess's |
 
   Each is linked to its passage in `source_links`, with the excerpt.
-- **Again on the same thread,** only the emails it has since are read, without the lines they quote. A document is gone through once.
+- **Again on the same thread,** only the emails it has since are read, without the lines they quote. Notes of a meeting that are only linked are read again whole, and nothing is taken when their text is the same. A document, and notes that are copied, are gone through once.
 - **Failures** are in `source_reviews`, with why. Those that may pass are tried again with the backoff of runs. No command writes the table; a trigger writes its live events.
 
 ## Finding it again
@@ -87,13 +87,13 @@ One messy thread or document about several things becomes updates to what you ha
 - **`search_sources`** also asks each mailbox's own search (`going_through/live.py`), reads the first three threads it finds live, and gives the passages that hold the words, with the link to the thread in Gmail. A mailbox that doesn't answer is counted, and the rest is still given.
 - **In the files** (`search.py`): PostgreSQL's full text over the passages, as they are and stemmed in English, French, German, Spanish, Italian, Portuguese and Dutch, since nothing says which language a file is in. Those with every word come first, then those with some. The excerpts kept of a thread are given with the position 0, as `read_source` counts the passages of the live thread. It also gives the files whose name has the words, with their state.
 - **`read_source`**: ten passages from a position, of a file, or of a thread read live, its emails first and then their attachments. Nothing of a file is given before it is checked.
-- **Links:** each passage of a file has its own, `/sources/{id}?passage=N`; a thread's is its page in Gmail.
-- **Taint:** all of it is [someone else's words](outside-words.md), so either tool taints the run, and each passage read is in `run_sources` (kind `source`), by its segment. A thread's passage is a segment when its words are still those of a topic found before, by their hash; any other is the thread's (kind `thread`).
+- **Links:** each passage of a file has its own, `/sources/{id}?passage=N`; a thread's is its page in Gmail, and that of linked notes their file's page in Drive. Linked notes in a connected service have no page there, so theirs is the source's in Jess.
+- **Taint:** all of it is [someone else's words](outside-words.md), so either tool taints the run, and each passage read is in `run_sources` (kind `source`), by its segment. A thread's passage is a segment when its words are still those of a topic found before, by their hash; any other is the thread's (kind `thread`). Linked notes that `read_source` gives count as read whole, with no segment.
 - **Confidentiality** (`jess/commands/effects/file_sources.py`) goes by topic: see [effects](effects.md#files-you-added).
 
 ## The API
 
-`GET /api/sources` lists the files, the newest first; `GET …/{id}` gives one with 100 passages from `position` and where its going through is (`going_through`, with the capture its card is of); `POST …/{id}/go-through` starts that; `GET …/{id}/file` downloads it; `POST …/{id}/try` reads it now; `DELETE …/{id}` deletes it.
+`GET /api/sources` lists the files and the notes that are copied, the newest first, and nothing that is only linked; `GET …/{id}` gives one with 100 passages from `position` and where its going through is (`going_through`, with the capture its card is of); `POST …/{id}/go-through` starts that; `GET …/{id}/file` downloads it; `POST …/{id}/try` reads it now; `DELETE …/{id}` deletes it.
 
 - **A download can't run in Jess's address:** whatever it is, it is sent as `application/octet-stream`, to be saved, with `nosniff` and a policy that lets nothing in it run.
 - **Deleting** (`sources.delete`) is yours alone and never undone. The row, its passages and its links go at once, then the job `sources.tidy` deletes the file. Activity shows it. The backups keep their copy, as below.

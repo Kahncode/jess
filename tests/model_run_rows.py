@@ -20,22 +20,27 @@ MODEL_RUNS = {
     ("sources.read_run", "shared"): ModelRun(frozenset(), tainted=True),
     # It goes through one: what it finds is proposed, and only what you allowed is added
     ("sources.go_run", "shared"): ModelRun(frozenset({"sources.propose"}), tainted=True),
+    # It looks for a meeting's notes: they become a source, and what looks in a service is a sub-run of its own
+    ("meetings.look_run", "shared"): ModelRun(frozenset(), tainted=True),
     # It goes through one part of a dump: what it finds is proposed
     ("imports.part_run", "shared"): ModelRun(frozenset({"imports.propose"}), tainted=True),
     ("captures.sort_run", "yours"): ModelRun(frozenset({"captures.sort"})),
     # The reader (tech §1.3): private data beside someone else's words
     ("captures.sort_run", "shared"): ModelRun(frozenset({"captures.propose"}), tainted=True),
     ("items.split_run", "yours"): ModelRun(frozenset({"items.split"})),
+    # A look for work to offer: code raises its card, or begins what you allow (`tests/test_work_offers_security.py`)
+    ("work.look_run", "yours"): ModelRun(frozenset({"work.offer"})),
+    ("work.look_run", "shared"): ModelRun(frozenset({"work.offer"}), tainted=True),
     ("agreement.read_strict", "yours"): ModelRun(frozenset({"decisions.raise"})),
     # A routine's first lines, from its rows
     ("routines.word_run", "yours"): ModelRun(frozenset()),
-    # A fix for a skill that went wrong twice: a draft, which waits for you
-    ("skills.fix_run", "yours"): ModelRun(frozenset({"library.keep_draft"})),
-    # The same, from what a run gave after reading someone else's words
+    # A fix for a skill that went wrong twice, in use at once, or the card once three didn't help
+    ("skills.fix_run", "yours"): ModelRun(frozenset({"skills.write", "decisions.raise"})),
+    # The second try, from what a run gave after reading someone else's words: a draft, which waits for you
     ("skills.fix_run", "shared"): ModelRun(frozenset({"library.keep_draft"}), tainted=True),
-    # The upkeep of the scripts and the skills, which are Jess's own: what changes how one works is a draft
-    ("library.upkeep_scripts_run", "yours"): ModelRun(frozenset({"library.keep", "library.keep_draft"})),
-    ("library.upkeep_skills_run", "yours"): ModelRun(frozenset({"library.keep", "library.keep_draft", "skills.merge"})),
+    # The upkeep of the scripts and the skills, which are Jess's own: in use once checked
+    ("library.upkeep_scripts_run", "yours"): ModelRun(frozenset({"library.keep"})),
+    ("library.upkeep_skills_run", "yours"): ModelRun(frozenset({"library.keep", "skills.merge", "skills.write"})),
     # A planning rule in your own words that broke: a fix that widens nothing, told nothing of what broke it
     ("scripts.mend_rule", "yours"): ModelRun(frozenset({"library.mend"})),
     # Whether you asked for the same before, from your words alone: a question at most
@@ -92,10 +97,12 @@ OF_UPKEEP = {"library.upkeep_scripts_run", "library.upkeep_skills_run"}
 OF_SOURCES = {"sources.read_run", "sources.go_run"}
 # That of a part of a dump: tests/test_importing_security.py
 OF_IMPORTS = {"imports.part_run"}
+# That of the notes after a meeting: tests/test_after_meetings_security.py
+OF_MEETINGS = {"meetings.look_run"}
 # That of a watch, with the one that mends its script: tests/test_watching.py
 OF_WATCHES = {"conditions.look"}
 # Each has a test of its own, not the one of the others
-TESTED_APART = OF_MAIL | OF_ITS_WORK | OF_UPKEEP | OF_SOURCES | OF_IMPORTS | OF_WATCHES
+TESTED_APART = OF_MAIL | OF_ITS_WORK | OF_UPKEEP | OF_SOURCES | OF_IMPORTS | OF_WATCHES | OF_MEETINGS
 # Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `routine` and `part_try` rows,
 # and of the `background` row for a chat's work and a task's, less what each may not (test_handed_work_security.py,
 # test_task_work_security.py). The one that groups an import has those of the `import` row, and the one that reads an

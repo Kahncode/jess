@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.item_work.views import JessAtWork, jess_at_work
+from jess.commands.item_work.views import JessAtWork, JessMade, jess_at_work, jess_made
 from jess.commands.items.at_work import AgentAtWork, at_work
 from jess.commands.items.common import ItemRef, ItemView, get_item, view
 from jess.commands.items.labels import LabelView
@@ -20,7 +20,7 @@ from jess.commands.people.views import with_people
 from jess.commands.places.views import PlaceView, read_place
 from jess.commands.scheduling.parts import NamedPerson
 from jess.commands.series.views import OccurrenceView, Repeating, current_occurrences, repeating
-from jess.db.models import Item, ItemEvent, ItemLink, WaitingOn
+from jess.db.models import Change, ChangeSet, Item, ItemEvent, ItemLink, WaitingOn
 from jess.db.slow_burn_models import SlowBurn
 
 
@@ -66,6 +66,9 @@ class ItemDetail(ItemView):
     agent_at_work: AgentAtWork | None
     # What Jess is doing on it, in the background
     jess_at_work: JessAtWork | None
+    jess_made: JessMade | None
+    # Since when Jess does nothing here. None: it isn't paused on the item itself
+    jess_paused_since: datetime | None
     # How it repeats, and its past and next occurrences
     repeat: Repeating
 
@@ -90,6 +93,13 @@ async def _links(session: AsyncSession, item_id: UUID) -> list[LinkOut]:
 
 async def _left_alone(session: AsyncSession, item_id: UUID) -> bool:
     return bool(await session.scalar(select(SlowBurn.left_alone).where(SlowBurn.item_id == item_id)))
+
+
+async def _paused_since(session: AsyncSession, item: Item) -> datetime:
+    paused = select(ChangeSet.created_at).join(Change, Change.change_set_id == ChangeSet.id)
+    paused = paused.where(Change.table_name == "items", Change.row_id == item.id)
+    paused = paused.where(Change.after["jess_paused"].astext == "true").order_by(Change.id.desc()).limit(1)
+    return await session.scalar(paused) or item.created_at
 
 
 async def read_item(session: AsyncSession, item_id: UUID) -> ItemDetail:
@@ -125,5 +135,7 @@ async def read_item(session: AsyncSession, item_id: UUID) -> ItemDetail:
         occurrence=(await current_occurrences(session, [item.id])).get(item.id),
         agent_at_work=(await at_work(session, [item.id])).get(item.id),
         jess_at_work=await jess_at_work(session, item.id),
+        jess_made=await jess_made(session, item.id),
+        jess_paused_since=await _paused_since(session, item) if item.jess_paused else None,
         repeat=await repeating(session, item.id),
     )

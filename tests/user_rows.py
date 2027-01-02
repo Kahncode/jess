@@ -46,6 +46,7 @@ from jess.db.item_work_models import ItemWork
 from jess.db.model_models import EmbeddingModel, SpeechModel, VoiceModel
 from jess.db.research_models import TaskResearch
 from jess.db.run_models import RunReached, ToolCall
+from jess.db.together_models import TogetherTask
 from jess.db.user import require_user
 from jess.providers.events import CalendarEvent, EventStatus, ReadEvents
 from jess.providers.writing import EventContent
@@ -83,7 +84,7 @@ FILLING = [
     "items.split",
     "library.keep",
     "library.keep_draft",
-    "skills.write",
+    "skills.merge",
     "mail.close_meeting",
     "mail.correct",
     "mail.record_move",
@@ -109,6 +110,7 @@ FILLING = [
     "travel.follow_google",
     "trust.set_rule",
     "updates.offer",
+    "work.offer",
     "workspaces.more_room",
     "writing.add_part",
 ]
@@ -128,6 +130,10 @@ _SKILLS: list[LiteralString] = [
         " VALUES (uuidv7(), jess_user_id(), 'skill', 'theme', repeat('a', 64))"
     ),
 ]
+# The state of a task that was looked at for work to offer
+_LOOKED: LiteralString = (
+    "INSERT INTO work_looks (id, user_id, item_id, words, seen_at) VALUES (uuidv7(), jess_user_id(), :item, '', now())"
+)
 # What Jess learns from its work: a script that broke, a task asked for in a chat, and a chat looked back on
 _LEARNED: list[LiteralString] = [
     (
@@ -181,6 +187,7 @@ async def fill(session: AsyncSession) -> None:
     await fill_imports(session)
     await fill_planning_tables(session, item.id)
     await fill_run_tables(session, item.id)
+    await session.execute(text(_LOOKED), {"item": item.id})
     for statement in (_READ, *_SKILLS, *_LEARNED):
         await session.execute(text(statement))
     await fill_writing(session)
@@ -280,6 +287,7 @@ async def fill_run_tables(session: AsyncSession, item_id: UUID) -> None:
     await session.execute(insert(HandedWork).values(id=uuid.uuid7(), title="Skis", task="Compare", makes="It", **work))
     at_work = {"user_id": call["user_id"], "item_id": item_id, "run_id": run_id, "state": "working"}
     await session.execute(insert(ItemWork).values(id=uuid.uuid7(), **at_work))
+    await session.execute(insert(TogetherTask).values(id=uuid.uuid7(), user_id=call["user_id"], item_id=item_id))
     looked = {
         "user_id": call["user_id"],
         "item_id": item_id,

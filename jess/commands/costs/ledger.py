@@ -20,7 +20,6 @@ from jess.commands.decisions.views import database_now
 from jess.commands.items.common import get_item
 from jess.commands.items.projects import projects_above
 from jess.commands.models.roles import Role
-from jess.commands.runs.leases import add_cost
 from jess.db.model_models import CostEntry
 from jess.db.time_models import Run
 from jess.db.user import require_user
@@ -113,7 +112,8 @@ async def settle(session: AsyncSession, entry_id: UUID, used: Used) -> None:
         return
     if entry.run_id is not None:
         # Also of a run that was stopped meanwhile: it is billed all the same
-        await add_cost(session, entry.run_id, entry.cost or NOTHING.cost)
+        added = Run.cost + (entry.cost or NOTHING.cost)
+        await session.execute(update(Run).where(Run.id == entry.run_id).values(cost=added))
     charged = Purpose(Role(entry.role), entry.space_id, entry.project_id, entry.item_id, entry.routine)
     charged = replace(charged, agent_key_id=entry.agent_key_id)
     projects = [project_id for project_id, _ in await projects_above(session, entry.project_id)]

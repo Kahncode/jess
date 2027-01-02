@@ -11,6 +11,8 @@ export type Script = Schemas["ScriptListed"];
 export type ScriptPage = Schemas["ScriptPage"];
 export type Draft = Schemas["DraftView"];
 export type SkillDraft = Schemas["SkillDraft"];
+export type LastChange = Schemas["LastChange"];
+export type OwnChange = Schemas["OwnChange"];
 export type Service = Schemas["ServiceAllowed"];
 export type Learned = Draft["kind"];
 

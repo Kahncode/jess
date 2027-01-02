@@ -15,6 +15,7 @@ from jess.commands import Actor
 from jess.commands.activity import ActivityFilter, EffectEntry, Entry, UndoState, read_activity
 from jess.commands.activity_why import WhyCould
 from jess.commands.calendars.undoing import undo_change_set
+from jess.commands.library.own_changes import OwnChange
 from jess.commands.notifications.read import NotificationView
 from jess.commands.secrets.client import SecretsClient
 from jess.db.models import ChangeSet
@@ -61,6 +62,8 @@ class EntryOut(BaseModel):
     why: WhyCould | None = None
     # "Why did you ping me?": what a notification told you of, each with why. Empty for any other entry
     notified: list[NotificationView] = []
+    # What Jess changed by itself in its skills and scripts, in plain words, before and after
+    own_changes: list[OwnChange] = []
 
 
 class ActivityPage(BaseModel):
@@ -94,6 +97,7 @@ def _entry(entry: Entry) -> EntryOut:
         effect=entry.effect,
         why=entry.why,
         notified=entry.notified,
+        own_changes=entry.own_changes,
         changed_since=[
             ChangedSinceOut(table=c.table_name, row_id=c.row_id, state=c.state, columns=list(c.columns))
             for c in entry.changed_since

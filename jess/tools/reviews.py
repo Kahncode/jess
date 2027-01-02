@@ -24,6 +24,7 @@ from jess.commands.reviews.loose_ends import AnswerQuestion, LooseEndAnswer, Que
 from jess.commands.reviews.next_week import KeepObjectives, NextWeek, Suggested
 from jess.commands.reviews.opening import OpenReview, open_review
 from jess.commands.reviews.planning import plan_in_run
+from jess.commands.reviews.prepared import Prepared
 from jess.commands.reviews.read import read_review
 from jess.commands.reviews.rows import ReviewState, get_open
 from jess.commands.slow_burn.finding import NeverGotTo
@@ -81,6 +82,7 @@ class Ended(OfReview):
 
 for _type in (Review, LastWeekObjective, QuestionView, NextWeek, Suggested, NeverGotTo):
     declare(_type, Whose.YOURS)
+declare(Prepared, Whose.ROW)
 
 
 @tool(

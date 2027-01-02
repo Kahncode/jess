@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from jess.commands.importing.becoming import NewThing, TaskBecomes
+from jess.commands.importing.becoming import NewThing, Outcome, TaskBecomes
 from jess.commands.importing.columns import Columns, Row, read_day, tasks_of
 from jess.commands.items.common import Priority
 
@@ -57,7 +57,10 @@ def test_a_row_becomes_a_task_with_all_its_source_has() -> None:
 
 def test_what_is_done_or_unread_is_said() -> None:
     done, nameless, odd = _read({"name": "Old", "state": "Closed"}, {"text": "?"}, {"name": "New", "when": "next moon"})
-    assert (done.becomes, nameless.becomes) == (None, None)
+    # What is done is left out, with the task it would be: it can be taken back
+    assert (done.outcome, done.becomes) == (Outcome.LEFT_OUT, TaskBecomes(title="Old"))
+    assert (nameless.outcome, nameless.becomes) == (Outcome.LEFT_OUT, None)
+    assert odd.outcome == Outcome.PROPOSED
     assert isinstance(odd.becomes, TaskBecomes)
     assert odd.becomes.due is None
     assert "next moon" in odd.why

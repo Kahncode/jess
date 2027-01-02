@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Command } from "@/components/command";
 import { Dot, Line, Lines, Warning } from "@/components/surfaces";
 import { useFormat } from "@/shell/format";
+import { Changed } from "./changed";
 import type { ScriptPage } from "./data";
 import { ScriptForm } from "./forms";
 import { Head, History, Name, TellMe, UsedBy } from "./parts";
@@ -159,6 +160,7 @@ export function ScriptPane({ page }: { page: ScriptPage }) {
         <div className="page">
           {sending.refused && <Warning>{sending.refused}</Warning>}
           <Waiting kind="script" name={name} />
+          <Changed change={page.last_change} sending={sending} />
           <NotInUse
             page={page}
             onCode={() => {

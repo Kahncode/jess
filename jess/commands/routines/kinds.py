@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import CommandError
+from jess.commands.routines.schedule import StartsOn
 
 
 class NoSettings(BaseModel):
@@ -61,6 +62,8 @@ class Moment:
     since: datetime | None
     # What started this run, by its keys (`jess.commands.routines.events`)
     events: tuple[str, ...] = ()
+    # What it starts on, when that is something that happens
+    starts_on: StartsOn | None = None
 
 
 async def no_rows(_: AsyncSession, __: BaseModel, ___: datetime) -> Sequence[PartRow]:

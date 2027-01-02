@@ -11,6 +11,7 @@ export const source = (id: string, more: Partial<Source> = {}): Source => ({
   name: "The move.pdf",
   media_type: "application/pdf",
   size_bytes: 2_400_000,
+  linked: false,
   space_id: null,
   state: "ready",
   failure: null,

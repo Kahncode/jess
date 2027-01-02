@@ -35,7 +35,7 @@ from jess.db.base import Base, created_at_column, user_id_column
 
 ROUTINE_NAME = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$"
 ROUTINE_NAME_LENGTH = 100
-WAKE_KINDS = "('routine', 'occurrence', 'reminder', 'condition')"
+WAKE_KINDS = "('routine', 'occurrence', 'reminder', 'condition', 'together')"
 RUN_KINDS = "('script', 'model', 'agent')"
 TRIGGERS = "('wake', 'test_fire', 'chat', 'background', 'routine_part', 'part_try', 'run', 'answer')"
 STATUSES = "('running', 'finished', 'interrupted', 'skipped', 'blocked', 'missed', 'stopped')"
@@ -87,7 +87,8 @@ class Wake(Base):
     An open occurrence's wake is written by the database as the occurrence is (`jess.db.series_models`), and goes
     when it is claimed, or when the occurrence is no longer open. A reminder's and a condition's are written by the
     database too (`jess.db.reminder_models`): a reminder's goes when it is claimed, a condition's moves to its next
-    check, and goes once it fired.
+    check, and goes once it fired. So is that of each timed block of a task you do together with Jess: it is at the block's
+    start, moves and goes with it, and goes when it is claimed (`jess.commands.notifications.together`).
     """
 
     __tablename__ = "wakes"
@@ -97,11 +98,13 @@ class Wake(Base):
         CheckConstraint("(kind = 'occurrence') = (occurrence_id IS NOT NULL)", name="occurrence"),
         CheckConstraint("(kind = 'reminder') = (reminder_id IS NOT NULL)", name="reminder"),
         CheckConstraint("(kind = 'condition') = (condition_id IS NOT NULL)", name="condition"),
-        # One wake per routine: its next time; one per open occurrence: when it comes; one per reminder and condition
+        CheckConstraint("(kind = 'together') = (block_id IS NOT NULL)", name="together"),
+        # One wake per routine: its next time; one per open occurrence: when it comes; one per reminder, condition and block
         Index("uq_wakes_routine_id", "routine_id", unique=True),
         Index("uq_wakes_occurrence_id", "occurrence_id", unique=True),
         Index("uq_wakes_reminder_id", "reminder_id", unique=True),
         Index("uq_wakes_condition_id", "condition_id", unique=True),
+        Index("uq_wakes_block_id", "block_id", unique=True),
         Index("ix_wakes_due_at", "due_at", postgresql_where=text("run_id IS NULL")),
     )
 
@@ -112,6 +115,7 @@ class Wake(Base):
     occurrence_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("occurrences.id", ondelete="CASCADE"))
     reminder_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("reminders.id", ondelete="CASCADE"))
     condition_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("conditions.id", ondelete="CASCADE"))
+    block_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("blocks.id", ondelete="CASCADE"))
     due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     run_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("runs.id"))
     created_at: Mapped[datetime] = created_at_column()

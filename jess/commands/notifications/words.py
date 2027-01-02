@@ -7,8 +7,8 @@ from zoneinfo import ZoneInfo
 
 from jess.commands.notifications.gate import Moment, Verdict
 from jess.commands.runs.cards import time_words
+from jess.db.notification_models import NotificationKind, NotificationRow
 from jess.db.notification_models import NotificationReason as Why
-from jess.db.notification_models import NotificationRow
 
 _TITLE, _BODY, _NAMED = 80, 200, 3
 _LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
@@ -18,19 +18,19 @@ _REASONS = {
     Why.FAILED: "Something you depend on failed. I tell you once, however often it fails.",
     Why.ASKED: "You asked me to tell you.",
     Why.CHECK_IN: "It is one of your check-ins.",
-    Why.SESSION: "Our session starts.",
+    Why.TOGETHER: "It was time for a task we do together.",
     Why.GATHERING: "I wait a moment for what comes with it.",
     Why.TIME_OFF: "You are off. I keep it until your time off lets it through.",
-    Why.KIND_OFF: "You turned off this kind of notification. It waits in the Inbox.",
+    Why.KIND_OFF: "You turned off this kind of notification. {waits}",
     Why.LESS_OF_THIS: 'You said "Less of this". It waits for your next check-in.',
-    Why.DAILY_LIMIT: "You had as many notifications today as you allow. It waits in the Inbox.",
+    Why.DAILY_LIMIT: "You had as many notifications today as you allow. {waits}",
     Why.TOLD_AT_CHECK_IN: "Your check-in had it, so I didn't interrupt you for it.",
-    Why.NO_DEVICE: "None of your devices takes notifications. It waits in the Inbox.",
+    Why.NO_DEVICE: "None of your devices takes notifications. {waits}",
     Why.SETTLED: "It was settled before I could tell you.",
 }
 
 
-def why(verdict: Verdict, decide_by: datetime | None, moment: Moment, zone: ZoneInfo) -> str:
+def why(verdict: Verdict, kind: NotificationKind, decide_by: datetime | None, moment: Moment, zone: ZoneInfo) -> str:
     def said(at: datetime) -> str:
         return time_words(at, moment.now, zone)
 
@@ -42,7 +42,8 @@ def why(verdict: Verdict, decide_by: datetime | None, moment: Moment, zone: Zone
         if moment.next_check_in is None:
             return f"It had to be decided by {said(decide_by)}, and you have no check-in before that."
         return f"It had to be decided by {said(decide_by)}, before your check-in at {said(moment.next_check_in)}."
-    return _REASONS[verdict.reason]
+    waits = "Its chat is in Chats." if kind is NotificationKind.TOGETHER else "It waits in the Inbox."
+    return _REASONS[verdict.reason].format(waits=waits)
 
 
 def from_now_on(sorts: int, next_check_in: datetime | None, now: datetime, zone: ZoneInfo) -> str:

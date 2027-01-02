@@ -3,6 +3,7 @@ import { Fragment, type ReactNode, useState } from "react";
 import { AnswerButtons } from "@/components/answer-buttons";
 import type { ButtonAnswer } from "@/components/decision";
 import { Icon } from "@/components/icon";
+import { Tick } from "@/components/tick";
 import { useAnswer } from "@/components/use-answer";
 
 export interface ApprovalFact {
@@ -119,30 +120,6 @@ function Warned({ title, wrong, compare, why }: { title: string } & LargeWarning
         <b>{title}</b>
       </p>
     </>
-  );
-}
-
-/** "Don't ask again", unticked on every new card. No key sets it: only a press, or the space bar on it. */
-function Tick({
-  text,
-  ticked,
-  onTick,
-}: {
-  text: string;
-  ticked: boolean;
-  onTick: (ticked: boolean) => void;
-}) {
-  return (
-    <label className="allow">
-      <input
-        type="checkbox"
-        checked={ticked}
-        onChange={(event) => {
-          onTick(event.target.checked);
-        }}
-      />
-      {text}
-    </label>
   );
 }
 

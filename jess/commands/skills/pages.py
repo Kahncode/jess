@@ -5,7 +5,9 @@ from datetime import datetime
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.library.drafts import DraftKind
 from jess.commands.library.files import in_files
+from jess.commands.library.own_changes import LastChange, last_own_change
 from jess.commands.library.used_by import RoutineNamed, routines_named
 from jess.commands.library.views import PageDecided, PageVersion
 from jess.commands.skills.files import skill_files
@@ -68,6 +70,8 @@ class SkillPage(PageDecided):
     # The scripts it calls
     scripts: list[str]
     versions: list[PageVersion]
+    # The last change Jess made to it by itself
+    last_change: LastChange | None
 
 
 async def skill_page(session: AsyncSession, name: str, now: datetime) -> SkillPage:
@@ -96,6 +100,7 @@ async def skill_page(session: AsyncSession, name: str, now: datetime) -> SkillPa
         routines=await routines_named(session, standing.routines),
         scripts=row.scripts,
         versions=[PageVersion(id=each.id, at=each.at, summary=each.summary) for each in past],
+        last_change=await last_own_change(session, DraftKind.SKILL, name),
         space_id=row.space_id,
         pinned=row.pinned,
         locked=row.locked,

@@ -3,6 +3,8 @@
 import asyncio
 import re
 import uuid
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -46,13 +48,27 @@ def check_size(content: bytes) -> None:
         raise FileTooLargeError(limit)
 
 
-async def add_source(
-    session: AsyncSession, name: str, content: bytes, space_id: UUID | None, item_id: UUID | None = None
+@dataclass(frozen=True)
+class OfMeeting:
+    """What Jess knows of notes it copies: the meeting's start, and the connection that had them."""
+
+    starts_at: datetime
+    connection_id: UUID
+
+
+async def add_source(  # noqa: PLR0913 - what is kept, and where it came from
+    session: AsyncSession,
+    name: str,
+    content: bytes,
+    space_id: UUID | None,
+    *,
+    item_id: UUID | None = None,
+    meeting: OfMeeting | None = None,
 ) -> SourceRow:
     """
     The source of this content: the one there is when it was added before, whatever its name.
 
-    `item_id`: the task a run keeps it with, beside those it is kept with already.
+    `item_id`: the task a run keeps it with, beside those it is kept with already. `meeting`: it is the notes of one.
     """
     check_size(content)
     files = SourceFiles.configured()
@@ -79,9 +95,14 @@ async def add_source(
         "space_id": space_id,
         "state": SourceState.WAITING,
     }
+    if meeting is not None:
+        of_it = {"occurred_at": meeting.starts_at, "connection_id": meeting.connection_id}
+        values |= {"kind": SourceKind.MEETING} | of_it
     await session.execute(insert(SourceRow).values(**values))
     await defer(session, start_reading, source_id=str(source_id))
-    if item_id is None:
+    if meeting is not None:
+        await record_entry(session, actor=Actor.JESS, summary=f'Kept the notes of "{name}"', space_id=space_id)
+    elif item_id is None:
         await record_entry(session, actor=Actor.YOU, summary=f'Added the file "{name}"', space_id=space_id)
     else:
         await _keep_with(session, source_id, name, item_id, space_id)

@@ -34,8 +34,10 @@ Anything else, decide yourself, and say in the result what you took for granted.
 
 - `done`: the task is finished, or what was asked is prepared. `result` is what came of it.
 - `progress`: you got further, and another run would get further still. `result` is what this one found. Never to repeat what an earlier one found.
-- `needs_you`: you can't go on without an answer. `question` is the card. When a choice is left between things you prepared, ask it this way.
+- `needs_you`: you can't go on without an answer. `question` is the card. When all is prepared and only a choice between what you made is left, ask it this way too, with `ready` true and `result` what there is to choose from, side by side in a table when there are figures to compare.
 - `waiting`: someone else must do something first. `wait` says who, what, and the day to look again.
 - `failed`: you couldn't do it. `why` says what stopped you, in a sentence or two, and `result` what you found all the same.
+
+`left` is only for a task that the user never gets to, as said below, and only with `done`: each thing that is left to finish it and that only they can do, in order, as a short title that starts with a verb, with the minutes it takes them. "Take the passport photo", "Sign the form". Nothing you could do, and nothing that is under the task already, but for what your earlier work left there: what you give takes its place, so give again each of those that still applies. Never add these yourself with a tool.
 
 `result` is kept on the task and read there: what you found or made first, with its links, then what you took for granted. Direct, brief and specific, as Markdown without HTML. Write dates and amounts in plain words. Say task, project, goal, routine: never item, agent, run, tool or prompt. Answer in the language of the task.

@@ -18,6 +18,7 @@ from jess.commands.followers import follow_tables
 from jess.commands.item_work.cards import close_cards, stuck
 from jess.commands.item_work.cut import may_have_acted, take_back
 from jess.commands.item_work.holding import HeldBy, Known, at_limit, read_known
+from jess.commands.item_work.together import keep_failed, prepare_next
 from jess.commands.items.change import ChangeItem
 from jess.commands.items.common import OPEN_STATUSES, Owner, Status
 from jess.commands.layer import Actor, ChangeSetRow, CommandError, execute, recording
@@ -28,9 +29,10 @@ from jess.commands.runs.stopping import stop_in
 from jess.db.agent import agent_of
 from jess.db.fencing import fence_of
 from jess.db.item_work_models import ItemWork
-from jess.db.models import Item
+from jess.db.models import Item, WaitingOn
 from jess.db.time_models import Run
 from jess.db.user import require_user
+from jess.db.work_offer_models import TAKEN, WorkOffer
 
 MOST_IN_A_ROW = 3
 # Closing its own task is code's alone, from how the run says it ended
@@ -51,7 +53,9 @@ async def look(session: AsyncSession) -> None:
     if agent_of(session) is not None:
         return  # it can't read all of what holds a task: the worker's next pass does
     await _count_no_more(session)
+    await _look_when_you_say(session)
     await _take_on(session)
+    await prepare_next(session)
     query = select(ItemWork).where(ItemWork.state != "ended").order_by(ItemWork.id)
     query = query.with_for_update(skip_locked=True).execution_options(populate_existing=True)
     if not (rows := list((await session.scalars(query)).all())):
@@ -79,6 +83,13 @@ async def _count_no_more(session: AsyncSession) -> None:
     away = select(Item.id).where(or_(Item.owner != Owner.JESS, Item.status == Status.PAUSED))
     ended = update(ItemWork).where(ItemWork.state == "ended", ~ItemWork.let_go, ~ItemWork.prepares)
     await session.execute(ended.where(ItemWork.item_id.in_(away)).values(let_go=True))
+
+
+async def _look_when_you_say(session: AsyncSession) -> None:
+    """It looks again on the day the wait has now: you may have moved it."""
+    moved = update(ItemWork).where(ItemWork.looks_on.is_not(None), ItemWork.looks_on != WaitingOn.chase_on)
+    moved = moved.where(WaitingOn.item_id == ItemWork.item_id, WaitingOn.closed_at.is_(None))
+    await session.execute(moved.values(looks_on=WaitingOn.chase_on).execution_options(synchronize_session=False))
 
 
 async def _take_on(session: AsyncSession) -> None:
@@ -109,17 +120,24 @@ async def _settle(session: AsyncSession, work: ItemWork, known: Known) -> None:
         and work.occurrence_id is not None
         and known.occurrence(work.item_id) != work.occurrence_id
     )
-    if over or not (is_ours or work.prepares):
+    over |= work.together and item is not None and item.owner != Owner.TOGETHER
+    if over or not (is_ours or work.prepares) or await _is_taken_back(session, work):
         await let_go(session, work)
         return
     if is_ours and work.prepares:
         await change(session, work, prepares=False)
-    by = known.held_by(work.item_id, off_schedule=work.off_schedule)
+    by = known.held_by(work.item_id, off_schedule=work.off_schedule, prepares=work.prepares)
     if work.state == "working" and by not in {None, HeldBy.STEPS} and work.run_id is not None:
         await stop_in(session, work.run_id)
         await change(session, work, state="held", doing=None)
     elif work.state == "held" and by is None and not await at_limit(session, work):
         await _start(session, work, tainted=await _is_tainted(session, work))
+
+
+async def _is_taken_back(session: AsyncSession, work: ItemWork) -> bool:
+    """Your yes to the offer it came from, or its start by itself, was undone."""
+    taken = select(WorkOffer.id).where(WorkOffer.id == work.offer_id, WorkOffer.state.in_(TAKEN))
+    return work.offer_id is not None and await session.scalar(taken) is None
 
 
 async def _is_tainted(session: AsyncSession, work: ItemWork) -> bool:
@@ -148,6 +166,8 @@ async def _start(session: AsyncSession, work: ItemWork, *, tainted: bool) -> Non
 
     last = None if work.run_id is None else await session.get(Run, work.run_id, populate_existing=True)
     if last is not None and last.status in {"stopped", "interrupted"} and await may_have_acted(session, last.id):
+        if work.together:
+            await keep_failed(session, work, CUT_AFTER_ACTING)
         await (await stuck(session, work, CUT_AFTER_ACTING)).apply(session)
         await change(session, work, state="ended", ended_at=func.now())
         return
@@ -157,6 +177,9 @@ async def _start(session: AsyncSession, work: ItemWork, *, tainted: bool) -> Non
         await change(session, work, **_AS_NEW)
         return
     grants = grants_for(RunKind.AGENT, "background") - _NOT_FOR_IT
+    if work.together:
+        # What it would ask, it asks in the chat the task's time opens
+        grants -= {"ask_user"}
     new = NewRun(RunKind.AGENT, "background", grants=grants, item_id=work.item_id, tainted=tainted)
     run_id = await queue_run(session, work_on_task, new)
     if work.asked_by_run_id is not None:
@@ -222,6 +245,8 @@ async def _why_not_again(session: AsyncSession, run: Run, many: int) -> str | No
 
 async def give_up(session: AsyncSession, work: ItemWork, why: str) -> None:
     """End it with its card. Never in a change set under way."""
+    if work.together:
+        await keep_failed(session, work, why)
     await change(session, work, state="ended", ended_at=func.now(), doing=None)
     try:
         await execute(session, await stuck(session, work, why), actor=Actor.JESS)
@@ -231,6 +256,6 @@ async def give_up(session: AsyncSession, work: ItemWork, why: str) -> None:
 
 
 follow_tables(
-    {"allowances", "conditions", "item_links", "items", "occurrences", "spaces", "waiting_on"},
+    {"allowances", "blocks", "conditions", "item_links", "items", "occurrences", "spaces", "waiting_on", "work_offers"},
     look,
 )

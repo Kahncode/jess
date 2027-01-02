@@ -23,6 +23,7 @@ function entry(id: string, summary: string, at: string, more: Partial<Entry> = {
     undo: "not_undoable",
     changed_since: [],
     notified: [],
+    own_changes: [],
     ...more,
   };
 }
@@ -183,6 +184,38 @@ describe("Activity", () => {
     const why = await screen.findByRole("region", { name: "Why I notified you" });
     expect(within(why).getAllByText(told.why)).toHaveLength(2);
     expect(within(why).getByRole("link")).toHaveAttribute("href", "/inbox?open=c1");
+  });
+
+  it("says what it changed by itself, before and after, and opens its page", async () => {
+    const own = {
+      kind: "skill",
+      names: ["write-a-quote"],
+      source: "fix",
+      why: "You said twice that my quotes were too long",
+      different: "",
+      before: "Three options",
+      after: "One price",
+    } as const;
+    serve({
+      "GET /api/session": () => Response.json({ id: "s" }),
+      "GET /api/settings": () => Response.json({ shortcuts: {}, locale: navigator.language }),
+      "GET /api/spaces": () => Response.json([]),
+      "GET /api/agents": () => Response.json([]),
+      "GET /api/activity": () =>
+        page([
+          entry("e9", "Changed how I write quotes", "2026-12-17T09:31:00Z", {
+            undo: "available",
+            own_changes: [{ ...own, names: [...own.names] }],
+          }),
+        ]),
+    });
+    const { router } = renderAt("/activity");
+    const pane = await screen.findByRole("region", { name: "Changed how I write quotes" });
+    expect(pane).toHaveTextContent(/too longBeforeThree optionsNowOne price/);
+    fireEvent.click(within(pane).getByRole("button", { name: "Open the skill" }));
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual({ open: "skills/write-a-quote" });
+    });
   });
 
   it("moves with j and k, and not while typing in the search", async () => {

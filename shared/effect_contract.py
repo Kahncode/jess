@@ -46,7 +46,7 @@ def address_key(address: object) -> object:
     return address.strip().lower() if isinstance(address, str) else address
 
 
-ActionName = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$", max_length=80)]
+ActionName = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$", max_length=80)]
 Address = Annotated[str, BeforeValidator(address_key), StringConstraints(min_length=1, max_length=320)]
 Digest = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 Target = Annotated[str, StringConstraints(min_length=1, max_length=1024)]

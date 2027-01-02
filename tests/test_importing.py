@@ -1,6 +1,7 @@
 """Going through an import (features §4b, tech §4.8, D177): a part at a time, however much there is."""
 
 import asyncio
+import json
 import sys
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -12,6 +13,7 @@ import pytest
 from jess.db.database import Database
 from jess.settings import JessSettings
 from tests.fake_openrouter import calls
+from tests.import_desk import zipped
 from tests.importing_desk import Always, GoingThrough, going_through, rows, task
 
 pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="files are read on Linux only")
@@ -110,7 +112,9 @@ async def test_a_worker_killed_in_a_part_repeats_that_part_only(desk: GoingThrou
     whole, gate = desk.models.answers[0], asyncio.Event()
     cut = calls("final_result", gate=gate, tasks=[task(0, "Do b.md")])
     desk.models.answers = [whole, whole, cut]
-    working = asyncio.create_task(desk.start({"a.md": b"A", "b.md": b"B"}))
+    # Read first, so that the wait is for the runs alone
+    import_id = await desk.importing.add({"dump.zip": zipped({"a.md": b"A", "b.md": b"B"})})
+    working = asyncio.create_task(desk.go(import_id))
     await asyncio.wait_for(cut.asked.wait(), 20)
     # Its worker is gone, and its lease with it
     run = desk.importing.desk.run
@@ -118,7 +122,7 @@ async def test_a_worker_killed_in_a_part_repeats_that_part_only(desk: GoingThrou
     await run(f"{gone} AND lease_expires_at IS NOT NULL")
     desk.models.answers = Always(whole)
     gate.set()
-    await working
+    assert (await working).status_code == 200
     await run("UPDATE import_parts SET next_try_at = now() WHERE next_try_at IS NOT NULL")
     await desk.look_after()
     assert [("a.md:\n" in told, "b.md:\n" in told) for told in desk.told] == [(True, False), (False, True)]
@@ -217,3 +221,21 @@ async def test_again_only_what_changed_is_grouped_and_what_you_changed_in_jess_i
         "Sweep": None,
         "New one": None,
     }
+
+
+async def test_what_was_left_out_can_be_taken_back_and_the_card_says_how_it_was_read(desk: GoingThrough) -> None:
+    columns = COLUMNS | {"status": "state", "done": ["over"]}
+    states = ["open", "over", "over"]
+    listed = [{"id": str(at), "name": f"Row {at}", "when": "", "state": each} for at, each in enumerate(states)]
+    desk.parts, desk.tables = {("tasks.json",): "tasks"}, {"tasks.json": columns}
+    import_id = await desk.start({"tasks.json": json.dumps(listed).encode()})
+    (card,) = await desk.cards()
+    part = await desk.part(card)
+    assert [each["outcome"] for each in part["things"]] == ["proposed", "left_out", "left_out"]
+    read = {each["column"]: each["read_as"] for each in part["columns"]}
+    assert read == {"name": "title", "when": "due", "state": "status"}
+    back = await desk.write("PUT", f"/api/imports/things/{part['things'][1]['id']}/skipped", {"skipped": False})
+    assert back.status_code == 200, back.text
+    await desk.answer(card)
+    assert (await desk.titles())[:2] == ["Row 0", "Row 1"]
+    assert await desk.decided(import_id) == {"kept": 2, "left_out": 1}
