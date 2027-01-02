@@ -3,6 +3,7 @@
 from collections.abc import AsyncIterator
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from uuid import UUID, uuid7
 from zoneinfo import ZoneInfo
 
@@ -10,6 +11,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from jess.commands.items.common import Mode
 from jess.commands.planning.allowed import DuringOff, where_allowed
 from jess.commands.scheduling.can_happen import Book
 from jess.commands.scheduling.hours import Hours, WeeklyRange
@@ -23,7 +25,9 @@ from jess.commands.series import clock
 from jess.commands.series.engine import ZoneMode
 from jess.commands.spaces import CreateSpace, RenameSpace
 from jess.commands.time_off.adding import RecordTimeOff
+from jess.commands.time_off.fine import Fine, fine_during
 from jess.commands.time_off.off import Off, OffTimes, WhyOff
+from jess.commands.time_off.rules import AllowedWindow, DailyHours, TimeOffRules
 from jess.db.database import Database
 from jess.db.time_off_models import TimeOff
 from jess.settings import JessSettings
@@ -157,3 +161,75 @@ def test_no_time_of_a_space_is_allowed_while_it_is_off(
         # Nothing else is lost
         kept = meeting(book.asked.windows(book.every_window), off.of(space_id))
         assert merged([*allowed, *kept]) == book.asked.windows(book.every_window)
+
+
+_MODES = (None, Mode.CALL, Mode.DEEP)
+_ALLOWED = st.builds(
+    lambda starts, hours, longest, modes: AllowedWindow(
+        starts=time(starts), ends=time(starts + hours), longest_task=longest, modes=modes
+    ),
+    st.integers(0, 20),
+    st.integers(1, 3),
+    st.sampled_from((None, 30, 60)),
+    st.sampled_from(((), (Mode.CALL,))),
+)
+_PERIOD = st.tuples(st.integers(0, 160), st.integers(1, 60), st.none() | _ALLOWED, st.integers(0, 22))
+
+
+@given(
+    times=st.lists(_PERIOD, min_size=1, max_size=4),
+    minutes=st.sampled_from((None, 30, 60, 90)),
+    mode=st.sampled_from(_MODES),
+    yes=st.none() | st.integers(0, 166),
+)
+def test_nothing_is_let_into_time_off_but_by_its_confirmed_rules_or_a_yes_to_it(
+    times: list[tuple[int, int, AllowedWindow | None, int]], minutes: int | None, mode: Mode | None, yes: int | None
+) -> None:
+    """Each hour is looked at by itself. `None` for the rules: you didn't confirm any."""
+    zone, hour = ZoneInfo("Europe/Brussels"), timedelta(hours=1)
+    space, item_id, within = uuid7(), uuid7(), Span(START, START + timedelta(days=10))
+    whole_days = Hours(weekly=tuple(WeeklyRange(day=day, starts=time(), ends=time()) for day in range(7)))
+    window = {"id": uuid7(), "name": "Any", "zone_mode": ZoneMode.FOLLOWS_ME, "time_zone": None, "work": False}
+    book = Book(zone, [WindowView(hours=whole_days, **window)], HoursRules(), [], within)
+    found, fine, ruled = list[Off](), dict[UUID, Fine](), list[tuple[Span, TimeOffRules | None]]()
+    for start, length, allowed, closed in times:
+        span, period_id = Span(START + start * hour, START + (start + length) * hour), uuid7()
+        found.append(
+            Off(
+                id=period_id,
+                space_id=space,
+                space="",
+                why=WhyOff.TIME_OFF,
+                title="",
+                starts_at=span[0],
+                ends_at=span[1],
+            )
+        )
+        blocked = (DailyHours(starts=time(closed), ends=time(closed + 1)),)
+        rules = TimeOffRules(blocked=blocked, allowed=(allowed,)) if allowed else None
+        ruled.append((span, rules))
+        if rules:
+            fine[period_id] = fine_during(rules, span, zone)
+    yeses = {item_id: (Span(START + yes * hour, START + (yes + 1) * hour),)} if yes is not None else {}
+    off = OffTimes(tuple(found), frozenset({space}), fine, yeses)
+    length = {item_id: SimpleNamespace(length=minutes)}
+    where = where_allowed(book, Placed(item_id, space, mode, None, ()), DuringOff(off, length))  # type: ignore[arg-type]
+
+    def lets(rules: TimeOffRules | None, local: time) -> bool:
+        if rules is None:
+            return False
+        [allowed], [blocked] = rules.allowed, rules.blocked
+        fits = allowed.longest_task is None or (minutes is not None and minutes <= allowed.longest_task)
+        return (
+            fits
+            and (not allowed.modes or mode in allowed.modes)
+            and allowed.starts <= local < allowed.ends
+            and not blocked.starts <= local < blocked.ends
+        )
+
+    for index in range(10 * 24):
+        at_hour = Span(START + index * hour, START + (index + 1) * hour)
+        local = at_hour.starts_at.astimezone(zone).time()
+        over = [rules for span, rules in ruled if meeting((span,), (at_hour,))]
+        fits = all(lets(rules, local) for rules in over) or index == yes
+        assert (meeting(where, (at_hour,)) == (at_hour,)) == fits

@@ -199,6 +199,7 @@ In `jess/commands/`. Every write goes through a command.
 | `time_off.follow` | actor Jess: [time off](time-off.md) |
 | `time_off.close_found` | actor Jess: [time off](time-off.md) |
 | `time_off.answer` | its card's answer: [time off](time-off.md) |
+| `time_off.keep_rules` | its card's yes: [time off](time-off.md#what-is-still-fine) |
 | `holidays.*` | [public holidays](time-off.md#public-holidays) |
 
 ### Accounts, effects, runs and skills

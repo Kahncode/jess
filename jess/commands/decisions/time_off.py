@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict
 from jess.commands.decisions.own_rule import EventShown
 
 
-class Hours(BaseModel):
+class OffHours(BaseModel):
     model_config = ConfigDict(frozen=True)
     starts_at: datetime
     ends_at: datetime
@@ -21,8 +21,8 @@ class OffDay(BaseModel, frozen=True):
     day: date
     events: list[EventShown]
     planned: list[EventShown]
-    closed: list[Hours]
-    open: list[Hours]
+    closed: list[OffHours]
+    open: list[OffHours]
 
 
 class TimeOffRulesBeside(BaseModel, frozen=True):

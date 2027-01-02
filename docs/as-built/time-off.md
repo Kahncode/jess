@@ -2,11 +2,11 @@
 
 Being off is an event in your calendar, for one space or several
 ([features §7b](../spec/features/03-planning-and-time.md), [tech §3.11](../spec/technical/03-time.md), D206, D209;
-migration 0134; `jess/commands/time_off/`). Nothing of a space that is off is planned in it.
+migrations 0134 and 0136; `jess/commands/time_off/`). Nothing of a space that is off is planned in it, but for what
+[rules you confirmed](#what-is-still-fine) let through.
 
-**Not built yet** (M17): rules in your words, what they let through, paused routines, held notifications, the return
-briefing, Gmail's automatic reply, and the screens. `time_off` has the columns for your words, the typed rules
-(`rules.TimeOffRules`) and whether they are confirmed. Nothing reads the rules yet, so every period is fully off.
+**Not built yet** (M17): paused routines, held notifications, the return briefing, Gmail's automatic reply, and the
+screens. The rules say which routines pause and what may reach you, and nothing reads that part yet.
 
 ## Where a period comes from
 
@@ -42,7 +42,8 @@ so it is changed back there.
 `off.py` says when each space is off and why, from `time_off` and the public holidays. The planner reads it with the
 calendars (`jess/commands/planning/rules.py`, `allowed.py`):
 
-- **A space that is off** loses that time from where its tasks are allowed. No rule or exception gives it back.
+- **A space that is off** loses that time from where its tasks are allowed. Only the rules you confirmed for it, or your
+  yes to one task at one time, give any of it back.
 - **The other spaces** may also use the work windows of the space that is off, during that time. This widens the hours
   set for the space or for everything. Hours you set on an item, a project or a mode stay as they are. The daily limit
   holds.
@@ -51,6 +52,55 @@ calendars (`jess/commands/planning/rules.py`, `allowed.py`):
 - **Free times for a meeting** ([as built](days-and-week.md#free-times-for-a-meeting)) still avoid the whole event,
   whatever the space. A meeting of a space that is off for a public holiday gets no time on it either.
 - **A calendar that can't be read**, a public holidays one included, stops planning, as ever.
+
+## What is still fine
+
+You say it in a chat, or with the days you take. It becomes typed rules (`rules.TimeOffRules`), which you confirm.
+
+- **One typed call** of the planning model turns your words into rules (`understanding.py`). In a chat it is a run
+  apart, told only the words you wrote there, the rules so far and your routines' names.
+- **What no rule says** comes back word for word. The chat then asks you and raises no card. When Jess proposes by
+  itself, the card shows those words.
+- **The card** `time_off.rules` (`jess/commands/proposals/time_off.py`) has the rules in code's words (`saying.py`), all
+  of them: at most 4 of each sort, and 5 routines each way.
+- **Three days** are beside it (`jess/commands/planning/off_days.py`): the day before, a typical one and the day you are
+  back. The planner itself makes them as if you had said yes, and writes nothing. Days beyond the weeks planned are
+  planned as of that day, without what is planned before. If a calendar can't be read that far, no card is raised.
+- **Before the yes, and after a no,** the time stays fully off, or keeps the rules it had. The yes,
+  `time_off.keep_rules`, is only yours, and is refused when the rules changed since the card. Saying something else
+  makes a new version of the card. The yes has undo.
+- **Spaces off on the same days** share a card when their words are the same.
+
+**Proposed by itself** (`offering.py`, run `time_off.rules_run`), after a sync, for time off in the next 90 days without
+rules: those of the words you gave with the days, or a copy of the last ones. The last ones are those of the space's
+most recent period with a similar title (most of the words, numbers aside), or else of its most recent one.
+`time_off_offers` keeps it to once for each period; a run that fails is tried again 6 hours later, 3 times at most.
+
+**What the planner does with them** (`fine.py`, `jess/commands/planning/allowed.py`):
+
+- **An allowed window** opens its hours to the space's tasks of its modes, if their whole length is known and within its
+  longest task. It needs no work window of yours. Hours set on the item, its project or its mode still hold.
+- **Its minutes a day** are a limit nothing breaks, for each window and day.
+- **Blocked hours** win over an allowed window.
+- **Several periods at once:** a time is open when all of them open it. Your rules also decide for a public holiday
+  inside the period.
+
+**In a chat:** `time_off_read` lists your time off with its rules and its event, which `event_move` and `event_cancel`
+move or end. `time_off_propose_rules` raises the card, only with words you wrote there.
+
+## What may ask
+
+A task that would miss its due date, of a kind your rules name ("client calls"), may ask for a time while you are off.
+
+- **Code picks the tasks** (`jess/commands/planning/in_time_off.py`): of the kind's modes, of priority urgent if the
+  kind needs it, with no time before the due date.
+- **Whether its title is of that kind** is one typed call of the cheap model (`asks.py`, run `time_off.kind_run`), asked
+  once for each title and kind and kept in `time_off_asks`. Without a yes from it, nothing asks. All it can do is raise
+  the card.
+- **One card** says "… only fits during your time off", with a time. It expires when the time off starts, or, once it
+  has started, shortly before the time asked for. No answer keeps your time off, and so does a no: neither is asked
+  again.
+- **Your yes** places the task and keeps that task and time in `time_off_yeses`, with one undo. It opens nothing else.
 
 ## Public holidays
 
@@ -79,6 +129,7 @@ without titles, and the names `holidays_read` gives are [marked and taint the ru
 
 The time left in a day leaves out only what every space is off from.
 
-**Tests:** `tests/test_time_off.py` (the calendar and the plan, with a property test that no time of a space is allowed
-while it is off), `tests/test_time_off_found.py` (the card, with the security test on titles),
+**Tests:** `tests/test_time_off.py` (the calendar and the plan, with the invariant that nothing is let into time off but
+by its confirmed rules or a yes to that very task), `tests/test_time_off_rules.py` (from your words to the plan, and
+what may ask), `tests/test_time_off_found.py` (the card, with the security test on titles),
 `tests/test_time_off_asked.py` (the chat) and `tests/test_holidays.py`.

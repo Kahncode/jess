@@ -7701,7 +7701,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ImportPartBeside"] | components["schemas"]["ImportBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["WaitsBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["ChangeBeside"] | components["schemas"]["OfferBeside"] | components["schemas"]["WorkBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["HomeRouteBeside"] | components["schemas"]["FoundBeside"] | components["schemas"]["ModelBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ImportPartBeside"] | components["schemas"]["ImportBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["WaitsBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["ChangeBeside"] | components["schemas"]["OfferBeside"] | components["schemas"]["WorkBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["HomeRouteBeside"] | components["schemas"]["FoundBeside"] | components["schemas"]["ModelBeside"] | components["schemas"]["TimeOffRulesBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -13460,6 +13460,8 @@ export interface components {
              * Format: date-time
              */
             ends_at: string;
+            /** Id */
+            id?: string | null;
             /** Space */
             space: string;
             /**
@@ -13475,6 +13477,43 @@ export interface components {
             /** Title */
             title: string;
             why: components["schemas"]["WhyOff"];
+        };
+        /**
+         * OffDay
+         * @description Stored with its card: never rename a field. `closed` and `open`: what the rules say of the spaces that are off.
+         */
+        OffDay: {
+            /** Closed */
+            closed: components["schemas"]["OffHours"][];
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Events */
+            events: components["schemas"]["EventShown"][];
+            /** Open */
+            open: components["schemas"]["OffHours"][];
+            /** Planned */
+            planned: components["schemas"]["EventShown"][];
+            /**
+             * Which
+             * @enum {string}
+             */
+            which: "before" | "typical" | "back";
+        };
+        /** OffHours */
+        OffHours: {
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
         };
         /**
          * OfferBeside
@@ -17102,6 +17141,31 @@ export interface components {
              * Format: date-time
              */
             last_at: string;
+        };
+        /**
+         * TimeOffRulesBeside
+         * @description As it was when Jess asked.
+         */
+        TimeOffRulesBeside: {
+            /** Days */
+            days: components["schemas"]["OffDay"][];
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "time_off_rules";
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /** Spaces */
+            spaces: string[];
         };
         /**
          * TimePasses

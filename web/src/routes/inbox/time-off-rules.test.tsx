@@ -9,7 +9,7 @@ inboxTests();
 
 it("shows a typical day off with what is planned in the hours your rules open", async () => {
   const typical = {
-    which: "typical",
+    which: "typical" as const,
     day: "2026-12-25",
     events: [],
     planned: [
@@ -18,7 +18,14 @@ it("shows a typical day off with what is planned in the hours your rules open", 
     closed: [{ starts_at: "2026-12-24T23:00:00Z", ends_at: "2026-12-25T18:00:00Z" }],
     open: [{ starts_at: "2026-12-25T18:00:00Z", ends_at: "2026-12-25T20:00:00Z" }],
   };
-  const back = { which: "back", day: "2026-12-26", events: [], planned: [], closed: [], open: [] };
+  const back = {
+    which: "back" as const,
+    day: "2026-12-26",
+    events: [],
+    planned: [],
+    closed: [],
+    open: [],
+  };
   const asked = card(
     "rules",
     {
@@ -45,10 +52,7 @@ it("shows a typical day off with what is planned in the hours your rules open", 
   await screen.findByRole("heading", { name: "Your days with these rules" });
   const aside = within(screen.getByRole("complementary"));
   const day = within(aside.getByRole("region", { name: /^A typical day off/ }));
-  expect(day.getAllByRole("listitem").map((each) => each.textContent)).toEqual([
-    expect.stringContaining("Off, nothing planned"),
-    expect.stringContaining("Open to what your rules allow"),
-    expect.stringContaining("Invoice"),
-  ]);
+  const shown = day.getAllByText(/^(Off|Open|Invoice)/).map((each) => each.textContent);
+  expect(shown).toEqual(["Off, nothing planned", "Open to what your rules allow", "Invoice"]);
   expect(aside.getByText("Nothing planned yet.")).toBeVisible();
 });

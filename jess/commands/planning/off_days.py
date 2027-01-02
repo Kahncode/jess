@@ -17,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.own_rule import EventShown
-from jess.commands.decisions.time_off import Hours, OffDay
+from jess.commands.decisions.time_off import OffDay, OffHours
 from jess.commands.planning.gathering import Gathered, Horizon, gather
 from jess.commands.planning.own_answers import answered
 from jess.commands.planning.taken import taken_time
@@ -78,9 +78,9 @@ def _days(away: Away, now: datetime, zone: ZoneInfo) -> list[tuple[_Which, date]
     left = [first + index * _DAY for index in range((last - first).days + 1) if first + index * _DAY >= today]
     # A whole day, and one on which something is fine, if there is any
     left.sort(key=lambda day: (day not in opened, comes_at(day, None, zone) < max(away.span.starts_at, now), day))
-    every: list[tuple[_Which, date]] = [("before", first - _DAY)]
-    every += [("typical", day) for day in left[:1]]
-    every.append(("back", last + _DAY))
+    every: list[tuple[_Which, date]] = [("before", first - _DAY), ("back", last + _DAY)]
+    if left:
+        every.insert(1, ("typical", left[0]))
     return [each for each in every if each[1] >= today]
 
 
@@ -154,5 +154,5 @@ async def _titles(session: AsyncSession, ids: Iterable[UUID]) -> Mapping[UUID, s
     return dict((await session.execute(select(row.id, row.title).where(row.id.in_(ids)))).all())
 
 
-def _hours(found: Iterable[spans.Span]) -> list[Hours]:
-    return [Hours(starts_at=each.starts_at, ends_at=each.ends_at) for each in found]
+def _hours(found: Iterable[spans.Span]) -> list[OffHours]:
+    return [OffHours(starts_at=each.starts_at, ends_at=each.ends_at) for each in found]
