@@ -6,7 +6,7 @@ Being off is an event in your calendar, for one space or several ([features §7b
 
 ## Where a period comes from
 
-Each row of `time_off` ties a space to an event, by the calendar's and the event's ids at Google. An event may be for several spaces. A row whose calendar is no longer connected says nothing.
+Each row of `time_off` ties a space to an event, by the calendar's and the event's ids at Google. An event may be for several spaces. A row whose calendar is no longer connected says nothing. Removing a space ends its time off. An out of office on an account that moved to another space is then time off in that one, from the next sync.
 
 - **An out of office** on the main calendar of an account, for the account's space. It counts when it covers all the work windows (the windows marked as for work) of at least one of its days, or the whole of a day that has none. A shorter one is only busy time.
 - **An ordinary event that looks like time off**, asked about once (below).
@@ -38,7 +38,7 @@ The whole-day events of the calendars Google shares for them, known by their id 
 - **For work** means every space not named "Personal": nothing else says whether a space is for work.
 - **Each calendar counts** until you turn it off (`holiday_calendars`).
 - **A holiday left out** is kept by its name and its calendar (`holidays_left_out`), so next year's is too.
-- **A date you work** (`holidays_worked`) leaves out that date alone. In a chat, the tool `holidays_work` notes it, and `holidays_read` lists the holidays ahead.
+- **A date you work** (`holidays_worked`) leaves out that date alone. In a chat or a routine's part, the tool `holidays_work` notes it, and `holidays_read` lists the holidays ahead.
 
 ## API
 
@@ -49,6 +49,8 @@ The whole-day events of the calendars Google shares for them, known by their id 
 | `PUT /api/time-off/holidays/names` | Leaves a holiday out for every year, or takes it back |
 | `PUT /api/time-off/holidays/days/{day}` | Says whether you work on a holiday's date |
 | `GET /api/days/{day}`, `GET /api/plan/days` | `off`: the spaces that are off that day, each with why (`time_off` or `holiday`), its title and its times |
+
+The tool `days_read` gives `off` without titles, as a holiday's name is someone else's words.
 
 The time left in a day leaves out only what every space is off from.
 
