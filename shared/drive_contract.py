@@ -55,6 +55,8 @@ class KeepDrive(Data):
     user: UUID
     connection: Connection
     choice: DriveChoice
+    # The folders of yours that projects keep their files in: Jess may save there without asking, as in those it made
+    projects: tuple[FileId, ...] = ()
 
 
 class DriveAction(StrEnum):
@@ -66,6 +68,8 @@ class DriveAction(StrEnum):
     SHARE = "drive.share"
     # To the trash, where it stays 30 days
     DELETE = "drive.delete"
+    # An answer to a comment on it, in the same thread
+    ANSWER = "drive.answer"
 
 
 # You see these first each time, whatever your rules say
@@ -91,6 +95,7 @@ _FIELDS: dict[DriveAction, tuple[frozenset[str], frozenset[str]]] = {
     DriveAction.MOVE: (frozenset({"file", "folder"}), frozenset()),
     DriveAction.SHARE: (frozenset({"file", "to", "role"}), frozenset()),
     DriveAction.DELETE: (frozenset({"file"}), frozenset()),
+    DriveAction.ANSWER: (frozenset({"file", "comment", "text"}), frozenset()),
 }
 
 
@@ -107,6 +112,8 @@ class FileChange(Data):
     text: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")] | None = None
     to: Annotated[str, StringConstraints(pattern=r"^[^\s@<>,;]+@[^\s@<>,;]+$", max_length=320)] | None = None
     role: ShareRole | None = None
+    # The comment that is answered
+    comment: FileId | None = None
 
     @model_validator(mode="after")
     def _whole(self) -> Self:
@@ -119,7 +126,9 @@ class FileChange(Data):
 
     @property
     def target(self) -> str:
-        """The file; of a new one, its name and place, which stay when its text is worded again."""
+        """The file, or the comment; of a new one, its name and place, which stay when its text is worded again."""
+        if self.comment is not None:
+            return f"comment:{self.file}:{self.comment}"
         if self.file is not None:
             return f"file:{self.file}"
         return f"new_file:{hashlib.sha256(f'{self.folder}/{self.name}'.encode()).hexdigest()}"

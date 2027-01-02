@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
 import httpx2
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from jess_secrets.errors import EffectNotAllowedError, RefusedAddressError
 from jess_secrets.google.allowlist import CALENDAR_HOST
@@ -25,11 +25,20 @@ from shared.forward_contract import ForwardRequest, ForwardResponse
 if TYPE_CHECKING:
     from jess_secrets.google.drive import Send
 
-_UPLOAD = f"https://{CALENDAR_HOST}/upload/drive/v3/files"
+UPLOAD = f"https://{CALENDAR_HOST}/upload/drive/v3/files"
 _DOCUMENT = "application/vnd.google-apps.document"
 _MARKDOWN = "text/markdown"
+_KEPT = "&keepRevisionForever=true"
 _JSON = "application/json; charset=UTF-8"
 _ANSWERED = "fields=id,name,version,webViewLink&supportsAllDrives=true"
+
+
+class _Thread(BaseModel):
+    """A comment, whose time changes with each answer to it."""
+
+    id: str
+    modified: str = Field(default="", alias="modifiedTime")
+    deleted: bool = False
 
 
 async def written(request: ForwardRequest, limits: Limits, send: Send) -> ForwardResponse:
@@ -43,6 +52,8 @@ async def written(request: ForwardRequest, limits: Limits, send: Send) -> Forwar
         raise RefusedAddressError
     if change.file is not None and (file is None or file.is_folder or file.shortcut is not None):
         raise RefusedAddressError
+    if change.comment is not None and file is not None:
+        return await _answered(change, text, file, effect, send)
     seen = any(each is not None and each.others_see for each in (file, folder))
     if effect.reaches_others != (seen or change.action is DriveAction.SHARE):
         raise RefusedAddressError
@@ -80,7 +91,9 @@ async def _of(file_id: str | None, limits: Limits) -> File | None:
     if file_id is None:
         return None
     found = await limits.find(file_id)
-    if found is None or found.id != file_id or not await limits.lets_write(found):
+    if found is None or found.id != file_id or found.trashed:
+        raise RefusedAddressError
+    if not await limits.lets_write(found) and not await limits.in_project(found):
         raise RefusedAddressError
     return found
 
@@ -93,9 +106,9 @@ async def _sent(change: FileChange, text: str, file: File | None, user: UUID, se
             assert file is not None  # noqa: S101 - `FileChange` names one
             if file.kind != _DOCUMENT and not file.kind.startswith("text/"):
                 raise RefusedAddressError
-            kind = _MARKDOWN if file.kind == _DOCUMENT else file.kind
-            body, multipart = _parts({}, text, kind)
-            return await send("PATCH", f"{_UPLOAD}/{file.id}?uploadType=multipart&{_ANSWERED}", body, multipart)
+            kind, kept = (_MARKDOWN, "") if file.kind == _DOCUMENT else (file.kind, _KEPT)
+            body, multipart = parts({}, text.encode(), f"{kind}; charset=UTF-8")
+            return await send("PATCH", f"{UPLOAD}/{file.id}?uploadType=multipart&{_ANSWERED}{kept}", body, multipart)
         case DriveAction.MOVE:
             assert file is not None  # noqa: S101 - as above
             places = {"addParents": change.folder or "", "removeParents": ",".join(file.parents)}
@@ -107,6 +120,28 @@ async def _sent(change: FileChange, text: str, file: File | None, user: UUID, se
             return await send("POST", address, json.dumps(allowed).encode(), _JSON)
         case DriveAction.DELETE:
             return await send("PATCH", f"{FILES}/{change.file}?{_ANSWERED}", b'{"trashed": true}', _JSON)
+        case DriveAction.ANSWER:
+            raise RefusedAddressError  # `_answered` writes it
+
+
+async def _answered(change: FileChange, text: str, file: File, effect: Claim, send: Send) -> ForwardResponse:
+    """In the thread of a comment, at the version of it you saw: whoever sees the file reads it."""
+    if effect.reaches_others != file.others_see or not text:
+        raise RefusedAddressError
+    if file.others_see and effect.grant is None:
+        raise EffectNotAllowedError
+    address = f"{FILES}/{file.id}/comments/{change.comment}"
+    found = await send("GET", f"{address}?fields=id,modifiedTime,deleted", b"", None)
+    if found.status == HTTPStatus.NOT_FOUND:
+        raise RefusedAddressError
+    if found.status != HTTPStatus.OK:
+        return found
+    thread = _Thread.model_validate_json(found.body)
+    if thread.deleted or thread.id != change.comment:
+        raise RefusedAddressError
+    if thread.modified != effect.version:
+        return ForwardResponse.model_construct(status=HTTPStatus.PRECONDITION_FAILED, headers=[], body=b"")
+    return await send("POST", f"{address}/replies?fields=id", json.dumps({"content": text}).encode(), _JSON)
 
 
 async def _create(change: FileChange, text: str, user: UUID, send: Send) -> ForwardResponse:
@@ -118,15 +153,13 @@ async def _create(change: FileChange, text: str, user: UUID, send: Send) -> Forw
     }
     if change.folder is not None:
         about["parents"] = [change.folder]
-    body, multipart = _parts(about, text, _MARKDOWN if document else "text/plain")
-    return await send("POST", f"{_UPLOAD}?uploadType=multipart&{_ANSWERED}", body, multipart)
+    body, multipart = parts(about, text.encode(), f"{_MARKDOWN if document else 'text/plain'}; charset=UTF-8")
+    kept = "" if document else _KEPT
+    return await send("POST", f"{UPLOAD}?uploadType=multipart&{_ANSWERED}{kept}", body, multipart)
 
 
-def _parts(about: dict[str, Any], text: str, kind: str) -> tuple[bytes, str]:
+def parts(about: dict[str, Any], content: bytes, kind: str) -> tuple[bytes, str]:
     """What the file is, then what is in it, in one request."""
     edge = f"jess-{uuid4().hex}"
-    lines = (
-        f"--{edge}\r\nContent-Type: {_JSON}\r\n\r\n{json.dumps(about)}\r\n",
-        f"--{edge}\r\nContent-Type: {kind}; charset=UTF-8\r\n\r\n{text}\r\n--{edge}--\r\n",
-    )
-    return "".join(lines).encode(), f"multipart/related; boundary={edge}"
+    before = f"--{edge}\r\nContent-Type: {_JSON}\r\n\r\n{json.dumps(about)}\r\n--{edge}\r\nContent-Type: {kind}\r\n\r\n"
+    return before.encode() + content + f"\r\n--{edge}--\r\n".encode(), f"multipart/related; boundary={edge}"

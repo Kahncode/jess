@@ -9,6 +9,7 @@ from jess.providers.files import FilesProvider
 from jess.providers.google.calendars import GoogleCalendars
 from jess.providers.google.contacts import GoogleContacts
 from jess.providers.google.drive import GoogleDrive
+from jess.providers.google.drive_projects import GoogleProjectFiles
 from jess.providers.google.events import page_for
 from jess.providers.google.mail import GoogleMail
 from jess.providers.google.places import GooglePlaces
@@ -16,6 +17,7 @@ from jess.providers.google.routes import GoogleRoutes
 from jess.providers.link import Link
 from jess.providers.mail import MailProvider
 from jess.providers.places import PlacesProvider
+from jess.providers.project_files import ProjectFilesProvider
 from jess.providers.routes import RoutesProvider
 from shared.mail_contract import MailLabel
 from shared.sign_in_contract import Provider
@@ -38,6 +40,12 @@ def files_of(provider: Provider, link: Link, project: str) -> FilesProvider:
     match provider:
         case Provider.GOOGLE:
             return GoogleDrive(link, project)
+
+
+def project_files_of(provider: Provider, link: Link, project: str) -> ProjectFilesProvider:
+    match provider:
+        case Provider.GOOGLE:
+            return GoogleProjectFiles(link, project)
 
 
 def mail_of(provider: Provider, link: Link, project: str, labels: Mapping[MailLabel, str]) -> MailProvider:

@@ -31,7 +31,8 @@ from jess.providers.problems import (
     SignInEndedError,
     UnreachableError,
 )
-from jess.providers.registry import calendars_of, contacts_of, files_of, mail_of
+from jess.providers.project_files import ProjectFilesProvider
+from jess.providers.registry import calendars_of, contacts_of, files_of, mail_of, project_files_of
 from jess.providers.writing import WriteRefusedError
 from shared.forward_contract import ForwardRequest, ForwardResponse
 from shared.mail_contract import MailLabel
@@ -123,6 +124,10 @@ def contacts_through(client: SecretsClient, account: SignedInAccount) -> Contact
 
 def files_through(client: SecretsClient, account: SignedInAccount) -> FilesProvider:
     return files_of(_provider(account), _link(client, account), account.project)
+
+
+def project_files_through(client: SecretsClient, account: SignedInAccount) -> ProjectFilesProvider:
+    return project_files_of(_provider(account), _link(client, account), account.project)
 
 
 def mail_through(
