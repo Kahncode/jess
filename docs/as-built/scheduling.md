@@ -213,7 +213,7 @@ like the others, of the kind `own_words` (migration 0099): your words, the scrip
 ## The timeline
 
 `GET /api/plan/timeline` ([features §19b](../spec/features/09-views-and-channels.md), D220) answers a project's
-items, or those of a filter (space, label, owner, goal), over time, for [the timeline](web-plan.md#the-timeline):
+items, or those [the filter of every view](views.md) finds, over time, for [the timeline](web-plan.md#the-timeline):
 `jess/commands/planning/timeline.py`. It changes nothing.
 
 - **The items:** the open ones, those done in the last 7 days, and the projects they are in. Goals aren't there.

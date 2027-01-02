@@ -151,9 +151,10 @@ async def test_an_answer_that_never_holds_leaves_your_words_in_the_inbox(desk: C
 async def test_a_model_that_fails_leaves_it_listed_and_is_tried_again(desk: Capturing) -> None:
     capture_id = await add(desk, "Buy paint", 503)
     (kept,) = (await desk.api.get("/api/captures")).json()
-    assert (kept["id"], kept["state"], kept["failure"]) == (capture_id, "to_sort", "model_down")
+    assert (kept["id"], kept["state"], kept["failure"]) == (capture_id, "to_sort", "models_rest")
     assert datetime.fromisoformat(kept["next_try_at"]) > datetime.now(UTC) + timedelta(seconds=10)
 
+    await desk.desk.wake()
     desk.desk.outside.answers = [found(thing("Buy paint"))]
     await write(desk, "POST", f"/captures/{capture_id}/try")
     await desk.work()

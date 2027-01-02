@@ -57,6 +57,7 @@ class _Ended:
     content: dict[str, Any]
     loaded: Loaded | None = None
     decision_id: UUID | None = None
+    opens: str | None = None
     output: str | None = None
     stopped: Stopped | None = None
 
@@ -126,7 +127,8 @@ async def _done(tool: Tool, result: Result, arguments: dict[str, Any], gate: Gat
     shown = await gate.answer(result.content, loaded.items, loaded.whole, declared=declared, own=own)
     loaded.untrusted |= shown.untrusted
     said = result.said[:_SAID_LENGTH]
-    return _Ended("done", said, shown.content, loaded, result.decision_id, result.output, result.stopped)
+    ends = {"output": result.output, "opens": result.opens, "stopped": result.stopped}
+    return _Ended("done", said, shown.content, loaded, result.decision_id, **ends)
 
 
 async def _refused(error: CommandError, gate: Gate) -> _Ended:
@@ -175,6 +177,7 @@ async def _record_end(held: HeldRun, call_id: UUID, name: str, ended: _Ended) ->
 async def _write_end(held: HeldRun, call_id: UUID, name: str, ended: _Ended) -> None:
     column = "result" if ended.status == "done" else "refusal"
     values = {"status": ended.status, column: ended.said, "decision_id": ended.decision_id}
+    values["opens"] = ended.opens
     values["output"] = None if ended.output is None else plain(ended.output)
     async with held.record.transaction() as session:
         await session.execute(

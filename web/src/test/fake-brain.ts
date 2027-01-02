@@ -43,7 +43,7 @@ export function fakeBrain(pages: Page[], more: Record<string, Answer> = {}) {
       ]),
     ),
     /** The words a file holds are searched in its text. */
-    embeddings: null as string | null,
+    embeddings: [] as Schemas["PickView"][],
     writes: [] as [string, unknown][],
     asked: [] as string[],
     answer: null as Schemas["AnswerView"] | null,
@@ -72,7 +72,11 @@ export function fakeBrain(pages: Page[], more: Record<string, Answer> = {}) {
     "GET /api/settings": () => Response.json({ shortcuts: {}, locale: "en-GB" }),
     "GET /api/spaces": () => Response.json([]),
     "GET /api/models/roles": () =>
-      Response.json({ roles: [{ role: "embeddings", follows: null, own: state.embeddings }] }),
+      Response.json({
+        main: [],
+        cheap: [],
+        roles: [{ role: "embeddings", follows: null, own: state.embeddings }],
+      }),
     "GET /api/brain": () =>
       Response.json({
         core_facts: CORE,

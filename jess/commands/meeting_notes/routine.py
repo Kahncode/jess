@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.backups.first import try_first
 from jess.commands.meeting_notes.choosing import claim, to_make
 from jess.commands.meeting_notes.making import NAME, make_notes
-from jess.commands.models.key import NEEDS_KEY
+from jess.commands.models.places import NEEDS_PLACE
 from jess.commands.runs.leases import NewRun, RunKind
 from jess.commands.runs.registry import Outcome, Routine, RunResult, Source, register_routine
 from jess.commands.series import clock
@@ -44,7 +44,7 @@ ROUTINE = register_routine(
         label="notes before meetings",
         script=_script,
         next_time=lambda after: after + _EVERY,
-        needs=(NEEDS_KEY,),
+        needs=(NEEDS_PLACE,),
         sources=(Source(name="meetings_to_note", marker=_marker),),
         calls_model=True,
     )

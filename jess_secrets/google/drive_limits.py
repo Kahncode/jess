@@ -215,14 +215,21 @@ def file_in(answer: ForwardResponse) -> File | None:
     return _read(File, answer)
 
 
+def body_of(answer: ForwardResponse) -> bytes | None:
+    """What Google answered, None when it refused. With none of the fields asked for to give, it says 204, without a body."""
+    if answer.status == HTTPStatus.NO_CONTENT:
+        return b"{}"
+    return answer.body if answer.status == HTTPStatus.OK else None
+
+
 def _read[T: BaseModel](content: type[T], answer: ForwardResponse) -> T | None:
     """None only for what Google says isn't there. Raises `LookupFailedError`, or `NoAnswerError` for no such content."""
     if answer.status == HTTPStatus.NOT_FOUND:
         return None
-    if answer.status != HTTPStatus.OK:
+    if (given := body_of(answer)) is None:
         raise LookupFailedError(answer)
     try:
-        return content.model_validate_json(answer.body)
+        return content.model_validate_json(given)
     except ValidationError:
         # Without its cause, which quotes names
         raise NoAnswerError from None

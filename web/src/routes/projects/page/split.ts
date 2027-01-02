@@ -8,7 +8,7 @@ import { api, dataOf, send } from "@/api/client";
 import { refusalText } from "@/routes/settings/data";
 import { useSay, useUndo } from "@/shell/undo-context";
 import type { Detail } from "../data";
-import { OPEN } from "../search";
+import { OPEN } from "../statuses";
 
 const POLL_MS = 1500;
 const FAILED = "I couldn't split it. Try again.";

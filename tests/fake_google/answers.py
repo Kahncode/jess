@@ -1,7 +1,9 @@
 """Google's answers: the recorded ones (tests/recordings/google), and in their form, those no recording holds."""
 
 import json
+import re
 from collections.abc import Mapping
+from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 
@@ -28,3 +30,16 @@ def refused(status: int, reason: str, message: str) -> httpx2.Response:
     """An error in Google's form."""
     each = {"message": message, "domain": "global", "reason": reason}
     return httpx2.Response(status, json={"error": {"code": status, "message": message, "errors": [each]}})
+
+
+def with_fields(request: httpx2.Request, answered: httpx2.Response) -> httpx2.Response:
+    """As Google answers a request for some fields alone: 204, with no body, when it has none of them to give."""
+    fields = request.url.params.get("fields")
+    if not fields or answered.status_code != HTTPStatus.OK:
+        return answered
+    while (outer := re.sub(r"\([^()]*\)", "", fields)) != fields:
+        fields = outer
+    asked = {re.split(r"[./]", each)[0] for each in fields.split(",")}
+    # An empty list is one Google leaves out
+    given = {name for name, value in answered.json().items() if value != []}
+    return answered if "*" in asked or asked & given else httpx2.Response(HTTPStatus.NO_CONTENT)

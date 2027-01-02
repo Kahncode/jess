@@ -7,7 +7,7 @@ import { api, dataOf, type Schemas } from "@/api/client";
 import { loadNames, saveNames } from "@/lib/offline";
 import type { Names } from "@/lib/shortcuts";
 import { isProject, itemsQuery, labelsQuery } from "@/routes/projects/data";
-import { OPEN } from "@/routes/projects/search";
+import { OPEN } from "@/routes/projects/statuses";
 import { beginRead } from "@/shell/answers-context";
 import { liveQuery } from "@/shell/live";
 

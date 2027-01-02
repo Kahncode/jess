@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.backups.first import try_first
-from jess.commands.models.key import NEEDS_KEY
+from jess.commands.models.places import NEEDS_PLACE
 from jess.commands.research.choosing import NAME, claim, let_go_of_cut, to_look_up
 from jess.commands.routines.kinds import PartRow
 from jess.commands.runs.leases import NewRun, RunKind
@@ -64,7 +64,7 @@ async def the_routine(session: AsyncSession) -> Routine:
         label=LABEL,
         script=_script,
         next_time=lambda after: next_night(after, zone),
-        needs=(NEEDS_KEY,),
+        needs=(NEEDS_PLACE,),
         sources=(Source(name="tasks_to_look_up", marker=_marker),),
         calls_model=True,
     )
@@ -79,7 +79,7 @@ register_kept(Kept(prefix=NAME, read=_read, gone=LABEL))
 
 async def turn_on(session: AsyncSession, now: datetime) -> None:
     """Once a model can be called, with nobody asking for it. Turned off afterwards, it stays off."""
-    if await NEEDS_KEY.present(session):
+    if await NEEDS_PLACE.present(session):
         await try_first(session, await the_routine(session), now)
 
 

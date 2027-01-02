@@ -8,6 +8,7 @@ export function calendar(
 ): Schemas["CalendarHealth"] {
   return {
     id,
+    space_id: "work",
     connection_id: `connection-${id}`,
     account: `${id}@example.org`,
     name: id,

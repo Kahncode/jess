@@ -83,8 +83,8 @@ it("takes the key, then two models with their prices and the limit, and goes on"
     expect(router.state.location.pathname).toBe("/setup/help");
   });
   expect(models.writes).toEqual([
-    ["PATCH /api/models/roles", { main: "cedar/large" }],
-    ["PATCH /api/models/roles", { cheap: "cedar/tiny" }],
+    ["PATCH /api/models/roles", { main: { place: "openrouter", model: "cedar/large" } }],
+    ["PATCH /api/models/roles", { cheap: { place: "openrouter", model: "cedar/tiny" } }],
     ["PUT /api/costs/limits", { target: {}, amount: 12.5 }],
   ]);
   expect(models.keys).toEqual([KEY]);

@@ -81,17 +81,10 @@ class Away:
 
 async def read_away(session: AsyncSession, now: datetime) -> Away:
     names = dict((await session.execute(select(Space.id, Space.name))).all())
-    found = await read_periods(session, Span(now - _BACK, now + _AHEAD), await zone_or_utc(session), names)
+    found = await read_periods(session, Span(now - _BACK, now + _AHEAD), await zone_or_utc(session))
     return Away(
-        OffTimes(tuple(off for _, off in found), frozenset(names)),
-        tuple(
-            Period(
-                off.space_id,
-                Span(off.starts_at, off.ends_at),
-                TimeOffRules.model_validate(row.rules) if row.confirmed and row.rules else TimeOffRules(),
-            )
-            for row, off in found
-        ),
+        OffTimes(tuple(off for off, _ in found), frozenset(names)),
+        tuple(Period(off.space_id, Span(off.starts_at, off.ends_at), rules or TimeOffRules()) for off, rules in found),
         frozenset(each for each, name in names.items() if is_work(name)),
     )
 

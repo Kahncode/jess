@@ -15,9 +15,10 @@ from jess.commands.items.body import SaveBody
 from jess.commands.items.change import ChangeItem
 from jess.commands.items.common import ItemRef, ItemView, Owner, Preset, Status, get_item
 from jess.commands.items.create import CreateItem, NewItem
+from jess.commands.items.filters import ItemFilter
 from jess.commands.items.labels import LabelName
 from jess.commands.items.lifecycle import BringBack, Complete, Drop
-from jess.commands.items.lists import ItemFilter, ItemSummary, Sort, list_items
+from jess.commands.items.lists import ItemSummary, Sort, list_items
 from jess.commands.items.projects import nearest_project
 from jess.commands.items.read import ItemDetail, read_item
 from jess.commands.items.waiting import SetAside, SetWaiting

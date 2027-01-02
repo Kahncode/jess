@@ -69,7 +69,7 @@ function NoSearchModel() {
   const navigate = useNavigate();
   const { data: choices } = useQuery(choicesQuery);
   const job = choices?.roles.find(({ role }) => role === "embeddings");
-  if (!job || job.own) return null;
+  if (!job || job.own.length) return null;
   return (
     <div className="card mt-6">
       <p>

@@ -184,6 +184,7 @@ async def test_a_shared_text_waits_while_it_cant_be_checked(desk: Capturing) -> 
     assert waiting["next_try_at"] is not None
 
     desk.desk.outside.unchecked = False
+    await desk.desk.wake()
     desk.desk.outside.answers = [found(thing("Call the bank"))]
     await write(desk, "POST", f"/captures/{capture_id}/try", {})
     await desk.work()

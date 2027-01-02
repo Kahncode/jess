@@ -6,22 +6,31 @@ import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useFormat } from "@/shell/format";
+import { useNow } from "@/shell/now";
 import { useShortcut } from "@/shell/shortcut-registry";
-import { ALL_SPACES, chooseSpace, useSpace } from "@/shell/space";
-import { arrange, endOfMonth, isGoal, isProject, type Item, itemsQuery } from "./data";
+import {
+  type Dates,
+  endOfMonth,
+  type Filter,
+  fromApi,
+  presets,
+  type ViewAddress,
+} from "@/routes/views/filter";
+import { useView } from "@/routes/views/use-view";
+import { useAssistant } from "@/lib/theme";
+import { arrange, countTasks, isGoal, isProject, type Item, itemsQuery } from "./data";
 import type { RowActions } from "./list";
-import { type FilterName, parseSearch, type ProjectsSearch, type ViewId } from "./search";
+import type { ProjectsSearch } from "./search";
 import { type Finish, useFinish } from "./use-finish";
 
-/** Write a new address: the space shown goes with it, so the address can be shared. */
-function useSetSearch(space: string | null) {
+/** Write a new address. */
+function useSetSearch() {
   const navigate = useNavigate();
   return useCallback(
-    (next: ProjectsSearch, replace = false) => {
-      const search = parseSearch({ ...next, space: next.space ?? space ?? undefined });
+    (search: ProjectsSearch, replace = false) => {
       void navigate({ to: "/projects", search, replace });
     },
-    [navigate, space],
+    [navigate],
   );
 }
 
@@ -117,48 +126,58 @@ function useTicked(
   return ticked;
 }
 
-/** Changing the view and the filters: each is a new address. */
-function useFilters(search: ProjectsSearch, setSearch: ReturnType<typeof useSetSearch>) {
-  const navigate = useNavigate();
-  const filter = (name: FilterName, value: string | undefined) => {
-    if (name !== "space") {
-      setSearch({ ...search, open: undefined, [name]: value });
-      return;
-    }
-    // The space switcher's choice, on this device too
-    chooseSpace(value ?? ALL_SPACES);
-    void navigate({
-      to: "/projects",
-      search: parseSearch({ ...search, open: undefined, space: value }),
-    });
-  };
-  const setView = (view: ViewId) => {
-    setSearch({ ...search, open: undefined, view: view === "all" ? undefined : view });
-  };
-  const clear = () => {
-    chooseSpace(ALL_SPACES);
-    void navigate({ to: "/projects", search: {} });
-  };
-  const back = () => {
-    setSearch({ ...search, open: undefined });
-  };
-  return { filter, setView, clear, back };
+/** Today and the month, as the filters need them. */
+function useDates(): Dates {
+  const format = useFormat();
+  const today = format.dayKey(useNow());
+  return useMemo(
+    () => ({ today, monthEnd: endOfMonth(today), dayOf: (at) => format.dayKey(at) }),
+    [format, today],
+  );
+}
+
+/** How many open tasks each view finds: those of the app in the space they open in, and yours. */
+function useCounts(items: Item[], view: ReturnType<typeof useView>, dates: Dates) {
+  const { name } = useAssistant();
+  const space = view.presetSpace;
+  return useMemo(() => {
+    const all: { id: string; filter: Filter }[] = [
+      ...presets(name).map(({ id, filter }) => ({ id, filter: { ...filter, space } })),
+      ...view.views.map(({ id, filter }) => ({ id, filter: fromApi(filter) })),
+    ];
+    const found = countTasks(
+      items,
+      all.map(({ filter }) => filter),
+      dates,
+    );
+    return new Map(all.map(({ id }, i) => [id, found[i] ?? 0]));
+  }, [items, view.views, space, name, dates]);
 }
 
 export function useProjects(search: ProjectsSearch) {
-  const format = useFormat();
-  const device = useSpace();
-  const space = search.space ?? device;
-  const setSearch = useSetSearch(space);
-  const query = useQuery(itemsQuery(search.status === "dropped"));
+  const setSearch = useSetSearch();
+  const go = useCallback(
+    (next: ViewAddress) => {
+      setSearch(next);
+    },
+    [setSearch],
+  );
+  const view = useView(search, go);
+  const { filter } = view;
+  const query = useQuery({
+    ...itemsQuery(filter.status === "dropped"),
+    enabled: !view.loading,
+  });
   const items = useMemo(() => query.data ?? [], [query.data]);
   const finish = useFinish();
-  const { actions, kept, ticking, setTicking } = useRowActions(search, setSearch, finish);
+  const here: ProjectsSearch = { ...view.address, open: search.open };
+  const { actions, kept, ticking, setTicking } = useRowActions(here, setSearch, finish);
   const ticked = useTicked(items, ticking, setTicking);
-  const monthEnd = endOfMonth(format.dayKey(new Date()));
+  const dates = useDates();
+  const key = JSON.stringify(filter);
   const arranged = useMemo(
-    () => arrange(items, { search, space, monthEnd, kept }),
-    [items, search, space, monthEnd, kept],
+    () => arrange(items, { filter: JSON.parse(key) as Filter, dates, kept }),
+    [items, key, dates, kept],
   );
   const opened = items.find((item) => item.id === search.open);
   // On a computer something is always open: the first row, until another is chosen
@@ -167,14 +186,18 @@ export function useProjects(search: ProjectsSearch) {
   return {
     query,
     items,
-    space,
+    view,
+    address: here,
+    counts: useCounts(items, view, dates),
     arranged,
     opened,
     shown,
     actions,
     ticked,
     finish,
-    ...useFilters(search, setSearch),
+    back: () => {
+      setSearch({ ...here, open: undefined });
+    },
   };
 }
 

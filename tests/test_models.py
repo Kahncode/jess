@@ -59,11 +59,19 @@ async def jess(
 
 async def _give_key(jess: AsyncClient, key: str = KEY) -> httpx2.Response:
     """Save it as the page does, then test it."""
-    field = (await jess.post("/api/models/key/fields", headers=write_headers())).json()
+    field = (await jess.post("/api/models/places/openrouter/fields", headers=write_headers())).json()
     saved = await jess.post(field["path"], content=key.encode(), headers=VALUE_HEADERS)
     assert saved.status_code == 200, saved.text
     assert saved.json()["allowed_hosts"] == ["openrouter.ai"]
-    return await jess.post("/api/models/key/test", headers=write_headers())
+    return await jess.post("/api/models/places/openrouter/test", headers=write_headers())
+
+
+def _pick(model: str, place: str = "openrouter") -> dict[str, str]:
+    return {"place": place, "model": model}
+
+
+def _names(picks: list[dict[str, Any]]) -> list[str]:
+    return [each["model"] for each in picks]
 
 
 async def _roles(jess: AsyncClient, **body: Any) -> httpx2.Response:  # noqa: ANN401
@@ -78,7 +86,7 @@ async def test_the_key_is_tested_and_brings_the_models_whose_price_is_known(
         listed("cedar/painter", "0", "0", architecture={"output_modalities": ["image"]}),
         {"id": "cedar/broken"},
     ]
-    assert (await jess.post("/api/models/key/test", headers=write_headers())).status_code == 404
+    assert (await jess.post("/api/models/places/openrouter/test", headers=write_headers())).status_code == 404
     refused = await _give_key(jess, "sk-or-v1-another")
     assert (refused.status_code, refused.json()["error"]) == (422, "key_refused")
 
@@ -113,35 +121,35 @@ async def test_a_key_that_can_pay_for_nothing_says_why(
 async def test_a_list_that_cannot_be_read_leaves_the_last_one(jess: AsyncClient, outside: FakeOpenRouter) -> None:
     await _give_key(jess)
     outside.models = []
-    unread = await jess.post("/api/models/key/test", headers=write_headers())
+    unread = await jess.post("/api/models/places/openrouter/test", headers=write_headers())
     assert (unread.status_code, unread.json()["error"]) == (502, "prices_unread")
     assert len((await jess.get("/api/models")).json()) == 2
 
 
 async def test_roles_follow_the_two_models_unless_one_has_its_own(jess: AsyncClient, outside: FakeOpenRouter) -> None:
     await _give_key(jess)
-    assert (await _roles(jess, main="cedar/unknown")).status_code == 404
-    assert (await _roles(jess, main=LARGE, cheap=SMALL)).status_code == 200
+    assert (await _roles(jess, main=_pick("cedar/unknown"))).status_code == 404
+    assert (await _roles(jess, main=_pick(LARGE), cheap=_pick(SMALL))).status_code == 200
 
-    own = await jess.put("/api/models/roles/planning", json={"model": SMALL}, headers=write_headers())
+    own = await jess.put("/api/models/roles/planning", json={"model": _pick(SMALL)}, headers=write_headers())
     choices = own.json()["value"]
-    assert (choices["main"], choices["cheap"], choices["gone"]) == (LARGE, SMALL, [])
-    assert {each["role"]: (each["follows"], each["own"]) for each in choices["roles"]} == {
-        "chat": ("main", None),
-        "planning": ("main", SMALL),
-        "drafting": ("main", None),
-        "research": ("main", None),
-        "vision": ("main", None),
-        "classifier": ("cheap", None),
-        "summaries": ("cheap", None),
-        "speech_to_text": ("cheapest_speech", None),
-        "embeddings": (None, None),
-        "text_to_speech": (None, None),
+    assert (_names(choices["main"]), _names(choices["cheap"])) == ([LARGE], [SMALL])
+    assert {each["role"]: (each["follows"], _names(each["own"])) for each in choices["roles"]} == {
+        "chat": ("main", []),
+        "planning": ("main", [SMALL]),
+        "drafting": ("main", []),
+        "research": ("main", []),
+        "vision": ("main", []),
+        "classifier": ("cheap", []),
+        "summaries": ("cheap", []),
+        "speech_to_text": ("cheapest_speech", []),
+        "embeddings": (None, []),
+        "text_to_speech": (None, []),
     }
 
     outside.models = outside.models[:1]
-    await jess.post("/api/models/key/test", headers=write_headers())
-    assert (await jess.get("/api/models/roles")).json()["gone"] == [SMALL]
+    await jess.post("/api/models/places/openrouter/test", headers=write_headers())
+    assert [each["gone"] for each in (await jess.get("/api/models/roles")).json()["cheap"]] == [True]
 
 
 async def test_speech_to_text_takes_the_cheapest_that_keeps_nothing_until_you_pick_one(
@@ -167,10 +175,11 @@ async def test_speech_to_text_takes_the_cheapest_that_keeps_nothing_until_you_pi
     assert {each["model"] for each in (await jess.get("/api/models")).json()} == {LARGE, SMALL}
 
     path = "/api/models/roles/speech_to_text"
-    assert (await jess.put(path, json={"model": LARGE}, headers=write_headers())).status_code == 404
-    choices = (await jess.put(path, json={"model": LISTENER}, headers=write_headers())).json()["value"]
-    assert {each["role"]: each["own"] for each in choices["roles"]}["speech_to_text"] == LISTENER
-    assert choices["gone"] == []
+    assert (await jess.put(path, json={"model": _pick(LARGE)}, headers=write_headers())).status_code == 404
+    choices = (await jess.put(path, json={"model": _pick(LISTENER)}, headers=write_headers())).json()["value"]
+    assert {each["role"]: each["own"] for each in choices["roles"]}["speech_to_text"] == [
+        _pick(LISTENER) | {"gone": False, "rests_until": None}
+    ]
 
 
 async def test_no_model_finds_by_meaning_until_you_pick_one_that_keeps_nothing(
@@ -184,10 +193,14 @@ async def test_no_model_finds_by_meaning_until_you_pick_one_that_keeps_nothing(
 
     path = "/api/models/roles/embeddings"
     for refused in (LARGE, "cedar/keeper"):
-        assert (await jess.put(path, json={"model": refused}, headers=write_headers())).status_code == 404
+        assert (await jess.put(path, json={"model": _pick(refused)}, headers=write_headers())).status_code == 404
     for picked in (FINDER, None):
-        choices = (await jess.put(path, json={"model": picked}, headers=write_headers())).json()["value"]
-        assert {each["role"]: each["own"] for each in choices["roles"]}["embeddings"] == picked
+        choices = (await jess.put(path, json={"model": picked and _pick(picked)}, headers=write_headers())).json()[
+            "value"
+        ]
+        assert {each["role"]: _names(each["own"]) for each in choices["roles"]}["embeddings"] == (
+            [picked] if picked else []
+        )
 
 
 async def test_nothing_reads_aloud_until_you_pick_a_model_that_keeps_nothing_and_its_voice(
@@ -211,17 +224,22 @@ async def test_nothing_reads_aloud_until_you_pick_a_model_that_keeps_nothing_and
     ]
 
     path = "/api/models/roles/text_to_speech"
-    for refused in ({"model": LARGE}, {"model": "cedar/keeper"}, {"model": SAYER, "voice": "nobody"}):
+    for refused in (
+        {"model": _pick(LARGE)},
+        {"model": _pick("cedar/keeper")},
+        {"model": _pick(SAYER), "voice": "nobody"},
+    ):
         assert (await jess.put(path, json=refused, headers=write_headers())).status_code == 404
     elsewhere = await jess.put(
-        "/api/models/roles/chat", json={"model": LARGE, "voice": "anna"}, headers=write_headers()
+        "/api/models/roles/chat", json={"model": _pick(LARGE), "voice": "anna"}, headers=write_headers()
     )
     assert (elsewhere.status_code, elsewhere.json()["error"]) == (422, "no_voice")
     for picked, voice_said in (
-        ({"model": SAYER}, "anna"),
-        ({"model": SAYER, "voice": "tom"}, "tom"),
+        ({"model": _pick(SAYER)}, "anna"),
+        ({"model": _pick(SAYER), "voice": "tom"}, "tom"),
         ({"model": None}, None),
     ):
         choices = (await jess.put(path, json=picked, headers=write_headers())).json()["value"]
         reads = next(each for each in choices["roles"] if each["role"] == "text_to_speech")
-        assert (reads["own"], reads["voice"], choices["gone"]) == (picked["model"], voice_said, [])
+        mine = [] if picked["model"] is None else [SAYER]
+        assert (_names(reads["own"]), reads["voice"]) == (mine, voice_said)

@@ -40,9 +40,10 @@ _GOOGLE = _Credential(
 _MODELS = _Credential(
     "model-credentials",
     "model key",
-    re.compile(r"\bsk-or-[\w-]{20,}"),
-    "Remove it there, delete the key at https://openrouter.ai/settings/keys, then give Jess a new one in Settings, "
-    "Tools and models.",
+    re.compile(r"\bsk-(?:or|ant|proj|svcacct)-[\w-]{20,}"),
+    "Remove it there, delete the key where you made it (https://openrouter.ai/settings/keys, "
+    "https://platform.openai.com/api-keys or https://platform.claude.com/settings/keys), then give Jess a new one in "
+    "Settings, Tools and models.",
 )
 # As `secrets` writes it in the vault (jess_secrets/push/key.py)
 _PUSH = _Credential(

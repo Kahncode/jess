@@ -62,6 +62,8 @@ class WhyOffered(StrEnum):
     PLACE = "place"
     # Its time passed, and these weeks have no other
     FULL = "full"
+    # It fits only while its space is off, and is of a kind you said may ask
+    TIME_OFF = "time_off"
 
 
 class Offer(_Kept):
@@ -81,6 +83,9 @@ class Offer(_Kept):
     rule_id: UUID | None = None
     # Its time passed, and it isn't done (`slipping`)
     slipped: bool = False
+    # During time off: the kind it is of, in your words, and when you are off from
+    asks_as: str = ""
+    off_from: datetime | None = None
 
     @property
     def conflicts(self) -> tuple[str, ...]:
@@ -178,8 +183,9 @@ def still_good(gathered: Gathered, about: Offer | NoPlace) -> bool:
     here = {each.id: when(task_block(each)) for each in (*gathered.movable, *gathered.staying) if each.starts_at}
     every = (*about.moves, *about.stuck)
     ids = {each.block_id for each in every if each.block_id is not None}
+    asked = about.why is WhyOffered.TIME_OFF
     return all(each.block_id is None or here.get(each.block_id) == each.was for each in every) and all(
-        is_free(gathered, each.item_id, spans.Span(each.now.starts_at, each.now.ends_at), ids)
+        is_free(gathered, each.item_id, spans.Span(each.now.starts_at, each.now.ends_at), ids, asked=asked)
         for each in about.moves
         if each.now
     )

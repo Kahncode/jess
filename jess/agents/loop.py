@@ -24,8 +24,10 @@ from pydantic_ai.messages import (
     UserContent,
 )
 from pydantic_ai.models import Model
+from pydantic_ai.models.anthropic import AnthropicModelSettings
 from pydantic_ai.models.openrouter import OpenRouterModelSettings
 from pydantic_ai.run import AgentRun
+from pydantic_ai.settings import ModelSettings
 from pydantic_ai.tools import DeferredToolRequests, DeferredToolResults
 from pydantic_ai.usage import RunUsage, UsageLimits
 from pydantic_graph import End
@@ -33,6 +35,7 @@ from pydantic_graph import End
 from jess.agents.markers import broken_markers
 from jess.agents.toolset import RunTools
 from jess.ai.failures import InvalidOutputError, TooManyStepsError
+from jess.ai.listed import ListedModel
 from jess.commands.runs.leases import HeldRun
 from jess.outside.gate import Gate
 from jess.tools.executor import call_tool
@@ -40,10 +43,16 @@ from jess.tools.executor import call_tool
 # Requests to the model in one run: one that goes round in circles ends
 MOST_REQUESTS = 50
 SCRIPTS_RUN = "scripts_run"
-# The boundary of the cache (tech §4.5): after the tools and the stable part; and again after what was said so far
-_CACHED = OpenRouterModelSettings(
-    openrouter_cache_tool_definitions=True, openrouter_cache_instructions=True, openrouter_cache_messages=True
-)
+# The boundary of the cache (tech §4.5): after the tools and the stable part; and again after what was said so far. Each
+# model reads its own place's settings; OpenAI finds the boundary by itself
+_CACHED: ModelSettings = {
+    **OpenRouterModelSettings(
+        openrouter_cache_tool_definitions=True, openrouter_cache_instructions=True, openrouter_cache_messages=True
+    ),
+    **AnthropicModelSettings(
+        anthropic_cache_tool_definitions=True, anthropic_cache_instructions=True, anthropic_cache_messages=True
+    ),
+}
 
 
 class Watcher:
@@ -147,6 +156,9 @@ class AgentLoop[T]:
         results: DeferredToolResults | None,
     ) -> T | DeferredToolRequests:
         self._tools = RunTools(self.held, self.clock, self.gate)
+        if isinstance(self.model, ListedModel):
+            # An answer cut in the middle starts again with the next model: what it said doesn't hold
+            self.model.restarts = self.watcher.took_back
         # Its deps are none: the tools' own hold the run
         agent: Agent[None, Any] = Agent(
             self.model,

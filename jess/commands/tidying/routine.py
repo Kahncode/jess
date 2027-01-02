@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.backups.first import try_first
 from jess.commands.brain.paths import CORE_FACTS
 from jess.commands.brain.recorded import brain_files, in_files, settle
-from jess.commands.models.key import NEEDS_KEY
+from jess.commands.models.places import NEEDS_PLACE
 from jess.commands.runs.leases import NewRun, RunKind
 from jess.commands.runs.registry import Kept, Outcome, Routine, RunResult, Source, register_kept
 from jess.commands.tidying.looking import changed_since, digests, look, note_looked_at
@@ -68,7 +68,7 @@ async def the_routine(session: AsyncSession) -> Routine:
         label=LABEL,
         script=_script,
         next_time=lambda after: next_sunday(after, zone),
-        needs=(NEEDS_KEY,),
+        needs=(NEEDS_PLACE,),
         sources=(Source(name="brain_pages", marker=_marker),),
         calls_model=True,
     )
@@ -84,5 +84,5 @@ register_kept(Kept(prefix=NAME, read=_read, gone=LABEL))
 async def turn_on(session: AsyncSession, now: datetime) -> None:
     """From the brain's first page on, with nobody asking for it. Turned off afterwards, it stays off."""
     written = select(BrainPage.id).where(BrainPage.path != CORE_FACTS).limit(1)
-    if (await session.execute(written)).first() and await NEEDS_KEY.present(session):
+    if (await session.execute(written)).first() and await NEEDS_PLACE.present(session):
         await try_first(session, await the_routine(session), now)

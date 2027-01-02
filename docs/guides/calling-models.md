@@ -42,8 +42,14 @@ answer = await structured(model, prompt("sort", "Jess"), text, Sorted)
 - A model of another kind that answers whole is called the same way as speech and embeddings, through `PrivateCalls`
   (`jess/ai/private.py`), which asks for zero data retention, reserves and settles.
 - **Failures** are `ModelCallError`s, one class for each way to fail (`jess/ai/failures.py`); `again` says whether the
-  same call may work later. Nothing is retried below the caller.
+  same call may work later, and `passes_on` whether the next model of the list goes on. That is done below the caller
+  ([as built](../as-built/models.md)); nothing else is retried there. When all its models rest it is a
+  `ModelsRestError`, with when the first is back: a job through `in_background` or `attempt` then waits by itself,
+  unless its task says `parks=False`.
+- **A new place** is a `ModelPlace` (`jess/ai/places/`), its `About` and its host in `PLACE_HOSTS`. Nothing else names
+  one.
 - **No transaction stays open around a call:** it opens its own short ones, so use a `long_job`. Give an agent its own
   `max_tokens` when it writes little: it bounds what is reserved.
 - **Tests** use `model_desk` (`tests/model_desk.py`): the real `secrets` over HTTP, with the fake OpenRouter of
-  `tests/fake_openrouter.py` beyond it.
+  `tests/fake_openrouter.py` beyond it. `tests/fake_makers.py` has OpenAI and Anthropic. After a failure, a test that
+  calls the same model again first calls `desk.wake()`.

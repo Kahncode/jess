@@ -51,7 +51,7 @@ The API's routes, by area and sorted by path. How a route is written: [the API](
 | Route | Notes |
 | --- | --- |
 | Under `/api/goals` | [the goals' numbers](goals.md#in-chats-and-the-api) |
-| `GET /api/items` | filtered by space, project, label, owner, status, due date and goal; sorted by creation, due date, priority or title; paged with `offset` and `limit`, up to 2,000, in seven queries a page; each with its labels, its progress, its [next step](next-step.md), while it waits, its open wait, and while it repeats, its oldest open occurrence |
+| `GET /api/items` | filtered by [the filter of every view](views.md#the-filter) and due dates; sorted by creation, due date, priority or title; paged with `offset` and `limit`, up to 2,000, in nine queries a page; each with its labels, its progress, its [next step](next-step.md), when it is planned next, while it waits, its open wait, and while it repeats, its oldest open occurrence |
 | `POST /api/items` | |
 | `GET /api/items/{id}` | the item with its labels, parent, children, links, waits, update log, progress and [next step](next-step.md), whether you want it [left alone](slow-burn.md), and how it repeats with its 50 oldest late occurrences, the 50 soonest to come and its last 50 others |
 | `PATCH /api/items/{id}` | |
@@ -77,6 +77,11 @@ The API's routes, by area and sorted by path. How a route is written: [the API](
 | `PATCH /api/labels/{id}` | |
 | `DELETE /api/labels/{id}` | |
 | `POST /api/labels/{id}/merge` | |
+| `GET /api/views` | [the views you keep](views.md#the-views-you-keep), in their order |
+| `POST /api/views` | |
+| `PATCH /api/views/{id}` | its name or its filter |
+| `DELETE /api/views/{id}` | |
+| `POST /api/views/{id}/move` | to a place among the others |
 | `POST /api/links` | |
 | `DELETE /api/links/{id}` | |
 | `POST /api/occurrences/{id}/move` | [repeating](time-engine.md#repeating-series) |
@@ -207,8 +212,12 @@ The API's routes, by area and sorted by path. How a route is written: [the API](
 | `GET /api/costs/limits` | [the models' costs](models.md#models-and-costs) |
 | `PUT /api/costs/limits` | [the models' costs](models.md#models-and-costs) |
 | `GET /api/models` | [the models](models.md#models-and-costs) |
-| `POST /api/models/key/fields` | [the models](models.md#models-and-costs) |
-| `POST /api/models/key/test` | [the models](models.md#models-and-costs) |
+| `GET /api/models/places` | [the models](models.md#models-and-costs) |
+| `POST /api/models/places/{place}/fields` | [the models](models.md#models-and-costs) |
+| `POST /api/models/places/{place}/test` | [the models](models.md#models-and-costs) |
+| `POST /api/models/lists/{slot}` | [the models](models.md#models-and-costs) |
+| `PUT /api/models/lists/{slot}` | [the models](models.md#models-and-costs) |
+| `POST /api/models/lists/{slot}/remove` | [the models](models.md#models-and-costs) |
 | `GET /api/models/roles` | [the models](models.md#models-and-costs) |
 | `PATCH /api/models/roles` | [the models](models.md#models-and-costs) |
 | `PUT /api/models/roles/{role}` | [the models](models.md#models-and-costs) |

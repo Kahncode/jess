@@ -4,15 +4,24 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { api, ApiError, send } from "@/api/client";
+import { api, ApiError, send, type Schemas } from "@/api/client";
 import type { Results } from "@/guides/guide";
 import { type OpenRouterCheck, type OpenRouterProblem, resultsOf } from "@/guides/openrouter";
 import { saveValue } from "@/lib/secure-field";
 import { isWaiting, REFUSED, type Secret, secretsQuery } from "@/routes/settings/connections-data";
 import { refusalText } from "@/routes/settings/data";
 
-const CONNECTION = "openrouter";
+const PLACE: Schemas["Place"] = "openrouter";
+const AT = { params: { path: { place: PLACE } } };
 const WORKS: Results<OpenRouterCheck, OpenRouterProblem> = { key: null, credit: null };
+
+/** Save it in the vault, in place of the one there is. */
+export const saveModelsKey = (key: string) =>
+  saveValue((init) => api.POST("/api/models/places/{place}/fields", { ...AT, ...init }), key);
+
+/** Try the one in the vault. Throws an ApiError when it doesn't work. */
+export const testModelsKey = () =>
+  send((init) => api.POST("/api/models/places/{place}/test", { ...AT, ...init }));
 
 export interface ModelsKey {
   /** The key in the vault, unless another is being typed in its place. */
@@ -34,7 +43,7 @@ export function useModelsKey(): ModelsKey {
   const [results, setResults] = useState<ModelsKey["results"]>(null);
   const [refused, setRefused] = useState("");
   const [busy, setBusy] = useState(false);
-  const held = secrets.find((each) => each.connection === CONNECTION && !isWaiting(each));
+  const held = secrets.find((each) => each.connection === PLACE && !isWaiting(each));
 
   const check: ModelsKey["check"] = async (typed, clear) => {
     setBusy(true);
@@ -42,11 +51,11 @@ export function useModelsKey(): ModelsKey {
     setResults(null);
     try {
       if (typed) {
-        await saveValue((init) => api.POST("/api/models/key/fields", init), typed);
+        await saveModelsKey(typed);
         clear();
         setReplacing(false);
       }
-      await send((init) => api.POST("/api/models/key/test", init));
+      await testModelsKey();
       setResults(WORKS);
     } catch (error) {
       const found = error instanceof ApiError ? resultsOf(error.code) : null;

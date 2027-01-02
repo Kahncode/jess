@@ -24,9 +24,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.agents.history import picture_in, picture_mark
 from jess.commands.captures.files import MAX_PICTURE_BYTES, MEGABYTE, FileTooLargeError, WrongTypeError, type_of
 from jess.commands.layer import CommandError, NotFoundError
-from jess.commands.models.roles import Role, model_for
+from jess.commands.models.picks import Pick, pick_or_none
+from jess.commands.models.roles import Role, known_price, models_for
 from jess.db.chat_models import Chat, Message, MessagePicture
-from jess.db.model_models import ModelPrice
 from jess.db.user import require_user
 
 MOST_PICTURES = 4
@@ -110,17 +110,22 @@ def checked_picture(new: NewPicture) -> CheckedPicture:
     return CheckedPicture(kind.media_type, content)
 
 
-async def can_see(session: AsyncSession, model: str | None) -> bool:
-    """Whether it takes pictures: yes when nobody says that it doesn't."""
-    query = select(ModelPrice.sees).where(ModelPrice.model == model)
-    return (await session.execute(query)).scalar_one_or_none() is not False
+async def chat_models(session: AsyncSession, chat: Chat) -> list[Pick]:
+    """What answers in it, the first tried first: its own model, then those conversations use."""
+    return await models_for(session, Role.CHAT, first=pick_or_none(chat.place, chat.model))
+
+
+async def can_see(session: AsyncSession, picks: Sequence[Pick]) -> bool:
+    """Whether the first takes pictures: yes when nobody says that it doesn't. The others are passed over if they don't."""
+    price = await known_price(session, picks[0]) if picks else None
+    return price is None or price.sees
 
 
 async def add_pictures(session: AsyncSession, chat: Chat, message_id: UUID, pictures: Sequence[CheckedPicture]) -> None:
     """Refused when the model that would answer can't see them."""
     if not pictures:
         return
-    if not await can_see(session, chat.model or await model_for(session, Role.CHAT)):
+    if not await can_see(session, await chat_models(session, chat)):
         raise NoVisionError
     shared = {"user_id": await require_user(session), "message_id": message_id}
     rows = [{"id": uuid.uuid7(), **shared, "media_type": each.media_type, "content": each.content} for each in pictures]
