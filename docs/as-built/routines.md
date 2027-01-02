@@ -7,9 +7,14 @@ The routines made of parts, whose parts, order, days and time are yours ([featur
 - **Rows:** `made_routines` (its name, when it runs, whether you answer it) and `routine_parts` (its parts, in order, each on or off). A part is a built-in kind with its settings, or your own: a name, what you want in your words, and optionally a page of the brain to keep it on; or a script of the library or a skill, by its name, with its settings (migration 0110). One that names a script or a skill that isn't in use is refused (422 `not_in_use`), and says so once it isn't any more (`part_gone`). A skill that became [part of another](upkeep.md#skills) is read as the one left.
 - **Commands:** `routines.add`, `routines.change` and `routines.remove`, each undone as a whole. A change gives the routine as it is from now on: a part with its `id` stays, one without is new, one left out goes. Undo brings a part back with its words and its place.
 - **Built-in kinds** are registered in code, `register_part(PartKind(name, label, settings, rows, about, ...))` (`kinds.py`): a query, with typed settings, that gives rows (`PartRow`) or nothing, and in `about` what it shows, in a few words, for the routine's page. Each row says whether someone else may have written its words, and may have a note, times, a due date, what it opens, and the change set that Undo takes back.
-- **Going through what is new** is built in (`jess/commands/going_through/in_routines.py`): `mail.go_through` and `documents.go_through` start [going through](sources.md) each conversation or file that came since the routine last ran, a week back at most and the last day the first time, or those that started it. `most` is how many, 20 unless you say. What each finds is on its own card. What is new is what Jess read since then, whatever its date: an email that came just before a run and was read after it is in the next. A document is [gone through by itself](sources.md) once read, so the part says which came. A newsletter is left out, unless it started the run.
+- **Going through what is new** is built in (`jess/commands/going_through/in_routines.py`): `mail.go_through` and `documents.go_through` start [going through](sources.md) each conversation or file that came since the routine last ran, a week back at most and the last day the first time, or those that started it.
+  - `most` is how many, 20 unless you say.
+  - What each finds is on its own card.
+  - What is new is what Jess read since then, whatever its date: an email that came just before a run and was read after it is in the next.
+  - A document is [gone through by itself](sources.md) once read, so the part says which came.
+  - A newsletter is left out, unless it started the run.
 - **Going through the notes of the meetings that ended** is built in too, `meetings.go_through`: [after a meeting](after-meetings.md).
-- **For the time engine**, one is named `routines.r<its id>` (`runs_as`). The time engine reads those from the database (`register_kept`, [backend](backend.md#time-engine)), so run now, skip, move, pause, spending limits and failure cards work by that name, at `/api/automations/routines/{name}`. One you add is off until its first run there worked. With every part off, it has no next time, not even one you moved by hand (that one is back once a part is on again, if it is still to come), and run now is refused (409 `nothing_in_it`).
+- **For the time engine**, one is named `routines.r<its id>` (`runs_as`). The time engine reads those from the database (`register_kept`, [backend](time-engine.md#time-engine)), so run now, skip, move, pause, spending limits and failure cards work by that name, at `/api/automations/routines/{name}`. One you add is off until its first run there worked. With every part off, it has no next time, not even one you moved by hand (that one is back once a part is on again, if it is still to come), and run now is refused (409 `nothing_in_it`).
 
 ## Those Jess ships
 
@@ -31,7 +36,10 @@ The routines made of parts, whose parts, order, days and time are yours ([featur
 
 `watching.py`, at each pass of the worker's loop, at least once a minute. It reads what Jess keeps of your mail, files and calendars, never the providers.
 
-- **New mail** (`events.py`): from anyone, but newsletters and machines, or only from someone, those included. **A file added:** one you added to Jess, once it is read; not one a run made, nor one in Drive, nor the notes of a meeting that Jess found. **A meeting that ended:** one of yours with another guest, once its calendar was read after its end, as it may have been made longer; in all your calendars or in one (`calendar_id`). **A condition** ([the checks there are](backend.md#reminders-and-conditions), but for a moment that comes): each time it comes true, not when it is so already (`condition_events.py`).
+- **New mail** (`events.py`): from anyone, but newsletters and machines, or only from someone, those included.
+  - **A file added:** one you added to Jess, once it is read; not one a run made, nor one in Drive, nor the notes of a meeting that Jess found.
+  - **A meeting that ended:** one of yours with another guest, once its calendar was read after its end, as it may have been made longer; in all your calendars or in one (`calendar_id`).
+  - **A condition** ([the checks there are](time-engine.md#reminders-and-conditions), but for a moment that comes): each time it comes true, not when it is so already (`condition_events.py`).
 - **Only with someone** (`who.py`): the people and companies of that name, by their email addresses; an address or its domain; the sender's name; or words of the meeting's title. **Only in a project:** the people it, or a task in it, is with.
 - **Once:** `routine_watches` says from when each looks: the change set that turned it on, changed what starts it, or brought it back by an undo writes it (`follow_watches`). What it finds is in `routine_events`, once by routine and key, with the run that took it. So what happened during an outage is found when Jess is back, up to 30 days, and never twice. A pause, or a change of what starts it, looks from then on: nothing is caught up.
 - **One run takes all that wait,** and those of a run that failed. Each try of one that isn't on yet takes the last there was, again if an earlier try took it, so that you see what it would give.
@@ -55,7 +63,14 @@ The routines made of parts, whose parts, order, days and time are yours ([featur
 
 ## Asked for in a chat
 
-"Every evening, go through my mail": `routines_propose` asks with one card, which says when it runs, its parts whole, and what still asks you. A script or a skill it needs is written first, by [its own tools](scripts.md#the-tools). Your yes adds it, off (`asked`), and runs it once. When that run and all its parts ended, a card shows what each gave (`routines.first_run`, `first_run.py`): **Turn it on**, or **Not yet**. Run it again from Automations, and a new card comes. One you add in the app goes on by itself once its first run worked. A routine [from an import](imports.md#jobs-scripts-and-skills) is as one you asked for. While a part of it that is on names a script or a skill that isn't in use, no routine can be tried or turned on (409 `part_not_ready`).
+"Every evening, go through my mail": `routines_propose` asks with one card, which says when it runs, its parts whole, and what still asks you.
+
+- A script or a skill it needs is written first, by [its own tools](scripts.md#the-tools).
+- Your yes adds it, off (`asked`), and runs it once.
+- When that run and all its parts ended, a card shows what each gave (`routines.first_run`, `first_run.py`): **Turn it on**, or **Not yet**.
+- Run it again from Automations, and a new card comes. One you add in the app goes on by itself once its first run worked.
+- A routine [from an import](imports.md#jobs-scripts-and-skills) is as one you asked for.
+- While a part of it that is on names a script or a skill that isn't in use, no routine can be tried or turned on (409 `part_not_ready`).
 
 ## What a part may do
 
@@ -79,7 +94,15 @@ A routine is a check-in: its next time is what [a decision waits for](notificati
 
 ## Tests
 
-`tests/test_routines.py` (a run, without a model, undo, every part off, a try, the next wake, the card), `tests/test_routine_schedule.py` (when it is next), `tests/test_routine_pages.py` (the marked parts, the copies, a chat after a restart), `tests/test_routine_chain.py` (scripts, skills, what each part is given, and a part whose script broke), `tests/test_routine_events.py` (each event, once, after an outage, a pause), `tests/test_routine_asked.py` (the card, the first run, an event that gives orders), `tests/test_routine_security.py` (someone else's words in a part), `tests/test_run_grants.py` and `tests/test_run_table.py` (no run changes a routine).
+- `tests/test_routines.py` (a run, without a model, undo, every part off, a try, the next wake, the card)
+- `tests/test_routine_schedule.py` (when it is next)
+- `tests/test_routine_pages.py` (the marked parts, the copies, a chat after a restart)
+- `tests/test_routine_chain.py` (scripts, skills, what each part is given, and a part whose script broke)
+- `tests/test_routine_events.py` (each event, once, after an outage, a pause)
+- `tests/test_routine_asked.py` (the card, the first run, an event that gives orders)
+- `tests/test_routine_security.py` (someone else's words in a part)
+- `tests/test_run_grants.py`
+- `tests/test_run_table.py` (no run changes a routine).
 
 What the brief, the wrap and the weekly review showed has [its screens](frontend.md), and [a routine's page](frontend.md) makes and changes one by hand, from any part and any start but an answer to one email and a task that gets a status other than done, which are asked for in a chat.
 

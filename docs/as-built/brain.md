@@ -78,12 +78,25 @@ What Jess remembers and recalls by itself. The tools are in `jess/tools/brain.py
 
 ## Kept in order
 
-`jess/commands/tidying/` (D172): the routine `brain.tidy`, Sundays at 05:00 [where you are](trips.md), or as [moved in Automations](backend.md#automations). It turns on by itself once the brain has a page and Jess has a key for the models.
+`jess/commands/tidying/` (D172): the routine `brain.tidy`, Sundays at 05:00 [where you are](trips.md), or as [moved in Automations](time-engine.md#automations). It turns on by itself once the brain has a page and Jess has a key for the models.
 
-- **Code finds what to look at** (`looking.py`): the pages changed since they were last looked at (`tidied_pages`, by a hash of the text and of the links that lead nowhere). Beside each go the pages that may be the same person or thing, by a known address both have or by names that are nearly the same ("Marta" and "Marta Lind", or one sign apart, never with other numbers), and those a link to nothing may have meant. A link is given to the model only with every page it may mean. A changed page with two facts or more is read for what contradicts. The rest is noted as looked at without a model, and a week with no change is skipped.
+- **Code finds what to look at** (`looking.py`): the pages changed since they were last looked at (`tidied_pages`, by a hash of the text and of the links that lead nowhere).
+  - Beside each go the pages that may be the same person or thing, by a known address both have or by names that are nearly the same ("Marta" and "Marta Lind", or one sign apart, never with other numbers), and those a link to nothing may have meant.
+  - A link is given to the model only with every page it may mean.
+  - A changed page with two facts or more is read for what contradicts.
+  - The rest is noted as looked at without a model, and a week with no change is skipped.
 - **One group a run** (`tidying_run.py`, job `brain.tidy_run`): at most 5 pages, and 50 groups a week. One typed call of the model for `classifier`, with no tool, names the pages that are the same, the links and the pages they meant, and the facts that can't both be true, all by the numbers it was given. What failed, or went over the spending limit, waits for the next Sunday. So does a page someone else changed while the model was answering. Claims go through the [gate](outside-words.md) and taint the run.
-- **Only pages Jess wrote are changed** (`written.py`): not one line of them was written by you, whether typed, confirmed, chosen or brought back by Undo. A `type:` you changed, or such a line in the text, counts. A fact you said in a chat is a line Jess wrote: its page may be merged, and the fact stays one you said. A line whose origin isn't known is yours. The commands check it themselves for every page they would touch, those whose link would only follow included, and refuse the whole change (403 `yours_too`). The core facts, a page with parts marked for Jess and one a routine writes on or copies are never changed. So two pages you parted with Undo are never merged again.
-- **Merged** (`merging.py`): the page that says more takes the other's facts, history, links and text, or the other way round when that is refused, as when a line of yours links to the page that would go. Each fact keeps how it is known and where it comes from; of two that say the same, the stronger word stays. The links follow, and so does the row of [the person or company](people.md), with the passages of [files](sources.md) about them. A name alone doesn't make two people one: when each has a known address the other hasn't, they stay two (409 `not_the_same`). In a run that read claims, any difference is enough. So do two people with different companies, or who both have hours or a rhythm.
+- **Only pages Jess wrote are changed** (`written.py`): not one line of them was written by you, whether typed, confirmed, chosen or brought back by Undo.
+  - A `type:` you changed, or such a line in the text, counts.
+  - A fact you said in a chat is a line Jess wrote: its page may be merged, and the fact stays one you said.
+  - A line whose origin isn't known is yours.
+  - The commands check it themselves for every page they would touch, those whose link would only follow included, and refuse the whole change (403 `yours_too`).
+  - The core facts, a page with parts marked for Jess and one a routine writes on or copies are never changed. So two pages you parted with Undo are never merged again.
+- **Merged** (`merging.py`): the page that says more takes the other's facts, history, links and text, or the other way round when that is refused, as when a line of yours links to the page that would go.
+  - Each fact keeps how it is known and where it comes from; of two that say the same, the stronger word stays.
+  - The links follow, and so does the row of [the person or company](people.md), with the passages of [files](sources.md) about them.
+  - A name alone doesn't make two people one: when each has a known address the other hasn't, they stay two (409 `not_the_same`).
+  - In a run that read claims, any difference is enough. So do two people with different companies, or who both have hours or a rhythm.
 - **Mended:** a link to nothing leads to the page it meant. One to a page nobody wrote yet stays.
 - **One Undo** brings back all a run merged and mended. Each question it asked is a change of its own, so that Undo leaves it.
 
@@ -99,7 +112,10 @@ Tests: `tests/test_tidying.py` and `tests/test_tidying_reading.py`; `tests/test_
 
 - **One commit per change**, at once, with Activity's summary as its message. The row, the file and the commit are written in the command's transaction, under a lock on the brain that it holds until its end. Should the transaction fail after that, the file goes back, with a commit that says so. One cancelled while the file is written waits for that to end, then takes it back.
 - **Undo** puts the row back, then the file its version names, from git's history, in one commit. A page changed since, by hand included, refuses it (`changed_since`), as any row would.
-- **Outside edits:** before each command, before an undo, and each night just before the [backup](backend.md#local-backups), what differs from the last commit in `brain/` is committed as "outside edit" and recorded as one change of yours, which can be undone. Its new and changed fact lines become something you said. A file you renamed keeps its row when it is surely the same page (`named.py`, `outside.py`). After a [restore](updater.md), the files may be older than the rows: a row whose file is gone goes too, unless a file holds its id. A process that dies between the commit and the end of its transaction leaves a page newer than its row: it is recorded the same way, and nothing is lost.
+- **Outside edits:** before each command, before an undo, and each night just before the [backup](backups.md#local-backups), what differs from the last commit in `brain/` is committed as "outside edit" and recorded as one change of yours, which can be undone.
+  - Its new and changed fact lines become something you said.
+  - A file you renamed keeps its row when it is surely the same page (`named.py`, `outside.py`). After a [restore](updater.md), the files may be older than the rows: a row whose file is gone goes too, unless a file holds its id.
+  - A process that dies between the commit and the end of its transaction leaves a page newer than its row: it is recorded the same way, and nothing is lost.
 - **Never outside `brain/`** (`files.py`): a path is plain names only (`422 page_path`), and a link on the disk is never followed, whether it is the file, a folder on the way or `brain/` itself (`503 brain_unavailable`, as when the files or git fail).
 
 ## Search

@@ -6,7 +6,11 @@ Who is around you, when you last spoke, where and when they can be reached ([fea
 
 `people` and `organisations` have one row for each [brain](brain.md) page of that kind, tied to the page's own row. The page's name is their name, and once there is one, it is the only way to rename or delete them, so the two can't part. A [run](brain.md#in-runs) may make a page, so one that read someone else's words may have given the name: it is then [marked](outside-words.md) in what tools answer.
 
-- **A person's page comes with the first thing to say** (`persons.py`): until then they are a name, addresses and a history, and `people.add`, `people.rename` and `people.delete` act on them alone (409 `has_page` afterwards). `people.start_page` makes the page of one person, in a folder of its own when another page has the name. A page made by name, by you, by hand or for a fact, becomes that of the only person so named who has none. When several people have the name, `brain.create_page` and `brain_remember` refuse (409 `several_people`) with their ids; a fact kept before a chat is shortened is then left out. A company always has a page.
+- **A person's page comes with the first thing to say** (`persons.py`): until then they are a name, addresses and a history, and `people.add`, `people.rename` and `people.delete` act on them alone (409 `has_page` afterwards).
+  - `people.start_page` makes the page of one person, in a folder of its own when another page has the name.
+  - A page made by name, by you, by hand or for a fact, becomes that of the only person so named who has none.
+  - When several people have the name, `brain.create_page` and `brain_remember` refuse (409 `several_people`) with their ids; a fact kept before a chat is shortened is then left out.
+  - A company always has a page.
 - **From either side:** the brain's commands write the row with the page, in the same change set, and the API of people runs those commands. A page made, renamed or deleted by hand is followed when the [outside edits](brain.md#files-commits-and-undo-together) are recorded.
 - **Renaming keeps everything:** tasks, hours, addresses and company are tied to the row, which stays. Their page's frontmatter holds the row's id (`jess_id`, `identity.py`), so a file renamed by hand is still theirs, even with nothing written in it. Jess writes it when the page is made, or found made by hand; a copy of a page gets its own, and a save can't change it. Without an id, a file that is gone and a new one are the same page when their text is the same, or at least half of their words, and no other file could be it.
 - **Deleting** a person's page deletes their addresses, their hours and who items are with; a company's leaves its people with no company. Undo brings it all back.
@@ -31,7 +35,7 @@ Everyone you wrote to is added, from the headers of what you sent: no model is c
 
 - **By address, not by person:** joining two people, or undoing it, moves no row, and a claimed address counts for nobody until you confirm it. An account that is removed leaves its rows.
 - **Emails** come from new mail, and from the look back. An automatic one is no contact. An address you add gets the emails already found.
-- **Meetings** come from [the copy of the calendars](backend.md#the-calendar-copy) at each sync, on calendars you own: not one you declined, nor a guest who did. One canceled, moved or declined afterwards is taken back while the copy still covers it.
+- **Meetings** come from [the copy of the calendars](calendars.md#the-calendar-copy) at each sync, on calendars you own: not one you declined, nor a guest who did. One canceled, moved or declined afterwards is taken back while the copy still covers it.
 - **Last contact** is the latest row. **How long they usually take to answer** (`answering.py`) is the median, over their last 20 answers, from your first email they hadn't answered in a thread to their answer; nothing under 3 answers.
 
 ## Keeping in touch
@@ -52,7 +56,7 @@ An address (`contact_addresses`: `email`, `phone`, `slack`, `whatsapp` or `linke
 
 ## When they can be reached
 
-A person's `opening_hours`, in their own time zone. They count for an item only with "needs to reach them" (`items.reach_people`, off at first), and then all its people's do: [when it can happen](scheduling.md) is where they all meet your windows. Someone without hours limits nothing. When there is no time in common, `unmet` says it is a `person`, and `people` names them with their hours; a [replan](scheduling.md#replanning) keeps it with what didn't fit.
+A person's `opening_hours`, in their own time zone. They count for an item only with "needs to reach them" (`items.reach_people`, off at first), and then all its people's do: [when it can happen](scheduling.md) is where they all meet your windows. Someone without hours limits nothing. When there is no time in common, `unmet` says it is a `person`, and `people` names them with their hours; a [replan](replanning.md#replanning) keeps it with what didn't fit.
 
 An item under another doesn't take its people from it.
 

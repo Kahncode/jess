@@ -74,7 +74,7 @@ One Inbox card proposes the route, once ever: at the end of a research in which 
 
 ## The self-check
 
-`jess doctor --security` has two results for it ([all checks](stack.md#jess-doctor---security)):
+`jess doctor --security` has two results for it ([all checks](self-check.md#jess-doctor---security)):
 
 - **`home-route`:** the two containers mount, publish and join nothing but the above, and nobody else is on their networks or mounts their folders.
 - **`home-route:rules`:** `python -m jess home-probe`, in the `api` container, tries Jess's own address in the tailnet again, and that a site still sees another address than the server's. While the computer is off nothing goes out that way, so it tries neither and says so. A failure names step 2. It never undoes an update: the rule is yours, not the release's.
