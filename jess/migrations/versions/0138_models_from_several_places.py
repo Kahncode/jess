@@ -4,7 +4,7 @@ Models from several places: a place beside each model, picks that are ordered li
 What was there came from OpenRouter.
 
 Revision ID: 0138
-Revises: 0136
+Revises: 0137
 Create Date: 2027-01-02
 """
 
@@ -16,7 +16,7 @@ from alembic import op
 from jess.migrations.user_data import protect_user_rows, run_sql_script, user_fk, user_id_column
 
 revision: str = "0138"
-down_revision: str | None = "0136"
+down_revision: str | None = "0137"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

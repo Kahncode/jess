@@ -41,6 +41,8 @@
 .p-event.held, .p-event.ghost { border: 1.5px dashed var(--ink-muted); }
 .p-event.held { background: var(--paper-raised); }
 .p-event.ghost { color: var(--ink-muted); text-decoration: line-through; }
+/* Not in the view: still there, as it takes its time */
+.p-event.faded { opacity: 0.4; }
 .p-event.open { box-shadow: 0 0 0 2px var(--ink); z-index: 2; }
 .muted-day .p-event.jess:not(.done) { border-style: dashed; border-color: var(--ink-muted); background: var(--paper); }
 .p-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--ink); z-index: 3; }

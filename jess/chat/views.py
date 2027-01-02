@@ -16,7 +16,7 @@ from jess.chat.sending import GuideContext
 from jess.chat.started import PageFrom, Started, read_started
 from jess.chat.store import ChatNotFoundError, turn_at_work
 from jess.chat.together import TogetherView, read_together
-from jess.chat.tools_used import ToolUsed, tools_used
+from jess.chat.tools_used import ToolUsed, tools_used, views_opened
 from jess.chat.work_views import Made, WorkView, lasted, read_made, read_work
 from jess.commands.brain.read import PageName, named
 from jess.commands.costs.limits import Target
@@ -45,6 +45,8 @@ class ReplyWork(BaseModel):
     # In US dollars, with theirs
     cost: Decimal
     seconds: float | None
+    # The address of the app the last of its tools opened for you, such as a list with its filter
+    opens: str | None
     # It is what work handed over reports, not a turn's
     background: bool
     # The models that answered in it
@@ -238,13 +240,14 @@ async def _messages(session: AsyncSession, chat_id: UUID) -> list[MessageView]:
     pictures = await picture_refs(session, chat_id)
     took = await lasted(session, chat_id)
     answered = await answered_by(session, [row[1].id for row in rows if row[1] is not None])
-    tools = await tools_used(session, chat_id)
-    return [_message(row, tools, pictures, started, took, answered=answered) for row in rows]
+    tools, opened = await tools_used(session, chat_id), await views_opened(session, chat_id)
+    return [_message(row, tools, opened, pictures, started, took, answered=answered) for row in rows]
 
 
-def _message(  # noqa: PLR0913 - what its parts are read from
+def _message(  # noqa: PLR0913, PLR0917 - what its parts are read from
     row: Row[Message, Any, bool],
     tools: dict[UUID, list[ToolUsed]],
+    opened: dict[UUID, str],
     pictures: dict[UUID, list[PictureRef]],
     started: dict[UUID, Started],
     took: dict[UUID, float],
@@ -271,6 +274,7 @@ def _message(  # noqa: PLR0913 - what its parts are read from
             seconds=took.get(run.id),
             background=run.works_for_id is not None,
             models=answered.get(run.id, []),
+            opens=opened.get(run.id),
             prepared_at=run.finished_at if run.chat_id is None and run.works_for_id is None else None,
             change_set_id=run.change_set_id if changed else None,
         )

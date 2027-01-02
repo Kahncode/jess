@@ -12,6 +12,7 @@ export const attributes = (entry: WeekEntry, open: boolean) => ({
   "aria-label": entry.label,
   "aria-current": open ? true : undefined,
   "data-stale": entry.stale ? true : undefined,
+  "data-faded": entry.faded ? true : undefined,
   "data-clash": entry.clash ? true : undefined,
   "data-entry": entry.id,
 });

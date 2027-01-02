@@ -17,7 +17,7 @@ import type { Detail } from "../data";
 import { PlaceName } from "../place-name";
 import { placeText } from "../places";
 import { lastDone, onDay, repeatsFact } from "../repeats";
-import { OPEN, owners } from "../search";
+import { OPEN, owners } from "../statuses";
 import { canHappenQuery } from "../when/data";
 import { canHappenFact, listed, unknownText } from "../when/words";
 import { MeasurePart } from "../goals/facts";

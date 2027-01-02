@@ -1,4 +1,4 @@
-"""The tools a reply took, behind "Show work", as the app reads them."""
+"""What the tools of a reply, and of the runs behind it, did and opened."""
 
 from typing import Literal
 from uuid import UUID
@@ -35,3 +35,11 @@ async def tools_used(session: AsyncSession, chat_id: UUID) -> dict[UUID, list[To
         )
         tools.setdefault(turn_id, []).append(used)
     return tools
+
+
+async def views_opened(session: AsyncSession, chat_id: UUID) -> dict[UUID, str]:
+    """By the turn: the address the last of its tools opened."""
+    behind = runs_behind(chat_id)
+    calls = select(behind.c.said_by, ToolCall.opens).join(ToolCall, ToolCall.run_id == behind.c.id)
+    calls = calls.where(ToolCall.opens.is_not(None)).order_by(ToolCall.id)
+    return {turn_id: opens for turn_id, opens in (await session.execute(calls)).all() if opens}

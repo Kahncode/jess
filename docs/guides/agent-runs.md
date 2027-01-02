@@ -60,6 +60,9 @@ await queue_run(session, compare, new)
     its arguments.
 - **A tool that raises a card** gives the card's id as its `Result`'s `decision_id` too. It is kept with the call
   (`tool_calls.decision_id`), and is how a chat finds the approvals it asked for.
+- **A tool that opens a screen of the app** gives its address as its `Result`'s `opens`, which code writes and never the
+  model. The app follows only the addresses `ours` allows (`web/src/routes/chats/use-go-there.ts`;
+  [as built](../as-built/views.md#by-asking)).
 - **What a run may do by itself** is `RUN_COMMANDS` (`jess/tools/registry.py`). A command that changes your settings,
   your scheduling rules, your routines or the spending cap never goes there (D93): propose it as an approval
   (`jess/commands/proposals/`). Your own events change by an [effect](#effects) only. The brain's commands check the run

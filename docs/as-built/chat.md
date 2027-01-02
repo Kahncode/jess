@@ -81,6 +81,7 @@ Talking with Jess, in the API: the agent loop, chats and their turns, questions,
   - A reply gives the tools it used, with [the code it ran and what that printed](workspaces.md#the-tools), those of the
     runs it started, its cost with theirs, and [the pages of the web](web-research.md#what-you-see) it is from
     (`started.py`), and names its change set until it is undone.
+  - It has the address of [the view it opened](views.md#by-asking) (`opens`, `tools_used.py`).
   - In the list, a chat waiting for an approval is `needs_yes`.
 - **A no with a reason** to an [effect](effects.md)'s card is written in the chat that asked, as a message of yours, and
   its turn revises what it asked for; [work in the background](#work-in-the-background) that hasn't reported yet is told

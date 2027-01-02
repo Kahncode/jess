@@ -1,16 +1,16 @@
-// The timeline's state: the address's filters, scale and item open, what the API laid out, and the keys, which go
+// The timeline's state: the address's view and filters, scale and item open, what the API laid out, and the keys, which go
 // through the projects and their items as they are shown, then through what has no time yet.
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useMemo } from "react";
 
+import type { ViewAddress } from "@/routes/views/filter";
+import { useView } from "@/routes/views/use-view";
 import { useFormat } from "@/shell/format";
 import { useNow } from "@/shell/now";
 import { useShortcut } from "@/shell/shortcut-registry";
-import { ALL_SPACES, chooseSpace, useSpace } from "@/shell/space";
 import { itemsQuery } from "../data";
-import type { FilterName } from "../search";
 import { timelineQuery } from "./data";
 import { grouped } from "./layout";
 import { parseSearch, type TimelineSearch } from "./search";
@@ -18,39 +18,28 @@ import { parseSearch, type TimelineSearch } from "./search";
 export function useTimeline(search: TimelineSearch) {
   const format = useFormat();
   const navigate = useNavigate();
-  const device = useSpace();
-  const space = search.space ?? device;
+  const go = (next: TimelineSearch, replace = false) => {
+    void navigate({ to: "/projects/timeline", search: parseSearch({ ...next }), replace });
+  };
+  const view = useView(search, (next: ViewAddress) => {
+    go({ ...next, scale: search.scale });
+  });
+  const here: TimelineSearch = { ...view.address, scale: search.scale, open: search.open };
   const now = useNow();
   const today = format.dayKey(now);
   const query = useQuery({
-    ...timelineQuery(space, search.project, today),
+    ...timelineQuery(view.filter, today),
+    enabled: !view.loading,
     placeholderData: keepPreviousData,
   });
-  // The names of the projects to choose from, as the list has them
-  const { data: items = [] } = useQuery(itemsQuery(false));
+  // The names of the projects and goals to choose from, as the list has them
+  const { data: items } = useQuery(itemsQuery(view.filter.status === "dropped"));
   const found = useMemo(
     () => (query.data ? grouped(query.data, format, now) : null),
     [query.data, format, now],
   );
-  const go = (next: TimelineSearch, replace = false) => {
-    void navigate({
-      to: "/projects/timeline",
-      search: parseSearch({ ...next, space: next.space ?? space ?? undefined }),
-      replace,
-    });
-  };
   const open = (id: string, replace = false) => {
-    go({ ...search, open: id }, replace);
-  };
-  const filter = (name: FilterName, value: string | undefined) => {
-    if (name === "space") chooseSpace(value ?? ALL_SPACES);
-    const next = parseSearch({
-      ...search,
-      space: space ?? undefined,
-      open: undefined,
-      [name]: value,
-    });
-    void navigate({ to: "/projects/timeline", search: next });
+    go({ ...here, open: id }, replace);
   };
   const order = found?.order ?? [];
   // On a computer something is always open: what is under way or comes next, until another is chosen
@@ -79,16 +68,16 @@ export function useTimeline(search: TimelineSearch) {
     query,
     found,
     items,
-    space,
+    view,
+    address: here,
     now,
     shown,
     open,
-    filter,
     close: () => {
-      go({ ...search, open: undefined });
+      go({ ...here, open: undefined });
     },
     rescale: (scale: TimelineSearch["scale"]) => {
-      go({ ...search, scale }, true);
+      go({ ...here, scale }, true);
     },
   };
 }

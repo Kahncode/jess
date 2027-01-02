@@ -53,6 +53,7 @@ export const work = (more: Partial<Schemas["ReplyWork"]> = {}): Schemas["ReplyWo
   seconds: 14,
   models: [],
   change_set_id: null,
+  opens: null,
   tools: [],
   background: false,
   prepared_at: null,

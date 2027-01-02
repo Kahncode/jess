@@ -119,6 +119,7 @@ FILLING = [
     "updates.offer",
     "work.offer",
     "workspaces.more_room",
+    "views.keep",
     "writing.add_part",
     "holidays.leave_out",
     "holidays.set_calendar",
@@ -215,11 +216,9 @@ async def fill(session: AsyncSession) -> None:
     await idempotency.store(session, "key", b"request", idempotency.StoredResponse(200, "application/json", b"{}"))
     await record_secret_events(session, FakeVault([added(user := await require_user(session)), used(user)]))
     happened_at = datetime(2026, 12, 20, 3, 2, tzinfo=UTC)
+    updated = {"outcome": "updated", "version": "0.2.0", "from_version": "0.1.0"}
     await record_result(
-        session,
-        ReportedResult(
-            id=uuid.uuid7(), outcome="updated", version="0.2.0", from_version="0.1.0", happened_at=happened_at
-        ),
+        session, ReportedResult.model_validate({"id": uuid.uuid7(), "happened_at": happened_at} | updated)
     )
     undone = {"action": Action.UNDO, "outcome": "done"}
     await record_going_back(session, ReportedGoBack(id=uuid.uuid7(), happened_at=happened_at, **undone))

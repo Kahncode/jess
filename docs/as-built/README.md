@@ -32,6 +32,7 @@ differ, the [plan](../plan/00-implementation-plan.md) says whether the differenc
 | [Writing and sending emails](mail-replies.md) | A reply or a new email, written as a draft and sent only by your yes or a rule |
 | [Routines](routines.md) | Routines made of parts you choose, when they run, and what each run showed |
 | [The morning brief and the evening wrap](brief-and-wrap.md) | What each part shows, the send list, and how both are turned on |
+| [Views](views.md) | The one filter of the list and the week, the views you keep, and views made by asking |
 | [The next step](next-step.md) | What to do next in anything with something under it |
 | [The weekly review](weekly-review.md) | What came of last week, the loose ends, and next week's objectives and plan |
 | [The goals review](goals-review.md) | Every three months, the goals for the year and the next quarter's objectives |

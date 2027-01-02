@@ -232,6 +232,7 @@ const WEEK_ENTRIES: TimedEntry[][] = [
   [
     timed("google", 9, 10, "Contoso kickoff", { calendar: CALENDAR.client, stale: true }),
     timed("jess", 10.5, 12.5, "Tax papers"),
+    timed("jess", 14, 15, "Water the plants", { faded: true }),
   ],
   [timed("ghost", 10, 11, "Tax papers, before")],
   [timed("google", 18, 20, "Party", { calendar: CALENDAR.home })],
