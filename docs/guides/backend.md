@@ -129,13 +129,16 @@ umask to `002` before anything else, so files Jess writes are group-readable and
 
 ## The data repository
 
-The data folder is one git repository (§1.13), and `jess.data_repo` alone runs git in it.
+The data folder is one git repository (§1.13), and `jess.data_repo` alone runs git in it, with
+`jess/data_files.py` for the files of projects and `jess/data_lfs.py` for the large ones.
 
 - Only the commands of `jess/commands/brain/` write the pages of `brain/` ([as built](../as-built/brain.md)), those of
   `jess/commands/writing/` the page of `writing/` ([as built](../as-built/writing.md)), those of
   `jess/commands/library/` the script library in `skills/` ([as built](../as-built/scripts.md)), and those of
   `jess/commands/skills/` the skills in `skills/prose/` ([as built](../as-built/skills.md)).
-- Code that writes other files under `skills/`, `files/` or `theme/` then commits them, in a thread, as every call here
+- Only the place in Jess (`jess/commands/project_files/in_jess.py`) writes in `files/`: everything else goes through the
+  commands beside it ([as built](../as-built/project-files.md)).
+- Code that writes other files under `skills/` or `theme/` then commits them, in a thread, as every call here
   blocks:
 
 ```python

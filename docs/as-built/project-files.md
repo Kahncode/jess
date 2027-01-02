@@ -1,0 +1,97 @@
+# The files of a project
+
+The files a project keeps: plans, comparisons, pictures, whatever you or Jess maintain with it
+([features §15](../spec/features/05-routines-and-daily-work.md), [tech §4.9](../spec/technical/04-ai.md);
+`jess/commands/project_files/`, `jess/api/project_files.py`, `jess/tools/project_files.py`; migration 0134). They stay,
+unlike [the files of a task](workspaces.md). No screen shows them yet, and there is one place for them: in Jess.
+
+## Places
+
+A place is where the files of a project are kept. All do the same seven things (`Place` in
+[places.py](../../jess/commands/project_files/places.py)): list, read, save a version, list a file's versions, bring
+one back, rename and remove. [tests/test_file_places.py](../../tests/test_file_places.py) runs the same tests on every
+place.
+
+- **To add one:** write the class, add its name to `PlaceName` and to the two tables' constraints, register it with
+  `register_place`, and add it to the places of that test.
+- **The choice** is a space's, or a project's own, which wins (`file_places`). Without one, it is in Jess. It says where
+  new files go; those already kept stay where they are until moved.
+- **Moving** (`project_files.move`) also makes the place the project's choice.
+  - Every file is copied first, then the rows change in the same transaction: a failure takes the copies back and moves
+    nothing.
+  - Once that is committed, a job for each file removes it from the place it left, tried until it is done. It leaves a
+    file that changed there since.
+  - Earlier versions stay in the history of the place left. There is no undo: move them again.
+
+## In Jess
+
+In `files/<project's id>/` of the [data repository](backend.md#data-repository), one commit for each change, so a
+version is a commit's id (`jess/data_files.py`).
+
+- **Text is in git, the rest in git LFS**, by the file's extension (`TEXT_SUFFIXES` in `jess/data_lfs.py`): Markdown,
+  CSV, code and the like are stored as they are, and a picture or an office file as a pointer, with its content in
+  `.git/lfs/objects/`. There is no LFS server, and no limit of size but the disk's.
+- **A pointer is never given for a file.** When its content is missing, reading it answers `503`
+  `files_unavailable`. A file that is itself a pointer is refused.
+- **Never all in memory:** what you send is written to the disk as it comes, and read back in pieces.
+- **A save leaves the last version whole until the new one is committed.** The new file is written beside the
+  repository, the old one is set aside by a rename, and put back if anything fails. A full disk answers `507`
+  `disk_full`; a change whose transaction fails afterwards is taken back.
+- **Who made a version** is its commit's author, and its address says whether someone else's words may be in it.
+- **A path stays in its project's folder** (`checked_path`): no `..`, absolute path or link out of it, nor a name
+  starting with `.git`, which answers `422` `bad_path`.
+- **Files changed by hand** in that folder are recorded as yours before the next change to the project's files, and each
+  night.
+
+They are in [the backups](backups.md#local-backups), LFS objects included, and
+[go back to a time](backups.md#going-back-to-a-time) with the rest.
+
+## Saving
+
+Each save, rename, removal and bringing back names the version it started from. If the file has changed since, it
+answers `409` `old_version` and changes nothing; a new file at a path in use answers `409` `path_taken`. Bringing back
+an old version makes a new one with its content. Each change is a change set, and undoing it is a new version too.
+
+## Whose words they are
+
+A file counts as the words of whoever wrote it (D193).
+
+- What you add may be someone else's, so it taints a run that reads it, unless it was sent as typed by you
+  (`typed=true`).
+- What Jess saves does if its run was tainted, or if the task's file it saved was.
+
+## What a run reaches
+
+`project_files_list`, `project_files_read`, `project_files_take` (among the task's files, for code to work on) and
+`project_files_save`. A sub-run can't save.
+
+- A run about a project, or anything under it, reaches that project's files. In a chat, those of each thing it is about.
+- About something in a space but in no project, it reaches those of that space's projects. About nothing, none.
+- The tool checks it in the database at each call, and answers the same for a project that isn't the run's as for one
+  that doesn't exist.
+- What is read is recorded in `run_sources` as the project's.
+
+## The API
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/project-files?project_id=…` | the files, and the project's place |
+| `POST /api/project-files` | adds a file: its content is the body |
+| `GET /api/project-files/place?space_id=…` | a space's choice |
+| `PUT /api/project-files/place` | changes a space's or a project's |
+| `POST /api/project-files/move` | moves a project's files |
+| `GET /api/project-files/{id}/content` | the file, or its `version` |
+| `PUT /api/project-files/{id}/content` | saves a version: its content is the body |
+| `GET /api/project-files/{id}/versions` | its versions, the newest first |
+| `POST /api/project-files/{id}/bring-back` | brings one back |
+| `PATCH /api/project-files/{id}` | renames it |
+| `DELETE /api/project-files/{id}` | removes it |
+
+Names, paths and contents are never in the log. The two that take a file are declared `@takes_file`
+([the API guide](../guides/api.md#the-apis-guard)).
+
+## Tests
+
+- `tests/test_file_places.py`: every place, a full disk, and paths that leave the folder (security).
+- `tests/test_project_files.py`: the API, 200 MB with the API's memory limited, undo, going back and moving.
+- `tests/test_project_file_tools.py`: what a run reaches (security), and whose words a file is.

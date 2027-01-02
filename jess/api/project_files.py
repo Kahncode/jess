@@ -62,17 +62,17 @@ class SpacePlace(BaseModel):
     places: list[str]
 
 
-class Renamed(BaseModel):
+class FileRenamed(BaseModel):
     path: str
     from_version: str
 
 
-class BroughtBack(BaseModel):
+class VersionBroughtBack(BaseModel):
     version: str
     from_version: str
 
 
-class Chosen(BaseModel):
+class FilePlaceChosen(BaseModel):
     """Of a space or of a project: one of the two."""
 
     space_id: UUID | None = None
@@ -81,7 +81,7 @@ class Chosen(BaseModel):
     place: PlaceName | None
 
 
-class Moved(BaseModel):
+class FilesToMove(BaseModel):
     project_id: UUID
     to: PlaceName
 
@@ -113,13 +113,13 @@ async def get_place(session: Session, space_id: UUID) -> SpacePlace:
 
 
 @router.put("/place", responses=REFUSED)
-async def choose_place(session: Session, body: Chosen) -> Written[None]:
+async def choose_place(session: Session, body: FilePlaceChosen) -> Written[None]:
     """Where the new files of a space or a project go. What there is stays where it is until you move it."""
     return await run(session, ChoosePlace(**body.model_dump()))
 
 
 @router.post("/move", responses=_SAVED)
-async def move_files(session: Session, body: Moved) -> Written[int]:
+async def move_files(session: Session, body: FilesToMove) -> Written[int]:
     """Every file of the project to this place, which it keeps from now on: how many moved. All of them, or none."""
     return await run(session, MoveProjectFiles(project_id=body.project_id, to=body.to))
 
@@ -167,14 +167,14 @@ async def get_versions(session: Session, file_id: UUID) -> list[VersionView]:
 
 
 @router.post("/{file_id}/bring-back", responses=_SAVED)
-async def bring_back(session: Session, file_id: UUID, body: BroughtBack) -> Written[ProjectFileView]:
+async def bring_back(session: Session, file_id: UUID, body: VersionBroughtBack) -> Written[ProjectFileView]:
     """An earlier version, as a new one."""
     return await run(session, BringBackVersion(file_id=file_id, **body.model_dump()))
 
 
 @router.patch("/{file_id}", responses=_SAVED)
 @unlogged
-async def rename(session: Session, file_id: UUID, body: Renamed) -> Written[ProjectFileView]:
+async def rename(session: Session, file_id: UUID, body: FileRenamed) -> Written[ProjectFileView]:
     """Another path in the same project. Refused with 409 `path_taken`."""
     return await run(session, RenameProjectFile(file_id=file_id, **body.model_dump()))
 

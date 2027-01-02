@@ -82,6 +82,7 @@ questions of a run. How to write one, or a tool: [the guide](../guides/agent-run
   - [the brain](brain.md#in-runs) (search, read, remember, link, correct, forget),
   - [your files and emails](sources.md#finding-it-again) (search, read, and in a chat
     [go through](sources.md#going-through-it) one),
+  - [the files of its project](project-files.md#what-a-run-reaches) (list, read, take among the task's, save),
   - the plan (read, replan, move or unpin a block, leave for next week),
   - in a chat [the weekly review](weekly-review.md) (open, correct, answer, keep objectives, plan the week, end),
   - in a chat [the goals review](goals-review.md) (open, say how an objective went, keep objectives, end a goal, add

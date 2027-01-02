@@ -41,6 +41,7 @@ differ, the [plan](../plan/00-implementation-plan.md) says whether the differenc
 | [Captures](captures.md) | What you add, typed, spoken, as a picture or shared, and how it is sorted |
 | [Notifications](notifications.md) | What may interrupt you, and how a notification reaches a device |
 | [Sources](sources.md) | The files you add and the threads of emails linked: read, found again and gone through |
+| [The files of a project](project-files.md) | The files kept with a project, every version of them, and where they are kept |
 | [Drive](drive.md) | What Jess sees in each account's Drive, and how files there are changed |
 | [Imports](imports.md) | A dump of what you had elsewhere, or an app you connected, gone through one part at a time |
 | [Weekly objectives](weekly-objectives.md) | Items chosen for a week, apart from their due date, and the Week's Objectives tab |
