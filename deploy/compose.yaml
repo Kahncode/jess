@@ -684,7 +684,7 @@ services:
   # Tailscale, the official image pinned by digest: a device of your tailnet that nobody can call, and that goes out by
   # the computer you chose at your home (home-exit/start.sh). In userspace: no privilege, no network interface of its own
   home-exit:
-    image: tailscale/tailscale:v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
+    image: tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
     profiles: [home-route]
     entrypoint: ["sh", "/etc/jess/home-exit/start.sh"]
     user: "${JESS_UID:?set JESS_UID in config/.env}:${JESS_GID:?set JESS_GID in config/.env}"
