@@ -93,7 +93,7 @@ function useEntries(shown: ShownWeek, planned: ReturnType<typeof usePlanned>) {
   const entries = useMemo(() => {
     if (!data) return [];
     const off = timesOff(days);
-    const drawn = new Set(off.map((each) => each.off.event));
+    const drawn = new Set(off.flatMap((each) => each.off.events));
     const events = data.events.filter((event) => !drawn.has(event.id));
     const all = entriesOf({ ...data, events, blocks: placed(data.blocks) });
     const away = (trips?.trips ?? []).map((trip): Entry => ({

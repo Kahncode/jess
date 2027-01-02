@@ -154,13 +154,6 @@ export class Formatter {
     return new Date(momentOf(this.timeZone ?? deviceTimeZone(), this.turns, day, minutes));
   }
 
-  /** The time zone you are in then. */
-  zoneAt(at: Date | string): string {
-    const moment = Number(new Date(at));
-    const turn = this.turns.findLast((each) => each.at <= moment);
-    return turn?.zone ?? this.timeZone ?? deviceTimeZone();
-  }
-
   /** A time zone by its name and a city in it: "Central European Time (Paris)". */
   zoneName(zone: string, at: Date = new Date()): string {
     const parts = new Intl.DateTimeFormat(this.locale, {

@@ -33,7 +33,7 @@ function onPhone() {
 }
 
 const off = (space: string): Schemas["Off"] => ({
-  event_id: "ski",
+  event_ids: ["ski"],
   space_id: space,
   space,
   why: "time_off",

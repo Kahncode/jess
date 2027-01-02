@@ -52,7 +52,7 @@ function Empty({ week }: { week: Objectives }) {
         <h2>No objectives that week</h2>
       </div>
     );
-  const last = format.weekday(`${week.week.at(-1) ?? week.first}T12:00:00`);
+  const last = format.weekday(format.moment(week.week.at(-1) ?? week.first, 12 * 60));
   return (
     <div className="p-empty">
       <h2>No objectives yet</h2>

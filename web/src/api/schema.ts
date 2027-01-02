@@ -13915,8 +13915,11 @@ export interface components {
              * Format: date-time
              */
             ends_at: string;
-            /** Event Id */
-            event_id?: string | null;
+            /**
+             * Event Ids
+             * @default []
+             */
+            event_ids: string[];
             /** Id */
             id?: string | null;
             /** Space */

@@ -14,7 +14,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
-from sqlalchemy import exists, or_, select
+from sqlalchemy import exists, func, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.days import times_of
@@ -42,8 +42,8 @@ class Off(BaseModel):
 
     # The time off's; None: a holiday
     id: UUID | None = None
-    # The event it is, in Jess's copy of the calendar. None: a holiday, which several calendars may have
-    event_id: UUID | None = None
+    # The events it is, in Jess's copy: one for each account that has the calendar
+    event_ids: tuple[UUID, ...] = ()
     space_id: UUID
     space: str
     why: WhyOff
@@ -195,24 +195,30 @@ async def _periods(
         (row.starts_on <= _last(within, zone)) & (row.ends_on > _first(within, zone)),
     )
     in_copy = (
-        select(event.id)
+        select(func.array_agg(event.id).label("ids"), func.min(event.title).label("title"))
         .join(CalendarRow, CalendarRow.id == event.calendar_id)
         .where(CalendarRow.external_id == row.calendar_id, event.external_id == row.event_id)
-        .order_by(event.id)
-        .limit(1)
-        .scalar_subquery()
+        .correlate(row)
+        .lateral()
     )
     query = (
-        select(row, event.id, event.title)
-        .outerjoin(event, event.id == in_copy)
+        select(row, in_copy.c.ids, in_copy.c.title)
+        .join(in_copy, true())
         .where(connected, near)
         .execution_options(populate_existing=True)
     )
     found = []
-    for each, event_id, named in await session.execute(query):
+    for each, ids, named in await session.execute(query):
         starts_at, ends_at = times_of(each, zone)
-        of = {"event_id": event_id, "space_id": each.space_id, "space": names[each.space_id], "why": WhyOff.TIME_OFF}
-        off = Off(id=each.id, **of, title=named or "", starts_at=starts_at, ends_at=ends_at)
+        of = {"space_id": each.space_id, "space": names[each.space_id], "why": WhyOff.TIME_OFF}
+        off = Off(
+            id=each.id,
+            event_ids=tuple(sorted(ids or ())),
+            **of,
+            title=named or "",
+            starts_at=starts_at,
+            ends_at=ends_at,
+        )
         found.append((off, TimeOffRules.model_validate(each.rules) if each.confirmed else None))
     return found
 
@@ -220,6 +226,7 @@ async def _periods(
 def _holidays(holidays: Iterable[Holiday], names: Mapping[UUID, str], zone: ZoneInfo) -> list[Off]:
     return [
         Off(
+            event_ids=each.event_ids,
             space_id=space_id,
             space=name,
             why=WhyOff.HOLIDAY,

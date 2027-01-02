@@ -7,7 +7,7 @@ import { fadedOf } from "./matching";
 const OFF: TimeOff = {
   why: "time_off",
   title: "Ski week",
-  event: "ski",
+  events: ["ski"],
   spaces: ["Work"],
   space_ids: ["w"],
   starts_at: "2026-12-21T00:00:00Z",

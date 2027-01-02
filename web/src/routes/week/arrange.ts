@@ -23,8 +23,8 @@ export interface Ghost {
 export interface TimeOff {
   why: "time_off" | "holiday";
   title: string;
-  /** The event it is drawn in place of. */
-  event: string | null;
+  /** The events it is drawn in place of. */
+  events: string[];
   spaces: string[];
   space_ids: string[];
   starts_at: string;

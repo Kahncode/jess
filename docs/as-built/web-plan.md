@@ -182,7 +182,8 @@ on a phone, from the [calendar copy](calendars.md#the-calendar-copy), read a per
 - **Trips and time off are bands** across their days, above the whole days: "Lisbon trip, in Lisbon time", "Time off,
   Family days", "Public holiday, Christmas". Two on the same days are two bands.
   - Time off counts from 23 hours, the shortest whole day. What is shorter stays an event.
-  - An event that is time off is its band alone, not drawn twice. The days off are shaded.
+  - An event that is time off or a public holiday is its band alone, not drawn twice, whatever accounts have it. The
+    days off are shaded.
   - The head of a day you leave or come back says "Travel day" in place of the time left.
   - On a phone, the strip of days marks them, a trip before time off, and the day's line has the trip with its zone.
   - A band opens its details beside the week (`trips/beside-week.tsx`), with the way to the trip's page.

@@ -85,22 +85,24 @@ function drawn(entry: Entry, shown: Shown, format: Formatter, now: Date): WeekEn
 // A day whose clocks go forward has 23 hours
 const WHOLE_DAY_MS = 23 * 60 * 60 * 1000;
 
-/** Of a day or more, each once whatever the spaces it is for, and the Google event it stands for. */
+/** Of a day or more, each once whatever the spaces it is for, and the Google events it stands for. */
 export function timesOff(days: readonly PlanDay[]): Extract<Entry, { kind: "off" }>[] {
   const found = new Map<string, TimeOff>();
   for (const each of days.flatMap((day) => day.off)) {
-    const { why, title, starts_at, ends_at, space, space_id, event_id: event = null } = each;
+    const { why, title, starts_at, ends_at, space, space_id, event_ids: events } = each;
     if (Date.parse(ends_at) - Date.parse(starts_at) < WHOLE_DAY_MS) continue;
     // The times first: an address takes so much of it, and a title may be long
     const id = `off:${starts_at} ${ends_at} ${why} ${title}`.slice(0, 100);
     const known = found.get(id);
     if (!known) {
       const of = { spaces: [space], space_ids: [space_id] };
-      found.set(id, { why, title, event, starts_at, ends_at, ...of });
-    } else if (!known.space_ids.includes(space_id)) {
-      known.spaces.push(space);
-      known.space_ids.push(space_id);
+      found.set(id, { why, title, events: [...events], starts_at, ends_at, ...of });
+      continue;
     }
+    known.events.push(...events);
+    if (known.space_ids.includes(space_id)) continue;
+    known.spaces.push(space);
+    known.space_ids.push(space_id);
   }
   return [...found].map(([id, off]) => ({ kind: "off", id, off }));
 }

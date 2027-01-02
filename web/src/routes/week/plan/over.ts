@@ -46,7 +46,7 @@ export const overtimeOf = ({ minutes }: LongDay) =>
 
 /** "Thursday is 8 h 30." */
 export function longText(format: Formatter, { day, minutes }: LongDay): string {
-  const name = format.weekday(`${day}T12:00:00`);
+  const name = format.weekday(format.moment(day, 12 * 60));
   return minutes === null ? `${name} goes over your limit.` : `${name} is ${length(minutes)}.`;
 }
 

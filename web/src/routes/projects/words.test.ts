@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 
+import { Formatter } from "@/lib/format";
 import { item } from "@/test/items";
-import { progressLine, takesWords } from "./words";
+import { dueDay, progressLine, takesWords } from "./words";
 
 it.each([
   [null, null, null],
@@ -33,3 +34,11 @@ it.each([
   const project = item("p", { done_kind: kind, created_at: `${day}T00:00:00Z`, progress });
   expect(progressLine(project, NOW)?.note ?? null).toBe(note);
 });
+
+// 25 hours apart: whatever the device's clock, its noon is another day in one of them
+it.each(["Pacific/Kiritimati", "Pacific/Pago_Pago"])(
+  "names a due day by the clock of %s",
+  (zone) => {
+    expect(dueDay(new Formatter("en-GB", zone), "2026-12-22", NOW)).toBe("Tuesday");
+  },
+);
