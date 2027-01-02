@@ -61,7 +61,22 @@ jess/
     └── research/          evidence: competitors and user setups
 ```
 
-Whoever adds a top-level folder adds it here in the same change. Before writing backend code, read [docs/guides/backend.md](docs/guides/backend.md): layout, settings, sessions and transactions, migrations, jobs and tests; before using a secret or reaching a user's account, [docs/guides/secrets-and-providers.md](docs/guides/secrets-and-providers.md); before writing an agent's run or a tool, [docs/guides/agent-runs.md](docs/guides/agent-runs.md); before changing the script library or what a new instance starts with, [docs/guides/scripts.md](docs/guides/scripts.md). Before writing or reviewing a test, read [docs/guides/testing.md](docs/guides/testing.md). Before writing front-end code, read [docs/guides/frontend.md](docs/guides/frontend.md): structure, addresses, styles and layers, tokens, modes, the service worker and tests. Before changing the Release workflow or the image's signature, read [docs/guides/releasing.md](docs/guides/releasing.md); before changing the installer, [docs/guides/installing.md](docs/guides/installing.md).
+Whoever adds a top-level folder adds it here in the same change.
+
+What to read first:
+
+- Before writing backend code: [docs/guides/backend.md](docs/guides/backend.md): layout, settings, the data repository, health and logging.
+- Before changing a table, or writing a query or a migration: [docs/guides/database.md](docs/guides/database.md): accounts, sessions and transactions, row-level security and migrations.
+- Before writing user data, or asking the user with a card: [docs/guides/commands.md](docs/guides/commands.md).
+- Before writing a route: [docs/guides/api.md](docs/guides/api.md).
+- Before writing a job, a routine or a condition: [docs/guides/jobs-and-wakes.md](docs/guides/jobs-and-wakes.md).
+- Before using a secret or reaching a user's account: [docs/guides/secrets-and-providers.md](docs/guides/secrets-and-providers.md).
+- Before writing an agent's run or a tool: [docs/guides/agent-runs.md](docs/guides/agent-runs.md).
+- Before changing the script library or what a new instance starts with: [docs/guides/scripts.md](docs/guides/scripts.md).
+- Before writing or reviewing a test: [docs/guides/testing.md](docs/guides/testing.md).
+- Before writing front-end code: [docs/guides/frontend.md](docs/guides/frontend.md): structure, addresses, styles and layers, tokens, modes, the service worker and tests.
+- Before changing the Release workflow or the image's signature: [docs/guides/releasing.md](docs/guides/releasing.md).
+- Before changing the installer: [docs/guides/installing.md](docs/guides/installing.md).
 
 ---
 
@@ -225,6 +240,7 @@ The spec's security rules are requirements, enforced in code and covered by test
 ### 4. Quality Gates
 
 - No code file over 300 lines, no function over 50 lines.
+- **Docs are modular:** one topic per page, at most 300 lines, and no line over 600 characters: what lists many things is a list or a table with one thing per line, so two changes rarely meet on one line. A page that outgrows this is split by topic, and its folder's index lists the new page. Each fact has one page; others link to it. `docs/research/` and `docs/brand/` are left as they are.
 - **CI runs the full suite, and is the only place that does.** Before committing, run the test files you changed and those that cover the code you touched, by name. fact then runs `scripts/change_tests.py`.
 - Before you write, change, delete or review a test, read the general testing rules (`/kahnclaude:testing`, or those in a fact run's prompt) and Jess's own ([docs/guides/testing.md](docs/guides/testing.md)): the fewest tests that pin the behaviour, at the cheapest level that can fail.
 - Anything the security model depends on has a security test; a rule no run may break has an invariant test (§1.17). One for each rule, where it is enforced, not one for each feature that goes through it.

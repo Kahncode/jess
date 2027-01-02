@@ -68,7 +68,10 @@ The tag is created with the workflow's own `GITHUB_TOKEN`, with no app, key or s
 
 ## The signature
 
-The three images are signed with [cosign](https://docs.sigstore.dev/cosign/signing/overview/), keyless: the certificate is issued to the workflow's GitHub identity for that run only. The host tools, for the installer and the updater, accept an image only when cosign verifies a signature of its digest by `https://github.com/Kahncode/jess/.github/workflows/release.yaml@refs/heads/main`, issued by GitHub Actions for a `workflow_dispatch` run of this repository (`jess_host.image_signature.verify_image`). Anything else, including a failure to check, refuses the image. They need cosign 3 on the server.
+The three images are signed with [cosign](https://docs.sigstore.dev/cosign/signing/overview/), keyless: the certificate is issued to the workflow's GitHub identity for that run only.
+
+- The host tools, for the installer and the updater, accept an image only when cosign verifies a signature of its digest by `https://github.com/Kahncode/jess/.github/workflows/release.yaml@refs/heads/main`, issued by GitHub Actions for a `workflow_dispatch` run of this repository (`jess_host.image_signature.verify_image`).
+- Anything else, including a failure to check, refuses the image. They need cosign 3 on the server.
 
 To check a release by hand, with its digest from the release notes:
 

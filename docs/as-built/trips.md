@@ -76,7 +76,7 @@ A task that can only be done at home isn't planned during the trip. From four we
 
 ### Getting around there
 
-- **From where you stay:** during the trip, the base address is where each day starts and ends, for the [travel blocks](scheduling.md#travel-blocks) and the plan (`jess/commands/travel/stays.py`). Without one, the way isn't known, and says so (`no_base`).
+- **From where you stay:** during the trip, the base address is where each day starts and ends, for the [travel blocks](travel.md#travel-blocks) and the plan (`jess/commands/travel/stays.py`). Without one, the way isn't known, and says so (`no_base`).
 - **On foot** up to the distance you walk, else **by public transport**, then a taxi when nothing else does (`on_a_trip`). By bike only when you said there is one. A trip by another mode you ask for stays so.
 - **A flight or a train of the trip** has its way there, from home or from where you stay, without your bike, and none back. What you go to before it that day is in the same chain: less than three hours before, you go straight from there. One that follows another has none, nor has the stay itself. The way home from where you land isn't planned.
 - **A task near where you stay,** nearer than to home, has its way from there, and is planned during the trip when it has the room.
