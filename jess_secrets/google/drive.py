@@ -34,6 +34,7 @@ from jess_secrets.google.drive_limits import (
     File,
     Limits,
     LookupFailedError,
+    body_of,
     file_in,
     shown,
 )
@@ -176,9 +177,9 @@ async def _search(words: str, limits: Limits, send: Send) -> ForwardResponse:
         if answer.status == HTTPStatus.NOT_FOUND:
             # The words may name a folder: Google would say whether it exists
             break
-        if answer.status != HTTPStatus.OK:
+        if (content := body_of(answer)) is None:
             return answer
-        page = _Page.model_validate_json(answer.body)
+        page = _Page.model_validate_json(content)
         for raw in page.files:
             file = File.model_validate(raw)
             if await limits.lets_read(file):

@@ -6,7 +6,7 @@ import httpx2
 from pydantic import BaseModel, Field, ValidationError
 
 from jess_secrets.errors import NoAnswerError
-from jess_secrets.google.drive_limits import FILES, FOLDER, SHORTCUT, Ask
+from jess_secrets.google.drive_limits import FILES, FOLDER, SHORTCUT, Ask, body_of
 from shared.drive_contract import FolderCount
 from shared.forward_contract import ForwardResponse
 
@@ -33,9 +33,9 @@ async def counted(folder: str, ask: Ask) -> ForwardResponse:
     page: str | None = None
     for _ in range(_MOST_ASKS):
         answer = await ask(_children_of(here, page))
-        if answer.status != HTTPStatus.OK:
+        if (given := body_of(answer)) is None:
             return answer
-        found = _page_in(answer)
+        found = _page_in(given)
         files |= {each.id for each in found.files if each.kind not in {FOLDER, SHORTCUT}}
         below = dict.fromkeys(each.id for each in found.files if each.kind == FOLDER and each.id not in seen)
         seen.update(below)
@@ -49,9 +49,9 @@ async def counted(folder: str, ask: Ask) -> ForwardResponse:
     return ForwardResponse.model_construct(status=HTTPStatus.OK, headers=[], body=count.model_dump_json().encode())
 
 
-def _page_in(answer: ForwardResponse) -> _Page:
+def _page_in(given: bytes) -> _Page:
     try:
-        return _Page.model_validate_json(answer.body)
+        return _Page.model_validate_json(given)
     except ValidationError:
         # Without its cause, which quotes ids
         raise NoAnswerError from None

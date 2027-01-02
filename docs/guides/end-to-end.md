@@ -96,6 +96,7 @@ off too), drafts and sending, files in Drive with their search, changes and shar
   `PUT /control/accounts/{account}/files/{file}` puts a file or a folder in its Drive.
 - A new call to Google is added there with the rule Google applies to it, checked in `tests/test_fake_google.py`: a fake
   that forgives more than Google hides the bug.
+- As Google does, it answers 204 with no body when it has none of the `fields` asked for.
 - It doesn't expand repeating events: a journey gives each time as an event, with `recurringEventId`.
 - `secrets` uses it only where `app_environment` is `test` ([as built](../as-built/stack.md#end-to-end-stack)).
 

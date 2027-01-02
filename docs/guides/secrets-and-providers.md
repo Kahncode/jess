@@ -106,6 +106,8 @@ provider's:
   and names nothing of a provider's.
   - It gives the whole answer or raises a `ProviderError` (`problems.py`), one class for each way to fail: never part of
     a list, never a provider's words.
+  - Google answers a request for some `fields` with 204 and no body when it has none of them: `body_of`
+    (`google/answers.py`, and `jess_secrets/google/drive_limits.py`) reads it as `{}`, never as a failure.
   - Four other errors aren't the account's: `TokenRefusedError` (`events.py`), read the calendar whole; `WriteError`
     (`writing.py`), a write that was refused, so nothing was written; `PositionForgottenError` (`mail.py`), look for the
     emails by date; and `NoTimetableError` (`routes.py`), public transport isn't known for that day. After
