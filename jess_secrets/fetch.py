@@ -3,12 +3,13 @@ Backups fetched back from the bucket (tech §2.8): `python -m jess secrets fetch
 
 - **For a moment older than the ones on this server** (`jess go-back`): the last full backup before it, the changes
   up to the next one, and the files you added that this server no longer has. The bucket is the vault's.
-- **For a new server** (`jess restore`): the newest of everything, every file you added, the vault with the key of the recovery kit beside it,
+- **For a new server** (`jess restore`): the newest of everything, every file you added and every one of your projects, the vault with the key of the recovery kit beside it,
   and the heartbeat's addresses.
   The bucket is the kit's.
 - **For the monthly test** (`jess restore --test`): the newest full backup and the changes after it, from the vault's
   bucket. The newest vault there must open with this server's key; it never leaves this container. Each file you added must be
-  what its name, its hash, says; none is kept.
+  what its name, its hash, says, and so must each large file of your projects (`data/lfs/`); none is kept. The newest bundle of the data
+  folder is, as it says which of those there must be.
 
 What to fetch comes as JSON on the standard input (`Asked`), so a kit is never an argument; what was fetched goes to the
 standard output (`Fetched`). It only reads the bucket.
@@ -19,38 +20,40 @@ import hashlib
 import json
 import re
 import tempfile
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 import httpx2
 from pydantic import AwareDatetime, BaseModel, ConfigDict
 
 from jess_secrets import kit
+from jess_secrets.calls import at_once
+from jess_secrets.changes_needed import is_needed
 from jess_secrets.errors import SecretNotFoundError, State, VaultError
 from jess_secrets.heartbeat import FILE as HEARTBEAT_FILE
 from jess_secrets.key_file import key_of, write_key
 from jess_secrets.s3 import BACKUPS_PREFIX, S3, Stored
 from jess_secrets.store import has_encrypted_values
 from jess_secrets.vault import Vault
+from shared.backups import OBJECTS, whole_objects
 from shared.secrets_contract import Bucket
 
 VAULT_FILE, KEY_FILE, DATA_FILE, RELEASE_FILE = "vault.db", "master.key", "data.bundle", "release.json"
-_AT_ONCE = 8
 _SEGMENT_BYTES = 16 * 1024 * 1024
 _SENTINEL = re.compile(
     r"db/basebackups_005/(?P<name>base_(?P<timeline>[0-9A-F]{8})(?P<segment>[0-9A-F]{16}))_backup_stop_sentinel\.json$"
 )
-_WAL = re.compile(r"db/wal_005/(?P<timeline>[0-9A-F]{8})(?P<segment>[0-9A-F]{16})\b")
-_HISTORY = re.compile(r"db/wal_005/[0-9A-F]{8}\.history\.")
 # Also the later ones of a day, which the copy puts beside the first under their hash
 _VAULT = re.compile(r"vault/vault-\d{4}-\d\d-\d\d\.db(\.[0-9a-f]{32})?$")
 _HEARTBEAT = re.compile(r"vault/heartbeat-\d{4}-\d\d-\d\d\.json(\.[0-9a-f]{32})?$")
 _DATA = re.compile(r"data/data-\d{4}-\d\d-\d\d\.bundle(\.[0-9a-f]{32})?$")
 # A file you added, by the hash of its content
 _SOURCE = re.compile(r"sources/(?P<sha256>[0-9a-f]{64})$")
+# What the bundles only point at, by its hash, or its parts (`shared.backups`)
+_OBJECTS = f"data/{OBJECTS}/"
 _RELEASE = re.compile(r"release\.json(\.[0-9a-f]{32})?$")
 
 
@@ -79,6 +82,8 @@ class Fetched(BaseModel):
     release: dict[str, str] | None = None
     # For a test: the files you added that the bucket has whole, by their hash
     sources: list[str] = []
+    # And the objects of git LFS of the data folder
+    objects: list[str] = []
 
 
 @dataclass(frozen=True)
@@ -113,7 +118,7 @@ class Fetch:
         last = None
         if following and following[0].name["timeline"] == first["timeline"]:
             last = following[0].byte // _SEGMENT_BYTES
-        wanted = [each for path, each in there.items() if _is_needed(path, first, last)]
+        wanted = [each for path, each in there.items() if is_needed(path, first, last)]
         await self._get_all([(each, self._to / _path(each)) for each in wanted])
         return Fetched(backup=first["name"])
 
@@ -128,7 +133,10 @@ class Fetch:
         # Only once one was set up
         if any(map(_HEARTBEAT.match, there)):
             await self._get(_newest(there, _HEARTBEAT, "the heartbeat's addresses"), self._to / HEARTBEAT_FILE)
-        await self._get(_newest(there, _DATA, "your files"), self._to / DATA_FILE)
+        await self.bundle()
+        await self._get_all(
+            [(part, self._to / _path(part)) for parts in (await self._objects()).values() for part in parts]
+        )
         await self.sources(frozenset())
         return await self.database(None)
 
@@ -149,6 +157,23 @@ class Fetch:
                     raise NothingToFetchError(msg)
         return sorted(there)
 
+    async def bundle(self) -> None:
+        """Before the objects are listed: the copy sends those it points at first."""
+        await self._get(_newest(await self._there(), _DATA, "your files"), self._to / DATA_FILE)
+
+    async def check_objects(self) -> list[str]:
+        """Each object of git LFS must be whole. As it comes, never on the disk: one may be larger than the room there."""
+        there = await self._objects()
+        for sha256, parts in there.items():
+            digest = hashlib.sha256()
+            for part in parts:
+                async for chunk in self._s3.chunks(part.key):
+                    digest.update(chunk)
+            if digest.hexdigest() != sha256:
+                msg = "A file of your projects is damaged in the bucket"
+                raise NothingToFetchError(msg)
+        return sorted(there)
+
     async def check_vault(self, key: bytes | None) -> None:
         there = await self._there()
         with tempfile.TemporaryDirectory() as folder:
@@ -165,6 +190,15 @@ class Fetch:
         found = {_path(each): each for each in await self._s3.objects(BACKUPS_PREFIX)}
         return {path: each for path, each in found.items() if not {"", ".", ".."} & set(path.split("/"))}
 
+    async def _objects(self) -> dict[str, list[Stored]]:
+        """By its hash, each object of git LFS with its parts in order."""
+        found = {
+            path.removeprefix(_OBJECTS): each
+            for path, each in (await self._there()).items()
+            if path.startswith(_OBJECTS)
+        }
+        return {sha256: [found[name] for name in names] for sha256, names in whole_objects(found).items()}
+
     async def _full_backups(self, there: dict[str, Stored]) -> list[_Ended]:
         """
         The whole ones, the first to end first, as the last file of each says.
@@ -173,7 +207,7 @@ class Fetch:
         that Jess went back to and then left.
         """
         endings = [(name, each) for path, each in there.items() if (name := _SENTINEL.match(path))]
-        ended = await _at_once([partial(self._ended, name.groupdict(), each) for name, each in endings])
+        ended = await at_once([partial(self._ended, name.groupdict(), each) for name, each in endings])
         return sorted((each for each in ended if each is not None), key=lambda each: each.at)
 
     async def _ended(self, name: dict[str, str], ending: Stored) -> _Ended | None:
@@ -190,23 +224,7 @@ class Fetch:
         await self._s3.download(listed.key, path)
 
     async def _get_all(self, wanted: list[tuple[Stored, Path]]) -> None:
-        await _at_once([partial(self._get, listed, path) for listed, path in wanted])
-
-
-async def _at_once[T](calls: Sequence[Callable[[], Awaitable[T]]]) -> list[T]:
-    """Each call's answer, a few calls at a time. The first that fails stops the others."""
-    slots = asyncio.Semaphore(_AT_ONCE)
-
-    async def one(call: Callable[[], Awaitable[T]]) -> T:
-        async with slots:
-            return await call()
-
-    try:
-        async with asyncio.TaskGroup() as group:
-            tasks = [group.create_task(one(call)) for call in calls]
-    except ExceptionGroup as errors:
-        raise errors.exceptions[0] from None
-    return [task.result() for task in tasks]
+        await at_once([partial(self._get, listed, path) for listed, path in wanted])
 
 
 def bucket_and_key(text: str) -> tuple[Bucket, bytes]:
@@ -233,8 +251,9 @@ async def fetch(
             return Fetched()
         testing = Fetch(bucket, client, to)
         await testing.check_vault(key)
-        sources = await testing.check_sources()
-        return (await testing.database(None)).model_copy(update={"sources": sources})
+        await testing.bundle()
+        whole = {"sources": await testing.check_sources(), "objects": await testing.check_objects()}
+        return (await testing.database(None)).model_copy(update=whole)
     if asked.kit is None:
         getting = Fetch(saved()[0], client, to)
         fetched = await getting.database(asked.until)
@@ -268,21 +287,3 @@ def _newest(there: dict[str, Stored], pattern: re.Pattern[str], what: str) -> St
         msg = f"The bucket has no copy of {what}"
         raise NothingToFetchError(msg)
     return max(found, key=_written)
-
-
-def _number(segment: str) -> int:
-    """A segment's place in its timeline: 256 of them for each of the first 8 digits."""
-    return int(segment[:8], 16) * 256 + int(segment[8:], 16)
-
-
-def _is_needed(path: str, first: dict[str, str], last: int | None) -> bool:
-    """The full backup's own files, the changes from its start to `last`, and every timeline's history."""
-    if _HISTORY.match(path):
-        return True
-    if (wal := _WAL.match(path)) is not None:
-        number = _number(wal["segment"])
-        return wal["timeline"] == first["timeline"] and _number(first["segment"]) <= number <= (last or number)
-    parts = PurePosixPath(path).parts
-    return (
-        parts[:2] == ("db", "basebackups_005") and parts[2].removesuffix("_backup_stop_sentinel.json") == first["name"]
-    )

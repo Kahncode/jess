@@ -36,7 +36,7 @@ The API and the worker are two processes of one image (`jess/Dockerfile`), start
 | `python -m jess healthcheck api\|worker` | the container's health check: exit 0 when healthy |
 | `python -m jess setup-code` | a new setup code, printed on its own line: `jess setup-code` runs it in the `api` container |
 | `python -m jess secrets […]` | the `secrets` container: its service, or [one of its commands](#the-commands-of-secrets) |
-| `python -m jess data [save\|go-back\|return-to\|restore]` | the data repository while Jess is stopped, for `jess go-back` and `jess restore` |
+| `python -m jess data [save\|go-back\|return-to\|restore\|objects]` | the data repository while Jess is stopped, for `jess go-back`, `jess restore` and its test |
 | `python -m jess backups [now\|install-wal-g]` | the `backups` container: its nightly full backup, one now, or the one-shot step that gives PostgreSQL wal-g ([as built](../as-built/backups.md#local-backups)) |
 | `python -m jess home-probe` | whether the [home route](../as-built/home-route.md#the-self-check) still keeps out of your tailnet, as JSON: exits 1 if not; `jess doctor --security` reads it |
 | `python -m jess send-probe` | whether each mailbox's sign-in could send mail, as JSON; nothing is sent: `jess doctor --security` reads it |
@@ -129,13 +129,16 @@ umask to `002` before anything else, so files Jess writes are group-readable and
 
 ## The data repository
 
-The data folder is one git repository (§1.13), and `jess.data_repo` alone runs git in it.
+The data folder is one git repository (§1.13), and `jess.data_repo` alone runs git in it, with
+`jess/data_files.py` for the files of projects and `jess/data_lfs.py` for the large ones.
 
 - Only the commands of `jess/commands/brain/` write the pages of `brain/` ([as built](../as-built/brain.md)), those of
   `jess/commands/writing/` the page of `writing/` ([as built](../as-built/writing.md)), those of
   `jess/commands/library/` the script library in `skills/` ([as built](../as-built/scripts.md)), and those of
   `jess/commands/skills/` the skills in `skills/prose/` ([as built](../as-built/skills.md)).
-- Code that writes other files under `skills/`, `files/` or `theme/` then commits them, in a thread, as every call here
+- Only the place in Jess (`jess/commands/project_files/in_jess.py`) writes in `files/`: everything else goes through the
+  commands beside it ([as built](../as-built/project-files.md)).
+- Code that writes other files under `skills/` or `theme/` then commits them, in a thread, as every call here
   blocks:
 
 ```python

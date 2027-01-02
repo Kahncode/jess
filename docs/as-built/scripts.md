@@ -123,7 +123,8 @@ than what it takes didn't run, and has no row.
   trust ladder and change set, and is recorded in `tool_calls`. So undoing the turn takes back what its scripts changed
   in Jess, and an email raises [the card a chat's does](mail-replies.md).
 - **What it may call:** what it declares (`not_declared`), and the run that started it has (`not_granted`).
-  - `in_scripts.py` leaves out the tools that run programs or work on the task's files, those of
+  - `in_scripts.py` leaves out the tools that run programs or work on the task's files, those that take or save
+    [a project's files](project-files.md#what-a-run-reaches), those of
     [the web](web-research.md), the one that [hands work over](chat.md#work-in-the-background), the one that starts
     [work on a task](own-tasks.md#what-starts-it), those of [skills](skills.md) and of the theme's draft, the one that
     proposes a planning rule in your own words, [`tell_me_when`](watching.md#asking) and

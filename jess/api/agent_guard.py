@@ -26,7 +26,6 @@ from jess.api.guard import (
     AGENT_STATE,
     SAFE_METHODS,
     USER_STATE,
-    WRITE_SESSION_STATE,
     Right,
     agents_right,
     later_answer,
@@ -34,6 +33,7 @@ from jess.api.guard import (
     refusal,
 )
 from jess.api.web_app import is_api
+from jess.api.write_transaction import WRITE_SESSION_STATE
 from jess.commands.agent_keys.letting_in import let_in
 from jess.commands.captures.files import MEGABYTE
 from jess.db.agent import Agent

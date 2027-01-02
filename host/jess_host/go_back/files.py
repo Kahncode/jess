@@ -115,10 +115,18 @@ class SystemBackups:
     def files_return_to(self, commit: str) -> None:
         self._data("return-to", commit)
 
-    def restore_files(self, bundle: Path) -> None:
-        self.one_shot(
-            "worker", "data", "restore", "/fetched/data.bundle", volumes=[f"{bundle}:/fetched/data.bundle:ro"]
-        )
+    def restore_files(self, bundle: Path, objects: Path | None) -> None:
+        """`objects`: the folder of the large files the bundle only points at; None: there are none."""
+        volumes, given = [f"{bundle}:/fetched/data.bundle:ro"], ["/fetched/data.bundle"]
+        if objects is not None:
+            volumes.append(f"{objects}:/fetched/lfs:ro")
+            given.append("/fetched/lfs")
+        self.one_shot("worker", "data", "restore", *given, volumes=volumes)
+
+    def objects_named(self, folder: Path) -> frozenset[str]:
+        """The large files that the bundle fetched there points at, by their hash. The `jess` user owns the folder."""
+        listed = self.one_shot("worker", "data", "objects", "/fetched/data.bundle", volumes=[f"{folder}:/fetched"])
+        return frozenset(listed.split())
 
     def move(self, path: Path, to: Path) -> None:
         try:
@@ -211,6 +219,28 @@ def keep_sources(fetched: Path, root: Path) -> None:
     except OSError as error:
         msg = f"The files you added can't be put in place: {error.strerror}"
         raise UpdateError(msg) from error
+
+
+def keep_objects(fetched: Path, root: Path, jess: tuple[int, int]) -> Path | None:
+    """
+    The large files of the data folder, fetched by the `jess` user, among the local copies. None: there are none.
+
+    Named by their content, as the files you added.
+    """
+    folder, to = fetched / "data" / "lfs", root / layout.OBJECT_BACKUPS
+    if not folder.exists():
+        return None
+    try:
+        to.mkdir(exist_ok=True)
+        os.chown(to, *jess)
+        to.chmod(0o2770)
+        for path in folder.iterdir():
+            path.chmod(0o640)
+            path.replace(to / path.name)
+    except OSError as error:
+        msg = f"The files of your projects can't be put in place: {error.strerror}"
+        raise UpdateError(msg) from error
+    return to
 
 
 def give_to_postgres(folder: Path, group: int = layout.POSTGRES_ID) -> None:
