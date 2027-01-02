@@ -19,6 +19,7 @@ import { useNow } from "@/shell/now";
 import { useUndo } from "@/shell/undo-context";
 import { CapCard } from "./cap-card";
 import { ChatCard } from "./chat-card";
+import { ConnectCard, Connected } from "./connect-card";
 import { type Chat, type Message, sortOut } from "./data";
 import { HandedWork } from "./handed-work";
 import { CardInHand, ClosedCard } from "./inbox-cards";
@@ -34,6 +35,7 @@ import {
   inHand,
   preparedWords,
   ranIn,
+  toConnect,
   workSteps,
 } from "./words";
 
@@ -251,6 +253,10 @@ export function Thread(props: ThreadProps) {
           }
         />
       )}
+      {toConnect(chat).map((view) => (
+        <ConnectCard key={view.id} view={view} back={back} />
+      ))}
+      <Connected chat={chat} />
       <HandedWork chat={chat} back={back} />
       <CardInHand chat={chat} back={back} />
       {caught

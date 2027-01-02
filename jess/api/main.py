@@ -48,6 +48,7 @@ from jess.api.mail import router as mail_router
 from jess.api.manifest import router as manifest_router
 from jess.api.mcp import router as mcp_router
 from jess.api.mcp_apis import router as mcp_apis_router
+from jess.api.mcp_found import router as mcp_found_router
 from jess.api.mcp_local import router as mcp_local_router
 from jess.api.models import router as models_router
 from jess.api.notifications import router as notifications_router
@@ -173,6 +174,7 @@ def _all_routes() -> APIRouter:
         mail_router,
         mcp_router,
         mcp_apis_router,
+        mcp_found_router,
         mcp_local_router,
         people_router,
         places_router,

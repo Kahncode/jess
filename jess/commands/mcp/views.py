@@ -41,6 +41,8 @@ class ToolView(BaseModel):
     deletes: bool
     # You let Jess use it
     on: bool
+    # It searches the web in Jess's place, while the settings say that a connection does
+    searches: bool
     state: ToolState
     # What to say yes to, once it changed or is new
     offered: str | None
@@ -243,6 +245,7 @@ def _tool(row: McpToolRow) -> ToolView:
         acts=shown.acts,
         deletes=shown.deletes,
         on=row.is_on,
+        searches=row.searches,
         state=ToolState.GONE if row.gone else state,
         offered=offered.digest() if offered else None,
         differences=differences(accepted, offered) if offered else [],

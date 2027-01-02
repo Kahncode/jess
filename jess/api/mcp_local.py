@@ -17,8 +17,8 @@ from jess.api.guard import USER_STATE, relayed
 from jess.api.secrets import VALUE_BODY, SecureField, read_value
 from jess.api.written import Written
 from jess.commands.mcp.local.commands import AcceptVersion, Hosts, SetHosts
-from jess.commands.mcp.local.configuration import NotAConfigurationError
 from jess.commands.mcp.local.connecting import ReadConfiguration, connect, look_for_version, open_field
+from jess.commands.mcp.local.taken import NotAConfigurationError
 from jess.commands.mcp.managing import change
 from jess.commands.mcp.views import ServerView, read_server
 from jess.jobs import Work

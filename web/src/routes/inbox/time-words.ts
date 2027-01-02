@@ -89,6 +89,14 @@ export function footOf(
   return undefined;
 }
 
+/** When a card is to be answered by, or the line its kind has instead. */
+export function decideBy(card: Card, soon: boolean, format: Formatter) {
+  const own = footOf(card, soon, format);
+  if (own) return own;
+  if (!card.decide_by) return { text: "No rush" };
+  return { text: `Decide by ${format.when(card.decide_by)}`, soon };
+}
+
 /** How often you said yes to what Jess offers to do without asking. */
 export const inARow = (yeses: number) => `You said yes ${String(yeses)} times in a row`;
 
@@ -150,7 +158,12 @@ export function iconOf(card: Card): IconName | undefined {
   if (card.kind === MISSED) return "history";
   if (PLAN.includes(card.kind) || besideOf(card, "rule") || isWeeklyReview(card)) return "cal";
   if (besideOf(card, "model") ?? besideOf(card, "allow")?.answers) return "sliders";
-  if (besideOf(card, "home_route")) return "plug";
+  if (
+    besideOf(card, "home_route") ??
+    besideOf(card, "found_connection") ??
+    besideOf(card, "server")
+  )
+    return "plug";
   if (besideOf(card, "change")) return "edit";
   if (besideOf(card, "label") ?? besideOf(card, "allow") ?? besideOf(card, "agent")) return "plus";
   if (card.kind === FAILED || isRestoreTest(card) || isEnded(card)) return "warn";

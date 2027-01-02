@@ -18,6 +18,7 @@ from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ChoosePayload, Option, Template
 from jess.commands.decisions.views import DecisionView, database_now
 from jess.commands.layer import Actor, Command, execute
+from jess.commands.mcp.finding.rows import matter_of_server
 from jess.commands.mcp.pins import Pin
 from jess.commands.mcp.views import ServerNotFoundError, read_server_row, tool_rows
 from jess.commands.runs.cards import when
@@ -93,8 +94,10 @@ async def follow_server(session: AsyncSession, server_id: UUID) -> None:
 
 
 async def close_server_cards(session: AsyncSession, server_id: UUID, name: str) -> None:
-    for kind in (ServerEnded, ServerChanged):
-        await _close(session, f"{kind.name}:{server_id}", f"{name} was removed")
+    """It was removed: those above, and the one that waited for your yes to it."""
+    about = [f"{kind.name}:{server_id}" for kind in (ServerEnded, ServerChanged)]
+    for matter in (*about, matter_of_server(server_id)):
+        await _close(session, matter, f"{name} was removed")
 
 
 async def _raise_ended(session: AsyncSession, row: McpServerRow) -> None:

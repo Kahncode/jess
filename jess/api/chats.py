@@ -10,7 +10,6 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Request, Response
-from pydantic import BaseModel, ConfigDict
 
 from jess.api.dependencies import Session
 from jess.api.guard import unlogged
@@ -18,9 +17,8 @@ from jess.chat.pictures import read_picture
 from jess.chat.sending import (
     ChangeChat,
     NewChat,
-    Pictures,
+    NewMessage,
     Sent,
-    Words,
     change_chat,
     create_chat,
     delete_chat,
@@ -41,6 +39,9 @@ _HELD: dict[int | str, dict[str, Any]] = {
         "description": "`might_be_a_key`: it looks random, at `places`. Nothing was kept: send it with `send_anyway`. "
         "`no_vision`: the chat's model can't see the pictures"
     },
+    HTTPStatus.UNPROCESSABLE_CONTENT: {
+        "description": "`not_a_configuration`: it holds one of another assistant that can't be read. Nothing was kept"
+    },
     HTTPStatus.REQUEST_ENTITY_TOO_LARGE: {"description": "`too_large`: a picture over the limit"},
     HTTPStatus.UNSUPPORTED_MEDIA_TYPE: {
         "description": "`wrong_type`: not a JPEG, PNG, WebP or GIF, or not what it says"
@@ -52,13 +53,6 @@ _PICTURE_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": "default-src 'none'; sandbox",
 }
-
-
-class NewMessage(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    text: Words
-    pictures: Pictures = []
-    send_anyway: bool = False
 
 
 @router.get("")
@@ -74,7 +68,7 @@ async def get_chats(
 async def new_chat(request: Request, session: Session, body: NewChat) -> Sent:
     """Open a chat, on items or on a setup guide, and say the first thing in it, if there is one."""
     turns: Turns = request.app.state.turns
-    sent = await create_chat(session, body)
+    sent = await create_chat(session, request.app.state.secrets, body)
     await turns.start_after(session, sent.run_id)
     return sent
 
@@ -130,7 +124,7 @@ async def stop_handed_work(request: Request, session: Session, chat_id: UUID, wo
 async def send_message(request: Request, session: Session, chat_id: UUID, body: NewMessage) -> Sent:
     """While a turn is at work, it reads this at its next step (`waits`), or the next turn does (D102)."""
     turns: Turns = request.app.state.turns
-    sent = await send(session, chat_id, body.text, body.pictures, send_anyway=body.send_anyway)
+    sent = await send(session, request.app.state.secrets, chat_id, body)
     if sent.waits and sent.run_id is not None:
         # It may be waiting for an answer, which this takes the place of
         turns.wake_after(session, sent.run_id)

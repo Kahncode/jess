@@ -17,9 +17,11 @@ MOST_LENGTH = 2_000
 _WHOLE = re.compile(r"https?://[^\s<>\"'`\\^{|}\x00-\x1f\x7f]+", re.IGNORECASE)
 # A page's link, as `read_page.py` writes it: whole, whatever it ends with
 _LINKED = re.compile(r"\]\((https?://[^\s()<>]+)\)", re.IGNORECASE)
-# As people write one: example.com/rates
+# As people write one: example.com/rates, or 192.0.2.1/rates
 _BARE = re.compile(
-    r"(?<![\w@./:-])(?:[a-z0-9-]{1,63}\.)+[a-z]{2,63}(?::\d{1,5})?(?:/[^\s<>\"'`\\^{|}]*)?", re.IGNORECASE
+    r"(?<![\w@./:-])(?:(?:[a-z0-9-]{1,63}\.)+[a-z]{2,63}|\d{1,3}(?:\.\d{1,3}){3})(?::\d{1,5})?"
+    r"(?:[/?#][^\s<>\"'`\\^{|}]*)?",
+    re.IGNORECASE,
 )
 _ENDS = ".,;:!?…'*_"
 _PAIRS = {")": "(", "]": "["}
@@ -90,12 +92,14 @@ def same(address: str) -> str:
 def addresses_in(text: str, *, bare: bool = False) -> set[str]:
     """Those written in it. `bare`: also those without https://, as people write them."""
     found = {same(each) for each in _LINKED.findall(text)}
-    text = _LINKED.sub("] ", text)
-    found |= {same(_trimmed(each.group())) for each in _WHOLE.finditer(text)}
-    if bare:
-        without = _WHOLE.sub(" ", text)
-        found |= {f"https://{same(_trimmed(each.group()))}" for each in _BARE.finditer(without)}
-    return found
+    found |= {same(_trimmed(each.group())) for each in _WHOLE.finditer(_LINKED.sub("] ", text))}
+    return found | {same(each) for each in bare_in(text)} if bare else found
+
+
+def bare_in(text: str) -> set[str]:
+    """Those written without https://, which they are given here, with the place on the page."""
+    without = _WHOLE.sub(" ", _LINKED.sub("] ", text))
+    return {f"https://{_trimmed(each.group())}" for each in _BARE.finditer(without)}
 
 
 def _trimmed(address: str) -> str:

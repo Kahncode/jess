@@ -32,14 +32,18 @@ from jess.web.report import Findings, Report, report_of
 _NOT_YOURS = "It came from something someone else wrote: only the user can have it opened, by writing it here"
 
 
-async def research(held: HeldRun, question: str, clock: Callable[[], datetime]) -> Report:
-    web = OnTheWeb()
+async def on_the_web(held: HeldRun, question: str) -> OnTheWeb:
+    """What a researcher of this question starts with: the addresses in it that it may open."""
     async with held.work().transaction() as session:
         asked = addresses_in(question, bare=True)
         given = await may_open(session, held, asked) if asked else asked
+    return OnTheWeb(given=set(given), unread=_unread(question, asked - given))
+
+
+async def research(held: HeldRun, question: str, clock: Callable[[], datetime]) -> Report:
+    web = await on_the_web(held, question)
 
     def prepare(researcher: HeldRun) -> None:
-        web.given, web.unread = set(given), _unread(question, asked - given)
         researcher.web = web
 
     task = SubTask(

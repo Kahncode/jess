@@ -107,8 +107,8 @@ OF_WATCHES = {"conditions.look"}
 TESTED_APART = OF_MAIL | OF_ITS_WORK | OF_UPKEEP | OF_SOURCES | OF_IMPORTS | OF_WATCHES | OF_MEETINGS
 # Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `routine` and `part_try` rows,
 # and of the `background` row for a chat's work and a task's, less what each may not (test_handed_work_security.py,
-# test_task_work_security.py). The one that groups an import has those of the `import` row, and the one that reads an
-# API's description none, as it starts a researcher: test_apis.py. So does the one that looks something up before a task,
+# test_task_work_security.py). The one that groups an import has those of the `import` row, and the two that look up how
+# something connects none, as they start a researcher: test_apis.py, test_finding_connections.py. So does the one that looks something up before a task,
 # a model's own run with no tool: test_task_research.py. The one that reads an app you connected has none either: its
 # script's only read that app (test_import_from_apps_security.py)
 AGENT_JOBS = {
@@ -118,6 +118,7 @@ AGENT_JOBS = {
     "items.work",
     "items.research",
     "connections.describe_api",
+    "connections.find",
     "imports.group_run",
     "imports.fetch_run",
 }

@@ -25,7 +25,7 @@ class UserSettings(Base):
         CheckConstraint("slow_burn_a_week BETWEEN 1 AND 7", name="slow_burn_a_week"),
         CheckConstraint("slow_burn_under_way BETWEEN 1 AND 7", name="slow_burn_under_way"),
         CheckConstraint("notify_limit BETWEEN 1 AND 100", name="notify_limit"),
-        CheckConstraint("web_search IN ('jess', 'provider')", name="web_search"),
+        CheckConstraint("web_search IN ('jess', 'provider', 'connection')", name="web_search"),
         CheckConstraint("upkeep IN ('weekly', 'monthly', 'off')", name="upkeep"),
     )
 
