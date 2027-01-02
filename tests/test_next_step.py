@@ -71,6 +71,11 @@ async def _blocker_done(session: AsyncSession, ids: Ids) -> None:
     await run(session, Complete(item_id=ids["Second"]))
 
 
+async def _project_after_its_own(session: AsyncSession, ids: Ids) -> None:
+    """What a project waits for in itself holds nothing else in it."""
+    await block(session, ids["Second"], ids["Project"])
+
+
 async def _part_held(session: AsyncSession, ids: Ids) -> None:
     """What is in something held is held with it."""
     await block(session, ids["Second"], ids["Part"])
@@ -116,6 +121,7 @@ CASES: list[tuple[Arrange, tuple[str, list[str]] | None]] = [
     (_first_waits, ("step", ["Second"])),
     (_first_blocked, ("step", ["Second"])),
     (_blocker_done, ("step", ["First"])),
+    (_project_after_its_own, ("step", ["First"])),
     (_part_held, ("blocked", ["Second"])),
     (_all_wait, ("waiting", ["Marta", "Paul"])),
     (_all_after, ("blocked", ["Get the permit"])),

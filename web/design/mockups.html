@@ -3340,16 +3340,18 @@ const Plan = (() => {
 // Plan: what blocks an item and what it blocks (D220). Links to other items, as many as needed, never text.
 (() => {
   const STATES = { done: 'Done', active: 'In progress', waiting: 'Waiting', '': 'Planned' };
-  const line = (editing, kind) => ([name, state, when]) => `<div class="p-line"><span class="grow"><a class="link" href="#item">${name}</a><br><span class="small muted num">${STATES[state]}${when ? `, ${when}` : ''}</span></span>${editing ? `<button class="btn sm" aria-label="Remove ${name} from ${kind}">Remove</button>` : ''}</div>`;
+  const line = (editing, kind) => ([name, state, when]) => `<div class="p-line"><span class="grow"><a class="link" href="#item">${name}</a><br><span class="small muted num">${STATES[state]}${when ? `${state === 'waiting' ? ' on' : ','} ${when}` : ''}</span></span>${editing ? `<button class="btn sm" aria-label="Remove ${name} from ${kind}">Remove</button>` : ''}</div>`;
   const find = label => `<div class="field">${icon('search')}<input aria-label="${label}" placeholder="${label}"></div>`;
   const list = (title, rows, editing) => (rows.length || editing ? `<div>${title === 'Blocks' ? '<span class="label">It blocks</span>' : rows.length ? '' : '<p class="muted">Nothing.</p>'}${rows.map(line(editing, title.toLowerCase())).join('')}${editing ? find(title === 'Blocked by' ? 'Add what has to come first' : 'Add what has to wait') : ''}</div>` : '');
-  const loop = '<div class="warn" role="alert">"Book the installer" already waits for this one. Two tasks can\'t wait for each other.</div>';
-  /** The part of the page. `it.blocked`: { by, holds }, each [name, state, when]. */
+  const loop = '<div class="warn" role="alert">"Book the installer" already waits for "Measure the wall", which waits for this one. They can\'t wait for each other.</div>';
+  /* What it is in waits for something: so does this, which has no link of its own. */
+  const inside = ([above, name]) => `<p class="small">Not planned before <a class="link" href="#item">${name}</a>: "${above}", which this is in, waits for it.</p>`;
+  /** The part of the page. `it.blocked`: { by, holds }, each [name, state, when], and `above`, each [what it is in, name]. */
   Plan.blocked = it => {
-    const { by = [], holds = [] } = it.blocked || {}, editing = ['blocked', 'blocked-loop'].includes(it.more);
-    if (!by.length && !holds.length && !editing) return '';
+    const { by = [], holds = [], above = [] } = it.blocked || {}, editing = ['blocked', 'blocked-loop'].includes(it.more);
+    if (!by.length && !holds.length && !above.length && !editing) return '';
     const waits = by.filter(b => b[1] !== 'done').length;
-    return `<section class="p-section" data-from="setup"><div class="row"><h2 class="grow">Blocked by</h2><button class="btn sm" data-more="${editing ? 'close' : 'blocked'}">${editing ? 'Done' : 'Edit'}</button></div>${waits && !editing ? `<p class="small">Not planned before ${waits === 1 ? 'the one' : `the ${waits}`} still open below.</p>` : ''}${list('Blocked by', by, editing)}${it.more === 'blocked-loop' ? loop : ''}${list('Blocks', holds, editing)}</section>`;
+    return `<section class="p-section" data-from="setup"><div class="row"><h2 class="grow">Blocked by</h2><button class="btn sm" data-more="${editing ? 'close' : 'blocked'}">${editing ? 'Done' : 'Edit'}</button></div>${waits && !editing ? `<p class="small">Not planned before ${waits === 1 ? 'the one' : `the ${waits}`} still open below.</p>` : ''}${editing ? '' : above.map(inside).join('')}${list('Blocked by', by, editing)}${it.more === 'blocked-loop' ? loop : ''}${list('Blocks', holds, editing)}</section>`;
   };
 })();
 </script>
@@ -3363,7 +3365,7 @@ const Plan = (() => {
     'Compare boiler quotes': {
       kind: 'task', parent: 'Home repairs', state: ['', 'Planned, moved three times'], owner: 'You',
       facts: [['When', 'Sat 19/12, 10:00'], ['Takes', '45 min. You said 30 min'], ['Can happen', can(['half', 'half', 'half', 'half', 'half', 'on', 'on'], 'Evenings and weekends')], ['Where', 'Home'], ['Priority', 'Medium'], ['Label', 'Home']],
-      blocked: { by: [['Boiler access', 'waiting', 'on Mr. Brandt'], ['Ask for a second quote', 'done', 'Thu 10/12']], holds: [['Book the installer', '', 'Mon 04/01']] },
+      blocked: { by: [['Boiler access', 'waiting', 'Mr. Brandt'], ['Ask for a second quote', 'done', 'Thu 10/12']], holds: [['Book the installer', '', 'Mon 04/01']] },
       docBy: 'Jess, Thu 10/12',
       doc: `Two quotes are in, and they are closer than they look: the first leaves out taking the old boiler away. <span class="sure claimed">The old one is from 2004</span>, so it needs replacing this winter.
 
@@ -3793,7 +3795,7 @@ const Plan = (() => {
     return draw;
   };
 
-  const PAGES = { Task: 'Compare boiler quotes', 'Simple task': 'Call the bank about the rate', "Jess's task": 'Find three examples', 'Jess paused': 'Compare boiler quotes', Project: 'Northwind workshop', Goal: 'Run 10 km by June', 'Goal, behind': 'Save €6,000 in 2027', 'Goal, no number yet': 'Learn Portuguese', 'More menu': 'Compare boiler quotes', 'Wait for someone': 'Compare boiler quotes', Labels: 'Compare boiler quotes', 'Writing notes': 'Compare boiler quotes', 'Notes, preview': 'Compare boiler quotes', 'Notes changed elsewhere': 'Compare boiler quotes', 'Finish a project': 'Northwind workshop', 'Blocked by': 'Compare boiler quotes', 'Would go in a circle': 'Compare boiler quotes', Repeat: 'Car inspection', 'Repeat on weekdays': 'Water the plants', 'Repeat, then end': 'Water the plants', 'Repeat at several times': 'Water the plants', 'Repeat every few hours': 'Water the plants', 'Repeat in a month': 'Water the plants', 'Repeat in chosen months': 'Water the plants', 'Repeat, after': 'Oil change', 'On a schedule, late': 'Car inspection', 'After it\'s done': 'Oil change', 'Skip if missed': 'Water the plants', 'Move one time': 'Water the plants', 'Remind me': 'Call the bank about the rate', 'Remind me, when': 'Invite the last guests', 'Choose a place': 'Oil change', 'Choose a place, no map': 'Oil change', 'When it can happen': 'Call the bank about the rate', 'When a project can happen': 'Contoso quote', 'Who it is with': 'Check the numbers together', 'No time in common': 'Check the numbers together' };
+  const PAGES = { Task: 'Compare boiler quotes', 'Simple task': 'Call the bank about the rate', "Jess's task": 'Find three examples', 'Jess paused': 'Compare boiler quotes', Project: 'Northwind workshop', Goal: 'Run 10 km by June', 'Goal, behind': 'Save €6,000 in 2027', 'Goal, no number yet': 'Learn Portuguese', 'More menu': 'Compare boiler quotes', 'Wait for someone': 'Compare boiler quotes', Labels: 'Compare boiler quotes', 'Writing notes': 'Compare boiler quotes', 'Notes, preview': 'Compare boiler quotes', 'Notes changed elsewhere': 'Compare boiler quotes', 'Finish a project': 'Northwind workshop', 'Blocked by': 'Compare boiler quotes', 'Would go in a circle': 'Compare boiler quotes', 'Its project is blocked': 'Call the bank about the rate', Repeat: 'Car inspection', 'Repeat on weekdays': 'Water the plants', 'Repeat, then end': 'Water the plants', 'Repeat at several times': 'Water the plants', 'Repeat every few hours': 'Water the plants', 'Repeat in a month': 'Water the plants', 'Repeat in chosen months': 'Water the plants', 'Repeat, after': 'Oil change', 'On a schedule, late': 'Car inspection', 'After it\'s done': 'Oil change', 'Skip if missed': 'Water the plants', 'Move one time': 'Water the plants', 'Remind me': 'Call the bank about the rate', 'Remind me, when': 'Invite the last guests', 'Choose a place': 'Oil change', 'Choose a place, no map': 'Oil change', 'When it can happen': 'Call the bank about the rate', 'When a project can happen': 'Contoso quote', 'Who it is with': 'Check the numbers together', 'No time in common': 'Check the numbers together' };
   const MORE = { 'More menu': 'menu', 'Wait for someone': 'wait', Labels: 'labels', 'Finish a project': 'finish', 'Blocked by': 'blocked', 'Would go in a circle': 'blocked-loop', Repeat: 'repeat', 'Repeat on weekdays': 'repeat-week', 'Repeat, then end': 'repeat-ends', 'Repeat at several times': 'repeat-times', 'Repeat every few hours': 'repeat-hours', 'Repeat in a month': 'repeat-month', 'Repeat in chosen months': 'repeat-year', 'Repeat, after': 'repeat-after', 'Move one time': 'move-one', 'Remind me': 'remind', 'Remind me, when': 'remind-when', 'Choose a place': 'place', 'Choose a place, no map': 'place-typed', 'When it can happen': 'can-happen', 'When a project can happen': 'can-happen', 'Who it is with': 'people', 'No time in common': 'people-never' };
   screen({
     id: 'item', group: 'Plan', name: 'Task, project or goal', tab: 'Projects',
@@ -3806,6 +3808,7 @@ const Plan = (() => {
       if (state === 'Jess paused') store[PAGES[state]].jess.paused = true;
       const it = Plan.find(PAGES[state], store);
       it.more = MORE[state];
+      if (state === 'Its project is blocked') it.blocked = { above: [['Buy the apartment', 'Get the survey']] };
       if (state === 'No time in common') it.facts = it.facts.map(f => (f[0] === 'Can happen' ? ['Can happen', 'Never: no time in common'] : f));
       it.writing = { 'Writing notes': 'Write', 'Notes, preview': 'Preview' }[state];
       it.conflict = state === 'Notes changed elsewhere';

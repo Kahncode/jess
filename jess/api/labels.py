@@ -79,7 +79,11 @@ async def unlabel_item(session: Session, item_id: UUID, label_id: UUID) -> Writt
 
 @router.post("/links", responses=REFUSED)
 async def link(session: Session, body: Link) -> Written[LinkView]:
-    """Refused with 409 `blocks_loop` when the items would block each other, even through others."""
+    """
+    Refused with 409 `blocks_loop` when the items would block each other, even through others: `chain` says through which.
+
+    And with 409 `blocks_what_is_in_it` when the one that waits is in the other.
+    """
     return await run(session, body)
 
 

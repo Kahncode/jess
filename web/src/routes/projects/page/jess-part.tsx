@@ -17,6 +17,7 @@ import { timeOrWhen } from "@/routes/inbox/time-words";
 import { useFormat } from "@/shell/format";
 import type { Detail } from "../data";
 import { OPEN } from "../search";
+import { named } from "../words";
 import { type Changes, useItemWrites } from "../writes";
 import { type Step, useJessSteps } from "./jess-steps";
 import { KIND_WORD } from "./more";
@@ -36,8 +37,20 @@ const HELD: Record<Held, string> = {
   limit: "I reached a spending limit. I go on once it allows.",
 };
 
+/** Blocked, by what: itself, or what it is in. */
+function heldWords(item: Detail, by: Held): string {
+  const blockers = item.links
+    .filter((each) => each.kind === "blocks" && each.direction === "from")
+    .map((each) => each.item)
+    .filter(({ status }) => OPEN.includes(status));
+  const all = [...blockers, ...item.waits_above.map(({ blocker }) => blocker)];
+  const titles = [...new Set(all.map(({ title }) => `"${title}"`))];
+  if (by !== "blocked" || !titles.length) return HELD[by];
+  return `I start once ${named(titles)} ${titles.length > 1 ? "are" : "is"} done.`;
+}
+
 /** What Jess is at on it now, or what it waits for. */
-function Now({ work }: { work: Schemas["JessAtWork"] }) {
+function Now({ item, work }: { item: Detail; work: Schemas["JessAtWork"] }) {
   const format = useFormat();
   if (work.state === "working")
     return <Working words={work.doing ?? `On it since ${timeOrWhen(format, work.since)}`} />;
@@ -51,7 +64,11 @@ function Now({ work }: { work: Schemas["JessAtWork"] }) {
         .
       </p>
     );
-  return <p role="status">{work.held_by ? HELD[work.held_by] : "I start on it in a minute."}</p>;
+  return (
+    <p role="status">
+      {work.held_by ? heldWords(item, work.held_by) : "I start on it in a minute."}
+    </p>
+  );
 }
 
 function Steps({ steps, run }: { steps: Step[]; run: (write: () => Promise<unknown>) => void }) {
@@ -162,7 +179,7 @@ export function JessPart({ item }: { item: Detail }) {
   const title = `${name} on this ${KIND_WORD[item.preset]}`;
   let body: ReactNode = (
     <>
-      {work && <Now work={work} />}
+      {work && <Now item={item} work={work} />}
       {steps.length > 0 && <Steps steps={steps} run={run} />}
       {idle && <p className="muted">Nothing planned here.</p>}
     </>

@@ -91,6 +91,24 @@ function contentWrites(send: Send) {
   };
 }
 
+/** What blocks what. */
+function blockWrites(send: Send) {
+  return {
+    /** Refused with `blocks_loop`, and the `chain` it would close, when they would wait for each other. */
+    block: (from: string, to: string) =>
+      send((init) =>
+        api.POST("/api/links", {
+          body: { kind: "blocks", from_item_id: from, to_item_id: to },
+          ...init,
+        }),
+      ),
+    unblock: (linkId: string) =>
+      send((init) =>
+        api.DELETE("/api/links/{link_id}", { params: { path: { link_id: linkId } }, ...init }),
+      ),
+  };
+}
+
 /** Labels on and off, and comments in the log. */
 function labelWrites(send: Send) {
   return {
@@ -166,7 +184,12 @@ export function useItemWrites() {
       void queryClient.invalidateQueries({ queryKey: ["rules"] });
       return done;
     };
-    return { ...contentWrites(send), ...labelWrites(send), ...lifeWrites(send) };
+    return {
+      ...contentWrites(send),
+      ...blockWrites(send),
+      ...labelWrites(send),
+      ...lifeWrites(send),
+    };
   }, [write, queryClient]);
 }
 

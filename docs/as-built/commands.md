@@ -16,6 +16,28 @@ How to write a command or a card: [commands and decision cards](../guides/comman
 - **Nothing is deleted:** dropping marks the open items under the item with one `drop_id`, and bringing it back restores
   exactly those, waits included.
 
+### What blocks an item
+
+A link of kind `blocks` (D220, `jess/commands/items/links.py`): one item has to be done before another.
+
+- **Which count:** those neither done nor dropped. A dropped or finished one stays as a link, and counts again once it
+  is brought back.
+- **What is in a blocked item** waits with it, but never for its neighbor: when a project waits for one of its own
+  tasks, its other tasks don't.
+- **On its page:** `GET /api/items/{id}` gives each link's other item with its state, its next planned time, when it was
+  done and whom it waits on; and in `waits_above`, what the item waits for by what it is in.
+- **Changed** by `POST /api/links` and `DELETE /api/links/{id}`, each with Undo. Refused, with the items' names:
+  - `blocks_loop`, when they would wait for each other: `chain` has each item that already waits for the next. A key of
+    another agent's gets only those it can see;
+  - `blocks_what_is_in_it`, when the one that would wait is in the other.
+- **In chats and runs:** `items_read` reads them and `items_set_blockers` adds and removes them
+  (`jess/tools/blockers.py`), found by name with `items_search`. `items_split` links the steps it adds. Another agent's
+  key changes them with `after` ([agents' keys](agent-keys.md)).
+- **Followed by** [the plan](replanning.md#replanning), [the next step](next-step.md) and
+  [Jess's own tasks](own-tasks.md#what-holds-it).
+- **On screen:** [the item's page](web-plan.md#what-blocks-it).
+- **Tests:** `tests/test_blockers.py`, `tests/test_items.py`, `tests/test_next_step.py`.
+
 ## The command layer
 
 In `jess/commands/`. Every write goes through a command.
@@ -82,7 +104,7 @@ In `jess/commands/`. Every write goes through a command.
 | `items.change_parent` | |
 | `items.move_to_space` | |
 | `items.move_space_contents` | |
-| `items.link` | |
+| `items.link` | [what blocks an item](#what-blocks-an-item), and what serves a goal |
 | `items.unlink` | |
 | `items.set_people` | [who it is with](people.md) |
 | `people.*` | [people and companies](people.md) |

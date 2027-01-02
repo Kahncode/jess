@@ -7,7 +7,7 @@
     'Compare boiler quotes': {
       kind: 'task', parent: 'Home repairs', state: ['', 'Planned, moved three times'], owner: 'You',
       facts: [['When', 'Sat 19/12, 10:00'], ['Takes', '45 min. You said 30 min'], ['Can happen', can(['half', 'half', 'half', 'half', 'half', 'on', 'on'], 'Evenings and weekends')], ['Where', 'Home'], ['Priority', 'Medium'], ['Label', 'Home']],
-      blocked: { by: [['Boiler access', 'waiting', 'on Mr. Brandt'], ['Ask for a second quote', 'done', 'Thu 10/12']], holds: [['Book the installer', '', 'Mon 04/01']] },
+      blocked: { by: [['Boiler access', 'waiting', 'Mr. Brandt'], ['Ask for a second quote', 'done', 'Thu 10/12']], holds: [['Book the installer', '', 'Mon 04/01']] },
       docBy: 'Jess, Thu 10/12',
       doc: `Two quotes are in, and they are closer than they look: the first leaves out taking the old boiler away. <span class="sure claimed">The old one is from 2004</span>, so it needs replacing this winter.
 

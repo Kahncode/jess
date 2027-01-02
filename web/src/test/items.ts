@@ -78,6 +78,10 @@ export class FakeItems {
   private before: () => void = () => undefined;
   readonly sent: { method: string; path: string; body: unknown }[] = [];
   private made = 0;
+  /** What blocks what. */
+  links: { id: string; from: string; to: string }[] = [];
+  /** Why the next link is refused: the chain it would close. */
+  loop: string[] | null = null;
   /** What the people of an item are called, by their ids. */
   readonly names: Record<string, string> = {};
 
@@ -97,11 +101,37 @@ export class FakeItems {
       ...stored,
       parent: parent ? { id: parent.id, title: parent.title } : null,
       children: this.under(stored.id),
-      links: [],
+      links: this.linksOf(stored.id),
+      waits_above: [],
       waits: [],
       log: [],
       repeat: this.times.repeatOf(stored.id),
     };
+  }
+
+  private linksOf(id: string): Schemas["LinkOut"][] {
+    return this.links.flatMap((link) => {
+      const other = this.items.get(link.from === id ? link.to : link.from);
+      if (!other || (link.from !== id && link.to !== id)) return [];
+      const { title, status, done_at, wait } = other;
+      const waiting_on = wait ? { item_id: other.id, who: wait.who } : null;
+      const now = { starts_at: null, on_date: null, done_at, waiting_on };
+      const direction = link.from === id ? ("to" as const) : ("from" as const);
+      const item = { id: other.id, title, status, ...now };
+      return [{ id: link.id, kind: "blocks" as const, direction, item }];
+    });
+  }
+
+  private link(method: string, id: string, body: unknown): Response {
+    if (method === "DELETE") {
+      this.links = this.links.filter((each) => each.id !== id);
+      return this.written(null, "Unlinked");
+    }
+    const chain = this.loop?.map((each) => ({ id: each, title: this.items.get(each)?.title }));
+    if (chain) return Response.json({ error: "blocks_loop", chain }, { status: 409 });
+    const { from_item_id: from, to_item_id: to } = body as Schemas["Link"];
+    this.links.push({ id: `link-${String(++this.made)}`, from, to });
+    return this.written(null, "Linked");
   }
 
   /** The item as a list shows it: a repeating one with its current time. */
@@ -113,7 +143,9 @@ export class FakeItems {
   private snapshot(): () => void {
     const items = structuredClone([...this.items.values()]);
     const times = this.times.snapshot();
+    const links = [...this.links];
     return () => {
+      this.links = links;
       this.items.clear();
       for (const one of items) this.items.set(one.id, one);
       times();
@@ -209,6 +241,7 @@ export class FakeItems {
       this.undoes.get(id)?.();
       return this.written(null, "Undone");
     }
+    if (scope === "links") return this.link(method, id, sent.body);
     if (scope !== "items")
       return this.timed(
         this.times.write(scope, id, method, action, sent.body) ??
@@ -254,7 +287,7 @@ export class FakeItems {
       get: (target, key: string) => {
         if (key in target) return target[key];
         const [method = "", path = ""] = key.split(" ");
-        if (!/^\/api\/(items|occurrences|reminders|activity)/.test(path)) return undefined;
+        if (!/^\/api\/(items|links|occurrences|reminders|activity)/.test(path)) return undefined;
         return (url: URL, sent: Sent) => this.answer(method, path, url, sent);
       },
     });

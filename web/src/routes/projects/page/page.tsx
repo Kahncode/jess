@@ -23,6 +23,7 @@ import { OPEN } from "../search";
 import type { Finish } from "../use-finish";
 import { stateOf } from "../words";
 import { AtWork } from "./at-work";
+import { BlockedPart } from "./blocked";
 import { CostPart } from "./cost";
 import { Facts } from "./facts";
 import { LeftAlone } from "./left-alone";
@@ -185,7 +186,7 @@ function Opened({ item, more, finish, split }: OpenedProps) {
   );
 }
 
-/** Its times, what Jess made, its notes, progress and what is under it. */
+/** Its times, what Jess made, its notes, progress, what is under it and what blocks it. */
 function Middle(props: {
   item: Detail;
   more: More;
@@ -220,6 +221,7 @@ function Middle(props: {
         }}
       />
       {isGoal(item) && <ServingPart item={item} onOpen={onOpen} />}
+      <BlockedPart item={item} more={more} />
     </>
   );
 }

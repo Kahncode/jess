@@ -3354,7 +3354,9 @@ export interface paths {
         put?: never;
         /**
          * Link
-         * @description Refused with 409 `blocks_loop` when the items would block each other, even through others.
+         * @description Refused with 409 `blocks_loop` when the items would block each other, even through others: `chain` says through which.
+         *
+         *     And with 409 `blocks_what_is_in_it` when the one that waits is in the other.
          */
         post: operations["link_api_links_post"];
         delete?: never;
@@ -11250,6 +11252,8 @@ export interface components {
             wait: components["schemas"]["WaitView"] | null;
             /** Waits */
             waits: components["schemas"]["WaitView"][];
+            /** Waits Above */
+            waits_above: components["schemas"]["WaitAbove"][];
         };
         /**
          * ItemHours
@@ -11911,7 +11915,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            item: components["schemas"]["ItemRef"];
+            item: components["schemas"]["LinkedItem"];
             kind: components["schemas"]["LinkKind"];
         };
         /**
@@ -11947,6 +11951,27 @@ export interface components {
              * Format: uuid
              */
             to_item_id: string;
+        };
+        /**
+         * LinkedItem
+         * @description The other item of a link, as it is now.
+         */
+        LinkedItem: {
+            /** Done At */
+            done_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** On Date */
+            on_date: string | null;
+            /** Starts At */
+            starts_at: string | null;
+            status: components["schemas"]["Status"];
+            /** Title */
+            title: string;
+            waiting_on: components["schemas"]["StepWait"] | null;
         };
         /** Liveness */
         Liveness: {
@@ -17370,6 +17395,14 @@ export interface components {
             what: string;
             /** Who */
             who: string;
+        };
+        /**
+         * WaitAbove
+         * @description Something the item is in waits for something unfinished, so the item does too.
+         */
+        WaitAbove: {
+            above: components["schemas"]["ItemRef"];
+            blocker: components["schemas"]["ItemRef"];
         };
         /** WaitView */
         WaitView: {

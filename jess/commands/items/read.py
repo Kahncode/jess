@@ -10,12 +10,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.item_work.views import JessAtWork, JessMade, jess_at_work, jess_made
 from jess.commands.items.at_work import AgentAtWork, at_work
-from jess.commands.items.common import ItemRef, ItemView, get_item, view
+from jess.commands.items.common import ItemRef, ItemView, Status, get_item, view
 from jess.commands.items.labels import LabelView
 from jess.commands.items.links import LinkKind
 from jess.commands.items.lists import ItemSummary, Progress, labels_of, listed, progress_of, summaries
 from jess.commands.items.log import EventView
-from jess.commands.items.next_step import NextStep, next_steps
+from jess.commands.items.next_step import NextStep, StepWait, next_steps, next_times, open_blockers
 from jess.commands.pace.reading import planned_length
 from jess.commands.people.views import with_people
 from jess.commands.places.views import PlaceView, read_place
@@ -25,12 +25,31 @@ from jess.db.models import Change, ChangeSet, Item, ItemEvent, ItemLink, Waiting
 from jess.db.slow_burn_models import SlowBurn
 
 
+class LinkedItem(ItemRef):
+    """The other item of a link, as it is now."""
+
+    status: Status
+    # Its next planned time, if any: from when, or only its day
+    starts_at: datetime | None
+    on_date: date | None
+    done_at: datetime | None
+    # While it waits on someone
+    waiting_on: StepWait | None
+
+
+class WaitAbove(BaseModel):
+    """Something the item is in waits for something unfinished, so the item does too."""
+
+    above: ItemRef
+    blocker: ItemRef
+
+
 class LinkOut(BaseModel):
     id: UUID
     kind: LinkKind
     # `to`: this item blocks or serves the other; `from`: the other blocks or serves this one
     direction: Literal["to", "from"]
-    item: ItemRef
+    item: LinkedItem
 
 
 class WaitView(BaseModel):
@@ -49,6 +68,8 @@ class ItemDetail(ItemView):
     parent: ItemRef | None
     children: list[ItemSummary]
     links: list[LinkOut]
+    # What it waits for by what it is in
+    waits_above: list[WaitAbove]
     # The open wait, while the item waits
     wait: WaitView | None
     # Every wait, newest first, the open one included
@@ -77,21 +98,45 @@ class ItemDetail(ItemView):
 
 
 async def _links(session: AsyncSession, item_id: UUID) -> list[LinkOut]:
-    rows = await session.execute(
-        select(ItemLink, Item.id, Item.title)
+    wait = (WaitingOn.item_id == Item.id) & WaitingOn.closed_at.is_(None)
+    found = await session.execute(
+        select(ItemLink, Item, WaitingOn.who)
         .join(Item, or_(Item.id == ItemLink.to_item_id, Item.id == ItemLink.from_item_id) & (Item.id != item_id))
+        .outerjoin(WaitingOn, wait)
         .where(or_(ItemLink.from_item_id == item_id, ItemLink.to_item_id == item_id))
         .order_by(ItemLink.id)
     )
-    return [
-        LinkOut(
-            id=link.id,
-            kind=LinkKind(link.kind),
-            direction="to" if link.from_item_id == item_id else "from",
-            item=ItemRef(id=other_id, title=title),
+    rows = found.all()
+    times: dict[UUID, tuple[datetime | None, date | None]] = {}
+    for block in await next_times(session, [other.id for _, other, _ in rows]) if rows else ():
+        times.setdefault(block.item_id, (block.starts_at, block.on_date))
+    links: list[LinkOut] = []
+    for link, other, who in rows:
+        starts_at, on_date = times.get(other.id, (None, None))
+        item = LinkedItem(
+            id=other.id,
+            title=other.title,
+            status=Status(other.status),
+            starts_at=starts_at,
+            on_date=on_date,
+            done_at=other.done_at,
+            waiting_on=None if who is None else StepWait(item_id=other.id, who=who),
         )
-        for link, other_id, title in rows
-    ]
+        direction = "to" if link.from_item_id == item_id else "from"
+        links.append(LinkOut(id=link.id, kind=LinkKind(link.kind), direction=direction, item=item))
+    return links
+
+
+async def _waits_above(session: AsyncSession, item: Item) -> list[WaitAbove]:
+    """The nearest first."""
+    above: list[ItemRef] = []
+    at = item.parent_id
+    while at is not None:
+        parent = await get_item(session, at)
+        above.append(ItemRef(id=parent.id, title=parent.title))
+        at = parent.parent_id
+    blockers = await open_blockers(session, [each.id for each in above]) if above else {}
+    return [WaitAbove(above=each, blocker=ref) for each in above for ref in blockers.get(each.id, ())]
 
 
 async def _left_alone(session: AsyncSession, item_id: UUID) -> bool:
@@ -126,6 +171,7 @@ async def read_item(session: AsyncSession, item_id: UUID) -> ItemDetail:
         parent=None if parent is None else ItemRef(id=parent.id, title=parent.title),
         children=await summaries(session, list(children)),
         links=await _links(session, item.id),
+        waits_above=await _waits_above(session, item),
         wait=next((wait for wait in waits if wait.closed_at is None), None),
         waits=waits,
         log=log,

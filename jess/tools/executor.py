@@ -18,6 +18,7 @@ from pydantic import ValidationError
 from sqlalchemy import func, insert, update
 
 from jess.commands.effects.requesting import RequestEffect
+from jess.commands.injection.origins import outside_items
 from jess.commands.layer import CommandError
 from jess.commands.refused import AskedYouError
 from jess.commands.runs.events import add_event
@@ -130,14 +131,17 @@ async def _done(tool: Tool, result: Result, arguments: dict[str, Any], gate: Gat
 
 
 async def _refused(error: CommandError, gate: Gate) -> _Ended:
-    """One that quotes an item holds its words: marked, or held back, with that item's."""
+    """One that quotes items holds their words: marked, or held back, when those of any are someone else's."""
     refused = _stopped("refused", error.code, str(error), **error.details())
     if isinstance(error, AskedYouError):
         return replace(refused, decision_id=error.decision_id)
     if (loaded := loaded_in_refusal(error)) is None:
         return refused
     said = {name: each for name, each in refused.content.items() if name != "error"}
-    shown = await gate.answer(Quoted(item_id=min(loaded.items), said=said), loaded.items, loaded.whole)
+    async with gate.held.record.transaction() as session:
+        outside = await outside_items(session, loaded.items, loaded.whole)
+    quoted = Quoted(item_id=min(outside or loaded.items), said=said)
+    shown = await gate.answer(quoted, loaded.items, loaded.whole)
     return replace(refused, content={"error": error.code, **shown.content["said"]}, loaded=loaded)
 
 

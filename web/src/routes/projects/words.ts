@@ -4,7 +4,7 @@
 import type { Status as DotStatus } from "@/components/surfaces";
 import type { Formatter } from "@/lib/format";
 import type { Detail, Item, NextStep } from "./data";
-import { STATUSES, type Status } from "./search";
+import { OPEN, STATUSES, type Status } from "./search";
 
 const DOTS: Partial<Record<Status, DotStatus>> = {
   in_progress: "active",
@@ -25,6 +25,16 @@ export function stateOf(item: Pick<Detail, "status" | "wait">): { dot: DotStatus
   if (item.status === "waiting" && item.wait)
     return { dot, words: `Waiting on ${item.wait.who}, for ${inSentence(item.wait.what)}` };
   return { dot, words: statusWord(item.status) };
+}
+
+/** The other item of a link, as it is now: "Planned, Mon 04/01", "Waiting on Mr. Brandt", "Done, Yesterday". */
+export function linkedWords(format: Formatter, item: Detail["links"][number]["item"]): string {
+  if (item.waiting_on) return `Waiting on ${item.waiting_on.who}`;
+  if (item.status === "done" && item.done_at) return `Done, ${format.day(item.done_at)}`;
+  const day = item.on_date ? dueDay(format, item.on_date) : null;
+  const when = OPEN.includes(item.status) && (item.starts_at ? format.when(item.starts_at) : day);
+  if (!when) return statusWord(item.status);
+  return `${statusWord(item.status === "not_started" ? "planned" : item.status)}, ${when}`;
 }
 
 /** Who has it: the person waited on while it waits. `name` is the assistant's. */
@@ -90,7 +100,7 @@ export function progressOf(item: Pick<Item, "progress" | "done_kind">): Progress
 }
 
 /** "Marta", "Marta and Paul", "Marta, Paul and 2 more". */
-function named(names: string[]): string {
+export function named(names: string[]): string {
   const [first = "", second, ...more] = names;
   if (second === undefined) return first;
   return more.length

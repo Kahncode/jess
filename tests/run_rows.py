@@ -39,6 +39,7 @@ ITEMS = {
     "items_create": {"items.create", "items.note_area", "items.set_people", "objectives.add"},
     "items_drop": {"items.drop"},
     "items_set_aside": {"items.set_aside"},
+    "items_set_blockers": {"items.link", "items.unlink"},
     "items_set_people": {"items.set_people"},
     "items_split": {"items.split"},
     "items_wait": {"items.wait"},
@@ -227,6 +228,7 @@ AGENTS_CHAT = (
     | SERVICE_ACTIONS
 )
 YOURS_THERE = ITEMS.keys() - {
+    "items_set_blockers",
     "items_set_people",
     "items_split",
     "labels_add_to_item",
