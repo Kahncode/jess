@@ -102,7 +102,7 @@ function Manage({
       label: "Delete the view",
       icon: "trash",
       onChoose: () => {
-        writes.remove(kept.id).then(view.clear, onFailed);
+        writes.remove(kept.id).then(view.leave, onFailed);
       },
     },
   ];

@@ -136,10 +136,10 @@ function useDates(): Dates {
   );
 }
 
-/** How many open tasks each view finds: those of the app in the space shown, and yours. */
+/** How many open tasks each view finds: those of the app in the space they open in, and yours. */
 function useCounts(items: Item[], view: ReturnType<typeof useView>, dates: Dates) {
   const { name } = useAssistant();
-  const { space } = view.filter;
+  const space = view.presetSpace;
   return useMemo(() => {
     const all: { id: string; filter: Filter }[] = [
       ...presets(name).map(({ id, filter }) => ({ id, filter: { ...filter, space } })),

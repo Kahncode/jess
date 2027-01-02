@@ -124,10 +124,13 @@ export const toApi = (filter: Filter): KeptView["filter"] => ({
   planned: filter.planned ?? null,
 });
 
-/** The address of a filter: it names every space too, so it is the same on a device where one is chosen. */
-export function addressOf(filter: Filter): ViewAddress {
+/**
+ * The address of a filter: it names every space too, so it is the same on a device where one is chosen. Without any
+ * filter it does so only where one is (`device`), which would come back by itself.
+ */
+export function addressOf(filter: Filter, device: string | null): ViewAddress {
   const set = filtersOf(filter);
-  return isSet(set, "space") ? { ...set, space: set.space ?? EVERY_SPACE } : set;
+  return isSet(set, "space") || device ? { ...set, space: set.space ?? EVERY_SPACE } : set;
 }
 
 export type PresetId = "all" | "today" | "waiting" | "jess" | "no_time" | "due";

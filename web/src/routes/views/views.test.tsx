@@ -85,6 +85,9 @@ const rows = () =>
 const press = async (name: string | RegExp) => {
   fireEvent.click(await screen.findByRole("button", { name }));
 };
+/** The app's own view of everything, beside the list. */
+const allTasks = () =>
+  within(screen.getByRole("navigation", { name: "Views" })).getByRole("button", { name: /^All/ });
 const choose = async (name: string) => {
   fireEvent.click(await screen.findByRole("menuitem", { name }));
 };
@@ -101,6 +104,7 @@ afterEach(() => {
 });
 
 it("keeps what is filtered as a view, then renames and deletes it", async () => {
+  localStorage.setItem("jess-space", "home");
   const { sent, router } = open("/projects?space=all&label=l1");
   await press("Keep as a view");
   const name = screen.getByRole("textbox", { name: "Name of the view" });
@@ -126,6 +130,31 @@ it("keeps what is filtered as a view, then renames and deletes it", async () => 
     expect(screen.queryByRole("button", { name: /^House/ })).toBeNull();
   });
   expect(router.state.location.search).not.toHaveProperty("view");
+  expect(localStorage.getItem("jess-space")).toBe("home");
+});
+
+it("stays in every space when the last filter is taken off, whatever the device's", async () => {
+  localStorage.setItem("jess-space", "home");
+  open("/projects?space=all&label=l1");
+  await press("Label: Home. Take this filter off");
+  await waitFor(() => {
+    expect(rows()).toEqual(["Fix the drawer", "Slides"]);
+  });
+  fireEvent.click(allTasks());
+  expect(rows()).toEqual(["Fix the drawer", "Slides"]);
+});
+
+it("counts the app's views in the space they open in, not the kept view's", async () => {
+  open("/projects?view=v1", [kept("v1", "Work only", { space_id: "work" })]);
+  await waitFor(() => {
+    expect(rows()).toEqual(["Slides"]);
+  });
+  const all = allTasks();
+  expect(all).toHaveTextContent("All2");
+  fireEvent.click(all);
+  await waitFor(() => {
+    expect(rows()).toEqual(["Fix the drawer", "Slides"]);
+  });
 });
 
 it("follows a kept view changed on another device, without a reload", async () => {

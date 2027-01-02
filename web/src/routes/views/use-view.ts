@@ -35,8 +35,11 @@ export function useView(address: ViewAddress, go: (next: ViewAddress) => void) {
           space: said.space === EVERY_SPACE ? undefined : (said.space ?? device ?? undefined),
         });
 
-  const show = (next: Filter) => {
-    if (!kept) go(addressOf(next));
+  // A kept view's space is its own: the app's views open in the device's
+  const presetSpace = kept ? (device ?? undefined) : filter.space;
+
+  const show = (next: Filter, on = device) => {
+    if (!kept) go(addressOf(next, on));
     else if (isSame(next, fromApi(kept.filter))) go({ view: kept.id });
     else go({ view: kept.id, ...filtersOf(next), space: next.space ?? EVERY_SPACE });
   };
@@ -56,12 +59,15 @@ export function useView(address: ViewAddress, go: (next: ViewAddress) => void) {
     address: kept || address.space || !filter.space ? address : { ...address, space: filter.space },
     set: (name: FilterName, value: string | undefined) => {
       // The space switcher's choice, on this device too, but for a view that has its own
-      if (name === "space" && !kept) chooseSpace(value ?? ALL_SPACES);
-      show({ ...filter, [name]: value });
+      const chosen = name === "space" && !kept;
+      if (chosen) chooseSpace(value ?? ALL_SPACES);
+      show({ ...filter, [name]: value }, chosen ? (value ?? null) : device);
     },
-    /** One that comes with the app, in the space shown. */
+    /** The space the app's own views open in, and are counted in. */
+    presetSpace,
+    /** One that comes with the app. */
     openPreset: (preset: Filter) => {
-      go(addressOf({ ...preset, space: kept ? (device ?? undefined) : filter.space }));
+      go(addressOf({ ...preset, space: presetSpace }, device));
     },
     openKept: (view: KeptView) => {
       const to = view.kind === "week" ? "/week" : "/projects";
@@ -70,6 +76,10 @@ export function useView(address: ViewAddress, go: (next: ViewAddress) => void) {
     /** What was changed is kept in it now. */
     settle: () => {
       if (kept) go({ view: kept.id });
+    },
+    /** The kept view open was deleted: the device's space stays. */
+    leave: () => {
+      go({});
     },
     clear: () => {
       chooseSpace(ALL_SPACES);

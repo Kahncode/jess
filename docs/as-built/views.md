@@ -32,7 +32,9 @@ The same fields everywhere, each optional; what is set narrows together.
 `/projects?label=…&status=…` or `/week?…`: the same address opens the same view on another device.
 
 - The space chosen on a device counts when the address names none, so the app writes the space beside any other filter;
-  `space=all` is every space.
+  `space=all` is every space, and stays when the last filter is taken off where the device has a space chosen.
+- A kept view's space is its own: the app's views open, and are counted, in the device's, which deleting a kept view
+  leaves as it is.
 - `view=<id>` is a view you keep. Alone, it follows what is kept. With filters beside it, those are changes not saved.
 - `called=` and `asked=` are the name and your words of a view made by asking that isn't kept yet.
 
