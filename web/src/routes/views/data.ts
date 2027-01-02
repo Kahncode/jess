@@ -1,10 +1,11 @@
 // The views you keep (features §19b), followed live, and their writes, each with Undo.
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { api, ApiError, dataOf, type Schemas } from "@/api/client";
-import { liveQuery } from "@/shell/live";
-import { useWrite } from "@/shell/undo-context";
+import { liveQuery, readAgain } from "@/shell/live";
+import { type Call, useWrite, type Written } from "@/shell/undo-context";
 import { type Filter, type KeptView, toApi } from "./filter";
 
 export const viewsQuery = liveQuery({
@@ -23,8 +24,15 @@ export const whyNot = (error: unknown) =>
   "I couldn't save this view. Try again.";
 
 export function useViewWrites() {
-  const write = useWrite();
+  const send = useWrite();
+  const client = useQueryClient();
   return useMemo(() => {
+    // Read again before the address changes: a view just kept would be said to be deleted until the event came
+    const write = async <T extends Written>(call: Call<T>): Promise<T> => {
+      const written = await send(call);
+      await readAgain(client, viewsQuery.queryKey);
+      return written;
+    };
     const at = (id: string) => ({ params: { path: { view_id: id } } });
     return {
       keep: async ({ filter, ...view }: NewView): Promise<KeptView> => {
@@ -44,5 +52,5 @@ export function useViewWrites() {
       remove: (id: string) =>
         write((init) => api.DELETE("/api/views/{view_id}", { ...at(id), ...init })),
     };
-  }, [write]);
+  }, [send, client]);
 }

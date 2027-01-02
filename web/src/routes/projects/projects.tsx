@@ -70,7 +70,7 @@ function ListPane({ projects }: { projects: Projects }) {
   return (
     <div className="p-scroller p-listpane">
       <div className="p-titlebar">
-        <div className="grow">
+        <div className="min-w-0 flex-1">
           <h1>{titleOf(projects)}</h1>
           <AskedFor view={view} />
         </div>
