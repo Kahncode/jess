@@ -1,10 +1,11 @@
 """The rules on how much there may be in a day, an evening or a week, and on the length of each task and the gap after."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from uuid import UUID
 
 from jess.solver.grid import STEP_MINUTES, Range, overlap, step_after, step_before, steps_for
+from jess.solver.importance import LATE_LEVEL, Rank
 from jess.solver.rules import ALLOWED_COST, SOFT_COST, counted, covered, exempted, in_scope
 from jess.solver.types import Gap, Limit, LongestTask, Strength, Week
 from jess.solver.work import Load
@@ -26,10 +27,20 @@ class LimitSpan:
     scale: int
     # What one step, or one task, too many is in the same measure
     one: int
+    # By how much what is there already is over it
+    beyond: int = 0
+    # Of a limit that gives way only for urgent work: the units it never gives way for, and those it does by their
+    # priority alone. It does for all the others by their due date
+    ordinary: frozenset[int] = frozenset()
+    urgent: frozenset[int] | None = None
 
     def over(self, used: int) -> int:
         """The steps, or tasks, too many."""
         return max(0, -(-(used - self.room) // self.one))
+
+    def over_for_due(self, used: int, urgent: int) -> int:
+        """Of those, the ones that only a due date is the reason for: not for the `urgent` among what is used."""
+        return max(0, self.over(used) - urgent // self.one)
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,30 +111,36 @@ def _there_already(week: Week, rule: Limit, span: Range) -> int:
     return total
 
 
-def limit_spans(week: Week, loads: list[Load], break_share: Fraction) -> tuple[LimitSpan, ...]:
+def limit_spans(week: Week, loads: list[Load], ranks: list[Rank], break_share: Fraction) -> tuple[LimitSpan, ...]:
     ids = [load.task.id for load in loads]
     found = []
     for rule in week.rules:
-        if not isinstance(rule, Limit):
-            continue
-        each_step = 1 + break_share if rule.counts_meetings else Fraction(1)
-        for each in rule.spans:
-            span = step_before(each.starts_at), step_after(each.ends_at)
-            units = counted(week, rule, ids)
-            if rule.max_tasks is not None:
-                pinned = _pinned_tasks(week, rule, span)
-                room = max(0, rule.max_tasks - len(pinned))
-                units -= {index for index, each in enumerate(ids) if each in pinned}
-                found.append(LimitSpan(rule.id, _over_cost(rule), units, span, True, room, 1, 1))  # noqa: FBT003
-            else:
-                most = (rule.minutes or 0) // STEP_MINUTES * each_step.denominator
-                room = max(0, most - _there_already(week, rule, span) * each_step.numerator)
-                cost = None if _cost(rule) is None else 1
-                found.append(
-                    LimitSpan(rule.id, cost, units, span, False, room, each_step.numerator, each_step.denominator)  # noqa: FBT003
-                )
+        if isinstance(rule, Limit):
+            share = break_share if rule.counts_meetings else Fraction(0)
+            spans = [(step_before(each.starts_at), step_after(each.ends_at)) for each in rule.spans]
+            found += [_for_urgent(rule, _limit_span(week, rule, ids, span, 1 + share), ranks) for span in spans]
     return tuple(found)
 
 
-def _over_cost(rule: Limit) -> int | None:
-    return _cost(rule)
+def _limit_span(week: Week, rule: Limit, ids: list[UUID], span: Range, each_step: Fraction) -> LimitSpan:
+    units, cost = counted(week, rule, ids), _cost(rule)
+    if rule.max_tasks is not None:
+        pinned = _pinned_tasks(week, rule, span)
+        units -= {index for index, each in enumerate(ids) if each in pinned}
+        left, scale, one = rule.max_tasks - len(pinned), 1, 1
+    else:
+        scale, one = each_step.numerator, each_step.denominator
+        left = (rule.minutes or 0) // STEP_MINUTES * one - _there_already(week, rule, span) * scale
+        cost = None if cost is None else 1
+    tasks = rule.max_tasks is not None
+    return LimitSpan(
+        rule.id, cost, units, span, tasks=tasks, room=max(0, left), scale=scale, one=one, beyond=max(0, -left)
+    )
+
+
+def _for_urgent(rule: Limit, limit: LimitSpan, ranks: list[Rank]) -> LimitSpan:
+    if limit.cost is None or not rule.only_for_urgent:
+        return limit
+    ordinary = frozenset(each for each in limit.units if not ranks[each].may_go_over)
+    urgent = frozenset(each for each in limit.units - ordinary if ranks[each].level > LATE_LEVEL)
+    return replace(limit, ordinary=ordinary, urgent=urgent)

@@ -1,7 +1,7 @@
 """
-Planning's tables (tech §2.2): the items chosen for a week, planned blocks and travel.
+Planning's tables (tech §2.2): the items chosen for a week, planned blocks, travel, and the planner's runs.
 
-`week_objectives` is written by `jess.commands.objectives`, `blocks` and the two tables of your choices about a plan by
+`week_objectives` is written by `jess.commands.objectives`, `blocks` and the three tables of your choices about a plan by
 `jess.commands.planning`, `travel_blocks` by `jess.commands.travel`. `plan_runs` is history: each replan, with its result.
 """
 
@@ -140,6 +140,18 @@ class PlanException(Base):
     created_at: Mapped[datetime] = created_at_column()
 
 
+class KeptDay(Base):
+    """A day of yours that every plan keeps to its limits, whatever is urgent (D205)."""
+
+    __tablename__ = "kept_days"
+    __table_args__ = (Index("uq_kept_days_user_id_day", "user_id", "day", unique=True),)
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    day: Mapped[date] = mapped_column(Date)
+    created_at: Mapped[datetime] = created_at_column()
+
+
 class AvoidedTime(Base):
     """Where a block of the item was that you deleted in Google: it isn't planned there again."""
 
@@ -178,6 +190,7 @@ class PlanRun(Base):
         ),
         CheckConstraint("(draft IS NOT NULL) = (kind = 'preview' AND status = 'planned')", name="draft"),
         CheckConstraint("keeps IS NULL OR kind <> 'exception'", name="keeps"),
+        CheckConstraint("keep_day IS NULL OR kind = 'replan'", name="keep_day"),
         Index("uq_plan_runs_running", "user_id", unique=True, postgresql_where=text("status = 'running'")),
     )
 
@@ -193,6 +206,8 @@ class PlanRun(Base):
     # The week it was asked for, by its first day, as the weekly review does: every week up to it is planned from then on.
     # None: the weeks your settings say
     week: Mapped[date | None] = mapped_column(Date)
+    # The day it was asked to keep to your limit
+    keep_day: Mapped[date | None] = mapped_column(Date)
     # The queue's job that runs it (`procrastinate_jobs`)
     job_id: Mapped[int | None] = mapped_column(BigInteger)
     # The agent run that asked for it and carries it out, in its lease; None for one of yours

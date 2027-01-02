@@ -23,6 +23,8 @@ from jess.commands.planning.runs import (
     running,
 )
 from jess.commands.planning.tasks import read_wanted
+from jess.commands.scheduling.kinds import LimitDayRule
+from jess.commands.scheduling.rules import list_rules
 from jess.db.scheduling_models import SchedulingRule
 from jess.jobs import defer
 from jess.solver.types import Strength
@@ -40,6 +42,15 @@ class NoExceptionError(CommandError):
 
     def __init__(self) -> None:
         super().__init__("Only a rule that says to ask first can have an exception, for a task that isn't finished")
+
+
+class NothingToKeepError(CommandError):
+    """The day isn't one that is planned, or is over, or no limit of yours gives way on it."""
+
+    code = "nothing_to_keep"
+
+    def __init__(self) -> None:
+        super().__init__("Only a day that is planned, with a limit that holds when possible, can be kept to it")
 
 
 class NoJessCalendarError(CommandError):
@@ -69,6 +80,28 @@ async def start_replan(session: AsyncSession, week: date | None = None) -> PlanR
             return now
         raise PlanningNowError
     return await _start(session, PlanRunKind.REPLAN, week=week)
+
+
+async def keep_to_limit(session: AsyncSession, day: date, now: datetime) -> PlanRunView:
+    """
+    Plan again with that day's limit held, whatever is urgent. Its one undo gives the day its freedom and the plan back.
+
+    What it is asked for is kept once the plan is written: a run that is refused changes nothing.
+    """
+    horizon = await Horizon.read(session, now)
+    gives_way = any(
+        isinstance(each.parameters, LimitDayRule) and each.parameters.holds_on(day)
+        for each in await list_rules(session)
+        if each.strength.value == Strength.WHEN_POSSIBLE
+    )
+    if day not in horizon.days or day < now.astimezone(horizon.zone).date() or not gives_way:
+        raise NothingToKeepError
+    await end_interrupted(session)
+    if (under_way := await running(session)) is not None:
+        if under_way.keep_day == day:
+            return under_way
+        raise PlanningNowError
+    return await _start(session, PlanRunKind.REPLAN, keep_day=day)
 
 
 async def replan_in_run(session: AsyncSession, run_id: UUID, week: date | None = None) -> UUID:
