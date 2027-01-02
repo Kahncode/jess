@@ -271,7 +271,7 @@ async def test_files_move_all_or_none_and_leave_nothing_where_they_were(  # noqa
 
     monkeypatch.setattr(elsewhere, "full", False)
     async with database.transaction(user_id=user_id) as session:
-        assert (await execute(session, move, actor=Actor.YOU)).value == 2
+        assert (await execute(session, move, actor=Actor.YOU)).value.moved == 2
     await run_worker(settings, wait=False, install_signal_handlers=False)
     assert (await there(InJess), await there(elsewhere)) == (set(), {"hull.png", "plan.md"})
     async with database.transaction(user_id=user_id) as session:

@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import CommandError, NotFoundError
 from jess.data_files import OpenFile
+from jess.providers.project_files import FileComment
 from shared.sign_in_contract import Permission
 
 JESS, DRIVE = "jess", "drive"
@@ -148,6 +149,15 @@ class Kept:
     size: int
 
 
+@dataclass(frozen=True)
+class Outside:
+    """A file in an account of yours."""
+
+    connection_id: UUID
+    file_id: str
+    comments: tuple[FileComment, ...]
+
+
 class Place(ABC):
     """The files of any project, in one place, for one transaction."""
 
@@ -200,6 +210,13 @@ class Place(ABC):
     @abstractmethod
     async def put_back(self, project_id: UUID, gone: str | None, kept: Kept | None, made: Made, summary: str) -> None:
         """For an undo: `gone` isn't there any more, and `kept` is there again, as `made` had made its version."""
+
+    async def check_leaves(self, project_id: UUID, path: str) -> None:  # noqa: B027 - most can
+        """Raises `CantKeepError` for what can't be taken anywhere else."""
+
+    async def outside(self, project_id: UUID, path: str) -> Outside | None:  # noqa: ARG002
+        """How its provider names it, and what people wrote beside it. None: it is in no account."""
+        return None
 
 
 PLACES: dict[str, type[Place]] = {}

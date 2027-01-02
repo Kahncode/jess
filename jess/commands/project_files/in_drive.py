@@ -43,6 +43,7 @@ from jess.commands.project_files.places import (
     Made,
     NoSuchProjectFileError,
     OldVersionError,
+    Outside,
     PathTakenError,
     Place,
     PlaceFailedError,
@@ -148,6 +149,17 @@ class InDrive(Place):
         if revision_of(kept.version) != file.version and not file.own_document:
             content = await self._content(project_id, file, kept.version)
             await self._put(project_id, kept, file, content, made, summary)
+
+    async def check_leaves(self, project_id: UUID, path: str) -> None:
+        if (await self._file(project_id, path)).own_document:
+            words = "It is a Google document, which is no file to move: it stays in Drive"
+            raise CantKeepError(words)
+
+    async def outside(self, project_id: UUID, path: str) -> Outside:
+        file, drive = await self._file(project_id, path), await self._drive(project_id)
+        with drive.said():
+            comments = await drive.files.comments(file.external_id) or ()
+        return Outside(drive.account.id, file.external_id, comments)
 
     async def _drive(self, project_id: UUID) -> ProjectDrive:
         if project_id not in self._drives:

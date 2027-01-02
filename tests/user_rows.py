@@ -124,6 +124,7 @@ FILLING = [
     "time_off.record",
     "trips.hold",  # last, with the next: the project its trip makes would be one of the review's above
     "project_files.move",
+    "project_files.point",
 ]
 
 # What a run read of the library, which its tools note

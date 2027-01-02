@@ -70,7 +70,7 @@ async def connected_jess(  # noqa: PLR0913 - what is beyond it
     if egress is not None:
         egress.secrets = there
     secrets = client_of(there, folder)
-    app.state.secrets = secrets
+    app.state.secrets = app.state.database.through = secrets
     if models is not None:
         vault.store(user=user_id, details=details(), value=KEY)
         async with database.transaction(user_id=user_id) as session:

@@ -5,12 +5,15 @@ from typing import Literal, Self, cast
 from uuid import UUID
 
 from pydantic import BaseModel
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.project_files.choosing import chosen_place, place_for
-from jess.commands.project_files.places import PLACES, place_of
+from jess.commands.project_files.drive_account import accounts, allows_drive
+from jess.commands.project_files.places import DRIVE, PLACES, place_of
 from jess.commands.project_files.rows import find_row, project, rows_of
 from jess.data_files import OpenFile
+from jess.db.project_drive_models import DriveFolder
 from jess.db.project_file_models import ProjectFile
 
 type MadeBy = Literal["you", "jess"]
@@ -36,6 +39,14 @@ class ProjectFileView(BaseModel):
         return cls.model_validate(row, from_attributes=True)
 
 
+class FolderView(BaseModel):
+    """The folder in Drive of a project."""
+
+    link: str
+    # You had it: Jess didn't make it
+    yours: bool
+
+
 class ProjectFilesView(BaseModel):
     # Where new ones go
     place: str
@@ -43,6 +54,10 @@ class ProjectFilesView(BaseModel):
     chosen: str | None
     # Every place there is
     places: list[str]
+    # A place worth choosing, while neither you nor its space chose: your Drive, once Jess may keep files there
+    suggested: str | None
+    # In Drive. Null: there is none yet
+    folder: FolderView | None
     files: list[ProjectFileView]
 
 
@@ -58,12 +73,23 @@ class VersionView(BaseModel):
 
 async def list_project_files(session: AsyncSession, project_id: UUID) -> ProjectFilesView:
     of_project = await project(session, project_id)
+    chosen = await chosen_place(session, project_id=project_id)
+    in_drive = select(DriveFolder).where(DriveFolder.project_id == project_id)
+    folder = (await session.execute(in_drive)).scalar_one_or_none()
+    link = None if folder is None else f"https://drive.google.com/drive/folders/{folder.folder_id}"
     return ProjectFilesView(
         place=await place_for(session, of_project),
-        chosen=await chosen_place(session, project_id=project_id),
+        chosen=chosen,
+        suggested=await suggested(session, chosen or await chosen_place(session, space_id=of_project.space_id)),
+        folder=FolderView(link=link, yours=folder.yours) if folder and link else None,
         places=list(PLACES),
         files=[ProjectFileView.of(each) for each in await rows_of(session, project_id)],
     )
+
+
+async def suggested(session: AsyncSession, chosen: str | None) -> str | None:
+    """Your Drive, when it is connected and you didn't choose (D221)."""
+    return DRIVE if chosen is None and any(allows_drive(each) for each in await accounts(session)) else None
 
 
 async def list_versions(session: AsyncSession, file_id: UUID) -> list[VersionView]:
