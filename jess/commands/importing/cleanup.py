@@ -1,5 +1,6 @@
 """The task offered once every part is answered (features §4b): what came over, and what to stop where it came from."""
 
+from collections import Counter
 from datetime import timedelta
 from typing import Any, Self, override
 from uuid import UUID
@@ -12,7 +13,7 @@ from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ConfirmAnswer, ConfirmPayload, Template
 from jess.commands.decisions.views import DecisionView, database_now
-from jess.commands.importing.becoming import BECOMES, PartKind, TaskBecomes
+from jess.commands.importing.becoming import BECOMES, PartKind
 from jess.commands.importing.keeping import first_space
 from jess.commands.importing.moving import parts_of
 from jess.commands.importing.proposing import paths_of, pieces_of, things_of
@@ -73,23 +74,24 @@ class AddCleanup(Command[None]):
 
 async def _notes(session: AsyncSession, row: ImportRow) -> str:
     """In code's words, with the names of the dump."""
-    tasks, rules, places, jobs, others = 0, 0, dict[str, None](), list[str](), 0
+    counts, places, jobs, others = Counter[str](), dict[str, None](), list[str](), 0
     for part in await parts_of(session, row.id):
         if part.kind == PartKind.JOBS:
             jobs += [each.path for each in await pieces_of(session, part.id)]
-        others += part.kind in {PartKind.NOTES, PartKind.SCRIPTS, PartKind.SKILLS}
+        others += part.kind in {PartKind.SCRIPTS, PartKind.SKILLS}
         if part.answer != "kept":
             continue
         kept = [each for each in await things_of(session, part.id) if each.outcome == "proposed"]
         path_of = await paths_of(session, kept)
         for each in kept:
             places |= dict.fromkeys(path_of[piece_id] for piece_id in each.piece_ids if piece_id in path_of)
-            is_task = isinstance(BECOMES.validate_python(each.becomes), TaskBecomes)
-            tasks, rules = tasks + is_task, rules + (not is_task)
-    said = [f"{tasks} tasks and {rules} lines on how to work with you came over from {row.source}, from:"]
+            counts[BECOMES.validate_python(each.becomes).kind] += 1
+    tasks, rules, notes = counts["task"], counts["rule"], counts["note"]
+    pages = f"{notes} pages of notes"
+    said = [f"{tasks} tasks, {rules} lines on how to work with you and {pages} came over from {row.source}, from:"]
     said += [_list(list(places))]
     message = [
-        f"I moved {tasks} tasks and {rules} of my rules to another assistant. They are from the files below.",
+        f"I moved {tasks} tasks, {rules} of my rules and {pages} to another assistant. They are from the files below.",
         "Stop reminding me of those tasks, and don't add to them. Don't delete anything.",
         _list(list(places)),
     ]
@@ -102,7 +104,7 @@ async def _notes(session: AsyncSession, row: ImportRow) -> str:
         ]
         message.insert(2, "Keep your scheduled jobs running until I ask you to stop them, one by one.")
     if others:
-        said.append("The notes, scripts and skills there haven't come over yet: keep them.")
+        said.append("The scripts and skills there haven't come over yet: keep them.")
     return "\n\n".join([*said, "To paste there:", "\n".join(f"> {line}" for line in "\n".join(message).splitlines())])
 
 

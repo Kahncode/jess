@@ -17,7 +17,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const NOTES = part("n", "Notes", { kind: "notes", not_yet: true });
+const SCRIPTS = part("n", "Scripts", { kind: "scripts", not_yet: true });
 const EXPORT = new File(["0123456789"], "notion-export-2026.zip");
 
 function open(
@@ -129,18 +129,18 @@ it("shows where each part is, live, and opens the first, pauses, and deletes the
   const asked = part("a", "Tasks", { state: "asked" });
   const { state, router } = open("/chats?open=c", {
     imports: [bringing()],
-    parts: [asked, part("b", "House", { state: "preparing" }), NOTES, part("g", "Garden")],
+    parts: [asked, part("b", "House", { state: "preparing" }), SCRIPTS, part("g", "Garden")],
   });
   const beside = within(await screen.findByRole("complementary", { name: "The parts" }));
   const house = () => beside.getByText("House").closest(".line");
   await waitFor(() => {
     expect(house()).toHaveTextContent("Working on it");
   });
-  // Nothing brings notes over yet, so they are never what comes next
-  expect(beside.getByText("Notes").closest(".line")).toHaveTextContent("Not yet");
+  // Nothing brings scripts over yet, so they are never what comes next
+  expect(beside.getByText("Scripts").closest(".line")).toHaveTextContent("Not yet");
   expect(beside.getByText("Garden").closest(".line")).toHaveTextContent("Next");
 
-  state.parts = [asked, part("b", "House", { state: "asked" }), NOTES];
+  state.parts = [asked, part("b", "House", { state: "asked" }), SCRIPTS];
   act(() => {
     FakeEventSource.latest().emit("changed", { tables: ["imports"] });
   });

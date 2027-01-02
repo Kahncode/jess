@@ -55,6 +55,13 @@ def task(of: int, title: str, **given: Any) -> dict[str, Any]:  # noqa: ANN401 -
     return {"of": of, "title": title, "why": "It is still to do"} | given
 
 
+def note(of: int | list[int], path: str, **given: Any) -> dict[str, Any]:  # noqa: ANN401 - of the model's answer
+    """A page of its own, or of several notes, named as the file is."""
+    name = path.partition(" (")[0].rpartition("/")[2].removesuffix(".md")
+    numbers = of if isinstance(of, list) else [of]
+    return {"of": numbers, "page": "note", "name": name, "why": "It is worth keeping"} | given
+
+
 @dataclass
 class GoingThrough:
     """`parts`: the kind of each group, by its paths; `left_out`: the paths of no use. `read`: what is made of each file."""
@@ -66,6 +73,8 @@ class GoingThrough:
     read: Callable[[int, str], dict[str, Any] | list[dict[str, Any]]] = lambda number, path: task(number, f"Do {path}")
     questions: list[dict[str, Any]] = field(default_factory=list)
     rules: list[str] = field(default_factory=list)
+    # What becomes of the notes of a call, by their numbers and paths. By itself, each a page of its own, as it is
+    notes: Callable[[list[tuple[int, str]]], dict[str, Any]] = lambda there: {"pages": [note(*each) for each in there]}
     # What each run was told
     grouped: list[str] = field(default_factory=list)
     told: list[str] = field(default_factory=list)
@@ -98,6 +107,8 @@ class GoingThrough:
                 for each in self.rules
             ]
             return calls("final_result", rules=lines)
+        if "The core facts have room" in told:
+            return calls("final_result", **self.notes(there))
         made = [self.read(*each) for each in there]
         tasks = [each for some in made for each in (some if isinstance(some, list) else [some])]
         return calls("final_result", tasks=tasks, questions=self.questions)

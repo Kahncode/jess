@@ -6,7 +6,6 @@ one person; a page made by its name is that of the only one so named (`jess.comm
 is renamed and deleted with it, by the brain's commands.
 """
 
-import re
 import uuid
 from typing import Self
 from uuid import UUID
@@ -18,7 +17,7 @@ from jess.commands.brain.identity import with_id
 from jess.commands.brain.named import forget_person
 from jess.commands.brain.page import Page
 from jess.commands.brain.pages import BrainCommand, PageTitle, page_view
-from jess.commands.brain.paths import NAME_MAX_LENGTH, SUFFIX, PageKind, is_name, new_path, page_path, same_name
+from jess.commands.brain.paths import SUFFIX, PageKind, is_name, new_path, page_path, plain_name, same_name
 from jess.commands.brain.read import PageView
 from jess.commands.brain.recorded import brain_files, in_files, write_page
 from jess.commands.layer import Actor, Command, CommandError, Done, execute
@@ -26,8 +25,6 @@ from jess.commands.people.views import PersonView, get_person, read_person
 from jess.db.brain_models import BrainPage
 from jess.db.people_models import ContactAddress, Person
 from jess.db.user import require_user
-
-_NOT_IN_NAMES = re.compile(r'[\\/:*?"<>|\[\]#^\x00-\x1f\x7f-\x9f]+')
 
 
 class HasPageError(CommandError):
@@ -41,11 +38,7 @@ class HasPageError(CommandError):
 
 def name_from(said: str, address: str) -> str:
     """A name someone wrote, as a person's: without what a page's name can't hold. The address when nothing is left."""
-    for each in (said, address):
-        name = " ".join(_NOT_IN_NAMES.sub(" ", each).split())[:NAME_MAX_LENGTH].strip(" .'")
-        if is_name(name):
-            return name
-    return "Someone"
+    return plain_name(said) or plain_name(address) or "Someone"
 
 
 async def insert_person(session: AsyncSession, name: str, *, untrusted: bool = False) -> UUID:

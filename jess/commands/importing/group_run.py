@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.assistant import assistant_name
+from jess.commands.brain.page import Page
 from jess.commands.decisions.views import database_now
 from jess.commands.going_through.knowing import about_now
 from jess.commands.importing import in_chat
@@ -29,8 +30,10 @@ from jess.commands.importing.grouping import (
     problem,
     table_of,
 )
+from jess.commands.importing.links import Places, named_in
 from jess.commands.importing.looking import to_group, told
 from jess.commands.importing.moving import cant_group, held
+from jess.commands.importing.notes_files import is_file
 from jess.commands.importing.proposing import GroupPieces
 from jess.commands.importing.tree import Tree
 from jess.commands.imports.content import texts_of
@@ -108,12 +111,13 @@ async def _group(held_run: HeldRun) -> Outcome:
     # It has no tool that asks
     assert not isinstance(said, Parked)  # noqa: S101 - for the type
     size_of = await asyncio.to_thread(_sizes, row.id, pieces)
+    above = await _steps(row.id, tree, said) | await _shown_in(row.id, tree, said, pieces)
     command = GroupPieces(
         import_id=row.id,
         run_id=held_run.id,
         page=said.page,
-        parts=tuple(parts_of(tree, said, size_of, await _steps(row.id, tree, said))),
-        left_out=tuple(left_out_of(tree, said)),
+        parts=tuple(parts_of(tree, said, size_of, above)),
+        left_out=tuple(left_out_of(tree, said, above)),
     )
     async with held_run.work(frozenset({command.command})).transaction() as session:
         await execute(session, command, actor=Actor.JESS)
@@ -138,6 +142,28 @@ async def _steps(import_id: UUID, tree: Tree, said: Grouped) -> dict[UUID, UUID]
                 if (text := texts[each.id])
             ]
             found |= above_each(columns, rows)
+    return found
+
+
+async def _shown_in(import_id: UUID, tree: Tree, said: Grouped, pieces: list[ImportPiece]) -> dict[UUID, UUID]:
+    """The first note that shows each file: it goes where that note does."""
+    files = Places.of({each.path: each.id for each in pieces if is_file(each)})
+    groups = tree.chosen(*(each.of for each in said.parts), *(each.of for each in said.left_out))
+    notes = [
+        each
+        for part, some in zip(said.parts, groups, strict=False)
+        if part.kind is PartKind.NOTES
+        for each in some
+        if each.row_number is None and not is_file(each)
+    ]
+    found = dict[UUID, UUID]()
+    if not files or not notes:
+        return found
+    texts = await texts_of(import_id, notes)
+    for each in notes:
+        for name in named_in(Page.of(texts[each.id] or "")):
+            if (file_id := files.find(name, each.path)) is not None:
+                found.setdefault(file_id, each.id)
     return found
 
 
@@ -174,7 +200,7 @@ async def _found(session: AsyncSession, said: GroupPieces, sizes: dict[UUID, int
         about = "" if cost is None else f" Going through them costs about {cost}."
         text.append(f"I start now, one part at a time.{about} Each one comes to your Inbox, 3 at most at once.")
     if len(now) < len(said.parts):
-        text.append("I can't bring over notes, jobs, scripts and skills yet, so those parts wait.")
+        text.append("I can't bring over jobs, scripts and skills yet, so those parts wait.")
     return "\n\n".join(text)
 
 

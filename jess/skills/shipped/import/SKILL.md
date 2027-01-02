@@ -53,7 +53,11 @@ A part is what the user would decide together, in one sitting: "Tasks of the hou
 | written instructions for one sort of work | a skill |
 | how the old assistant spoke, its tools and its folders | nothing |
 
-Only tasks and how to work with them are gone through for now. The parts of notes, jobs, scripts and skills are found and wait: say so when the user asks for them, without a date.
+Tasks, how to work with them and notes are gone through for now. The parts of jobs, scripts and skills are found and wait: say so when the user asks for them, without a date.
+
+## Notes
+
+Notes come over whole: never reworded, only put on the right page, with links and a short summary. The card asks who wrote them. It matters: what the user wrote counts as said by them, and what an old assistant or a web page says stays its claim. Pictures and files go with the notes that show them, so put a folder of attachments with its notes.
 
 ## What to watch for
 

@@ -92,14 +92,28 @@ function noteOf(format: Formatter, thing: PartThing): string {
 const fileName = (path: string) => path.split("/").at(-1) ?? path;
 
 function nameOf({ becomes, paths }: PartThing): string {
-  if (becomes) return becomes.kind === "task" ? becomes.title : becomes.line;
+  if (becomes?.kind === "task") return becomes.title;
+  if (becomes) return "line" in becomes ? becomes.line : becomes.name;
   return paths.map(fileName).join(", ") || "Something with no name";
 }
 
-/** The heading a thing is under: its project, or the page its line goes on. */
+const NOTES = { person: "People", company: "Companies", project: "Projects", note: "Notes" };
+
+/** The heading a thing is under: its project, the page its line goes on, or what sort of page it becomes. */
 function groupOf(becomes: PartThing["becomes"]): string | null {
   if (!becomes) return null;
-  return becomes.kind === "task" ? (becomes.project ?? null) : PAGES[becomes.page];
+  switch (becomes.kind) {
+    case "task":
+      return becomes.project ?? null;
+    case "rule":
+      return PAGES[becomes.page];
+    case "note":
+      return NOTES[becomes.page];
+    case "core":
+      return "The core facts";
+    case "file":
+      return "Files";
+  }
 }
 
 /** What Keep would make, grouped in the order they come; `left`: those Jess left out, which have a list of their own. */

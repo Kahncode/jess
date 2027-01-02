@@ -60,6 +60,7 @@ export const aTask = (id: string, title: string, more: Partial<Thing> = {}): Thi
     changed_in_jess: false,
   },
   there: null,
+  page: null,
   why: "It is open there",
   outcome: "proposed",
   ...more,
