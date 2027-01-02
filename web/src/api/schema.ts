@@ -5102,6 +5102,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plan/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Timeline
+         * @description What a project or a filter finds, over time: when each is planned, what it comes after and how far it can slip.
+         */
+        get: operations["get_timeline_api_plan_timeline_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/push": {
         parameters: {
             query?: never;
@@ -7457,7 +7477,7 @@ export interface components {
             summary: string;
         };
         AnyBecomes: components["schemas"]["TaskBecomes"] | components["schemas"]["RuleBecomes"] | components["schemas"]["NoteBecomes"] | components["schemas"]["CoreBecomes"] | components["schemas"]["FileBecomes"] | components["schemas"]["WorkBecomes"];
-        AnyParameters: components["schemas"]["HoursRule"] | components["schemas"]["GapRule"] | components["schemas"]["NoGoRule"] | components["schemas"]["LimitDayRule"] | components["schemas"]["LimitWeekRule"] | components["schemas"]["LongestTaskRule"] | components["schemas"]["PreferredRule"] | components["schemas"]["LongestWithoutBreakRule"] | components["schemas"]["BreakPerHourRule"] | components["schemas"]["OwnWordsRule"];
+        AnyParameters: components["schemas"]["HoursRule"] | components["schemas"]["GapRule"] | components["schemas"]["NoGoRule"] | components["schemas"]["LimitDayRule"] | components["schemas"]["LimitTravelDayRule"] | components["schemas"]["LimitWeekRule"] | components["schemas"]["LongestTaskRule"] | components["schemas"]["PreferredRule"] | components["schemas"]["LongestWithoutBreakRule"] | components["schemas"]["BreakPerHourRule"] | components["schemas"]["OwnWordsRule"];
         /**
          * Api
          * @description A part of the provider that is switched on by itself.
@@ -7704,6 +7724,21 @@ export interface components {
             ref: string;
         };
         /**
+         * Before
+         * @description An item another one comes after.
+         */
+        Before: {
+            /** Done */
+            done: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+        };
+        /**
          * BeforeDue
          * @description Some days before it's due, at a local time: "a day before it's due". Follows the open occurrence's date.
          */
@@ -7725,7 +7760,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ImportPartBeside"] | components["schemas"]["ImportBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["ChangeBeside"] | components["schemas"]["OfferBeside"] | components["schemas"]["WorkBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["HomeRouteBeside"] | components["schemas"]["FoundBeside"] | components["schemas"]["ModelBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ImportPartBeside"] | components["schemas"]["ImportBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["WaitsBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["ChangeBeside"] | components["schemas"]["OfferBeside"] | components["schemas"]["WorkBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["HomeRouteBeside"] | components["schemas"]["FoundBeside"] | components["schemas"]["ModelBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -11951,6 +11986,26 @@ export interface components {
             worked_on: string | null;
         };
         /**
+         * Latest
+         * @description The latest an item can end before this one, or itself, is late.
+         */
+        Latest: {
+            /** Due */
+            due: string | null;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+        };
+        /**
          * Learned
          * @description A correction of yours. Its sender's name is someone else's words.
          */
@@ -12069,6 +12124,19 @@ export interface components {
             starts?: string | null;
             /** Tasks */
             tasks?: number | null;
+        };
+        /**
+         * LimitTravelDayRule
+         * @description At most so long of planned tasks on a day you set off or come back. Without the meetings, nor the breaks.
+         */
+        LimitTravelDayRule: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "limit_travel_day";
+            /** Minutes */
+            minutes: number;
         };
         /** LimitView */
         LimitView: {
@@ -12635,7 +12703,7 @@ export interface components {
          * ModeReason
          * @enum {string}
          */
-        ModeReason: "in_your_city" | "too_far" | "outside_your_city" | "usual_too_slow" | "usual_has_no_route";
+        ModeReason: "in_your_city" | "too_far" | "outside_your_city" | "on_a_trip" | "usual_too_slow" | "usual_has_no_route";
         /** ModelBeside */
         ModelBeside: {
             /** Better */
@@ -13116,7 +13184,7 @@ export interface components {
             /** @default {} */
             applies_to: components["schemas"]["Scope"];
             /** Parameters */
-            parameters: components["schemas"]["HoursRule"] | components["schemas"]["GapRule"] | components["schemas"]["NoGoRule"] | components["schemas"]["LimitDayRule"] | components["schemas"]["LimitWeekRule"] | components["schemas"]["LongestTaskRule"] | components["schemas"]["PreferredRule"] | components["schemas"]["LongestWithoutBreakRule"] | components["schemas"]["BreakPerHourRule"];
+            parameters: components["schemas"]["HoursRule"] | components["schemas"]["GapRule"] | components["schemas"]["NoGoRule"] | components["schemas"]["LimitDayRule"] | components["schemas"]["LimitTravelDayRule"] | components["schemas"]["LimitWeekRule"] | components["schemas"]["LongestTaskRule"] | components["schemas"]["PreferredRule"] | components["schemas"]["LongestWithoutBreakRule"] | components["schemas"]["BreakPerHourRule"];
             /** @default when_possible */
             strength: components["schemas"]["Strength"];
         };
@@ -15452,14 +15520,14 @@ export interface components {
         RuleBeside: {
             applies_to: components["schemas"]["ScopeView"];
             /** Instead Of */
-            instead_of: (components["schemas"]["HoursRule"] | components["schemas"]["GapRule"] | components["schemas"]["NoGoRule"] | components["schemas"]["LimitDayRule"] | components["schemas"]["LimitWeekRule"] | components["schemas"]["LongestTaskRule"] | components["schemas"]["PreferredRule"] | components["schemas"]["LongestWithoutBreakRule"] | components["schemas"]["BreakPerHourRule"]) | null;
+            instead_of: (components["schemas"]["HoursRule"] | components["schemas"]["GapRule"] | components["schemas"]["NoGoRule"] | components["schemas"]["LimitDayRule"] | components["schemas"]["LimitTravelDayRule"] | components["schemas"]["LimitWeekRule"] | components["schemas"]["LongestTaskRule"] | components["schemas"]["PreferredRule"] | components["schemas"]["LongestWithoutBreakRule"] | components["schemas"]["BreakPerHourRule"]) | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
             kind: "rule";
             /** Parameters */
-            parameters: components["schemas"]["HoursRule"] | components["schemas"]["GapRule"] | components["schemas"]["NoGoRule"] | components["schemas"]["LimitDayRule"] | components["schemas"]["LimitWeekRule"] | components["schemas"]["LongestTaskRule"] | components["schemas"]["PreferredRule"] | components["schemas"]["LongestWithoutBreakRule"] | components["schemas"]["BreakPerHourRule"];
+            parameters: components["schemas"]["HoursRule"] | components["schemas"]["GapRule"] | components["schemas"]["NoGoRule"] | components["schemas"]["LimitDayRule"] | components["schemas"]["LimitTravelDayRule"] | components["schemas"]["LimitWeekRule"] | components["schemas"]["LongestTaskRule"] | components["schemas"]["PreferredRule"] | components["schemas"]["LongestWithoutBreakRule"] | components["schemas"]["BreakPerHourRule"];
         };
         /**
          * RuleChanges
@@ -15469,7 +15537,7 @@ export interface components {
             /** Is On */
             is_on?: boolean | null;
             /** Parameters */
-            parameters?: (components["schemas"]["HoursRule"] | components["schemas"]["GapRule"] | components["schemas"]["NoGoRule"] | components["schemas"]["LimitDayRule"] | components["schemas"]["LimitWeekRule"] | components["schemas"]["LongestTaskRule"] | components["schemas"]["PreferredRule"] | components["schemas"]["LongestWithoutBreakRule"] | components["schemas"]["BreakPerHourRule"]) | null;
+            parameters?: (components["schemas"]["HoursRule"] | components["schemas"]["GapRule"] | components["schemas"]["NoGoRule"] | components["schemas"]["LimitDayRule"] | components["schemas"]["LimitTravelDayRule"] | components["schemas"]["LimitWeekRule"] | components["schemas"]["LongestTaskRule"] | components["schemas"]["PreferredRule"] | components["schemas"]["LongestWithoutBreakRule"] | components["schemas"]["BreakPerHourRule"]) | null;
             strength?: components["schemas"]["Strength"] | null;
         };
         /** RuleView */
@@ -17175,6 +17243,40 @@ export interface components {
              */
             kind: "time.passed";
         };
+        /** Timeline */
+        Timeline: {
+            /** Items */
+            items: components["schemas"]["TimelineItem"][];
+            /** Projects */
+            projects: components["schemas"]["TimelineItem"][];
+        };
+        /** TimelineItem */
+        TimelineItem: {
+            /** After */
+            after: components["schemas"]["Before"][];
+            /** Due */
+            due: string | null;
+            /** Ends At */
+            ends_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            latest: components["schemas"]["Latest"] | null;
+            /** On Date */
+            on_date: string | null;
+            preset: components["schemas"]["Preset"];
+            /** Project Id */
+            project_id: string | null;
+            /** Starts At */
+            starts_at: string | null;
+            status: components["schemas"]["Status"];
+            /** Title */
+            title: string;
+            /** Waiting On */
+            waiting_on: string | null;
+        };
         /**
          * TogetherView
          * @description The task a chat was opened for, at its time.
@@ -17724,6 +17826,16 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** WaitsBeside */
+        WaitsBeside: {
+            /** Items */
+            items: components["schemas"]["LabelFor"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "trip_waits";
+        };
         /**
          * WaitsFor
          * @description What a condition waits for, as the app says it.
@@ -17934,7 +18046,7 @@ export interface components {
          * @description Why a trip has no time. Stored with it (`travel_blocks`): never rename one.
          * @enum {string}
          */
-        WhyUnknown: "no_key" | "key_refused" | "no_answer" | "no_position" | "no_home" | "home_not_found" | "place_not_found" | "no_route" | "no_timetable" | "during_another" | "not_allowed" | "not_written" | "same_place" | "onward";
+        WhyUnknown: "no_key" | "key_refused" | "no_answer" | "no_position" | "no_home" | "no_base" | "home_not_found" | "place_not_found" | "no_route" | "no_timetable" | "during_another" | "not_allowed" | "not_written" | "same_place" | "onward";
         /**
          * Window
          * @description An occurrence's flexible window: earliest, ideal and latest, each optional, in that order.
@@ -31095,6 +31207,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SlippedDay"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_timeline_api_plan_timeline_get: {
+        parameters: {
+            query?: {
+                space_id?: string | null;
+                project_id?: string | null;
+                label_id?: string | null;
+                owner?: components["schemas"]["Owner"] | null;
+                status?: components["schemas"]["Status"] | null;
+                window_id?: string | null;
+                goal_id?: string | null;
+                due?: components["schemas"]["DueWhen"] | null;
+                planned?: components["schemas"]["PlannedWhen"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Timeline"];
                 };
             };
             /** @description Validation Error */

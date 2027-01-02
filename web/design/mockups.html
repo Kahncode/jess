@@ -878,6 +878,7 @@ section > h2.label { margin: 0 0 4px; font: 500 14px/20px var(--font-body); }
 .p-today { position: absolute; top: 22px; bottom: 0; width: 2px; background: var(--ink); }
 .p-today span { position: absolute; top: -20px; left: -22px; font: 600 13px/18px var(--font-body); background: var(--paper); padding: 0 4px; }
 .p-names, .p-lanes { display: grid; align-content: start; position: relative; min-width: 0; }
+.p-gap { position: relative; }
 .p-names b, .p-gap { height: 30px; display: flex; align-items: center; }
 .p-names button { font: inherit; border: 0; background: none; padding: 0 8px; margin-left: -8px; text-align: left; cursor: pointer; border-radius: var(--radius); height: 33px; line-height: 33px; font-size: 15px; color: var(--ink); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .p-names button.muted { color: var(--ink-muted); }
@@ -892,6 +893,9 @@ section > h2.label { margin: 0 0 4px; font: 500 14px/20px var(--font-body); }
 .p-slack.tight { background: var(--status-soon); }
 .p-slack.tight::after { background: var(--status-soon); }
 .p-mile { top: 10px; width: 13px; height: 13px; margin-left: -6px; transform: rotate(45deg); background: var(--ink); border-radius: 2px; }
+.p-mile.due { background: var(--paper); border: 2px solid var(--ink); }
+.p-gap .p-mile { position: absolute; top: 8px; }
+.p-legend .p-mile { margin: 0 2px; }
 .p-links { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--ink-muted); stroke-width: 1.5; z-index: 1; pointer-events: none; }
 .p-unplanned button { width: 100%; font: inherit; text-align: left; border: 0; background: none; cursor: pointer; display: grid; padding: 10px 0; border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; }
 .p-legend { gap: 20px; }
@@ -3335,7 +3339,7 @@ const Plan = (() => {
   const facts = rows => `<dl class="p-facts">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
   const viewSwitch = on => `<span class="seg">${[['projects', 'List'], ['timeline', 'Timeline']].map(([id, name]) => `<button aria-pressed="${name === on}" onclick="location.hash='${id}'">${name}</button>`).join('')}</span>`;
   const dot = (kind, text) => `<span class="p-dot"><span class="dot ${kind}"></span>${text}</span>`;
-  /** The filters of a view, the same over the list and the week. `set`: by name; `kept`: the view is one you keep. */
+  /** The filters of a view, the same over the list, the week and the timeline. `set`: by name; `kept`: the view is one you keep. */
   const filter = (name, value) => `<button class="btn sm ${value ? 'p-on' : ''}">${value ? `${name}: ${value}` : name}${icon(value ? 'close' : 'down')}</button>`;
   function filters(set = {}, kept = '') {
     const names = ['Space', 'Project', 'Label', 'Who', 'Status', 'Time of day', 'Goal'].filter((n, i) => i < 5 || set[n]);
@@ -4042,8 +4046,9 @@ const Plan = (() => {
 (() => {
   // Days count from Mon 14/12/26. `late` is the last day a task can end without moving what follows.
   const DAYS = 35, TODAY = 1.44, ROW = 33;
+  // `due` is the day something is due: a hollow diamond at its end. A filled one is planned on that day, at no time.
   const PROJECTS = [
-    { name: 'Northwind workshop', rows: [
+    { name: 'Northwind workshop', due: 31, rows: [
       { id: 'o', name: 'Outline', from: 1, to: 1.44, done: true },
       { id: 's', name: 'Slides', from: 2, to: 4, late: 17, after: ['o'] },
       { id: 'e', name: 'Examples, by Jess', from: 1, to: 3, late: 9, active: true },
@@ -4053,8 +4058,8 @@ const Plan = (() => {
     { name: 'Contoso quote', rows: [
       { id: 'k', name: 'Kickoff', at: 3, when: 'Thu 17/12' },
       { id: 'q', name: 'Write the quote', from: 3.9, to: 4.6, late: 5.6, after: ['k'], tight: true, when: 'Thu 17/12' },
-      { id: 'c', name: 'Changes', from: 8, to: 8.8, late: 8.8, after: ['q'], when: 'Tue 22/12' },
-      { id: 'x', name: 'Send it', at: 8.8, after: ['c'], when: 'Tue 22/12' }] },
+      { id: 'c', name: 'Changes', from: 7.4, to: 8, late: 8.6, after: ['q'], when: 'Mon 21/12' },
+      { id: 'x', name: 'Send it', from: 8.4, to: 8.8, due: 8, after: ['c'], when: 'Tue 22/12' }] },
     { name: 'Home repairs', rows: [
       { id: 'b', name: 'Boiler access', from: 1, to: 5, waiting: true, when: 'Waiting on Mr. Brandt' },
       { id: 'p', name: 'Compare the quotes', from: 5, to: 5.6, late: 20, after: ['b'], when: 'Sat 19/12' },
@@ -4064,11 +4069,13 @@ const Plan = (() => {
   const BANDS = [[4, 5, 'Time off'], [7, 10, 'Lisbon'], [10, 12, 'Holiday']];
   const pct = day => `${(day / DAYS) * 100}%`;
 
+  const due = t => t.due === undefined ? '' : `<i class="p-mile due" style="left:${pct(t.due + 1)}"></i>`;
+
   function bar(t) {
     if (t.at !== undefined) return `<i class="p-mile" style="left:${pct(t.at + 0.5)}"></i>`;
     const kind = t.done ? 'done' : t.active ? 'active' : t.waiting ? 'waiting' : '';
     const slack = t.late > t.to ? `<i class="p-slack ${t.tight ? 'tight' : ''}" style="left:${pct(t.to)};width:${pct(t.late - t.to)}"></i>` : '';
-    return `${slack}<i class="p-bar ${kind}" style="left:${pct(t.from)};width:${pct(Math.max(t.to - t.from, 0.8))}"></i>`;
+    return `${slack}<i class="p-bar ${kind}" style="left:${pct(t.from)};width:${pct(Math.max(t.to - t.from, 0.8))}"></i>${due(t)}`;
   }
 
   /** Links: from the end of a task, down its row, into the start of the next. Drawn in day units and stretched. */
@@ -4084,21 +4091,20 @@ const Plan = (() => {
   }
 
   const bands = () => BANDS.map(([from, to]) => `<i class="p-span" style="left:${pct(from)};width:${pct(to - from)}"></i>`).join('');
-  const chart = p => `<div class="p-names"><b>${p.name}</b>${p.rows.map(t => `<button data-open="${t.name}" class="${t.done ? 'muted' : ''}">${t.name}</button>`).join('')}</div><div class="p-lanes"><div class="p-gap"></div><div class="rel">${links(p)}${p.rows.map(t => `<div class="p-lane" data-open="${t.name}">${bar(t)}</div>`).join('')}</div></div>`;
+  const chart = p => `<div class="p-names"><b>${p.name}</b>${p.rows.map(t => `<button data-open="${t.name}" class="${t.done ? 'muted' : ''}">${t.name}</button>`).join('')}</div><div class="p-lanes"><div class="p-gap">${due(p)}</div><div class="rel">${links(p)}${p.rows.map(t => `<div class="p-lane" data-open="${t.name}">${bar(t)}</div>`).join('')}</div></div>`;
 
   function scale() {
     const weeks = ['14/12', '21/12', '28/12', '04/01', '11/01'].map((d, i) => `<span class="num" style="left:${pct(i * 7)}">${d}</span>`).join('');
     return `<div></div><div class="p-scale">${weeks}${BANDS.map(([a, , name]) => `<em style="left:${pct(a)}">${name}</em>`).join('')}</div>`;
   }
 
-  const legend = `<div class="row small muted p-legend"><span><i class="p-key bar"></i>Planned</span><span><i class="p-key slack"></i>Can slip this far</span><span><i class="p-key tight"></i>Nearly no room</span><span><i class="p-key waiting"></i>Waiting on someone</span></div>`;
+  const legend = `<div class="row small muted p-legend"><span><i class="p-key bar"></i>Planned</span><span><i class="p-key slack"></i>Can slip this far</span><span><i class="p-key tight"></i>Nearly no room</span><span><i class="p-key waiting"></i>Waiting on someone</span><span><i class="p-mile due"></i>Due</span></div>`;
   const side = `<div class="p-unplanned" data-from="setup">${UNPLANNED.map(([n, p, note]) => `<button data-open="${n}"><span>${n}</span><span class="small muted">${p}${note ? `. ${note}` : ''}</span></button>`).join('')}</div>`;
-  const pick = names => `<span class="row p-filters" data-from="fixed">${names.map(n => `<button class="btn sm">${n}${icon('down')}</button>`).join('')}</span>`;
   const OPEN = 'Write the quote';
 
-  const desktop = () => `<div class="body full"><div class="p-split timeline"><div class="p-scroller"><div class="p-titlebar"><h1>Projects</h1>${pick(['Space', 'Project', 'Goal'])}<span class="grow"></span><span class="seg"><button aria-pressed="true">5 weeks</button><button>3 months</button></span>${Plan.viewSwitch('Timeline')}</div>
+  const desktop = () => `<div class="body full"><div class="p-split timeline"><div class="p-scroller"><div class="p-titlebar"><h1>Projects</h1><span class="grow"></span><span class="seg"><button>2 weeks</button><button aria-pressed="true">5 weeks</button><button>3 months</button></span>${Plan.viewSwitch('Timeline')}</div>${Plan.filters()}
     <div class="p-chart"><div class="p-under"><div></div><div class="rel">${bands()}<i class="p-today" style="left:${pct(TODAY)}"><span>Today</span></i></div></div>${scale()}${PROJECTS.map(chart).join('')}</div>${legend}</div>
-    <div class="p-scroller p-pane"><div class="p-tabs"><button aria-pressed="true" data-tab="page">Opened</button><button aria-pressed="false" data-tab="list">No time yet, ${UNPLANNED.length}</button></div><div data-panel="page"><div class="row small p-alert" data-from="fixed"><span class="dot soon"></span><span>One day of room before it is due on the 22nd</span></div><div data-page="${OPEN}" data-mode="pane"></div></div><div data-panel="list" hidden>${side}</div></div></div></div>`;
+    <div class="p-scroller p-pane"><div class="p-tabs"><button aria-pressed="true" data-tab="page">Opened</button><button aria-pressed="false" data-tab="list">No time yet, ${UNPLANNED.length}</button></div><div data-panel="page"><div class="row small p-alert" data-from="fixed"><span class="dot soon"></span><span>1 day of room before &quot;Send it&quot; is due, Tue 22/12</span></div><div data-page="${OPEN}" data-mode="pane"></div></div><div data-panel="list" hidden>${side}</div></div></div></div>`;
 
   const DATES = { o: 'Done today', s: 'Wed 16 to Thu 17/12', e: 'Today to Wed 16/12' };
   const step = (t, p) => {
@@ -4108,7 +4114,7 @@ const Plan = (() => {
     const mark = t.done ? 'done' : t.active ? 'active' : t.waiting ? 'waiting' : t.at !== undefined ? 'mile' : '';
     return `<div class="p-step"><i class="p-node ${mark}"></i><div><a href="#item" class="${t.done ? 'muted' : ''}">${t.name}</a><br><span class="small muted num">${t.when || DATES[t.id]}${after && t.at === undefined ? `. After ${after.toLowerCase().replace(', by jess', '')}` : ''}</span>${note ? `<br>${note}` : ''}</div></div>`;
   };
-  const phone = () => `<div class="p-titlebar"><h1 class="grow">Projects</h1>${Plan.viewSwitch('Timeline')}</div><div class="row">${pick(['Project'])}<button class="btn sm">No time yet, ${UNPLANNED.length}</button></div>${PROJECTS.map(p => `<div><h2>${p.name}</h2><div class="p-steps">${p.rows.map(t => step(t, p)).join('')}</div></div>`).join('')}`;
+  const phone = () => `<div class="p-titlebar"><h1 class="grow">Projects</h1>${Plan.viewSwitch('Timeline')}</div><div class="row">${Plan.phoneFilter()}<button class="btn sm">No time yet, ${UNPLANNED.length}</button></div>${PROJECTS.map(p => `<div><h2>${p.name}</h2><div class="p-steps">${p.rows.map(t => step(t, p)).join('')}</div></div>`).join('')}`;
 
   function ready(root) {
     const draw = Plan.pages(root, Plan.items()), onPage = root.onclick, app = root.querySelector('.app');

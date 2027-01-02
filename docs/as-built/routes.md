@@ -149,6 +149,7 @@ The API's routes, by area and sorted by path. How a route is written: [the API](
 | `POST /api/plan/replan` | [the plan](replanning.md#replanning) |
 | `GET /api/plan/runs/{id}` | [the plan](replanning.md#replanning) |
 | `GET /api/plan/slipped/{day}` | [what slipped](replanning.md#what-slipped) |
+| `GET /api/plan/timeline` | [the timeline](scheduling.md#the-timeline) |
 | `GET /api/rules` | [when things may happen](scheduling.md) |
 | `POST /api/rules` | [when things may happen](scheduling.md) |
 | `PATCH /api/rules/{id}` | [when things may happen](scheduling.md) |

@@ -7,7 +7,6 @@ import type { DecisionProps } from "@/components/decision";
 import type { FailureProps } from "@/components/failure";
 import type { Item } from "@/components/item";
 import type { Tab } from "@/components/nav";
-import type { Step } from "@/components/timeline";
 import type { TimedEntry, WeekEntry, WeekProps } from "@/components/week";
 
 export const TABS: Tab[] = [
@@ -194,27 +193,6 @@ export const CONNECTIONS: Connection[] = [
     id: "work",
     name: "Work calendar",
     health: { ok: false, why: "Can't be read, so tomorrow isn't planned" },
-  },
-];
-
-export const STEPS: Step[] = [
-  { id: "quotes", label: "Get quotes", column: 0, row: 0, status: "done" },
-  { id: "compare", label: "Compare", column: 1, row: 0, status: "active", after: ["quotes"] },
-  {
-    id: "landlord",
-    label: "Ask landlord",
-    column: 1,
-    row: 1,
-    status: "waiting",
-    after: ["quotes"],
-  },
-  {
-    id: "book",
-    label: "Book",
-    column: 2,
-    row: 0,
-    status: "unplanned",
-    after: ["compare", "landlord"],
   },
 ];
 

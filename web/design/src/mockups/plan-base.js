@@ -31,7 +31,7 @@ const Plan = (() => {
   const facts = rows => `<dl class="p-facts">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
   const viewSwitch = on => `<span class="seg">${[['projects', 'List'], ['timeline', 'Timeline']].map(([id, name]) => `<button aria-pressed="${name === on}" onclick="location.hash='${id}'">${name}</button>`).join('')}</span>`;
   const dot = (kind, text) => `<span class="p-dot"><span class="dot ${kind}"></span>${text}</span>`;
-  /** The filters of a view, the same over the list and the week. `set`: by name; `kept`: the view is one you keep. */
+  /** The filters of a view, the same over the list, the week and the timeline. `set`: by name; `kept`: the view is one you keep. */
   const filter = (name, value) => `<button class="btn sm ${value ? 'p-on' : ''}">${value ? `${name}: ${value}` : name}${icon(value ? 'close' : 'down')}</button>`;
   function filters(set = {}, kept = '') {
     const names = ['Space', 'Project', 'Label', 'Who', 'Status', 'Time of day', 'Goal'].filter((n, i) => i < 5 || set[n]);

@@ -20,7 +20,8 @@ The same fields everywhere, each optional; what is set narrows together.
 | `planned` | `planned` | `today`, or `no_time`: yours or shared, open, neither waiting nor set aside, and with no planned time to come |
 
 - **On the server** it is `ViewFilter` in `jess/commands/items/filters.py`; `conditions()` turns it into the query's.
-  `GET /api/items`, `items_search` and `views_show` use it, and so can any endpoint of a new view.
+  `GET /api/items`, `GET /api/plan/timeline`, `items_search` and `views_show` use it, and so can any endpoint of a new
+  view.
 - **In the app** it is `Filter` in `web/src/routes/views/filter.ts`; `finder()` is what both the list and the week ask,
   so one filter finds the same items in both.
 - **The views that come with the app** (All, Today, Waiting on someone, Jess is doing, No time yet, Due this month) are
@@ -53,6 +54,12 @@ each day's time left is the same with or without a filter (`web/src/routes/week/
 - A trip, and a block's old place, go with what they are for.
 - An event of Google is no task: it stays clear only when a space alone is set and its account is of that space.
 
+## On the timeline
+
+[The timeline](web-plan.md#the-timeline) has the same filters in its address, and the API applies them. Without a status
+it also shows what was done in the last week. List and Timeline keep the view and its filters; a view is kept and
+changed in the list or the week only.
+
 ## The views you keep
 
 Table `kept_views` (`jess/db/kept_view_models.py`), written by the commands of `jess/commands/kept_views.py`, each with
@@ -79,4 +86,5 @@ Home".
 - It is kept only once you say so (`keep`), or with Keep as a view.
 
 Tests: `tests/test_kept_views.py`, `tests/test_item_lists.py`, `web/src/routes/views/views.test.tsx`,
-`web/src/routes/projects/data.test.ts`, `web/src/routes/chats/opened.test.tsx`.
+`web/src/routes/projects/data.test.ts`, `web/src/routes/chats/opened.test.tsx`, `tests/test_timeline.py`,
+`web/src/routes/projects/timeline/timeline.test.tsx`.

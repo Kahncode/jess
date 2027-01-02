@@ -187,6 +187,7 @@ export function useProjects(search: ProjectsSearch) {
     query,
     items,
     view,
+    address: here,
     counts: useCounts(items, view, dates),
     arranged,
     opened,

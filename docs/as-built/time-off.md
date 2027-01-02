@@ -40,7 +40,7 @@ so it is changed back there.
 ## What is planned
 
 `off.py` says when each space is off and why, from `time_off` and the public holidays. The planner reads it with the
-calendars (`jess/commands/planning/rules.py`):
+calendars (`jess/commands/planning/rules.py`, `allowed.py`):
 
 - **A space that is off** loses that time from where its tasks are allowed. No rule or exception gives it back.
 - **The other spaces** may also use the work windows of the space that is off, during that time. This widens the hours

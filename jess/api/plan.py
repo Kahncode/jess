@@ -13,6 +13,7 @@ from jess.api.dependencies import Session
 from jess.api.items import REFUSED, run
 from jess.api.written import Written
 from jess.commands.items.common import ItemView
+from jess.commands.items.filters import ViewFilter
 from jess.commands.pace.reading import LearnedPace, read_pace
 from jess.commands.planning.days import PlanDay, read_days
 from jess.commands.planning.moving import UnpinBlock, move_block
@@ -20,6 +21,7 @@ from jess.commands.planning.place import BlockPlace, read_place
 from jess.commands.planning.runs import PlanRunView, has_plan, read_run
 from jess.commands.planning.slipped_day import SlippedDay, read_slipped
 from jess.commands.planning.starting import allow_exception, keep_plan_shown, keep_to_limit, preview_plan, start_replan
+from jess.commands.planning.timeline import Timeline, read_timeline
 from jess.commands.planning.view import PlanView, read_plan
 from jess.commands.planning.ways_out import MoveToNextWeek, next_week
 from jess.commands.secrets.client import SecretsClient
@@ -69,6 +71,12 @@ async def get_days(
     if not timedelta(0) <= last - first < LONGEST:
         raise HTTPException(HTTPStatus.UNPROCESSABLE_ENTITY, "The last day comes after the first, within 100 days")
     return await read_days(session, first, last, clock.now())
+
+
+@router.get("/plan/timeline")
+async def get_timeline(session: Session, where: Annotated[ViewFilter, Query()]) -> Timeline:
+    """What a project or a filter finds, over time: when each is planned, what it comes after and how far it can slip."""
+    return await read_timeline(session, where, clock.now())
 
 
 @router.get("/plan/learned")

@@ -1,4 +1,4 @@
-// Over the list and the week (plan-projects.js): the view's filters, keeping them as a view, and what is done with the
+// Over the list, the week and the timeline (plan-projects.js): the view's filters, keeping them as a view, and what is done with the
 // view open: renamed, moved, deleted. On a phone the filters are behind a button that says what is set.
 
 import { type ReactNode, useState } from "react";
@@ -171,7 +171,8 @@ function Gone({ view, names }: { view: View; names: readonly string[] }) {
 
 export interface ViewBarProps {
   view: View;
-  kind: KeptView["kind"];
+  /** What a view kept from here opens as. Left out: none is kept or changed here. */
+  kind?: KeptView["kind"];
   /** Null until they are read. */
   items: readonly Item[] | undefined;
   /** On a phone, before the Filter button. */
@@ -210,14 +211,16 @@ export function ViewBar({ view, kind, items, children }: ViewBarProps) {
       </div>
       <div className="p-filters" role="group" aria-label="Filters" data-shown={shown}>
         <Filters filter={filter} kinds={kinds} onFilter={view.set} />
-        <Keep
-          view={view}
-          onKeep={() => {
-            setNaming("keep");
-          }}
-          onFailed={onFailed}
-        />
-        {kept && (
+        {kind && (
+          <Keep
+            view={view}
+            onKeep={() => {
+              setNaming("keep");
+            }}
+            onFailed={onFailed}
+          />
+        )}
+        {kind && kept && (
           <Manage
             view={view}
             kept={kept}
@@ -228,7 +231,7 @@ export function ViewBar({ view, kind, items, children }: ViewBarProps) {
           />
         )}
       </div>
-      {naming === "keep" && (
+      {kind && naming === "keep" && (
         <Naming
           name={view.called ?? ""}
           action="Keep the view"

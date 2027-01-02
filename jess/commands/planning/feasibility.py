@@ -3,7 +3,7 @@ Whether due dates further out still fit (tech §3.5): only a check, by days, wit
 
 Each task due after the weeks planned, also one that comes or was moved after them, takes its time from the first free
 days it may use, the one due first before the others. A day has the free time of your calendars, and no more work and
-meetings than your daily limit. What you usually get done is left out: it gives way, so a task over it still fits.
+meetings than your daily limit, nor more work than a day you travel on has. What you usually get done is left out: it gives way, so a task over it still fits.
 """
 
 from collections.abc import Collection, Iterable
@@ -49,7 +49,11 @@ class _Days:
         yours = [each for each in gathered.week.rules if each.id in gathered.origins]
         limits = [each for each in yours if isinstance(each, Limit) and each.tasks is None and each.minutes]
         # The limits of a whole day: one on the evening says nothing of the others
-        whole = [each.minutes for each in limits if each.minutes and any(_is_day(span) for span in each.spans)]
+        whole = [
+            each.minutes
+            for each in limits
+            if each.minutes and each.counts_meetings and any(_is_day(span) for span in each.spans)
+        ]
         self._most = min([*whole, _WHOLE_DAY])
         self._zone = gathered.horizon.zone
         self._from = gathered.week.period.ends_at
@@ -58,6 +62,10 @@ class _Days:
             day: max(0, self._most - sum(_minutes(each) for each in found))
             for day, found in _by_day(meetings, self._zone).items()
         }
+        # Of the tasks alone: those of the days you travel on
+        for limit, span in ((one, span) for one in limits if not one.counts_meetings for span in one.spans):
+            day = span.starts_at.astimezone(self._zone).date()
+            self._left[day] = min(self._left.get(day, self._most), limit.minutes or 0)
         self._taken: tuple[Moments, ...] = ()
 
     def take(self, task: Task, minutes: int, due: datetime) -> bool:

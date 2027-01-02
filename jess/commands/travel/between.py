@@ -1,5 +1,5 @@
 """
-The trips of a day (features §7): from each place to the next, and from home and back at its two ends.
+The trips of a day (features §7): from each place to the next, and from home, or where you stay, and back at its ends.
 
 Each `Between` is worked out by itself, from what it says alone. So a digest of that tells whether a trip is to be
 worked out again, without asking Google Maps.
@@ -63,8 +63,9 @@ def betweens_of(stops: Iterable[Stop], zone: ZoneInfo) -> list[Between]:
                 found.append(Between(None, stop, during=True))
                 continue
             found.append(Between(last, stop))
-            last = stop
-        found.append(Between(last, None))
+            last = None if stop.one_way else stop
+        if last is not None:
+            found.append(Between(last, None))
     return found
 
 
@@ -82,6 +83,7 @@ class Around:
         for stop in (between.before, between.after):
             if stop is not None:
                 said += [stop.anchor, stop.place, stop.goes_in]
+                said += [stop.stay] if stop.stay else []
         said += [between.before and between.before.ends_at.timestamp()]
         said += [between.after and between.after.starts_at.timestamp()]
         said += [asked.get(key) for key in between.keys]

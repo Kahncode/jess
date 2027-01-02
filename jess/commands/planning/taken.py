@@ -58,7 +58,7 @@ async def taken_time(session: AsyncSession, starts_at: datetime, ends_at: dateti
 
 
 def for_every_space(taken: Iterable[BusyRange]) -> list[BusyRange]:
-    """What no task may be planned over: time off is only for those of its space (`rules.where_allowed`)."""
+    """What no task may be planned over: time off is only for those of its space (`allowed.where_allowed`)."""
     return [each for each in taken if not each.time_off]
 
 

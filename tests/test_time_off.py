@@ -10,7 +10,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from jess.commands.planning.rules import where_allowed
+from jess.commands.planning.allowed import where_allowed
 from jess.commands.scheduling.can_happen import Book
 from jess.commands.scheduling.hours import Hours, WeeklyRange
 from jess.commands.scheduling.inheritance import HoursRules, Placed

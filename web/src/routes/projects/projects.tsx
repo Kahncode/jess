@@ -16,6 +16,7 @@ import { ProjectList } from "./list";
 import { ItemPage } from "./page/page";
 import type { ProjectsSearch } from "./search";
 import { type Projects, useProjects } from "./use-projects";
+import { ViewSwitch } from "./view-switch";
 import { PhoneViews, Views } from "./views";
 
 function Empty({ projects, onAdd }: { projects: Projects; onAdd: () => void }) {
@@ -77,6 +78,7 @@ function ListPane({ projects }: { projects: Projects }) {
         <Button action="add" small onClick={add}>
           Add
         </Button>
+        <ViewSwitch view="list" search={projects.address} />
       </div>
       {adding && (
         <Adding
