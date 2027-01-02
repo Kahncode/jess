@@ -5,8 +5,8 @@ What exists in the code today, separate from the [spec](../spec/README.md), whic
 | Part | Built |
 | --- | --- |
 | [Backend](backend.md) | The API and the worker: processes, database, jobs, host tools, health checks, CI, releases, the onboarding, live updates, the data repository and the user's theme |
-| [Routes](routes.md) | Every route of the API and of the admin API, by area |
-| [Tables](tables.md) | Every table of the database, by area |
+| [Routes](routes.md) | Routes of the API and of the admin API, by area; not every one |
+| [Tables](tables.md) | Tables of the database, by area; not every one |
 | [Items, commands and decision cards](commands.md) | The rules of items, the command layer with its commands, decision cards, and what sits beside a card in the Inbox |
 | [The time engine](time-engine.md) | Routines and their wakes, repeating series, reminders and conditions, and Automations |
 | [Signing in and secrets](secrets.md) | Passkeys, setup codes and sessions, and the `secrets` container with its encrypted vault, its broker and the recovery kit |

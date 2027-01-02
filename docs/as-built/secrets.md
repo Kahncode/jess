@@ -40,7 +40,7 @@ Five are public (`@public`), as they come before a session, and so is `GET /api/
 
 ## Secrets
 
-The `secrets` container holds every credential (tech §1.2, §6.1), in `jess_secrets/`, which never imports `jess`. How to work on it: [the backend guide](../guides/secrets-and-providers.md#secrets).
+The `secrets` container holds every credential (tech §1.2, §6.1), in `jess_secrets/`, which never imports `jess`. How to work on it: [the secrets guide](../guides/secrets-and-providers.md#secrets).
 
 - **The vault** is a SQLite file in `vault/` (`vault.file`).
   - Each value is encrypted with XChaCha20-Poly1305 (PyNaCl), a random nonce each, with the associated data `(vault version, user, connection, secret id, kind)`: a value copied into another row, connection, user or kind fails to decrypt (`jess_secrets/crypto.py`).

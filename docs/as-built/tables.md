@@ -5,6 +5,8 @@ The tables of Jess's database, by area. How to add one: [the database](../guides
 - procrastinate's own tables (version 3.12) are beside these.
 - `worker_ticks`, `update_pause` and `engine_rests` are the instance's. All others are the user's.
 - `change_sets` and `changes` are append-only for `jess_app`.
+- The list is not complete: every table is in `jess/db/`, and for a feature with a page of its own, see
+  [that page](README.md) too, as for [mail](mail.md).
 
 ## The instance and the user
 

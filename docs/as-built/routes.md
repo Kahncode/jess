@@ -7,6 +7,8 @@ The API's routes, by area and sorted by path. How a route is written: [the API](
 - In the image, the API also serves the built [web app](frontend.md) at every other address, except under `/api`.
 - The API docs are served in development.
 - A row that starts with "Under" stands for every route under that path.
+- The list is not complete: for a feature with a page of its own, see [that page](README.md) too, as for
+  [the brain](brain.md), [people](people.md), [services](services.md) and [how you write](writing.md).
 
 ## Health, spaces and settings
 
@@ -57,7 +59,7 @@ The API's routes, by area and sorted by path. How a route is written: [the API](
 | `POST /api/items/{id}/complete` | |
 | `POST /api/items/{id}/drop` | |
 | `POST /api/items/{id}/labels` | |
-| `DELETE /api/items/{id}/labels` | |
+| `DELETE /api/items/{id}/labels/{label_id}` | |
 | `POST /api/items/{id}/log` | a note or comment |
 | `PUT /api/items/{id}/parent` | |
 | `PUT /api/items/{id}/place` | [places](calendars.md#places) |

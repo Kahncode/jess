@@ -5,7 +5,7 @@ What `jess update`, `jess go-back`, `jess restore --test`, `jess status` and `je
 ## When it runs
 
 - `jess-update.service` runs `jess update --scheduled --root /srv/jess`, at every boot and from `jess-update.timer`: nightly by default, or every `JESS_UPDATE_EVERY` (`30m`, `2h`; 5 minutes at least) from `config/.env`. The installer writes and turns on both units; each run of `jess update` rewrites them when the setting changed ([timer.py](../../host/jess_host/update/timer.py)), and those of [going back to a time](#going-back-to-a-time), of [browsing from home](home-route.md#starting-and-removing-them) and of the [restore test](#the-restore-test) when they differ.
-- One update at a time: a lock on `updates/lock`, released however the process ends. A second run says so and exits 1. `jess rotate-key` and `jess new-vault` take the same lock ([backend](secrets.md#secrets)); so do `jess go-back`, `jess home-route` and `jess restore --test`, which wait for it.
+- One update at a time: a lock on `updates/lock`, released however the process ends. A second run says so and exits 1. `jess rotate-key` and `jess new-vault` take the same lock ([secrets](secrets.md#secrets)); so do `jess go-back`, `jess home-route` and `jess restore --test`, which wait for it.
 - Three ways to run it: by hand, `jess update` installs the newest release at once, without asking, a skipped version included; `--scheduled`, the timer's, follows the update mode set in Jess ([Asking first](#asking-first)); `--check` does what the timer would up to the install, offering the release in ask mode, and installs nothing. `--check` neither repairs the folders, recovers an update nor runs the self-check: while an update is under way it says so and exits 1.
 
 ## A run, in order
@@ -31,7 +31,7 @@ Every run, `--check` included, first finishes or returns from an interrupted [go
    - A failure here deletes the partial snapshot and lifts the pause.
 8. **Switch.**
    - First the new release's layout: its own host tools, already in `/opt/jess/<version>/`, run `jess layout`, which creates the folders and secrets that are missing and fixes the owners and modes that differ, and loads its sandbox's AppArmor profile ([Folders and secrets](#folders-and-secrets)).
-   - Then the staged Compose file into `config/`, the new image into `config/.env`, the new version into `backups/release.json` ([backend](backups.md#local-backups)), then `docker compose up --wait`.
+   - Then the staged Compose file into `config/`, the new image into `config/.env`, the new version into `backups/release.json` ([backups](backups.md#local-backups)), then `docker compose up --wait`.
    - Healthy means, within 5 minutes: `/health` answers with the new version, `/ready` answers 200 with a worker tick newer than the start, and the new host tools' self-check has no failure missing from the baseline, `mail-sending` and `home-route:rules` apart: what a Google sign-in may do, and what your rule in Tailscale lets through, is no release's doing.
    - The pause stays all along (D40).
 9. **Finish.** `/usr/local/bin/jess` points at the new host tools, `POST /admin/resume` lifts the pause, then the cleanup.

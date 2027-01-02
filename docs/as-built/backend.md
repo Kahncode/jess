@@ -88,7 +88,7 @@ The app's stream of changes, `GET /api/events` (a run has [its own](chat.md#chat
 - **Log:** a trigger on `change_sets` (`jess_record_event`) writes an event for each change set in its own transaction, whoever wrote it, the API or the worker: the tables it wrote, `change_sets` included, and the transaction's id.
   - `jess_app` only reads `events`, under row-level security; events are kept a day, removed by the same trigger.
   - A sync that changed the [calendar copy](calendars.md#the-calendar-copy) writes one itself, `["calendar_events"]`, through the function `jess_calendar_changed`, as do new [notes before a meeting](meeting-notes.md); so does the start or the end of a [planner's run](replanning.md#replanning), `["plan_runs"]`, through `jess_plan_changed`, and each change of a [chat](chat.md), `["chats"]`, through `jess_chat_changed`.
-    - - The table [`captures`](captures.md), which most of its writes reach without a command, has a trigger of its own, `["captures"]`;
+    - the table [`captures`](captures.md), which most of its writes reach without a command, has a trigger of its own, `["captures"]`;
     - so do [`imports`](imports.md), `["imports"]`, and [`found_connections`](services.md#finding-one), `["found_connections"]`;
     - so does the ledger, `cost_entries`, once what a call cost is known, `["cost_entries"]`;
     - so does `script_repairs`, as [a script that broke](learning.md#a-script-that-breaks) starts to be mended, at each try and at its end, `["script_repairs"]`;
