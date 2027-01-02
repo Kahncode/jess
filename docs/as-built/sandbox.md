@@ -82,8 +82,8 @@ So a run that sets out to can fill the container, and the kernel may then end an
 so a chat always finds a place unless chats took them all, and a chat that waits goes before background work that waits
 (`jess_sandbox/places.py`).
 
-A [browser](website-actions.md#the-browser-in-the-sandbox) takes up to 1 GB for minutes: it has one place of its own, and
-takes none of these.
+A [browser](website-actions.md#the-browser-in-the-sandbox) takes up to 1 GB for minutes: it has one place of its own,
+and takes none of these.
 
 ## What a run can't do
 
@@ -137,8 +137,8 @@ update whose sandbox doesn't start isn't healthy.
   of `uv.lock`.
 - **Node and npm** on the `PATH` are those that come with these tools, for
   [the MCP servers written for Node](services.md#in-the-sandbox). The build checks that both start.
-- **Chromium**, with Playwright and a font, for [what Jess does on websites](website-actions.md#the-browser-in-the-sandbox).
-  The build opens a page with them.
+- **Chromium**, with Playwright and a font, for
+  [what Jess does on websites](website-actions.md#the-browser-in-the-sandbox). The build opens a page with them.
 - **The image is pinned:** Python and uv by digest, which Dependabot moves, and Debian's packages by a day of its
   archive, `DEBIAN_DAY` in the [Dockerfile](../../jess_sandbox/Dockerfile), which nothing moves by itself.
 

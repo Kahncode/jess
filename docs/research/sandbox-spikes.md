@@ -54,8 +54,8 @@ machine that refuses user namespaces.
 | Without a font or its settings, as a run sees no `/etc/fonts` | Chromium ends at the first page with text |
 | With `FONTCONFIG_FILE` naming settings under `/usr` | **Works** |
 
-**Memory of a session**, all its processes together, as the sandbox counts it (`jess_sandbox/watch.py`), every quarter of
-a second:
+**Memory of a session**, all its processes together, as the sandbox counts it (`jess_sandbox/watch.py`), every quarter
+of a second:
 
 | At | MB |
 | --- | --- |
@@ -66,5 +66,5 @@ a second:
 
 - About 90 threads and processes, under the 200 of a run.
 - Turning off Chromium's isolation of sites saved nothing.
-- **What holds a page is then the run,** and giving it more rights so that Chromium holds it too would weaken every run's
-  walls for one (D222).
+- **What holds a page is then the run,** and giving it more rights so that Chromium holds it too would weaken every
+  run's walls for one (D222).

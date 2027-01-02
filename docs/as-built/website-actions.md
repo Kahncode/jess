@@ -1,8 +1,8 @@
 # Doing something on a website
 
 One thing on a website, such as sending a form, done in a browser of its own once you said yes to exactly that
-(M19). The target: [tech §5.5](../spec/technical/05-connectors.md), [tech §1.3 to §1.6](../spec/technical/01-backbone.md)
-and [D222](../spec/decisions/d201-d250.md); what was tried first: [sandbox-spikes.md](../research/sandbox-spikes.md).
+(M19). The target: [tech §5.5](../spec/technical/05-connectors.md),
+[tech §1.3 to §1.6](../spec/technical/01-backbone.md) and [D222](../spec/decisions/d201-d250.md); what was tried first: [sandbox-spikes.md](../research/sandbox-spikes.md).
 
 | Where | What |
 | --- | --- |
@@ -71,7 +71,8 @@ What the site gave to download, and a picture of the last page, are kept with th
 - **Certificates** are checked by the proxy, which opens TLS; Chromium takes the proxy's as it is.
 - **WebSockets don't work**, as the proxy lets none through.
 
-Another browser would be another class with the methods of `Browser`. Logins, routes and the live view are not built yet.
+Another browser would be another class with the methods of `Browser`. Logins, routes and the live view are not
+built yet.
 
 ## Tests
 
