@@ -28,12 +28,12 @@ Each row of `time_off` ties a space to an event, by the calendar's and the event
 - **A space that is off** loses that time from where its tasks are allowed. No rule or exception gives it back.
 - **The other spaces** may also use the work windows of the space that is off, during that time. This widens the hours set for the space or for everything. Hours you set on an item, a project or a mode stay as they are. The daily limit holds.
 - **Blocks already there** are in conflict, as with an appointment: they move by themselves between two replans, or a card asks. One you pinned stays and is reported.
-- **Free times for a meeting** ([scheduling](scheduling.md)) still avoid the whole event, whatever the space.
+- **Free times for a meeting** ([scheduling](scheduling.md)) still avoid the whole event, whatever the space. A meeting of a space that is off for a public holiday gets no time on it either.
 - **A calendar that can't be read**, a public holidays one included, stops planning, as ever.
 
 ## Public holidays
 
-The whole-day events of the calendars Google shares for them, known by their id (`…#holiday@group.v.calendar.google.com`), are days off work. They have no `time_off` row and change nothing but the plan (`holidays.py`, `respecting.py`).
+The whole-day events of the calendars Google shares for them, known by their id (`…#holiday@group.v.calendar.google.com`), are days off work. They have no `time_off` row and change only what is planned, free times for a meeting included (`holidays.py`, `respecting.py`).
 
 - **For work** means every space not named "Personal": nothing else says whether a space is for work.
 - **Each calendar counts** until you turn it off (`holiday_calendars`).
