@@ -149,13 +149,14 @@ open tasks (`placing.py`), but for those under the trip's project:
 - **The cards** (`web/src/routes/inbox/trip-cards.tsx`), from the typed data beside each decision
   (`jess/commands/decisions/trip.py`):
   - **A trip:** what moves with you, what stays put, the travel days with the most planned on them, where you stay,
-    getting around, what waits for home and the project (`rules.tsx`), then the day you leave, the next and the
+    getting around and the project (`rules.tsx`), then the day you leave, the next and the
     one you are back in its time, with your events (`preview.tsx`); on a phone, the second alone.
-    Planned tasks aren't shown before your yes, as the plan isn't made yet.
+    Planned tasks aren't shown before your yes, as the plan isn't made yet, and the card says that what waits for home
+    is asked after it.
   - **What waits for home:** a tick for each task. An unticked one is planned during the trip.
   - **Another time zone without a trip:** the time there and at home, and what each answer does.
-- **Its page,** `/trips/<id>`, opened from its band in the Week, its project or the card: the same, with the ticks,
-  Change it and Remove the trip, each with undo.
+- **Its page,** `/trips/<id>`, opened from its band in the Week, its project or the card of what waits: the same,
+  with your planned tasks and a tick for each task that waits for home, Change it and Remove the trip, each with undo.
 - **Its project's page** has its dates, place and where you stay, with the same form (`form.tsx`). Its days are on
   home's clock, and each keeps its time.
 - **The week in its time** (`zones.ts`, `in-your-time.tsx`): the formatter takes the zones you go through, and writes

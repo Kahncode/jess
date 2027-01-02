@@ -198,6 +198,7 @@ In `jess/commands/`. Every write goes through a command.
 | `trips.close_cards` | actor Jess: [trips](trips.md) |
 | `trips.answer` | its card's answer: [trips](trips.md) |
 | `trips.answer_waits` | its card's answer: [trips](trips.md) |
+| `trips.set_wait` | a tick on the trip's page: [trips](trips.md#on-screen) |
 | `trips.follow_device` | its card's answer: [trips](trips.md) |
 | `time_off.record` | [time off a run added](effects.md#time-off) |
 | `time_off.follow` | actor Jess: [time off](time-off.md) |
@@ -324,5 +325,8 @@ In `jess/commands/decisions/`.
 | `uncertain` | `effects.uncertain` | [what an effect's cards need](effects.md) |
 | `model` | `models.better` and `models.ending` | [your model and the one suggested](models.md#models-and-costs), each with its score, its prices and last month's cost where they are known, the pick they are for, and when yours ends |
 | `time_off_rules` | `time_off.rules` | the spaces that are off, the first and the last day, and [three days](time-off.md#what-is-still-fine), each with its events, what is planned, and the hours that are off and open |
+| `trip` | `trips.found` | [the trip](trips.md#on-screen) as it would be: its place, times and time zone with home's, its events, the days you travel, where you stay, and the project you have for it, if any |
+| `trip_waits` | `trips.waits` | the trip's id, and each task that still waits for home, with its project or its space |
+| `device_zone` | `trips.device` | the device's time zone and home's |
 | `home_route` | `home_route.suggest` | nothing more, as what [browsing from home](home-route.md#the-card) changes is the same for everyone |
 | `found_connection` | `mcp.found` | the id of [what was found to connect](services.md#finding-one), and of the chat it was found in |

@@ -150,7 +150,8 @@ route goes on to `from` with what the redirect brought in the address: the page 
 - **Beside a card:** what a card's kind keeps beside it (`beside` in `GET /api/decisions`) is drawn by
   `web/src/routes/inbox/beside.tsx` (an account's by `account-card.tsx`, the plan's by `plan-cards.tsx`, with its words
   in `plan-words.ts`, a change of model's by `model-aside.tsx`, with its words in `model-words.ts`, the home route's by
-  `home-route-aside.tsx`, the work Jess takes by `work-cards.tsx`).
+  `home-route-aside.tsx`, the work Jess takes by `work-cards.tsx`, a trip's and another time zone's by
+  `trip-cards.tsx`).
   - The schedule rule a line of yours would be is drawn in the card itself by `web/src/routes/rules/offered.tsx`.
   - Its words and foot by `time-words.ts`; its icon and line in a list by `row-words.ts`.
   - Add what sits beside a new kind to `CardAsides` (`asides.tsx`), which the Inbox and
