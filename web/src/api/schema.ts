@@ -13528,7 +13528,7 @@ export interface components {
             displaced: components["schemas"]["Displaced"][];
             last: components["schemas"]["PlanRunView"] | null;
             /** Over Limit */
-            over_limit: components["schemas"]["DayOverLimit"][];
+            over_limit: components["schemas"]["DayOverLimit"][] | null;
             running: components["schemas"]["PlanRunView"] | null;
             /** Titles */
             titles: {

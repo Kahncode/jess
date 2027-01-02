@@ -122,6 +122,8 @@ async def gather(  # noqa: PLR0913, PLR0917 - what a run is asked for
     focus: Focus | None = None,
     week_asked: date | None = None,
     keep_day: date | None = None,
+    *,
+    own_words: bool = True,
 ) -> Gathered:
     """
     `held`: the events that can't be written, so their blocks stay.
@@ -131,6 +133,8 @@ async def gather(  # noqa: PLR0913, PLR0917 - what a run is asked for
     `week_asked`: plan from that week on, by its first day. What is planned before it stays, and nothing is added there.
 
     `keep_day`: this day is to be kept to your limit, whatever is urgent.
+
+    `own_words`: with your rules in your own words. Without, none has to be asked, and nothing may be placed.
     """
     horizon = await Horizon.read(session, now)
     first = horizon.first if week_asked is None else max(horizon.first, await in_formats(session, week_asked))
@@ -150,7 +154,9 @@ async def gather(  # noqa: PLR0913, PLR0917 - what a run is asked for
     until = _look_until(every, horizon, now)
     ids = {*minutes, *(each.task_id for each in fixed)}
     busy = await taken_time(session, horizon.starts_at, until)
-    hours = await read_hours(session, {*ids, *further}, horizon.days, until, now, horizon.zone, busy, keep_day=keep_day)
+    every_id = {*ids, *further}
+    kept = {"keep_day": keep_day, "own_words": own_words}
+    hours = await read_hours(session, every_id, horizon.days, until, now, horizon.zone, busy, **kept)
     taken = spans.merged(spans.Span(each.starts_at, each.ends_at) for each in busy)
     within = spans.Span(from_at, max(from_at, until)) if from_at > now else None
     room = _Room(every, hours.allowed, horizon, taken, await avoided_times(session, now), within)

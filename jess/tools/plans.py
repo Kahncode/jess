@@ -37,8 +37,8 @@ class PlanNow(BaseModel):
     # A replan is under way
     planning: bool
     did_not_fit: list[DidNotFit]
-    # The days longer than the daily limit, by how much and for what
-    over_limit: list[DayOverLimit]
+    # The days longer than the daily limit now, by how much and for what. Null: the calendars can't be read
+    over_limit: list[DayOverLimit] | None
     # The titles of what those wait for, by id
     titles: dict[UUID, str]
     # How many tasks with a length have no time yet
@@ -77,7 +77,7 @@ class ItemLater(BaseModel):
 
 @tool(
     "plan_read",
-    "Read what the last replan left out and why, which days it made longer than the limit and for what, and how many tasks have no time yet.",
+    "Read what the last replan left out and why, which days are longer than the limit and for what, and how many tasks have no time yet.",
     NoArguments,
     answers=PlanNow,
 )

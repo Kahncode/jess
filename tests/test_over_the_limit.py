@@ -1,13 +1,14 @@
 """Days longer than your limit, for urgent work only, and a day you keep to it (features §7, D205)."""
 
 from collections.abc import AsyncIterator
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID
 
 import pytest
 
+from jess.commands.planning.over import read_over_limit
 from jess.commands.planning.runs import PlanRunStatus
 from jess.commands.scheduling.kinds import LimitDayRule
 from jess.commands.scheduling.rules import AddRule
@@ -95,3 +96,25 @@ async def test_a_displaced_block_makes_a_day_longer_only_when_it_is_due(desk: Pl
     moved = (await desk.blocks())["Quote"] != before["Quote"]
     # The other stays, and its card says so
     assert (moved, len(await desk.cards())) == ((True, 0) if due else (False, 1))
+    # The plan says which day is longer, though no replan made it so
+    longer = [(each["day"], each["minutes"]) for each in (await shown(desk))["over_limit"]]
+    assert longer == ([(str(TODAY), 60)] if due else [])
+    planned = (await desk.replan()).result
+    assert planned is not None
+    assert [(str(each.day), each.minutes) for each in planned.over_limit] == longer
+
+
+async def test_the_days_over_your_limit_are_those_of_the_blocks_as_they_are_now(desk: PlanningDesk) -> None:
+    await desk.task("Quote", 180, due=TODAY)
+    await desk.replan()
+    [longer] = (await shown(desk))["over_limit"]
+    starts_at, ends_at, _ = (await desk.blocks())["Quote"]
+
+    # Under way, it is still what the day is longer for
+    desk.now = starts_at + timedelta(minutes=30)
+    async with desk.work.transaction() as session:
+        assert [each.model_dump(mode="json") for each in await read_over_limit(session, desk.now) or []] == [longer]
+
+    desk.now = NOW
+    await desk.move("Quote", starts_at + timedelta(days=1), ends_at + timedelta(days=1))
+    assert (await shown(desk))["over_limit"] == []

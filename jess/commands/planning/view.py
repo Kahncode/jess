@@ -12,11 +12,12 @@ from jess.commands.items.common import OPEN_STATUSES
 from jess.commands.planning.displaced import Displaced, read_displaced
 from jess.commands.planning.gathering import Horizon
 from jess.commands.planning.lengths import lengths
+from jess.commands.planning.over import read_over_limit
 from jess.commands.planning.result import DayOverLimit, DidNotFit, PlanResult
 from jess.commands.planning.runs import PlanRunKind, PlanRunStatus, PlanRunView, find_run, running
 from jess.commands.planning.sources import read_blocks, read_titles
 from jess.commands.planning.tasks import read_wanted
-from jess.commands.series.engine import NoTimeZoneError, home_zone
+from jess.commands.series.engine import NoTimeZoneError
 from jess.db.item_models import Item
 from jess.db.models import ChangeSet
 from jess.db.planning_models import PlanException, PlanRun
@@ -30,8 +31,9 @@ class PlanView(BaseModel):
     last: PlanRunView | None
     # What didn't fit in the last plan and still has no way out taken
     did_not_fit: list[DidNotFit]
-    # The days still to come that the plan makes longer than your limit, for work that is still to do
-    over_limit: list[DayOverLimit]
+    # The days still to come that the plan, as it is now, makes longer than your limit, for work that is still to do.
+    # None: your calendars don't tell
+    over_limit: list[DayOverLimit] | None
     # The titles of what those wait for, by id
     titles: dict[UUID, str]
     # What Jess moved since because an appointment came on it, the latest first
@@ -51,7 +53,7 @@ async def read_plan(session: AsyncSession, now: datetime) -> PlanView:
         running=await running(session),
         last=last,
         did_not_fit=left,
-        over_limit=await _still_over(session, plan.result, now) if plan and plan.result else [],
+        over_limit=await read_over_limit(session, now),
         titles=await read_titles(session, {each for out in left for each in out.waits_for}),
         displaced=await read_displaced(session, since, now) if since else [],
         to_plan=await _to_plan(session, now),
@@ -83,22 +85,6 @@ async def _to_plan(session: AsyncSession, now: datetime) -> int:
     minutes = lengths(wanted, blocks, horizon.ends_at, now, skipped=lambda each: each.id in later)
     planned = {each.item_id for each in blocks if each.ends_at is not None and each.ends_at > now}
     return sum(length is not None and each not in planned for each, length in minutes.items())
-
-
-async def _still_over(session: AsyncSession, result: PlanResult, now: datetime) -> list[DayOverLimit]:
-    """Without the days that are over, and what was finished or dropped since."""
-    if not result.over_limit:
-        return []
-    today = now.astimezone(await home_zone(session)).date()
-    ids = {each.item_id for day in result.over_limit for each in day.because}
-    query = select(Item.id).where(Item.id.in_(ids), Item.status.in_(OPEN_STATUSES))
-    to_do = set((await session.execute(query)).scalars())
-    found = []
-    for each in result.over_limit:
-        because = tuple(task for task in each.because if task.item_id in to_do)
-        if each.day >= today and because:
-            found.append(each.model_copy(update={"because": because}))
-    return found
 
 
 async def still_left(session: AsyncSession, result: PlanResult, now: datetime) -> list[DidNotFit]:

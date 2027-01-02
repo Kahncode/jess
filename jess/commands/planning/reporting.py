@@ -67,7 +67,7 @@ def result_of(
             for each in plan.relaxed
             if each.ends_at > now
         ),
-        over_limit=tuple(_over_limit(gathered, each) for each in plan.over_limit),
+        over_limit=tuple(day_over_limit(gathered, each) for each in plan.over_limit),
         collisions=tuple(
             PinnedOnSomething(
                 item_id=each.task_id, title=titles[each.task_id], starts_at=each.starts_at, ends_at=each.ends_at
@@ -83,7 +83,7 @@ def _when(starts_at: datetime | None, ends_at: datetime | None) -> When:
     return When.model_validate(dict(times(starts_at, ends_at)))
 
 
-def _over_limit(gathered: Gathered, over: OverLimit) -> DayOverLimit:
+def day_over_limit(gathered: Gathered, over: OverLimit) -> DayOverLimit:
     tasks = sorted((gathered.wanted[each] for each in over.task_ids), key=lambda each: (each.due or date.max, each.id))
     return DayOverLimit(
         day=over.starts_at.astimezone(gathered.horizon.zone).date(),

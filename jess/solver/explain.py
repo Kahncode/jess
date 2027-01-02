@@ -6,10 +6,11 @@ from uuid import UUID
 from jess.solver.first_plan import Builder
 from jess.solver.fitting import fitted
 from jess.solver.grid import STEP_MINUTES, meeting, moment_of, without
+from jess.solver.over import spans_over
 from jess.solver.placing import free_starts, inside, kept_by
 from jess.solver.problem import Problem, Unit, made_again, make_problem
 from jess.solver.rules import applying, concerns, spared
-from jess.solver.score import Broken, Starts, blocks_of, broken_limits, broken_rules, shared, used
+from jess.solver.score import Broken, Starts, blocks_of, broken_limits, broken_rules
 from jess.solver.splitting import has_room, least_part, longest_part
 from jess.solver.types import (
     BreakPerHour,
@@ -162,26 +163,8 @@ class Explainer:
 
     def over_limit(self) -> tuple[OverLimit, ...]:
         """Each span the plan makes longer than a limit for urgent work only, in order of time."""
-        blocks, found = blocks_of(self._problem, self._starts), []
-        for limit in self._problem.limits:
-            taken = used(limit, blocks)
-            if limit.urgent is None or not limit.over(taken):
-                continue
-            over = limit.over(taken + limit.beyond)
-            units = {each.unit for each in blocks if each.unit is not None and shared(each, limit.span)}
-            found.append(
-                OverLimit(
-                    rule_id=limit.rule_id,
-                    task_ids=frozenset(
-                        self._problem.units[each].task_id for each in units & (limit.units - limit.ordinary)
-                    ),
-                    starts_at=moment_of(limit.span[0]),
-                    ends_at=moment_of(limit.span[1]),
-                    minutes=None if limit.tasks else over * STEP_MINUTES,
-                    tasks=over if limit.tasks else None,
-                )
-            )
-        return tuple(sorted(found, key=lambda each: (each.starts_at, each.ends_at, each.rule_id)))
+        blocks = blocks_of(self._problem, self._starts)
+        return spans_over(self._problem.limits, blocks, [each.task_id for each in self._problem.units])
 
     def _exceptions_used(self) -> list[Broken]:
         """What the limits would say, had you allowed none: an exempt task isn't counted by them."""

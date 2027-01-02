@@ -213,6 +213,7 @@ async def read_hours(  # noqa: PLR0913, PLR0917 - the items, and the times
     *,
     also: Sequence[Placed] = (),
     keep_day: date | None = None,
+    own_words: bool = True,
 ) -> Hours:
     """
     For these items, on the days planned; where each is allowed goes on until `until`, for due dates further out.
@@ -222,6 +223,8 @@ async def read_hours(  # noqa: PLR0913, PLR0917 - the items, and the times
     `also`: what is to be placed and is no item, such as a meeting that isn't agreed yet.
 
     `keep_day`: a day to keep to your limit, beside those that are already.
+
+    `own_words`: False leaves out your rules in your own words.
     """
     period = Period(starts_at=comes_at(days[0], None, zone), ends_at=until)
     book = await read_book(session, period, await read_hours_rules(session), await list_opening_hours(session))
@@ -232,9 +235,8 @@ async def read_hours(  # noqa: PLR0913, PLR0917 - the items, and the times
     for rule in rules:
         made.add(rule)
     made.add_hours(book)
-    if own := [
-        made.own(each, each.parameters) for each in rules if isinstance(each.parameters, OwnWordsRule) and each.is_on
-    ]:
+    asked = [each for each in rules if each.is_on] if own_words else []
+    if own := [made.own(each, each.parameters) for each in asked if isinstance(each.parameters, OwnWordsRule)]:
         given = await read_given(session, days, zone, book.windows.values(), busy, items)
         for rule, answers in (await answers_to(session, given, own)).items():
             made.add_own(next(each for each in own if each.id == rule), answers)

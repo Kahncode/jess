@@ -78,7 +78,7 @@ def period_of(week: Week) -> Range:
     return lo, max(lo, step_before(week.period.ends_at))
 
 
-def _break_share(pauses: tuple[Pause, ...]) -> Fraction:
+def break_share(pauses: tuple[Pause, ...]) -> Fraction:
     """The part of an hour of work its breaks add, by the rules on everything."""
     shares = [Fraction(0)]
     for pause in pauses:
@@ -132,7 +132,7 @@ def make_problem(week: Week, made: dict[UUID, Sequence[Part]] | None = None) -> 
         works=tuple(_fixed_work(week)),
         gaps=task_gaps(week, loads),
         lengths=task_lengths(week, loads),
-        limits=limit_spans(week, loads, ranks, _break_share(pauses)),
+        limits=limit_spans(week, loads, ranks, break_share(pauses)),
         pauses=pauses,
         travel=travel_of(week, loads),
         blocked=blocked,
