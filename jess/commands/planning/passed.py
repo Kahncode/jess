@@ -19,7 +19,7 @@ from sqlalchemy import and_, func, or_, select, text, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import times_of, touches, zone_or_utc
+from jess.commands.calendars.days import times_of, touches
 from jess.commands.decisions.views import DecisionState
 from jess.commands.items.common import OPEN_STATUSES, Status, subtree
 from jess.commands.layer import CHANGE_SET_SETTING, Actor
@@ -29,6 +29,7 @@ from jess.commands.planning.settled import IN_THE_WAY
 from jess.commands.planning.sources import as_found, read_blocks
 from jess.commands.planning.tasks import Wanted, read_wanted
 from jess.commands.series import clock
+from jess.commands.zones import zone_or_utc
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.item_models import Item, ItemEvent
 from jess.db.models import Decision

@@ -61,6 +61,7 @@ from tests.pace_rows import PACE_ROWS
 from tests.push_desk import fill_push
 from tests.secrets_service import FakeVault, added, used
 from tests.source_rows import fill_sources, fill_workspace
+from tests.trips_desk import READ_FOR_TRIPS
 from tests.writing_desk import fill_writing
 
 # Commands whose examples together write in every table that a command writes: running all of them takes ten times longer,
@@ -117,6 +118,7 @@ FILLING = [
     "work.offer",
     "workspaces.more_room",
     "writing.add_part",
+    "trips.add",  # last: the project it makes would be one of the review's above
 ]
 
 # What a run read of the library, which its tools note
@@ -149,10 +151,7 @@ _LEARNED: list[LiteralString] = [
         " SELECT uuidv7(), c.user_id, uuidv7(), r.id, c.id, 'Add these up', '{add}', '{items_read}'"
         " FROM chats c, runs r LIMIT 1"
     ),
-    (
-        "INSERT INTO look_backs (id, user_id, chat_id, run_id)"
-        " SELECT uuidv7(), c.user_id, c.id, r.id FROM chats c, runs r LIMIT 1"
-    ),
+    "INSERT INTO look_backs (id, user_id, chat_id, run_id) SELECT uuidv7(), c.user_id, c.id, r.id FROM chats c, runs r LIMIT 1",
 ]
 PLANNING_ROWS: list[LiteralString] = [
     # What a rule in your own words answered, kept by the plan that asked it
@@ -193,7 +192,7 @@ async def fill(session: AsyncSession) -> None:
     await fill_planning_tables(session, item.id)
     await fill_run_tables(session, item.id)
     await session.execute(text(_LOOKED), {"item": item.id})
-    for statement in (_READ, *_SKILLS, *_LEARNED, *_GOALS):
+    for statement in (_READ, READ_FOR_TRIPS, *_SKILLS, *_LEARNED, *_GOALS):
         await session.execute(text(statement))
     await fill_writing(session)
     await fill_push(session)

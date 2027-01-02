@@ -15,7 +15,8 @@ from sqlalchemy import Text, any_, delete, func, literal, or_, select, text
 from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import times_of, zone_or_utc
+from jess.commands.calendars.days import times_of
+from jess.commands.zones import zone_or_utc
 from jess.db.calendar_models import CalendarEventRow, CalendarSync
 from jess.db.connection_models import CalendarRow, Connection
 from jess.db.contact_models import ContactMade

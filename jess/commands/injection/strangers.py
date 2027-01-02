@@ -13,7 +13,6 @@ from uuid import UUID, uuid7
 from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.decisions.beside import FoundIn, StrangersBeside, StrangersPassage
 from jess.commands.decisions.effects import close
 from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
@@ -22,6 +21,7 @@ from jess.commands.decisions.templates import ChooseAnswer, ChoosePayload, Optio
 from jess.commands.decisions.views import DecisionState, DecisionView, database_now, get_decision
 from jess.commands.injection.checked import digest_of, note_checked
 from jess.commands.layer import Actor, ChangeSetRow, Command, Done, execute, recording
+from jess.commands.zones import zone_or_utc
 from jess.db.decision_models import Decision
 from jess.db.injection_models import CheckedText
 from jess.db.mail_models import EmailRow

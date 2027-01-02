@@ -15,7 +15,7 @@ from jess.chat.store import add_message, link_items, lock_chat, open_turn, touch
 from jess.commands.decisions.templates import ANSWER, ChooseAnswer
 from jess.commands.decisions.views import DecisionState, get_decision
 from jess.commands.planning.in_the_way import ANSWERS, KIND
-from jess.commands.series.engine import home_zone
+from jess.commands.zones import current_zone
 from jess.db.chat_models import Chat
 from jess.db.item_models import Item
 from jess.db.passed_models import PassedTime
@@ -53,7 +53,7 @@ async def open_in_the_way(session: AsyncSession, decision_id: UUID) -> OpenedCha
 
 
 async def _history(session: AsyncSession, item_id: UUID) -> str:
-    row, zone = PassedTime, await home_zone(session)
+    row, zone = PassedTime, await current_zone(session)
     query = select(row.starts_at, row.event_there).where(row.item_id == item_id).order_by(row.starts_at.desc())
     last = (await session.execute(query.limit(_MOST_TIMES))).all()[::-1]
     said = [

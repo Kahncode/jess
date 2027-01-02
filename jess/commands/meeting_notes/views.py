@@ -9,8 +9,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.meeting_notes.choosing import digest_of_event
+from jess.commands.zones import zone_or_utc
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.meeting_note_models import MeetingNotesRow
 

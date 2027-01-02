@@ -14,7 +14,6 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.decisions.examples import example_question
 from jess.commands.decisions.views import database_now
 from jess.commands.layer import Actor, Command, CommandError, Done, NotFoundError, execute
@@ -22,6 +21,7 @@ from jess.commands.notifications.moments import read_moment
 from jess.commands.notifications.words import from_now_on
 from jess.commands.runs.routines import label
 from jess.commands.series import clock
+from jess.commands.zones import zone_or_utc
 from jess.db.connection_models import Connection
 from jess.db.notification_models import LessOfThis, NotificationRow
 from jess.db.user import require_user

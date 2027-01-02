@@ -244,9 +244,16 @@ class ReportDevice(Command[SettingsView]):
 
     async def apply(self, session: AsyncSession) -> Done[SettingsView]:
         user_id = await require_user(session)
-        await _write(
-            session, user_id, await read_settings(session), {"locale": self.locale, "time_zone": self.time_zone}
-        )
+        known = await read_settings(session)
+        given: dict[str, Any] = {"locale": self.locale, "time_zone": self.time_zone}
+        if known.home_time_zone is None and known.time_zone not in {None, self.time_zone}:
+            # It stood for home until now, which never moves without your yes
+            given["home_time_zone"] = known.time_zone
+        await _write(session, user_id, known, given)
+        if known.time_zone != self.time_zone:
+            from jess.commands.trips.device import device_moved  # noqa: PLC0415 - trips use the settings
+
+            await device_moved(session, self.time_zone)
         return Done(
             f"Noted this device's language and time zone: {self.locale}, {self.time_zone}", await read_settings(session)
         )

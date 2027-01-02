@@ -10,7 +10,6 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.connections.views import read_row, vault_name
 from jess.commands.decisions.templates import ANSWER, ApproveAnswer, ConfirmAnswer
 from jess.commands.decisions.views import DecisionState, database_now
@@ -25,6 +24,7 @@ from jess.commands.mail_replies.kept import draft_row
 from jess.commands.mail_replies.leaving import discard_later
 from jess.commands.mail_replies.offering import cards_of, close_cards
 from jess.commands.runs.parking import UNDO_FOR
+from jess.commands.zones import zone_or_utc
 from jess.db.mail_follow_models import MailFollow
 from jess.db.mail_models import EmailRow
 from jess.db.models import Decision

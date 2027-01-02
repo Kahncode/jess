@@ -16,13 +16,14 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import starts, zone_or_utc
+from jess.commands.calendars.days import starts
 from jess.commands.injection.origins import outside_items
 from jess.commands.items.common import OPEN_STATUSES, Owner, Priority, Status
 from jess.commands.items.next_step import Step, Tree, read_tree
 from jess.commands.objectives.weeks import in_formats, same_week
 from jess.commands.pauses import is_paused
 from jess.commands.routines.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
+from jess.commands.zones import zone_or_utc
 from jess.db.item_models import Item
 from jess.db.models import Space, WeekObjective
 from jess.db.planning_models import PlannedBlock

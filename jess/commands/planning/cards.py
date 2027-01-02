@@ -29,8 +29,8 @@ from jess.commands.planning.offers import ABOUT, NoPlace, Offer, OfferedMove, Wh
 from jess.commands.planning.result import When
 from jess.commands.planning.settled import TASK, close_open
 from jess.commands.series import clock
-from jess.commands.series.engine import home_zone
 from jess.commands.settings import ChangeSettings, read_settings
+from jess.commands.zones import current_zone
 from jess.db.models import Decision, PlannedBlock
 from jess.db.planning_models import SeenConflict
 
@@ -78,7 +78,7 @@ async def raise_about(
 async def _question(
     session: AsyncSession, about: Offer | NoPlace, now: datetime, *, again: bool, note: str = ""
 ) -> RaiseDecision:
-    zone = await home_zone(session)
+    zone = await current_zone(session)
     no_fit = isinstance(about, NoPlace)
     payload = (
         await no_place_words(session, about, zone, now) if no_fit else await offer_words(session, about, zone, now)

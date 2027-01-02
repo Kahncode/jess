@@ -15,12 +15,12 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.mail.threads import MORNING, last_answer
 from jess.commands.mail_follow_ups.following import follow_address, follow_thread, unfollow
 from jess.commands.mail_follow_ups.standing import answers_among
 from jess.commands.people.views import Channel
 from jess.commands.series.rules import comes_at
+from jess.commands.zones import zone_or_utc
 from jess.db.capture_models import CaptureThing
 from jess.db.connection_models import Connection
 from jess.db.item_models import Item, WaitingOn

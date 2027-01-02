@@ -16,7 +16,6 @@ from jess.commands.backups.first import try_first
 from jess.commands.followers import follow_tables
 from jess.commands.models.key import NEEDS_KEY
 from jess.commands.runs.agents import queue_run
-from jess.commands.runs.cards import home_zone
 from jess.commands.runs.leases import NewRun, RunKind
 from jess.commands.runs.next_time import keep_next_time
 from jess.commands.runs.registry import Kept, Outcome, Routine, RunResult, register_kept
@@ -24,6 +23,7 @@ from jess.commands.settings import Upkeep, read_settings
 from jess.commands.tidying.routine import next_sunday
 from jess.commands.upkeep.asking import NAME
 from jess.commands.upkeep.scripts_run import keep_scripts
+from jess.commands.zones import zone_or_utc
 from jess.db.library_models import LibraryFile
 from jess.db.skill_models import SkillRow
 from jess.library.tree import SCRIPTS
@@ -59,7 +59,7 @@ async def _is_there_any(session: AsyncSession) -> bool:
 
 
 async def the_routine(session: AsyncSession) -> Routine:
-    zone, often = await home_zone(session), (await read_settings(session)).upkeep
+    zone, often = await zone_or_utc(session), (await read_settings(session)).upkeep
     return Routine(
         name=NAME,
         label=LABEL,
@@ -89,4 +89,4 @@ async def _follow_settings(session: AsyncSession) -> None:
     await keep_next_time(session, NAME, (await the_routine(session)).next_time)
 
 
-follow_tables({"settings"}, _follow_settings)
+follow_tables({"settings", "trips"}, _follow_settings)

@@ -15,10 +15,10 @@ from sqlalchemy import exists, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.item_work.holding import read_known
 from jess.commands.items.common import OPEN_STATUSES, DoneKind, Owner, get_item, words_digest
 from jess.commands.series import clock
+from jess.commands.zones import zone_or_utc
 from jess.db.item_work_models import ItemWork
 from jess.db.models import Change, Item, PlannedBlock
 from jess.db.time_models import Run

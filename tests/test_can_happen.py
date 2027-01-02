@@ -24,6 +24,7 @@ from jess.commands.scheduling.rules import AddRule
 from jess.commands.scheduling.scope import Scope
 from jess.commands.scheduling.windows import AddWindow
 from jess.commands.settings import ChangeSettings
+from jess.commands.trips.commands import AddTrip
 from jess.db.database import Database
 from jess.providers.events import Period
 from tests.items import item, run, space
@@ -131,6 +132,19 @@ async def test_a_place_in_another_time_zone_is_met_over_your_clock_changes(
     await window(session, "Work", hours(ALL_WEEK, ("09:00", "17:00")))
     await reached(session, "America/New_York", hours(ALL_WEEK, ("09:00", "17:00")), place_id=place)
     assert in_utc(await when(session, task, first, until)) == expected
+
+
+async def test_on_a_trip_your_hours_are_there_and_a_places_stay_its_own(session: AsyncSession) -> None:
+    task, place = await at_the_bank(session)
+    await window(session, "Work", hours(ALL_WEEK, ("09:00", "17:00")))
+    await reached(session, "Europe/Paris", hours(ALL_WEEK, ("09:00", "17:00")), place_id=place)
+    # From Monday evening: Lisbon is an hour behind Paris
+    times = {"starts_at": datetime(2027, 1, 11, 18, tzinfo=UTC), "ends_at": datetime(2027, 1, 15, 18, tzinfo=UTC)}
+    await run(session, AddTrip.model_validate({"place": "Lisbon", "time_zone": "Europe/Lisbon", **times}))
+    assert in_utc(await when(session, task, date(2027, 1, 11), date(2027, 1, 13))) == [
+        "11/01 08:00-16:00",
+        "12/01 09:00-16:00",
+    ]
 
 
 async def test_a_range_over_the_change_itself_loses_or_gains_an_hour(session: AsyncSession) -> None:

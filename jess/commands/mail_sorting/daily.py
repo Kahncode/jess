@@ -12,13 +12,13 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.decisions.day_email import DayEmail, Learned, MailDayBeside
 from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ChoosePayload, Option, Template
 from jess.commands.decisions.views import DecisionView, get_decision
 from jess.commands.layer import Actor, Command, execute
+from jess.commands.zones import zone_or_utc
 from jess.db.decision_models import Decision
 from jess.db.mail_models import EmailRow
 from jess.db.mail_sorting_models import MailCorrection, SortedEmail

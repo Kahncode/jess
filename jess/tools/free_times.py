@@ -7,7 +7,6 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.free_times.finding import Fit, find_times
 from jess.commands.free_times.gathering import Around, Meeting, gather_around
 from jess.commands.free_times.offers import note_offer
@@ -16,6 +15,7 @@ from jess.commands.planning.fresh import refresh
 from jess.commands.planning.own_answers import answered
 from jess.commands.planning.result import Refusal, RefusedError
 from jess.commands.scheduling.parts import NamedPerson, Unmet
+from jess.commands.zones import zone_or_utc
 from jess.outside.sources import Whose, declare
 from jess.tools.people import PersonName
 from jess.tools.registry import NOT_SUB_RUNS, Call, Result, tool

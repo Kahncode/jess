@@ -23,9 +23,9 @@ from jess.commands.models.prices import MILLION, read_prices
 from jess.commands.models.roles import Role, chosen_models, follows
 from jess.commands.models.speech import SECONDS_AN_HOUR
 from jess.commands.models.suggesting import CloseSuggestions, declined, suggest_better, suggest_instead
-from jess.commands.runs.cards import home_zone
 from jess.commands.runs.registry import Outcome, Routine, RunResult, register_routine
 from jess.commands.secrets.client import SecretsClient
+from jess.commands.zones import zone_or_utc
 from jess.db.model_models import CostEntry, EmbeddingModel, ModelPrice, SpeechModel
 from jess.settings import get_settings
 
@@ -153,7 +153,7 @@ async def look(session: AsyncSession, at: datetime | None = None) -> bool:
 async def tell_endings(session: AsyncSession) -> None:
     """A card for each model of yours the list gives an end date, once for each date; those that no longer hold close."""
     await execute(session, CloseSuggestions(), actor=Actor.JESS)
-    known, zone = await _read(session), await home_zone(session)
+    known, zone = await _read(session), await zone_or_utc(session)
     offered = await _offered(session, known)
     ending = [_instead(offered, pick) for pick in known.picks() if pick.yours.ends_on is not None]
     for slot in (Role.SPEECH_TO_TEXT.value, Role.EMBEDDINGS.value):

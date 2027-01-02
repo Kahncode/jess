@@ -14,7 +14,7 @@ from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel
-from sqlalchemy import DateTime, Select, cast, func, or_, select
+from sqlalchemy import Date, DateTime, Select, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -22,7 +22,6 @@ from jess.commands.items.common import OPEN_STATUSES, ItemRef, Priority, Status,
 from jess.commands.series import clock
 from jess.db.item_models import Item, ItemLink, WaitingOn
 from jess.db.planning_models import PlannedBlock
-from jess.db.settings_models import UserSettings
 
 _READY = (Status.NOT_STARTED, Status.PLANNED, Status.IN_PROGRESS)
 _PRIORITIES = {priority.value: rank for rank, priority in enumerate(Priority)}
@@ -170,12 +169,10 @@ async def _blockers(session: AsyncSession, ids: Sequence[UUID]) -> dict[UUID, li
 async def _times(session: AsyncSession, ids: Sequence[UUID]) -> Iterable[_Row]:
     """The blocks under way or to come, the earliest first; one with only its day comes last in it."""
     block, now = PlannedBlock, cast(clock.now(), DateTime(timezone=True))
-    home = select(func.coalesce(UserSettings.home_time_zone, UserSettings.time_zone)).scalar_subquery()
-    zone = func.coalesce(home, "UTC")
-    day = func.coalesce(block.on_date, func.date(func.timezone(zone, block.starts_at)))
+    day = func.coalesce(block.on_date, func.jess_your_day(block.starts_at, type_=Date))
     query = (
         select(block.item_id, block.starts_at, block.on_date)
-        .where(block.item_id.in_(ids), or_(block.ends_at > now, block.on_date >= func.date(func.timezone(zone, now))))
+        .where(block.item_id.in_(ids), or_(block.ends_at > now, block.on_date >= func.jess_your_day(now, type_=Date)))
         .order_by(day, block.starts_at.asc().nulls_last(), block.id)
     )
     return (await session.execute(query)).all()

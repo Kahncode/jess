@@ -14,7 +14,6 @@ from uuid import UUID
 from sqlalchemy import func, insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.items.time_boxes import nearest_quarter
 from jess.commands.layer import Actor, Command, Done, NotFoundError, execute
 from jess.commands.reviews.card import close_card, raise_review_card
@@ -30,6 +29,7 @@ from jess.commands.routines.spec import RoutineView
 from jess.commands.runs.holds import holds_of
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.series import clock
+from jess.commands.zones import zone_or_utc
 from jess.db.review_models import Review
 from jess.db.time_models import Routine, Run, Wake
 from jess.db.user import require_user

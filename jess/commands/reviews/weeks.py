@@ -10,9 +10,9 @@ from datetime import date, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.objectives.weeks import WEEK, in_formats
 from jess.commands.routines.schedule import Follows, FollowsHours, Schedule
+from jess.commands.zones import zone_or_utc
 
 _DAY = timedelta(days=1)
 

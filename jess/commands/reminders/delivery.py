@@ -95,6 +95,7 @@ class DeliverReminder(Command[DecisionView | None]):
         else:
             occurrence = await oldest_open(session, item.id)
             values |= {"last_for": at, "occurrence_id": None if occurrence is None else occurrence.id}
+            values["last_local"] = _local(reminder, item)
         await session.execute(update(Reminder).where(Reminder.id == reminder.id).values(**values))
         return Done(f"Reminded you of {quoted(item.title)}", card, space_id=item.space_id)
 
@@ -103,6 +104,13 @@ class DeliverReminder(Command[DecisionView | None]):
         reminder = await example_at(session)
         assert reminder.at is not None  # noqa: S101 - at a time
         return cls(reminder_id=reminder.id, due_at=reminder.at, claimed_at=reminder.at + timedelta(minutes=1))
+
+
+def _local(reminder: Reminder, item: Item) -> datetime | None:
+    """The time it came for on your clock, for one before the item's due date: a trip may move its moment."""
+    if item.due is None or reminder.days_before is None or reminder.time_of_day is None:
+        return None
+    return datetime.combine(item.due - timedelta(days=reminder.days_before), reminder.time_of_day)
 
 
 async def claim_reminders(session: AsyncSession, now: datetime, limit: int) -> int:

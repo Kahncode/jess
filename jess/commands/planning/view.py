@@ -17,7 +17,7 @@ from jess.commands.planning.result import DayOverLimit, DidNotFit, PlanResult
 from jess.commands.planning.runs import PlanRunKind, PlanRunStatus, PlanRunView, find_run, running
 from jess.commands.planning.sources import read_blocks, read_titles
 from jess.commands.planning.tasks import read_wanted
-from jess.commands.series.engine import NoTimeZoneError
+from jess.commands.zones import NoTimeZoneError
 from jess.db.item_models import Item
 from jess.db.models import ChangeSet
 from jess.db.planning_models import PlanException, PlanRun

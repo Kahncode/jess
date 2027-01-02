@@ -37,7 +37,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.conditions.polling import claim_conditions
 from jess.commands.reminders.delivery import claim_reminders
-from jess.commands.runs.cards import home_zone
 from jess.commands.runs.holds import pass_held_routines
 from jess.commands.runs.late import ALWAYS, chosen_limit, late_before, latest_time
 from jess.commands.runs.missed import Missed, record_missed
@@ -45,6 +44,7 @@ from jess.commands.runs.registry import every_routine, routine_named
 from jess.commands.runs.routines import NotReadyError, registered
 from jess.commands.runs.running import run_routine
 from jess.commands.series.occurrences import occurrence_came
+from jess.commands.zones import zone_or_utc
 from jess.db.time_models import Routine, Run, Wake
 from jess.db.user import require_user
 from jess.jobs import defer
@@ -179,7 +179,7 @@ async def _catch_up(
     up_since: datetime,
 ) -> int:
     """Run the late wakes within their limit, as many as there are slots, and miss the others. Return how many."""
-    zone = await home_zone(session)
+    zone = await zone_or_utc(session)
     missed: list[Missed] = []
     claimed = 0
     for wake_id, due_at, name, limit_set, within in late:

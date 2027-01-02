@@ -12,16 +12,17 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, DateTime, Row, Select, and_, cast, exists, func, or_, select
+from sqlalchemy import ColumnElement, Date, DateTime, Row, Select, and_, cast, exists, func, or_, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from jess.commands.calendars.days import starts, zone_or_utc
+from jess.commands.calendars.days import starts
 from jess.commands.items.common import OPEN_STATUSES, ItemRef, Status
 from jess.commands.items.lists import ItemSummary, listed, summaries
 from jess.commands.objectives.weeks import WEEK, earlier_week, in_formats, same_week
 from jess.commands.series.engine import OccurrenceStatus
+from jess.commands.zones import zone_or_utc
 from jess.db.models import Item, PlannedBlock, WaitingOn, WeekObjective
 from jess.db.series_models import Occurrence, Series
 
@@ -79,7 +80,7 @@ class FoundItem(BaseModel):
 type _Row = Row[Item, WaitingOn, UUID | None, str | None, int, bool]
 
 
-def _done(zone: ZoneInfo) -> ColumnElement[bool]:
+def _done() -> ColumnElement[bool]:
     """
     Whether the item is done for the week it was chosen for.
 
@@ -87,7 +88,7 @@ def _done(zone: ZoneInfo) -> ColumnElement[bool]:
     with none due by the end of the week still open.
     """
     week = WeekObjective.week
-    began = func.timezone(zone.key, cast(week, DateTime))
+    began = func.jess_your_moment(cast(week, DateTime), type_=DateTime(timezone=True))
     times = select(Occurrence.id).join(Series, Series.id == Occurrence.series_id)
     times = times.where(Series.item_id == Item.id, Series.stopped_at.is_(None))
     one_done = times.where(
@@ -103,7 +104,7 @@ def _done(zone: ZoneInfo) -> ColumnElement[bool]:
     )
 
 
-def _choices(zone: ZoneInfo) -> Select[Item, WaitingOn, UUID | None, str | None, int, bool]:
+def _choices() -> Select[Item, WaitingOn, UUID | None, str | None, int, bool]:
     """Choices with their item, its parent, how many weeks it was chosen for until then, and whether it is done."""
     parent, before = aliased(Item), aliased(WeekObjective)
     weeks = select(func.count()).where(before.item_id == WeekObjective.item_id, before.week <= WeekObjective.week)
@@ -111,7 +112,7 @@ def _choices(zone: ZoneInfo) -> Select[Item, WaitingOn, UUID | None, str | None,
         listed()
         .join(WeekObjective, WeekObjective.item_id == Item.id)
         .outerjoin(parent, parent.id == Item.parent_id)
-        .add_columns(parent.id, parent.title, weeks.scalar_subquery(), _done(zone))
+        .add_columns(parent.id, parent.title, weeks.scalar_subquery(), _done())
     )
 
 
@@ -139,7 +140,7 @@ async def _planned(
         and_(block.starts_at >= first, block.starts_at < after),
         and_(block.on_date >= week, block.on_date < week + WEEK),
     )
-    day = func.coalesce(block.on_date, func.date(func.timezone(zone.key, block.starts_at)))
+    day = func.coalesce(block.on_date, func.jess_your_day(block.starts_at, type_=Date))
     query = (
         select(tree.c.root, block.item_id, block.starts_at, block.ends_at, block.on_date)
         .join(tree, tree.c.id == block.item_id)
@@ -154,7 +155,7 @@ async def _planned(
 
 
 async def _objectives(session: AsyncSession, week: date, zone: ZoneInfo) -> list[Objective]:
-    query = _choices(zone).where(same_week(week), Item.status != Status.DROPPED).order_by(WeekObjective.id)
+    query = _choices().where(same_week(week), Item.status != Status.DROPPED).order_by(WeekObjective.id)
     rows = (await session.execute(query)).all()
     planned = await _planned(session, [item.id for item, *_ in rows], week, zone)
     objectives = []
@@ -165,19 +166,19 @@ async def _objectives(session: AsyncSession, week: date, zone: ZoneInfo) -> list
     return objectives
 
 
-async def _suggestions(session: AsyncSession, week: date, zone: ZoneInfo) -> list[Chosen]:
+async def _suggestions(session: AsyncSession, week: date) -> list[Chosen]:
     """What was last chosen for an earlier week and is still open, unless dismissed since."""
     last = (
         select(WeekObjective.id)
         .order_by(WeekObjective.item_id, WeekObjective.week.desc())
         .ext(distinct_on(WeekObjective.item_id))
     )
-    query = _choices(zone).where(
+    query = _choices().where(
         WeekObjective.id.in_(last),
         earlier_week(week),
         ~WeekObjective.dismissed,
         Item.status.in_(OPEN_STATUSES),
-        ~_done(zone),
+        ~_done(),
     )
     rows = (await session.execute(query.order_by(WeekObjective.week.desc(), WeekObjective.id))).all()
     return await _chosen(session, rows)
@@ -188,7 +189,7 @@ async def read_week(session: AsyncSession, week: date) -> WeekView:
     return WeekView(
         week=week,
         objectives=await _objectives(session, week, zone),
-        suggestions=await _suggestions(session, week, zone),
+        suggestions=await _suggestions(session, week),
     )
 
 

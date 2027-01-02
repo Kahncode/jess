@@ -5,8 +5,9 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import starts, zone_or_utc
+from jess.commands.calendars.days import starts
 from jess.commands.scheduling.spans import Span
+from jess.commands.zones import zone_or_utc
 
 # Work that ends past midnight wraps up the day it started
 _DAY_ENDS = timedelta(hours=4)

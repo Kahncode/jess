@@ -8,9 +8,10 @@ from pydantic import BaseModel
 from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import times_of, touches, zone_or_utc
+from jess.commands.calendars.days import times_of, touches
 from jess.commands.injection.origins import event_is_outside
 from jess.commands.items.common import Status
+from jess.commands.zones import zone_or_utc
 from jess.db.calendar_models import CalendarEventRow, CalendarSync
 from jess.db.calendar_write_models import JessCalendarRow
 from jess.db.connection_models import CalendarRow, Connection, ConnectionRead
