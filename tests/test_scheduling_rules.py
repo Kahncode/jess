@@ -39,6 +39,8 @@ async def test_each_default_is_a_row_you_change_and_undo(api: AsyncClient, datab
     start = await rules(api)
     # D85
     assert start["limit_day"]["parameters"]["minutes"] == 360
+    # features §7b
+    assert start["limit_travel_day"]["parameters"]["minutes"] == 120
     assert start["longest_without_break"]["parameters"] | {"kind": ""} == {
         "kind": "",
         "minutes": 120,

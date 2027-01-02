@@ -5,7 +5,7 @@ A task that still has a time to come didn't slip. One that can be split did only
 the time of its past blocks counts as done (`lengths`). A block on a day alone had no time to pass.
 
 Each is kept once in `passed_times`, with what gave the task its new time. Put off counts those since the task was last
-worked on, but for the ones an event took the place of.
+worked on, but for the ones an event took the place of, or a trip that the task waits out.
 """
 
 import uuid
@@ -23,6 +23,7 @@ from jess.commands.calendars.days import times_of, touches
 from jess.commands.decisions.views import DecisionState
 from jess.commands.items.common import OPEN_STATUSES, Status, subtree
 from jess.commands.layer import CHANGE_SET_SETTING, Actor
+from jess.commands.planning.away import read_waits, until_home
 from jess.commands.planning.blocks import BlockNow
 from jess.commands.planning.gathering import Horizon, task_block
 from jess.commands.planning.settled import IN_THE_WAY
@@ -67,7 +68,8 @@ class PutOff:
 async def find_slipped(session: AsyncSession, now: datetime) -> list[Passed]:
     """Those not kept yet, by when they were. Raises `NoTimeZoneError` without a time zone."""
     horizon = await Horizon.read(session, now)
-    wanted = {each.id: each for each in await read_wanted(session, horizon.first, horizon.weeks, horizon.zone)}
+    tasks = await read_wanted(session, horizon.first, horizon.weeks, horizon.zone)
+    wanted = await until_home(session, tasks, now)
     today = now.astimezone(horizon.zone).date()
     blocks: dict[UUID, list[BlockNow]] = defaultdict(list)
     for block in await read_blocks(session, wanted, horizon.starts_at, today):
@@ -115,8 +117,12 @@ async def _kept(session: AsyncSession, blocks: Iterable[BlockNow]) -> set[tuple[
 async def _passed(session: AsyncSession, block: BlockNow, title: str) -> Passed:
     at = task_block(block)
     there = await events_over(session, [Period(starts_at=at.starts_at, ends_at=at.ends_at)])
+    waited = any(
+        item_id == block.item_id and during.starts_at < at.ends_at and at.starts_at < during.ends_at
+        for item_id, during in await read_waits(session)
+    )
     day = at.starts_at.astimezone(await zone_or_utc(session)).date()
-    return Passed(block.item_id, title, block.id, day, at.starts_at, at.ends_at, bool(there))
+    return Passed(block.item_id, title, block.id, day, at.starts_at, at.ends_at, bool(there) or waited)
 
 
 async def events_over(session: AsyncSession, times: Sequence[Period]) -> list[str]:

@@ -1,8 +1,8 @@
 """
 The files of projects, and where each project or space keeps them
 
-Revision ID: 0135
-Revises: 0134
+Revision ID: 0136
+Revises: 0135
 Create Date: 2027-01-02
 """
 
@@ -21,8 +21,8 @@ from jess.migrations.user_data import (
     user_id_column,
 )
 
-revision: str = "0135"
-down_revision: str | None = "0134"
+revision: str = "0136"
+down_revision: str | None = "0135"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

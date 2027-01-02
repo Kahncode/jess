@@ -29,6 +29,7 @@ from jess.commands.trips.commands import (
     example_trip,
     get_trip,
 )
+from jess.commands.trips.projects import project_for
 from jess.commands.zones import home_zone
 
 _DAY = timedelta(days=1)
@@ -59,7 +60,9 @@ class NewTrip(_Days):
     home_time: bool = False
     # Where the user stays
     base_address: BaseAddress | None = None
-    # A project it is for. Null: a new one
+    # The user said there is a bike for them there. By itself, they go on foot and by public transport
+    bike: bool = False
+    # A project it is for. Null: the one named after the place, or else a new one
     project_id: UUID | None = None
 
 
@@ -73,6 +76,7 @@ class TripChange(BaseModel):
     home_time: bool | None = None
     days: Annotated[_Days | None, Field(description="All of its days and times, when one changes")] = None
     base_address: BaseAddress | None = None
+    bike: bool | None = None
     project_id: UUID | None = None
 
 
@@ -142,6 +146,9 @@ class TripKind(ApprovalKind):
             facts.append(Fact(label="Your hours there", value=_hours(action.to)))
             if action.to.base_address:
                 facts.append(Fact(label="You stay at", value=action.to.base_address[:200]))
+            if action.to.bike or (action.was is not None and action.was.bike):
+                bike = "By bike too" if action.to.bike else "On foot and by public transport"
+                facts.append(Fact(label="You get around", value=bike))
         if action.project:
             facts.append(Fact(label="Project", value=action.project[:200]))
         verb = "Add the" if action.was is None else "Remove your" if action.to is None else "Change your"
@@ -183,18 +190,20 @@ async def propose_new_trip(session: AsyncSession, new: NewTrip, *, untrusted: bo
     home = await home_zone(session)
     # Its id is its content's: the same trip asked for twice is one matter
     trip_id = UUID(bytes=hashlib.sha256(new.model_dump_json().encode()).digest()[:16])
+    project_id = new.project_id or (found[0] if (found := await project_for(session, new.place)) else None)
     to = TripView(
         id=trip_id,
         place=new.place,
         time_zone=new.time_zone,
         home_time=new.home_time,
         base_address=new.base_address,
+        bike=new.bike,
         # Until the yes makes one
-        project_id=new.project_id or trip_id,
+        project_id=project_id or trip_id,
         untrusted=untrusted,
         **_moments(new, home),
     )
-    action = ApprovedTrip(was=None, to=to, project_id=new.project_id, home=home.key)
+    action = ApprovedTrip(was=None, to=to, project_id=project_id, home=home.key)
     return await _ask(session, action, str(trip_id))
 
 

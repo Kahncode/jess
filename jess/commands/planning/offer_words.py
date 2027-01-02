@@ -17,6 +17,7 @@ from jess.commands.scheduling.kinds import (
     GapRule,
     HoursRule,
     LimitDayRule,
+    LimitTravelDayRule,
     LimitWeekRule,
     LongestTaskRule,
     LongestWithoutBreakRule,
@@ -53,6 +54,8 @@ async def rule_words(session: AsyncSession, rule: RuleView) -> str:  # noqa: C90
             what = f"a gap of {length_words(minutes)}"
         case LimitDayRule(minutes=minutes, tasks=tasks):
             what = f"at most {length_words(minutes) if minutes else f'{tasks} tasks'} a day"
+        case LimitTravelDayRule(minutes=minutes):
+            what = f"at most {length_words(minutes)} on a day you travel"
         case LimitWeekRule(minutes=minutes):
             what = f"at most {length_words(minutes)} a week"
         case LongestTaskRule(minutes=minutes):

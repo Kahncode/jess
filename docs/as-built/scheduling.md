@@ -20,8 +20,8 @@ When things may happen ([features §7](../spec/features/03-planning-and-time.md)
   [a person](people.md#when-they-can-be-reached), always in their own time zone, with the same ranges and dates.
   `GET /api/opening-hours` leaves out people's.
 - **Rules:** `rules`, one row each, whichever page set it, so `GET /api/rules` lists them all.
-  - A rule has a kind with typed parameters (`hours`, `gap`, `no_go`, `limit_day`, `limit_week`, `longest_task`,
-    `preferred`, `longest_without_break`, `break_per_hour`, and `own_words` for
+  - A rule has a kind with typed parameters (`hours`, `gap`, `no_go`, `limit_day`, `limit_travel_day`, `limit_week`,
+    `longest_task`, `preferred`, `longest_without_break`, `break_per_hour`, and `own_words` for
     [one in your own words](#rules-in-your-own-words)), a strength (`always`, `ask_first`, `when_possible`, the default)
     and what it applies to: a space, an item with everything under it, a mode, or everything.
   - The database checks the parameters of each kind too.
@@ -51,8 +51,9 @@ When things may happen ([features §7](../spec/features/03-planning-and-time.md)
   - `POST` to the same address answers it for hours not saved yet (`if_it_said`), and writes nothing: the form's "So it
     can happen".
 - **Defaults:** `scheduling.start` writes them as rows with the user's first passkey: the windows Work, Deep work and
-  Personal, the first two for work (which [routines](routines.md#when-it-runs) follow), and the three rules of D85.
-  `starting.py` alone holds their values. Nothing else runs it.
+  Personal, the first two for work (which [routines](routines.md#when-it-runs) follow), the three rules of D85, and 2
+  hours of tasks on [a day you travel](trips.md#what-a-trip-changes-in-your-plan). `starting.py` alone holds their
+  values. Nothing else runs it.
 - **Refusals:** bad ranges and parameters answer 422 with the `type` of what is wrong (`range_order`, `ranges_overlap`,
   `date_twice`, `no_hours`, `time_of_day`, `zone_of_fixed`, `one_limit`, `whole_range`, `one_scope`, or Pydantic's own).
 - **Undo:** `windows`, `opening_hours` and `rules` have a `revision`, raised with each change of their hours or
@@ -136,9 +137,9 @@ call it.
 A daily limit that is "when possible" gives way for urgent work only
 ([features §7](../spec/features/03-planning-and-time.md), [D205](../spec/decisions/d201-d250.md)).
 
-- **Which limits:** every rule of the kind `limit_day` with that strength, on everything or on some tasks, for a whole
-  day or its evening, in time or in tasks (`Limit.only_for_urgent`, set by `rules.py`). One that is "ask first" or
-  "always" holds as it says, and a weekly limit "when possible" gives way as any soft rule.
+- **Which limits:** every rule of the kind `limit_day` or `limit_travel_day` with that strength, on everything or on
+  some tasks, for a whole day or its evening, in time or in tasks (`Limit.only_for_urgent`, set by `rules.py`). One that
+  is "ask first" or "always" holds as it says, and a weekly limit "when possible" gives way as any soft rule.
 - **For whom** (`Rank.may_go_over`): what is urgent by its priority, overdue, or due too soon to wait for the next
   weeks, and what such work waits for. Any other task is never put over the limit: it is left out, with the reason
   `full`, or `rules` when it is longer than the limit by itself.
@@ -249,12 +250,12 @@ How long things take you, and how much you get done ([features §9c](../spec/fea
   your daily limit. Each is less a buffer, a quarter of how far apart the lengths were, 20% at most. With nothing
   learned there is none of them, and no daily limit on the whole day and everything means none either.
 - **Days left out:** another part registers a function with `leave_out`, which gives the days nothing is learned from.
-  None does yet.
+  [Trips](trips.md#what-a-trip-changes-in-your-plan) do.
 - **The API:** `GET /api/plan/learned` has the usual day, what it is planned up to, and each ratio, with how many days
   or tasks each rests on.
 - **Tests:** `tests/test_pace.py` (ten weeks of writing that takes half as long again, one very late task, and property
   tests of the bounds), `tests/test_pace_plan.py` (from a block made longer to the next plan, an event in a task's
   place, a day filled up to what gets done).
 
-**Not yet:** days of overtime left out of what is learned ([tech §3.9](../spec/technical/03-time.md)), days off and
-trips left out (M17), and their screens.
+**Not yet:** days of overtime left out of what is learned ([tech §3.9](../spec/technical/03-time.md)), days off left out
+(M17), and their screens.

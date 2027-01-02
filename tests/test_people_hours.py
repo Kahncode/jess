@@ -21,8 +21,9 @@ from jess.commands.brain.paths import PageKind
 from jess.commands.people.hours import ClaimPersonHours, SetPersonHours
 from jess.commands.people.items import SetItemPeople
 from jess.commands.people.views import at_page
+from jess.commands.planning.allowed import where_allowed
 from jess.commands.planning.result import DidNotFit
-from jess.commands.planning.rules import as_spans, where_allowed
+from jess.commands.planning.rules import as_spans
 from jess.commands.planning.runs import PlanRunView
 from jess.commands.scheduling.can_happen import Book
 from jess.commands.scheduling.hours import Hours, WeeklyRange

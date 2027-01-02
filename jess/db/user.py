@@ -144,6 +144,8 @@ BOOKKEEPING_TABLES = frozenset(
         "meeting_notes",
         # Which travel events were read for trips
         "trip_looks",
+        # Which trips had your other tasks read: once each
+        "trip_asks",
         "notes_searches",
         "found_notes",
         "notes_waits",

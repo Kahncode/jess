@@ -35,7 +35,7 @@ differ, the [plan](../plan/00-implementation-plan.md) says whether the differenc
 | [The next step](next-step.md) | What to do next in anything with something under it |
 | [The weekly review](weekly-review.md) | What came of last week, the loose ends, and next week's objectives and plan |
 | [The goals review](goals-review.md) | Every three months, the goals for the year and the next quarter's objectives |
-| [Trips and your time zone](trips.md) | The time zone you are in, and the trips found in your calendar |
+| [Trips and your time zone](trips.md) | The time zone you are in, the trips found in your calendar, and what a trip changes in your plan |
 | [What you never get to](slow-burn.md) | The tasks and projects nothing happened to for 4 weeks, and what Jess prepares on them |
 | [Goals](goals.md) | A number for every goal, how it is read, and where it should be by now |
 | [Captures](captures.md) | What you add, typed, spoken, as a picture or shared, and how it is sorted |

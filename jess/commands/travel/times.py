@@ -27,6 +27,8 @@ class WhyUnknown(StrEnum):
     NO_POSITION = "no_position"
     # Your rules start from your city, and Settings has no home
     NO_HOME = "no_home"
+    # You are on a trip, and didn't say where you stay
+    NO_BASE = "no_base"
     # Google Maps doesn't know home's address, or didn't answer
     HOME_NOT_FOUND = "home_not_found"
     # Google Maps finds no such place, or no longer knows its ID

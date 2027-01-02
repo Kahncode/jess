@@ -5,7 +5,7 @@ Writing a wake that is due notifies `jess_wakes` (a trigger), and so does liftin
 once, so a wake due now runs within a second. Each pass is one transaction: it marks the runs cut short interrupted,
 finds what happened that starts a routine (`jess.commands.routines.watching`), then claims the due wakes (`jess.commands.runs.starting`), holding some back after a restart (the gentle restart).
 While the update pause is on, a pass claims nothing. Then it looks after the work that chats handed over, and Jess's on
-its tasks, looks for work to offer on yours, and follows the numbers of your goals.
+its tasks, looks for work to offer on yours, follows the numbers of your goals, and looks at what waits out a trip.
 """
 
 import asyncio
@@ -23,6 +23,7 @@ from jess.commands.item_work.keeping_up import keep_up
 from jess.commands.routines.chaining import go_on_after_cuts
 from jess.commands.routines.watching import watch_events
 from jess.commands.runs.starting import CLAIM_BATCH, Restart, claim_due_wakes, next_due, recover_interrupted
+from jess.commands.trips.placing import look_ahead
 from jess.commands.work_offers.looking import look_for_work
 from jess.db.database import Database
 from jess.db.pause import JessIsUpdatingError, wakes_may_be_claimed
@@ -57,6 +58,7 @@ async def claim_pass(database: Database, now: datetime, restart: Restart) -> flo
     await _try_pass(database, look_for_work, "look for work to offer")
     await _try_pass(database, start_looks, "read the numbers of goals")
     await _try_pass(database, propose_measures, "propose how to measure a goal")
+    await _try_pass(database, look_ahead, "look at what waits until a trip is over")
     if now < restart.models_from:  # the wakes held back since the restart may start then
         due_at = restart.models_from if due_at is None else min(due_at, restart.models_from)
     if due_at is None:
