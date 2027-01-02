@@ -140,6 +140,7 @@ class Limit(_Rule):
     minutes: Minutes | None = None
     max_tasks: Minutes | None = None
     counts_meetings: bool = False
+    always: bool = True  # not one on some days alone, or for one week
     only_for_urgent: bool = False
 
     @model_validator(mode="after")

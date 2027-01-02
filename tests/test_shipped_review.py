@@ -9,10 +9,14 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 
+from jess.commands import Actor, execute
+from jess.commands.layer import ChangeSetRow, recording
 from jess.commands.reviews.weeks import week_of
-from jess.commands.routines.commands import RemoveRoutine
+from jess.commands.routines.commands import ChangeRoutine, RemoveRoutine
+from jess.commands.routines.rows import write_routine
 from jess.commands.routines.schedule import AtTime, Follows, FollowsHours, Schedule
-from jess.commands.routines.shipped import ship
+from jess.commands.routines.shipped import SHIPS, ship, shipped_routine
+from jess.commands.routines.spec import BuiltInPart, Shipped
 from jess.commands.settings import ChangeSettings
 from jess.db.database import Database
 from jess.settings import JessSettings
@@ -93,3 +97,58 @@ async def test_keeping_the_onboardings_card_turns_it_on_unless_you_turned_it_off
             query = "SELECT w.due_at FROM wakes w JOIN routines r ON r.id = w.routine_id WHERE r.name = :name"
             due_at = (await session.execute(text(query), {"name": routine["runs_as"]})).scalar_one()
         assert due_at == datetime.fromisoformat(routine["usual_at"])
+
+
+@pytest.mark.parametrize(
+    "since",
+    [({"coaching"}, False), ({"coaching", "review.goals"}, False), ({"coaching"}, True)],
+    ids=["the release before", "before the goals", "changed"],
+)
+async def test_an_instance_set_up_before_gets_the_coaching_unless_you_changed_its_parts(
+    settings: JessSettings,
+    database: Database,
+    user_id: UUID,
+    tmp_path: Path,
+    since: tuple[set[str], bool],
+) -> None:
+    without, changed = since
+    async with planning_desk(settings, database, user_id, tmp_path) as plan:
+
+        async def parts() -> list[dict[str, Any]]:
+            every = (await plan.api.api.get("/api/routines")).json()
+            return next(each for each in every if each["shipped"] == "weekly_review")["parts"]
+
+        async with plan.work.transaction() as session:
+            # As an earlier release left it
+            spec = SHIPS[Shipped.WEEKLY_REVIEW].spec
+            left = tuple(each for each in spec.parts if getattr(each.part, "kind", None) not in without)
+            async with recording(session, ChangeSetRow(actor=Actor.JESS, summary="Prepared the weekly review")):
+                await write_routine(session, spec.model_copy(update={"parts": left}), None, Shipped.WEEKLY_REVIEW)
+            if changed:
+                review = await shipped_routine(session, Shipped.WEEKLY_REVIEW)
+                assert review is not None
+                # Without its goals, as it was before there were any
+                parts_left = tuple(each for each in review.spec.parts if each.part != BuiltInPart(kind="review.goals"))
+                fewer = review.spec.model_copy(update={"parts": parts_left})
+                await execute(session, ChangeRoutine(routine_id=review.id, routine=fewer), actor=Actor.YOU)
+        before = await parts()
+        async with plan.work.transaction() as session:
+            await ship(session)
+        now = await parts()
+        if changed:
+            assert now == before
+            return
+        kinds = [each["part"]["kind"] for each in now]
+        assert kinds[-2:] == ["coaching", "review.plan"]
+        # Its other parts are the same rows
+        assert [each for each in now if each["part"]["kind"] != "coaching"] == before
+
+        # Taken out, it isn't added again
+        async with plan.work.transaction() as session:
+            review = await shipped_routine(session, Shipped.WEEKLY_REVIEW)
+            assert review is not None
+            fewer = [each for each in review.spec.parts if each.part != BuiltInPart(kind="coaching")]
+            routine = review.spec.model_copy(update={"parts": tuple(fewer)})
+            await execute(session, ChangeRoutine(routine_id=review.id, routine=routine), actor=Actor.YOU)
+            await ship(session)
+        assert await parts() == before

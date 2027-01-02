@@ -1172,6 +1172,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/coaching/questions/{question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Answer */
+        post: operations["post_answer_api_coaching_questions__question_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/companies": {
         parameters: {
             query?: never;
@@ -8625,6 +8642,30 @@ export interface components {
             /** Weekly Bytes */
             weekly_bytes: number;
         };
+        /** CoachingAnswer */
+        CoachingAnswer: {
+            /** Yes */
+            yes: boolean;
+        };
+        /** CoachingQuestionView */
+        CoachingQuestionView: {
+            /** Answer */
+            answer: ("yes" | "no") | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            item: components["schemas"]["ItemRef"] | null;
+            rule: components["schemas"]["NewRule"] | null;
+            /** Text */
+            text: string;
+            /**
+             * Week
+             * Format: date
+             */
+            week: string;
+        };
         /**
          * ColumnRead
          * @description What a column of the table it comes from was read as.
@@ -11830,9 +11871,11 @@ export interface components {
          * @description At most so long a day, or so many tasks, in the whole day or between two times, such as the evening.
          *
          *     On everything, the time counts planned tasks, the breaks between them and meetings (D85); on a space, an item or a
-         *     mode, only its tasks.
+         *     mode, only its tasks. On some days alone, or for one week alone, it says nothing of any other.
          */
         LimitDayRule: {
+            /** Days */
+            days?: number[] | null;
             /** Ends */
             ends?: string | null;
             /**
@@ -11846,6 +11889,8 @@ export interface components {
             starts?: string | null;
             /** Tasks */
             tasks?: number | null;
+            /** Week */
+            week?: string | null;
         };
         /** LimitView */
         LimitView: {
@@ -13630,6 +13675,11 @@ export interface components {
             asks?: "took" | null;
             /** At */
             at?: string | null;
+            /**
+             * Days
+             * @default []
+             */
+            days: string[];
             /** Due */
             due?: string | null;
             /** Ends At */
@@ -15988,6 +16038,7 @@ export interface components {
             page: string | null;
             /** Problem */
             problem: string | null;
+            question?: components["schemas"]["CoachingQuestionView"] | null;
             /** Rows */
             rows: components["schemas"]["PartRow"][];
             /** Script */
@@ -21328,6 +21379,55 @@ export interface operations {
             };
             /** @description No such chat, item or message */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_answer_api_coaching_questions__question_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoachingAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such question */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `answered_already`, `week_over`, `closed` */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

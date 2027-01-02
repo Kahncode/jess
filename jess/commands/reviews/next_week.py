@@ -149,20 +149,25 @@ def _is_yours_now(tree: Tree, item_id: UUID) -> bool:
 
 
 def _steps_behind(goals: Goals) -> Iterator[UUID]:
-    """The next steps of each goal that is behind: of all that serves it or is in it, the goals in those included."""
+    """The next steps of each goal that is behind."""
+    for goal_id in goals.behind():
+        yield from steps_towards(goals, goal_id)
+
+
+def steps_towards(goals: Goals, goal_id: UUID) -> Iterator[UUID]:
+    """The next steps of all that serves a goal or is in it, the goals in those included. None while it is held."""
     tree = goals.served.tree
 
     def yours(item_id: UUID) -> bool:
         return _is_yours_now(tree, item_id)
 
-    for goal_id in goals.behind():
-        if not yours(goal_id):
-            continue
-        for each in goals.served.branches(goal_id):
-            if tree.is_leaf(each) and yours(each) and tree.rows[each].preset not in GOALS:
-                yield each
-            elif (step := tree.step(each, yours)) is not None:
-                yield step.id
+    if not yours(goal_id):
+        return
+    for each in goals.served.branches(goal_id):
+        if tree.is_leaf(each) and yours(each) and tree.rows[each].preset not in GOALS:
+            yield each
+        elif (step := tree.step(each, yours)) is not None:
+            yield step.id
 
 
 def _steps(tree: Tree, goals: set[UUID]) -> Iterator[tuple[UUID, bool]]:

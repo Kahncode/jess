@@ -6,13 +6,13 @@ Some kinds are there once for what they apply to (`SINGLE_KINDS`): a second woul
 
 import uuid
 from collections import defaultdict
-from datetime import time
+from datetime import time, timedelta
 from typing import Any, Self
 from uuid import UUID
 
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import delete, insert, select, update
+from sqlalchemy import delete, insert, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,9 +36,12 @@ from jess.commands.scheduling.kinds import (
 )
 from jess.commands.scheduling.scope import Scope, ScopeView, named, space_of
 from jess.commands.scheduling.windows import WindowNotFoundError
+from jess.commands.series import clock
 from jess.db.models import Item, Space
 from jess.db.scheduling_models import RuleWindow, SchedulingRule, Window
 from jess.db.user import require_user
+
+_WEEK_AND_A_DAY = timedelta(days=8)
 
 
 class NewRule(BaseModel):
@@ -88,7 +91,11 @@ class AlwaysOnError(CommandError):
 
 
 async def list_rules(session: AsyncSession, rule_id: UUID | None = None) -> list[RuleView]:
-    """Every rule, whichever page it was set on, the oldest first; or the one asked for."""
+    """
+    Every rule, whichever page it was set on, the oldest first; or the one asked for.
+
+    One for a week that is over holds no more, so it isn't among them. A day is left for your time zone.
+    """
     query = (
         select(SchedulingRule, Space.name, Item.title)
         .outerjoin(Space, Space.id == SchedulingRule.space_id)
@@ -98,6 +105,9 @@ async def list_rules(session: AsyncSession, rule_id: UUID | None = None) -> list
     )
     if rule_id is not None:
         query = query.where(SchedulingRule.id == rule_id)
+    else:
+        holds = SchedulingRule.week >= clock.now().date() - _WEEK_AND_A_DAY
+        query = query.where(or_(SchedulingRule.week.is_(None), holds))
     windows: dict[UUID, list[UUID]] = defaultdict(list)
     for owner, window_id in await session.execute(select(RuleWindow.rule_id, RuleWindow.window_id)):
         windows[owner].append(window_id)

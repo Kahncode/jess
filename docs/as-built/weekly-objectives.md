@@ -8,6 +8,7 @@ Items chosen for a week, apart from their due date (features §7, tech §3.5, D8
 - **Suggestions**, in the same answer, are worked out when read: open items whose last choice is for an earlier week, unless dismissed, the latest first, with how many weeks each was chosen for. Weeks skipped change nothing.
 - **Writes:** `POST /api/weeks/{week}/objectives` chooses items, one or several suggestions kept at once, all or none (409 `closed` when one is done or dropped); `POST …/objectives/new` adds an item chosen at once, as one change set; `DELETE …/objectives/{item_id}` takes one out; `POST /api/weeks/{week}/suggestions` settles the suggestions at once, the `kept` ones chosen and the `left` ones not suggested any more, as one change set, so one undo (one left that was finished or chosen meanwhile is passed over); `POST …/suggestions/{item_id}/dismiss` stops suggesting it until it is chosen again, and is refused (404) once it was chosen for that week or a later one.
 - **Quick add:** `GET /api/weeks/{week}/objectives/found?q=` finds up to ten open items with every word typed in their title or their parent's, those of their own title first, each saying whether it is `chosen` already. Its query is left out of the request log (`@unlogged`).
+- **In a chat,** `objectives_choose` (`jess/tools/coaching.py`) chooses open items for a week, as you say, by any day of it. Only a chat has it.
 - **Tests:** `tests/test_objectives.py`.
 
 ## The Objectives tab

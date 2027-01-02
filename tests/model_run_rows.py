@@ -84,6 +84,9 @@ MODEL_RUNS = {
     ("goals.propose", "shared"): ModelRun(frozenset({"decisions.raise"}), tainted=True),
     # A look at the number of a goal: a reading of that one alone. The script is another run's to write
     ("measures.look", "shared"): ModelRun(frozenset({"measures.keep_read", "library.keep_watch"}), tainted=True),
+    # What a week shows, from rows code counted: its question is code's, and only you answer it
+    ("coaching.run", "yours"): ModelRun(frozenset()),
+    ("coaching.run", "shared"): ModelRun(frozenset(), tainted=True),
 }
 
 # Those that need an account
@@ -110,8 +113,12 @@ OF_MEETINGS = {"meetings.look_run"}
 OF_WATCHES = {"conditions.look"}
 # Those of goals: tests/test_goal_measures.py
 OF_GOALS = {"goals.propose", "measures.look"}
+# That of the coaching: tests/test_coaching.py
+OF_COACHING = {"coaching.run"}
 # Each has a test of its own, not the one of the others
-TESTED_APART = OF_MAIL | OF_ITS_WORK | OF_UPKEEP | OF_SOURCES | OF_IMPORTS | OF_WATCHES | OF_MEETINGS | OF_GOALS
+TESTED_APART = (
+    OF_COACHING | OF_MAIL | OF_ITS_WORK | OF_UPKEEP | OF_SOURCES | OF_IMPORTS | OF_WATCHES | OF_MEETINGS | OF_GOALS
+)
 # Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `routine` and `part_try` rows,
 # and of the `background` row for a chat's work and a task's, less what each may not (test_handed_work_security.py,
 # test_task_work_security.py). The one that groups an import has those of the `import` row, and the two that look up how

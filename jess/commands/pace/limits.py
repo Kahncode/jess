@@ -11,13 +11,14 @@ _MIDNIGHT = time()
 
 
 def daily_limit(rules: Sequence[RuleView]) -> int | None:
-    """The minutes of the strictest rule on the whole day and everything, its breaks and meetings included."""
+    """The minutes of the strictest rule on every whole day and everything, its breaks and meetings included."""
     said = [each.parameters for each in rules if each.applies_to == ScopeView() and each.is_on]
     whole = [
         each.minutes
         for each in said
         if isinstance(each, LimitDayRule)
         and each.minutes is not None
+        and each.always
         and (each.starts or _MIDNIGHT) == (each.ends or _MIDNIGHT) == _MIDNIGHT
     ]
     return min(whole, default=None)

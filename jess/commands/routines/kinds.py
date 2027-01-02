@@ -46,6 +46,8 @@ class PartRow(BaseModel):
     # A day with no time
     on: date | None = None
     due: date | None = None
+    # The days it was seen on, when it is about several
+    days: tuple[date, ...] = ()
     link: RowLink | None = None
     # The change set that Undo takes back
     undo: UUID | None = None
@@ -89,6 +91,9 @@ class PartKind[S: BaseModel]:
     only_new: bool = False
     # In the place of `rows`, for one that does something of its own each time
     of_run: Callable[[AsyncSession, S, Moment], Awaitable[Sequence[PartRow]]] | None = None
+    # Queues a run of its own that words its rows, with no tools; `tainted`: some are someone else's words. It is then in
+    # no other run's words, and is never why a routine says it is there
+    worded_by: Callable[[AsyncSession, bool], Awaitable[UUID]] | None = None
 
 
 PART_KINDS: dict[str, PartKind[Any]] = {}

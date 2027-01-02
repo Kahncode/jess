@@ -66,7 +66,7 @@ class _Facts:
     def of(cls, told: RowsToWord) -> Self:
         rows = told.rows
         times = {each.replace(second=0, microsecond=0) for row in rows for each in (row.at, row.ends_at) if each}
-        days = {day for row in rows for day in (row.on, row.due) if day}
+        days = {day for row in rows for day in (row.on, row.due, *row.days) if day}
         # Without the marks, whose ids hold digits
         text = "\n".join(unmarked(each) for row in rows for each in (row.text, row.note) if each)
         return cls(

@@ -6,6 +6,7 @@ import { type FakeSchedule, fakeSchedule, rule, scheduleAnswers } from "@/test/f
 import { fakeSettings, secret } from "@/test/fake-settings";
 import { fakeEventSource, serve } from "@/test/fakes";
 import { FakeItems, item } from "@/test/items";
+import { draftOf, parametersOf } from "./draft";
 
 const PAGE = "/settings/schedule-rules";
 const CONTOSO = { item_id: "p1", name: "Contoso" };
@@ -147,4 +148,10 @@ it("turns a rule in your own words off and removes it, and never opens a form fo
     ]);
   });
   expect(jess.writes[0]?.[1]).toEqual({ is_on: false });
+});
+
+it("keeps the days and the week of a limit when it is changed", () => {
+  const limit = { kind: "limit_day", tasks: 3, minutes: null, days: [3], week: "2026-12-28" } as const;
+  const same = parametersOf("limit_day", draftOf({ ...limit, days: [...limit.days] }));
+  expect(same).toEqual(limit);
 });

@@ -5,6 +5,7 @@ Bad parameters are refused before any command runs, with their type in the 422 a
 user's: the ones a new instance starts from are in `jess.commands.scheduling.starting`, and nowhere else.
 """
 
+from datetime import date, timedelta
 from enum import StrEnum
 from typing import Annotated, Any, Literal, Self
 from uuid import UUID
@@ -48,6 +49,7 @@ WindowIds = Annotated[tuple[UUID, ...], Field(max_length=50), AfterValidator(_on
 DayMinutes = Annotated[int, Field(ge=1, le=24 * 60)]
 WeekMinutes = Annotated[int, Field(ge=1, le=7 * 24 * 60)]
 HourMinutes = Annotated[int, Field(ge=1, le=60)]
+_WEEK = timedelta(days=7)
 
 
 class _Parameters(BaseModel):
@@ -109,14 +111,27 @@ class LimitDayRule(_Parameters):
     At most so long a day, or so many tasks, in the whole day or between two times, such as the evening.
 
     On everything, the time counts planned tasks, the breaks between them and meetings (D85); on a space, an item or a
-    mode, only its tasks.
+    mode, only its tasks. On some days alone, or for one week alone, it says nothing of any other.
     """
 
     kind: Literal[Kind.LIMIT_DAY] = Kind.LIMIT_DAY
     minutes: DayMinutes | None = None
     tasks: Annotated[int, Field(ge=1, le=100)] | None = None
+    # Every day when not given
+    days: Days | None = None
     starts: TimeOfDay | None = None
     ends: TimeOfDay | None = None
+    # The first day of the only week it holds for. Every week when not given
+    week: date | None = None
+
+    @property
+    def always(self) -> bool:
+        """Whether it holds every day, week after week."""
+        return self.days is None and self.week is None
+
+    def holds_on(self, day: date) -> bool:
+        in_week = self.week is None or self.week <= day < self.week + _WEEK
+        return in_week and (self.days is None or day.weekday() in self.days)
 
     @model_validator(mode="after")
     def _one_limit(self) -> Self:
@@ -189,7 +204,7 @@ class OwnWordsRule(_Parameters):
 type AnyParameters = Annotated[Parameters | OwnWordsRule, Field(discriminator="kind")]
 _ADAPTER: TypeAdapter[Parameters | OwnWordsRule] = TypeAdapter(AnyParameters)
 # The columns of `rules` that hold parameters: a kind's own are filled, the others stay empty
-COLUMNS = ("minutes", "tasks", "break_minutes", "days", "starts", "ends", "words", "script", "version")
+COLUMNS = ("minutes", "tasks", "break_minutes", "days", "starts", "ends", "words", "script", "version", "week")
 
 
 def to_columns(parameters: Parameters | OwnWordsRule) -> dict[str, Any]:
@@ -201,6 +216,13 @@ def to_columns(parameters: Parameters | OwnWordsRule) -> dict[str, Any]:
 def from_columns(kind: str, values: dict[str, Any], windows: list[UUID]) -> Parameters | OwnWordsRule:
     given = {name: value for name, value in values.items() if value is not None}
     return _ADAPTER.validate_python({"kind": Kind(kind), **given} | ({"windows": windows} if windows else {}))
+
+
+_DAYS = ("Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays")
+
+
+def counted_tasks(number: int) -> str:
+    return "1 task" if number == 1 else f"{number} tasks"
 
 
 def _long(minutes: int) -> str:
@@ -220,8 +242,10 @@ def words(parameters: Parameters | OwnWordsRule) -> str:  # noqa: C901, PLR0911 
         case PreferredRule():
             return f"rather from {parameters.starts:%H:%M} to {parameters.ends:%H:%M}"
         case LimitDayRule():
-            most = _long(parameters.minutes) if parameters.minutes else f"{parameters.tasks} tasks"
-            return f"at most {most} a day"
+            most = _long(parameters.minutes) if parameters.minutes else counted_tasks(parameters.tasks or 0)
+            days = f" on {', '.join(_DAYS[each] for each in parameters.days)}" if parameters.days else " a day"
+            week = f", in the week of {parameters.week.isoformat()}" if parameters.week else ""
+            return f"at most {most}{days}{week}"
         case LimitWeekRule():
             return f"at most {_long(parameters.minutes)} a week"
         case LongestTaskRule():

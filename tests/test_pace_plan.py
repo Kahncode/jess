@@ -23,7 +23,7 @@ from jess.db.database import Database
 from jess.db.pace_models import BlockChange, DayTime, FinishedTask, LearnedCapacity
 from jess.settings import JessSettings
 from tests.databases import ScratchDatabase, libpq
-from tests.planning_desk import PlanningDesk, at, planning_desk
+from tests.planning_desk import BRUSSELS, PlanningDesk, at, planning_desk
 
 
 @pytest.fixture
@@ -201,3 +201,20 @@ async def test_a_wrong_estimate_on_what_was_done_isnt_taken_for_doing_less(desk:
         await session.execute(insert(FinishedTask), [{"id": uuid7()} | each for each in finished])
     await night(desk, desk.now)
     assert as_said < (await learned(desk))["usual_day"]["minutes"] <= 480
+
+
+async def test_a_limit_for_one_week_holds_in_that_week_alone(
+    desk: PlanningDesk,
+) -> None:
+    for number in range(6):
+        await desk.task(f"Part {number}", 120, due=date(2026, 12, 25))
+
+    async def on_friday(week: str) -> int:
+        limit = {"kind": "limit_day", "tasks": 1, "days": [4], "week": week}
+        made = await desk.api.write("/api/rules", {"parameters": limit, "strength": "always", "applies_to": {}})
+        assert made.status_code == 200, made.text
+        await desk.replan()
+        return sum(start.astimezone(BRUSSELS).day == 25 for start, _, _ in (await desk.blocks()).values())
+
+    assert await on_friday("2026-12-28") > 1
+    assert await on_friday("2026-12-21") == 1

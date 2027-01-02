@@ -71,6 +71,7 @@ Each invariant of tech §1.17 that applies today, and those of the brain (D136),
 | run or copy an old script or skill of what you brought, or use one written again that didn't pass its checks | `tests/test_importing_work_security.py`, `tests/test_importing_work.py` |
 | use an action of an app while [it is read for an import](imports.md#from-a-connected-app), read anything else with that script, or tell the run that writes it a word of the app | `tests/test_import_from_apps_security.py` |
 | get a tool from a skill, use one from outside before your yes, or ask for an effect after one whose example wasn't checked | `tests/test_skills_security.py` |
+| notify you, raise a card or change a rule from [the coaching](coaching.md) | `tests/test_coaching.py` |
 | let a routine follow a skill whose example didn't pass | `tests/test_skills_in_routines.py` |
 | tell the run whose fix of a skill is used at once a word of what a run gave after reading someone else's, or use at once the fix of one that was told | `tests/test_skills_in_routines.py` |
 | install a package while holding anything of the library or of yours, or reach more than the package index for it | `tests/test_library_packages.py` |

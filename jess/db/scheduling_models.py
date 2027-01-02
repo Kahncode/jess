@@ -59,7 +59,7 @@ _PARAMETERS = {
     "hours": ((), ("days",)),
     "gap": (("minutes",), ()),
     "no_go": (("starts", "ends"), ("days",)),
-    "limit_day": ((), ("minutes", "tasks", "starts", "ends")),
+    "limit_day": ((), ("minutes", "tasks", "days", "starts", "ends", "week")),
     "limit_week": (("minutes",), ()),
     "longest_task": (("minutes",), ()),
     "preferred": (("starts", "ends"), ("days",)),
@@ -67,7 +67,7 @@ _PARAMETERS = {
     "break_per_hour": (("break_minutes",), ()),
     "own_words": (("words", "script", "version"), ()),
 }
-_COLUMNS = ("minutes", "tasks", "break_minutes", "days", "starts", "ends", "words", "script", "version")
+_COLUMNS = ("minutes", "tasks", "break_minutes", "days", "starts", "ends", "words", "script", "version", "week")
 # One of each for what it applies to: a second would contradict the first
 SINGLE_KINDS = ("hours", "gap", "limit_week", "longest_task", "longest_without_break", "break_per_hour")
 
@@ -232,6 +232,8 @@ class SchedulingRule(Base):
     days: Mapped[list[int] | None] = mapped_column(ARRAY(SmallInteger))
     starts: Mapped[time | None] = mapped_column(Time)
     ends: Mapped[time | None] = mapped_column(Time)
+    # The first day of the only week a day's limit holds for
+    week: Mapped[date | None] = mapped_column(Date)
     # One in your own words: what you said, the script of the library that says so, and the version of it you said yes
     # to, by the id git gives its content. A later change to the script isn't the rule until you say yes to it
     words: Mapped[str | None] = mapped_column(Text)

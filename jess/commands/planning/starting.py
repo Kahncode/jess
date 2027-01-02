@@ -23,7 +23,8 @@ from jess.commands.planning.runs import (
     running,
 )
 from jess.commands.planning.tasks import read_wanted
-from jess.commands.scheduling.kinds import Kind
+from jess.commands.scheduling.kinds import LimitDayRule
+from jess.commands.scheduling.rules import list_rules
 from jess.db.scheduling_models import SchedulingRule
 from jess.jobs import defer
 from jess.solver.types import Strength
@@ -88,9 +89,12 @@ async def keep_to_limit(session: AsyncSession, day: date, now: datetime) -> Plan
     What it is asked for is kept once the plan is written: a run that is refused changes nothing.
     """
     horizon = await Horizon.read(session, now)
-    kind, strength = SchedulingRule.kind == Kind.LIMIT_DAY, SchedulingRule.strength == Strength.WHEN_POSSIBLE
-    gives_way = (await session.execute(select(SchedulingRule.id).where(kind, strength).limit(1))).first()
-    if day not in horizon.days or day < now.astimezone(horizon.zone).date() or gives_way is None:
+    gives_way = any(
+        isinstance(each.parameters, LimitDayRule) and each.parameters.holds_on(day)
+        for each in await list_rules(session)
+        if each.strength.value == Strength.WHEN_POSSIBLE
+    )
+    if day not in horizon.days or day < now.astimezone(horizon.zone).date() or not gives_way:
         raise NothingToKeepError
     await end_interrupted(session)
     if (under_way := await running(session)) is not None:

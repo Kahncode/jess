@@ -75,6 +75,7 @@ FILLING = [
     "calendars.keep_jess_calendar",
     "captures.skip",
     "captures.sort",
+    "coaching.answer",
     "code.allow_host",
     "connections.look_back",
     "costs.set_limit",
@@ -220,8 +221,7 @@ async def fill(session: AsyncSession) -> None:
     )
     undone = ReportedGoBack(id=uuid.uuid7(), action=Action.UNDO, outcome="done", happened_at=happened_at)
     await record_going_back(session, undone)
-    tested = ReportedRestoreTest(id=uuid.uuid7(), outcome="passed", happened_at=happened_at)
-    await record_restore_test(session, tested)
+    await record_restore_test(session, ReportedRestoreTest(id=uuid.uuid7(), outcome="passed", happened_at=happened_at))
 
 
 async def fill_calendar(session: AsyncSession) -> None:

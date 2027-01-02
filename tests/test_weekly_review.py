@@ -83,6 +83,7 @@ async def test_you_go_on_from_where_you_stopped(desk: ReviewDesk) -> None:
         "review.goals",
         "review.loose_ends",
         "review.objectives",
+        "coaching",
         "review.plan",
     ]
     assert (review["week"], review["at_part_id"]) == (NEXT_WEEK.isoformat(), None)

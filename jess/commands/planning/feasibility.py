@@ -47,7 +47,7 @@ class _Days:
 
     def __init__(self, gathered: Gathered) -> None:
         yours = [each for each in gathered.week.rules if each.id in gathered.origins]
-        limits = [each for each in yours if isinstance(each, Limit) and each.tasks is None and each.minutes]
+        limits = [each for each in yours if isinstance(each, Limit) and each.tasks is None and each.always]
         # The limits of a whole day: one on the evening says nothing of the others
         whole = [each.minutes for each in limits if each.minutes and any(_is_day(span) for span in each.spans)]
         self._most = min([*whole, _WHOLE_DAY])

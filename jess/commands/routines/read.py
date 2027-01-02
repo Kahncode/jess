@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.coaching.questions import CoachingQuestionView, questions_of
 from jess.commands.decisions.views import DecisionState
 from jess.commands.layer import NotFoundError
 from jess.commands.routines.kinds import PartRow
@@ -45,6 +46,8 @@ class ShownPart(BaseModel):
     decision_id: UUID | None
     # The page it was kept on, while it is there
     page: str | None
+    # What the coaching asks
+    question: CoachingQuestionView | None = None
 
 
 class RoutineRunView(BaseModel):
@@ -83,11 +86,13 @@ async def _views(session: AsyncSession, runs: list[RoutineRun]) -> list[RoutineR
         .execution_options(populate_existing=True)
     )
     found = (await session.execute(query)).all()
+    questions = await questions_of(session, [part.id for part, _run, _page in found])
     asked = await _asked(session, [run.id for _part, run, _page in found if run is not None])
     parts: dict[UUID, list[ShownPart]] = {}
     for part, run, page in found:
         before = parts.setdefault(part.run_id, [])
         shown = _shown(part, run, page, asked.get(run.id) if run else None)
+        shown.question = questions.get(part.id)
         if part.state == "next" and any(each.state == "stopped" for each in before):
             shown.state = "stopped"
         before.append(shown)
@@ -117,6 +122,8 @@ async def _asked(session: AsyncSession, run_ids: list[UUID]) -> dict[UUID, UUID]
 def _shown(part: RoutineRunPart, run: Run | None, page: str | None, asked: UUID | None) -> ShownPart:
     state = PART_STATES[part.state] if part.state != "yours" else "chat" if run is None else of_run(run)
     said = run.output if run is not None and state in {"shown", "failed"} else None
+    if part.state == "shown" and run is not None and run.result != "deliver":
+        said = None  # its rows are there, whatever became of their words
     return ShownPart(
         id=part.id,
         name=part.name,

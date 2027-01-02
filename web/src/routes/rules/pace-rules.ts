@@ -18,11 +18,13 @@ export const PACE: Pace[] = [
   { kind: "break_per_hour", name: "Break for each hour of work" },
 ];
 
-/** The rule on everything a line of `PACE` shows: for a day, the one on its whole time. */
+/** The rule on everything a line of `PACE` shows: for a day, the one on every whole day. */
 export function paceRule(rules: readonly Rule[], kind: Kind): Rule | undefined {
   return rules.find(({ parameters, applies_to: scope }) => {
     if (parameters.kind !== kind || scope.space_id || scope.item_id || scope.mode) return false;
-    return parameters.kind !== "limit_day" || Boolean(parameters.minutes && !parameters.starts);
+    if (parameters.kind !== "limit_day") return true;
+    const { minutes, starts, days, week } = parameters;
+    return Boolean(minutes && !starts && !days && !week);
   });
 }
 

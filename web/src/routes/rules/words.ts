@@ -54,6 +54,18 @@ const between = (format: Formatter, { starts, ends }: { starts: string; ends: st
 const most = ({ minutes, tasks }: { minutes?: number | null; tasks?: number | null }) =>
   minutes ? length(minutes) : plural(tasks ?? 0, "task");
 
+/** "Thu, only the week of 28/12/2026"; nothing when it always holds. */
+function whenText(
+  format: Formatter,
+  { days, week }: { days?: readonly number[] | null; week?: string | null },
+): string | undefined {
+  const said = [
+    days ? daysText(format, days) : "",
+    week ? `only the week of ${format.date(`${week}T12:00:00`)}` : "",
+  ];
+  return said.filter(Boolean).join(", ") || undefined;
+}
+
 /** Two hours of work and their breaks: "1 h 50, then 10 min". */
 function breakNote(each: number): string | undefined {
   if (each >= 30) return undefined;
@@ -94,10 +106,11 @@ export function wordsOf(
     }
     case "limit_day": {
       const { starts, ends } = parameters;
-      if (!starts || !ends) return { says: "in a day, at most", value: most(parameters) };
       return {
-        says: `${between(format, { starts, ends })}, at most`,
+        says:
+          starts && ends ? `${between(format, { starts, ends })}, at most` : "in a day, at most",
         value: most(parameters),
+        note: whenText(format, parameters),
       };
     }
     case "limit_week":

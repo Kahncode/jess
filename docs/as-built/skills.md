@@ -5,7 +5,7 @@ A written way of doing what code can't decide: Jess reads one, follows it with c
 | Where | What |
 | --- | --- |
 | [jess/skills/](../../jess/skills/__init__.py) | what works on the text alone: how a skill is written and its limits, its recorded example, and a release's version put together with yours |
-| [jess/skills/shipped/](../../jess/skills/shipped/theme/SKILL.md) | the skills that come with Jess: `theme`, `import`, for [what you bring from elsewhere](imports.md#going-through-it), and `connect`, how something connects ([services.md](services.md#finding-one)) |
+| [jess/skills/shipped/](../../jess/skills/shipped/theme/SKILL.md) | the skills that come with Jess: `theme`, `import`, for [what you bring from elsewhere](imports.md#going-through-it), `connect`, how something connects ([services.md](services.md#finding-one)), and `coaching`, how [what your weeks show](coaching.md) is told |
 | [jess/commands/skills/](../../jess/commands/skills/__init__.py) | the files with the rows that record them, what became of each use, the example's check, the card and the fix |
 
 ## A skill
@@ -71,7 +71,7 @@ Copied at the first use after a release (`shipping.py`). One you never changed i
 - **`PUT /{name}/pinned`, `/locked` and `/space`:** first in the index, never parked and left alone by the upkeep; changed by you only, not by a run, a draft or a release; for one space. The space is written in the skill's text, so it can't change while a change of yours is kept as `edit` (409 `edit_waits`): it would write over it.
 - **A change that waits:** `GET /api/library/drafts/{id}/skill` has its lines with what is new and what goes, without code, and the text to edit. `POST /api/library/drafts/{id}/use` takes that text as you edited it.
 
-**Not yet:** the other skills that come with Jess. What Jess learns by itself is in [learning](learning.md#looking-back).
+What Jess learns by itself is in [learning](learning.md#looking-back).
 
 ## Tests
 

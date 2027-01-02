@@ -11,7 +11,7 @@ import pytest
 from jess.commands.planning.over import read_over_limit
 from jess.commands.planning.runs import PlanRunStatus
 from jess.commands.scheduling.kinds import LimitDayRule
-from jess.commands.scheduling.rules import AddRule
+from jess.commands.scheduling.rules import AddRule, RemoveRule
 from jess.commands.series import clock
 from jess.db.database import Database
 from jess.settings import JessSettings
@@ -81,6 +81,19 @@ async def test_a_day_kept_to_your_limit_stays_so_until_you_undo_it(desk: Plannin
     ]
     assert (await desk.replan()).change_set_id is None
     assert (await shown(desk))["over_limit"] == [longer.model_dump(mode="json")]
+
+
+async def test_a_limit_for_some_days_is_kept_to_on_those_alone(desk: PlanningDesk) -> None:
+    await desk.task("Quote", 180, due=TODAY)
+
+    async def keep_today(weekday: int) -> int:
+        [limit] = [each for each in (await desk.api.api.get("/api/rules")).json() if each["parameters"].get("minutes")]
+        await desk.run(RemoveRule(rule_id=UUID(limit["id"])))
+        await desk.run(AddRule(parameters=LimitDayRule(minutes=120, days=(weekday,))))
+        return (await desk.api.write(f"/api/plan/days/{TODAY}/keep-to-limit")).status_code
+
+    assert await keep_today(TODAY.weekday() + 1) == 409
+    assert await keep_today(TODAY.weekday()) == 202
 
 
 @pytest.mark.parametrize("due", [None, TODAY])

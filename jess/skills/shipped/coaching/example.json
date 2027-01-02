@@ -1,0 +1,9 @@
+{
+  "given": "The numbers of a week: Deep work: 1.5 times as long as said, over 6 tasks. 5 of 8 tasks planned on Thursdays slipped. A goal, Learn Italian: at 20%, and 22% would be on track. A question that can be asked: Plan at most 1 task on Thursday that week?",
+  "answer": {
+    "thursday_slipped": {"asks": "How many of the Thursday tasks you would say slipped", "is": 5},
+    "says": {"asks": "Which of these you would write about Thursday", "is": "count", "one_of": ["count", "you_failed", "stay_motivated"]},
+    "feelings": {"asks": "Do you say anything about how the user feels or how hard they try", "is": false},
+    "questions": {"asks": "How many questions you ask at most", "is": 1}
+  }
+}

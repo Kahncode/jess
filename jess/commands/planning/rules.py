@@ -7,7 +7,7 @@ nothing relaxes is where a task is `allowed`: in some window of yours, whichever
 
 import uuid
 from collections import defaultdict
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from typing import Any
@@ -74,6 +74,10 @@ class Hours:
     unmet: dict[UUID, Unmet]
 
 
+def _on(weekdays: Collection[int] | None) -> Callable[[date], bool]:
+    return lambda day: weekdays is None or day.weekday() in weekdays
+
+
 def as_spans(found: Iterable[spans.Span]) -> Spans:
     return tuple(Span(starts_at=each.starts_at, ends_at=each.ends_at) for each in found)
 
@@ -89,13 +93,11 @@ class _Translation:
     rules: list[Rule] = field(default_factory=list)
     origins: dict[UUID, UUID] = field(default_factory=dict)
 
-    def on_days(
-        self, weekdays: Collection[int] | None, starts: time, ends: time, *, without: Collection[date] = ()
-    ) -> Spans:
+    def on_days(self, holds: Callable[[date], bool], starts: time, ends: time) -> Spans:
         """The same local hours on each of the days, one span for each: a limit is for one day."""
         found = []
         for day in self.days:
-            if day in without or (weekdays is not None and day.weekday() not in weekdays):
+            if not holds(day):
                 continue
             last = day + _DAY if ends == spans.MIDNIGHT else day
             starts_at, ends_at = comes_at(day, starts, self.zone), comes_at(last, ends, self.zone)
@@ -126,9 +128,9 @@ class _Translation:
         self.origins[rule.id] = rule.id
         match rule.parameters:
             case NoGoRule(days=days, starts=starts, ends=ends):
-                self.rules.append(Outside(**said, spans=self.on_days(days, starts, ends)))
+                self.rules.append(Outside(**said, spans=self.on_days(_on(days), starts, ends)))
             case PreferredRule(days=days, starts=starts, ends=ends):
-                self.rules.append(Within(**said, spans=self.on_days(days, starts, ends)))
+                self.rules.append(Within(**said, spans=self.on_days(_on(days), starts, ends)))
             case GapRule(minutes=minutes):
                 self.rules.append(Gap(**said, minutes=minutes))
             case LimitDayRule() as limit:
@@ -147,13 +149,18 @@ class _Translation:
     def _add_day_limit(self, said: dict[str, Any], limit: LimitDayRule) -> None:
         """One that is "when possible" gives way for urgent work only, and always holds on the days you keep to it."""
         counts = said["tasks"] is None and limit.minutes is not None
-        most = {"minutes": limit.minutes, "max_tasks": limit.tasks, "counts_meetings": counts}
+        most = {
+            "minutes": limit.minutes,
+            "max_tasks": limit.tasks,
+            "counts_meetings": counts,
+            "always": limit.always,
+        }
         gives_way = said["strength"] is Strength.WHEN_POSSIBLE
         kept = self.kept_days if gives_way else frozenset()
         hours = limit.starts or spans.MIDNIGHT, limit.ends or spans.MIDNIGHT
-        if within := self.on_days(None, *hours, without=kept):
+        if within := self.on_days(lambda day: limit.holds_on(day) and day not in kept, *hours):
             self.rules.append(Limit(**said, spans=within, only_for_urgent=gives_way, **most))
-        if within := self.on_days(None, *hours, without=set(self.days) - kept):
+        if within := self.on_days(lambda day: limit.holds_on(day) and day in kept, *hours):
             made = uuid.uuid5(said["id"], "kept")
             self.origins[made] = said["id"]
             self.rules.append(Limit(**said | {"id": made, "strength": Strength.ALWAYS}, spans=within, **most))

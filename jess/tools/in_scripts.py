@@ -63,6 +63,9 @@ _NEVER = frozenset(
         "writing_propose",
         # It names a page to read from then on, as the user says in a chat
         "goals_measure",
+        # A week told to the user, who says there what to try
+        "coaching_read",
+        "objectives_choose",
         # It writes a script itself, for what the user asks a chat
         "tell_me_when",
     }

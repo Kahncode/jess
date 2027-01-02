@@ -32,6 +32,8 @@ RUN_COMMANDS = frozenset(
         "items.create",
         # A new task the user said is for this week
         "objectives.add",
+        # One that is there, chosen for a week as the user said in a chat
+        "objectives.choose",
         "items.change",
         "items.save_body",
         "items.complete",
