@@ -1,6 +1,6 @@
 // Every day: the weekly review. One part after the other: Jess's, and those the user wrote.
 (() => {
-  const { row, question, empty, answers, frames } = DAILY;
+  const { row, question, empty, answers, frames, facts } = DAILY;
   const list = html => `<div class="d-list" data-from="setup">${html}</div>`;
   const listen = `<button class="btn sm">${icon('speaker')}Listen</button>`;
   const part = (title, sub, html) => `<div class="d-head"><div><h2>${title}</h2><p class="muted">${sub}</p></div></div>${html}`;
@@ -30,15 +30,21 @@
     ${group('What I suggest', [['Contoso quote accepted', 'Due Tue 22/12', '2 h'], ['Pack for Lisbon', 'You leave Monday', '20 min'], ['Fix the garden gate', 'You just said so', '1 h 30']])}
     <form class="d-add"><div class="field"><input aria-label="Add an objective" placeholder="What else for next week?"></div><button class="btn">${icon('plus')}Add</button></form>`);
 
-  /* 5. The plan, as it was written */
+  /* 5. Coaching: what the numbers say, then what to try. A part like any other, so it can be moved, reworded or turned off */
+  const numbers = `<div data-from="fixed">${facts([['Planned', '26 h'], ['Done', '21 h'], ['Pushed out by meetings', '2 h'], ['Overtime', '1 h 30, for the quote']])}</div>`;
+  const coaching = part('Coaching', 'From your last 4 weeks.', `${numbers}<div class="col" style="gap:12px" data-from="jess"><p>Writing took you about half as long again as you said, three weeks in a row. I now plan it that way, so next week holds less than you may expect.</p><p>Thursdays slip the most: 5 of 8 tasks moved. All five came after the client call.</p></div>
+    ${question({ q: 'Keep Thursday afternoons light next week?', why: 'Only small tasks after the client call, and the slides in the morning.', options: [['Try it next week', 'Suggested'], 'No, leave Thursdays as they are'], by: 'You can change it in the week' })}
+    <div class="row"><button class="btn">${icon('chat')}Talk it over</button></div>`);
+
+  /* 6. The plan, as it was written */
   const planned = part('Next week is planned', '4 of 5 fit. It is in your Jess calendar.', `${list([['Mon 21/12', 'Lisbon. Pack 08:00, Contoso call 09:00'], ['Tue 22/12', 'Lisbon. Contoso quote, 14:00'], ['Wed 23/12', 'Back at 17:00. Nothing planned after'], ['Thu 24/12', 'Slides, second pass, 09:00'], ['Sat 26/12', 'Garden gate, 11:00']].map(([title, note]) => row({ title, note })).join(''))}
     ${question({ q: 'Renew the passport has no length. How long does it take?', why: "I can't plan it without one.", options: ['1 h', '2 h', 'Not next week'], by: 'Due 28/02/27', across: true })}<div class="row"><button class="btn">${icon('undo')}Undo the plan</button><a class="btn" href="#week">${icon('cal')}See the week</a></div>`);
   const finished = empty('Next week is planned. The next review is Thursday 24/12 at 16:00.', "That's the week.");
 
-  const PARTS = [['Last week', last, '9 of 12 done'], ['Loose ends', loose, '2 questions'], ['Emotional check-in', feel, 'Yours'], ["Next week's objectives", next, '5 so far'], ['Plan my week', planned, '']];
+  const PARTS = [['Last week', last, '9 of 12 done'], ['Loose ends', loose, '2 questions'], ['Emotional check-in', feel, 'Yours'], ["Next week's objectives", next, '5 so far'], ['Coaching', coaching, '1 idea'], ['Plan my week', planned, '']];
   const at = state => (state === 'Finished' ? PARTS.length : PARTS.findIndex(p => p[0] === state));
-  const NEXT = ['Loose ends', 'Emotional check-in', "Next week's objectives", 'Plan my week', 'Finished'];
-  const forward = i => `<div class="row d-forward"><button class="btn primary" onclick="show('review', &quot;${NEXT[i]}&quot;)">${icon(i === 3 ? 'cal' : i === 4 ? 'check' : 'right')}${i === 3 ? 'Plan my week' : i === 4 ? 'Finish the review' : `Go on to ${NEXT[i].replace('Emotional', 'emotional').replace('Loose', 'loose').replace('Next', 'next')}`}</button>${i === 2 ? `<button class="btn">${icon('skip')}Skip it this week</button>` : ''}</div>`;
+  const NEXT = ['Loose ends', 'Emotional check-in', "Next week's objectives", 'Coaching', 'Plan my week', 'Finished'];
+  const forward = i => `<div class="row d-forward"><button class="btn primary" onclick="show('review', &quot;${NEXT[i]}&quot;)">${icon(i === 4 ? 'cal' : i === 5 ? 'check' : 'right')}${i === 4 ? 'Plan my week' : i === 5 ? 'Finish the review' : `Go on to ${NEXT[i].replace('Emotional', 'emotional').replace('Loose', 'loose').replace('Next', 'next').replace('Coaching', 'coaching')}`}</button>${i === 2 ? `<button class="btn">${icon('skip')}Skip it this week</button>` : ''}</div>`;
   const steps = i => `<nav class="d-steps" aria-label="Parts of the review">${PARTS.map(([name, , sub], n) => `<button class="j-row ic" ${n === i ? 'aria-current="true"' : ''} onclick="show('review', &quot;${name}&quot;)">${n < i ? icon('check') : '<span class="dot"></span>'}<span>${name}${sub && n <= i ? `<br><span class="small muted">${sub}</span>` : ''}</span></button>`).join('')}</nav>`;
   const top = `<div class="d-head"><div><h1>Your weekly review</h1><p class="muted">Friday 18/12/26, 16:00. About 25 min. Leave when you like, I keep your place.</p></div><div class="row">${listen}<button class="btn sm" data-go="automations:A routine">${icon('sliders')}Change the parts</button></div></div>`;
   const main = i => (i === PARTS.length ? finished : `<div class="col" style="gap:20px">${PARTS[i][1]}${forward(i)}</div>`);
@@ -49,6 +55,6 @@
     states: [...PARTS.map(p => p[0]), 'Finished'],
     desktop: state => `<div class="body">${top}<div class="d-review">${steps(at(state))}<div>${main(at(state))}</div></div></div>`,
     phone: state => { const i = at(state); return i === PARTS.length ? finished : `<div class="row"><h1 class="grow">Weekly review</h1><span class="small muted num">${i + 1} of ${PARTS.length}</span></div>${main(i)}`; },
-    ready(root) { frames(root).forEach(frame => answers(frame, { lines: { 'Do it next week': ['Fix the garden gate, for next week'], 'Leave it alone for good': ["I won't bring it up again"], 'Not next week': ['Not next week. I may ask another time.'], "I'll wait for the installer": ['Waiting on Mr. Brandt'], '1 h': ['1 h. Planned for Thursday 24/12, 11:00.'] } })); },
+    ready(root) { frames(root).forEach(frame => answers(frame, { lines: { 'Try it next week': ['Thursday afternoon is for small tasks, next week only'], 'No, leave Thursdays as they are': ['Thursdays stay as they are'], 'Do it next week': ['Fix the garden gate, for next week'], 'Leave it alone for good': ["I won't bring it up again"], 'Not next week': ['Not next week. I may ask another time.'], "I'll wait for the installer": ['Waiting on Mr. Brandt'], '1 h': ['1 h. Planned for Thursday 24/12, 11:00.'] } })); },
   });
 })();

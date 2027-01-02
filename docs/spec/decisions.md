@@ -967,6 +967,54 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Rejected:* showing the model some of what the app holds, which would make each script a draft you have to approve; code for each app (D177, D179).
 *Became:* [imports, as built](../as-built/imports.md#from-a-connected-app).
 
+## Capacity, coaching and goals (02/01/27)
+
+**D201. Jess plans with its own length of a task, also where you gave one.** (02/01/27) What you said is kept and shown beside it. A block whose length you set yourself keeps it.
+*Why:* people judge their own time badly, and a plan built on those guesses slips each week. Jess sees what really happened and should become more accurate than you.
+*Rejected:* correcting only what Jess guessed and offering a tap for the rest, which leaves the worst estimates in the plan; writing the correction over what you said, which would hide it and spoil what is learned next.
+*Became:* [features §9c], [tech §3.8].
+
+**D202. Jess learns from the first answers, with no learning month.** (02/01/27) Each thing seen moves the numbers a little, and more as they add up. Supersedes the learning month of the plan's decision 9.
+*Why:* four weeks of a plan known to be wrong is a long time.
+*Rejected:* a fixed 6 h a day for a month; believing each new value at once, which makes the plan jump after one bad day.
+*Became:* [features §9c], [tech §3.8, §3.9].
+
+**D203. Coaching is a part of a routine, not a card.** (02/01/27) It comes with the weekly review and is changed, moved or turned off like any other part (D156).
+*Why:* how much coaching is welcome, and when, differs for everyone, and the weekly review is where you already look back and plan.
+*Rejected:* an Inbox card when the numbers drift; a fixed rhythm set by Jess.
+*Became:* [features §9c, §10], [tech §3.9].
+
+**D204. Every goal has a number.** (02/01/27) With nothing better, it is the work done of what serves it, by the time its tasks take.
+*Rejected:* goals judged in words alone (on track, at risk), which code can't follow between two reviews.
+*Became:* [features §3].
+
+**D205. Urgent work goes over your limits by itself, and only urgent work.** (02/01/27) The daily limit "when possible" and the learned capacity give way for what is urgent or would miss its due date, and the plan says which day and why.
+*Rejected:* asking before each overtime; a weekly allowance of overtime to set.
+*Became:* [features §7], [tech §3.6].
+
+## Time off and the goals review (02/01/27)
+
+**D206. Time off is an event in your calendar, and belongs to a space.** (02/01/27) Off work is an out-of-office event on a work account, off personal one on a personal account, or an ordinary event where Google has no such kind. What may still happen is described in your words, if you like. Jess offers the rules of the last time.
+*Why:* you can be off work and still want your own tasks done. The calendar is where people already say they are away, so Jess needs no second place to be told.
+*Rejected:* a period kept in Jess alone; saved profiles with a Settings page; one time off for everything.
+*Became:* [features §7b], [tech §3.11]. Replaces `time_off_profiles`.
+
+**D207. Jess may turn on Gmail's automatic reply, with a permission asked for with the rest of mail.** (02/01/27) Each time, a card shows the text, the dates and who gets it.
+*Why:* it is part of going away, and Gmail already does it well.
+*Risk accepted:* Google's permission also covers filters and other mail settings. `secrets` refuses all but the automatic reply.
+*Rejected:* replies written and sent by Jess; only a link to Gmail's page.
+*Became:* [features §7b], [tech §3.11, §5.1].
+
+**D208. Yearly goals have a review of their own, every three months; other goals come in the weekly review.** (02/01/27)
+*Why:* a yearly goal is another kind of goal: it is looked at from further away, and the quarter's objectives are set from it.
+*Rejected:* every goal in both reviews.
+*Became:* [features §10], [tech §3.13].
+
+**D209. Public holidays are days off work, and you say which ones count.** (02/01/27) They come from the public holidays calendars in your Google account, by calendar and by holiday.
+*Why:* which ones are respected depends on where you live, where you work and on you.
+*Rejected:* a list of holidays kept in Jess; asking before each one; treating them as time off, with paused routines and a briefing.
+*Became:* [features §7b], [tech §3.11].
+
 ## Visual direction (06–13/12/26)
 
 Input to the design gate (plan, gate D). Superseded in part: the accent's value and the nod mark by D37, the paper by D43, what amber means by D44, the motion by D45.
