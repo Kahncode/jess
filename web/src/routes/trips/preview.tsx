@@ -61,9 +61,10 @@ export function TripPreview({
   const shown = { entries, days, plan, windowsBy: yours, ...clear };
   const week = weekProps(shown, format, now);
   const time = homeTime ? "home" : cityOf(trip.time_zone);
+  const title = atHomesTime(trip) ? "How it would look" : `In ${time} time`;
   return (
-    <section className="p-preview">
-      <h2>{atHomesTime(trip) ? "How it would look" : `In ${time} time`}</h2>
+    <section className="p-preview" aria-label={title}>
+      <h2>{title}</h2>
       <Days
         {...week}
         hours={week.hours.filter((_, n) => n % 2)}

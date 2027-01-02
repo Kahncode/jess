@@ -21,8 +21,10 @@ export const LISBON: Schemas["TripShown"] = {
 
 /** What is said of it before your yes. */
 export function facts(): Omit<Schemas["TripBeside"], "kind"> {
-  const { id: _, home_time: __, project_id: ___, ...said } = LISBON;
-  return said;
+  const { place, time_zone, home_zone, starts_at, ends_at } = LISBON;
+  const { base_address, bike, project, events, travel_days } = LISBON;
+  const where = { place, time_zone, home_zone, base_address, bike, project };
+  return { ...where, starts_at, ends_at, events, travel_days };
 }
 
 export const TRIPS: Schemas["TripsShown"] = {

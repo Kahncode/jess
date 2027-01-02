@@ -37,7 +37,10 @@ export function OffDetails({ entry }: { entry: Extract<Entry, { kind: "off" }> }
     <div className="p-main">
       <Head entry={entry} />
       <Facts facts={[["Off", listed(entry.off.spaces)]]} />
-      <p className="muted">I plan nothing of it then. The dates are those in your calendar.</p>
+      <p className="muted">
+        I plan nothing of it then, but for what you said is still fine. The dates are those in your
+        calendar.
+      </p>
     </div>
   );
 }

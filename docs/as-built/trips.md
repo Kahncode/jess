@@ -2,7 +2,6 @@
 
 When you are away, and what time it is for you then ([features §7b](../spec/features/03-planning-and-time.md),
 [tech §3.10](../spec/technical/03-time.md); `jess/commands/zones.py`, `jess/commands/trips/`; migrations 0133 and 0135).
-On screen: the cards in the Inbox only.
 
 ## The time zone you are in
 
@@ -143,9 +142,33 @@ open tasks (`placing.py`), but for those under the trip's project:
 - **A task near where you stay,** nearer than to home, has its way from there, and is planned during the trip when it
   has the room.
 
-## Not yet
+## On screen
 
-Its screens: leaving out one task of the card `trips.waits` is in the API alone.
+`web/src/routes/trips/`, from `plan-time-off.js` ("Lisbon trip") and `plan-week.js` ("Next week").
+
+- **The cards** (`web/src/routes/inbox/trip-cards.tsx`), from the typed data beside each decision
+  (`jess/commands/decisions/trip.py`):
+  - **A trip:** what moves with you, what stays put, the travel days with the most planned on them, where you stay,
+    getting around, what waits for home and the project (`rules.tsx`), then the day you leave, the next and the
+    one you are back in its time, with your events (`preview.tsx`); on a phone, the second alone.
+    Planned tasks aren't shown before your yes, as the plan isn't made yet.
+  - **What waits for home:** a tick for each task. An unticked one is planned during the trip.
+  - **Another time zone without a trip:** the time there and at home, and what each answer does.
+- **Its page,** `/trips/<id>`, opened from its band in the Week, its project or the card: the same, with the ticks,
+  Change it and Remove the trip, each with undo.
+- **Its project's page** has its dates, place and where you stay, with the same form (`form.tsx`). Its days are on
+  home's clock, and each keeps its time.
+- **The week in its time** (`zones.ts`, `in-your-time.tsx`): the formatter takes the zones you go through, and writes
+  each moment by the clock of then. What begins as you leave is by the clock you leave, so a flight at 09:00 from home
+  starts at 09:00. The bands: [the Week](web-plan.md#the-week).
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/trips` | Your trips, home's time zone, and each moment your time zone changes |
+| `GET /api/trips/{trip_id}` | One, with the tasks that wait for home or that you left out |
+| `PATCH /api/trips/{trip_id}` | Changes only what is given (`trips.change`) |
+| `DELETE /api/trips/{trip_id}` | Removes it (`trips.remove`) |
+| `PUT /api/trips/{trip_id}/waits/{item_id}` | Has a task wait for home, or not (`trips.set_wait`) |
 
 ## Tests
 
@@ -153,5 +176,9 @@ Its screens: leaving out one task of the card `trips.waits` is in the API alone.
 `tests/test_trips.py` (what moves and what stays, undo, nothing twice, the database's clock, the device),
 `tests/test_trips_found.py` (what is a trip, one card, a flight that moves, a trip that is off),
 `tests/test_trips_plan.py` (what a trip changes in the plan), `tests/test_trips_travel.py` (getting around there),
-`tests/test_trips_security.py` (an invitation that names a far place, your tasks read before a trip), and a bank's hours
-on a trip in `tests/test_can_happen.py`.
+`tests/test_trips_page.py` (its page, its days and its ticks), `tests/test_trips_security.py` (an
+invitation that names a far place, your tasks read before a trip), and a bank's hours on a trip in
+`tests/test_can_happen.py`.
+
+On screen: `web/src/routes/trips/trips.test.tsx`, `web/src/routes/week/arrange.test.ts` (a day in two time zones),
+`web/src/lib/format.test.ts`, and the journey `web/e2e/trip.spec.ts`.

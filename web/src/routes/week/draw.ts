@@ -91,7 +91,8 @@ export function timesOff(days: readonly PlanDay[]): Extract<Entry, { kind: "off"
   for (const each of days.flatMap((day) => day.off)) {
     const { why, title, starts_at, ends_at, space, space_id, event_id: event = null } = each;
     if (Date.parse(ends_at) - Date.parse(starts_at) < WHOLE_DAY_MS) continue;
-    const id = `off:${why} ${title} ${starts_at} ${ends_at}`.slice(0, 100);
+    // The times first: an address takes so much of it, and a title may be long
+    const id = `off:${starts_at} ${ends_at} ${why} ${title}`.slice(0, 100);
     const known = found.get(id);
     if (!known) {
       const of = { spaces: [space], space_ids: [space_id] };

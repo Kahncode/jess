@@ -119,7 +119,7 @@ it("says what a trip changes, and plans there the task you untick", async () => 
     screen.getByText(/Mon 21\/12 to Wed 23\/12\. It is 1 h behind home\./),
   ).toBeInTheDocument();
   expect(screen.getByText("Mon 21 and Wed 23")).toBeInTheDocument();
-  const preview = within(screen.getByRole("heading", { name: "In Lisbon time" }).parentElement!);
+  const preview = within(screen.getByRole("region", { name: "In Lisbon time" }));
   expect(
     await preview.findByRole("button", { name: /^Contoso call, .*09:00 to 10:00/ }),
   ).toBeInTheDocument();
