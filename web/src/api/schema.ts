@@ -8660,6 +8660,8 @@ export interface components {
             rule: components["schemas"]["NewRule"] | null;
             /** Text */
             text: string;
+            /** Untrusted */
+            untrusted: boolean;
             /**
              * Week
              * Format: date

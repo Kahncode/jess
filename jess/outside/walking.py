@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from jess.commands.brain.loaded import LinkedPage, LoadedPage
 from jess.commands.brain.paths import SUFFIX
 from jess.commands.calendars.views import CalendarEventView, CalendarHealth
+from jess.commands.coaching.questions import CoachingQuestionView
 from jess.commands.decisions.beside import FoundIn
 from jess.commands.imports.words import PieceWords
 from jess.commands.items.labels import LabelView
@@ -95,7 +96,7 @@ class _Walk:
         return self._each(thing, name) if isinstance(key, str) and thing is not None else name
 
 
-def _row(value: BaseModel) -> FoundIn:  # noqa: PLR0911 - one for each type
+def _row(value: BaseModel) -> FoundIn:  # noqa: C901, PLR0911 - one for each type
     if isinstance(value, CalendarEventView):
         starts_at: datetime = value.starts_at
         return FoundIn(place="event", id=value.id, name=value.title or None, who=value.author, at=starts_at)
@@ -112,6 +113,8 @@ def _row(value: BaseModel) -> FoundIn:  # noqa: PLR0911 - one for each type
         return FoundIn.model_validate({"place": place, "name": value.text})
     if isinstance(value, SuggestedObjective):
         return found_in(value.source_id, value.title)
+    if isinstance(value, CoachingQuestionView) and value.item:
+        return found_in(value.item.id, value.item.title)
     if isinstance(value, PieceWords):
         # Each by itself, as above
         return FoundIn(place="import", id=value.import_id, name=value.path)

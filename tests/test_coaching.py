@@ -236,7 +236,7 @@ async def test_a_yes_for_a_goal_that_is_behind_makes_its_next_step_an_objective(
         home, box = await space(session, "Home"), {"time_box_start": today - timedelta(days=50)}
         box |= {"time_box_end": today + timedelta(days=50)}
         goal = await item(session, "A garden to eat from", preset=Preset.GOAL, space_id=home, **box)
-        step = await item(session, "Buy planks", parent_id=goal.id, estimate_min=60)
+        step = await item(session, "Buy planks", parent_id=goal.id, estimate_min=60, tainted=True)
     desk.outside.answers = [calls("final_result", **EXAMPLE), coached("It is at 0%, where 50% is on track.", ask=1)]
     run = await desk.routines.run(await desk.routines.add(COACHING))
 
@@ -244,6 +244,8 @@ async def test_a_yes_for_a_goal_that_is_behind_makes_its_next_step_an_objective(
     (row,) = part["rows"]
     assert row["text"] == "A garden to eat from: at 0%, and 50% would be on track"
     assert (part["question"]["rule"], part["question"]["item"]["id"]) == (None, str(step.id))
+    # The question quotes the title of a step that came from someone else
+    assert part["question"]["untrusted"]
     done = await chats.write("POST", f"/coaching/questions/{part['question']['id']}", {"yes": True})
     chosen = "SELECT item_id, week::text FROM week_objectives"
     assert await desk.routines.rows(chosen) == [{"item_id": step.id, "week": part["question"]["week"]}]

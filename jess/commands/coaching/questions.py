@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.days import zone_or_utc
 from jess.commands.coaching.trying import Try, limit_for
+from jess.commands.injection.origins import outside_items
 from jess.commands.items.common import ItemRef, Mode
 from jess.commands.items.create import example_item
 from jess.commands.layer import Command, CommandError, Done, NotFoundError
@@ -61,6 +62,8 @@ class CoachingQuestionView(BaseModel):
     rule: NewRule | None
     item: ItemRef | None
     answer: Literal["yes", "no"] | None
+    # The item's title, which the text quotes, is someone else's words
+    untrusted: bool
 
 
 async def keep_question(session: AsyncSession, part_id: UUID, asked: Try) -> None:
@@ -90,14 +93,15 @@ async def questions_of(session: AsyncSession, part_ids: Collection[UUID]) -> dic
     """By the part each was asked in."""
     query = select(CoachingQuestion, Item.title).outerjoin(Item, Item.id == CoachingQuestion.item_id)
     query = query.where(CoachingQuestion.part_id.in_(part_ids)).execution_options(populate_existing=True)
-    return {row.part_id: _view(row, title) for row, title in await session.execute(query)}
+    found = (await session.execute(query)).all()
+    outside = await outside_items(session, {row.item_id for row, _title in found if row.item_id})
+    return {row.part_id: _view(row, title, untrusted=row.item_id in outside) for row, title in found}
 
 
-def _view(row: CoachingQuestion, title: str | None) -> CoachingQuestionView:
+def _view(row: CoachingQuestion, title: str | None, *, untrusted: bool) -> CoachingQuestionView:
     asked, answer = _asked(row, title), None if row.answer is None else "yes" if row.answer == "yes" else "no"
-    return CoachingQuestionView(
-        id=row.id, text=asked.text, week=row.week, rule=asked.rule, item=asked.item, answer=answer
-    )
+    of = {"id": row.id, "week": row.week, "answer": answer, "untrusted": untrusted}
+    return CoachingQuestionView(**of, text=asked.text, rule=asked.rule, item=asked.item)
 
 
 class AnswerCoaching(Command[None]):

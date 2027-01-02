@@ -9,6 +9,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
+from jess.commands.coaching.questions import CoachingQuestionView
 from jess.commands.goals.measuring import NewMeasure
 from jess.commands.layer import Command
 from jess.commands.objectives.commands import SuggestedIds
@@ -78,6 +79,7 @@ class GoalsReview(BaseModel):
 for _type in (GoalsReviewView, YearGoal, QuarterGoal, NextQuarter, ShownPart):
     declare(_type, Whose.YOURS)
 declare(SuggestedObjective, Whose.ROW)
+declare(CoachingQuestionView, Whose.ROW)
 declare(NewMeasure, Whose.PART)
 
 

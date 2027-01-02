@@ -151,7 +151,13 @@ it("turns a rule in your own words off and removes it, and never opens a form fo
 });
 
 it("keeps the days and the week of a limit when it is changed", () => {
-  const limit = { kind: "limit_day", tasks: 3, minutes: null, days: [3], week: "2026-12-28" } as const;
+  const limit = {
+    kind: "limit_day",
+    tasks: 3,
+    minutes: null,
+    days: [3],
+    week: "2026-12-28",
+  } as const;
   const same = parametersOf("limit_day", draftOf({ ...limit, days: [...limit.days] }));
   expect(same).toEqual(limit);
 });
