@@ -74,7 +74,7 @@ const NOT_ANSWERED: Record<string, string> = {
   no_model_key: "I have no place to get a model from. Add one in Settings, Tools and models.",
   model_gone: "My model is no longer offered. Pick another in Settings, Tools and models.",
   models_rest: "My models are at their limit, or down. Try again later.",
-  no_credit: "Your OpenRouter account has no credit left, so I can't answer.",
+  no_credit: "The account my model comes from has no credit left, so I can't answer.",
 };
 
 export function notAnswered(error: unknown): string {

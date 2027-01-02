@@ -15,8 +15,9 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
-from sqlalchemy import Uuid, cast, exists, select, text, update
+from sqlalchemy import ColumnElement, Uuid, cast, exists, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.db.chat_models import Chat, HandedWork
@@ -78,6 +79,13 @@ def rests_until(run: Run) -> datetime | None:
     """Until when it waits for its models, if it does."""
     until = (run.state or {}).get(RESTS_UNTIL)
     return None if until is None else datetime.fromisoformat(until)
+
+
+def goes_on() -> ColumnElement[bool]:
+    """Of a finished run, in a query: it isn't over. It asked you, or its models rest, and another run goes on from it."""
+    after = aliased(Run)
+    rests = Run.state[RESTS_UNTIL].as_string().is_not(None)
+    return or_(Run.result == RunResult.NEEDS_YOU, rests, exists().where(after.resumes_run_id == Run.id))
 
 
 async def carry_sources(session: AsyncSession, of: UUID, to: UUID) -> None:

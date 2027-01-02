@@ -10,6 +10,7 @@ import pytest
 from httpx2 import AsyncClient
 from sqlalchemy import text
 
+from jess.ai.billing import Bill
 from jess.ai.metering import ByCharge, Meter, Price, bounds_of
 from jess.commands import Actor, execute
 from jess.commands.costs.ledger import OverLimit, Purpose, Reserved, Used, reserve, settle
@@ -176,6 +177,21 @@ async def test_a_call_with_no_room_has_a_card_of_its_own_and_the_limits_comes_on
         await settle(session, under_way.entry_id, Used(Decimal(1)))
     (reached,) = await ledger.cards()
     assert reached["id"] != no_room["id"]
+
+
+async def test_a_call_that_costs_nothing_passes_a_limit_and_keeps_its_tokens(ledger: Ledger) -> None:
+    await ledger.limit(0)
+    async with ledger.database.transaction(user_id=ledger.user) as session:
+        entry = await reserve(session, Purpose(Role.CHAT), picked("cedar/large"), None, typed=False)
+    assert isinstance(entry, Reserved)
+
+    bill = Bill(ledger.database, ledger.user, entry.entry_id, free=True)
+    await bill.settle(Used(Decimal(2), read_tokens=30, written_tokens=4))
+
+    async with ledger.database.transaction(user_id=ledger.user) as session:
+        kept = await session.execute(text("SELECT reserved, cost, read_tokens, written_tokens FROM cost_entries"))
+    assert kept.one() == (0, 0, 30, 4)
+    assert (await ledger.get("/api/costs"))["used"] == 0
 
 
 async def test_a_limit_goes_whatever_its_project_became(ledger: Ledger) -> None:
