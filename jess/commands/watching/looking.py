@@ -73,7 +73,7 @@ async def look(held: HeldRun) -> Outcome:
         return Outcome(result=RunResult.SILENT, output="Nothing is left to look for")
     try:
         read = await read_now(held, Target.of(watch.condition), watch.state.lands)
-        seen = await _asked(held, watch, read)
+        seen = await ask_script(held, watch.condition.script or "", Look(text=read.text, kept=watch.state.keep))
         happened = await _happened(held, watch, read, seen)
     except UnreadError as error:
         return await _unread(held, watch, str(error))
@@ -96,9 +96,8 @@ async def _of_run(session: AsyncSession, held: HeldRun) -> _Watch | None:
     return _Watch(row[0], state, row[2])
 
 
-async def _asked(held: HeldRun, watch: _Watch, read: Read) -> Seen:
-    """What its script says, as a run of its own in the record."""
-    name = watch.condition.script or ""
+async def ask_script(held: HeldRun, name: str, given: Look) -> Seen:
+    """What a script that watches says of a text, as a run of its own in the record. Raises `CantTellError`."""
     async with held.record.transaction() as session:
         code = (await settle(session)).in_use.get(script_path(name))
     if code is None:
@@ -106,7 +105,7 @@ async def _asked(held: HeldRun, watch: _Watch, read: Read) -> Seen:
         raise CantTellError(msg)
     did = EndedScript(name, blob_id(code), datetime.now(UTC), RunResult.SILENT, "Looked")
     try:
-        seen = await run_watch(Bench.of(held), name, code, Look(text=read.text, kept=watch.state.keep))
+        seen = await run_watch(Bench.of(held), name, code, given)
     except CantTellError as error:
         await record_script(held, replace(did, outcome=RunResult.FAILED, said=str(error)))
         raise
@@ -163,14 +162,10 @@ async def _lock(session: AsyncSession, watch: _Watch) -> None:
     await session.execute(select(Condition.id).where(Condition.id == watch.condition.id).with_for_update())
 
 
-def _failed(watch: _Watch, now: datetime) -> WatchState:
-    since = watch.state.failing_since or now
-    return watch.state.model_copy(update={"failures": watch.state.failures + 1, "failing_since": since})
-
-
 async def _unread(held: HeldRun, watch: _Watch, why: str) -> Outcome:
     """The site or the service is what fails: only time mends it."""
-    state, now = _failed(watch, clock.now()), clock.now()
+    now = clock.now()
+    state = watch.state.fails(now)
     assert state.failing_since is not None  # noqa: S101 - just written
     tell = state.failures >= FAILS and now - state.failing_since >= _LONG and not state.told
     return await _keep_failed(held, watch, state, why, tell=tell)
@@ -181,7 +176,7 @@ async def _unknown(held: HeldRun, watch: _Watch, why: str) -> Outcome:
     from jess.ai.failures import ModelCallError  # noqa: PLC0415 - `jess.ai` uses the commands
     from jess.outside.reader import UncheckedError  # noqa: PLC0415 - as above
 
-    state = _failed(watch, clock.now())
+    state = watch.state.fails(clock.now())
     if state.failures < FAILS or state.mended:
         return await _keep_failed(held, watch, state, why, tell=False)
     condition = watch.condition

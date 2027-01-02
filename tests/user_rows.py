@@ -90,6 +90,7 @@ FILLING = [
     "mail.correct",
     "mail.record_move",
     "mcp.add_api",
+    "measures.add_reading",
     "mcp.add_local",
     "mcp.save_tools",
     "models.set_role",
@@ -154,11 +155,6 @@ _LEARNED: list[LiteralString] = [
 PLANNING_ROWS: list[LiteralString] = [
     # What a rule in your own words answered, kept by the plan that asked it
     "INSERT INTO rule_answers (user_id, digest, answers) SELECT user_id, repeat('0', 64), '{}' FROM items WHERE id = :item",
-    "INSERT INTO measures (id, user_id, item_id, name, method) VALUES (uuidv7(), jess_user_id(), :item, 'km', 'asked')",
-    (
-        "INSERT INTO measure_readings (id, user_id, measure_id, value, read_at)"
-        " SELECT uuidv7(), jess_user_id(), id, 6.5, now() FROM measures"
-    ),
     (
         "INSERT INTO seen_conflicts (id, user_id, key, until)"
         " SELECT uuidv7(), jess_user_id(), 'a', now() FROM items WHERE id = :item"
@@ -168,6 +164,11 @@ PLANNING_ROWS: list[LiteralString] = [
         " VALUES (uuidv7(), jess_user_id(), :item, uuidv7(), '2027-01-04', now(), now() + interval '1 hour', false)"
     ),
     "INSERT INTO blocks (id, user_id, item_id, kind, on_date) VALUES (uuidv7(), jess_user_id(), :item, 'work', '2027-01-04')",
+]
+# What reads a measure by itself, and a goal one was thought of for, which no command writes
+_GOALS: list[LiteralString] = [
+    "INSERT INTO measure_looks (measure_id, user_id, made_for, state) SELECT id, user_id, '', '{}' FROM measures",
+    "INSERT INTO measure_proposals (item_id, user_id, run_id) SELECT i.id, i.user_id, r.id FROM items i, runs r LIMIT 1",
 ]
 
 
@@ -189,7 +190,7 @@ async def fill(session: AsyncSession) -> None:
     await fill_planning_tables(session, item.id)
     await fill_run_tables(session, item.id)
     await session.execute(text(_LOOKED), {"item": item.id})
-    for statement in (_READ, *_SKILLS, *_LEARNED):
+    for statement in (_READ, *_SKILLS, *_LEARNED, *_GOALS):
         await session.execute(text(statement))
     await fill_writing(session)
     await fill_push(session)

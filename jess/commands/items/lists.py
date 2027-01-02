@@ -22,8 +22,12 @@ from jess.commands.items.common import OPEN_STATUSES, ItemFields, Owner, Priorit
 from jess.commands.items.labels import LabelView
 from jess.commands.items.next_step import NextStep, next_steps
 from jess.commands.series.views import OccurrenceView, current_occurrences
-from jess.db.models import Item, ItemLabel, ItemLink, Label, WaitingOn
+from jess.db.models import Item, ItemEvent, ItemLabel, ItemLink, Label, WaitingOn
 
+# What a task without a length counts for, where work is added up
+UNKNOWN_MIN = 30
+# Over how long the open work of a project is seen to grow, and how long it takes to set one up
+_GREW_OVER, _SETTING_UP = timedelta(weeks=4), timedelta(weeks=1)
 DEFAULT_STATUSES = tuple(status for status in Status if status != Status.DROPPED)
 
 
@@ -31,8 +35,7 @@ class Progress(BaseModel):
     """
     Progress against the known work under an item: its leaves, the items with nothing under them, but dropped ones.
 
-    Finite projects show done against total, and their estimates; ongoing ones show what was done lately. Work added
-    lately shows the backlog growing.
+    Finite projects show done against total, and their estimates; ongoing ones show what was done lately.
     """
 
     done: int
@@ -43,7 +46,9 @@ class Progress(BaseModel):
     estimate_total_min: int
     done_last_7_days: int
     done_last_30_days: int
-    added_last_7_days: int
+    # How much more work is open than four weeks ago, in minutes; 0 when it isn't more. Of a younger project, than at the
+    # end of its first week, which is for setting it up
+    grew_min: int
 
 
 class OpenWait(BaseModel):
@@ -183,7 +188,8 @@ def _progress_query(item_ids: Sequence[UUID]) -> Select:
     child = aliased(Item)
     tree = tree.union_all(select(tree.c.root, child.id).where(child.parent_id == tree.c.id))
     item, under = aliased(Item), aliased(Item)
-    leaf = ~exists().where(under.parent_id == item.id) & (item.status != Status.DROPPED)
+    under_it = exists().where(under.parent_id == item.id)
+    leaf = ~under_it & (item.status != Status.DROPPED)
     done = leaf & (item.status == Status.DONE)
     now = func.now()
 
@@ -192,6 +198,22 @@ def _progress_query(item_ids: Sequence[UUID]) -> Select:
 
     def minutes(condition: ColumnElement[bool]) -> ColumnElement[int]:
         return func.coalesce(func.sum(item.estimate_min).filter(condition), 0)
+
+    root = aliased(Item)
+    then = func.greatest(now - literal(_GREW_OVER), root.created_at + literal(_SETTING_UP))
+    dropped_at = (
+        select(func.max(ItemEvent.created_at))
+        .where(ItemEvent.item_id == item.id, ItemEvent.to_status == Status.DROPPED)
+        .correlate(item)
+        .scalar_subquery()
+    )
+    ended_at = case((item.status == Status.DONE, item.done_at), (item.status == Status.DROPPED, dropped_at))
+    was_open = ~under_it & (item.created_at <= then) & (ended_at.is_(None) | (ended_at > then))
+
+    def work(condition: ColumnElement[bool]) -> ColumnElement[int]:
+        return func.coalesce(func.sum(func.coalesce(item.estimate_min, UNKNOWN_MIN)).filter(condition), 0)
+
+    open_now, open_then = work(leaf & ~done), work(was_open)
 
     return (
         select(
@@ -203,9 +225,10 @@ def _progress_query(item_ids: Sequence[UUID]) -> Select:
             minutes(leaf),
             number(done & (item.done_at > now - literal(timedelta(days=7)))),
             number(done & (item.done_at > now - literal(timedelta(days=30)))),
-            number(leaf & (item.created_at > now - literal(timedelta(days=7)))),
+            func.greatest(open_now - open_then, 0),
         )
         .join(item, item.id == tree.c.id)
+        .join(root, root.id == tree.c.root)
         .group_by(tree.c.root)
     )
 
