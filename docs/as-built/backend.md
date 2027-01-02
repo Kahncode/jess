@@ -140,7 +140,7 @@ The app's stream of changes, `GET /api/events` (a run has [its own](chat.md#chat
 ## Data repository
 
 The data folder as one git repository (tech §1.13, §2.8; [`jess/data_repo.py`](../../jess/data_repo.py)). Git is in the
-image, and needed in development.
+image, with git-lfs, and both are needed in development.
 
 - **Created** by the API at its start, when missing: an empty first commit (`data: start the history`) and the folders
   `brain/`, `skills/`, `files/`, `theme/` and `writing/`. An API that can't create it doesn't start.

@@ -12,10 +12,10 @@ A place is where the files of a project are kept. All do the same seven things (
 one back, rename and remove. [tests/test_file_places.py](../../tests/test_file_places.py) runs the same tests on every
 place.
 
-- **To add one:** write the class, add its name to `PlaceName` and to the two tables' constraints, register it with
-  `register_place`, and add it to the places of that test.
+- **To add one:** write the class, with `put_back` too, which an undo calls; register it with `register_place`, which
+  makes its name a choice and has that test run on it; and add its name to the `place` constraint of the two tables.
 - **The choice** is a space's, or a project's own, which wins (`file_places`). Without one, it is in Jess. It says where
-  new files go; those already kept stay where they are until moved.
+  new files go; those already kept stay where they are until moved. A space's goes with the space.
 - **Moving** (`project_files.move`) also makes the place the project's choice.
   - Every file is copied first, then the rows change in the same transaction: a failure takes the copies back and moves
     nothing.
@@ -34,9 +34,10 @@ version is a commit's id (`jess/data_files.py`).
 - **A pointer is never given for a file.** When its content is missing, reading it answers `503`
   `files_unavailable`. A file that is itself a pointer is refused.
 - **Never all in memory:** what you send is written to the disk as it comes, and read back in pieces.
-- **A save leaves the last version whole until the new one is committed.** The new file is written beside the
-  repository, the old one is set aside by a rename, and put back if anything fails. A full disk answers `507`
-  `disk_full`; a change whose transaction fails afterwards is taken back.
+- **A save leaves the last version whole until the new one is committed.** The new file is written in
+  `.git/jess.files/`, on the same disk, the old one is set aside by a rename, and put back if anything fails. A full
+  disk answers `507` `disk_full`; a change whose transaction fails afterwards is taken back. What a process cut short
+  left there is deleted by the nightly backup, once it is two days old.
 - **Who made a version** is its commit's author, and its address says whether someone else's words may be in it. An undo
   keeps both from the version it restores. A commit of the repository's own, such as going back to a time, counts as
   yours, with someone else's words.
@@ -65,19 +66,22 @@ an old version makes a new one with its content. Each change is a change set, an
 A file counts as the words of whoever wrote it (D193).
 
 - What you add may be someone else's, so it taints a run that reads it, unless it was sent as typed by you
-  (`typed=true`).
+  (`typed=true`). What you type over a file that holds someone else's words still counts as holding them.
 - What Jess saves does if its run was tainted, or if the task's file it saved was.
 
 ## What a run reaches
 
 `project_files_list`, `project_files_read`, `project_files_take` (among the task's files, for code to work on) and
-`project_files_save`. A sub-run can't save.
+`project_files_save`. A sub-run can't save, a script can only list and read, and so can a try of a routine's part. A
+[chat of another agent](agent-keys.md#talking-to-jess) has none of them.
 
 - A run about a project, or anything under it, reaches that project's files. In a chat, those of each thing it is about.
 - About something in a space but in no project, it reaches those of that space's projects. About nothing, none.
 - The tool checks it in the database at each call, and answers the same for a project that isn't the run's as for one
   that doesn't exist.
 - What is read is recorded in `run_sources` as the project's.
+- Only text is read, 20,000 characters at a time. A file over twice `workspaces.max_mb` can't be taken (`too_large`), as
+  a run holds the task's files in memory.
 
 ## The API
 

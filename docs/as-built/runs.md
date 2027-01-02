@@ -165,6 +165,7 @@ server too.
 | let code reach a new host, or take more disk, without your yes | `tests/test_run_grants.py`, `tests/test_code_tools.py` |
 | ask you for more disk from a sub-run | `tests/test_code_tools.py` |
 | read or write outside the files of its task, by a name or a link | `tests/test_code_tools.py`, `tests/test_sandbox.py` |
+| reach the files of a project that isn't its own or of its space, or save over a version it didn't read | `tests/test_project_file_tools.py` |
 | pass off as clean what a program gave back once it reached a host, or its files hold someone else's words | `tests/test_code_tools.py`, `tests/test_code_egress.py` |
 | use a script or a change to one that didn't pass its checks, or change the library but by `scripts_write`, the writing of [a file's reader](sources.md#any-other-kind) or of [a script that watches](watching.md#the-script), [a repair](learning.md#a-script-that-breaks), [a look back](learning.md#looking-back), [the upkeep](upkeep.md) or, once you kept it, [an import](imports.md#jobs-scripts-and-skills) | `tests/test_library.py`, `tests/test_library_checks.py`, `tests/test_watching.py`, `tests/test_run_table.py` |
 | give a script, by repairing it, a tool, host or key it didn't have | `tests/test_script_repairs.py` |

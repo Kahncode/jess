@@ -30,8 +30,9 @@ one that may read it.
   the `jess` group reads the backups and only PostgreSQL's user writes them.
 - **The rest, and the check:** the routine `backups.nightly`, at 03:00 UTC (`jess/commands/backups/nightly.py`), commits
   what you changed in the [brain](brain.md), [how you write](writing.md), the
-  [script library](scripts.md#changes-by-hand) and the [skills](skills.md#a-skill) by hand, writes the bundle, copies
-  the [files you added](sources.md#backups) that have no copy yet, has `secrets` write the vault's snapshot
+  [script library](scripts.md#changes-by-hand), the [skills](skills.md#a-skill) and the
+  [files of projects](project-files.md#in-jess) by hand, writes the bundle with the large files beside it, copies the
+  [files you added](sources.md#backups) that have no copy yet, has `secrets` write the vault's snapshot
   (`POST /backup`), and checks that the database's changes are being saved and that its last full backup is less than 36
   hours old.
   - Each part is tried whatever became of the others; one that fails fails the run, with why, so it is retried and
