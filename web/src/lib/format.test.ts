@@ -111,4 +111,15 @@ describe("the formatter", () => {
     vi.stubGlobal("navigator", { language: "fr-FR" });
     expect([formatLocale(null), formatLocale("US")]).toEqual(["fr-FR", "en-US"]);
   });
+
+  it("finds a time by the clock of a trip: one that comes twice is the first, one jumped over is when you leave", () => {
+    const leaves = Date.parse("2026-12-17T09:00:00Z");
+    const to = (zone: string) => new Formatter("en-GB", ZONE, [{ at: leaves, zone }]);
+    const at = (format: Formatter, minutes: number) =>
+      format.moment("2026-12-17", minutes).toISOString().slice(11, 16);
+    // 10:00 in Paris, 09:00 in Lisbon, 18:00 in Tokyo
+    const [west, east] = [to("Europe/Lisbon"), to("Asia/Tokyo")];
+    expect([at(west, 9.5 * 60), at(west, 11 * 60)]).toEqual(["08:30", "11:00"]);
+    expect([at(east, 12 * 60), at(east, 19 * 60)]).toEqual(["09:00", "10:00"]);
+  });
 });

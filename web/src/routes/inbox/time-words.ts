@@ -155,6 +155,7 @@ export function iconOf(card: Card): IconName | undefined {
   if (work) return WORK_ICONS[work.state];
   if (besideOf(card, "offer")) return "plus";
   if (card.kind === REMINDER) return "bell";
+  if (card.kind.startsWith("trips.")) return "cal";
   if (card.kind === MISSED) return "history";
   if (PLAN.includes(card.kind) || besideOf(card, "rule") || isWeeklyReview(card)) return "cal";
   if (besideOf(card, "model") ?? besideOf(card, "allow")?.answers) return "sliders";

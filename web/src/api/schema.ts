@@ -5210,6 +5210,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/project-files/folder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose Folder
+         * @description A folder you have already, or one Jess makes. The project keeps its new files there from now on.
+         *
+         *     Refused with 409 `move_first` while it has files in another one, and 503 `drive_not_allowed` without the
+         *     permission, which it names.
+         */
+        put: operations["choose_folder_api_project_files_folder_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/project-files/move": {
         parameters: {
             query?: never;
@@ -5221,7 +5244,7 @@ export interface paths {
         put?: never;
         /**
          * Move Files
-         * @description Every file of the project to this place, which it keeps from now on: how many moved. All of them, or none.
+         * @description Every file of the project to this place, which it keeps from now on, and what can't be moved there, with why.
          */
         post: operations["move_files_api_project_files_move_post"];
         delete?: never;
@@ -6824,6 +6847,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trips
+         * @description All of them, past ones too, the earliest first.
+         */
+        get: operations["get_trips_api_trips_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{trip_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Trip */
+        get: operations["get_trip_api_trips__trip_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove
+         * @description What follows you is in home's time again. Its project stays.
+         */
+        delete: operations["remove_api_trips__trip_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change
+         * @description What follows you moves with it, in the same change set. 422 `ends_before_it_starts`.
+         */
+        patch: operations["change_api_trips__trip_id__patch"];
+        trace?: never;
+    };
+    "/api/trips/{trip_id}/waits/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Wait
+         * @description Whether a task the trip lists waits until you are home, or is planned there.
+         */
+        put: operations["set_wait_api_trips__trip_id__waits__item_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trust": {
         parameters: {
             query?: never;
@@ -7990,7 +8078,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ImportPartBeside"] | components["schemas"]["ImportBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["WaitsBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["ChangeBeside"] | components["schemas"]["OfferBeside"] | components["schemas"]["WorkBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["HomeRouteBeside"] | components["schemas"]["FoundBeside"] | components["schemas"]["ModelBeside"] | components["schemas"]["TimeOffRulesBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ImportPartBeside"] | components["schemas"]["ImportBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["TripBeside"] | components["schemas"]["DeviceBeside"] | components["schemas"]["WaitsBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["ChangeBeside"] | components["schemas"]["OfferBeside"] | components["schemas"]["WorkBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["HomeRouteBeside"] | components["schemas"]["FoundBeside"] | components["schemas"]["ModelBeside"] | components["schemas"]["TimeOffRulesBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -9649,6 +9737,21 @@ export interface components {
             hidden: boolean;
         };
         /**
+         * DeviceBeside
+         * @description Where your device says it is, without a trip there.
+         */
+        DeviceBeside: {
+            /** Home Zone */
+            home_zone: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "device_zone";
+            /** Time Zone */
+            time_zone: string;
+        };
+        /**
          * DevicePush
          * @description What a signed-in device gets.
          */
@@ -9879,6 +9982,16 @@ export interface components {
              * @default false
              */
             write: boolean;
+        };
+        /**
+         * DriveFolderView
+         * @description The folder in Drive of a project.
+         */
+        DriveFolderView: {
+            /** Link */
+            link: string;
+            /** Yours */
+            yours: boolean;
         };
         /**
          * DriveSees
@@ -10426,6 +10539,24 @@ export interface components {
         FirstPlan: {
             /** Kept */
             kept: boolean;
+        };
+        /**
+         * FolderChosen
+         * @description The folder in an account's Drive that a project keeps its files in.
+         */
+        FolderChosen: {
+            /**
+             * Connection Id
+             * Format: uuid
+             */
+            connection_id: string;
+            /** Folder */
+            folder: string | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
         };
         /** FolderView */
         FolderView: {
@@ -13075,6 +13206,17 @@ export interface components {
              */
             to: string;
         };
+        /** MovedFiles */
+        MovedFiles: {
+            /** History In */
+            history_in: string | null;
+            /** Moved */
+            moved: number;
+            /** Not Whole */
+            not_whole: components["schemas"]["NotMoved"][];
+            /** Stay */
+            stay: components["schemas"]["NotMoved"][];
+        };
         /**
          * MovesBeside
          * @description Other times for what is planned: each thing that moves, and those that have nowhere else to go.
@@ -13652,6 +13794,13 @@ export interface components {
             name: string;
             why: components["schemas"]["CannotRun"];
         };
+        /** NotMoved */
+        NotMoved: {
+            /** Path */
+            path: string;
+            /** Why */
+            why: string;
+        };
         /**
          * NoteBecomes
          * @description A page of the brain, of one note or of several that are one.
@@ -13840,6 +13989,11 @@ export interface components {
              * Format: date-time
              */
             ends_at: string;
+            /**
+             * Event Ids
+             * @default []
+             */
+            event_ids: string[];
             /** Id */
             id?: string | null;
             /** Space */
@@ -15014,10 +15168,13 @@ export interface components {
             chosen: string | null;
             /** Files */
             files: components["schemas"]["ProjectFileView"][];
+            folder: components["schemas"]["DriveFolderView"] | null;
             /** Place */
             place: string;
             /** Places */
             places: string[];
+            /** Suggested */
+            suggested: string | null;
         };
         /**
          * Provider
@@ -17163,6 +17320,8 @@ export interface components {
             place: string;
             /** Places */
             places: string[];
+            /** Suggested */
+            suggested: string | null;
         };
         /** SpaceView */
         SpaceView: {
@@ -17843,6 +18002,161 @@ export interface components {
             /** Text */
             text: string | null;
         };
+        /** TripBeside */
+        TripBeside: {
+            /** Base Address */
+            base_address: string | null;
+            /** Bike */
+            bike: boolean;
+            /** Ends At */
+            ends_at: string | null;
+            /** Events */
+            events: components["schemas"]["TripPart"][];
+            /** Home Zone */
+            home_zone: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "trip";
+            /** Place */
+            place: string;
+            /** Project */
+            project: string | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Time Zone */
+            time_zone: string;
+            /** Travel Days */
+            travel_days: string[];
+        };
+        /** TripPage */
+        TripPage: {
+            /** Base Address */
+            base_address: string | null;
+            /** Bike */
+            bike: boolean;
+            /** Ends At */
+            ends_at: string | null;
+            /** Events */
+            events: components["schemas"]["TripPart"][];
+            /** Home Time */
+            home_time: boolean;
+            /** Home Zone */
+            home_zone: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Place */
+            place: string;
+            /** Project */
+            project: string | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Time Zone */
+            time_zone: string;
+            /** Travel Days */
+            travel_days: string[];
+            /** Waits */
+            waits: components["schemas"]["TripWait"][];
+        };
+        /**
+         * TripPart
+         * @description An event of the trip: the way there (`goes`), a stay or the way back.
+         */
+        TripPart: {
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /**
+             * Part
+             * @enum {string}
+             */
+            part: "goes" | "stays" | "returns";
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+        };
+        /** TripShown */
+        TripShown: {
+            /** Base Address */
+            base_address: string | null;
+            /** Bike */
+            bike: boolean;
+            /** Ends At */
+            ends_at: string | null;
+            /** Events */
+            events: components["schemas"]["TripPart"][];
+            /** Home Time */
+            home_time: boolean;
+            /** Home Zone */
+            home_zone: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Place */
+            place: string;
+            /** Project */
+            project: string | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Time Zone */
+            time_zone: string;
+            /** Travel Days */
+            travel_days: string[];
+        };
+        /**
+         * TripToChange
+         * @description Only what is given changes. Each day is on home's clock, and keeps its time. No address: null.
+         */
+        TripToChange: {
+            /** Base Address */
+            base_address?: string | null;
+            /** Bike */
+            bike?: boolean | null;
+            /** First Day */
+            first_day?: string | null;
+            /** Home Time */
+            home_time?: boolean | null;
+            /** Last Day */
+            last_day?: string | null;
+            /** Place */
+            place?: string | null;
+            /** Time Zone */
+            time_zone?: string | null;
+        };
         /** TripView */
         TripView: {
             asked_mode: components["schemas"]["TravelMode"] | null;
@@ -17882,6 +18196,20 @@ export interface components {
             /** Yours */
             yours: boolean;
         };
+        /** TripWait */
+        TripWait: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Title */
+            title: string;
+            /** Waits */
+            waits: boolean;
+            /** Where */
+            where: string;
+        };
         /** TripWay */
         TripWay: {
             /** Buffer Minutes */
@@ -17892,6 +18220,15 @@ export interface components {
             minutes: number | null;
             mode: components["schemas"]["TravelMode"];
             why: components["schemas"]["WhyUnknown"] | null;
+        };
+        /** TripsShown */
+        TripsShown: {
+            /** Home Zone */
+            home_zone: string | null;
+            /** Trips */
+            trips: components["schemas"]["TripShown"][];
+            /** Zones */
+            zones: components["schemas"]["ZoneFrom"][];
         };
         /** TrustRuleView */
         TrustRuleView: {
@@ -18269,6 +18606,18 @@ export interface components {
             /** Who */
             who: string;
         };
+        /** WaitingTask */
+        WaitingTask: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Title */
+            title: string;
+            /** Where */
+            where: string;
+        };
         /**
          * WaitingVersion
          * @description A newer version offered and not skipped: waiting for your answer, or to install in the next window.
@@ -18280,15 +18629,28 @@ export interface components {
             /** Version */
             version: string;
         };
-        /** WaitsBeside */
+        /** Waits */
+        Waits: {
+            /** Waits */
+            waits: boolean;
+        };
+        /**
+         * WaitsBeside
+         * @description The tasks that wait until you are home: a yes may leave out any.
+         */
         WaitsBeside: {
             /** Items */
-            items: components["schemas"]["LabelFor"][];
+            items: components["schemas"]["WaitingTask"][];
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
             kind: "trip_waits";
+            /**
+             * Trip Id
+             * Format: uuid
+             */
+            trip_id: string;
         };
         /**
          * WaitsFor
@@ -18859,6 +19221,14 @@ export interface components {
             summary?: string | null;
             value: components["schemas"]["LinkView"];
         };
+        /** Written[MovedFiles] */
+        Written_MovedFiles_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["MovedFiles"];
+        };
         /** Written[NoneType] */
         Written_NoneType_: {
             /** Change Set Id */
@@ -19290,6 +19660,19 @@ export interface components {
             home: string | null;
             /** Used */
             used: components["schemas"]["PlaceView"][];
+        };
+        /**
+         * ZoneFrom
+         * @description The time zone you are in from a moment on, until the next.
+         */
+        ZoneFrom: {
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Time Zone */
+            time_zone: string;
         };
         /**
          * ZoneMode
@@ -32004,6 +32387,65 @@ export interface operations {
             };
         };
     };
+    choose_folder_api_project_files_folder_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FolderChosen"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `bad_path`: no file of a project can be called that */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `files_unavailable`: nothing changed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `disk_full`: nothing was saved, the last version is whole */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     move_files_api_project_files_move_post: {
         parameters: {
             query?: never;
@@ -32023,7 +32465,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Written_int_"];
+                    "application/json": components["schemas"]["Written_MovedFiles_"];
                 };
             };
             /** @description No such item */
@@ -35817,6 +36259,215 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TripWay"][];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_trips_api_trips_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripsShown"];
+                };
+            };
+        };
+    };
+    get_trip_api_trips__trip_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripPage"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_api_trips__trip_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_api_trips__trip_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripToChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_wait_api_trips__trip_id__waits__item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Waits"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
                 };
             };
             /** @description No such item */

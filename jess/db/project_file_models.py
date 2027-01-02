@@ -15,7 +15,7 @@ class ProjectFile(Base):
     __tablename__ = "project_files"
     __table_args__ = (
         UniqueConstraint("project_id", "place", "path"),
-        CheckConstraint("place IN ('jess')", name="place"),
+        CheckConstraint("place IN ('jess', 'drive')", name="place"),
         CheckConstraint("length(path) BETWEEN 1 AND 500 AND length(version) BETWEEN 1 AND 200", name="named"),
         CheckConstraint("size_bytes >= 0", name="size_bytes"),
         CheckConstraint("made_by IN ('you', 'jess')", name="made_by"),
@@ -27,7 +27,7 @@ class ProjectFile(Base):
     place: Mapped[str] = mapped_column(Text)
     # Its path in the project's folder, or its id there
     path: Mapped[str] = mapped_column(Text)
-    # A commit in Jess
+    # A commit in Jess, or a revision in Drive
     version: Mapped[str] = mapped_column(Text)
     size_bytes: Mapped[int] = mapped_column(BigInteger)
     # That version
@@ -46,7 +46,7 @@ class FilePlace(Base):
         UniqueConstraint("space_id"),
         UniqueConstraint("project_id"),
         CheckConstraint("(space_id IS NULL) <> (project_id IS NULL)", name="of_one"),
-        CheckConstraint("place IN ('jess')", name="place"),
+        CheckConstraint("place IN ('jess', 'drive')", name="place"),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)

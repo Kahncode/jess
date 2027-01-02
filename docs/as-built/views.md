@@ -51,8 +51,10 @@ give every status but dropped, so a caller that wants the open ones alone names 
 What the filter doesn't find is faded and says "not in this view", never hidden: it takes its time all the same, and
 each day's time left is the same with or without a filter (`web/src/routes/week/matching.ts`).
 
-- A trip, and a block's old place, go with what they are for.
+- A trip to or from an appointment, and a block's old place, go with what they are for. A trip of yours goes with its
+  project, and is clear when the filter is that project.
 - An event of Google is no task: it stays clear only when a space alone is set and its account is of that space.
+  Time off of a day or more is the same, by the spaces it is for.
 
 ## On the timeline
 

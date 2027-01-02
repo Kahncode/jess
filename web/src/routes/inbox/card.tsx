@@ -37,6 +37,7 @@ import { ServiceCard } from "@/routes/inbox/service-card";
 import { serviceAddress } from "@/routes/inbox/service-words";
 import { OfferedRule } from "@/routes/rules/offered";
 import { BACKUPS, BUCKET_SETUP } from "@/routes/settings/backups-data";
+import { WaitsCard } from "@/routes/inbox/trip-cards";
 import { WeeklyReview } from "@/routes/inbox/weekly-review-card";
 import { useFormat } from "@/shell/format";
 import { useAssistant } from "@/lib/theme";
@@ -265,6 +266,11 @@ export function InboxCard({
   if (change) return <ChangeCard key={card.id} card={card} beside={change} onLater={onLater} />;
   const added = besideOf(card, "agent");
   if (added) return <Added card={card} beside={added} soon={soon} onLater={onLater} {...on} />;
+  const waits = besideOf(card, "trip_waits");
+  if (waits)
+    return (
+      <WaitsCard key={card.id} card={card} beside={waits} soon={soon} onLater={onLater} {...on} />
+    );
   const asked = <Question card={card} soon={soon} across={across} onLater={onLater} {...on} />;
   const part = besideOf(card, "import_part");
   if (part) return <PartToKeep key={card.id} beside={part} otherwise={asked} {...on} />;

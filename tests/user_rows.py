@@ -67,8 +67,7 @@ from tests.time_off_rows import TIME_OFF_ROWS
 from tests.trips_desk import READ_FOR_TRIPS
 from tests.writing_desk import fill_writing
 
-# Commands whose examples together write in every table that a command writes: running all of them takes ten times longer,
-# and `tests/test_commands.py` runs each one. For a new table, add one that writes in it
+# Their examples write in every table a command writes, faster than running all: for a new table, add one that does
 FILLING = [
     "agents.note_work",
     "agreement.save_soul",
@@ -129,6 +128,7 @@ FILLING = [
     "time_off.record",
     "trips.hold",  # last, with the next: the project its trip makes would be one of the review's above
     "project_files.move",
+    "project_files.point",
 ]
 
 # What a run read of the library, which its tools note
@@ -166,11 +166,9 @@ _LEARNED: list[LiteralString] = [
 PLANNING_ROWS: list[LiteralString] = [
     # What a rule in your own words answered, kept by the plan that asked it
     "INSERT INTO rule_answers (user_id, digest, answers) SELECT user_id, repeat('0', 64), '{}' FROM items WHERE id = :item",
+    "INSERT INTO drive_versions VALUES (uuidv7(), jess_user_id(), 'a', 'a:1', '', 'jess', false, '', now())",
     "INSERT INTO seen_conflicts (id, user_id, key, until) VALUES (uuidv7(), jess_user_id(), 'a', now())",
-    (
-        "INSERT INTO passed_times (id, user_id, item_id, block_id, day, starts_at, ends_at, event_there)"
-        " VALUES (uuidv7(), jess_user_id(), :item, uuidv7(), '2027-01-04', now(), now() + interval '1 hour', false)"
-    ),
+    "INSERT INTO passed_times (id, user_id, item_id, block_id, day, starts_at, ends_at, event_there) VALUES (uuidv7(), jess_user_id(), :item, uuidv7(), '2027-01-04', now(), now() + '1 hour', false)",
     "INSERT INTO blocks (id, user_id, item_id, kind, on_date) VALUES (uuidv7(), jess_user_id(), :item, 'work', '2027-01-04')",
     *PACE_ROWS,
     *TIME_OFF_ROWS,

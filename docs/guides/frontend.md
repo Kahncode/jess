@@ -220,6 +220,13 @@ For a calendar:
 - `format.moment(day, minutes)` is its reverse, the moment of a place on a day: use it for a time picked or dragged, as
   it holds on the days the clocks change (a skipped hour gives the one after it).
 
+It writes by the device's clock. Inside `<InYourTime>` (`web/src/routes/trips/in-your-time.tsx`), `useFormat()` writes
+each moment by the clock of where you will be then, trips included: use it for a screen that shows the days to come, as
+the Week does. `useHomeFormat()` (`web/src/routes/trips/zones.ts`) writes by home's clock alone.
+
+To write a date with no time (`YYYY-MM-DD`), give the formatter `format.moment(day, 12 * 60)`, never `${day}T12:00:00`:
+that is noon by the device's clock, which may be another day by the clock the formatter writes.
+
 The words around them are Jess's ([voice.md](../brand/voice.md), Mechanics).
 
 For a screen that follows the clock, `useNow()` (`web/src/shell/now.ts`) gives the time, moving on as each minute begins

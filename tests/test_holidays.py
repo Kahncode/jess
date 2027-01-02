@@ -72,6 +72,13 @@ async def counted(desk: PlanningDesk) -> list[str]:
 async def test_a_holiday_holds_no_work_until_it_is_left_out_by_name_for_every_year(desk: PlanningDesk) -> None:
     assert await next_day(desk) == 27
     assert await counted(desk) == ["Christmas Day", "Boxing Day", "New Year", "Christmas Day"]
+    # The Week draws it in place of its event
+    period = {"starts_at": at(25, 0).isoformat(), "ends_at": at(26, 0).isoformat()}
+    [event_id] = [
+        each["id"] for each in (await desk.api.api.get("/api/calendar/events", params=period)).json()["events"]
+    ]
+    [day] = (await desk.api.api.get("/api/plan/days", params={"first": "2026-12-25", "last": "2026-12-25"})).json()
+    assert [each["event_ids"] for each in day["off"]] == [[event_id]]
 
     left_out = await say(desk, "names", calendar_id=HOLIDAYS, name="Christmas Day", left_out=True)
     assert await next_day(desk) == 25

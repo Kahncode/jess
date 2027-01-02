@@ -81,6 +81,7 @@ from jess.api.spaces import router as spaces_router
 from jess.api.theme import router as theme_router
 from jess.api.time_off import router as time_off_router
 from jess.api.travel import router as travel_router
+from jess.api.trips import router as trips_router
 from jess.api.trust import router as trust_router
 from jess.api.updates import router as updates_router
 from jess.api.user_settings import router as settings_router
@@ -191,6 +192,7 @@ def _all_routes() -> APIRouter:
         push_router,
         scheduling_router,
         travel_router,
+        trips_router,
         trust_router,
         calendar_router,
         day_router,
@@ -255,7 +257,7 @@ def create_app(settings: JessSettings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.database = database
-    app.state.secrets = SecretsClient(settings.secrets)
+    app.state.secrets = database.through = SecretsClient(settings.secrets)
     app.state.agent_limit = AgentLimit(settings.agents.requests_per_minute)
     app.state.brain_index = BrainIndex(settings.brain)
     app.state.places = PlaceMemory()

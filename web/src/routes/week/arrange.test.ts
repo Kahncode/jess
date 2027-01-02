@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { Formatter } from "@/lib/format";
+import { yourFormat } from "@/routes/trips/zones";
+import { LISBON } from "@/test/trips";
 import { block, event } from "@/test/week";
 import { arrange, clashesOf, entriesOf } from "./arrange";
 import { type Block, type CalendarEvent, weekOf } from "./data";
@@ -142,4 +144,78 @@ it("a block clashes with what keeps you busy at its time, unless it is done or o
   ).toEqual([["call", "day off"]]);
   expect(clashes([event("call", ...nine)], { ...task, done: true })).toEqual([]);
   expect(clashes([event("call", ...nine)], task, "2026-12-16T09:00:00Z")).toEqual([]);
+});
+
+describe("a day on which the time zone changes", () => {
+  /** From home to a trip and back, as the Week has it. */
+  const going = (home: string, zone: string, from: string, to: string) =>
+    yourFormat(new Formatter("en-GB"), {
+      home_zone: home,
+      zones: [
+        { starts_at: from, time_zone: zone },
+        { starts_at: to, time_zone: home },
+      ],
+      trips: [{ ...LISBON, starts_at: from, ends_at: to }],
+    });
+
+  const days = (events: CalendarEvent[], there: Formatter) =>
+    arrange(entriesOf({ events, blocks: [], calendars: [] }), WEEK, there).columns.map((column) =>
+      column.map(({ entry, from, to, lane, lanes }) => [entry.id, from, to, lane, lanes]),
+    );
+
+  it("has each event by the clock where you are, a flight from the one you leave to the one you reach", () => {
+    const there = going(
+      "Europe/Paris",
+      "Europe/Lisbon",
+      "2026-12-14T08:00:00Z",
+      "2026-12-16T17:45:00Z",
+    );
+    const week = days(
+      [
+        event("breakfast", "2026-12-14T06:30:00Z", "2026-12-14T07:00:00Z"),
+        event("out", "2026-12-14T08:00:00Z", "2026-12-14T10:45:00Z"),
+        event("call", "2026-12-15T09:00:00Z", "2026-12-15T10:00:00Z"),
+        event("back", "2026-12-16T15:00:00Z", "2026-12-16T17:45:00Z"),
+        event("dinner", "2026-12-16T19:00:00Z", "2026-12-16T20:00:00Z"),
+        // Half past midnight at home, where it is still Wednesday in Lisbon
+        event("night", "2026-12-16T23:30:00Z", "2026-12-16T23:45:00Z"),
+      ],
+      there,
+    );
+    expect(week.slice(0, 4)).toEqual([
+      [
+        ["breakfast", 7.5, 8, 0, 1],
+        ["out", 9, 10.75, 0, 1],
+      ],
+      [["call", 9, 10, 0, 1]],
+      [
+        ["back", 15, 18.75, 0, 1],
+        ["dinner", 20, 21, 0, 1],
+      ],
+      [["night", 0.5, 0.75, 0, 1]],
+    ]);
+  });
+
+  it("puts hours that come again beside the first ones, in order", () => {
+    // Tokyo on Monday evening, Los Angeles on Monday morning
+    const there = going(
+      "Asia/Tokyo",
+      "America/Los_Angeles",
+      "2026-12-14T08:00:00Z",
+      "2026-12-20T00:00:00Z",
+    );
+    const [monday] = days(
+      [
+        event("lunch", "2026-12-14T03:00:00Z", "2026-12-14T04:00:00Z"),
+        event("out", "2026-12-14T08:00:00Z", "2026-12-14T18:00:00Z"),
+        event("meeting", "2026-12-14T20:00:00Z", "2026-12-14T21:00:00Z"),
+      ],
+      there,
+    );
+    expect(monday).toEqual([
+      ["lunch", 12, 13, 0, 2],
+      ["out", 17, 24, 0, 2],
+      ["meeting", 12, 13, 1, 2],
+    ]);
+  });
 });

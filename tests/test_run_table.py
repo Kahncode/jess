@@ -66,7 +66,9 @@ def test_an_agents_run_gets_the_tools_and_the_way_out_of_its_row(trigger: str) -
     given = {name: commands[name] for name in grants_for(RunKind.AGENT, trigger)}
     assert given == row
     assert {name for name, commands in given.items() if "effects.request" in commands} == row.keys() & (
-        WAY_OUT.keys() | AUTO_REPLY.keys() | {"import_clean_up", "mail_write", "services_use", SERVICE_ACTIONS}
+        (WAY_OUT | AUTO_REPLY).keys()
+        | {"import_clean_up", "mail_write", "services_use", SERVICE_ACTIONS}
+        | {"project_files_answer", "project_files_save_asking"}
     )
 
 

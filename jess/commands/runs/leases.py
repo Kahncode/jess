@@ -176,7 +176,7 @@ class HeldRun:
         """Its transactions, for these commands alone: none unless they are named."""
         if self.is_sub_run:
             commands -= NEVER_IN_A_SUB_RUN
-        return replace(self._outside, fence=replace(self.fence, commands=commands))
+        return replace(self._outside, fence=replace(self.fence, commands=commands), through=self.client)
 
     @property
     def record(self) -> Work:
@@ -203,7 +203,7 @@ async def _take(outside: Work, client: SecretsClient, run_id: UUID) -> HeldRun:
         if (run := (await session.execute(taken)).scalar_one_or_none()) is None:
             raise RunStoppedError
         await add_event(session, run_id, "status", {"status": "running"})
-        outside = replace(outside, of_agent=await agent_of_run(session, run))
+        outside = replace(outside, of_agent=await agent_of_run(session, run), through=client)
     assert run.lease_expires_at is not None  # noqa: S101 - just written
     fence = Fence(run.id, run.fence_token, run.change_set_id, frozenset())
     grants = frozenset(run.grants)

@@ -4,6 +4,8 @@ The only requests the broker sends to Drive (tech §5.1, D184), each held to wha
 - a file's name, kind and page; what is in it, as it is or as text for Google's own documents;
 - a search, whose results are only those `jess` may read. It says neither how many it left out, nor that it did;
 - how many files are in a folder it may read (`drive_counts`);
+- all that is in a folder, a file's versions and its comments (`drive_inside`);
+- what a project's files need, in its folder alone (`drive_projects`);
 - one change to one file, only as the very effect that something allows (`drive_writes`).
 
 What is sent is written here: of what `jess` asks, only the file, the words and the event it names are taken. A file
@@ -25,6 +27,7 @@ from starlette.concurrency import run_in_threadpool
 from jess_secrets.errors import RefusedAddressError
 from jess_secrets.google.allowlist import CALENDAR_HOST, Address
 from jess_secrets.google.drive_counts import counted
+from jess_secrets.google.drive_inside import comments_of, listed, revisions_of
 from jess_secrets.google.drive_limits import (
     FIELDS,
     FILES,
@@ -38,6 +41,7 @@ from jess_secrets.google.drive_limits import (
     file_in,
     shown,
 )
+from jess_secrets.google.drive_projects import kept
 from jess_secrets.google.drive_writes import written
 from shared.core.logging import get_logger
 from shared.drive_contract import KeepDrive
@@ -52,9 +56,16 @@ _LIST = Address(CALENDAR_HOST, _FILES, frozenset({"q"}))
 _WITHIN = Address(CALENDAR_HOST, _FILES, frozenset({"within"}))
 _FILE = Address(CALENDAR_HOST, (*_FILES, _ID), _EVENT | {"alt"})
 _EXPORT = Address(CALENDAR_HOST, (*_FILES, _ID, "export"), _EVENT | {"mimeType"})
+_INSIDE = Address(CALENDAR_HOST, _FILES, frozenset({"inside"}))
+_REVISIONS = Address(CALENDAR_HOST, (*_FILES, _ID, "revisions"), frozenset())
+_REVISION = Address(CALENDAR_HOST, (*_FILES, _ID, "revisions", _ID), frozenset())
+_COMMENTS = Address(CALENDAR_HOST, (*_FILES, _ID, "comments"), frozenset())
+_BESIDE = (_REVISIONS, _REVISION, _COMMENTS)
+# No address of Google's: what it asks for is in its body
+_KEEP = Address(CALENDAR_HOST, (*_FILES, "project"), frozenset())
 _CHANGE = Address(CALENDAR_HOST, _FILES, frozenset())
 # What Google's own documents are read as
-_AS = frozenset({"text/plain", "text/csv"})
+_AS = frozenset({"text/plain", "text/csv", "text/markdown"})
 _HEADERS = frozenset({"accept", "content-type"})
 # A page of a search, how many it may read, and how many files it gives at most
 _PAGE, _MOST_PAGES, _FOUND = 50, 6, 50
@@ -99,9 +110,10 @@ class Drive:
         if not {name.lower() for name in request.headers} <= _HEADERS:
             raise RefusedAddressError
         choice = await run_in_threadpool(self._choices.of, request.user, request.connection)
-        limits = Limits(choice, request.user, lambda address: send("GET", address, b"", None))
-        if request.method == "POST" and _CHANGE.allows(url):
-            return await written(request, limits, send)
+        projects = await run_in_threadpool(self._choices.projects, request.user, request.connection)
+        limits = Limits(choice, request.user, lambda address: send("GET", address, b"", None), projects)
+        if request.method == "POST" and (_CHANGE.allows(url) or _KEEP.allows(url)):
+            return await (written if _CHANGE.allows(url) else kept)(request, limits, send)
         if request.method != "GET" or request.body:
             raise RefusedAddressError
         asked = _asked(url)
@@ -111,14 +123,24 @@ class Drive:
             except ValidationError:
                 # Without its cause, which quotes names
                 raise RefusedAddressError from None
-        if _WITHIN.allows(url) and _ID.fullmatch(asked.get("within", "")):
-            folder = await limits.find(asked["within"])
-            if folder is None or not folder.is_folder or not await limits.lets_read(folder):
-                return not_there()
-            return await counted(folder.id, limits.ask)
+        if _WITHIN.allows(url) or _INSIDE.allows(url):
+            return await _in_folder(asked, limits)
+        if any(each.allows(url) for each in _BESIDE):
+            return await _beside(url, limits, send)
         if _FILE.allows(url) or _EXPORT.allows(url):
             return await _read(url, asked, limits, send)
         raise RefusedAddressError
+
+
+async def _in_folder(asked: dict[str, str], limits: Limits) -> ForwardResponse:
+    """How many files are in it, or which."""
+    folder_id = asked.get("within") or asked.get("inside") or ""
+    if not _ID.fullmatch(folder_id):
+        raise RefusedAddressError
+    folder = await limits.find(folder_id)
+    if folder is None or not folder.is_folder or not await limits.lets_read(folder):
+        return not_there()
+    return await (counted(folder.id, limits.ask) if "within" in asked else listed(folder, limits))
 
 
 def _asked(url: httpx2.URL) -> dict[str, str]:
@@ -147,6 +169,21 @@ async def _read(url: httpx2.URL, asked: dict[str, str], limits: Limits, send: Se
     if file.is_folder or file.shortcut is not None:
         raise RefusedAddressError
     return await send("GET", content, b"", None)
+
+
+async def _beside(url: httpx2.URL, limits: Limits, send: Send) -> ForwardResponse:
+    """A file's versions, what was in one, or its comments."""
+    file_id, *what = url.path.split("/")[4:]
+    file = await limits.find(file_id)
+    if file is None or file.is_folder or not await limits.lets_read(file) or file.shortcut is not None:
+        return not_there()
+    match what:
+        case ["comments"]:
+            return await comments_of(file_id, limits.ask)
+        case ["revisions"]:
+            return await revisions_of(file_id, limits.ask)
+        case _:
+            return await send("GET", f"{FILES}/{file_id}/revisions/{what[-1]}?alt=media", b"", None)
 
 
 def _content_of(url: httpx2.URL, asked: dict[str, str], file_id: str) -> str | None:

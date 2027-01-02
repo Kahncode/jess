@@ -11,8 +11,9 @@ import { useFormat } from "@/shell/format";
 import type { Entry } from "./arrange";
 
 /**
- * The entries to fade, by their ids. An event of Google is no task: only its account's space can match. A trip goes
- * with what it is for.
+ * The entries to fade, by their ids. An event of Google is no task: only its account's space can match, and only the
+ * spaces time off is for. A trip to or from an appointment goes with what it is for, and a trip of yours with its
+ * project.
  */
 export function fadedOf(
   entries: readonly Entry[],
@@ -37,6 +38,10 @@ export function fadedOf(
     if (entry.kind === "jess") return finds(entry.block.item_id);
     if (entry.kind === "google") return ofEvent(entry.id);
     if (entry.kind === "ghost") return ofBlock(entry.ghost.block);
+    if (entry.kind === "off")
+      return ofEvents && entry.off.space_ids.some((id) => id === filter.space);
+    if (entry.kind === "away")
+      return filter.project === entry.away.project_id || finds(entry.away.project_id);
     return ofBlock(entry.trip.block_id) || ofEvent(entry.trip.event_id);
   };
   return new Set(entries.filter((entry) => !isFound(entry)).map((entry) => entry.id));

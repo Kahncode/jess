@@ -5,8 +5,9 @@ Being off is an event in your calendar, for one space or several
 migrations 0134 and 0138; `jess/commands/time_off/`). Nothing of a space that is off is planned in it, but for what
 [rules you confirmed](#what-is-still-fine) let through.
 
-**Not built yet** (M17): paused routines, held notifications, the return briefing, and the screens. The rules say which
-routines pause and what may reach you, and nothing reads that part yet.
+**Not built yet** (M17): paused routines, held notifications, the return briefing, and the screens, but for its
+[bands in the Week](web-plan.md#the-week). The rules say which routines pause and what may reach you, and nothing reads
+that part yet.
 
 ## Where a period comes from
 
@@ -130,7 +131,7 @@ planned, free times for a meeting included (`holidays.py`, `respecting.py`).
 | `PUT /api/time-off/holidays/calendars` | Turns a calendar on or off |
 | `PUT /api/time-off/holidays/names` | Leaves a holiday out for every year, or takes it back |
 | `PUT /api/time-off/holidays/days/{day}` | Says whether you work on a holiday's date |
-| `GET /api/days/{day}`, `GET /api/plan/days` | `off`: the spaces that are off that day, each with why (`time_off` or `holiday`), its title and its times |
+| `GET /api/days/{day}`, `GET /api/plan/days` | `off`: the spaces that are off that day, each with why (`time_off` or `holiday`), its title, its times and its events in the calendar copy (`event_ids`), one for each account that has it |
 
 A holiday's name is someone else's words, as Google's shared calendar gives it. So the tool `days_read` gives `off`
 without titles, and the names `holidays_read` gives are [marked and taint the run](outside-words.md).

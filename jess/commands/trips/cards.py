@@ -22,6 +22,7 @@ from jess.commands.decisions.effects import close
 from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ChooseAnswer, ChoosePayload, Option, Template
+from jess.commands.decisions.trip import TripBeside
 from jess.commands.decisions.views import DecisionState, DecisionView
 from jess.commands.layer import Actor, Command, Done, execute
 from jess.commands.runs.cards import as_markdown, day_words
@@ -121,6 +122,12 @@ class TripFound(TripCard):
         if isinstance(answer, ChooseAnswer) and answer.option == NOT_GOING:
             return "I leave your calendar as it is, and won't ask about this one again."
         return None
+
+    async def beside(self, session: AsyncSession, card: DecisionView) -> TripBeside | None:
+        from jess.commands.trips.pages import found_beside  # noqa: PLC0415 - the page reads what waits, which has a card
+
+        about = await session.execute(select(Decision.about).where(Decision.id == card.id))
+        return await found_beside(session, FoundTrip.model_validate(about.scalar_one()))
 
 
 class TripChanged(TripCard):

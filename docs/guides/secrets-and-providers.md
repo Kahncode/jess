@@ -70,7 +70,8 @@ The `secrets` container is `jess_secrets/`; how its vault, key and service work:
     the trash or another of Gmail's settings.
   - A request to Drive is written by `jess_secrets/google/drive.py`, never passed on: a new one is added there, held to
     `drive_limits.py`, with its tests in `tests/test_google_drive_broker.py`, or `tests/test_google_drive_changes.py`
-    for a change, and what it must refuse also joins `jess_secrets/google/drive_probe.py`.
+    for a change, and what it must refuse also joins `jess_secrets/google/drive_probe.py`. One on a project's files goes
+    in `drive_projects.py` or `drive_inside.py`, with its tests in `tests/test_google_drive_projects.py`.
   - Google's addresses are constants: only `SecretsSettings.google` changes who answers, in the end-to-end tests' stack
     alone, and no other setting may.
 - **A request to a connected MCP server** goes through `POST /mcp/stream` (`SecretsClient.stream_mcp`), only from the
@@ -129,6 +130,9 @@ provider's:
 - **Files in Drive** are reached through `open_files` of `jess/commands/drive/opening.py`
   ([as built](../as-built/drive.md)), never `files_through` itself: it tells `secrets` what you chose first. What is in
   a file goes to no table and no log, and is always someone else's words.
+  - A project's files there are reached through its place (`place_of` of `jess/commands/project_files/places.py`,
+    [as built](../as-built/project-files.md#in-drive)), and the comments in an effect through `open_project_files`,
+    beside `open_files`.
 - **Contacts and places** are looked up when needed, through `jess/commands/places/`, and never kept as a list.
   - A contact's address the user picks is stored, marked untrusted.
   - All the contacts are read (`everyone()`) only to name

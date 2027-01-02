@@ -1,9 +1,12 @@
 """
 The Drive API of the fake Google: files found by their words, read, made, changed, moved and shared.
 
+What was in a file before, and the comments on one, are in `drive_history`.
+
 It limits an app to nothing but its permission, as Google does: a search gives whatever has the words, in short pages.
 """
 
+import hashlib
 import json
 import re
 from collections.abc import Callable
@@ -18,6 +21,7 @@ from typing import Any
 import httpx2
 
 from tests.fake_google.answers import answer, refused
+from tests.fake_google.drive_history import HISTORY_ROUTES, Revisions, shown
 from tests.fake_google.synced import Item
 
 DRIVE_PATHS = ("/drive/v3/", "/upload/drive/v3/")
@@ -38,6 +42,10 @@ class FakeDrive:
     shares: list[Item] = field(default_factory=list)
     # The files and folders Google fails to answer for, by id, each with the status. A search still gives them
     failing: dict[str, int] = field(default_factory=dict)
+    # What was in each file, the oldest first. Google's own documents have some too, and no `headRevisionId`
+    revisions: dict[str, Revisions] = field(default_factory=dict)
+    # On each file, as Google gives them
+    comments: dict[str, list[Item]] = field(default_factory=dict)
     _numbers: count = field(default_factory=lambda: count(1))
 
     def put(
@@ -54,9 +62,26 @@ class FakeDrive:
         given = {"trashed": False, "shared": False, "ownedByMe": True}
         link = f"https://drive.google.com/file/d/{file_id}/view"
         about = {"id": file_id, "name": name, "mimeType": kind, "parents": list(parents), "webViewLink": link}
-        self.contents[file_id] = content
         self.files[file_id] = given | about | more
-        return self.touch(file_id)
+        return self.write(file_id, content)
+
+    def write(self, file_id: str, content: bytes, *, kept: bool = False) -> Item:
+        """Someone saved this in it: another revision, which Google drops in time unless it is `kept`."""
+        self.contents[file_id] = content
+        file = self.touch(file_id)
+        revision = self.revisions.setdefault(file_id, Revisions()).add(content, file["modifiedTime"], kept=kept)
+        if not file["mimeType"].startswith(_OWN):
+            file |= {"headRevisionId": revision["id"], "md5Checksum": hashlib.md5(content).hexdigest()}  # noqa: S324
+        return file
+
+    def comment(self, file_id: str, words: str, *, by: str = "Sam", quoted: str = "", **more: Any) -> Item:  # noqa: ANN401
+        """A comment that someone wrote on it."""
+        now = f"2027-01-02T09:00:{next(self._numbers) % 60:02d}.000Z"
+        item = {"id": f"comment-{next(self._numbers)}", "content": words, "createdTime": now, "modifiedTime": now}
+        item |= {"author": {"displayName": by, "me": False}, "resolved": False, "deleted": False, "replies": []}
+        item |= {"quotedFileContent": {"value": quoted}} if quoted else {}
+        self.comments.setdefault(file_id, []).append(item | more)
+        return self.comments[file_id][-1]
 
     def touch(self, file_id: str) -> Item:
         """It changed: another version."""
@@ -96,17 +121,10 @@ def _reaches(file: Item, granted: set[str]) -> bool:
     return (_FILES in granted and _is_apps(file)) or (_MEET in granted and file.get("byMeet") is True)
 
 
-def _shown(file: Item, fields: str) -> Item:
-    if not fields:
-        return {name: file[name] for name in ("id", "name", "mimeType")}
-    names = set(re.sub(r"\([^)]*\)", "", fields).split(","))
-    return {name: value for name, value in file.items() if name in names}
-
-
 def _get(request: httpx2.Request, drive: FakeDrive, file: Item, _granted: set[str]) -> httpx2.Response:
     asked = request.url.params
     if asked.get("alt") != "media":
-        return httpx2.Response(200, json=_shown(file, asked.get("fields", "")))
+        return httpx2.Response(200, json=shown(file, asked.get("fields", "")))
     if file["mimeType"].startswith(_OWN):
         return refused(403, "fileNotDownloadable", "Only files with binary content can be downloaded.")
     return httpx2.Response(200, content=drive.contents[file["id"]], headers={"content-type": file["mimeType"]})
@@ -124,6 +142,7 @@ def _list(request: httpx2.Request, drive: FakeDrive, _file: Item, granted: set[s
     query = asked.get("q", "")
     has = re.search(r"fullText contains '((?:[^'\\]|\\.)*)'", query)
     named = re.search(r"name = '((?:[^'\\]|\\.)*)'", query)
+    marked = re.search(r"appProperties has \{ key='([^']+)' and value='([^']+)' \}", query)
     folders = set(re.findall(r"'([^']+)' in parents", query))
     words = re.sub(r"\\(.)", r"\1", has[1]).lower().split() if has else []
 
@@ -134,6 +153,7 @@ def _list(request: httpx2.Request, drive: FakeDrive, _file: Item, granted: set[s
             and not ("trashed = false" in query and file["trashed"])
             and all(word in text for word in words)
             and (not folders or not folders.isdisjoint(file["parents"]))
+            and (marked is None or file.get("appProperties", {}).get(marked[1]) == marked[2])
             and (named is None or file["name"] == named[1])
         )
 
@@ -141,7 +161,7 @@ def _list(request: httpx2.Request, drive: FakeDrive, _file: Item, granted: set[s
     start = int(asked.get("pageToken", "page-0").removeprefix("page-"))
     end = start + min(_PAGE, int(asked.get("pageSize", 100)))
     fields = re.search(r"files\((.*)\)$", asked.get("fields", ""))
-    body: dict[str, Any] = {"files": [_shown(each, fields[1] if fields else "") for each in found[start:end]]}
+    body: dict[str, Any] = {"files": [shown(each, fields[1] if fields else "") for each in found[start:end]]}
     if end < len(found):
         body["nextPageToken"] = f"page-{end}"
     return httpx2.Response(200, json=body)
@@ -161,27 +181,42 @@ def _bytes(part: Message) -> bytes:
 
 
 def _create(request: httpx2.Request, drive: FakeDrive, _file: Item, _granted: set[str]) -> httpx2.Response:
+    if request.url.path == "/drive/v3/files":
+        return _create_folder(request, drive)
     if request.url.params.get("uploadType") != "multipart":
         return refused(400, "badRequest", "Bad Request")
     about, content, kind = _multipart(request)
+    kept = request.url.params.get("keepRevisionForever") == "true"
     file_id = f"made-{len(drive.files) + 1}"
     more = {name: value for name, value in about.items() if name not in {"name", "mimeType", "parents"}}
     parents = tuple(about.get("parents", ("root",)))
     file = drive.put(file_id, about["name"], kind=about.get("mimeType", kind), content=content, parents=parents, **more)
-    return httpx2.Response(200, json=_shown(file, request.url.params.get("fields", "")))
+    drive.revisions[file_id].all[-1]["keepForever"] = kept
+    return httpx2.Response(200, json=shown(file, request.url.params.get("fields", "")))
+
+
+def _create_folder(request: httpx2.Request, drive: FakeDrive) -> httpx2.Response:
+    about = json.loads(request.content)
+    if about.get("mimeType") != FOLDER:
+        return refused(400, "badRequest", "Bad Request")
+    marks = {"appProperties": about.get("appProperties", {})}
+    parents = tuple(about.get("parents", ("root",)))
+    folder = drive.put(f"made-{len(drive.files) + 1}", about["name"], kind=FOLDER, parents=parents, **marks)
+    return httpx2.Response(200, json=shown(folder, request.url.params.get("fields", "")))
 
 
 def _update(request: httpx2.Request, drive: FakeDrive, file: Item, _granted: set[str]) -> httpx2.Response:
     asked = request.url.params
     if asked.get("uploadType") == "multipart":
-        about, drive.contents[file["id"]], _ = _multipart(request)
+        about, content, _ = _multipart(request)
+        drive.write(file["id"], content, kept=asked.get("keepRevisionForever") == "true")
     else:
         about = json.loads(request.content)
     file |= about
     gone = asked.get("removeParents", "").split(",")
     added = [each for each in asked.get("addParents", "").split(",") if each]
     file["parents"] = [each for each in file["parents"] if each not in gone] + added
-    return httpx2.Response(200, json=_shown(drive.touch(file["id"]), asked.get("fields", "")))
+    return httpx2.Response(200, json=shown(drive.touch(file["id"]), asked.get("fields", "")))
 
 
 def _share(request: httpx2.Request, drive: FakeDrive, file: Item, _granted: set[str]) -> httpx2.Response:
@@ -202,8 +237,9 @@ _ROUTES: tuple[tuple[str, str, _Answer], ...] = (
     ("GET", "/drive/v3/files", _list),
     ("GET", f"/drive/v3/files/{_ID}", _get),
     ("GET", f"/drive/v3/files/{_ID}/export", _export),
-    ("POST", "/upload/drive/v3/files", _create),
+    ("POST", "(?:/upload)?/drive/v3/files", _create),
     ("PATCH", f"(?:/upload)?/drive/v3/files/{_ID}", _update),
     ("POST", f"/drive/v3/files/{_ID}/permissions", _share),
     ("DELETE", f"/drive/v3/files/{_ID}", _delete),
+    *HISTORY_ROUTES,
 )

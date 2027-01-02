@@ -76,8 +76,7 @@ WAY_OUT = OWN_EVENTS | dict.fromkeys(
 )
 WAY_OUT |= {"website_do": frozenset({"effects.request"})}  # Each time on your yes, by a run of its own
 WAY_OUT |= {"time_off_add": frozenset({"effects.request", "time_off.record"})}
-# Jess's own blocks, on its own calendar
-PLAN = {
+PLAN = {  # Jess's own blocks, on its own calendar
     "blocks_move": {"blocks.move"},
     "blocks_unpin": {"blocks.unpin"},
     "holidays_work": {"holidays.work"},
@@ -125,11 +124,14 @@ GO_THROUGH = {"sources_go_through": frozenset[str]()}
 CODE = dict.fromkeys(("code_git", "code_run", "files_add", "files_write"), frozenset({"decisions.raise_approval"})) | {
     "files_list": frozenset[str](),
     "files_read": frozenset[str](),
-    # A file of its own project, put with those of the task
-    "project_files_take": frozenset({"decisions.raise_approval"}),
+    "project_files_take": frozenset({"decisions.raise_approval"}),  # A file of its own project, put with the task's
 }
-# A file of its own project, a new version of one it read
-PROJECT_FILES = {"project_files_save": frozenset({"project_files.save"})}
+# A file of its own project, a new version of one it read. Where others see it, and an answer to them: an effect
+PROJECT_FILES = {
+    "project_files_answer": frozenset({"effects.request"}),
+    "project_files_save_asking": frozenset({"effects.request", "project_files.save"}),
+    "project_files_save": frozenset({"project_files.save"}),
+}
 # To a service you allowed (D167). Never for a sub-run
 REACHES = {
     "code_hosts": frozenset[str](),
@@ -277,8 +279,7 @@ AGENT_RUNS: dict[str, Tools | None] = {
     | MEASURES,
     # A part of your own in a routine, by itself or as a chat
     "routine_part": WATCHED | KEEP_IN_ROUTINE,
-    # A part tried before it is saved: it changes nothing
-    "part_try": READS,
+    "part_try": READS,  # A part tried before it is saved: it changes nothing
     "wake": UNWATCHED,
     "test_fire": UNWATCHED,
     "background": UNWATCHED,
@@ -290,8 +291,7 @@ OF_THEIR_OWN: dict[str, Tools] = {
     "interview": INTERVIEW,
     "researcher": RESEARCHER,
     "import": IMPORTER,
-    # It looks for a meeting's notes in one connected service
-    "notes_finder": SERVICE_READS,
+    "notes_finder": SERVICE_READS,  # It looks for a meeting's notes in one connected service
     "import_app": APP_IMPORTER,
     "website": ON_A_WEBSITE,
     # In a chat of another agent of yours: what you ask for there, and what it asks for, as its key's own

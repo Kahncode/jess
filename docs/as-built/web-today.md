@@ -109,6 +109,8 @@ on a phone, one card at a time, with its place, Previous, Next and All.
   there and would move.
 - The [rules of your time off](time-off.md#what-is-still-fine) (`time-off-rules.tsx`): beside them, "Your days with
   these rules", the day before, a typical one and the day you are back, with what is off, open and planned.
+- A [trip](trips.md#on-screen) (`trip-cards.tsx`): beside it, what it changes and three of its days in its time. The
+  tasks that wait for home are ticked on their card, and a device in another time zone has what each answer does.
 - A question about something you added (`added-card.tsx`) has beside it what you said, with the words it is about in
   bold, what is already sorted, and See all of it, the review.
 

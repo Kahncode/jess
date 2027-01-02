@@ -27,6 +27,7 @@ const TABLES = [
   "occurrences",
   "settings",
   "travel_blocks",
+  "trips",
   "windows",
 ];
 // While the copy shown is the device's, how often Jess is tried again

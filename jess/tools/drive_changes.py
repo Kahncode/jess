@@ -79,7 +79,7 @@ class IsFolderError(CommandError):
         super().__init__("This is a folder: files are changed one at a time")
 
 
-async def _in(call: Call, connection_id: UUID) -> dict[str, Any]:
+async def in_account(call: Call, connection_id: UUID) -> dict[str, Any]:
     connection, space_id, account = await space_of(call.held, connection_id)
     return {
         "connection": connection,
@@ -89,18 +89,18 @@ async def _in(call: Call, connection_id: UUID) -> dict[str, Any]:
     }
 
 
-async def _folder(call: Call, ref: FileRef) -> dict[str, Any]:
+async def in_folder(call: Call, ref: FileRef) -> dict[str, Any]:
     _, found = await find_file(call.held, ref)
     if not found.is_folder:
         raise NotAFolderError
     return {"folder": found.external_id, "folder_name": found.name, "folder_shared": found.shared}
 
 
-async def _file(call: Call, ref: FileRef) -> dict[str, Any]:
+async def of_file(call: Call, ref: FileRef) -> dict[str, Any]:
     _, found = await find_file(call.held, ref)
     if found.is_folder:
         raise IsFolderError
-    return await _in(call, ref.connection_id) | _named(found)
+    return await in_account(call, ref.connection_id) | _named(found)
 
 
 def _named(file: StoredFile) -> dict[str, Any]:
@@ -127,8 +127,8 @@ async def _only_drive(call: Call) -> UUID:
 async def create(call: Call, new: NewFile) -> Result:
     where = new.connection_id if new.folder is None else new.folder.connection_id
     where = where or await _only_drive(call)
-    folder = {} if new.folder is None else await _folder(call, new.folder)
-    given = await _in(call, where) | folder
+    folder = {} if new.folder is None else await in_folder(call, new.folder)
+    given = await in_account(call, where) | folder
     return await run_effect(call, CreateFile(**given, name=new.name, text=new.text, kind=new.kind))
 
 
@@ -142,7 +142,7 @@ async def create(call: Call, new: NewFile) -> Result:
     commands=WRITES,
 )
 async def change(call: Call, to: FileWritten) -> Result:
-    return await run_effect(call, ChangeFile(**await _file(call, to.file), text=to.text))
+    return await run_effect(call, ChangeFile(**await of_file(call, to.file), text=to.text))
 
 
 @tool(
@@ -156,7 +156,7 @@ async def change(call: Call, to: FileWritten) -> Result:
 async def move(call: Call, to: FileMoved) -> Result:
     if to.to.connection_id != to.file.connection_id:
         raise NotAFolderError
-    return await run_effect(call, MoveFile(**await _file(call, to.file), **await _folder(call, to.to)))
+    return await run_effect(call, MoveFile(**await of_file(call, to.file), **await in_folder(call, to.to)))
 
 
 @tool(
@@ -169,7 +169,7 @@ async def move(call: Call, to: FileMoved) -> Result:
     commands=WRITES,
 )
 async def share(call: Call, to: FileShared) -> Result:
-    given = await _file(call, to.file)
+    given = await of_file(call, to.file)
     return await run_effect(call, ShareFile(**given, to=to.address, to_name=to.name, role=to.role))
 
 
@@ -182,4 +182,4 @@ async def share(call: Call, to: FileShared) -> Result:
     commands=WRITES,
 )
 async def delete(call: Call, named: FileNamed) -> Result:
-    return await run_effect(call, DeleteFile(**await _file(call, named.file)))
+    return await run_effect(call, DeleteFile(**await of_file(call, named.file)))
