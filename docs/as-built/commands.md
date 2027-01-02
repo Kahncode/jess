@@ -36,7 +36,7 @@ A link of kind `blocks` (D220, `jess/commands/items/links.py`): one item has to 
   a parent or out of one, for it and all that is in it, among what is open.
 - **In chats and runs:** `items_read` reads them and `items_set_blockers` adds and removes them
   (`jess/tools/blockers.py`), found by name with `items_search`. `items_split` links the steps it adds. Another agent's
-  key changes them with `after` ([agents' keys](agent-keys.md)).
+  key changes them with `after` ([agents' keys](agent-keys.md)); in a chat it started, `items_set_blockers` isn't given.
 - **Followed by** [the plan](replanning.md#replanning), [the next step](next-step.md) and
   [Jess's own tasks](own-tasks.md#what-holds-it).
 - **On screen:** [the item's page](web-plan.md#what-blocks-it).

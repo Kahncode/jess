@@ -70,12 +70,12 @@ questions of a run. How to write one, or a tool: [the guide](../guides/agent-run
   - A refusal or a failure is an answer the model reads.
   - The items, events, pages of the brain, [files you added](sources.md#finding-it-again),
     [files in Drive](drive.md#finding-and-reading), threads of emails and [connected servers](services.md#in-a-run) in
-    an answer, and the item a refusal quotes, are in `run_sources` before the model gets it; one with words that may be
+    an answer, and the items a refusal quotes, are in `run_sources` before the model gets it; one with words that may be
     someone else's is [checked and marked](outside-words.md) and taints the run, and an item it creates afterwards is
     tainted.
 - **The tools:**
   - items (search, read, create, change, notes, complete, drop, bring back, set aside, wait,
-    [split](captures.md#splitting-a-big-task)),
+    [split](captures.md#splitting-a-big-task), set [what blocks one](commands.md#what-blocks-an-item)),
   - [people](people.md#names-said-in-words) (find, read when you were in touch, set who an item is with, and in a chat
     or a routine's part propose when they can be reached and set how often to be in touch),
   - labels and spaces,
