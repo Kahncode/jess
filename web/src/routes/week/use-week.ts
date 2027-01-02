@@ -8,8 +8,10 @@ import { usePhone } from "@/lib/phone";
 import { useFormat } from "@/shell/format";
 import { useNow } from "@/shell/now";
 import { useShortcut } from "@/shell/shortcut-registry";
-import { clashesOf, entriesOf, firstToOpen, isOn } from "./arrange";
+import { awayQuery } from "@/routes/trips/data";
+import { clashesOf, entriesOf, type Entry, firstToOpen, isOn } from "./arrange";
 import { addDays, weekOf, weekQuery } from "./data";
+import { timesOff } from "./draw";
 import type { WeekSearch } from "./search";
 import { useMoving } from "./use-moving";
 import { ghostsOf, PANES, usePlanned } from "./use-planned";
@@ -78,14 +80,23 @@ function useEntries(shown: ShownWeek, planned: ReturnType<typeof usePlanned>) {
   const query = useQuery(weekQuery(shown.first));
   const moving = useMoving();
   const { data } = query;
+  const { data: trips } = useQuery(awayQuery);
   const { placed } = moving;
-  const { travel, planning } = planned;
+  const { travel, planning, days } = planned;
   const displaced = planning.view?.displaced;
   const entries = useMemo(() => {
     if (!data) return [];
-    const all = entriesOf({ ...data, blocks: placed(data.blocks) });
-    return [...all, ...travel, ...ghostsOf(displaced ?? [], all)];
-  }, [data, placed, travel, displaced]);
+    const off = timesOff(days);
+    const drawn = new Set(off.map((each) => each.off.event));
+    const events = data.events.filter((event) => !drawn.has(event.id));
+    const all = entriesOf({ ...data, events, blocks: placed(data.blocks) });
+    const away = (trips?.trips ?? []).map((trip): Entry => ({
+      kind: "away",
+      id: `away:${trip.id}`,
+      away: trip,
+    }));
+    return [...away, ...off, ...all, ...travel, ...ghostsOf(displaced ?? [], all)];
+  }, [data, placed, travel, displaced, trips, days]);
   return { query, moving, entries };
 }
 

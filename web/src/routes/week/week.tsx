@@ -10,7 +10,8 @@ import { Icon } from "@/components/icon";
 import { Day, Week } from "@/components/week";
 import { useFormat } from "@/shell/format";
 import { Details } from "./details";
-import { weekProps } from "./draw";
+import { InYourTime } from "@/routes/trips/in-your-time";
+import { markOf, weekProps } from "./draw";
 import { Notices } from "./notices";
 import { ObjectivesScreen } from "./objectives/screen";
 import { DETAILS_ID } from "./pane-parts";
@@ -121,6 +122,8 @@ function Computer({ week }: { week: WeekState }) {
   );
 }
 
+const MARKS = { trip: "on a trip", off: "time off" };
+
 /** The week's days, to go to one. */
 function Strip({ week }: { week: WeekState }) {
   const format = useFormat();
@@ -128,18 +131,20 @@ function Strip({ week }: { week: WeekState }) {
     <div className="p-strip" role="group" aria-label="Days">
       {week.week.map((day) => {
         const { letter, number } = format.columnDay(day);
+        const mark = markOf(day, week, format);
         return (
           <button
             key={day}
             type="button"
             aria-pressed={day === week.day}
-            aria-label={dayName(format, day)}
+            aria-label={[dayName(format, day), mark && MARKS[mark]].filter(Boolean).join(", ")}
             onClick={() => {
               week.goTo(day);
             }}
           >
             <span>{letter}</span>
             <b className="num">{number}</b>
+            <i className={mark && `${mark}-mark`} />
           </button>
         );
       })}
@@ -190,7 +195,8 @@ function PhonePane({ week }: { week: WeekState }) {
 function PhoneDay({ week }: { week: WeekState }) {
   const format = useFormat();
   const calendar = useCalendar(week);
-  const at = `${week.day}T12:00:00`;
+  const at = format.moment(week.day, 12 * 60);
+  const away = calendar.across.find((each) => each.kind === "away");
   const head = calendar.days[0]?.spare;
   return (
     <Swiped moves={week} className="p-phone-day">
@@ -201,6 +207,21 @@ function PhoneDay({ week }: { week: WeekState }) {
         <div className="grow">
           <h1 aria-live="polite">{format.weekday(at)}</h1>
           <p className="small muted num">
+            {away && (
+              <>
+                <button
+                  type="button"
+                  className="link"
+                  data-entry={away.id}
+                  onClick={() => {
+                    week.open(away.id);
+                  }}
+                >
+                  {away.name}
+                </button>
+                .{" "}
+              </>
+            )}
             {format.date(at)}
             {week.day === week.today && ", today"}
             {head && !week.stopped && `, ${head}`}
@@ -215,7 +236,7 @@ function PhoneDay({ week }: { week: WeekState }) {
       {week.pane === "nothing" && (
         <NothingLine planning={week.planned.planning} stopped={week.stopped} />
       )}
-      <Day {...calendar} />
+      <Day {...calendar} across={calendar.across.filter((each) => each !== away)} />
       {week.opened && (
         <Sheet week={week}>
           <Opened week={week} />
@@ -233,9 +254,13 @@ function CalendarScreen({ search }: { search: WeekSearch }) {
 }
 
 export function WeekScreen({ search }: { search: WeekSearch }) {
-  return search.tab === "objectives" ? (
-    <ObjectivesScreen search={search} />
-  ) : (
-    <CalendarScreen search={search} />
+  return (
+    <InYourTime>
+      {search.tab === "objectives" ? (
+        <ObjectivesScreen search={search} />
+      ) : (
+        <CalendarScreen search={search} />
+      )}
+    </InYourTime>
   );
 }

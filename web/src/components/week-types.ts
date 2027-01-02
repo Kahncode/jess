@@ -2,11 +2,11 @@
 
 /**
  * Google's events keep their calendar's color as a tint; Jess's blocks are outlined, travel is hatched, and a ghost is
- * where a block was before something came on it.
+ * where a block was before something came on it. A trip (away) and time off are bands across their days.
  */
 export interface WeekEntry {
   id: string;
-  kind: "google" | "jess" | "travel" | "ghost";
+  kind: "google" | "jess" | "travel" | "ghost" | "away" | "off";
   name: string;
   /** "09:00 to 10:00", written under its name when there is room. */
   time: string;
@@ -41,13 +41,14 @@ export interface AcrossEntry extends WeekEntry {
   row: number;
 }
 
-/** One of your windows, behind what is on the day. */
+/** One of your windows, or the time you are off, behind what is on the day. */
 export interface Band {
   id: string;
   name: string;
   /** Hours by the clock. */
   from: number;
   to: number;
+  off?: boolean | undefined;
 }
 
 export interface WeekDay {
@@ -66,6 +67,8 @@ export interface WeekDay {
   /** The time left on it: "1 h 20 spare". */
   spare?: string | undefined;
   bands?: Band[] | undefined;
+  /** On a trip, or off: the phone's strip marks it. */
+  mark?: "trip" | "off" | undefined;
   entries: TimedEntry[];
 }
 

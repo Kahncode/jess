@@ -9,6 +9,7 @@ import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
 import { Dot, type Status, Warning } from "@/components/surfaces";
 import { usePhone } from "@/lib/phone";
+import { TripPart } from "@/routes/trips/in-project";
 import { useThisWeek } from "@/routes/week/objectives/this-week";
 import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
@@ -254,6 +255,7 @@ function Loaded({ item, mode, finish, onOpen, onBack }: { item: Detail } & Omit<
         </div>
         <div className="p-scroller">
           <JessPart item={item} />
+          <TripPart project={item.id} />
           <Facts item={item} more={more} />
           <SourcesPart item={item} />
           <CostPart item={item} />
@@ -264,6 +266,7 @@ function Loaded({ item, mode, finish, onOpen, onBack }: { item: Detail } & Omit<
     <div className="p-main">
       {top}
       <JessPart item={item} />
+      <TripPart project={item.id} />
       <Facts item={item} more={more} />
       <SourcesPart item={item} />
       <CostPart item={item} />

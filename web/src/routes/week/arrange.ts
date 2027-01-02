@@ -1,8 +1,9 @@
 // Where each event and block goes on the days shown: at its times in a day's column, beside those at the same time, or
 // across the top when it takes whole days or a day and more. By the clock of the user's time zone, so a day whose clocks
-// change is drawn as any other.
+// change is drawn as any other. On a trip, by the clock of where you will be.
 
 import type { Formatter } from "@/lib/format";
+import type { Away } from "@/routes/trips/data";
 import type { Block, Calendar, CalendarEvent, Trip } from "./data";
 
 /** Where a block was until something came there. */
@@ -18,11 +19,24 @@ export interface Ghost {
   by: string[];
 }
 
+/** Time off: an event of yours, or a public holiday, whatever the spaces it is for. */
+export interface TimeOff {
+  why: "time_off" | "holiday";
+  title: string;
+  /** The event it is drawn in place of. */
+  event: string | null;
+  spaces: string[];
+  starts_at: string;
+  ends_at: string;
+}
+
 export type Entry =
   | { kind: "google"; id: string; event: CalendarEvent; calendar: Calendar | undefined }
   | { kind: "jess"; id: string; block: Block }
   | { kind: "travel"; id: string; trip: Trip }
-  | { kind: "ghost"; id: string; ghost: Ghost };
+  | { kind: "ghost"; id: string; ghost: Ghost }
+  | { kind: "away"; id: string; away: Away }
+  | { kind: "off"; id: string; off: TimeOff };
 
 export interface Timed {
   entry: Entry;
@@ -56,6 +70,7 @@ const DAY_HOURS = 24;
 /** The least an entry is drawn as, in hours: a line of text. */
 export const SHORTEST = 0.45;
 const USUAL = { start: 8, end: 20 };
+const NEVER = "9999-12-30T00:00:00Z";
 
 interface Shown {
   events: CalendarEvent[];
@@ -86,7 +101,11 @@ export interface Times {
 function heldBy(entry: Entry): { starts_at: string | null; ends_at: string | null } {
   if (entry.kind === "google") return entry.event;
   if (entry.kind === "jess") return entry.block;
-  return entry.kind === "travel" ? entry.trip : entry.ghost;
+  if (entry.kind === "travel") return entry.trip;
+  if (entry.kind === "off") return entry.off;
+  // Until you are back
+  if (entry.kind === "away") return { ...entry.away, ends_at: entry.away.ends_at ?? NEVER };
+  return entry.ghost;
 }
 
 /** Its times, or null when it is on whole days. */
@@ -101,7 +120,10 @@ export function timesOf(entry: Entry): Times | null {
 /** The last day it is on: one that ends at midnight isn't on the next. */
 function lastDay({ starts, ends }: Times, format: Formatter): string {
   const before = Math.max(Date.parse(starts), Date.parse(ends) - 1);
-  return format.dayKey(new Date(before));
+  const last = format.dayKey(new Date(before));
+  const first = format.dayKey(starts);
+  // Flying west over midnight, you may land the day before
+  return last < first ? first : last;
 }
 
 /** The first and last day it is on, both YYYY-MM-DD. */
@@ -133,7 +155,8 @@ export function clockOn(
   format: Formatter,
 ): { from: number; to: number } {
   const from = format.dayKey(times.starts) === day ? format.clock(times.starts) : 0;
-  let to = format.dayKey(times.ends) === day ? format.clock(times.ends) : DAY_HOURS;
+  const ends = format.dayKey(times.ends);
+  let to = ends === day ? format.clock(times.ends) : ends < day ? 0 : DAY_HOURS;
   // The clocks went back while it lasted: it is drawn as long as it is
   if (to < from) to = Math.min(DAY_HOURS, from + lasts(times));
   return { from, to };
@@ -165,6 +188,32 @@ export function sideBySide(timed: Timed[]): Timed[] {
   return placed;
 }
 
+/**
+ * A day on which you go to another time zone: what comes before, then what comes after. Going west, the same hours may
+ * come again: both are then at their own times, the later ones beside the others rather than over them.
+ */
+function overTurns(timed: Timed[], format: Formatter): Timed[] {
+  const parts = new Map<number, Timed[]>();
+  for (const each of timed) {
+    const starts = Date.parse(timesOf(each.entry)?.starts ?? "");
+    const turned = format.turns.filter(({ at }) => at <= starts).length;
+    parts.set(turned, [...(parts.get(turned) ?? []), each]);
+  }
+  const inOrder = [...parts].sort(([one], [other]) => one - other).map(([, part]) => part);
+  const again = inOrder.some((part, n) => {
+    const next = inOrder[n + 1] ?? [];
+    return Math.min(...next.map(({ from }) => from)) < Math.max(...part.map(({ to }) => to));
+  });
+  if (!again) return sideBySide(timed);
+  return inOrder.flatMap((part, n) =>
+    sideBySide(part).map((each) => ({
+      ...each,
+      lane: each.lane + n * each.lanes,
+      lanes: each.lanes * inOrder.length,
+    })),
+  );
+}
+
 /** Each in the first row where its days are free. */
 function inRows(across: Omit<Across, "row">[]): Across[] {
   const rows: number[] = [];
@@ -187,7 +236,8 @@ export function arrange(entries: Entry[], days: string[], format: Formatter): Ar
     const [start] = shown;
     if (start === undefined) continue;
     const times = timesOf(entry);
-    if (!times || lasts(times) >= DAY_HOURS)
+    const band = entry.kind === "away" || entry.kind === "off";
+    if (!times || band || lasts(times) >= DAY_HOURS)
       across.push({ entry, first: start, days: shown.length });
     else {
       for (const n of shown) {
@@ -196,7 +246,7 @@ export function arrange(entries: Entry[], days: string[], format: Formatter): Ar
       }
     }
   }
-  const placed = columns.map(sideBySide);
+  const placed = columns.map((timed) => overTurns(timed, format));
   const all = placed.flat();
   return {
     across: inRows(across),

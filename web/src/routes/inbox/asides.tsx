@@ -16,6 +16,7 @@ import { ModelAside } from "@/routes/inbox/model-aside";
 import { PlanAside } from "@/routes/inbox/plan-cards";
 import { ThreadAside } from "@/routes/inbox/thread-aside";
 import { TimeAside } from "@/routes/inbox/beside";
+import { TripAside } from "@/routes/inbox/trip-cards";
 import { UpdateAside } from "@/routes/inbox/update-card";
 import { WorkAside } from "@/routes/inbox/work-cards";
 import { ReviewAside } from "@/routes/review/aside";
@@ -27,6 +28,7 @@ export function CardAsides({ card }: { card: Card }) {
       <UpdateAside card={card} />
       <KitAside card={card} />
       <TimeAside card={card} />
+      <TripAside card={card} />
       <PlanAside card={card} />
       <ReviewAside card={card} />
       <ModelAside card={card} />
