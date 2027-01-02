@@ -4,12 +4,14 @@ The Inbox card of each change that waits for you (D198): what would be different
 The card follows the draft, at the end of whatever change set wrote one: raised with it, closed once it is used or
 dropped, wherever you did. The card itself takes no answer: using a script's runs its checks first, which
 `/api/library/drafts` does.
+
+What is written from an import has none: your yes to its part was the yes to it (`jess.commands.importing.making`).
 """
 
 from typing import override
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.changed import ChangeBeside
@@ -21,6 +23,7 @@ from jess.commands.decisions.views import DecisionState, DecisionView
 from jess.commands.followers import follow_tables
 from jess.commands.layer import Command
 from jess.commands.library.drafts import DraftNotFoundError, DraftView, list_drafts, read_draft
+from jess.db.import_part_models import ImportMaking
 from jess.db.library_models import LibraryDraft
 from jess.db.models import Decision
 from jess.library.naming import title_of
@@ -65,13 +68,20 @@ register_kind(ChangeWaits())
 async def _keep_cards_in_step(session: AsyncSession) -> None:
     query = select(Decision).where(Decision.kind == KIND, Decision.state == DecisionState.OPEN).with_for_update()
     cards = {row.matter_key: row for row in (await session.execute(query)).scalars()}
-    drafts = {f"{KIND}:{each.id}": each for each in await list_drafts(session)}
+    said_yes = await _kept_of_an_import(session)
+    drafts = {f"{KIND}:{each.id}": each for each in await list_drafts(session) if each.id not in said_yes}
     for matter, row in cards.items():
         if matter not in drafts:
             await close(session, row, DecisionState.DISMISSED, None)
     for matter, draft in drafts.items():
         if matter not in cards:
             await raise_card(session, _card(matter, draft), again_once_closed=True)
+
+
+async def _kept_of_an_import(session: AsyncSession) -> set[UUID]:
+    # By its run too: the draft is noted on what it is for just after it is kept
+    of_it = or_(ImportMaking.draft_id == LibraryDraft.id, ImportMaking.run_id == LibraryDraft.run_id)
+    return set((await session.execute(select(LibraryDraft.id).join(ImportMaking, of_it))).scalars())
 
 
 def _card(matter: str, draft: DraftView) -> Card:

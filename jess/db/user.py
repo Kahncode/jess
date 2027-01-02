@@ -123,6 +123,8 @@ BOOKKEEPING_TABLES = frozenset(
         "import_pieces",
         # Of a part, only your answer (migration 0111)
         "import_parts",
+        # Where the writing of a script or a skill you kept is: what is to be written is told by the things you kept
+        "import_makings",
         "cost_entries",
         "checked_texts",
         "mailboxes",

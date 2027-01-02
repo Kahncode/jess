@@ -17,6 +17,7 @@ from jess.commands.importing.becoming import BECOMES, CoreBecomes, KeptOption, O
 from jess.commands.importing.looking import clear_words
 from jess.commands.importing.moving import parts_of
 from jess.commands.importing.proposing import questions_of, things_of
+from jess.commands.importing.work import ReminderBecomes
 from jess.commands.injection.checked import Verdict
 from jess.db.import_models import ImportPiece, ImportRow
 from jess.db.models import Change, Item
@@ -96,7 +97,7 @@ async def answers_so_far(session: AsyncSession, row: ImportRow) -> list[str]:
 
 def _title(becomes: object) -> str:
     read = BECOMES.validate_python(becomes)
-    if isinstance(read, TaskBecomes):
+    if isinstance(read, TaskBecomes | ReminderBecomes):
         return read.title
     return read.line if isinstance(read, RuleBecomes | CoreBecomes) else read.name
 

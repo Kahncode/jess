@@ -24,6 +24,8 @@ MODEL_RUNS = {
     ("meetings.look_run", "shared"): ModelRun(frozenset(), tainted=True),
     # It goes through one part of a dump: what it finds is proposed
     ("imports.part_run", "shared"): ModelRun(frozenset({"imports.propose"}), tainted=True),
+    # It writes again a script or a skill of a dump: a draft, which code puts in use once it passed its checks
+    ("imports.write_run", "shared"): ModelRun(frozenset({"library.keep_draft"}), tainted=True),
     ("captures.sort_run", "yours"): ModelRun(frozenset({"captures.sort"})),
     # The reader (tech §1.3): private data beside someone else's words
     ("captures.sort_run", "shared"): ModelRun(frozenset({"captures.propose"}), tainted=True),
@@ -100,8 +102,8 @@ OF_ITS_WORK = {"skills.fix_run", "scripts.mend_rule", "chats.same_task", "runs.l
 OF_UPKEEP = {"library.upkeep_scripts_run", "library.upkeep_skills_run"}
 # The two of a file, one after the other
 OF_SOURCES = {"sources.read_run", "sources.go_run"}
-# That of a part of a dump: tests/test_importing_security.py
-OF_IMPORTS = {"imports.part_run"}
+# Those of a dump: tests/test_importing_security.py, and tests/test_importing_work_security.py
+OF_IMPORTS = {"imports.part_run", "imports.write_run"}
 # That of the notes after a meeting: tests/test_after_meetings_security.py
 OF_MEETINGS = {"meetings.look_run"}
 # That of a watch, with the one that mends its script: tests/test_watching.py
