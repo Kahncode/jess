@@ -4,7 +4,7 @@ A task that needs something found out has it on its log when its day starts (fea
 
 ## When
 
-- **The routine** `tasks.research`, "the research before your tasks", runs at 01:00 at home. It turns itself on once there is a models' key: its first try, minutes later, looks at what is left of that day. Turned off afterwards, it stays off.
+- **The routine** `tasks.research`, "the research before your tasks", runs at 01:00 [where you are](trips.md). It turns itself on once there is a models' key: its first try, minutes later, looks at what is left of that day. Turned off afterwards, it stays off.
 - **The tasks:** those planned for the day that starts which are the user's own, finite, active and open. Nothing may hold them: waiting, blocked, set aside, kept from Jess, in a paused space, with open steps, or another agent on it (`item_work/holding.py`).
 - **One run each,** a model's own with no tool, charged to the task and to the routine. A day with no task to look at is skipped, and calls no model.
 

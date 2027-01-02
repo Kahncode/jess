@@ -5,6 +5,7 @@ When you are away, and what time it is for you then ([features §7b](../spec/fea
 ## The time zone you are in
 
 - **One clock** (`jess/commands/zones.py`): `current_zone(session)` gives `YourClock`, home's time zone except during each trip. It stands wherever a `ZoneInfo` does, so "07:00 on Friday" is the moment it is 07:00 where you will be on Friday. Without any trip it is home's own `ZoneInfo`. `zone_or_utc` is the same for what has to go on without a time zone.
+- **Its `key` is the zone you are in now,** for words alone. The zone of another moment is `YourClock.at(moment)`. The clock itself can't be pickled: store the moment, or a zone.
 - **Who asks it:** windows, series, routines, reminders, quiet hours, the weeks and every "today". Only what is about home itself reads `home_zone`: the finding of trips, and the cards about them.
 - **What has a zone of its own never moves:** opening hours, a fixed series or window, a meeting, a reminder at a moment.
 - **Crossing zones:** a local time that travelling east jumps over is the moment you set off; one that travelling west brings twice is the first. So a day's time comes once, in order, over clock changes too.
@@ -24,7 +25,7 @@ In the change set that adds, changes or removes a trip, undo included:
 `trips`: its place, time zone, start, end (none: until you are back), base address, project, and `home_time`, for one on which you keep home's time. `trip_events` has its events of your calendars, each the way there (`goes`), a stay (`stays`) or the way back (`returns`), with its times.
 
 - **Its project** is the one given. Else, for a trip found in your calendar, the open project with the place in its title, when there is one alone that no trip has. Else a new one, named after the place. Removing a trip leaves its project.
-- **Commands:** `trips.add`, `trips.change` and `trips.remove`, only yours: no run can use them. In a chat or a routine, `trips_read` reads them, and `trips_propose_add`, `trips_propose_change` and `trips_propose_remove` raise an approval card (`proposals.trip`), whose yes is `proposals.change_trip`.
+- **Commands:** `trips.add`, `trips.change` and `trips.remove`, only yours: no run can use them. In a chat or a routine, `trips_read` reads them, and `trips_propose_add`, `trips_propose_change` and `trips_propose_remove` raise an approval card (`proposals.trip`), whose yes is `proposals.change_trip`. The days and times given there are on home's clock: without times, from the start of the first day to the end of the last.
 
 ## Found in your calendar
 
