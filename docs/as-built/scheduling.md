@@ -169,7 +169,7 @@ How long things take you, and how much you get done ([features §9c](../spec/fea
 - **The API:** `GET /api/plan/learned` has the usual day, what it is planned up to, and each ratio, with how many days or tasks each rests on.
 - **Tests:** `tests/test_pace.py` (ten weeks of writing that takes half as long again, one very late task, and property tests of the bounds), `tests/test_pace_plan.py` (from a block made longer to the next plan, an event in a task's place, a day filled up to what gets done).
 
-**Not yet:** overtime (D205), days off and trips left out (M17), and their screens.
+**Not yet:** days off and trips left out (M17), and their screens.
 
 ## Free times for a meeting
 
