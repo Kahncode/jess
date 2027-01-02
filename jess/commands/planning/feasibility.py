@@ -3,7 +3,7 @@ Whether due dates further out still fit (tech §3.5): only a check, by days, wit
 
 Each task due after the weeks planned, also one that comes or was moved after them, takes its time from the first free
 days it may use, the one due first before the others. A day has the free time of your calendars, and no more work and
-meetings than your daily limit.
+meetings than your daily limit. What you usually get done is left out: it gives way, so a task over it still fits.
 """
 
 from collections.abc import Collection, Iterable
@@ -46,9 +46,8 @@ class _Days:
     """What each day after the weeks planned still has room for."""
 
     def __init__(self, gathered: Gathered) -> None:
-        limits = [
-            each for each in gathered.week.rules if isinstance(each, Limit) and each.tasks is None and each.minutes
-        ]
+        yours = [each for each in gathered.week.rules if each.id in gathered.origins]
+        limits = [each for each in yours if isinstance(each, Limit) and each.tasks is None and each.minutes]
         # The limits of a whole day: one on the evening says nothing of the others
         whole = [each.minutes for each in limits if each.minutes and any(_is_day(span) for span in each.spans)]
         self._most = min([*whole, _WHOLE_DAY])

@@ -1,5 +1,6 @@
 """What was learned in a plan: from the time a task took to the next week's blocks (tech §3.8, §3.9; D201, D202)."""
 
+from collections import Counter
 from collections.abc import AsyncIterator
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -14,6 +15,7 @@ from jess.commands.briefing.asking import SayHowLong
 from jess.commands.items.common import Mode, Took
 from jess.commands.items.lifecycle import Complete
 from jess.commands.pace import learning
+from jess.commands.planning.ways_out import MoveToNextWeek
 from jess.commands.scheduling.kinds import LimitDayRule
 from jess.commands.scheduling.rules import AddRule
 from jess.commands.series import clock
@@ -117,17 +119,23 @@ async def test_a_time_an_event_took_isnt_your_slip(desk: PlanningDesk) -> None:
     assert (usual["days"], usual["minutes"] < 480) == (1, True)
 
 
-async def test_a_plan_fills_a_day_up_to_what_usually_gets_done_and_over_it_only_if_it_must(desk: PlanningDesk) -> None:
+async def usually(desk: PlanningDesk, **learned: Any) -> None:  # noqa: ANN401
     async with desk.work.transaction() as session:
-        row = {"id": desk.desk.copy.user, "user_id": desk.desk.copy.user, "of": "day", "minutes": 120, "days": 9}
+        row = {"id": uuid7(), "user_id": desk.desk.copy.user, "days": 9} | learned
         await session.execute(insert(LearnedCapacity).values(**row))
+
+
+async def blocks_by_day(desk: PlanningDesk) -> Counter[int]:
+    """How many blocks each day of December has."""
+    return Counter(starts_at.day for starts_at, _, _ in (await desk.blocks()).values())
+
+
+async def test_a_plan_fills_a_day_up_to_what_usually_gets_done_and_over_it_only_if_it_must(desk: PlanningDesk) -> None:
+    await usually(desk, of="day", minutes=120)
     for index in range(4):
         await desk.task(f"Short {index}", 60)
     await desk.replan()
-    by_day: dict[date, int] = {}
-    for starts_at, _, _ in (await desk.blocks()).values():
-        by_day[starts_at.date()] = by_day.get(starts_at.date(), 0) + 1
-    assert sorted(by_day.values()) == [2, 2]
+    assert sorted((await blocks_by_day(desk)).values()) == [2, 2]
 
     await desk.task("Long", 180, due=date(2026, 12, 25))
     planned = await desk.replan()
@@ -135,6 +143,25 @@ async def test_a_plan_fills_a_day_up_to_what_usually_gets_done_and_over_it_only_
     assert not planned.result.did_not_fit
     # It is no rule of yours, so none is said to be broken
     assert not planned.result.relaxed
+
+
+async def test_a_weak_weekday_says_nothing_of_the_other_days(desk: PlanningDesk) -> None:
+    await usually(desk, of="weekday", weekday=4, minutes=100)
+    await usually(desk, of="mode", mode=Mode.DEEP, minutes=120)
+    for index in range(7):
+        await desk.task(f"Deep {index}", 60, mode=Mode.DEEP)
+    # Both after the weeks planned, in one go: the first is over what a Friday holds, the second over your own limit
+    await desk.task("Fits", 300, due=date(2027, 1, 4))
+    await desk.task("Too long", 500, due=date(2027, 1, 4))
+    for title in ("Fits", "Too long"):
+        await desk.run(MoveToNextWeek(item_id=desk.ids[title], week=date(2026, 12, 28)))
+
+    planned = await desk.replan()
+
+    # Friday the 25th has its own limit, and the others that of deep work
+    assert await blocks_by_day(desk) == {24: 2, 25: 1, 26: 2, 27: 2}
+    assert planned.result is not None
+    assert planned.result.due_at_risk == (desk.ids["Too long"],)
 
 
 async def test_each_length_you_give_a_block_is_noted_and_undone_with_it(desk: PlanningDesk) -> None:

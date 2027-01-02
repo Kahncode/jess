@@ -52,29 +52,32 @@ async def read_capacity(
         return ()
     ratios, amounts = await read_ratios(session), await read_amounts(session, limit)
     whole = {day: Span(starts_at=comes_at(day, None, zone), ends_at=comes_at(day + _DAY, None, zone)) for day in days}
+    planned = {day: less_buffer(amounts.weekdays.get(day.weekday(), amounts.day).minutes, ratios) for day in days}
     by_minutes: dict[int, list[Span]] = defaultdict(list)
-    for day in days:
-        minutes = less_buffer(amounts.weekdays.get(day.weekday(), amounts.day).minutes, ratios)
+    for day, minutes in planned.items():
         if minutes < limit:
             by_minutes[minutes].append(whole[day])
     found = [_limit(f"day {m}", where, m, None, meetings=True) for m, where in by_minutes.items()]
-    least = min(by_minutes, default=limit)
-    for mode, minutes in _under(amounts.modes, ratios, least).items():
+
+    def holding_more(minutes: int) -> list[Span]:
+        return [whole[day] for day, most in planned.items() if minutes < most]
+
+    for mode, minutes in _less_buffer(amounts.modes, ratios).items():
         tasks = frozenset(each.id for each in every.values() if each.mode is mode)
-        if tasks:
-            found.append(_limit(f"mode {mode}", list(whole.values()), minutes, tasks, meetings=False))
-    if windows := _under(amounts.windows, ratios, least):
+        if tasks and (where := holding_more(minutes)):
+            found.append(_limit(f"mode {mode}", where, minutes, tasks, meetings=False))
+    windows = {window: m for window, m in _less_buffer(amounts.windows, ratios).items() if holding_more(m)}
+    if windows:
         period = Period(starts_at=whole[days[0]].starts_at, ends_at=whole[days[-1]].ends_at)
         book = await read_book(session, period, await read_hours_rules(session), [])
         for window, minutes in windows.items():
-            if where := _each_day(book, window, list(whole.values())):
+            if where := _each_day(book, window, holding_more(minutes)):
                 found.append(_limit(f"window {window}", where, minutes, None, meetings=False))
     return tuple(found)
 
 
-def _under[K: (Mode, UUID)](amounts: Mapping[K, Amount], ratios: Ratios, least: int) -> dict[K, int]:
-    found = {key: less_buffer(each.minutes, ratios) for key, each in amounts.items()}
-    return {key: minutes for key, minutes in found.items() if minutes < least}
+def _less_buffer[K: (Mode, UUID)](amounts: Mapping[K, Amount], ratios: Ratios) -> dict[K, int]:
+    return {key: less_buffer(each.minutes, ratios) for key, each in amounts.items()}
 
 
 def _each_day(book: Book, window: UUID, days: Sequence[Span]) -> list[Span]:
