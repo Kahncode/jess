@@ -59,6 +59,7 @@ questions of a run. How to write one, or a tool: [the guide](../guides/agent-run
   - A sub-run can't ask you anything, start another or cause an effect, whatever it was granted; a run starts one and
     waits for its typed result with `in_sub_run` (`jess/agents/sub_runs.py`), as for
     [a question to the web](web-research.md).
+  - The one that does [what you approved on a website](website-actions.md) has `browser` alone, which no other run has.
   - One that looks for [a meeting's notes](after-meetings.md#looking-for-them) has `services_find` and `services.read`
     alone, for one service.
   - The tools of the [servers you connected](services.md#in-a-run) come under two grants, `services.read` and
@@ -101,6 +102,7 @@ questions of a run. How to write one, or a tool: [the guide](../guides/agent-run
   - [skills](skills.md#in-a-run) (find, read, write, and in a chat or a routine's part note a correction),
   - in a chat the draft of [your theme](skills.md#those-that-come-with-jess) (read, write),
   - [a question to look up on the web](web-research.md),
+  - [one thing to do on a website](website-actions.md), which always asks you,
   - your settings and rules (read, and propose; in a chat or a routine's part alone,
     [a rule in your own words](scheduling.md#rules-in-your-own-words)),
   - your [routines](routines.md#what-a-part-may-do) (read, in a chat propose, and in a part keep what comes out of it),

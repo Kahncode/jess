@@ -129,6 +129,7 @@ than what it takes didn't run, and has no row.
     [work on a task](own-tasks.md#what-starts-it), those of [skills](skills.md) and of the theme's draft, the one that
     proposes a planning rule in your own words, the one that [opens a view](views.md#by-asking),
     those of [the automatic reply](effects.md#the-automatic-reply),
+    those of [websites](website-actions.md),
     [`tell_me_when`](watching.md#asking) and [`goals_measure`](goals.md#in-chats-and-the-api).
   - `services_use`, a tool of [a service you connected](services.md#an-api), is for scripts alone.
   - [The table of runs](runs.md#the-table-of-runs) has a row of the others.

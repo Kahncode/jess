@@ -155,5 +155,6 @@ the lease, places, and what is refused.
 - What only the namespaces hold is tried by CI's `stack` job on the real container: the profile in force, the probe,
   Stop with a process that detached itself ([stopped.py](../../tests/sandbox/stopped.py)), and each setting weakened in
   turn ([weakened.py](../../tests/sandbox/weakened.py)).
+- [website.py](../../tests/sandbox/website.py) tries [the browser](website-actions.md#tests) there, on a test site.
 - [weakened_stack.py](../../tests/sandbox/weakened_stack.py) weakens what the container can't see from inside, and the
   proxy's settings: the self-check must name each.

@@ -17,7 +17,8 @@ section; [features §n] is explained in the [spec README](../README.md).
   was updated on 15/12/26 to place this revision's items (its decision 13).
 - **Google account tests:** done on 01/01/27, see [google-setup.md](../../research/google-setup.md), section 9.
 - **Egress and sandbox isolation spikes:** done on 27/12/26: iron-proxy and bubblewrap
-  ([sandbox-spikes.md](../../research/sandbox-spikes.md), D169). Left: Playwright under per-run namespaces.
+  ([sandbox-spikes.md](../../research/sandbox-spikes.md), D169). Playwright under
+  per-run namespaces: done on 02/01/27, on the same page (D222).
 - **Plans as models:** `claude -p` tried on 02/01/27 ([model-subscriptions.md](../../research/model-subscriptions.md)).
   Left, in M21: tool calls given back, and both programs in the sandbox (§4.3).
 - **Brain spike:** done on 26/12/26: GBrain kept ([gbrain-trial.md](../../research/gbrain-trial.md), D137).

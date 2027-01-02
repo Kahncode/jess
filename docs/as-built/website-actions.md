@@ -20,7 +20,7 @@ what was tried first: [sandbox-spikes.md](../research/sandbox-spikes.md).
    whole, the files and the other sites. Your no holds for the page, whatever words the run finds for the thing.
 3. **Your yes** makes the [effect](effects.md) `website.act` ten seconds later, which starts a run.
 4. **The run** has one tool, `browser`, and what the card said. It is told nothing of you, of your tasks or of how to
-   work with you, and is tainted from its start. It has 40 requests and 13 minutes.
+   work with you, and is tainted from its start. Its model is the `research` one, and it has 40 requests and 13 minutes.
 5. **Its answer is typed:** `done`, `not_done` with why, or `unsure`. Code holds it to what the browser did:
 
 | It says | The browser | The effect ends |

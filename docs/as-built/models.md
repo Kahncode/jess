@@ -83,8 +83,8 @@ how to call a model: [the guide](../guides/calling-models.md).
     searched by its words.
   - `text_to_speech`, Reading aloud on the screen, has none until you pick one either, with one of its voices
     (`model_choices.voice`).
-  - `research`, for [the web](web-research.md), for writing [readers of files](sources.md#any-other-kind) and for
-    [the upkeep](upkeep.md), follows the main model.
+  - `research`, for [the web](web-research.md), for [acting on a website](website-actions.md), for writing
+    [readers of files](sources.md#any-other-kind) and for [the upkeep](upkeep.md), follows the main model.
 - **The next of a list** (`jess/ai/listed.py`): each request tries the list from its start, and passes over what rests.
   - The next goes on, with the same messages, when a model is at its limit, down or gone, when its place can't be
     reached, refuses the key or has no credit left, and when an answer is cut. It never does for a request refused for

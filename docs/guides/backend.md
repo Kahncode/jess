@@ -62,6 +62,7 @@ umask to `002` before anything else, so files Jess writes are group-readable and
 | calling models | [`jess/ai/`](calling-models.md) |
 | the [loop of its agents](agent-runs.md) | `jess/agents/` |
 | [searching and reading the web](../as-built/web-research.md) | `jess/web/` |
+| doing [one approved thing on a website](../as-built/website-actions.md) in a browser | `jess/browser/`, behind one interface |
 | the [chat](../as-built/chat.md) | `jess/chat/` |
 | what [other people's words](../as-built/outside-words.md) go through before a model | `jess/outside/`, which never imports `jess/tools/` |
 | reading [files made by someone else](../as-built/sources.md#the-process-that-reads-a-document) in a process that can reach nothing | `jess/parsing/` |
