@@ -10,7 +10,7 @@ import { ShowWork } from "@/components/chat";
 import { Line, Lines } from "@/components/surfaces";
 import type { Formatter } from "@/lib/format";
 import { type Card, isBackupFailure, isRestoreTest } from "@/routes/inbox/data";
-import { length } from "@/routes/projects/words";
+import { takesWords } from "@/routes/projects/words";
 import { besideOf, type BesideOf, timeOrWhen } from "@/routes/inbox/time-words";
 import { backupsQuery, everyText } from "@/routes/settings/backups-data";
 import { useFormat } from "@/shell/format";
@@ -36,8 +36,9 @@ export function Facts({ rows }: { rows: [string, ReactNode][] }) {
 }
 
 function Reminder({ beside, format }: { beside: BesideOf<"reminder">; format: Formatter }) {
+  const takes = takesWords(beside);
   const task: [string, string][] = [
-    ...(beside.estimate_min ? [["Takes", length(beside.estimate_min)] as [string, string]] : []),
+    ...(takes ? [["Takes", takes] as [string, string]] : []),
     ["Project", beside.project ?? "On its own"],
   ];
   return (

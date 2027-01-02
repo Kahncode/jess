@@ -14,7 +14,7 @@ from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, Select, case, exists, func, literal, select
+from sqlalchemy import ColumnElement, Float, Select, case, cast, exists, func, literal, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, aliased
 
@@ -44,6 +44,8 @@ class Progress(BaseModel):
     open: int
     estimate_done_min: int
     estimate_total_min: int
+    # The part of the work that is done, from 0 to 1, by the time it takes: a task without a length counts as UNKNOWN_MIN
+    share_done: float
     done_last_7_days: int
     done_last_30_days: int
     # How much more work is open than four weeks ago, in minutes; 0 when it isn't more. Of a younger project, than at the
@@ -225,6 +227,7 @@ def _progress_query(item_ids: Sequence[UUID]) -> Select:
             number(item.status.in_(OPEN_STATUSES)),
             minutes(done),
             minutes(leaf),
+            func.coalesce(cast(work(done), Float) / func.nullif(work(leaf), 0), 0.0),
             number(done & (item.done_at > now - literal(timedelta(days=7)))),
             number(done & (item.done_at > now - literal(timedelta(days=30)))),
             func.greatest(open_now - open_then, 0),

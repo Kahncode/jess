@@ -6,7 +6,8 @@ import { type SubmitEvent, useState } from "react";
 import { Button } from "@/components/button";
 import { Warning } from "@/components/surfaces";
 import { useFormat } from "@/shell/format";
-import type { Detail, Item } from "../data";
+import { type Detail, isGoal, type Item } from "../data";
+import { isHabit } from "../goals/habits";
 import { OPEN } from "../search";
 import { NextStepLine } from "../next-step";
 import type { Finish } from "../use-finish";
@@ -17,13 +18,12 @@ export function ProgressPart({ item }: { item: Detail }) {
   const line = progressLine(item);
   const progress = item.progress;
   if (!line || !progress) return null;
-  const width = progress.total ? (progress.done / progress.total) * 100 : 0;
   return (
     <section className="p-section" aria-label="Progress">
       <div className="p-big">
         {item.done_kind === "finite" && (
           <span className="meter" aria-hidden="true">
-            <i style={{ width: `${String(width)}%` }} />
+            <i style={{ width: `${String(progress.share_done * 100)}%` }} />
           </span>
         )}
         <span className="num">{line.text}</span>
@@ -147,8 +147,12 @@ export function TasksPart({
   onAdded: () => void;
 }) {
   const label = item.preset === "task" ? "Add a subtask" : "Add a task";
-  const open = item.children.filter((c) => OPEN.includes(c.status));
-  const closed = item.children.filter((c) => c.status === "done");
+  // Under a goal, its key results and its habits are in What gets you there
+  const tasks = isGoal(item)
+    ? item.children.filter((c) => !isGoal(c) && !isHabit(c))
+    : item.children;
+  const open = tasks.filter((c) => OPEN.includes(c.status));
+  const closed = tasks.filter((c) => c.status === "done");
   if (!adding && !open.length && !closed.length) return null;
   return (
     <section className="p-section" aria-label={item.preset === "task" ? "Subtasks" : "Tasks"}>

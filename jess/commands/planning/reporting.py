@@ -86,12 +86,15 @@ def _when(starts_at: datetime | None, ends_at: datetime | None) -> When:
 
 def day_over_limit(gathered: Gathered, over: OverLimit) -> DayOverLimit:
     tasks = sorted((gathered.wanted[each] for each in over.task_ids), key=lambda each: (each.due or date.max, each.id))
+    left = {each.id: each.minutes for each in gathered.week.tasks}
     return DayOverLimit(
         day=over.starts_at.astimezone(gathered.horizon.zone).date(),
         rule_id=gathered.origins[over.rule_id],
         minutes=over.minutes,
         tasks=over.tasks,
-        because=tuple(WentOver(item_id=each.id, title=each.title, due=each.due) for each in tasks),
+        because=tuple(
+            WentOver(item_id=each.id, title=each.title, due=each.due, minutes=left.get(each.id)) for each in tasks
+        ),
     )
 
 

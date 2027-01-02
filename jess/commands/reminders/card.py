@@ -25,6 +25,7 @@ from jess.commands.items.common import ItemView, Status, get_item, view
 from jess.commands.items.lifecycle import Complete
 from jess.commands.items.projects import project_of
 from jess.commands.layer import Command, Done
+from jess.commands.pace.reading import planned_length
 from jess.commands.reminders.closing import close_occurrence
 from jess.commands.reminders.commands import KIND
 from jess.commands.reminders.examples import example_at
@@ -136,6 +137,7 @@ class ReminderCard(DecisionKind):
             item_id=item.id,
             project=await project_of(session, item.parent_id),
             estimate_min=item.estimate_min,
+            planned_min=await planned_length(session, item),
             set_at=reminder.created_at,
             due_at=card.decide_by,
             late_until=reminder.late_until,

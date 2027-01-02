@@ -148,3 +148,27 @@ it("turns a rule in your own words off and removes it, and never opens a form fo
   });
   expect(jess.writes[0]?.[1]).toEqual({ is_on: false });
 });
+
+it("says your usual day beside the limit, once it knows one", async () => {
+  const learned = (days: number) => ({
+    usual_day: { days, minutes: 280, planned_minutes: 280, weekdays: [], modes: [], windows: [] },
+    lengths: [],
+  });
+  const answers = (days: number) => ({
+    ...scheduleAnswers(fakeSchedule()),
+    "GET /api/items": () => Response.json({ items: [], next_offset: null }),
+    "GET /api/plan/learned": () => Response.json(learned(days)),
+  });
+  const settings = { shortcuts: {}, region_override: "GB" };
+  fakeSettings({ settings }, undefined, answers(12));
+  const { unmount } = renderAt(PAGE);
+  expect(
+    await screen.findByText(/^You usually finish 4 h 40 a day, so I plan up to that\. Urgent/),
+  ).toBeVisible();
+  unmount();
+
+  // Nothing learned yet: the limit alone
+  fakeSettings({ settings }, undefined, answers(0));
+  renderAt(PAGE);
+  expect(await screen.findByText(/^Where I start\./)).toBeVisible();
+});

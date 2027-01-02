@@ -5,6 +5,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from fractions import Fraction
+from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -29,10 +30,14 @@ _MOST_READINGS = 100
 class MeasureView(BaseModel):
     name: str
     unit: str | None
+    # Where it starts, as it was set. Null: at its first reading
+    start: float | None
     method: Method
     asked_every: ReviewRhythm | None
     page: str | None
     tool_id: UUID | None
+    # What that tool is asked for, to set the measure again as it is
+    arguments: dict[str, Any] | None
     every_min: int | None
     # Why its script read nothing at its last look: the value is then the one before. Null while it reads
     cannot_read: str | None
@@ -218,6 +223,12 @@ async def list_goals(session: AsyncSession, statuses: Collection[Status] = OPEN_
     goals = await read_all(session)
     inside = {each for goal in goals.items for each in goals.served.tree.under.get(goal, ())}
     return [goals.view(each) for each, item in goals.items.items() if item.status in statuses and each not in inside]
+
+
+async def list_numbers(session: AsyncSession) -> list[GoalNumber]:
+    """Every open goal, whatever it is in, and what else is measured, the oldest first."""
+    goals = await read_all(session)
+    return [goals.number(each) for each, item in goals.items.items() if item.status in OPEN_STATUSES]
 
 
 async def read_goal(session: AsyncSession, item_id: UUID) -> GoalDetail:

@@ -9,6 +9,7 @@ import { useFormat } from "@/shell/format";
 import type { Clash } from "./arrange";
 import type { WeekState } from "./use-week";
 import { DisplacedNotice } from "./plan/displaced";
+import { OverNotices } from "./plan/over-notice";
 import { readAt, type Unread, whenOf, nameOf } from "./words";
 
 /** A calendar that can't be read, why, and Reconnect. */
@@ -114,6 +115,7 @@ export function Notices({ week }: { week: WeekState }) {
           <p className="grow">{problem}</p>
         </div>
       )}
+      <OverNotices week={week} />
       <DisplacedNotice displaced={displaced} onOpen={week.open} />
       {week.clashes.length > 0 && <ClashNotice clashes={week.clashes} onOpen={week.open} />}
       {week.outside && (

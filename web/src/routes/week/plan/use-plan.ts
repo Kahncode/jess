@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import { api, send } from "@/api/client";
-import { planQuery, type PlanView, WHILE_RUNNING_MS } from "./data";
+import { planQuery, type PlanRun, type PlanView, WHILE_RUNNING_MS } from "./data";
 import { CUT_SHORT, pressText, refusedText } from "./words";
 
 export interface Planning {
@@ -13,6 +13,8 @@ export interface Planning {
   /** A replan is under way, whichever device started it. */
   running: boolean;
   replan: () => void;
+  /** Plans again with this day kept to your limit, whatever is urgent. */
+  keepToLimit: (day: string) => void;
   /** Why the last press, or the replan seen here, planned nothing. */
   problem: string | null;
 }
@@ -52,11 +54,11 @@ export function usePlan({ onPlanned }: { onPlanned: () => void }): Planning {
     onPlanned();
   }, [planned, onPlanned]);
 
-  const start = async () => {
+  const start = async (ask: () => Promise<PlanRun>) => {
     setPressed(true);
     setRefused(null);
     try {
-      const run = await send((init) => api.POST("/api/plan/replan", init));
+      const run = await ask();
       // What was asked before it started would say it had ended
       await queryClient.cancelQueries({ queryKey: planQuery.queryKey });
       queryClient.setQueryData(planQuery.queryKey, (now) => now && { ...now, running: run });
@@ -71,8 +73,15 @@ export function usePlan({ onPlanned }: { onPlanned: () => void }): Planning {
 
   const running = pressed || underWay !== null;
   const replan = () => {
-    if (!running) void start();
+    if (!running) void start(() => send((init) => api.POST("/api/plan/replan", init)));
+  };
+  const keepToLimit = (day: string) => {
+    if (running) return;
+    const params = { path: { day } };
+    void start(() =>
+      send((init) => api.POST("/api/plan/days/{day}/keep-to-limit", { params, ...init })),
+    );
   };
   const problem = refused ?? (running || !view ? null : endedBadly(seen, view));
-  return { view, running, replan, problem };
+  return { view, running, replan, keepToLimit, problem };
 }

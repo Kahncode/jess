@@ -16,6 +16,7 @@ import { TimelineGraph } from "@/components/timeline";
 import { Week } from "@/components/week";
 import { CONNECTIONS, DAY, STEPS, TABS, WEEK } from "@/gallery/data";
 import { Part } from "@/gallery/frame";
+import { MeasureCharts } from "@/gallery/parts-chart";
 import { NoteParts } from "@/gallery/parts-found";
 import { ImportParts } from "@/gallery/parts-import";
 import { Listens } from "@/gallery/parts-listen";
@@ -102,6 +103,7 @@ export function Lists() {
           ))}
         </div>
       </Part>
+      <MeasureCharts />
     </>
   );
 }

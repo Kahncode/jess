@@ -29,7 +29,7 @@ describe("What comes next, and what is left alone", () => {
       ...more,
     });
     const progress = {
-      ...{ done: 0, total: 1, open: 1, estimate_done_min: 0, estimate_total_min: 0 },
+      ...{ done: 0, total: 1, open: 1, estimate_done_min: 0, estimate_total_min: 0, share_done: 0 },
       ...{ done_last_7_days: 0, done_last_30_days: 0, grew_min: 0 },
     };
     const wait = (who: string) => ({ item_id: who, who });

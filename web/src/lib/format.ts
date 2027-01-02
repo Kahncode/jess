@@ -217,6 +217,11 @@ export class Formatter {
     }).format(value);
   }
 
+  /** 6.5, 1,470: a number with at most `digits` decimals. */
+  number(value: number, digits = 2): string {
+    return new Intl.NumberFormat(this.locale, { maximumFractionDigits: digits }).format(value);
+  }
+
   /** What models cost, in dollars: $13, $2.20, under $0.01. */
   dollars(value: number): string {
     const cents = Math.round(value * 100) / 100;
@@ -232,6 +237,12 @@ export class Formatter {
   month(day: string): string {
     const at = new Date(`${day}T12:00:00Z`);
     return new Intl.DateTimeFormat(this.locale, { timeZone: "UTC", month: "long" }).format(at);
+  }
+
+  /** The same in short, on a chart: Dec. */
+  shortMonth(day: string): string {
+    const at = new Date(`${day}T12:00:00Z`);
+    return new Intl.DateTimeFormat(this.locale, { month: "short", timeZone: "UTC" }).format(at);
   }
 
   /** 1.2 GB, 340 MB, 12 kB: a size as storage is sold, 1000 at a time, never under a kB. */

@@ -27,6 +27,7 @@ const LATE = card(
       item_id: "bank",
       project: null,
       estimate_min: 20,
+      planned_min: null,
       set_at: "2026-12-14T09:00:00Z",
       due_at: "2026-12-17T12:30:00Z",
       late_until: "2026-12-17T13:05:00Z",
