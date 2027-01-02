@@ -5102,6 +5102,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plan/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Timeline
+         * @description What a project or a filter finds, over time: when each is planned, what it comes after and how far it can slip.
+         */
+        get: operations["get_timeline_api_plan_timeline_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/push": {
         parameters: {
             query?: never;
@@ -7643,6 +7663,21 @@ export interface components {
             kind: string;
             /** Ref */
             ref: string;
+        };
+        /**
+         * Before
+         * @description An item another one comes after.
+         */
+        Before: {
+            /** Done */
+            done: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
         };
         /**
          * BeforeDue
@@ -11858,6 +11893,26 @@ export interface components {
             weeks_chosen: number;
             /** Worked On */
             worked_on: string | null;
+        };
+        /**
+         * Latest
+         * @description The latest an item can end before this one, or itself, is late.
+         */
+        Latest: {
+            /** Due */
+            due: string | null;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
         };
         /**
          * Learned
@@ -17063,6 +17118,40 @@ export interface components {
              * @enum {string}
              */
             kind: "time.passed";
+        };
+        /** Timeline */
+        Timeline: {
+            /** Items */
+            items: components["schemas"]["TimelineItem"][];
+            /** Projects */
+            projects: components["schemas"]["TimelineItem"][];
+        };
+        /** TimelineItem */
+        TimelineItem: {
+            /** After */
+            after: components["schemas"]["Before"][];
+            /** Due */
+            due: string | null;
+            /** Ends At */
+            ends_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            latest: components["schemas"]["Latest"] | null;
+            /** On Date */
+            on_date: string | null;
+            preset: components["schemas"]["Preset"];
+            /** Project Id */
+            project_id: string | null;
+            /** Starts At */
+            starts_at: string | null;
+            status: components["schemas"]["Status"];
+            /** Title */
+            title: string;
+            /** Waiting On */
+            waiting_on: string | null;
         };
         /**
          * TogetherView
@@ -30949,6 +31038,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SlippedDay"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_timeline_api_plan_timeline_get: {
+        parameters: {
+            query?: {
+                space_id?: string | null;
+                project_id?: string | null;
+                label_id?: string | null;
+                owner?: components["schemas"]["Owner"] | null;
+                goal_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Timeline"];
                 };
             };
             /** @description Validation Error */

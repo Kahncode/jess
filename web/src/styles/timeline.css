@@ -1,0 +1,77 @@
+/*
+ * Projects on a timeline, from the mockups' plan.css: the names beside their bars, the lane of what has no time, and on a
+ * phone the order without the scale. Plain CSS in the components layer (index.css); only tokens (web/tests/rules.test.ts).
+ * The heights of a row and of a heading come from the component, which draws the links over them.
+ */
+.p-timeline { --names: 168px; position: relative; display: grid; row-gap: 6px; }
+.p-under { position: absolute; inset: 24px 0 0 var(--names); }
+.p-today { position: absolute; top: 20px; bottom: 0; width: 2px; background: var(--ink); }
+.p-today span { position: absolute; top: -20px; left: -22px; font: 600 13px/18px var(--font-body); background: var(--paper); padding: 0 4px; }
+.p-scale { position: relative; margin-left: var(--names); height: 44px; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+.p-scale span { position: absolute; top: 0; white-space: nowrap; padding-left: 4px; border-left: 1px solid var(--line); }
+.p-groups { position: relative; display: grid; row-gap: 6px; }
+.p-timegroup { display: grid; grid-template-columns: var(--names) minmax(0, 1fr); }
+.p-names { min-width: 0; }
+.p-names ul { list-style: none; margin: 0; padding: 0; }
+.p-names h2 { height: var(--head); display: flex; align-items: center; margin: 0; font: 600 var(--text-body) var(--font-body); min-width: 0; }
+.p-names button { display: block; width: 100%; height: var(--row); font: inherit; font-size: 15px; line-height: var(--row); color: var(--ink); text-align: left; border: 0; background: none; padding: 0 8px; margin-left: -8px; cursor: pointer; border-radius: var(--radius); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-names h2 button { height: var(--head); line-height: var(--head); font-size: 16px; }
+.p-names button:hover { background: var(--paper-sunken); }
+.p-names button[data-kind="done"] { color: var(--ink-muted); }
+.p-names button[aria-current] { background: var(--accent-soft); font-weight: 600; }
+.p-lanes { min-width: 0; }
+.p-lanehead { position: relative; height: var(--head); overflow: hidden; }
+.p-lanehead .p-mile { top: 8px; }
+.p-lane { position: relative; height: var(--row); cursor: pointer; overflow: hidden; border-top: 1px solid color-mix(in oklab, var(--line) 60%, transparent); }
+.p-lane[data-current] { background: color-mix(in oklab, var(--accent-soft) 60%, transparent); }
+.p-lane > i, .p-lanehead > i { position: absolute; }
+.p-bar { top: 7px; height: 18px; border-radius: var(--radius-mark); background: var(--paper-raised); border: 1.5px solid var(--accent); }
+.p-bar.done { background: var(--status-done); border-color: var(--status-done); }
+.p-bar.active { border-color: var(--status-active); background: color-mix(in oklab, var(--status-active) 25%, var(--paper-raised)); }
+.p-bar.waiting { border: 1.5px dashed var(--ink-muted); }
+.p-bar.short { border-color: var(--status-soon); }
+.p-slack { top: 13px; height: 6px; background: color-mix(in oklab, var(--ink-muted) 35%, var(--paper)); }
+.p-slack::after { content: ""; position: absolute; right: 0; top: -3px; width: 2px; height: 12px; background: var(--ink-muted); }
+.p-slack.tight, .p-slack.tight::after { background: var(--status-soon); }
+.p-mile { display: block; top: 10px; width: 13px; height: 13px; margin-left: -6px; transform: rotate(45deg); background: var(--ink); border-radius: 2px; }
+.p-mile.due { background: var(--paper); border: 2px solid var(--ink); }
+.p-outside { position: absolute; top: 6px; font-size: 14px; line-height: 20px; color: var(--ink-muted); background: var(--paper); padding: 0 4px; }
+.p-outside[data-side="after"] { right: 0; }
+.p-outside[data-side="after"]::after { content: " →"; }
+.p-outside[data-side="before"] { left: 0; }
+.p-outside[data-side="before"]::before { content: "← "; }
+.p-over { position: absolute; inset: 0 0 auto var(--names); pointer-events: none; }
+.p-links { display: block; width: 100%; fill: none; stroke: var(--ink-muted); stroke-width: 1.5; }
+.p-legend { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.p-legend span { display: inline-flex; gap: 8px; align-items: center; }
+.p-legend .p-mile { margin: 0 2px; }
+.p-key { width: 22px; height: 12px; border-radius: 3px; border: 1.5px solid var(--accent); background: var(--paper-raised); }
+.p-key.slack, .p-key.tight { border: 0; border-radius: 0; height: 6px; background: color-mix(in oklab, var(--ink-muted) 35%, var(--paper)); }
+.p-key.tight { background: var(--status-soon); }
+.p-key.waiting { border: 1.5px dashed var(--ink-muted); }
+
+/* Beside it: the item open, or what has no time yet */
+.p-tabs { display: flex; gap: 20px; border-bottom: 1px solid var(--line); }
+.p-tabs button { font: inherit; border: 0; background: none; color: var(--ink-muted); padding: 0 0 8px; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.p-tabs button[aria-pressed="true"] { color: var(--ink); font-weight: 600; border-color: var(--accent); }
+.p-unplanned { list-style: none; margin: 0; padding: 0; }
+.p-unplanned button { width: 100%; font: inherit; text-align: left; border: 0; border-top: 1px solid var(--line); background: none; cursor: pointer; display: grid; padding: 10px 0; color: var(--ink); overflow-wrap: anywhere; }
+.p-unplanned li:first-child button { border-top: 0; }
+
+/* On a phone: each project's items in their order */
+.p-steps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; }
+.p-step { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 12px; padding-bottom: 16px; position: relative; }
+.p-step:not(:last-child)::before { content: ""; position: absolute; left: 9px; top: 18px; bottom: -6px; width: 1.5px; background: var(--line); }
+.p-step button { font: inherit; display: grid; width: 100%; text-align: left; border: 0; background: none; padding: 0; color: var(--ink); cursor: pointer; overflow-wrap: anywhere; }
+.p-step button[data-kind="done"] { color: var(--ink-muted); }
+.p-node { width: 14px; height: 14px; margin: 5px 3px; border-radius: 50%; border: 2px solid var(--accent); background: var(--paper); z-index: 1; }
+.p-node.done { background: var(--status-done); border-color: var(--status-done); }
+.p-node.active { border-color: var(--status-active); }
+.p-node.waiting { border: 2px dashed var(--ink-muted); }
+.p-node.day { background: var(--ink); border-color: var(--ink); border-radius: 2px; transform: rotate(45deg) scale(0.85); }
+.p-projecthead { font: inherit; border: 0; background: none; padding: 0; color: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .p-timephone { display: grid; gap: 16px; align-content: start; }
+  .p-timephone .btn, .p-projecthead { min-height: 44px; }
+  .p-titlebar .seg button { height: 36px; }
+}

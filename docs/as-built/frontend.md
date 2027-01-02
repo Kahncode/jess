@@ -9,7 +9,7 @@ What each screen does is on a page of its own:
 | Page | Holds |
 | --- | --- |
 | [Today, the weekly review, the Inbox and notifications](web-today.md) | Where the day is decided: Today with its brief and wrap, the review, the cards, and what reaches a device |
-| [Projects and the Week](web-plan.md) | The items and their pages, choosing a place, the calendar, schedule rules and the windows editor |
+| [Projects and the Week](web-plan.md) | The items and their pages, a project on a timeline, choosing a place, the calendar, schedule rules and the windows editor |
 | [Chats and adding things](web-chats.md) | Chats, the Jess bar, adding things, a source, reading aloud |
 | [The Brain and automations](web-brain.md) | The Brain, skills and scripts with their settings, automations, a routine's page |
 | [Settings and the onboarding](web-settings.md) | Settings, What I can do alone, Theme, Updates, the onboarding, setup guides, bringing things over |

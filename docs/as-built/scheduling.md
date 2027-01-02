@@ -210,6 +210,30 @@ like the others, of the kind `own_words` (migration 0099): your words, the scrip
   no second run, and rules that never end, take all memory or answer something else),
   `tests/test_planning_rule_scripts.py` (what a script may be, and the solver on random answers).
 
+## The timeline
+
+`GET /api/plan/timeline` ([features §19b](../spec/features/09-views-and-channels.md), D220) answers a project's
+items, or those of a filter (space, label, owner, goal), over time, for [the timeline](web-plan.md#the-timeline):
+`jess/commands/planning/timeline.py`. It changes nothing.
+
+- **The items:** the open ones, those done in the last 7 days, and the projects they are in. Goals aren't there.
+- **When** (`starts_at`, `ends_at`): from the first of its blocks of today or later to the last one; a day alone
+  also has `on_date`. Null: no time yet; a block of a day gone by plans nothing.
+  - While it waits, from then until the day to chase, or now once that has passed.
+  - Once done, from its last block begun to when it was done.
+  - Something with items under it and no time of its own has that of those not done.
+- **`after`:** what it, or something it is in, comes after, each with whether it is done.
+- **How far it can slip** (`latest`, `slack.py`, pure): the latest it can end before something is late, and whose due
+  date or held time says so, worked out back from the end over every open item, those outside the filter too.
+  - It ends by its own due date, by that of all it is in, and early enough for each item after it, which takes its
+    planned time, or its [length](#what-is-learned) while it has none.
+  - One after it may slip too, up to its own latest end. A pinned block, or one on a day alone, never moves: what comes
+    before it ends by its start.
+  - Null when no due date and no held time follows: nothing says when it has to end.
+  - It counts time alone, not whether your windows and calendars leave room there: a replan does.
+- **Tests:** `tests/test_slack.py` (a chain, two that meet, a blocker without a date, held times, what things are in),
+  `tests/test_timeline.py`.
+
 ## What is learned
 
 How long things take you, and how much you get done ([features §9c](../spec/features/04-delegation.md),
