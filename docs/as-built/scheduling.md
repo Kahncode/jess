@@ -220,7 +220,7 @@ items, or those of a filter (space, label, owner, goal), over time, for [the tim
   also has `on_date`. Null: no time yet; a block of a day gone by plans nothing.
   - While it waits, from then until the day to chase, or now once that has passed.
   - Once done, from its last block begun to when it was done.
-  - Something with items under it and no time of its own has theirs.
+  - Something with items under it and no time of its own has that of those not done.
 - **`after`:** what it, or something it is in, comes after, each with whether it is done.
 - **How far it can slip** (`latest`, `slack.py`, pure): the latest it can end before something is late, and whose due
   date or held time says so, worked out back from the end over every open item, those outside the filter too.

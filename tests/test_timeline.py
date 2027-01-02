@@ -48,6 +48,7 @@ async def ids(database: Database, user_id: UUID, monkeypatch: pytest.MonkeyPatch
         for title in ("Slides", "Draft", "Workshop", "Catering", "Old", "Dropped"):
             found[title] = (await item(session, title, parent_id=found["Project"])).id
         found["Pictures"] = (await item(session, "Pictures", parent_id=found["Slides"], due=date(2027, 1, 9))).id
+        found["Visit"] = (await item(session, "Visit", parent_id=found["Old"])).id
         for first, then in (("Draft", "Slides"), ("Slides", "Workshop"), ("Room", "Workshop"), ("Dropped", "Workshop")):
             await run(session, Link(kind=LinkKind.BLOCKS, from_item_id=found[first], to_item_id=found[then]))
         # A time that went by plans nothing
@@ -56,7 +57,8 @@ async def ids(database: Database, user_id: UUID, monkeypatch: pytest.MonkeyPatch
             await _planned(session, found["Pictures"], **_hours(day, 9, 11))
         await _planned(session, found["Workshop"], on_date=date(2027, 1, 14))
         await run(session, SetWaiting(item_id=found["Room"], who="Marta", what="A yes", chase_on=date(2027, 1, 8)))
-        await run(session, Complete(item_id=found["Draft"]))
+        for title in ("Draft", "Visit"):
+            await run(session, Complete(item_id=found[title]))
         await run(session, Drop(item_id=found["Dropped"]))
     return found
 
@@ -69,8 +71,9 @@ async def test_a_project_over_time(api: AsyncClient, ids: Ids) -> None:
     assert [each["title"] for each in found["projects"]] == ["Project"]
     items = {each["title"]: each for each in found["items"]}
     # Done or not, with a time or without one, each is there once; what is elsewhere is not
-    assert set(items) == {"Slides", "Pictures", "Draft", "Workshop", "Catering", "Old"}
-    assert len(found["items"]) == 6
+    assert set(items) == {"Slides", "Pictures", "Draft", "Workshop", "Catering", "Old", "Visit"}
+    assert len(found["items"]) == 7
+    # Nor does what was done plan what it is in
     assert {title for title, each in items.items() if each["starts_at"] is None} == {"Catering", "Old"}
     # From its first time to its last, and so for what it is in
     for title in ("Pictures", "Slides"):

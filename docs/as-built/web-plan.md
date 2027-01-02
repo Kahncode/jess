@@ -39,7 +39,8 @@ a time changes in the Week, a link on the item's page.
 - **Nearly no room** is a day or less: amber on the bar, and said above the item open, with whose due date or held time
   it is.
 - **No time yet**, beside the item open: each with its project, what it waits for and when it is due, and a project with
-  nothing in it. What was done before this week is left out.
+  nothing in it, nor in the projects it holds. What was done before this week is left out.
+  - A project with a time or a due date has its heading on the chart, even with no item to draw under it.
 - **On a phone,** each project's items in their order, without the scale; No time yet opens above them, and an item
   takes the page's place.
 - **As a list:** the names are buttons in lists, each saying its times, what it waits for, its due date and its room to

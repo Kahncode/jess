@@ -52,8 +52,8 @@ class TimelineItem(BaseModel):
     status: Status
     # The nearest project above it
     project_id: UUID | None
-    # When it is planned, or was done; while it waits, until when to chase. Of one with no time of its own, when what is
-    # under it is. None: it has no time yet
+    # When it is planned, or was done; while it waits, until when to chase. Of one with no time of its own, when what
+    # is left under it is. None: it has no time yet
     starts_at: datetime | None
     ends_at: datetime | None
     # Planned on that day alone, at no time: the two above are the day's
@@ -120,9 +120,11 @@ class _Items:
 
     @cached_property
     def shown_times(self) -> dict[UUID, _Time]:
-        """With, for what has none of its own, that of what is under it."""
+        """With, for what has none of its own, that of what is left to do under it."""
         under: dict[UUID, list[_Time]] = {}
         for each, time in self.times.items():
+            if self.is_done(each):
+                continue
             for above in self.above(each):
                 under.setdefault(above, []).append(time)
         spans = {each: replace(first.with_others(more), held=False) for each, (first, *more) in under.items()}
@@ -172,9 +174,8 @@ class _Items:
         return self.rows[item_id].status == Status.DONE
 
     def _latest(self, latest: LatestEnd) -> Latest:
-        row, time = self.rows[latest.because], self.times.get(latest.because)
-        held = time is not None and time.held and time.starts_at == latest.at
-        due = None if held else self.due(row.id)[0]
+        row = self.rows[latest.because]
+        due = None if latest.held else self.due(row.id)[0]
         return Latest(id=row.id, title=row.title, ends_at=latest.at, due=due)
 
 

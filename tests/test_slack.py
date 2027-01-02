@@ -6,7 +6,7 @@ from uuid import UUID
 
 import pytest
 
-from jess.commands.planning.slack import Slipping, latest_ends
+from jess.commands.planning.slack import LatestEnd, Slipping, latest_ends
 
 
 def _day(number: float) -> datetime:
@@ -32,7 +32,8 @@ def _item(name: str, planned: tuple[float, float] | None = None, **more: Any) ->
     )
 
 
-CASES: dict[str, tuple[list[Slipping], dict[str, tuple[float, str]]]] = {
+CASES: dict[str, tuple[list[Slipping], dict[str, tuple[float, str] | tuple[float, str, bool]]]] = {
+    # The day, whose it is, and True when that is its held time
     "nothing says when": ([_item("a", (0, 1)), _item("b", (2, 3), after="a")], {}),
     # Each leaves the time of all that comes after it
     "a chain": (
@@ -63,8 +64,8 @@ CASES: dict[str, tuple[list[Slipping], dict[str, tuple[float, str]]]] = {
         {"a": (7, "c"), "b": (9, "c"), "c": (10, "c")},
     ),
     "a held time never moves": (
-        [_item("a", (0, 1)), _item("b", (5, 6), after="a", held=True, due=10)],
-        {"a": (5, "b"), "b": (10, "b")},
+        [_item("a", (0, 1)), _item("b", (2, 4), after="a"), _item("c", (5, 6), after="b", held=True, due=10)],
+        {"a": (3, "c", True), "b": (5, "c", True), "c": (10, "c")},
     ),
     "the due date of what it is in": (
         [_item("p", due=10), _item("a", (0, 1), in_="p"), _item("b", (2, 4), in_="p", after="a")],
@@ -87,7 +88,10 @@ def test_the_latest_each_can_end(case: str) -> None:
 
     found = latest_ends(items)
 
-    assert found == {_id(name): (_day(day), _id(because)) for name, (day, because) in expected.items()}
+    assert found == {
+        _id(name): LatestEnd(_day(day), _id(because), held=bool(held))
+        for name, (day, because, *held) in expected.items()
+    }
 
 
 def test_a_loop_through_what_things_are_in_still_ends() -> None:

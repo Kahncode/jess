@@ -18,7 +18,7 @@ export interface Group {
 
 export interface Grouped {
   groups: Group[];
-  /** No time yet: the projects with nothing in them too, so nothing is lost. */
+  /** No time yet: the projects with nothing in them too, those within them included, so nothing is lost. */
   unplanned: TimedItem[];
   projects: ReadonlyMap<string, TimedItem>;
   /** Every one of them, in the order shown: for moving with the keys. */
@@ -29,6 +29,19 @@ const firstDay = (format: Formatter, now: Date) => {
   const today = format.dayKey(now);
   return weekOf(today, format.firstDayOfWeek())[0] ?? today;
 };
+
+/** The projects the items are in, and those these are in. */
+function filledBy(items: TimedItem[], projects: Grouped["projects"]): Set<string> {
+  const filled = new Set<string>();
+  for (const item of items) {
+    let id = item.project_id;
+    while (id && !filled.has(id)) {
+      filled.add(id);
+      id = projects.get(id)?.project_id ?? null;
+    }
+  }
+  return filled;
+}
 
 export function grouped(data: TimelineData, format: Formatter, now: Date): Grouped {
   const first = firstDay(format, now);
@@ -42,15 +55,18 @@ export function grouped(data: TimelineData, format: Formatter, now: Date): Group
       project,
       rows: timed.filter((item) => item.project_id === (project?.id ?? null)),
     }))
-    .filter(({ project, rows }) => rows.length > 0 || project?.due);
-  const placed = new Set(shown.map((item) => item.project_id));
-  const empty = data.projects.filter((project) => !project.due && !placed.has(project.id));
+    .filter(({ project, rows }) => rows.length > 0 || (project?.due ?? project?.starts_at));
+  const projects = new Map(data.projects.map((project) => [project.id, project]));
+  const filled = filledBy(shown, projects);
+  const empty = data.projects.filter(
+    (project) => !project.due && !project.starts_at && !filled.has(project.id),
+  );
   const unplanned = [...shown.filter((item) => !item.starts_at), ...empty];
   const order = groups.flatMap(({ project, rows }) => (project ? [project, ...rows] : rows));
   return {
     groups,
     unplanned,
-    projects: new Map(data.projects.map((project) => [project.id, project])),
+    projects,
     order: [...order, ...unplanned],
   };
 }

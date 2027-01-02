@@ -6,6 +6,7 @@ import { renderAt } from "@/test/app";
 import { FakeEventSource, fakeEventSource, serve } from "@/test/fakes";
 import { FakeItems, item } from "@/test/items";
 import type { TimedItem, TimelineData } from "./data";
+import { grouped } from "./layout";
 import { roomOf } from "./words";
 
 // Thursday 17/12/26, noon
@@ -42,6 +43,7 @@ const laidOut = (): TimelineData => ({
       ends_at: at(21, 10),
       due: "2026-12-22",
       after: [{ id: "Slides", title: "Slides", done: false }],
+      latest: { id: "Run-through", title: "Run-through", ends_at: at(21, 10), due: "2026-12-22" },
     }),
     timed("Next year", { starts_at: at(60), ends_at: at(60, 10) }),
     timed("Invite the guests", { due: "2026-12-29" }),
@@ -72,6 +74,7 @@ describe("Projects on a timeline", () => {
     const row = await screen.findByRole("button", { name: /^Run-through/ });
     expect(row).toHaveAccessibleName(/After "Slides"/);
     expect(screen.getByRole("button", { name: /^Slides/ })).toHaveAccessibleName(/1 day of room/);
+    expect(document.querySelectorAll(".p-bar.planned.short")).toHaveLength(1);
     fireEvent.click(row);
     const details = screen.getByRole("region", { name: "Details" });
     expect(
@@ -119,6 +122,24 @@ describe("Projects on a timeline", () => {
       expect(bar()).not.toBe(before);
     });
   });
+});
+
+it("keeps for the lane the projects with nothing in them, nor in those they hold", () => {
+  const project = (title: string, more: Partial<TimedItem> = {}) =>
+    timed(title, { preset: "project", project_id: null, ...more });
+  const planned = { starts_at: at(18), ends_at: at(18, 11) };
+  const data = {
+    projects: [
+      project("Programme"),
+      project("Part", { project_id: "Programme" }),
+      project("Empty"),
+      project("Waiting", { status: "waiting", waiting_on: "Marta", ...planned }),
+    ],
+    items: [timed("Invite", { project_id: "Part" })],
+  };
+  const { groups, unplanned } = grouped(data, new Formatter("en-GB"), NOW);
+  expect(unplanned.map((each) => each.title)).toEqual(["Invite", "Empty"]);
+  expect(groups.map((each) => each.project?.title)).toEqual(["Waiting"]);
 });
 
 describe("how much room an item has", () => {

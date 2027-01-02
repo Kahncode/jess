@@ -39,6 +39,8 @@ class LatestEnd(NamedTuple):
     at: datetime
     # Whose due date, or time you chose, says so
     because: UUID
+    # By the time it is held at; otherwise by its due date
+    held: bool
 
 
 class _Node(NamedTuple):
@@ -69,9 +71,9 @@ class _Graph:
     def _limits(self, node: _Node, found: dict[_Node, LatestEnd]) -> Iterator[LatestEnd]:
         item = self._items[node.item_id]
         if node.start and item.held and item.starts_at:
-            yield LatestEnd(item.starts_at, item.id)
+            yield LatestEnd(item.starts_at, item.id, held=True)
         if not node.start and item.due_at:
-            yield LatestEnd(item.due_at, item.id)
+            yield LatestEnd(item.due_at, item.id, held=False)
         for each in self._rests_on(node):
             if (latest := found.get(each)) is None:
                 continue

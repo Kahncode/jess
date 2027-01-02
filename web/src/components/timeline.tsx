@@ -133,7 +133,7 @@ function Bar({ row, days }: { row: TimelineRow; days: number }) {
         <i className="p-mile" style={{ left: part(middle(row), days) }} />
       ) : (
         <i
-          className={`p-bar ${row.kind}${none ? "short" : ""}`}
+          className={none ? `p-bar ${row.kind} short` : `p-bar ${row.kind}`}
           style={{ left: part(row.from, days), width: part(shownEnd(row, days) - row.from, days) }}
         />
       )}
