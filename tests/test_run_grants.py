@@ -66,6 +66,9 @@ YOURS = (
     "routines",
     "made_routines",
     "routine_parts",
+    # Where you are, which moves your hours, your routines and your reminders
+    "trips",
+    "trip_events",
     # What code may reach, and the disk its files may take
     "code_hosts",
     "workspace_rooms",

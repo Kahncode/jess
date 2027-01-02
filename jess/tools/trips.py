@@ -6,6 +6,7 @@ A trip moves the user's own hours, their routines and their reminders, so no run
 
 from pydantic import BaseModel
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.raising import RaiseApproval
 from jess.commands.proposals.trips import (
@@ -28,6 +29,11 @@ class TripsFound(BaseModel):
 
 
 declare(TripView, Whose.ROW, "time_zone")
+
+
+async def _tainted(session: AsyncSession, call: Call) -> bool:
+    """Whether the run read someone else's words, which a trip it asks for may then hold."""
+    return (await session.execute(select(Run.tainted).where(Run.id == call.held.id))).scalar_one()
 
 
 @tool(
@@ -53,8 +59,7 @@ async def read_trips(call: Call, _: NoArguments) -> Result:
 )
 async def add_trip(call: Call, new: NewTrip) -> Result:
     async with call.transaction() as session:
-        tainted = (await session.execute(select(Run.tainted).where(Run.id == call.held.id))).scalar_one()
-        return asked(await propose_new_trip(session, new, untrusted=tainted))
+        return asked(await propose_new_trip(session, new, untrusted=await _tainted(session, call)))
 
 
 @tool(
@@ -68,7 +73,7 @@ async def add_trip(call: Call, new: NewTrip) -> Result:
 )
 async def change_trip(call: Call, change: TripChange) -> Result:
     async with call.transaction() as session:
-        return asked(await propose_trip_change(session, change))
+        return asked(await propose_trip_change(session, change, untrusted=await _tainted(session, call)))
 
 
 @tool(

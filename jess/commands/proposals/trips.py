@@ -113,7 +113,7 @@ class ApprovedTrip(Command[None]):
         if self.to is None:
             assert self.was is not None  # noqa: S101 - a change has one of the two
             return RemoveTrip(trip_id=self.was.id)
-        given = self.to.model_dump(exclude={"id", "project_id", "untrusted"}) | {"project_id": self.project_id}
+        given = self.to.model_dump(exclude={"id", "project_id"}) | {"project_id": self.project_id}
         if self.was is None:
             return AddTrip.model_validate(given)
         return ChangeTrip.model_validate(given | {"trip_id": self.was.id})
@@ -198,7 +198,7 @@ async def propose_new_trip(session: AsyncSession, new: NewTrip, *, untrusted: bo
     return await _ask(session, action, str(trip_id))
 
 
-async def propose_trip_change(session: AsyncSession, change: TripChange) -> DecisionView | None:
+async def propose_trip_change(session: AsyncSession, change: TripChange, *, untrusted: bool) -> DecisionView | None:
     home, was = await home_zone(session), await get_trip(session, change.trip_id)
     given = {
         name: getattr(change, name)
@@ -209,6 +209,7 @@ async def propose_trip_change(session: AsyncSession, change: TripChange) -> Deci
     to = was.model_copy(update=given)
     if to == was:
         raise NothingToChangeError
+    to = to.model_copy(update={"untrusted": was.untrusted or untrusted})
     action = ApprovedTrip(was=was, to=to, project_id=change.project_id or was.project_id, home=home.key)
     return await _ask(session, action, str(was.id))
 

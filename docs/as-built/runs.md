@@ -32,6 +32,7 @@ Each invariant of tech §1.17 that applies today, and those of the brain (D136),
 | change a routine's model, schedule or tools, its own included | `tests/test_run_invariants.py` |
 | change a routine, its own included: its words, parts, time or tools | `tests/test_run_grants.py`, `tests/test_run_table.py` |
 | write outside the parts marked for Jess, on a page that has any | `tests/test_routine_pages.py` |
+| change your trips, and so the time zone your hours follow | `tests/test_run_grants.py`, `tests/test_trips_security.py` |
 | change how you write, or offer a change to it but from the interview and your corrections | `tests/test_run_grants.py`, `tests/test_run_table.py` |
 | send an email, invite someone or tell guests of a change, after reading someone else's words, but as a card showed and you said yes to, or a rule that names everyone allows | `tests/test_malicious_mail.py`, `tests/test_malicious_material.py`, `tests/test_mail_replies.py` |
 | use an action of a connected server but by your yes or a rule for it, or a tool you didn't pick, that changed, or of another space | `tests/test_mcp_actions.py`, `tests/test_mcp.py`, `tests/test_secrets_mcp.py` |

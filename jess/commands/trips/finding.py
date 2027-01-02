@@ -25,7 +25,8 @@ from jess.commands.trips.cards import settled_events
 from jess.commands.trips.commands import PlaceName
 from jess.commands.trips.travels import Away, Part, PartOfTrip, away, has_a_night
 from jess.db.calendar_models import CalendarEventRow
-from jess.db.models import CalendarRow, Connection, TripEvent, TripLook
+from jess.db.models import CalendarRow, Connection
+from jess.db.trip_models import TripEvent, TripLook
 from jess.providers.calendars import Role
 from jess.providers.events import EventKind
 

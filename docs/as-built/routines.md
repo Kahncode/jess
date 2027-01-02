@@ -25,7 +25,7 @@ The routines made of parts, whose parts, order, days and time are yours ([featur
 - **Follows your hours:** the start of the day's first window, the end of work, or two hours before the last work window of the week ends. A window is for work when its `work` says so: Work and Deep work, to start with, and any you turn "This is work" on for, in [the windows editor](frontend.md). A day, or a week, without a work window ends with its last window. One without any window has no such time, so nothing runs.
 - **At a time you set,** on days of the week, or on the first of those days in each month.
 - **When something happens:** see below. It then has no next time, and Automations lists it under "When something happens", with what starts it in words.
-- **Its next wake moves** in the same change set that changed your windows, your time zone or the routine, an undo included (`following.py`, by `follow_tables` in `jess/commands/followers.py`). A time you moved by hand stays, one you skipped stays skipped, and one that ran today, or this week, doesn't run again in it.
+- **Its next wake moves** in the same change set that changed your windows, your time zone, [a trip](trips.md) or the routine, an undo included (`following.py`, by `follow_tables` in `jess/commands/followers.py`). A time you moved by hand stays, one you skipped stays skipped, and one that ran today, or this week, doesn't run again in it.
 
 ## Starting on what happens
 

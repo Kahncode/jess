@@ -27,7 +27,8 @@ from jess.commands.trips.commands import FollowFlights, TripView, list_trips
 from jess.commands.trips.travels import Away, PartOfTrip, away
 from jess.commands.zones import NoTimeZoneError, home_zone
 from jess.db.calendar_models import CalendarEventRow
-from jess.db.models import CalendarRow, TripEvent, TripLook
+from jess.db.models import CalendarRow
+from jess.db.trip_models import TripEvent, TripLook
 from jess.providers.events import EventKind
 
 

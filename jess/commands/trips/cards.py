@@ -28,7 +28,8 @@ from jess.commands.layer import Actor, Command, Done, execute
 from jess.commands.runs.cards import as_markdown, day_words
 from jess.commands.trips.commands import AddTrip, ChangeTrip, RemoveTrip, TripView, is_open_project
 from jess.commands.trips.travels import Away, Part, PartOfTrip, days_away, same_clock
-from jess.db.models import Decision, Item, Trip
+from jess.db.models import Decision, Item
+from jess.db.trip_models import Trip
 
 FOUND, CHANGED, MOVED, OFF = "trips.found", "trips.changed", "trips.moved", "trips.off"
 THERE, HOME_TIME, NOT_GOING = "there", "home_time", "not_going"

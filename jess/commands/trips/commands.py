@@ -17,7 +17,8 @@ from jess.commands.items.create import CreateItem, example_space
 from jess.commands.layer import Actor, Command, CommandError, Done, NotFoundError, execute
 from jess.commands.settings import TimeZone
 from jess.commands.trips.travels import PartOfTrip
-from jess.db.models import Item, Space, Trip, TripEvent
+from jess.db.models import Item, Space
+from jess.db.trip_models import Trip, TripEvent
 from jess.db.user import require_user
 
 # A name, never an address of the web nor a control character: it may be someone else's word
@@ -157,9 +158,11 @@ class TripChanges(BaseModel):
     ends_at: AwareDatetime | None = None
     base_address: BaseAddress | None = None
     project_id: UUID | None = None
+    # Whether its place or its address may be someone else's words
+    untrusted: bool | None = None
 
 
-_NEEDED = frozenset({"place", "time_zone", "starts_at", "project_id"})
+_NEEDED = frozenset({"place", "time_zone", "starts_at", "project_id", "untrusted"})
 
 
 class ChangeTrip(Command[TripView], TripChanges):

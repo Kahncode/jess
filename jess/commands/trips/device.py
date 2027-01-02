@@ -23,7 +23,8 @@ from jess.commands.trips.cards import open_found
 from jess.commands.trips.commands import AddTrip
 from jess.commands.trips.travels import same_clock
 from jess.commands.zones import NoTimeZoneError, home_zone
-from jess.db.models import Decision, Trip
+from jess.db.models import Decision
+from jess.db.trip_models import Trip
 
 KIND = "trips.device"
 WHILE_HERE, LIVES_HERE, KEEP = "while_here", "lives_here", "keep"

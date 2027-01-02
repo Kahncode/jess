@@ -41,7 +41,7 @@ from jess.commands.trips.commands import TripView, list_trips
 from jess.commands.trips.finding import SaidTrip, SaidTrips, Travel, parts_of, problem, travels
 from jess.commands.trips.travels import Away, Part, away, has_a_night, same_clock
 from jess.commands.zones import home_zone
-from jess.db.models import TripLook
+from jess.db.trip_models import TripLook
 from jess.db.user import require_user
 from jess.settings import get_settings
 
