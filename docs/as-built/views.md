@@ -12,20 +12,27 @@ The same fields everywhere, each optional; what is set narrows together.
 | `space` | `space_id` | the items of a space |
 | `project` | `project_id` | what is under a project, at any depth |
 | `label` | `label_id` | what has a label; life areas are labels |
-| `who` | `owner` | what you, Jess or someone else has |
-| `status` | `status` | one status; without it, what is open |
+| `who` | `owner` | what is for you, for Jess or for both of you together |
+| `status` | `status` | one status; without it, [what is open](#without-a-status) |
 | `window` | `window_id` | what has a planned time to come that starts in this window |
 | `goal` | `goal_id` | all that is under a goal or serves it |
 | `due` | `due` | `this_month`: due by its end, what is late included |
-| `planned` | `planned` | `today`, or `no_time`: nothing planned yet |
+| `planned` | `planned` | `today`, or `no_time`: yours or shared, open, neither waiting nor set aside, and with no planned time to come |
 
 - **On the server** it is `ViewFilter` in `jess/commands/items/filters.py`; `conditions()` turns it into the query's.
-  `GET /api/items`, `items_find` and `views_show` use it, and so can any endpoint of a new view.
+  `GET /api/items`, `items_search` and `views_show` use it, and so can any endpoint of a new view.
 - **In the app** it is `Filter` in `web/src/routes/views/filter.ts`; `finder()` is what both the list and the week ask,
   so one filter finds the same items in both.
 - **The views that come with the app** (All, Today, Waiting on someone, Jess is doing, No time yet, Due this month) are
   filters too: `presets()`.
-- An item's planned times to come, and the windows they start in, come with the lists (`jess/commands/items/planned.py`).
+- An item's planned times to come, and the windows they start in, come with the lists
+  (`jess/commands/items/planned.py`).
+
+### Without a status
+
+The app's list and week, and the count `views_show` gives, keep to what is open. `GET /api/items` and `items_search`
+give every status but dropped, so a caller that wants the open ones alone names each open status.
+`items_search` takes no goal, window, `due` or `planned`.
 
 ## The address
 
@@ -56,7 +63,8 @@ Undo: a name of its own, whether it opens the list or the week, its filter, and 
 - They are under Yours beside the list, and in Views on a phone. Keep as a view, Save in the view, Rename, Move up, Move
   down and Delete are beside the filters (`web/src/routes/views/bar.tsx`). A change shows on every device at once.
 - **What is gone:** the filter holds plain ids, with no foreign key, so a view whose project, goal, label or window is
-  gone finds nothing, says which one is gone, and can be changed. A label merged into another takes its views with it.
+  gone, a dropped project or goal included, finds nothing open, says which one is gone, and can be changed. A label
+  merged into another takes its views with it.
 
 ## By asking
 

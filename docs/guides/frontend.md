@@ -76,6 +76,7 @@ The screens: one file, or a folder (`activity/`), each.
   - What a routine is made of and when it runs in `routines/`.
   - How you write in `writing/`.
   - Skills and scripts in `library/`, which the Brain shows.
+  - The filters of a view and the views you keep in `views/`, which the list and the week share.
 - The scheduling rules are in `rules/`, whose words a project's page uses too.
 
 ### The code with no UI

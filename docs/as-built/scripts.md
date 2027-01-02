@@ -126,8 +126,8 @@ than what it takes didn't run, and has no row.
   - `in_scripts.py` leaves out the tools that run programs or work on the task's files, those of
     [the web](web-research.md), the one that [hands work over](chat.md#work-in-the-background), the one that starts
     [work on a task](own-tasks.md#what-starts-it), those of [skills](skills.md) and of the theme's draft, the one that
-    proposes a planning rule in your own words, [`tell_me_when`](watching.md#asking) and
-    [`goals_measure`](goals.md#in-chats-and-the-api).
+    proposes a planning rule in your own words, the one that [opens a view](views.md#by-asking),
+    [`tell_me_when`](watching.md#asking) and [`goals_measure`](goals.md#in-chats-and-the-api).
   - `services_use`, a tool of [a service you connected](services.md#an-api), is for scripts alone.
   - [The table of runs](runs.md#the-table-of-runs) has a row of the others.
 - **Other people's words:** a script that reads some taints its run, and what the run creates is marked so. One that has
