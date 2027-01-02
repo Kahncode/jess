@@ -63,14 +63,21 @@ const ANSWERS: Record<Said, string> = {
   first_step: "The first step is unclear",
   avoiding: "I'm avoiding it",
   something_else: "Something else takes over",
+  said: "Tell you the number",
+  give_up: "I give it up",
 };
 
 export const answerWord = (said: Said) => ANSWERS[said];
-/** Those that add a step, which you then type. */
-export const takesStep = (said: string): said is "step" | "first_step" =>
-  said === "step" || said === "first_step";
+/** What you then type: the step it adds, or the number. */
+const TYPED = { step: "The next step", first_step: "The first step", said: "The number" };
+export const takesMore = (said: string): said is keyof typeof TYPED => said in TYPED;
+export const typedLabel = (said: keyof typeof TYPED) => TYPED[said];
 
-export function questionOf({ about, item }: LooseEnd): string {
+/** As typed, with a comma or a point. */
+export const numberOf = (typed: string) => Number(typed.replace(/\s/g, "").replace(",", "."));
+
+export function questionOf({ about, item, goal }: LooseEnd): string {
+  if (about === "number") return `${item.title}: where is ${goal?.measure?.name ?? "it"} now?`;
   if (about === "no_step") return `What comes next for ${item.title}?`;
   return about === "never" ? `${item.title}: next week?` : `What is in the way of ${item.title}?`;
 }
@@ -85,6 +92,7 @@ function preparedWords({ prepared }: LooseEnd): string {
 export function whyAsked(format: Formatter, asked: LooseEnd): string {
   const { about, never } = asked;
   if (about === "no_step") return "Nothing is left for you to do in it.";
+  if (about === "number") return "Only you know this number.";
   if (!never) return preparedWords(asked).trim();
   const long = never.left_min ? ` It takes about ${length(never.left_min)}.` : "";
   const planned = never.was_planned ? "" : ", and it never had a time";
@@ -97,8 +105,12 @@ export function askedBy(format: Formatter, { never }: LooseEnd): string | undefi
 }
 
 /** What you said to it: "You said: Next is "Ask for two quotes"". */
-export const saidTo = ({ answer, step }: LooseEnd) =>
-  answer ? (step ? `Next is "${step.title}"` : ANSWERS[answer]) : "";
+export function saidTo({ answer, step, goal }: LooseEnd): string {
+  if (!answer) return "";
+  if (answer === "said")
+    return goal?.value == null ? "You said it" : `It is at ${String(goal.value)}`;
+  return step ? `Next is "${step.title}"` : ANSWERS[answer];
+}
 
 /** Under one suggested for next week. */
 export function whySuggested(format: Formatter, suggested: Suggested): string {
@@ -170,6 +182,7 @@ export function subOf(review: Review, { kind }: ShownPart): string {
 export function isShown(review: Review, { kind, state }: ShownPart): boolean {
   if (kind === "coaching") return state !== "nothing";
   if (kind === "review.last_week") return review.objectives.length > 0;
+  if (kind === "review.goals") return review.goals.length > 0;
   return kind !== "review.loose_ends" || review.loose_ends.length > 0;
 }
 

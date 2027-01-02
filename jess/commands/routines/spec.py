@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from jess.commands.brain.pages import PagePath
 from jess.commands.routines.schedule import Schedule
 from jess.commands.scheduling.hours import refuse
-from jess.db.routine_models import NAME_LENGTH, WORDS_LENGTH
+from jess.db.routine_models import MAX_LENGTH, MIN_LENGTH, NAME_LENGTH, WORDS_LENGTH
 
 _NO_NUL = r"^[^\x00]*$"
 Name = Annotated[
@@ -23,12 +23,16 @@ ScriptName = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,59}$")
 SkillName = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,63}$")]
 
 
+Length = Annotated[int, Field(ge=MIN_LENGTH, le=MAX_LENGTH)]
+
+
 class Shipped(StrEnum):
     """Stored: never rename one."""
 
     BRIEF = "brief"
     WRAP = "wrap"
     WEEKLY_REVIEW = "weekly_review"
+    GOALS_REVIEW = "goals_review"
     # The send list, once you gave it a time of its own
     SEND_LIST = "send_list"
 
@@ -99,6 +103,8 @@ class RoutineSpec(_Spec):
     schedule: Schedule
     # You answer it: each part of your own is a chat. Otherwise each ends in a few lines
     answered: bool = False
+    # How long your calendar keeps for it, in minutes: of a review alone. None: as it is
+    length_min: Length | None = None
     parts: Annotated[tuple[RoutinePartSpec, ...], Field(max_length=_MOST_PARTS)] = ()
 
     @model_validator(mode="after")
@@ -134,6 +140,10 @@ class RoutineView(_Spec):
     answered: bool
     # Asked for in a chat: it goes on with your yes, once you saw what its first run gave
     asked: bool
+    # How long your calendar keeps for it, in minutes. None: it keeps none
+    length_min: int | None
+    # The goals review without a goal for the year: it doesn't come
+    waits_for_goal: bool
     parts: tuple[RoutinePartView, ...]
 
     @property
@@ -142,6 +152,12 @@ class RoutineView(_Spec):
         return not any(each.is_on for each in self.parts)
 
     @property
+    def rests(self) -> bool:
+        """It has no next time, whatever its schedule says."""
+        return self.empty or self.waits_for_goal
+
+    @property
     def spec(self) -> RoutineSpec:
         parts = tuple(RoutinePartSpec(id=each.id, is_on=each.is_on, part=each.part) for each in self.parts)
-        return RoutineSpec(name=self.name, schedule=self.schedule, answered=self.answered, parts=parts)
+        said = {"name": self.name, "schedule": self.schedule, "answered": self.answered}
+        return RoutineSpec(**said, length_min=self.length_min, parts=parts)

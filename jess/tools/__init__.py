@@ -11,6 +11,7 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
   canceled so. `event_guests`: their guests, invited and removed.
 - `mail`: your emails found, written as drafts, and a message handed over.
 - `routines`: your routines, asked to change by a card, and what comes out of their parts.
+- `goals_reviews`: the goals review, in the same way.
 - `reviews`: the weekly review, opened and settled in a chat.
 - `coaching`: what your week shows, in a chat, and an objective chosen for a week there.
 - `goals`: how your goals go, what measures them and what serves them, in a chat.
@@ -52,6 +53,7 @@ from jess.tools import (
     for_agents,
     free_times,
     goals,
+    goals_reviews,
     grants,
     handing_over,
     import_apps,
@@ -104,6 +106,7 @@ __all__ = [
     "for_agents",
     "free_times",
     "goals",
+    "goals_reviews",
     "grants",
     "handing_over",
     "import_apps",

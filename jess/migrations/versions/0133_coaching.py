@@ -1,8 +1,8 @@
 """
 Coaching: the question it asks, and a day's limit for some days or for one week alone
 
-Revision ID: 0132
-Revises: 0131
+Revision ID: 0133
+Revises: 0132
 Create Date: 2027-01-02
 """
 
@@ -20,8 +20,8 @@ from jess.migrations.user_data import (
     user_id_column,
 )
 
-revision: str = "0132"
-down_revision: str | None = "0131"
+revision: str = "0133"
+down_revision: str | None = "0132"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -104,6 +104,7 @@ FILLING = [
     "plan.write",
     "reviews.keep",
     "reviews.keep_time",
+    "reviews.say_how_it_went",
     "routines.keep",
     "routines.turn_on",
     "send_list.leave",
@@ -220,8 +221,7 @@ async def fill(session: AsyncSession) -> None:
     )
     undone = ReportedGoBack(id=uuid.uuid7(), action=Action.UNDO, outcome="done", happened_at=happened_at)
     await record_going_back(session, undone)
-    tested = ReportedRestoreTest(id=uuid.uuid7(), outcome="passed", happened_at=happened_at)
-    await record_restore_test(session, tested)
+    await record_restore_test(session, ReportedRestoreTest(id=uuid.uuid7(), outcome="passed", happened_at=happened_at))
 
 
 async def fill_calendar(session: AsyncSession) -> None:

@@ -14,6 +14,7 @@ from jess.commands.coaching.questions import keep_question
 from jess.commands.coaching.trying import Try
 from jess.commands.coaching.wording import coach
 from jess.commands.layer import CommandError
+from jess.commands.reviews.kinds import ReviewKind
 from jess.commands.reviews.weeks import nearest_week
 from jess.commands.routines.chaining import start_next
 from jess.commands.routines.rows import routine_of
@@ -23,7 +24,7 @@ from jess.commands.runs.leases import HeldRun, NewRun, RunKind, finish_in
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.db.fencing import RunStoppedError
 from jess.db.pause import JessIsUpdatingError
-from jess.db.review_models import WeeklyReview
+from jess.db.review_models import Review
 from jess.db.routine_models import RoutineRun, RoutineRunPart
 from shared.core.logging import get_logger
 
@@ -53,7 +54,7 @@ async def _ended(held: HeldRun, part: RoutineRunPart, routine: RoutineRun) -> tu
     try:
         async with held.record.transaction() as session:
             zone = await zone_or_utc(session)
-            review = select(WeeklyReview.week).where(WeeklyReview.run_id == routine.run_id)
+            review = select(Review.for_day).where(Review.run_id == routine.run_id, Review.kind == ReviewKind.WEEKLY)
             week = (await session.execute(review)).scalar_one_or_none()
             week = week or await nearest_week(session, routine.created_at)
             facts = await read_facts(session, routine.created_at, week)

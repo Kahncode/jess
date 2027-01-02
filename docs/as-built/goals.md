@@ -42,7 +42,7 @@ Two minutes after a goal is added without a measure, and only on its first day, 
 
 - **Tools,** for a chat alone: `goals_read`, `goals_measure`, `goals_add_reading`, and `goals_serve`, which links what serves a goal or takes the link away. A goal itself is an item, added and changed as any other. An address has the rules of [Tell me when](watching.md#asking).
 - **Routes:** `GET /api/goals` (the open ones, key results in theirs), `GET /api/goals/{id}` (with its last 100 readings), `PUT` and `DELETE /api/goals/{id}/measure`, `POST /api/goals/{id}/readings`.
-- **The weekly review** suggests the next steps of goals that are behind [right after what is due](weekly-review.md), and [the coaching](coaching.md) says which are behind, with their numbers.
+- **[The goals review](goals-review.md)** goes through the goals for the year. **The weekly review** goes through [the others](weekly-review.md#what-is-in-it), asks for the numbers only you know, and suggests the next steps of goals that are behind [right after what is due](weekly-review.md), and [the coaching](coaching.md) says which are behind, with their numbers.
 
 ## Progress of projects
 
@@ -52,4 +52,4 @@ Two minutes after a goal is added without a measure, and only on its first day, 
 
 `tests/test_goals.py`: the line, the work done, measures with their undo, and a project that grew. `tests/test_goal_measures.py`, on an invented web and a fake model: a number that comes in by itself and one that can't be read, a page's words that can do nothing else, the card, and a chat. The order of the suggestions is in `tests/test_weekly_review.py`.
 
-**Not yet:** the goals review, asking you for a number, and screens (M16).
+**Not yet:** screens (M16).

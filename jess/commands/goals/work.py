@@ -66,10 +66,12 @@ class Served:
 
     def work_for(self, goal_id: UUID) -> Work:
         work = Work()
-        for each in self.all_for(goal_id):
-            if self._is_task(each):
-                self._count(work, each)
+        for each in self.tasks_for(goal_id):
+            self._count(work, each)
         return work
+
+    def tasks_for(self, goal_id: UUID) -> set[UUID]:
+        return {each for each in self.all_for(goal_id) if self._is_task(each)}
 
     def branches(self, goal_id: UUID) -> list[UUID]:
         """What it goes forward by: what is in it, then what serves it or a goal in it. The oldest first in each."""

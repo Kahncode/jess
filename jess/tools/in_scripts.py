@@ -88,7 +88,7 @@ _READS = {
     "people_": "the people you know",
     "plan_": "your plan",
     "read_source": "your files",
-    "review_": "your weekly review",
+    "review_": "your reviews",
     "routine": "your routines",
     "rules_": "your settings",
     "search_sources": "your files",

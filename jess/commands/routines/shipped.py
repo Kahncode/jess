@@ -1,5 +1,5 @@
 """
-The routines Jess ships (features §10): the brief, the wrap and the weekly review, with the parts each starts with.
+The routines Jess ships (features §10): the brief, the wrap and the two reviews, with the parts each starts with.
 
 - **There from the start, and off**: you see them with their times on the onboarding's card, or on the card for something
   new when the instance was set up before. Keeping that card turns them on, but for those you turned off on it.
@@ -32,6 +32,8 @@ from jess.db.user import require_user
 
 # The part a later release added to the weekly review (`jess.commands.coaching`)
 COACHING = "coaching"
+# One that the weekly review of a still earlier release doesn't have
+GOALS = "review.goals"
 # The onboarding's step (web/src/routes/setup/steps.ts)
 STEP = "routines"
 
@@ -42,11 +44,13 @@ class _Ships:
     schedule: Schedule
     parts: tuple[str, ...]
     answered: bool = False
+    length_min: int | None = None
 
     @property
     def spec(self) -> RoutineSpec:
         parts = tuple(RoutinePartSpec(part=BuiltInPart(kind=each)) for each in self.parts)
-        return RoutineSpec(name=self.name, schedule=self.schedule, answered=self.answered, parts=parts)
+        said = {"name": self.name, "schedule": self.schedule, "answered": self.answered}
+        return RoutineSpec(**said, length_min=self.length_min, parts=parts)
 
 
 SHIPS = {
@@ -79,8 +83,16 @@ SHIPS = {
     Shipped.WEEKLY_REVIEW: _Ships(
         "Weekly review",
         FollowsHours(follows=Follows.WORK_WEEK_END),
-        ("review.last_week", "review.loose_ends", "review.objectives", COACHING, "review.plan"),
+        ("review.last_week", GOALS, "review.loose_ends", "review.objectives", COACHING, "review.plan"),
         answered=True,
+        length_min=30,
+    ),
+    Shipped.GOALS_REVIEW: _Ships(
+        "Goals review",
+        FollowsHours(follows=Follows.QUARTER_END),
+        ("goals_review.year", "goals_review.last_quarter", "goals_review.stalled", "goals_review.next_quarter"),
+        answered=True,
+        length_min=120,
     ),
 }
 # A brief is for the morning, and a wrap for its day (tech §3.4)
@@ -167,7 +179,8 @@ class AddCoaching(Command[None]):
         await get_routine(session, review.id, lock=True)
         parts = {each.part.kind: each for each in review.spec.parts if isinstance(each.part, BuiltInPart)}
         new = RoutinePartSpec(part=BuiltInPart(kind=COACHING))
-        now = tuple(parts.get(each, new) for each in SHIPS[Shipped.WEEKLY_REVIEW].parts)
+        shipped = SHIPS[Shipped.WEEKLY_REVIEW].parts
+        now = tuple(parts.get(each, new) for each in shipped if each in parts or each == COACHING)
         await write_routine(session, review.spec.model_copy(update={"parts": now}), review)
         return Done(f'Added "Coaching" to the routine "{review.name}"', None)
 
@@ -185,14 +198,18 @@ class AddCoaching(Command[None]):
 async def _review_without_coaching(session: AsyncSession) -> RoutineView | None:
     """As an earlier release shipped it, and nobody changed its parts, nor ever had this one in it."""
     review = await shipped_routine(session, Shipped.WEEKLY_REVIEW)
-    before = [BuiltInPart(kind=each) for each in SHIPS[Shipped.WEEKLY_REVIEW].parts if each != COACHING]
-    if (
-        review is None
-        or [each.part for each in review.parts if each.is_on] != before
-        or len(review.parts) != len(before)
-    ):
+    if review is None or not all(each.is_on for each in review.parts):
         return None
-    was = select(Change.id).where(Change.table_name == "routine_parts", Change.after["kind"].astext == COACHING)
+    now = [each.part for each in review.parts]
+    ours = SHIPS[Shipped.WEEKLY_REVIEW].parts
+    missing = {each for each in ours if BuiltInPart(kind=each) not in now}
+    if not {COACHING} <= missing <= {COACHING, GOALS} or now != [
+        BuiltInPart(kind=each) for each in ours if each not in missing
+    ]:
+        return None
+    # One that was there is one you took out
+    kind = Change.after["kind"].astext
+    was = select(Change.id).where(Change.table_name == "routine_parts", kind.in_(missing))
     return None if (await session.execute(was.limit(1))).first() else review
 
 
