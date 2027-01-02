@@ -30,8 +30,8 @@ One command reads the calendars, plans the week, writes it to the Jess calendar 
 - **What is planned** (`tasks.py`, `lengths.py`): active, unfinished finite tasks and open occurrences, yours or
   together, that aren't waiting, paused or blocked by something that isn't planned. Something with tasks under it gets
   blocks of its own only when it is an objective of these weeks. Nothing is placed while its space is
-  [off](time-off.md#what-is-planned), and the other spaces may then use that space's work windows. The past blocks of a
-  task that can be split count as done.
+  [off](time-off.md#what-is-planned), but for what [you said is fine](time-off.md#what-is-still-fine), and the other
+  spaces may then use that space's work windows. The past blocks of a task that can be split count as done.
 - **Travel** (`trips.py`): the trips of your appointments and of the blocks that don't move are taken time. A task to be
   placed brings its way there and back from home, or from [where you stay on a trip](trips.md#getting-around-there) when
   that is nearer, asked about for noon the next day, and tasks within 2 km of each other may share a trip. Travel that
@@ -108,7 +108,8 @@ New tasks take free time, appointments push blocks aside, and the rest is asked 
   - The routine `plan.check` (`checking.py`), turned on by the worker after the first replan (turned off, it stays off),
     queues it each day at 04:30 UTC to look over the whole plan too, trying again during the day when a calendar can't
     be read.
-  - So does a replan that planned something after its due date, or that leaves a pinned block on something else.
+  - So does a replan that planned something after its due date, that leaves a pinned block on something else, or that
+    found no time for a task that [may ask for one in your time off](time-off.md#what-may-ask).
 - **Without a yes, three things only**, each written as `plan.write`:
   - **A new task for these weeks** (D111), due by the end of the last week planned or an objective of one of the weeks
     planned, takes free time within all of its rules, those "when possible" included. Any other waits for the next
@@ -130,7 +131,8 @@ New tasks take free time, appointments push blocks aside, and the rest is asked 
   - `plan.no_fit`: a task due in the weeks planned that has no time before then, with the ways out that exist. A replan
     raises it too.
   - `plan.moves`: times to say yes to. What would move for an urgent or due task; blocks on something else; a task
-    planned after its due date, with an earlier time, the exception that would give one, or neither.
+    planned after its due date, with an earlier time, the exception that would give one, or neither; a task that only
+    fits [during your time off](time-off.md#what-may-ask), the one such card that expires.
   - Settled in the Week or by the task's own change, the card closes in that change set (`settled.py`), and its undo
     opens it again. A replan and the daily check close those that no longer hold, in a change set of their own
     (`plan.close_cards`). So it does when the blocks it is about move or go, in Jess, in Google or with their finished

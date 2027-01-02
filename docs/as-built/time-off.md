@@ -81,7 +81,8 @@ most recent period with a similar title (most of the words, numbers aside), or e
 
 - **An allowed window** opens its hours to the space's tasks of its modes, if their whole length is known and within its
   longest task. It needs no work window of yours. Hours set on the item, its project or its mode still hold.
-- **Its minutes a day** are a limit nothing breaks, for each window and day.
+- **Its minutes a day** are a limit nothing breaks, for each window and day. A task left out for it alone has the reason
+  `full`, as the limit is none of your scheduling rules.
 - **Blocked hours** win over an allowed window.
 - **Several periods at once:** a time is open when all of them open it. Your rules also decide for a public holiday
   inside the period.
@@ -98,9 +99,10 @@ A task that would miss its due date, of a kind your rules name ("client calls"),
 - **Whether its title is of that kind** is one typed call of the cheap model (`asks.py`, run `time_off.kind_run`),
   answered once for each title and kind and kept in `time_off_asks`. One that fails is asked again by the first daily
   check at least 6 hours later, 3 times at most. Without a yes from it, nothing asks. All it can do is raise the card.
-- **One card** says "… only fits during your time off", with a time. It expires when the time off starts, or, once it
-  has started, shortly before the time asked for. No answer keeps your time off, and so does a no: neither is asked
-  again.
+- **The time** is one block, in a window of yours and at least an hour from now.
+- **One card**, a `plan.moves`, says "… only fits during your time off", with that time. It expires when the time
+  off starts, or, once it has started, shortly before the time asked for. No answer keeps your time off, and so does a
+  no: neither is asked again.
 - **Your yes** places the task and keeps that task and time in `time_off_yeses`, with one undo. It opens nothing else.
 
 ## Public holidays
