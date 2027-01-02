@@ -8089,7 +8089,7 @@ export interface components {
              */
             core_facts: string;
             /** Folders */
-            folders: components["schemas"]["jess__commands__brain__read__FolderView"][];
+            folders: components["schemas"]["FolderView"][];
         };
         /**
          * BreakPerHourRule
@@ -9904,6 +9904,16 @@ export interface components {
             write: boolean;
         };
         /**
+         * DriveFolderView
+         * @description The folder in Drive of a project.
+         */
+        DriveFolderView: {
+            /** Link */
+            link: string;
+            /** Yours */
+            yours: boolean;
+        };
+        /**
          * DriveSees
          * @description What Jess sees, each with all of the one before. Stored: never rename one.
          * @enum {string}
@@ -10467,6 +10477,16 @@ export interface components {
              * Format: uuid
              */
             project_id: string;
+        };
+        /** FolderView */
+        FolderView: {
+            /** Count */
+            count: number;
+            kind: components["schemas"]["PageKind"];
+            /** Pages */
+            pages: components["schemas"]["PageName"][];
+            /** Path */
+            path: string;
         };
         /**
          * Follows
@@ -15058,7 +15078,7 @@ export interface components {
             chosen: string | null;
             /** Files */
             files: components["schemas"]["ProjectFileView"][];
-            folder: components["schemas"]["jess__commands__project_files__reading__FolderView"] | null;
+            folder: components["schemas"]["DriveFolderView"] | null;
             /** Place */
             place: string;
             /** Places */
@@ -19368,16 +19388,6 @@ export interface components {
          * @enum {string}
          */
         jess__commands__automations__Kind: "routine" | "condition" | "follow_up" | "reminder";
-        /** FolderView */
-        jess__commands__brain__read__FolderView: {
-            /** Count */
-            count: number;
-            kind: components["schemas"]["PageKind"];
-            /** Pages */
-            pages: components["schemas"]["PageName"][];
-            /** Path */
-            path: string;
-        };
         /**
          * Outcome
          * @description What became of one thing found in a capture. Stored: never rename one.
@@ -19419,16 +19429,6 @@ export interface components {
          * @enum {string}
          */
         jess__commands__models__roles__Role: "chat" | "planning" | "drafting" | "research" | "vision" | "classifier" | "summaries" | "speech_to_text" | "embeddings" | "text_to_speech";
-        /**
-         * FolderView
-         * @description The folder in Drive of a project.
-         */
-        jess__commands__project_files__reading__FolderView: {
-            /** Link */
-            link: string;
-            /** Yours */
-            yours: boolean;
-        };
         /**
          * Kind
          * @enum {string}

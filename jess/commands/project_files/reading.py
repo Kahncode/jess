@@ -39,7 +39,7 @@ class ProjectFileView(BaseModel):
         return cls.model_validate(row, from_attributes=True)
 
 
-class FolderView(BaseModel):
+class DriveFolderView(BaseModel):
     """The folder in Drive of a project."""
 
     link: str
@@ -57,7 +57,7 @@ class ProjectFilesView(BaseModel):
     # A place worth choosing, while neither you nor its space chose: your Drive, once Jess may keep files there
     suggested: str | None
     # In Drive. Null: there is none yet
-    folder: FolderView | None
+    folder: DriveFolderView | None
     files: list[ProjectFileView]
 
 
@@ -81,7 +81,7 @@ async def list_project_files(session: AsyncSession, project_id: UUID) -> Project
         place=await place_for(session, of_project),
         chosen=chosen,
         suggested=await suggested(session, chosen or await chosen_place(session, space_id=of_project.space_id)),
-        folder=FolderView(link=link, yours=folder.yours) if folder and link else None,
+        folder=DriveFolderView(link=link, yours=folder.yours) if folder and link else None,
         places=list(PLACES),
         files=[ProjectFileView.of(each) for each in await rows_of(session, project_id)],
     )
