@@ -96,7 +96,7 @@ Past its `until`, it isn't sent, and Activity says so. Each message has an id, f
 
 ## Self-check and tests
 
-- `jess doctor --security` has `push-key` and `push-credentials` ([stack](stack.md#jess-doctor---security)).
+- `jess doctor --security` has `push-key` and `push-credentials` ([stack](self-check.md#jess-doctor---security)).
 - [tests/fake_push.py](../../tests/fake_push.py) is a push service with its devices: it checks the signature, and decrypts what it gets. The end-to-end stack runs it as `fake-push`, for the journey of a reminder ([web/e2e/notification.spec.ts](../../web/e2e/notification.spec.ts)).
 - [tests/test_notification_gate.py](../../tests/test_notification_gate.py) is the gate and the quiet hours, on a midnight, a clock change and days without windows; [tests/test_notifications.py](../../tests/test_notifications.py) goes from a card to the phone, with the security test of hidden details; [tests/test_run_invariants.py](../../tests/test_run_invariants.py) what no run can do.
 - [tests/test_push.py](../../tests/test_push.py) is the sending, with the security tests; [tests/test_secrets_push.py](../../tests/test_secrets_push.py) the key in the vault, and the encryption against the standard's own example.

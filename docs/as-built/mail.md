@@ -29,7 +29,11 @@ Reading a connected account's mail and writing drafts in it, with only what you 
 - **Sending** is `messages/send` alone, with the permission to send, and only the very email your yes or your rules allow: `secrets` reads it again and compares its draft, recipients, subject, text, HTML form and files ([how](mail-replies.md#sending)). `drafts/send` is always refused (`effect_not_allowed`), whatever the token allows.
 - **Everything else is refused**, so no email is deleted or moved to the trash or to Spam, and Gmail's settings are neither read nor changed.
 
-**The send probe** ([`send_probe.py`](../../jess_secrets/google/send_probe.py)) says whether an account's token could send. It is `yes` at once when Google granted a permission that sends, asked for or not. Otherwise it calls Gmail's two ways to send with nothing in them, so nothing can leave. A refusal for lack of permission to both is `no`; Google complaining of the empty request is `yes`; any other answer is `not_verified`. It runs once an account is connected, with each test, and for [`jess doctor --security`](stack.md#jess-doctor---security), through `python -m jess send-probe`. The self-check also tries the rules above with requests a compromised `jess` could make ([`mail_probe.py`](../../jess_secrets/google/mail_probe.py), `python -m jess secrets mail-rules`): nothing reaches Google.
+**The send probe** ([`send_probe.py`](../../jess_secrets/google/send_probe.py)) says whether an account's token could send.
+
+- It is `yes` at once when Google granted a permission that sends, asked for or not. Otherwise it calls Gmail's two ways to send with nothing in them, so nothing can leave.
+- A refusal for lack of permission to both is `no`; Google complaining of the empty request is `yes`; any other answer is `not_verified`. It runs once an account is connected, with each test, and for [`jess doctor --security`](self-check.md#jess-doctor---security), through `python -m jess send-probe`.
+- The self-check also tries the rules above with requests a compromised `jess` could make ([`mail_probe.py`](../../jess_secrets/google/mail_probe.py), `python -m jess secrets mail-rules`): nothing reaches Google.
 
 ## Reading
 
@@ -43,7 +47,12 @@ Reading a connected account's mail and writing drafts in it, with only what you 
 
 An address header nested too deep to be read names nobody: the email is kept without it, and those beside it are found.
 
-`emails` holds an email's ids, people, subject and date, whether you sent it, whether it is automatic (a list's, a machine's, or the answer of someone away, by its headers), whether its subject may hold someone else's words, and, for one of yours, whether it [asks for something](mail-follow-ups.md#what-is-followed). Never its text, nor an attachment or its name: they are read when needed and go to no table and no log. `mailboxes`, `mail_labels` and `mail_drafts` hold the reading's place, the ids of the labels, and of each draft its ids, its version and, until it left, [its text](mail-replies.md#kept). No command writes them, so Activity and undo leave them alone. They go with the account when you remove it. [Who you wrote to, and when](people.md#those-you-wrote-to), is taken from the same headers, and stays.
+`emails` holds an email's ids, people, subject and date, whether you sent it, whether it is automatic (a list's, a machine's, or the answer of someone away, by its headers), whether its subject may hold someone else's words, and, for one of yours, whether it [asks for something](mail-follow-ups.md#what-is-followed).
+
+- Never its text, nor an attachment or its name: they are read when needed and go to no table and no log.
+- `mailboxes`, `mail_labels` and `mail_drafts` hold the reading's place, the ids of the labels, and of each draft its ids, its version and, until it left, [its text](mail-replies.md#kept).
+- No command writes them, so Activity and undo leave them alone. They go with the account when you remove it.
+- [Who you wrote to, and when](people.md#those-you-wrote-to), is taken from the same headers, and stays.
 
 ## Whose words
 

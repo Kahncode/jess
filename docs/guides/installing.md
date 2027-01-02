@@ -205,11 +205,18 @@ Backups also go to a bucket you own once you set it up in Settings, Backups, eve
 
 ## Running it again
 
-Run the same command again at any time: it reviews the server, offers the fixes still missing, and changes only what differs from what it would install. It never replaces a secret (it may fix the secret's owner and mode) and never touches what is inside `db/`, `data/`, `vault/`, `config/vault-key/`, `config/egress-keys/`, `config/run-tokens/`, `config/sandbox-ca/`, `captures/`, `sources/`, `imports/`, `workspaces/` or the four folders of `backups/`. When there was nothing to change, it says so. It prints a new setup code, which replaces the last one; your passkeys keep working as long as the server's name on the tailnet stays the same.
+Run the same command again at any time: it reviews the server, offers the fixes still missing, and changes only what differs from what it would install.
+
+- It never replaces a secret (it may fix the secret's owner and mode) and never touches what is inside `db/`, `data/`, `vault/`, `config/vault-key/`, `config/egress-keys/`, `config/run-tokens/`, `config/sandbox-ca/`, `captures/`, `sources/`, `imports/`, `workspaces/` or the four folders of `backups/`.
+- When there was nothing to change, it says so. It prints a new setup code, which replaces the last one; your passkeys keep working as long as the server's name on the tailnet stays the same.
 
 ## Updates
 
-The instance updates itself: `jess-update.timer` runs `jess update --scheduled` nightly (03:00, within an hour), and the service also runs at every boot, so an update a reboot interrupted is finished or rolled back. That run follows the mode chosen in Jess, under Settings, Updates: **Install it at night** (the default) installs the newest signed release; **Ask me first** offers it on a card in the Inbox, and installs it in a later run only after "Install it tonight" for that exact version and image. When Jess can't be reached, or its mode or answer can't be read, the timer installs nothing and records why. To check more often, set `JESS_UPDATE_EVERY` in `config/.env`, then run `sudo jess update` once to apply it:
+The instance updates itself: `jess-update.timer` runs `jess update --scheduled` nightly (03:00, within an hour), and the service also runs at every boot, so an update a reboot interrupted is finished or rolled back.
+
+- That run follows the mode chosen in Jess, under Settings, Updates: **Install it at night** (the default) installs the newest signed release; **Ask me first** offers it on a card in the Inbox, and installs it in a later run only after "Install it tonight" for that exact version and image.
+- When Jess can't be reached, or its mode or answer can't be read, the timer installs nothing and records why.
+- To check more often, set `JESS_UPDATE_EVERY` in `config/.env`, then run `sudo jess update` once to apply it:
 
 | `JESS_UPDATE_EVERY` | The timer |
 | --- | --- |
@@ -246,4 +253,8 @@ Generated passwords and tokens are written straight into their files, and an aut
 
 The decisions are separate from the system calls. `server.py` reads the facts; `review.py`, `fixes.py`, `ssh.py`, `layout.py`, `stack.py`, `tailnet.py` and `host_tools.py` turn them into actions (`actions.py`): plain data that `--dry-run` lists and the run applies one at a time through a `Machine`. Only `system.py` touches the server. The tests (`host/tests/test_install*.py`) run the installer against a fake machine, without Docker or root: the owners and modes, a second run, `--dry-run`, declined fixes, SSH, a failed verification, unsupported systems and secrets.
 
-CI's `install` job runs it for real on a disposable runner, with Tailscale and cosign faked (`tests/host/fake_tailscale.py`, `fake_cosign.py`) and the image built from the change, served by a local registry that also stands for an unrelated container: Jess becomes healthy, the folders match tech §1.14, the self-check passes, the recovery kit holds the vault's key for root alone and a new key makes a new kit, a wrong key leaves Jess running until `jess new-vault`, the unrelated container and Docker are untouched, and a second run and `--dry-run` change nothing. With the passkey made there, Jess goes back to a time and undoes it. The restore test passes, fails while the bucket is damaged, and leaves nothing. At the end the machine is emptied, and `jess restore` brings Jess back from a bucket (`tests/host/fake_s3.py`) with the kit: the last data and files, the same passkey, and the vault.
+CI's `install` job runs it for real on a disposable runner, with Tailscale and cosign faked (`tests/host/fake_tailscale.py`, `fake_cosign.py`) and the image built from the change, served by a local registry that also stands for an unrelated container: Jess becomes healthy, the folders match tech §1.14, the self-check passes, the recovery kit holds the vault's key for root alone and a new key makes a new kit, a wrong key leaves Jess running until `jess new-vault`, the unrelated container and Docker are untouched, and a second run and `--dry-run` change nothing.
+
+- With the passkey made there, Jess goes back to a time and undoes it.
+- The restore test passes, fails while the bucket is damaged, and leaves nothing.
+- At the end the machine is emptied, and `jess restore` brings Jess back from a bucket (`tests/host/fake_s3.py`) with the kit: the last data and files, the same passkey, and the vault.

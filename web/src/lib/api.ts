@@ -1,4 +1,4 @@
-// Calls to Jess's API (docs/guides/backend.md, The API's guard). A write carries the CSRF header and an idempotency
+// Calls to Jess's API (docs/guides/api.md, The API's guard). A write carries the CSRF header and an idempotency
 // key, the same on each try: when the network fails, it is sent again, and the server answers a repeat with the first
 // answer, so it never applies twice. The browser adds its Origin, which the API checks against Jess's address.
 
