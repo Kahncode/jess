@@ -247,6 +247,9 @@ Test with `fakeSound()` and `sound(seconds)` of `web/src/test/fake-sound.ts`.
     the bottom.
 - **Space switcher:** `<SpaceSwitcher />` (`web/src/shell/space-switcher.tsx`) in a list's filters, and `useSpace()`
   (`web/src/shell/space.ts`): the space chosen on this device, or null for all. Every list filters by it.
+- **A view's filters:** never write another filter for a view of items. `useView` and `<ViewBar />`
+  (`web/src/routes/views/`) give it the address, the filters and the views you keep; `finder()` says which items match
+  ([as built](../as-built/views.md)).
 
 ## Installing and offline
 

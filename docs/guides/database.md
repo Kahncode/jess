@@ -52,6 +52,7 @@ All are imported by `models.py`.
 | Module | Holds |
 | --- | --- |
 | `jess/db/item_models.py` | items and their side tables |
+| `jess/db/kept_view_models.py` | [the views you keep](../as-built/views.md#the-views-you-keep) |
 | `jess/db/decision_models.py` | decision cards |
 | `jess/db/change_models.py` | change sets |
 | `jess/db/agent_models.py` | the [keys of your other agents](../as-built/agent-keys.md) and what they work on |

@@ -7,9 +7,9 @@ What there is to do, and when. Part of the [front end](frontend.md).
 `web/src/routes/projects/`, from `plan-projects.js` and the item page's sources: every item of the user fetched once
 (pages of 2,000) and followed live, then filtered and grouped in the browser, so a filter answers at once.
 
-- The views that need no planned time (All, Waiting on someone, Jess is doing, Due this month, overdue included) with
-  their counts; the filters space, project, label, who and status, kept in the address with the item open
-  (`?view=&space=&project=&label=&who=&status=&open=`), the space also chosen on the device as the switcher does.
+- The views, the app's own and yours, with their counts, and the filters, kept in the address with the item open:
+  [Views](views.md).
+- When each task is planned next, or "No time yet".
 - The open tasks by their nearest project, with its progress and the line "Next:" (`next-step.tsx`:
   [its next step](next-step.md) and when, or on whom it waits; under a goal or a task with steps too, and on the page),
   the tasks on their own, then the goals; a ticked task stays where it is.
@@ -21,8 +21,7 @@ What there is to do, and when. Part of the [front end](frontend.md).
 - Ticking a repeating task finishes its current time: the row is drawn done, then the next time takes its place.
 - Each of these writes says its line in the voice's words, with Undo (`time-writes.ts`, `useWrite`'s `said`).
 - On a phone, Views and Filter above the list, and the page in its place.
-- Not yet: the timeline, planned times and the views that need them (M5), views made by asking, Talk, stopping a repeat
-  from the page, and files.
+- Not yet: the timeline, Talk, stopping a repeat from the page, and files.
 
 ## The page of an item
 
@@ -162,7 +161,8 @@ on a phone, from the [calendar copy](calendars.md#the-calendar-copy), read a per
   their page. Their words are plain text and only an `https` address is a link (`web/src/components/outside-link.tsx`).
 - A period the copy doesn't cover says so.
 - Its second tab is the week's [objectives](weekly-objectives.md#the-objectives-tab).
-- Not yet: Talk it over (M6), time off and trips (M17), filters (M18).
+- The list's filters are over the week too, where what they don't find is [faded](views.md#in-the-week).
+- Not yet: Talk it over (M6), time off and trips (M17).
 
 ### The plan on the week
 
