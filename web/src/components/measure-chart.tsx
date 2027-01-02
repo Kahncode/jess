@@ -87,8 +87,9 @@ export function MeasureChart(props: MeasureChartProps) {
           <line className="ahead" x1={lastX} y1={lastY} x2={x(target.at)} y2={y(target.value)} />
         )}
         <polyline className="been" points={line} />
-        {points.map(({ at, value }) => (
-          <circle key={at} className="reading" cx={x(at)} cy={y(value)} r="4" />
+        {/* By its place: two readings can be of the same time */}
+        {points.map(({ at, value }, index) => (
+          <circle key={index} className="reading" cx={x(at)} cy={y(value)} r="4" />
         ))}
         {target.at !== null && (
           <>
@@ -108,8 +109,8 @@ export function MeasureChart(props: MeasureChartProps) {
         </text>
       </svg>
       <ol className="sr-only">
-        {points.map(({ at, text }) => (
-          <li key={at}>{text}</li>
+        {points.map(({ text }, index) => (
+          <li key={index}>{text}</li>
         ))}
       </ol>
     </figure>

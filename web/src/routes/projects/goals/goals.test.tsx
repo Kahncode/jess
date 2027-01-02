@@ -100,6 +100,21 @@ it("moves the number and the chart with a reading, says it is behind, and undoes
   expect(await screen.findByText("On track")).toBeVisible();
 });
 
+it("shows each reading once when a past day is given again", async () => {
+  const twice = [reading("2026-12-05", 5), reading("2026-12-01", 4.5), reading("2026-12-01", 4)];
+  const { held } = show(goal("g1", { ...AT_FOUR, readings: twice }));
+  renderAt("/projects/g1");
+  const progress = await screen.findByRole("region", { name: "Progress" });
+  expect(await within(progress).findAllByRole("listitem")).toHaveLength(3);
+
+  held.goal = { ...held.goal, readings: [...twice, reading("2026-11-20", 3)] };
+  act(() => {
+    FakeEventSource.latest().emit("changed", { tables: ["measure_readings"] });
+  });
+  expect(await within(progress).findByText(/: 3 km$/)).toBeInTheDocument();
+  expect(within(progress).getAllByRole("listitem")).toHaveLength(4);
+});
+
 it("asks on its page how to measure a goal with no number, as the Inbox does", async () => {
   const question = card(
     "c1",
