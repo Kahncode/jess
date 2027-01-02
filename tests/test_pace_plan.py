@@ -19,10 +19,13 @@ from jess.commands.planning.ways_out import MoveToNextWeek
 from jess.commands.scheduling.kinds import LimitDayRule
 from jess.commands.scheduling.rules import AddRule
 from jess.commands.series import clock
+from jess.commands.time_off.adding import RecordTimeOff
+from jess.db.calendar_models import CalendarEventRow
 from jess.db.database import Database
 from jess.db.pace_models import BlockChange, DayTime, FinishedTask, LearnedCapacity
 from jess.settings import JessSettings
 from tests.databases import ScratchDatabase, libpq
+from tests.fake_calendar import ME
 from tests.planning_desk import PlanningDesk, a_trip, at, planning_desk
 
 
@@ -115,6 +118,19 @@ async def test_a_time_an_event_took_isnt_your_slip(desk: PlanningDesk) -> None:
     await night(desk, at(26, 4))
     usual = (await learned(desk))["usual_day"]
     assert (usual["days"], usual["minutes"] < 480) == (1, True)
+
+
+async def test_an_ordinary_event_that_is_time_off_is_no_meeting(desk: PlanningDesk) -> None:
+    desk.busy("Call", at(24, 9), at(24, 10))
+    desk.busy("Ski week", at(24, 0), at(25, 0))
+    await desk.desk.copy.sync(desk.now)
+    (ski,) = [each for each in await desk.desk.rows(CalendarEventRow) if each.title == "Ski week"]
+    off = {"calendar_id": ME, "event_id": ski.external_id, "space_id": desk.api.space}
+    days = {"starts_at": at(24, 0), "ends_at": at(25, 0)}
+    await desk.run(RecordTimeOff.model_validate({"effect_id": uuid7(), "summary": "Off"} | off | days))
+    await night(desk, at(25, 4))
+    meetings = {row.day: row.minutes for row in await desk.desk.rows(DayTime) if row.what == "meetings"}
+    assert meetings[date(2026, 12, 24)] == 60
 
 
 async def usually(desk: PlanningDesk, **learned: Any) -> None:  # noqa: ANN401

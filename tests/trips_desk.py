@@ -64,6 +64,9 @@ class TripsDesk:
 
     async def look(self, *answers: Reply) -> None:
         """The routine, with what the model says each time it is asked."""
+        # Whether what was put for whole days is time off is asked apart, after the sync: not here
+        self.mail.models.answers = [calls("final_result", time_off=False)]
+        await self.mail.work()
         self.mail.models.answers = list(answers)
         async with self.mail.session() as session:
             await ROUTINE.script(session)

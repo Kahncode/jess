@@ -40,6 +40,8 @@ class Account:
     drive: FakeDrive = field(default_factory=FakeDrive)
     # A search finds them once an empty one had Google load them
     contacts_ready: bool = False
+    # Of a company or a school: only these have out of office events
+    for_work: bool = False
     # The calendars Jess made: `calendar.app.created` reaches no other
     made_by_app: set[str] = field(default_factory=set)
     _events: dict[str, Synced] = field(default_factory=dict)

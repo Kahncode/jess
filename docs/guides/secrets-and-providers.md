@@ -144,8 +144,12 @@ provider's:
   never stored (D89, [as built](../as-built/travel.md#travel-times)): only when a
   [travel block](../as-built/travel.md#travel-blocks) starts and ends is.
 - **Your calendars' events** are read from Jess's copy, never from the provider. For planning, use `busy_time` of
-  `jess/commands/calendars/busy.py` and nothing else: it syncs first, and refuses when a calendar can't be read. An
-  event with `untrusted` set holds someone else's words (tech §1.3).
+  `jess/commands/calendars/busy.py` and nothing else: it syncs first, and refuses when a calendar can't be read.
+  - A range with `time_off` is in the way of one space alone: leave it out with `for_every_space`
+    (`jess/commands/planning/taken.py`).
+  - Ask `off_times` (`jess/commands/time_off/off.py`) when each space is off, public holidays included ([as
+    built](../as-built/time-off.md#what-is-planned)).
+  - An event with `untrusted` set holds someone else's words (tech §1.3).
 - **To write Jess's own events**, use `write_events` of `jess/commands/calendars/writing.py` and nothing else: it takes
   the events, each with the version Jess read (`EventWrite`), and the command that records them, which must change a
   row, such as `LinkBlocks` for the blocks' events.

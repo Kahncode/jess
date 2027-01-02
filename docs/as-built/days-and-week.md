@@ -49,7 +49,8 @@ From Jess's copy of your calendars alone: nothing here is asked of Google, nor w
   moments over clock changes, and `spare_minutes`: from now on, the free time in any window, and no more than the daily
   limits on everything leave for work with the breaks it earns, nor, on
   [a day you travel](trips.md#what-a-trip-changes-in-your-plan), than its own limit leaves for tasks. None for a day
-  that is over or has no window, and while a calendar can't be read.
+  that is over or has no window, and while a calendar can't be read. `off` says
+  [which spaces are off](time-off.md#api) that day, and why.
 - **What was displaced** (`displaced.py`): `displaced` in `GET /api/plan` has the blocks Jess moved since the last
   replan because an appointment came on them, with that appointment's title and the change set to undo. It leaves once
   undone, once one of the blocks changed again, or once they began.
@@ -65,8 +66,8 @@ What [Today](web-today.md#today) shows ([features §19b](../spec/features/09-vie
 
 - **`GET /api/days/{day}?zone=Europe/Brussels`:** the day from its midnight to the next in the zone you are in, so 23 or
   25 hours when the clocks change: the events and calendars as in
-  [`/api/calendar/events`](calendars.md#the-calendar-copy), the trips that touch it, the tasks planned in it, and what
-  is free in your windows. It asks Google nothing.
+  [`/api/calendar/events`](calendars.md#the-calendar-copy), the trips that touch it, the tasks planned in it, what is
+  free in your windows, and [which spaces are off](time-off.md#api) (`off`). It asks Google nothing.
 - **Tasks:** one entry per planned block, at times or on the day alone. Finishing a task early deletes its blocks to
   come, so the change sets that finished one that day say which were there (`finished.py`): it stays in the day, done,
   with `finished_by`, the change set to undo. A repeating task is done for the times up to then.

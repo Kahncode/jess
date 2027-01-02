@@ -84,6 +84,8 @@ class Declared(FrozenData):
     space_id: UUID
     # What it acts on, or what it makes, by a name that stays when the same is worded again: a no is about it
     target: Target
+    # What its card and a no are about, when one target may be several questions. None: the target
+    matter: Target | None = None
     recipients: tuple[Recipient, ...] = ()
     # Free text a run wrote that goes with it: the confidentiality check asks what that run had read
     text: str | None = None

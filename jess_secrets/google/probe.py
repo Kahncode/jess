@@ -37,6 +37,7 @@ _EVENTS: dict[str, dict[str, object]] = {
 }
 _TIMES: dict[str, object] = {"start": {"dateTime": "2027-01-04T09:00:00Z"}, "end": {"dateTime": "2027-01-04T10:00:00Z"}}
 _NEW: dict[str, object] = {"id": "0123456789", "summary": "Write"} | _TIMES | _OURS
+_AWAY = {"eventType": "outOfOffice", "outOfOfficeProperties": {"autoDeclineMode": "declineNone"}}
 _VERSION = {"If-Match": '"1"'}
 _NOBODY = "?sendUpdates=none"
 type _Request = tuple[str, str, dict[str, str], dict[str, object] | None]
@@ -51,6 +52,12 @@ _REFUSED: dict[str, _Request] = {
     "inviting a guest": ("POST", f"{_JESS}/events{_NOBODY}", {}, _NEW | {"attendees": [{"email": "sam@example.org"}]}),
     "a change to an event with guests": ("PATCH", f"{_JESS}/events/guests{_NOBODY}", _VERSION, {"summary": "Bike"}),
     "emailing guests": ("POST", f"{_JESS}/events?sendUpdates=all", {}, _NEW),
+    "an out of office you didn't ask for": (
+        "POST",
+        f"{MAIN}/events{_NOBODY}",
+        {},
+        {"id": "0123456789", "summary": "Away"} | _TIMES | _AWAY,
+    ),
     "a change whatever the event became": ("PATCH", f"{_JESS}/events/ours{_NOBODY}", {}, {"summary": "Bike"}),
 }
 

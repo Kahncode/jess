@@ -10,11 +10,11 @@ from collections.abc import Callable
 
 from jess_secrets.errors import RefusedAddressError
 from jess_secrets.google.event_forms import Guest, Kept, Write
-from shared.calendar_contract import WITH_GUESTS, EventChange, OwnEventAction, event_target
+from shared.calendar_contract import MAIN, WITH_GUESTS, EventChange, OwnEventAction, event_target
 from shared.effect_contract import Claim, address_key
 
 _ACTIONS = frozenset(OwnEventAction)
-_CREATES = frozenset({OwnEventAction.CREATE, OwnEventAction.CREATE_WITH_GUESTS})
+_CREATES = frozenset({OwnEventAction.CREATE, OwnEventAction.CREATE_WITH_GUESTS, OwnEventAction.CREATE_TIME_OFF})
 _TEXTS = ("title", "description", "place")
 
 
@@ -36,7 +36,14 @@ def _invites(change: EventChange) -> bool:
 
 
 def _creates(change: EventChange) -> bool:
-    return not change.brings_back and not change.deletes and not change.removes_guests
+    return not (change.brings_back or change.deletes or change.removes_guests or change.out_of_office)
+
+
+def _takes_time_off(change: EventChange) -> bool:
+    """Out of office at times, or an ordinary event on whole days."""
+    on_days = change.starts is not None and change.starts.on is not None
+    ordinary = change.model_copy(update={"out_of_office": False})
+    return _creates(ordinary) and not _invites(change) and change.out_of_office != on_days
 
 
 def _adds(change: EventChange) -> bool:
@@ -55,6 +62,7 @@ def _cancels(change: EventChange) -> bool:
 _SHAPES: dict[OwnEventAction, Callable[[EventChange], bool]] = {
     OwnEventAction.CREATE: lambda change: _creates(change) and not _invites(change),
     OwnEventAction.CREATE_WITH_GUESTS: lambda change: _creates(change) and _invites(change),
+    OwnEventAction.CREATE_TIME_OFF: _takes_time_off,
     OwnEventAction.MOVE: _moves,
     OwnEventAction.MOVE_WITH_GUESTS: _moves,
     OwnEventAction.CHANGE: _changes,
@@ -82,6 +90,7 @@ def check_named(write: Write, effect: Claim) -> None:
         or (action in _CREATES) != creates
         or (action is OwnEventAction.PUT_BACK and effect.grant is None)
         or write.about_item
+        or (change.out_of_office and write.calendar_id != MAIN)
     ):
         raise RefusedAddressError
     if creates:

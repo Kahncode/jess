@@ -14,9 +14,9 @@ The screens: [Connections](web-connections.md), [the onboarding](web-settings.md
   commands.
   - Its name in the vault is `google:<id>`, and the inventory's secrets with that name are its own, listed with it. It
     starts `broken`, `not_signed_in`.
-  - Removing a space with `move_to` moves its connections too. Until its first sign-in, `PATCH /api/connections/{id}`
-    changes its kind or space (`409 signed_in_already` afterwards); another kind is another app, so its client ID and
-    secret are deleted.
+  - Removing a space with `move_to` moves its connections too, but not its [time off](time-off.md), which ends. Until
+    its first sign-in, `PATCH /api/connections/{id}` changes its kind or space (`409 signed_in_already` afterwards);
+    another kind is another app, so its client ID and secret are deleted.
 - **Its app:** `POST /api/connections/{id}/client/fields` opens a secure field for
   `{"client_id": …, "client_secret": …}`, kept as one secret of kind `oauth_client`. No other field takes that kind, nor
   `oauth_token`: a token comes from a sign-in only. A sign-in belongs to the app it was made with: with another client
@@ -136,6 +136,8 @@ What is in the calendars, and your busy time (tech §2.3, D68, D77; migration 00
     for what arrived, and the meetings that ended count as [contacts with their guests](people.md#when-you-last-spoke).
   - The cards of [agreed meetings](mail-sorting.md#agreed-meetings) that are in the calendar close, and the
     [times offered](days-and-week.md#free-times-for-a-meeting) are looked at again.
+  - [Time off](time-off.md) follows its events as each calendar is saved, and events that may be time off are looked for
+    after the sync.
   - [Your trips](trips.md#when-the-calendar-changes) follow their flights and stays.
 - **Nothing is deleted when a sign-in ends:** the rows and the tokens stay, and the next sign-in goes on from them. A
   calendar that left the account's list goes, with its events.
@@ -147,6 +149,7 @@ What is in the calendars, and your busy time (tech §2.3, D68, D77; migration 00
   - Free and declined events, and those without length, don't count; tentative and unanswered ones do.
   - The same meeting (one `uid` at one time) in several calendars is one range.
   - `out_of_office` is for your own absences: those on an account's main calendar.
+  - `time_off` is for an event that makes a space off ([time off](time-off.md)): a plan avoids it for that space alone.
   - An account you never signed in to is left out.
   - `copied_busy_time` answers the same from the copy as it is, for who has just had it synced.
 - **Untrusted** (`is_untrusted` in `saving.py`): an event is trusted only when its author is one of your accounts, one

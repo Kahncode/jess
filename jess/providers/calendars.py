@@ -73,9 +73,20 @@ class CalendarProvider(Protocol):
     # `ProviderError`. After `UnreachableError` it may have been written all the same: only reading the event tells
 
     async def create_event(
-        self, calendar: CalendarRef, event_id: str, content: EventContent, *, guests: Sequence[str] = ()
+        self,
+        calendar: CalendarRef,
+        event_id: str,
+        content: EventContent,
+        *,
+        guests: Sequence[str] = (),
+        out_of_office: bool = False,
     ) -> str:
-        """A new event, under an id Jess chose (letters a to v and digits). Its guests are emailed. Its version."""
+        """
+        A new event, under an id Jess chose (letters a to v and digits). Its guests are emailed. Its version.
+
+        `out_of_office`: of that kind, on the main calendar, at times. It declines no one. `WriteRefusedError` where the
+        account has none.
+        """
         ...
 
     async def change_event(self, calendar: CalendarRef, event_id: str, etag: str, content: EventContent) -> str:

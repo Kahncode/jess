@@ -19,6 +19,8 @@ from shared.sign_in_contract import Permission
 
 _CALENDARS = "https://www.googleapis.com/calendar/v3/calendars"
 _NOBODY_EMAILED, _GUESTS_EMAILED = {"sendUpdates": "none"}, {"sendUpdates": "all"}
+# Without this mode, Google declines the meetings of those days by itself
+_OUT_OF_OFFICE = {"eventType": "outOfOffice", "outOfOfficeProperties": {"autoDeclineMode": "declineNone"}}
 _ABOUT = "Jess plans your tasks here. Keep the line below: it is how Jess finds this calendar again."
 # The event isn't the one the write was for, or no longer there; on a new one, its id is taken
 _ANOTHER_VERSION = frozenset(
@@ -72,9 +74,15 @@ class Writing:
         return kept_event(event)
 
     async def create_event(
-        self, calendar: CalendarRef, event_id: str, content: EventContent, *, guests: Sequence[str] = ()
+        self,
+        calendar: CalendarRef,
+        event_id: str,
+        content: EventContent,
+        *,
+        guests: Sequence[str] = (),
+        out_of_office: bool = False,
     ) -> str:
-        body = {"id": event_id} | _body(content)
+        body = {"id": event_id} | _body(content) | (_OUT_OF_OFFICE if out_of_office else {})
         if guests:
             body["attendees"] = [{"email": each} for each in guests]
         told = _GUESTS_EMAILED if guests else _NOBODY_EMAILED
