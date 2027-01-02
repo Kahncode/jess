@@ -67,6 +67,11 @@ RUN_COMMANDS = frozenset(
         "reviews.keep",
         "reviews.finish",
         "reviews.skip",
+        # And the goals review
+        "reviews.say_how_it_went",
+        "reviews.keep_quarter",
+        "reviews.end_goal",
+        "reviews.add_year_goal",
         # Who it is with. When a person can be reached, and what is known of them, is yours to say
         "items.set_people",
         "people.start_page",

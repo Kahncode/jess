@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import type { Schemas } from "@/api/client";
 import { renderAt } from "@/test/app";
 import { card, fakeJess } from "@/test/fake-jess";
 import { fakeReview, planRun, scored, weeklyReview } from "@/test/fake-weekly-review";
@@ -111,6 +112,36 @@ it("says what is ready and what is left for you on what you never get to", async
   await screen.findByText(
     "Done by me: fill in the form. Left for you: Take the photo, Sign the form.",
   );
+});
+
+it("asks for a number only you know, and sends it as one", async () => {
+  const [loose] = weeklyReview().loose_ends;
+  const goal = { value: 200, measure: { name: "Saved" } } as Schemas["GoalNumber"];
+  const asked = {
+    ...loose,
+    about: "number",
+    item: { id: "house", title: "Save for a house" },
+    answers: ["said", "wait"],
+    goal,
+  } as Schemas["QuestionView"];
+  const { chats } = fakeReview(weeklyReview({ objectives: [], loose_ends: [asked] }));
+  renderAt("/review");
+  await part("Loose ends");
+  expect(screen.getByText("One number only you know.")).toBeInTheDocument();
+  expect(screen.getByText("Save for a house: where is Saved now?")).toBeInTheDocument();
+
+  const save = async (value: string) => {
+    fireEvent.click(await screen.findByRole("button", { name: "Tell you the number" }));
+    fireEvent.change(await screen.findByLabelText("The number"), { target: { value } });
+    tap("Save");
+  };
+  await save("a lot");
+  expect(await screen.findByText("That isn't a number.")).toBeInTheDocument();
+  await save("1 200,5");
+  expect(await screen.findByText("It is at 200")).toBeInTheDocument();
+  expect(chats.writes).toEqual([
+    ["POST /api/reviews/r1/questions/q1", { answer: "said", value: 1200.5 }],
+  ]);
 });
 
 it("keeps the focus on the plan's title while it runs, and once it is written", async () => {

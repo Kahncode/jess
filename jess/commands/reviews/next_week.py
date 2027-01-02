@@ -26,12 +26,13 @@ from jess.commands.objectives.commands import SuggestedIds, choose, dismiss, ope
 from jess.commands.objectives.views import Chosen, Objective, read_week
 from jess.commands.objectives.weeks import WEEK, same_week
 from jess.commands.planning.days import read_days
+from jess.commands.reviews.kinds import ReviewKind
 from jess.commands.reviews.last_week import How, read_last_week
 from jess.commands.reviews.loose_ends import taken_on
 from jess.commands.reviews.rows import get_open, previous
 from jess.db.item_models import Item, ItemLink
 from jess.db.planning_models import WeekObjective
-from jess.db.review_models import ReviewLeftOut, WeeklyReview
+from jess.db.review_models import Review, ReviewLeftOut
 from jess.db.series_models import Series
 from jess.db.user import require_user
 
@@ -71,7 +72,7 @@ class NextWeek(BaseModel):
     free_min: int | None
 
 
-async def read_next_week(session: AsyncSession, review: WeeklyReview, now: datetime) -> NextWeek:
+async def read_next_week(session: AsyncSession, review: Review, now: datetime) -> NextWeek:
     chosen = await read_week(session, review.week)
     kept = {each.item.id for each in chosen.objectives}
     suggestions = await _suggestions(session, review, chosen.suggestions, kept)
@@ -95,7 +96,7 @@ def left_of(item: ItemSummary) -> int | None:
     return item.estimate_min
 
 
-async def _left_out(session: AsyncSession, review: WeeklyReview | None) -> set[UUID]:
+async def _left_out(session: AsyncSession, review: Review | None) -> set[UUID]:
     if review is None:
         return set()
     query = select(ReviewLeftOut.item_id).where(ReviewLeftOut.review_id == review.id)
@@ -103,7 +104,7 @@ async def _left_out(session: AsyncSession, review: WeeklyReview | None) -> set[U
 
 
 async def _suggestions(
-    session: AsyncSession, review: WeeklyReview, carried: list[Chosen], kept: set[UUID]
+    session: AsyncSession, review: Review, carried: list[Chosen], kept: set[UUID]
 ) -> list[Suggested]:
     done = {each.item.id for each in await read_last_week(session, review.week) if each.how is How.DONE}
     # One you took out is no longer carried over: that is kept on its last choice
@@ -212,6 +213,16 @@ async def _suggested(session: AsyncSession, tree: Tree, week: date, new: dict[UU
     ]
 
 
+async def leave_out(session: AsyncSession, review: Review, left: set[UUID]) -> None:
+    """What you took out, in a command: it isn't suggested again."""
+    known = select(ReviewLeftOut.item_id).where(ReviewLeftOut.review_id == review.id)
+    there = select(Item.id).where(Item.id.in_(left), Item.id.not_in(known)).order_by(Item.id)
+    ids = {"user_id": await require_user(session), "review_id": review.id}
+    rows = [{"id": uuid.uuid7(), "item_id": each} | ids for each in (await session.execute(there)).scalars()]
+    if rows:
+        await session.execute(insert(ReviewLeftOut), rows)
+
+
 class KeepObjectives(Command[None]):
     """
     Next week's objectives, settled: those kept are chosen, those left are not, nor suggested at the next review.
@@ -225,7 +236,7 @@ class KeepObjectives(Command[None]):
     left: SuggestedIds = ()
 
     async def apply(self, session: AsyncSession) -> Done[None]:
-        review = await get_open(session, self.review_id)
+        review = await get_open(session, self.review_id, ReviewKind.WEEKLY)
         kept, left = list(dict.fromkeys(self.kept)), set(self.left) - set(self.kept)
         if kept:
             await open_items(session, kept)
@@ -235,16 +246,8 @@ class KeepObjectives(Command[None]):
         if left:
             await session.execute(delete(WeekObjective).where(WeekObjective.item_id.in_(left), same_week(review.week)))
             await dismiss(session, left, review.week)
-            await self._leave_out(session, review, left)
+            await leave_out(session, review, left)
         return Done(f"Kept {len(kept)} and left {len(left)} for the week of {review.week.isoformat()}", None)
-
-    async def _leave_out(self, session: AsyncSession, review: WeeklyReview, left: set[UUID]) -> None:
-        known = select(ReviewLeftOut.item_id).where(ReviewLeftOut.review_id == review.id)
-        there = select(Item.id).where(Item.id.in_(left), Item.id.not_in(known)).order_by(Item.id)
-        ids = {"user_id": await require_user(session), "review_id": review.id}
-        rows = [{"id": uuid.uuid7(), "item_id": each} | ids for each in (await session.execute(there)).scalars()]
-        if rows:
-            await session.execute(insert(ReviewLeftOut), rows)
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:

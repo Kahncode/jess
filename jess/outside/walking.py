@@ -15,6 +15,7 @@ from jess.commands.decisions.beside import FoundIn
 from jess.commands.imports.words import PieceWords
 from jess.commands.items.labels import LabelView
 from jess.commands.mcp.using import ServiceAnswer
+from jess.commands.reviews.goals.next_quarter import SuggestedObjective
 from jess.commands.routines.kinds import PartRow
 from jess.commands.sources.views import SourceFile, SourcePassage
 from jess.outside.sources import DECLARED, Whose, words_of
@@ -109,6 +110,8 @@ def _row(value: BaseModel) -> FoundIn:  # noqa: PLR0911 - one for each type
         # Each by itself: one that seems to give orders doesn't hold back the others
         place = value.link.to if value.link and value.link.to in {"item", "event"} else "tool"
         return FoundIn.model_validate({"place": place, "name": value.text})
+    if isinstance(value, SuggestedObjective):
+        return found_in(value.source_id, value.title)
     if isinstance(value, PieceWords):
         # Each by itself, as above
         return FoundIn(place="import", id=value.import_id, name=value.path)

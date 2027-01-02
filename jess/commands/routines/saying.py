@@ -28,6 +28,7 @@ _FOLLOWS = {
     Follows.FIRST_WINDOW: "When your first window of the day starts",
     Follows.WORK_END: "When work ends",
     Follows.WORK_WEEK_END: "Two hours before your work week ends",
+    Follows.QUARTER_END: "When work starts, on the first work day of each quarter's last week",
 }
 _NEW_PAGES = {"each_time": "a new page each time, from", "each_week": "a new page each week, from", None: "on"}
 
@@ -40,6 +41,8 @@ async def schedule_words(session: AsyncSession, schedule: Schedule) -> str:
     days = ", ".join(_DAYS[day] for day in schedule.days)
     if schedule.monthly:
         days = "The first of each month of: " + days
+    elif schedule.quarterly:
+        days = "In the last week of each quarter, the first of: " + days
     elif len(schedule.days) == len(_DAYS):
         days = "Every day"
     return f"{days} at {schedule.at:%H:%M}"

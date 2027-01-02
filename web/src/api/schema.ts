@@ -1782,6 +1782,203 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/goals-reviews/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Latest Goals Review
+         * @description The one that is open, or else the last. None before the first.
+         */
+        get: operations["get_latest_goals_review_api_goals_reviews_latest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/goals-reviews/{review_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Goals Review */
+        get: operations["get_goals_review_api_goals_reviews__review_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/goals-reviews/{review_id}/at": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Where You Are In Goals
+         * @description The part you are at, to go on from on any device.
+         */
+        put: operations["put_where_you_are_in_goals_api_goals_reviews__review_id__at_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/goals-reviews/{review_id}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish Goals Review
+         * @description The goals whose year is over and that you didn't end yourself end with it, each as it went.
+         */
+        post: operations["finish_goals_review_api_goals_reviews__review_id__done_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/goals-reviews/{review_id}/last-quarter/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say How An Objective Went
+         * @description Your word in the place of what was found. One reached is finished, and one you say isn't is open again.
+         */
+        put: operations["say_how_an_objective_went_api_goals_reviews__review_id__last_quarter__item_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/goals-reviews/{review_id}/next-quarter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep Next Quarter
+         * @description Those kept and added are objectives of the quarter, for a goal of the year. Those left aren't suggested again.
+         */
+        post: operations["keep_next_quarter_api_goals_reviews__review_id__next_quarter_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/goals-reviews/{review_id}/next-year": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add A Year Goal
+         * @description A new goal for the next year, in the review that `closes_the_year`.
+         */
+        post: operations["add_a_year_goal_api_goals_reviews__review_id__next_year_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/goals-reviews/{review_id}/questions/{question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer What Stalled
+         * @description One of its `answers`. `step`, the title of a task to add, goes with `step`. `give_up` drops the goal.
+         */
+        post: operations["answer_what_stalled_api_goals_reviews__review_id__questions__question_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/goals-reviews/{review_id}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Skip Goals Review
+         * @description No review this time. The next one comes at its own.
+         */
+        post: operations["skip_goals_review_api_goals_reviews__review_id__skip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/goals-reviews/{review_id}/year/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End A Year Goal
+         * @description A goal whose year `is_over` ends. What is still open for it goes on in `after`, when there is one.
+         */
+        post: operations["end_a_year_goal_api_goals_reviews__review_id__year__item_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/goals/{item_id}": {
         parameters: {
             query?: never;
@@ -5254,6 +5451,8 @@ export interface paths {
         /**
          * Answer Question
          * @description One of its `answers`. `step`, the title of a task to add, goes with `step` and `first_step`.
+         *
+         *     `value`, where a goal's number is, goes with `said`: it is a reading.
          */
         post: operations["answer_question_api_reviews__review_id__questions__question_id__post"];
         delete?: never;
@@ -6750,7 +6949,7 @@ export interface components {
          * @description Stored: never rename one.
          * @enum {string}
          */
-        About: "no_step" | "never" | "in_the_way";
+        About: "no_step" | "never" | "in_the_way" | "number" | "nothing_serves" | "behind" | "not_moved";
         /**
          * Above
          * @description What it would have if it said nothing itself.
@@ -7264,7 +7463,7 @@ export interface components {
         };
         /**
          * AtTime
-         * @description A time you set, on days of the week (0 is Monday), or on the first of them in each month.
+         * @description A time you set, on days of the week (0 is Monday), or on the first of them in each month, or each quarter's end.
          */
         AtTime: {
             /**
@@ -7284,6 +7483,11 @@ export interface components {
              * @default false
              */
             monthly: boolean;
+            /**
+             * Quarterly
+             * @default false
+             */
+            quarterly: boolean;
         };
         /** AutomationView */
         AutomationView: {
@@ -9785,7 +9989,7 @@ export interface components {
          * @description Stored: never rename one.
          * @enum {string}
          */
-        Follows: "first_window" | "work_end" | "work_week_end";
+        Follows: "first_window" | "work_end" | "work_week_end" | "quarter_end";
         /** FollowsHours */
         FollowsHours: {
             follows: components["schemas"]["Follows"];
@@ -10111,6 +10315,11 @@ export interface components {
             /** Value */
             value: number | null;
         };
+        /** GoalEnded */
+        GoalEnded: {
+            after?: components["schemas"]["NewGoal"] | null;
+            how: components["schemas"]["HowItWent"];
+        };
         /**
          * GoalNumber
          * @description A goal with its number. Without a measure, that is the work done for it, in % of all there is.
@@ -10179,6 +10388,52 @@ export interface components {
             title: string;
             /** Value */
             value: number | null;
+        };
+        /** GoalsReviewView */
+        GoalsReviewView: {
+            /** At Part Id */
+            at_part_id: string | null;
+            /** Closes The Year */
+            closes_the_year: boolean;
+            /** Ended At */
+            ended_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Last Quarter
+             * Format: date
+             */
+            last_quarter: string;
+            next_quarter: components["schemas"]["NextQuarter"];
+            /** Next Year */
+            next_year: components["schemas"]["GoalView"][];
+            /** Objectives */
+            objectives: components["schemas"]["QuarterGoal"][];
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /** Parts */
+            parts: components["schemas"]["ShownPart"][];
+            /**
+             * Quarter
+             * Format: date
+             */
+            quarter: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Stalled */
+            stalled: components["schemas"]["QuestionView"][];
+            state: components["schemas"]["ReviewState"];
+            /** Year */
+            year: components["schemas"]["YearGoal"][];
         };
         /** GoingBackView */
         GoingBackView: {
@@ -10498,6 +10753,12 @@ export interface components {
              */
             how: "opened" | "skipped";
         };
+        /**
+         * HowItWent
+         * @description Stored: never rename one.
+         * @enum {string}
+         */
+        HowItWent: "reached" | "partly_reached" | "not_reached";
         /** HowLong */
         HowLong: {
             took: components["schemas"]["Took"];
@@ -11804,13 +12065,15 @@ export interface components {
             answer: components["schemas"]["LooseEndSaid"];
             /** Step */
             step?: string | null;
+            /** Value */
+            value?: number | string | null;
         };
         /**
          * LooseEndSaid
          * @description Stored: never rename one.
          * @enum {string}
          */
-        LooseEndSaid: "wait" | "step" | "done" | "next_week" | "not_next_week" | "leave_alone" | "first_step" | "avoiding" | "something_else";
+        LooseEndSaid: "wait" | "step" | "done" | "next_week" | "not_next_week" | "leave_alone" | "first_step" | "avoiding" | "something_else" | "said" | "give_up";
         /**
          * Made
          * @description What it makes, beside the chat.
@@ -12408,6 +12671,15 @@ export interface components {
             /** Size Bytes */
             size_bytes: number;
         };
+        /**
+         * NewGoal
+         * @description What you call it, and its number. Without a measure, that is the work done for it.
+         */
+        NewGoal: {
+            measure?: components["schemas"]["NewMeasure-Input"] | null;
+            /** Title */
+            title: string;
+        };
         /** NewImport */
         NewImport: {
             /**
@@ -12482,7 +12754,7 @@ export interface components {
          * NewMeasure
          * @description A number to reach, and how it is known. One that goes down has a target under its start.
          */
-        NewMeasure: {
+        "NewMeasure-Input": {
             /** Arguments */
             arguments?: {
                 [key: string]: unknown;
@@ -12504,6 +12776,32 @@ export interface components {
             /** Unit */
             unit?: string | null;
         };
+        /**
+         * NewMeasure
+         * @description A number to reach, and how it is known. One that goes down has a target under its start.
+         */
+        "NewMeasure-Output": {
+            /** Arguments */
+            arguments?: {
+                [key: string]: unknown;
+            } | null;
+            asked_every?: components["schemas"]["ReviewRhythm"] | null;
+            /** Every Min */
+            every_min?: number | null;
+            method: components["schemas"]["Method"];
+            /** Name */
+            name: string;
+            /** Page */
+            page?: string | null;
+            /** Start */
+            start?: string | null;
+            /** Target */
+            target: string;
+            /** Tool Id */
+            tool_id?: string | null;
+            /** Unit */
+            unit?: string | null;
+        };
         /** NewMessage */
         NewMessage: {
             /**
@@ -12518,6 +12816,20 @@ export interface components {
             send_anyway: boolean;
             /** Text */
             text: string;
+        };
+        /**
+         * NewObjective
+         * @description One of your own, for one of your goals for the year.
+         */
+        NewObjective: {
+            /**
+             * Goal Id
+             * Format: uuid
+             */
+            goal_id: string;
+            measure?: components["schemas"]["NewMeasure-Input"] | null;
+            /** Title */
+            title: string;
         };
         /** NewOpening */
         NewOpening: {
@@ -12623,6 +12935,18 @@ export interface components {
             line?: string | null;
             /** Title */
             title: string;
+        };
+        /** NextQuarter */
+        NextQuarter: {
+            /** Objectives */
+            objectives: components["schemas"]["GoalView"][];
+            /**
+             * Quarter
+             * Format: date
+             */
+            quarter: string;
+            /** Suggestions */
+            suggestions: components["schemas"]["SuggestedObjective"][];
         };
         /**
          * NextState
@@ -12863,6 +13187,10 @@ export interface components {
         /** ObjectiveCorrected */
         ObjectiveCorrected: {
             how: components["schemas"]["How"];
+        };
+        /** ObjectiveEnded */
+        ObjectiveEnded: {
+            how: components["schemas"]["HowItWent"];
         };
         /**
          * ObjectiveState
@@ -13980,6 +14308,39 @@ export interface components {
             times: components["schemas"]["PassedBeside"][];
         };
         /**
+         * QuarterGoal
+         * @description An objective of the last quarter.
+         */
+        QuarterGoal: {
+            /** Done */
+            done: components["schemas"]["ItemRef"][];
+            found: components["schemas"]["HowItWent"];
+            goal: components["schemas"]["GoalView"];
+            how: components["schemas"]["HowItWent"];
+            /** Left */
+            left: components["schemas"]["ItemRef"][];
+            /** Serves */
+            serves: components["schemas"]["ItemRef"][];
+        };
+        /** QuarterKept */
+        QuarterKept: {
+            /**
+             * Added
+             * @default []
+             */
+            added: components["schemas"]["NewObjective"][];
+            /**
+             * Kept
+             * @default []
+             */
+            kept: string[];
+            /**
+             * Left
+             * @default []
+             */
+            left: string[];
+        };
+        /**
          * Question
          * @description What the browser passes to `navigator.credentials.get()`, as JSON.
          */
@@ -14007,6 +14368,7 @@ export interface components {
             answer: components["schemas"]["LooseEndSaid"] | null;
             /** Answers */
             answers: components["schemas"]["LooseEndSaid"][];
+            goal: components["schemas"]["GoalNumber"] | null;
             /**
              * Id
              * Format: uuid
@@ -14633,6 +14995,8 @@ export interface components {
             id: string;
             /** Is On */
             is_on: boolean;
+            /** Length Min */
+            length_min: number | null;
             /** Name */
             name: string;
             /** Parts */
@@ -14643,6 +15007,8 @@ export interface components {
             shipped: components["schemas"]["Shipped"] | null;
             /** Usual At */
             usual_at: string | null;
+            /** Waits For Goal */
+            waits_for_goal: boolean;
         };
         /** RoutineNamed */
         RoutineNamed: {
@@ -14716,6 +15082,8 @@ export interface components {
              * @default false
              */
             answered: boolean;
+            /** Length Min */
+            length_min?: number | null;
             /** Name */
             name: string;
             /**
@@ -14738,6 +15106,8 @@ export interface components {
             id: string;
             /** Is On */
             is_on: boolean;
+            /** Length Min */
+            length_min: number | null;
             /** Name */
             name: string;
             /** Parts */
@@ -14746,6 +15116,8 @@ export interface components {
             runs_as: string;
             schedule: components["schemas"]["Schedule"];
             shipped: components["schemas"]["Shipped"] | null;
+            /** Waits For Goal */
+            waits_for_goal: boolean;
         };
         /**
          * RowLink
@@ -15575,7 +15947,7 @@ export interface components {
          * @description Stored: never rename one.
          * @enum {string}
          */
-        Shipped: "brief" | "wrap" | "weekly_review" | "send_list";
+        Shipped: "brief" | "wrap" | "weekly_review" | "goals_review" | "send_list";
         /** ShippedKept */
         ShippedKept: {
             /**
@@ -16238,6 +16610,23 @@ export interface components {
             /** Weeks Chosen */
             weeks_chosen: number;
             why: components["schemas"]["WhySuggested"];
+        };
+        /** SuggestedObjective */
+        SuggestedObjective: {
+            goal: components["schemas"]["GoalView"] | null;
+            measure: components["schemas"]["NewMeasure-Output"] | null;
+            /** Serves */
+            serves: components["schemas"]["ItemRef"][];
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Title */
+            title: string;
+            /** Untrusted */
+            untrusted: boolean;
+            why: components["schemas"]["WhyObjective"];
         };
         /** SuggestedPlace */
         SuggestedPlace: {
@@ -17068,6 +17457,8 @@ export interface components {
             at_part_id: string | null;
             /** Ended At */
             ended_at: string | null;
+            /** Goals */
+            goals: components["schemas"]["GoalView"][];
             /**
              * Id
              * Format: uuid
@@ -17188,6 +17579,11 @@ export interface components {
          * @enum {string}
          */
         WhyNot: "no_length" | "waits" | "not_allowed" | "busy" | "rules" | "full";
+        /**
+         * WhyObjective
+         * @enum {string}
+         */
+        WhyObjective: "not_reached" | "goal";
         /**
          * WhyRefused
          * @enum {string}
@@ -17481,6 +17877,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["EventView"];
+        };
+        /** Written[GoalsReviewView] */
+        Written_GoalsReviewView_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["GoalsReviewView"];
         };
         /** Written[ImportPartDetail] */
         Written_ImportPartDetail_: {
@@ -17909,6 +18313,23 @@ export interface components {
             summary?: string | null;
             /** Value */
             value: string;
+        };
+        /** YearGoal */
+        YearGoal: {
+            found: components["schemas"]["HowItWent"];
+            goal: components["schemas"]["GoalView"];
+            how: components["schemas"]["HowItWent"];
+            /** Is Over */
+            is_over: boolean;
+        };
+        /** YearGoalAdded */
+        YearGoalAdded: {
+            goal: components["schemas"]["NewGoal"];
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
         };
         /** Yes */
         Yes: {
@@ -22341,6 +22762,456 @@ export interface operations {
             };
         };
     };
+    get_latest_goals_review_api_goals_reviews_latest_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalsReviewView"] | null;
+                };
+            };
+        };
+    };
+    get_goals_review_api_goals_reviews__review_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalsReviewView"];
+                };
+            };
+            /** @description No such goals review, or nothing such in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `review_over`, `answered_already`, `not_over`, `not_the_last` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_where_you_are_in_goals_api_goals_reviews__review_id__at_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoppedAt"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such goals review, or nothing such in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `review_over`, `answered_already`, `not_over`, `not_the_last` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finish_goals_review_api_goals_reviews__review_id__done_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_GoalsReviewView_"];
+                };
+            };
+            /** @description No such goals review, or nothing such in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `review_over`, `answered_already`, `not_over`, `not_the_last` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    say_how_an_objective_went_api_goals_reviews__review_id__last_quarter__item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ObjectiveEnded"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_GoalsReviewView_"];
+                };
+            };
+            /** @description No such goals review, or nothing such in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `review_over`, `answered_already`, `not_over`, `not_the_last` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_next_quarter_api_goals_reviews__review_id__next_quarter_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuarterKept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_GoalsReviewView_"];
+                };
+            };
+            /** @description No such goals review, or nothing such in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `review_over`, `answered_already`, `not_over`, `not_the_last` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_a_year_goal_api_goals_reviews__review_id__next_year_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearGoalAdded"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_GoalsReviewView_"];
+                };
+            };
+            /** @description No such goals review, or nothing such in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `review_over`, `answered_already`, `not_over`, `not_the_last` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_what_stalled_api_goals_reviews__review_id__questions__question_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LooseEndAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_GoalsReviewView_"];
+                };
+            };
+            /** @description No such goals review, or nothing such in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `review_over`, `answered_already`, `not_over`, `not_the_last` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skip_goals_review_api_goals_reviews__review_id__skip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_GoalsReviewView_"];
+                };
+            };
+            /** @description No such goals review, or nothing such in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `review_over`, `answered_already`, `not_over`, `not_the_last` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_a_year_goal_api_goals_reviews__review_id__year__item_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalEnded"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_GoalsReviewView_"];
+                };
+            };
+            /** @description No such goals review, or nothing such in it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `review_over`, `answered_already`, `not_over`, `not_the_last` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_goal_api_goals__item_id__get: {
         parameters: {
             query?: never;
@@ -22397,7 +23268,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewMeasure"];
+                "application/json": components["schemas"]["NewMeasure-Input"];
             };
         };
         responses: {

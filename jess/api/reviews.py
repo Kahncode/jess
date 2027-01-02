@@ -18,12 +18,14 @@ from jess.api.written import Written
 from jess.commands import Actor, Command, execute
 from jess.commands.objectives.commands import SuggestedIds
 from jess.commands.planning.runs import PlanRunView
+from jess.commands.reviews.answering import AnswerQuestion, LooseEndAnswer
 from jess.commands.reviews.ending import FinishReview, SkipReview
+from jess.commands.reviews.kinds import ReviewKind
 from jess.commands.reviews.last_week import CorrectLastWeek, How
-from jess.commands.reviews.loose_ends import AnswerQuestion, LooseEndAnswer
 from jess.commands.reviews.next_week import KeepObjectives
+from jess.commands.reviews.parts import StoppedAt, stop_at
 from jess.commands.reviews.planning import plan_the_week
-from jess.commands.reviews.read import WeeklyReviewView, read_one, read_review, stop_at
+from jess.commands.reviews.read import WeeklyReviewView, read_one, read_review
 from jess.commands.reviews.rows import latest
 
 router = APIRouter(prefix="/reviews", tags=["reviews"])
@@ -35,10 +37,6 @@ _REFUSED: dict[int | str, dict[str, Any]] = {
 
 class _Body(BaseModel):
     model_config = ConfigDict(extra="forbid")
-
-
-class StoppedAt(_Body):
-    part_id: UUID
 
 
 class ObjectiveCorrected(_Body):
@@ -60,7 +58,7 @@ async def _run(session: Session, command: Command[None]) -> Written[WeeklyReview
 @router.get("/latest")
 async def get_latest_review(session: Session) -> WeeklyReviewView | None:
     """The one that is open, or else the last. None before the first."""
-    found = await latest(session)
+    found = await latest(session, ReviewKind.WEEKLY)
     return None if found is None else await read_review(session, found)
 
 
@@ -72,7 +70,7 @@ async def get_review(session: Session, review_id: UUID) -> WeeklyReviewView:
 @router.put("/{review_id}/at", responses=_REFUSED, status_code=HTTPStatus.NO_CONTENT)
 async def put_where_you_are(session: Session, review_id: UUID, body: StoppedAt) -> None:
     """The part you are at, to go on from on any device."""
-    await stop_at(session, review_id, body.part_id)
+    await stop_at(session, ReviewKind.WEEKLY, review_id, body.part_id)
 
 
 @router.put("/{review_id}/last-week/{item_id}", responses=_REFUSED)
@@ -87,7 +85,11 @@ async def correct_last_week(
 async def answer_question(
     session: Session, review_id: UUID, question_id: UUID, body: LooseEndAnswer
 ) -> Written[WeeklyReviewView]:
-    """One of its `answers`. `step`, the title of a task to add, goes with `step` and `first_step`."""
+    """
+    One of its `answers`. `step`, the title of a task to add, goes with `step` and `first_step`.
+
+    `value`, where a goal's number is, goes with `said`: it is a reading.
+    """
     answer = AnswerQuestion(review_id=review_id, question_id=question_id, **body.model_dump())
     return await _run(session, answer)
 

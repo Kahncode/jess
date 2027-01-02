@@ -1,4 +1,4 @@
-"""What the review asks about a loose end, and what you can say to it."""
+"""What a review asks about a loose end, or about a goal that stalled, and what you can say to it."""
 
 from enum import StrEnum
 
@@ -9,6 +9,15 @@ class About(StrEnum):
     NO_STEP = "no_step"
     NEVER = "never"
     IN_THE_WAY = "in_the_way"
+    # Of a goal: its number, which only you know
+    NUMBER = "number"
+    # In a goals review: what stalled
+    NOTHING_SERVES = "nothing_serves"
+    BEHIND = "behind"
+    NOT_MOVED = "not_moved"
+
+
+STALLED = (About.NOTHING_SERVES, About.BEHIND, About.NOT_MOVED)
 
 
 class LooseEndSaid(StrEnum):
@@ -26,6 +35,10 @@ class LooseEndSaid(StrEnum):
     FIRST_STEP = "first_step"
     AVOIDING = "avoiding"
     SOMETHING_ELSE = "something_else"
+    # Of a number: what it is
+    SAID = "said"
+    # Of a goal that stalled: it is dropped
+    GIVE_UP = "give_up"
 
 
 ANSWERS = {
@@ -37,4 +50,5 @@ ANSWERS = {
         LooseEndSaid.SOMETHING_ELSE,
         LooseEndSaid.LEAVE_ALONE,
     ),
-}
+    About.NUMBER: (LooseEndSaid.SAID, LooseEndSaid.WAIT),
+} | dict.fromkeys(STALLED, (LooseEndSaid.STEP, LooseEndSaid.WAIT, LooseEndSaid.GIVE_UP))

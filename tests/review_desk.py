@@ -1,4 +1,4 @@
-"""The weekly review at the times a test says, in a week it plans (`tests.planning_desk`), beside a fake Google."""
+"""A review, the weekly one unless a test says, at the times a test says, in a week it plans (`tests.planning_desk`), beside a fake Google."""
 
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import text
 
 from jess.commands.reviews.keeping_time import keep_time
-from jess.commands.reviews.opening import NAME
+from jess.commands.reviews.kinds import ReviewKind, words_of
 from jess.commands.routines.shipped import ship, shipped_routine
 from jess.commands.runs.running import run_routine
 from jess.commands.runs.starting import claim_due_wakes, try_routine
@@ -27,15 +27,18 @@ THIS_WEEK, NEXT_WEEK = date(2026, 12, 21), date(2026, 12, 28)
 class ReviewDesk:
     plan: PlanningDesk
     routine: str = ""
+    kind: ReviewKind = ReviewKind.WEEKLY
 
     @classmethod
-    async def set_up(cls, plan: PlanningDesk, monkeypatch: pytest.MonkeyPatch) -> ReviewDesk:
+    async def set_up(
+        cls, plan: PlanningDesk, monkeypatch: pytest.MonkeyPatch, kind: ReviewKind = ReviewKind.WEEKLY
+    ) -> ReviewDesk:
         """The review as Jess ships it, tried once, so on."""
         monkeypatch.setattr(clock, "now", lambda: plan.now)
-        desk = cls(plan)
+        desk = cls(plan, kind=kind)
         async with plan.work.transaction() as session:
             await ship(session)
-            routine = await shipped_routine(session, NAME)
+            routine = await shipped_routine(session, words_of(kind).shipped)
             assert routine is not None
             desk.routine = routine.runs_as
             run_id = await try_routine(session, desk.routine)
@@ -74,16 +77,20 @@ class ReviewDesk:
         async with self.plan.work.transaction() as session:
             return [dict(each) for each in (await session.execute(text(query), values)).mappings()]
 
+    @property
+    def path(self) -> str:
+        return "/api/reviews" if self.kind is ReviewKind.WEEKLY else "/api/goals-reviews"
+
     async def read(self) -> dict[str, Any]:
         """The one open, or else the last."""
-        answer = await self.plan.api.api.get("/api/reviews/latest")
+        answer = await self.plan.api.api.get(f"{self.path}/latest")
         assert answer.status_code == 200, answer.text
         return answer.json()
 
     async def send(self, path: str, body: object = None, method: str = "POST", status: int = 200) -> Any:  # noqa: ANN401
         """A write in the open review."""
         review = await self.read()
-        url = f"/api/reviews/{review['id']}/{path}"
+        url = f"{self.path}/{review['id']}/{path}"
         answer = await self.plan.api.api.request(method, url, json=body, headers=write_headers())
         assert answer.status_code == status, answer.text
         return answer.json() if answer.content else None
@@ -95,7 +102,7 @@ class ReviewDesk:
     async def cards(self) -> list[dict[str, Any]]:
         inbox = (await self.plan.api.api.get("/api/decisions")).json()
         every = [*inbox["today"], *inbox["this_week"], *inbox["no_rush"]]
-        return [each for each in every if each["kind"] == "reviews.weekly"]
+        return [each for each in every if each["kind"] == f"reviews.{self.kind}"]
 
     async def keep_time(self) -> None:
         async with self.plan.work.transaction() as session:

@@ -22,7 +22,7 @@ async def taken_time(session: AsyncSession, starts_at: datetime, ends_at: dateti
     """
     Your busy time without the events Jess wrote in its own calendar: their blocks say when they are.
 
-    The time kept for the weekly review is yours, though: no block says it.
+    The time kept for a review is yours, though: no block says it.
 
     Nor its travel, which follows the plan (`trips`), but for the trips you moved: they are where you left them.
     """

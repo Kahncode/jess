@@ -82,8 +82,13 @@ OF_PEOPLE = {"people_keep_in_touch": {"people.keep_in_touch"}, "people_propose_h
 OWN_RULES = {"rules_propose_own_words": {"decisions.raise_approval"}}
 # What runs by itself changes on your yes. Only a chat asks, and never one that is a part of a routine
 CHANGE_ROUTINES = {"routines_propose": {"decisions.raise_approval"}}
-# The weekly review is yours to settle: only in a chat, as you say there
+# The weekly review and the goals review are yours to settle: only in a chat, as you say there
 REVIEW = {
+    "goals_review_add_goal": {"reviews.add_year_goal"},
+    "goals_review_end_goal": {"reviews.end_goal"},
+    "goals_review_keep": {"reviews.keep_quarter"},
+    "goals_review_open": {"reviews.open"},
+    "goals_review_say": {"reviews.say_how_it_went"},
     "review_answer": {"reviews.answer"},
     "review_correct": {"reviews.correct"},
     "review_end": {"reviews.finish", "reviews.skip"},
