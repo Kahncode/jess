@@ -59,7 +59,8 @@ async def personal(desk: PlanningDesk) -> UUID:
 
 
 async def periods(desk: PlanningDesk) -> list[tuple[datetime, datetime]]:
-    return [(each.starts_at, each.ends_at) for each in await desk.desk.rows(TimeOff)]
+    """Those that go on: one that had begun is kept with when it ended."""
+    return [(each.starts_at, each.ends_at) for each in await desk.desk.rows(TimeOff) if each.ended_at is None]
 
 
 async def planned_on(desk: PlanningDesk) -> dict[str, int]:

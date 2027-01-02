@@ -256,9 +256,9 @@ Everything Jess does by itself, and stopping it (features §9; `jess/commands/au
     - a routine's last 10 runs and the last 10 [scripts that broke in it](learning.md#a-script-that-breaks) (`repairs`),
     - what starts one that no time does, in words (`starts_on`),
     - in `uses` the [scripts](scripts.md) and [skills](skills.md) in use that its parts name or its runs used.
-  - Each is in one `group`, the first that fits: `running_now` (a run running), `paused` (itself, its space or its
-    task), `failed` (its last run failed or was blocked), `not_on_yet`, `today` or `later` by its next time where you
-    are, and `when_something_happens` (a condition with no time, or a routine that starts on an event).
+  - Each is in one `group`, the first that fits: `running_now` (a run running), `paused` (itself, its space, its
+    task or your time off), `failed` (its last run failed or was blocked), `not_on_yet`, `today` or `later` by its next
+    time where you are, and `when_something_happens` (a condition with no time, or a routine that starts on an event).
   - Sorted by the groups in that order, then by next time.
   - Your own repeating tasks aren't in it.
 - **Run now:** a routine that is on runs from its wake (`routines.run_now`), even while paused; one never on is
@@ -288,6 +288,7 @@ Everything Jess does by itself, and stopping it (features §9; `jess/commands/au
     no run and no missed card, and a paused condition's wake to its next check without checking it, so a resume before a
     time lets it run, and nothing a pause skipped is caught up.
   - A pause that ended while Jess was offline still passes over the times it covered.
+  - [Time off](time-off.md#what-waits-while-you-are-off) holds a routine's wake in the same way (`Holds.time_off`).
   - "Personal is paused until Mon 04/01. Your reminders still come."
 - **Not yet:** costs (M6), and changing an automation by talking (M6). The screen is in the
   [front end](web-brain.md#automations).

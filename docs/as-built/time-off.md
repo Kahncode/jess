@@ -2,12 +2,11 @@
 
 Being off is an event in your calendar, for one space or several
 ([features §7b](../spec/features/03-planning-and-time.md), [tech §3.11](../spec/technical/03-time.md), D206, D209;
-migrations 0134 and 0138; `jess/commands/time_off/`). Nothing of a space that is off is planned in it, but for what
-[rules you confirmed](#what-is-still-fine) let through.
+migrations 0134, 0138 and 0141; `jess/commands/time_off/`). Nothing of a space that is off is planned in it, but for
+what [rules you confirmed](#what-is-still-fine) let through, and what is about it
+[waits until you are back](#what-waits-while-you-are-off).
 
-**Not built yet** (M17): paused routines, held notifications, the return briefing, and the screens, but for its
-[bands in the Week](web-plan.md#the-week). The rules say which routines pause and what may reach you, and nothing reads
-that part yet.
+**Not built yet** (M17): the screens, but for its [bands in the Week](web-plan.md#the-week).
 
 ## Where a period comes from
 
@@ -26,6 +25,9 @@ office on an account that moved to another space is then time off in that one, f
 and a row ends when its event is gone, or when an out of office gets too short. A row written while the calendar was
 being read waits for the next sync. The command, `time_off.follow`, has no undo: the event was changed in the calendar,
 so it is changed back there.
+
+A period that ends before its time once it has begun, as its event was deleted or cut short, keeps its row with
+`ended_at`: you are back from then on. One that had not begun is deleted. An event that comes back goes on.
 
 ## The question about an event
 
@@ -111,6 +113,33 @@ A task that would miss its due date, of a kind your rules name ("client calls"),
   no: neither is asked again.
 - **Your yes** places the task and keeps that task and time in `time_off_yeses`, with one undo. It opens nothing else.
 
+## What waits while you are off
+
+Time off alone: a public holiday holds nothing (D209). `away.py` reads the periods with their rules. Something is held
+when **every space it is about is off** and none of them lets it through. What is about no space is about them all.
+
+What a card is about comes from the ids code kept with it (`about.py`), never from its words: its item, else the space
+it names, else the accounts, events, emails, reminders and routines it names.
+
+- **Routines** (`jess/commands/routines/away.py`): every routine made of parts brings you something, so it doesn't run
+  while its space (`routines.set_space`), or everything for one with none, is off. Those registered in code are quiet
+  and go on: mail is sorted, calendars are read. The rules may name one that goes on, or another that pauses. The times
+  passed over are [never caught up](time-engine.md#automations) and are on no missed card. `/api/automations` says
+  `paused` with `by: time_off`, until when.
+- **What the others show:** the built-in parts of a brief or a wrap leave out the rows about a space that is off
+  (`routines/leaving_out.py`), and a part of your own is told which those are, in a chat too.
+- **The reviews**, while open, leave out that space: its goals, objectives, questions and suggestions. A goal of its
+  whose year is over doesn't end with the goals review, but in the next one. With everything off, a review you open
+  yourself is whole.
+- **Notifications:** the second step of [the gate](notifications.md#the-gate). By default, only failures and the
+  reminders you asked for come through. Confirmed rules give their own list in place of that one.
+- **Cards** (`jess/commands/decisions/while_off.py`): the times Jess set by itself (`DecisionKind.own_times`) move to
+  the end of the first day you are back, when the card is raised or your time off changes. A deadline of the world
+  stays: the card expires then, and an approval with it counts as no.
+- **Sending** (`sending.py`): an effect that reaches someone else asks first, whatever a trust rule allows. Only a run
+  that answers a message of yours isn't held: you are there.
+- **Invitations** are left as they are, for the [return briefing](brief-and-wrap.md#the-return-briefing).
+
 ## Public holidays
 
 The whole-day events of the calendars Google shares for them, known by their id
@@ -141,4 +170,5 @@ The time left in a day leaves out only what every space is off from.
 **Tests:** `tests/test_time_off.py` (the calendar and the plan, with the invariant that nothing is let into time off but
 by its confirmed rules or a yes to that very task), `tests/test_time_off_rules.py` (from your words to the plan, and
 what may ask), `tests/test_time_off_found.py` (the card, with the security test on titles),
-`tests/test_time_off_asked.py` (the chat) and `tests/test_holidays.py`.
+`tests/test_time_off_asked.py` (the chat), `tests/test_while_off.py` (the brief, the morning you are back, and that
+nothing is sent without your yes), `tests/test_notification_gate.py` (what may reach you) and `tests/test_holidays.py`.

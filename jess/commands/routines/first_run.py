@@ -29,6 +29,7 @@ _NOTHING = "Nothing this time"
 
 class FirstRunKind(ApprovalKind):
     name = "routines.first_run"
+    own_times = ("expires_at",)
     undated = "It stays off until you say yes, whenever that is"
 
     def describe(self, action: Command[Any]) -> ApprovePayload:

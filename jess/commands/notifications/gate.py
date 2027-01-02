@@ -5,10 +5,12 @@ Its last two steps are elsewhere: what goes out together is one notification (`p
 no new candidate (`candidates`).
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from uuid import UUID
 
 from jess.commands.notifications.quiet import COME_THROUGH
+from jess.commands.time_off.away import Away
 from jess.db.notification_models import NotificationKind, NotificationReason, NotificationState
 
 # A check-in may take a moment to run: what waited for it is looked at again after
@@ -28,6 +30,8 @@ class Candidate:
     sort: str | None
     decide_by: datetime | None
     since: datetime
+    # The spaces it is about. None of them: it is about no space
+    about: frozenset[UUID] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -44,6 +48,7 @@ class Moment:
     # The next check-in, or one that is due or running now
     next_check_in: datetime | None = None
     last_check_in: datetime | None = None
+    away: Away = field(default_factory=Away)
 
 
 @dataclass(frozen=True)
@@ -56,11 +61,6 @@ class Verdict:
 def counts(kind: NotificationKind) -> bool:
     """Against your daily limit: what you gave a time never does."""
     return kind not in COME_THROUGH
-
-
-def time_off_until(kind: NotificationKind, now: datetime) -> datetime | None:  # noqa: ARG001 - what its rules need
-    """When your time off lets this kind through (§3.11). None: now, as there is no time off before M17."""
-    return None
 
 
 def judge(candidate: Candidate, moment: Moment) -> Verdict:
@@ -80,7 +80,7 @@ def _unwanted(candidate: Candidate, moment: Moment) -> Verdict | None:
 
 
 def _not_now(candidate: Candidate, moment: Moment) -> Verdict | None:
-    if (until := time_off_until(candidate.kind, moment.now)) is not None:
+    if (until := moment.away.held_until(candidate.kind, candidate.about, moment.now)) is not None:
         return _held(NotificationReason.TIME_OFF, until)
     if moment.quiet_until is None or candidate.kind in COME_THROUGH:
         return None

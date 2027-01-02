@@ -15,9 +15,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.agents.prompts import prompt
 from jess.chat.store import add_message, lock_chat, open_turn, turn_at_work
 from jess.commands.layer import CommandError
+from jess.commands.routines.leaving_out import off_words
 from jess.commands.routines.read import RoutineRunNotFoundError
 from jess.commands.routines.told import told_before, what_to_do
 from jess.commands.runs.leases import HeldRun
+from jess.commands.series import clock
 from jess.db.chat_models import Chat
 from jess.db.routine_models import RoutineRunPart
 from jess.db.user import require_user
@@ -62,7 +64,8 @@ async def routine_part(session: AsyncSession, chat_id: UUID, assistant: str) -> 
     query = select(RoutineRunPart).where(RoutineRunPart.chat_id == chat_id)
     if (shown := (await session.execute(query)).scalar_one_or_none()) is None:
         return None
-    return f"{prompt('routine-chat', assistant)}\n\n{await what_to_do(session, shown)}"
+    off = await off_words(session, clock.now())
+    return f"{prompt('routine-chat', assistant)}{off}\n\n{await what_to_do(session, shown)}"
 
 
 async def before_part(held: HeldRun, gate: Gate, chat_id: UUID) -> list[str]:

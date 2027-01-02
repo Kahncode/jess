@@ -20,7 +20,7 @@ _REASONS = {
     Why.CHECK_IN: "It is one of your check-ins.",
     Why.TOGETHER: "It was time for a task we do together.",
     Why.GATHERING: "I wait a moment for what comes with it.",
-    Why.TIME_OFF: "You are off. I keep it until your time off lets it through.",
+    Why.TIME_OFF: "You are off. I keep it until you are back, as your time off doesn't let it through.",
     Why.KIND_OFF: "You turned off this kind of notification. {waits}",
     Why.LESS_OF_THIS: 'You said "Less of this". It waits for your next check-in.',
     Why.DAILY_LIMIT: "You had as many notifications today as you allow. {waits}",

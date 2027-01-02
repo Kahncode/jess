@@ -5,8 +5,8 @@ Routines (registered in code, on or not yet), conditions, follow-ups and the rem
 space, its next time and its last result, and for a routine its last runs. Your own repeating tasks aren't here: they
 are in your lists. A reminder on a follow-up is the follow-up itself, listed once.
 
-Each one is in the first of these groups that fits it: running now; paused (by itself, its space, or "Pause Jess
-here" on its task); failed (its last run failed, or was blocked); not on yet; today or later, by its next time; and
+Each one is in the first of these groups that fits it: running now; paused (by itself, its space, "Pause Jess
+here" on its task, or your time off); failed (its last run failed, or was blocked); not on yet; today or later, by its next time; and
 when something happens, with no time. The list is in the groups' order, then by next time.
 """
 
@@ -120,12 +120,12 @@ def _by_time(next_at: datetime | None, today_ends: datetime, *, timeless: Group)
     return Group.TODAY if next_at < today_ends else Group.LATER
 
 
-def _paused(now: datetime, own: Pause, space: Pause) -> PauseView | None:
+def _paused(now: datetime, own: Pause, space: Pause, off: Pause | None = None) -> PauseView | None:
     if own.covers(now):
         return PauseView(until=own.until, by="itself")
     if space.covers(now):
         return PauseView(until=space.until, by="space")
-    return None
+    return None if off is None else PauseView(until=off.until, by="time_off")
 
 
 def _last_result(runs: list[RunView]) -> LastResult | None:
@@ -183,7 +183,7 @@ async def _routines(session: AsyncSession, now: datetime, today_ends: datetime) 
             view.starts_on = await what_starts_it(session, made[name])
         if row is not None:
             held = holds.get(row.id, Holds())
-            view.space_id, view.paused = row.space_id, _paused(now, held.own, held.space)
+            view.space_id, view.paused = row.space_id, _paused(now, held.own, held.space, held.off_at(now))
             if row.due_at is not None and row.run_id is None:
                 view.next_at = held.next_shown(routine, row.due_at)
         view.group = _routine_group(view, on=row is not None, today_ends=today_ends)

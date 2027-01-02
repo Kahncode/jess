@@ -43,7 +43,7 @@ class When:
 async def tie(  # noqa: PLR0913, PLR0917 - what a row says
     session: AsyncSession, spaces: Collection[UUID], calendar_id: str, event_id: str, when: When, description: str = ""
 ) -> None:
-    """In a command: the event makes you off in these spaces. In one it already does, the row stays as it is."""
+    """In a command: the event makes you off in these spaces. In one it already does, the row stays as it is, but one that had ended."""
     user_id = await require_user(session)
     known = set((await session.execute(select(Space.id).where(Space.id.in_(spaces)))).scalars())
     if not known or known != set(spaces):
@@ -51,7 +51,10 @@ async def tie(  # noqa: PLR0913, PLR0917 - what a row says
     for space_id in sorted(known):
         values = {"id": uuid7(), "user_id": user_id, "space_id": space_id, "description": description} | when.values
         row = insert(TimeOff).values(calendar_id=calendar_id, event_id=event_id, **values)
-        await session.execute(row.on_conflict_do_nothing())
+        goes_on = {"ended_at": None} | when.values
+        over = TimeOff.ended_at.is_not(None)
+        known = ["user_id", "calendar_id", "event_id", "space_id"]
+        await session.execute(row.on_conflict_do_update(index_elements=known, set_=goes_on, where=over))
 
 
 async def off_in(session: AsyncSession, spaces: Collection[UUID]) -> str:

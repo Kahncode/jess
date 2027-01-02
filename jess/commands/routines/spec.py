@@ -35,6 +35,8 @@ class Shipped(StrEnum):
     GOALS_REVIEW = "goals_review"
     # The send list, once you gave it a time of its own
     SEND_LIST = "send_list"
+    # The morning after time off, in place of the brief
+    RETURN = "return_briefing"
 
 
 class _Spec(BaseModel):

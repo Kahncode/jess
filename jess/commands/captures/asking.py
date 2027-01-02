@@ -259,6 +259,7 @@ def _thing_of(matter_key: str) -> tuple[UUID, int]:
 
 class CaptureQuestion(_AboutACapture):
     name = QUESTION
+    own_times = ("decide_by",)
     template = Template.CHOOSE
 
     @override
@@ -273,6 +274,7 @@ class CaptureProposals(_AboutACapture):
     """A yes adds everything still proposed; a no leaves it all out."""
 
     name = PROPOSALS
+    own_times = ("decide_by",)
     template = Template.CONFIRM
 
     @override

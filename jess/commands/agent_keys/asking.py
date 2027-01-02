@@ -153,6 +153,7 @@ class AgentAdded(DecisionKind):
     """A yes keeps what the card listed, but what you left out; a no drops it all."""
 
     name = KIND
+    own_times = ("decide_by",)
     template = Template.CONFIRM
     stays = True
 

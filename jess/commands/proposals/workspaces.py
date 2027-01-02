@@ -28,6 +28,7 @@ class ScriptWants(BaseModel):
 
 class CodeHostKind(ApprovalKind):
     name = "proposals.code_host"
+    own_times = ("expires_at",)
     undated = "Code doesn't reach it until you say yes, whenever that is"
 
     def describe(self, action: Command[Any]) -> ApprovePayload:
@@ -62,6 +63,7 @@ class CodeHostKind(ApprovalKind):
 
 class RoomKind(ApprovalKind):
     name = "proposals.workspace_room"
+    own_times = ("expires_at",)
     undated = "The files stay as they are until you say yes, whenever that is"
 
     def describe(self, action: Command[Any]) -> ApprovePayload:

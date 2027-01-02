@@ -21,8 +21,8 @@ D15, D16, D18, D117 to D121).
   3. for a tainted run whose effect reaches someone else, whether rules name every recipient;
   4. then the checks of [confidentiality](#confidentiality), on [items and events](#confidentiality),
      [files you added](#files-you-added), [files in Drive](#files-in-drive), [pages of the brain](#pages-of-the-brain)
-     and the [core facts](#the-core-facts), and [of the recipients](#is-it-really-them), which can only turn it into a
-     card;
+     and the [core facts](#the-core-facts), [of the recipients](#is-it-really-them) and of
+     [your time off](time-off.md#what-waits-while-you-are-off), which can only turn it into a card;
   5. last, for what would reach someone else without one, the [safety checker](#the-safety-checker).
   - With no rule, a run that answers a message of yours (the name a [routine's part](routines.md#a-run) opens its chat
     with isn't one) does at once what touches only you and can be undone.

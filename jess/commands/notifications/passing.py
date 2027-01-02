@@ -10,6 +10,7 @@ circle, and an answer on its way is waited for.
 
 from collections.abc import Sequence
 from datetime import datetime, timedelta
+from uuid import UUID
 
 from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,6 +21,7 @@ from jess.commands.notifications.out import send_out
 from jess.commands.notifications.settling import settle_together
 from jess.commands.notifications.words import why
 from jess.commands.series import clock
+from jess.commands.time_off.about import NOTHING, About, about_cards, spaces_of
 from jess.commands.zones import zone_or_utc
 from jess.db.models import Decision
 from jess.db.notification_models import NotificationKind, NotificationReason, NotificationRow, NotificationState
@@ -83,10 +85,11 @@ async def _lock_due(session: AsyncSession, by: datetime) -> Sequence[Notificatio
 
 async def _go_through(session: AsyncSession, rows: Sequence[NotificationRow], now: datetime) -> None:
     moment, zone = await read_moment(session, now), await zone_or_utc(session)
+    about = await _about(session, rows)
     out: list[NotificationRow] = []
     for row in rows:
         kind = NotificationKind(row.kind)
-        verdict = judge(Candidate(kind, row.sort, row.decide_by, row.since), moment)
+        verdict = judge(Candidate(kind, row.sort, row.decide_by, row.since, about.get(row.id, NOTHING)), moment)
         await _keep(session, row, verdict, why(verdict, kind, row.decide_by, moment, zone))
         if verdict.state is NotificationState.SENT:
             out.append(row)
@@ -96,6 +99,15 @@ async def _go_through(session: AsyncSession, rows: Sequence[NotificationRow], no
         verdict = Verdict(NotificationState.REFUSED, NotificationReason.NO_DEVICE)
         for row in out:
             await _keep(session, row, verdict, why(verdict, NotificationKind(row.kind), row.decide_by, moment, zone))
+
+
+async def _about(session: AsyncSession, rows: Sequence[NotificationRow]) -> dict[UUID, About]:
+    """The spaces each is about: its card's, or those of the task you do together."""
+    cards = await about_cards(session, {row.decision_id for row in rows if row.decision_id is not None})
+    tasks = {row.id: UUID(row.matter.partition(":")[2]) for row in rows if row.kind == NotificationKind.TOGETHER}
+    spaces = await spaces_of(session, set(tasks.values()))
+    found = {row.id: cards[row.decision_id] for row in rows if row.decision_id is not None and row.decision_id in cards}
+    return found | {each: frozenset({spaces[item_id]}) for each, item_id in tasks.items() if item_id in spaces}
 
 
 def _is_last(rows: Sequence[NotificationRow], moment: Moment) -> bool:

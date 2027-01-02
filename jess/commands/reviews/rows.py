@@ -9,6 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import CommandError, NotFoundError
 from jess.commands.reviews.kinds import ReviewKind, name_of
+from jess.commands.routines.leaving_out import left_out
+from jess.commands.series import clock
 from jess.db.review_models import Review
 
 _NEAR = timedelta(days=3)
@@ -53,6 +55,11 @@ async def get_open(session: AsyncSession, review_id: UUID, kind: ReviewKind | No
     if row.state != ReviewState.OPEN:
         raise ReviewOverError(row)
     return row
+
+
+async def off_in(session: AsyncSession, review: Review) -> frozenset[UUID]:
+    """The spaces that are off, which an open review leaves out (tech §3.11). One that ended is shown whole."""
+    return await left_out(session, clock.now()) if review.state == ReviewState.OPEN else frozenset()
 
 
 async def open_one(session: AsyncSession, kind: ReviewKind) -> Review | None:

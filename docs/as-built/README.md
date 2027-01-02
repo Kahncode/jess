@@ -31,7 +31,7 @@ differ, the [plan](../plan/00-implementation-plan.md) says whether the differenc
 | [Following up on emails](mail-follow-ups.md) | An email nobody answered asked again on one card, and what an answer ends by itself |
 | [Writing and sending emails](mail-replies.md) | A reply or a new email, written as a draft and sent only by your yes or a rule |
 | [Routines](routines.md) | Routines made of parts you choose, when they run, and what each run showed |
-| [The morning brief and the evening wrap](brief-and-wrap.md) | What each part shows, the send list, and how both are turned on |
+| [The morning brief and the evening wrap](brief-and-wrap.md) | What each part shows, the return briefing after time off, the send list, and how both are turned on |
 | [Views](views.md) | The one filter of the list and the week, the views you keep, and views made by asking |
 | [The next step](next-step.md) | What to do next in anything with something under it |
 | [The weekly review](weekly-review.md) | What came of last week, the loose ends, and next week's objectives and plan |
@@ -50,7 +50,7 @@ differ, the [plan](../plan/00-implementation-plan.md) says whether the differenc
 | [Travel](travel.md) | How long it takes to get somewhere, which way you go, and the travel blocks in your calendar |
 | [Planning the week](replanning.md) | The replan, the first plan, planning between replans, and new times for what slipped |
 | [Days and the week](days-and-week.md) | Free times to offer for a meeting, what the Week reads, and a day |
-| [Time off](time-off.md) | Being off in a space, from an event of your calendar or asked for in a chat, what is planned then, what is still fine in your words, and public holidays |
+| [Time off](time-off.md) | Being off in a space, from an event of your calendar or asked for in a chat, what is planned then, what is still fine in your words, what waits until you are back, and public holidays |
 | [Services](services.md) | Any app you ask to connect, as an MCP server or an API, with its tools and its health |
 | [Keys for your other agents](agent-keys.md) | What another agent may do by MCP or the API, with a key of its own |
 | [Sandbox](sandbox.md) | Where Jess runs programs: the `sandbox` container, its limits, and what a run can't do |

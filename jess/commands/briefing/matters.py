@@ -23,6 +23,7 @@ from jess.commands.items.next_step import Step, Tree, read_tree
 from jess.commands.objectives.weeks import in_formats, same_week
 from jess.commands.pauses import is_paused
 from jess.commands.routines.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
+from jess.commands.time_off.away import off_now
 from jess.commands.zones import zone_or_utc
 from jess.db.item_models import Item
 from jess.db.models import Space, WeekObjective
@@ -54,7 +55,8 @@ class _Now:
     objectives: set[UUID]
     # Flagged by the last replan
     at_risk: set[UUID]
-    paused_spaces: set[UUID]
+    # Paused, or off
+    held_spaces: set[UUID]
     # The time to come of each
     planned: dict[UUID, list[_Planned]]
 
@@ -80,7 +82,8 @@ class _Now:
             tree=await read_tree(session),
             objectives=set((await session.execute(chosen)).scalars()),
             at_risk=set((await session.execute(flagged)).scalars()),
-            paused_spaces={each.id for each in spaces if is_paused(each.paused, each.paused_until)},
+            held_spaces={each.id for each in spaces if is_paused(each.paused, each.paused_until)}
+            | await off_now(session, now),
             planned=planned,
         )
 
@@ -110,7 +113,7 @@ class _Now:
     def can_do(self, item_id: UUID) -> bool:
         """Yours, and something of it can be done now."""
         row, tree = self.tree.rows[item_id], self.tree
-        mine = row.status in _READY and row.owner != Owner.JESS and row.space_id not in self.paused_spaces
+        mine = row.status in _READY and row.owner != Owner.JESS and row.space_id not in self.held_spaces
         return mine and not tree.is_held(item_id) and (tree.is_leaf(item_id) or self.step(item_id) is not None)
 
     def step(self, item_id: UUID) -> Step | None:
@@ -175,7 +178,7 @@ async def coming_up(session: AsyncSession, _: NoSettings, now: datetime) -> list
         (row.due, item_id)
         for item_id, row in here.tree.rows.items()
         if row.status in OPEN_STATUSES and row.state == "active" and row.owner != Owner.JESS and row.due is not None
-        if here.today <= row.due <= here.today + _NEXT_DAYS and row.space_id not in here.paused_spaces
+        if here.today <= row.due <= here.today + _NEXT_DAYS and row.space_id not in here.held_spaces
         if here.misses(item_id)
     ]
     found = [item_id for _, item_id in sorted(due)[:_MOST_COMING]]

@@ -57,7 +57,8 @@ calendar, where you stopped, its questions, done and skip are the same code. In 
     Ending the goal is refused when something would then, once all of it has moved,
     [wait for itself](commands.md#what-blocks-an-item).
 - **Its end:** `POST /{id}/done` also ends the goals whose year is over that you said nothing of, as their numbers have
-  them. `/skip` ends none. Undone, all is back, with its card.
+  them, but for those of a space that is [off](time-off.md#what-waits-while-you-are-off), which wait for the next
+  review. `/skip` ends none. Undone, all is back, with its card.
 
 No model judges whether a goal was reached.
 

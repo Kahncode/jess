@@ -84,13 +84,13 @@ async def _tie(session: AsyncSession, at: datetime) -> None:
 
 async def _moved(session: AsyncSession, at: datetime) -> list[_Moved]:
     """The replies that answer for a time off that changed."""
-    found = list[_Moved]()
+    found, zone = list[_Moved](), await zone_or_utc(session)
     for each, tie in (await session.execute(_answering(at))).all():
         account = await session.get(Connection, each.connection_id)
         if account is None or tie is None:
             continue
         was = Away.of(tie)
-        now = await time_off_of(session, account.space_id, was)
+        now = await time_off_of(session, account.space_id, was, zone)
         if now is None or Away.of(now) != was:
             found.append(_Moved(each, account, now))
     return found

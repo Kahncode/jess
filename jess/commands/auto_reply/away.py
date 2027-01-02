@@ -34,15 +34,20 @@ async def away_during(
     session: AsyncSession, space_id: UUID, starts_at: datetime, ends_at: datetime, zone: ZoneInfo
 ) -> Away | None:
     """The space's time off that shares some of this time, the first one. None: the reply follows nothing."""
-    rows = (await session.execute(select(TimeOff).where(TimeOff.space_id == space_id))).scalars()
+    rows = (
+        await session.execute(select(TimeOff).where(TimeOff.space_id == space_id, TimeOff.ended_at.is_(None)))
+    ).scalars()
     found = [(times_of(row, zone), row) for row in rows]
     shared = [(begins, row.id, row) for (begins, ends), row in found if begins < ends_at and starts_at < ends]
     return Away.of(min(shared, key=lambda each: each[:2])[2]) if shared else None
 
 
-async def time_off_of(session: AsyncSession, space_id: UUID, away: Away) -> TimeOff | None:
-    """As it is now. None: it ended, or its event is gone."""
+async def time_off_of(session: AsyncSession, space_id: UUID, away: Away, zone: ZoneInfo) -> TimeOff | None:
+    """As it is now. None: its event is gone, also when the row stays as it had begun."""
     query = select(TimeOff).where(
         TimeOff.calendar_id == away.calendar_id, TimeOff.event_id == away.event_id, TimeOff.space_id == space_id
     )
-    return (await session.execute(query.execution_options(populate_existing=True))).scalar_one_or_none()
+    row = (await session.execute(query.execution_options(populate_existing=True))).scalar_one_or_none()
+    # One cut short has its new times, over by when it ended
+    gone = row is not None and row.ended_at is not None and times_of(row, zone)[1] > row.ended_at
+    return None if gone else row

@@ -15,6 +15,7 @@ from sqlalchemy import select
 from jess.commands import Actor, execute
 from jess.commands.effects.trust import SetTrustRule
 from jess.commands.layer import CommandError
+from jess.commands.series import clock
 from jess.commands.settings import ChangeSettings
 from jess.commands.time_off.adding import RecordTimeOff
 from jess.commands.time_off.following import Followed, FollowTimeOff
@@ -175,6 +176,20 @@ async def test_shorter_time_off_asks_to_change_it_and_no_answer_leaves_it(desk: 
     assert (await desk.card())["payload"]["title"] == "Turn off your automatic reply"
     assert await desk.yes() == "done"
     assert "enableAutoReply" not in desk.at_google
+
+
+async def test_time_off_deleted_once_it_has_begun_asks_to_turn_it_off(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await desk.off()
+    await desk.ask("Back after a week.")
+    assert await desk.yes() == "done"
+
+    begun = datetime.now(UTC) + timedelta(days=12)
+    monkeypatch.setattr(clock, "now", lambda: begun)
+    await desk.moves(None)
+
+    assert (await desk.card())["payload"]["title"] == "Turn off your automatic reply"
 
 
 async def test_a_reply_set_before_its_time_off_follows_it_and_can_still_be_undone(desk: Desk) -> None:

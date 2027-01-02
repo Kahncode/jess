@@ -146,7 +146,7 @@ async def _close_gone(session: AsyncSession) -> None:
     query = select(Decision.id, Decision.action).where(
         Decision.kind == RULES_KIND, Decision.state == DecisionState.OPEN
     )
-    there = set((await session.execute(select(TimeOff.id))).scalars())
+    there = set((await session.execute(select(TimeOff.id).where(TimeOff.ended_at.is_(None)))).scalars())
     for card in (await session.execute(query.order_by(Decision.id))).all():
         about = {UUID(each["time_off_id"]) for each in card.action["arguments"]["periods"]}
         if not about <= there:

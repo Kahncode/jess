@@ -23,6 +23,7 @@ from jess.commands.decisions.views import database_now
 from jess.commands.layer import CommandError
 from jess.commands.models.roles import Role
 from jess.commands.routines.chaining import AGAIN, start_next
+from jess.commands.routines.leaving_out import off_words
 from jess.commands.routines.rows import routine_of
 from jess.commands.routines.told import told_before, what_it_did, what_to_do
 from jess.commands.runs.agents import agent_job
@@ -119,7 +120,8 @@ async def _with_a_model(held: HeldRun, shown: RoutineRunPart, *, before: UUID | 
 
     async with held.record.transaction() as session:
         now = (await database_now(session)).astimezone(zone := await zone_or_utc(session))
-        told = f"It is {now:%A %Y-%m-%d %H:%M}, {zone.key}.\n\n{await what_to_do(session, shown)}"
+        off = await off_words(session, now)
+        told = f"It is {now:%A %Y-%m-%d %H:%M}, {zone.key}.{off}\n\n{await what_to_do(session, shown)}"
         stable = prompt("routine-part", await assistant_name(session, get_settings().data.root))
     if held.state is None:
         # From an answer on, it has read them

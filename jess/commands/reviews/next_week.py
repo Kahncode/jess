@@ -2,7 +2,8 @@
 Next week's objectives (features §7, §10): what Jess suggests, and what you keep.
 
 Those not done come first, then what you just said is for next week, what is due, and the next steps of your goals, those
-behind first, and of your projects. Nothing is chosen until you keep it. What you take out isn't suggested at the next review.
+behind first, and of your projects. Nothing is chosen until you keep it. What you take out isn't suggested at the next review,
+nor is what is about a space that is off, while it is.
 """
 
 import uuid
@@ -29,7 +30,7 @@ from jess.commands.planning.days import read_days
 from jess.commands.reviews.kinds import ReviewKind
 from jess.commands.reviews.last_week import How, read_last_week
 from jess.commands.reviews.loose_ends import taken_on
-from jess.commands.reviews.rows import get_open, previous
+from jess.commands.reviews.rows import get_open, off_in, previous
 from jess.db.item_models import Item, ItemLink
 from jess.db.planning_models import WeekObjective
 from jess.db.review_models import Review, ReviewLeftOut
@@ -107,11 +108,12 @@ async def _suggestions(
     session: AsyncSession, review: Review, carried: list[Chosen], kept: set[UUID]
 ) -> list[Suggested]:
     done = {each.item.id for each in await read_last_week(session, review.week) if each.how is How.DONE}
+    off = await off_in(session, review)
     # One you took out is no longer carried over: that is kept on its last choice
     found = [
         Suggested(**dict(each), why=WhySuggested.NOT_DONE, left_min=left_of(each.item))
         for each in carried
-        if each.item.id not in done
+        if each.item.id not in done and each.item.space_id not in off
     ]
     known = kept | done | {each.item.id for each in carried} | await _left_out(session, review)
     before = await _left_out(session, await previous(session, review.week))
@@ -119,6 +121,8 @@ async def _suggestions(
     new: dict[UUID, WhySuggested] = {}
     due, behind = await _due(session, review.week), _steps_behind(await read_all(session, tree=tree))
     for item_id, why in _new(tree, said, due, behind, await _goals(session)):
+        if tree.rows[item_id].space_id in off:
+            continue
         # What it is in stands for it, and it for what it is in
         around = {*tree.line(item_id), *tree.everything_under(item_id)}
         if not around & (known | new.keys()) and (why is WhySuggested.YOU_SAID or not around & before):

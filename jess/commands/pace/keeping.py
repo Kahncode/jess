@@ -57,6 +57,8 @@ async def keep_what_happened(session: AsyncSession, now: datetime, zone: ZoneInf
     await session.execute(delete(DayTime).where(DayTime.day.in_(days)))
     await _write(session, DayTime, [user | each for each in rows if each["day"] in days])
     known = [{"day": day, "what": What.MEETINGS, "minutes": minutes} for day, minutes in days.items()]
+    off = await _days_off(session, days, zone)
+    known += [{"day": day, "what": What.OFF, "minutes": 0} for day in off]
     await _write(session, DayTime, [user | each for each in known])
 
 
@@ -211,6 +213,17 @@ async def _meetings(session: AsyncSession, first: date, now: datetime, zone: Zon
         day: round(sum((end - start).total_seconds() for start, end in meeting(meetings, (whole,))) / 60)
         for day, whole in days.items()
     }
+
+
+async def _days_off(session: AsyncSession, days: Collection[date], zone: ZoneInfo) -> set[date]:
+    """Those a space was off in, for time off or a public holiday. Kept, as a calendar's copy forgets what is past."""
+    from jess.commands.time_off.off import off_times  # noqa: PLC0415 - time off changes the plan, which reads this
+
+    if not days:
+        return set()
+    wholes = {day: Span(*_whole(day, zone)) for day in days}
+    off = await off_times(session, Span(wholes[min(days)].starts_at, wholes[max(days)].ends_at), zone)
+    return {day for day, whole in wholes.items() if off.within(whole)}
 
 
 def _whole(day: date, zone: ZoneInfo) -> tuple[datetime, datetime]:

@@ -3,12 +3,14 @@ Time off follows its event (features §7b, D206), in the sync that reads the cal
 
 - An out-of-office event on an account's main calendar makes you off in the account's space, when it covers at least one
   whole day of work. A shorter one is only busy time.
-- Time off moves with its event, and ends when the event is deleted, or too short to count any more.
+- Time off moves with its event, and ends when the event is deleted, or too short to count any more. One that had begun
+  is kept with when it ended: what waited is told the next morning.
 
 An event is known by its ids, so a calendar read again changes nothing.
 """
 
-from datetime import timedelta
+from collections.abc import Collection, Sequence
+from datetime import datetime, timedelta
 from typing import Self
 from uuid import UUID, uuid7
 from zoneinfo import ZoneInfo
@@ -66,11 +68,21 @@ class FollowTimeOff(Command[None]):
 
     async def apply(self, session: AsyncSession) -> Done[None]:
         row = TimeOff
-        ended = set((await session.execute(select(row.space_id).where(row.id.in_(self.ended)))).scalars())
-        await end(session, self.ended)
+        now, zone = clock.now(), await zone_or_utc(session)
+        gone = {each.id: each for each in await _rows(session, self.ended)}
+        ended = {each.space_id for each in gone.values()}
+        begun = [each.id for each in gone.values() if times_of(each, zone)[0] <= now]
+        await session.execute(update(row).where(row.id.in_(begun)).values(ended_at=now))
+        await end(session, gone.keys() - set(begun))
+        known = {each.id: each for each in await _rows(session, [each.row_id for each in self.followed if each.row_id])}
         for each in self.followed:
             if each.row_id is not None:
-                await session.execute(update(row).where(row.id == each.row_id).values(**each.when.values))
+                was = known.get(each.row_id)
+                cut_short = (
+                    was is not None and _under_way(was, now, zone) and times_of(row(**each.when.values), zone)[1] <= now
+                )
+                values = each.when.values | {"ended_at": now if cut_short else None}
+                await session.execute(update(row).where(row.id == each.row_id).values(**values))
                 continue
             said = {"space_id": each.space_id, "calendar_id": self.calendar_id, "event_id": each.event_id}
             ids = {"id": uuid7(), "user_id": await require_user(session)}
@@ -91,6 +103,16 @@ class FollowTimeOff(Command[None]):
         when = When(starts_on=row.starts_on, ends_on=row.ends_on and row.ends_on + _DAY)
         moved = Followed(row_id=row.id, space_id=row.space_id, event_id=row.event_id, when=when)
         return cls(calendar_id=added.calendar_id, followed=(moved,))
+
+
+async def _rows(session: AsyncSession, ids: Collection[UUID]) -> Sequence[TimeOff]:
+    query = select(TimeOff).where(TimeOff.id.in_(ids)).execution_options(populate_existing=True)
+    return (await session.execute(query)).scalars().all()
+
+
+def _under_way(row: TimeOff, now: datetime, zone: ZoneInfo) -> bool:
+    starts_at, ends_at = times_of(row, zone)
+    return row.ended_at is None and starts_at <= now < ends_at
 
 
 async def follow_events(session: AsyncSession, calendar_id: UUID) -> None:
@@ -124,8 +146,11 @@ async def follow_events(session: AsyncSession, calendar_id: UUID) -> None:
         followed += [
             Followed(row_id=row.id, space_id=row.space_id, event_id=row.event_id, when=when)
             for row in tied
-            if When.of(row) != when
+            # One that had ended goes on when its event is back
+            if When.of(row) != when or (row.ended_at is not None and times_of(event, zone)[1] > clock.now())
         ]
+    over = {row.id for row in rows if row.ended_at is not None}
+    ended = [each for each in ended if each not in over]
     if followed or ended:
         said = FollowTimeOff(calendar_id=calendar.external_id, followed=tuple(followed), ended=tuple(ended))
         await execute(session, said, actor=Actor.JESS)

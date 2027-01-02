@@ -17,6 +17,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.decisions import while_off  # noqa: F401 - its follower comes first
 from jess.commands.decisions.kinds import KINDS
 from jess.commands.decisions.templates import PAYLOAD
 from jess.commands.decisions.views import DecisionState
@@ -129,8 +130,9 @@ async def note_check_in(session: AsyncSession, routine: str, title: str, run_id:
     await look_at(session, now)
 
 
-follow_tables({"decisions"}, follow_cards)
+# After the times of cards moved with your time off (`while_off`, imported above)
+follow_tables({"decisions", "time_off"}, follow_cards)
 follow_tables(
-    {"windows", "time_ranges", "settings", "trips", "made_routines", "routines", "spaces", "less_of_this"},
+    {"windows", "time_ranges", "settings", "trips", "made_routines", "routines", "spaces", "less_of_this", "time_off"},
     look_again,
 )

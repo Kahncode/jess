@@ -73,6 +73,10 @@ export function pausedWords(format: Formatter, automation: Automation): string |
   if (!paused) return null;
   if (paused.by === "item") return "Paused on its task";
   if (paused.by === "space") return "Its space is paused";
+  if (paused.by === "time_off")
+    return paused.until === null
+      ? "You are off"
+      : `You are off until ${format.shortDay(paused.until)}`;
   return paused.until === null ? "Until you resume it" : `Until ${format.shortDay(paused.until)}`;
 }
 

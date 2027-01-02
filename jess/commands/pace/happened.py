@@ -23,6 +23,8 @@ class What(StrEnum):
     # It slipped, and an event had taken its place
     EVENT = "event"
     MEETINGS = "meetings"
+    # A space was off: nothing is learned from the day
+    OFF = "off"
 
 
 @dataclass(frozen=True)

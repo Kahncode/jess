@@ -25,7 +25,7 @@ from jess.commands.reviews.goals.making import NewGoal, make_goal, serve
 from jess.commands.reviews.goals.quarters import HowItWent, Quarters, how_it_went, over, read_said
 from jess.commands.reviews.goals.saying import HOW_WORDS, keep_word
 from jess.commands.reviews.kinds import ReviewKind
-from jess.commands.reviews.rows import get_open
+from jess.commands.reviews.rows import get_open, off_in
 from jess.db.item_models import Item, ItemLink
 from jess.db.review_models import Review
 
@@ -81,10 +81,11 @@ def _is_key_result(goals: Goals, item_id: UUID) -> bool:
 
 
 async def end_the_year(session: AsyncSession, review: Review) -> None:
-    """As the review is done: those you didn't end yourself, each as it went."""
+    """As the review is done: those you didn't end yourself, each as it went. Those of a space that is off wait for the next."""
     quarters = Quarters.of(review.for_day)
     said, goals = await read_said(session, review), await read_all(session)
-    ends = over(goals, quarters)
+    off = await off_in(session, review)
+    ends = [each for each in over(goals, quarters) if goals.items[each].space_id not in off]
     for each in ends:
         await keep_word(session, review.id, each, said.get(each, how_it_went(goals.view(each))))
     for each in ends:

@@ -43,6 +43,7 @@ _MOST_FACTS, _MOST_CHANGES = 12, 8
 
 class EffectKind(ApprovalKind):
     name = "effects.approve"
+    own_times = ("expires_at",)
     guarded = True
     words = CardWords.RUN
     undated = "Nothing leaves Jess until you say yes"

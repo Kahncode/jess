@@ -20,8 +20,8 @@ FINISHED_CHECKS = {
 }
 DAY_CHECKS = {
     "mode": _MODE,
-    "what": "what IN ('done', 'slipped', 'event', 'meetings')",
-    "item": "(what = 'meetings') = (item_id IS NULL)",
+    "what": "what IN ('done', 'slipped', 'event', 'meetings', 'off')",
+    "item": "(what IN ('meetings', 'off')) = (item_id IS NULL)",
     "minutes": "minutes >= 0 AND said_min >= 0",
     "when": "(starts_at IS NULL) = (ends_at IS NULL) AND starts_at < ends_at",
 }
@@ -110,7 +110,8 @@ class DayTime(Base):
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
     user_id: Mapped[UUID] = user_id_column()
     day: Mapped[date] = mapped_column(Date, index=True)
-    # `event`: it slipped, and an event had taken its place. `meetings`: the day is known, even with none
+    # `event`: it slipped, and an event had taken its place. `meetings`: the day is known, even with none. `off`: a day a
+    # space was off, which nothing is learned from
     what: Mapped[str] = mapped_column(Text)
     item_id: Mapped[UUID | None] = _item_id(nullable=True)
     mode: Mapped[str | None] = mapped_column(Text)

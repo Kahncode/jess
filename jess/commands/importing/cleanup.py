@@ -184,6 +184,7 @@ def _list(names: list[str]) -> str:
 
 class CleanupCard(DecisionKind):
     name = CARD
+    own_times = ("decide_by",)
     template = Template.CONFIRM
     stays = True
 

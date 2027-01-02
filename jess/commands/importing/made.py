@@ -119,6 +119,7 @@ async def _tell(session: AsyncSession, routine: RoutineView) -> None:
 
 class ReadyCard(DecisionKind):
     name = CARD
+    own_times = ("decide_by",)
     template = Template.CONFIRM
     stays = True
 

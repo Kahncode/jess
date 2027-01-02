@@ -86,6 +86,11 @@ calendar change, after each review, and after a sync that finds it elsewhere.
 review: `review_correct`, `review_answer`, `review_keep_objectives`, `review_plan`, `review_end`. Only a chat has them
 ([the table of runs](runs.md#the-table-of-runs)).
 
+## While a space is off
+
+An open review [leaves out](time-off.md#what-waits-while-you-are-off) what is about that space, and asks nothing
+of it. With everything off, nothing is left out. One that ended shows all that was in it.
+
 ## Tests
 
 `tests/test_weekly_review.py`, `tests/test_weekly_review_goals.py`, `tests/test_shipped_review.py` and

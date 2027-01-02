@@ -187,7 +187,7 @@ def _last(within: spans.Span, zone: ZoneInfo) -> date:
 async def _periods(
     session: AsyncSession, within: spans.Span, zone: ZoneInfo, names: Mapping[UUID, str]
 ) -> list[tuple[Off, TimeOffRules | None]]:
-    """Each with its rules, once you confirmed them."""
+    """Each with its rules, once you confirmed them, until it ended when that was before its event said."""
     row, event = TimeOff, CalendarEventRow
     connected = exists().where(CalendarRow.external_id == row.calendar_id)
     near = or_(
@@ -210,6 +210,8 @@ async def _periods(
     found = []
     for each, ids, named in await session.execute(query):
         starts_at, ends_at = times_of(each, zone)
+        if each.ended_at is not None and (ends_at := min(ends_at, each.ended_at)) <= starts_at:
+            continue
         of = {"space_id": each.space_id, "space": names[each.space_id], "why": WhyOff.TIME_OFF}
         off = Off(
             id=each.id,

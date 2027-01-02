@@ -39,7 +39,7 @@ FOLLOWS = "('first_window', 'work_end', 'work_week_end', 'quarter_end')"
 NEW_PAGES = "('each_time', 'each_week')"
 EVENTS = "('new_mail', 'file_added', 'meeting_ended', 'condition')"
 ROUTINE_CHECKS = {
-    "shipped": "shipped IN ('brief', 'wrap', 'send_list', 'weekly_review', 'goals_review')",
+    "shipped": "shipped IN ('brief', 'wrap', 'send_list', 'weekly_review', 'goals_review', 'return_briefing')",
     "name": f"name = btrim(name) AND length(name) BETWEEN 1 AND {NAME_LENGTH}",
     "follows": f"follows IN {FOLLOWS}",
     # It follows your hours, or runs at a time you set, or starts on an event

@@ -1,4 +1,4 @@
-"""What decides now, read from your settings, your windows, "Less of this", your check-ins and what went out today."""
+"""What decides now, read from your settings, your windows, your time off, "Less of this", your check-ins and what went out today."""
 
 from datetime import datetime, timedelta
 
@@ -12,6 +12,7 @@ from jess.commands.runs.holds import routine_holds
 from jess.commands.runs.registry import RunResult, every_routine
 from jess.commands.series.rules import comes_at
 from jess.commands.settings import SettingsView, read_settings
+from jess.commands.time_off.away import read_away
 from jess.db.notification_models import LessOfThis, NotificationKind, NotificationRow
 from jess.db.time_models import Routine as RoutineRow
 from jess.db.time_models import Run, Wake
@@ -31,6 +32,7 @@ async def read_moment(session: AsyncSession, now: datetime) -> Moment:
         left=None if settings.notify_limit is None else settings.notify_limit - await _sent_since(session, midnight),
         next_check_in=next_one,
         last_check_in=last_one,
+        away=await read_away(session, now),
     )
 
 

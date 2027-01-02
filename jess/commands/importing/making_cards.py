@@ -133,6 +133,7 @@ async def _note_routine(session: AsyncSession, thing: ImportThing, routine_id: U
 
 class CantMakeCard(DecisionKind):
     name = CARD
+    own_times = ("decide_by",)
     template = Template.CONFIRM
     stays = True
 
