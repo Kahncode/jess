@@ -23,6 +23,7 @@ from jess.commands.decisions.recipient import RecipientBeside
 from jess.commands.decisions.task_work import AllowBeside, OfferBeside, WorkBeside
 from jess.commands.decisions.templates import Fact
 from jess.commands.decisions.thread import ThreadBeside, ThreadRead
+from jess.commands.decisions.trip import DeviceBeside, TripBeside, WaitsBeside
 from jess.commands.scheduling.kinds import Parameters
 from jess.commands.scheduling.scope import ScopeView
 from jess.db.mcp_models import ServerProblem
@@ -161,11 +162,6 @@ class LabelBeside(_Beside):
     items: list[LabelFor]
 
 
-class WaitsBeside(_Beside):  # the tasks that wait until you are home: a yes may leave out any
-    kind: Literal["trip_waits"] = "trip_waits"
-    items: list[LabelFor]
-
-
 class RuleBeside(_Beside):
     """The schedule rule a line you wrote would be, and the parameters of the one it takes the place of."""
 
@@ -280,6 +276,8 @@ type Beside = Annotated[
     | ThreadBeside
     | AgentBeside
     | LabelBeside
+    | TripBeside
+    | DeviceBeside
     | WaitsBeside
     | AllowBeside
     | ChangeBeside

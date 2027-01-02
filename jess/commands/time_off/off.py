@@ -36,6 +36,8 @@ class WhyOff(StrEnum):
 class Off(BaseModel):
     """A time a space is off. `title`: its event's, or the holiday's name."""
 
+    # The event it is, in Jess's copy of the calendar. None: a holiday, which several calendars may have
+    event_id: UUID | None = None
     space_id: UUID
     space: str
     why: WhyOff
@@ -100,18 +102,24 @@ async def _periods(
         (row.starts_at < within.ends_at) & (row.ends_at > within.starts_at),
         (row.starts_on <= _last(within, zone)) & (row.ends_on > _first(within, zone)),
     )
-    title = (
-        select(event.title)
+    in_copy = (
+        select(event.id)
         .join(CalendarRow, CalendarRow.id == event.calendar_id)
         .where(CalendarRow.external_id == row.calendar_id, event.external_id == row.event_id)
+        .order_by(event.id)
         .limit(1)
         .scalar_subquery()
     )
-    query = select(row, title).where(connected, near).execution_options(populate_existing=True)
+    query = (
+        select(row, event.id, event.title)
+        .outerjoin(event, event.id == in_copy)
+        .where(connected, near)
+        .execution_options(populate_existing=True)
+    )
     found = []
-    for each, named in await session.execute(query):
+    for each, event_id, named in await session.execute(query):
         starts_at, ends_at = times_of(each, zone)
-        of = {"space_id": each.space_id, "space": names[each.space_id], "why": WhyOff.TIME_OFF}
+        of = {"event_id": event_id, "space_id": each.space_id, "space": names[each.space_id], "why": WhyOff.TIME_OFF}
         found.append(Off(**of, title=named or "", starts_at=starts_at, ends_at=ends_at))
     return found
 

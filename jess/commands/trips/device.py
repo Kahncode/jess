@@ -16,6 +16,7 @@ from jess.commands.decisions.effects import close
 from jess.commands.decisions.kinds import AnyAnswer, CardWords, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ChooseAnswer, ChoosePayload, Option, Template
+from jess.commands.decisions.trip import DeviceBeside
 from jess.commands.decisions.views import DecisionState, DecisionView, database_now
 from jess.commands.layer import Command, Done
 from jess.commands.settings import ChangeSettings, TimeZone
@@ -72,6 +73,9 @@ class DeviceElsewhere(DecisionKind):
             return None
         zone = card.matter_key.partition(":")[2]
         return FollowDevice(time_zone=zone, lives_here=answer.option == LIVES_HERE)
+
+    async def beside(self, session: AsyncSession, card: DecisionView) -> DeviceBeside:
+        return DeviceBeside(time_zone=card.matter_key.partition(":")[2], home_zone=(await home_zone(session)).key)
 
 
 register_kind(DeviceElsewhere())

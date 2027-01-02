@@ -7,7 +7,7 @@ once, and one card for each trip lists them: you untick those you can do there. 
 
 import hashlib
 import uuid
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Self
 from uuid import UUID
@@ -17,11 +17,11 @@ from sqlalchemy import or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.decisions.beside import LabelFor, WaitsBeside
 from jess.commands.decisions.effects import close
 from jess.commands.decisions.kinds import AnyAnswer, CardWords, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ConfirmAnswer, ConfirmPayload, Template
+from jess.commands.decisions.trip import WaitingTask, WaitsBeside
 from jess.commands.decisions.views import DecisionState, DecisionView
 from jess.commands.followers import follow_tables
 from jess.commands.items.common import OPEN_STATUSES
@@ -75,7 +75,7 @@ class HoldTasks(Command[int]):
             )
             await session.execute(again)
         held = {item.id for item in await _waiting(session, trip.id)} - {item.id for item in before}
-        await _keep_off(session, trip, held)
+        await keep_off(session, trip, held)
         return Done(f"{_tasks(len(held))} until you're back from {trip.place}", len(held))
 
     @classmethod
@@ -97,7 +97,7 @@ async def _waiting(session: AsyncSession, trip_id: UUID, *, yours: bool | None =
     return list((await session.execute(query.order_by(Item.due.nulls_last(), Item.id))).scalars())
 
 
-async def _keep_off(session: AsyncSession, trip: TripView, item_ids: Collection[UUID]) -> None:
+async def keep_off(session: AsyncSession, trip: TripView, item_ids: Collection[UUID]) -> None:
     """Their times during the trip go. One due by its end is looked at anew, as it is to be done before you leave."""
     from jess.commands.planning.arriving import note_new  # noqa: PLC0415 - planning reads the trips
     from jess.commands.planning.freeing import free_times  # noqa: PLC0415
@@ -121,7 +121,7 @@ async def _follow_dates(session: AsyncSession) -> None:
             continue
         there = block.starts_at > clock.now(), block.ends_at > trip.starts_at, block.starts_at < ends_at
         planned = select(block.item_id).where(block.item_id.in_(waiting), *there, ~block.pinned)
-        await _keep_off(session, trip, set((await session.execute(planned)).scalars()))
+        await keep_off(session, trip, set((await session.execute(planned)).scalars()))
 
 
 class _About(BaseModel):
@@ -175,6 +175,18 @@ class AnswerWaits(Command[None]):
         return cls(decision_id=raised.id, confirmed=True, left_out=tuple(each.item_id for each in hold.judged))
 
 
+async def named(session: AsyncSession, items: Iterable[Item]) -> list[WaitingTask]:
+    spaces = {each.id: each.name for each in await session.execute(select(Space.id, Space.name))}
+    return [
+        WaitingTask(
+            item_id=each.id,
+            title=each.title,
+            where=await project_of(session, each.parent_id) or spaces[each.space_id],
+        )
+        for each in items
+    ]
+
+
 class TripWaits(DecisionKind):
     name = WAITS
     template = Template.CONFIRM
@@ -187,17 +199,9 @@ class TripWaits(DecisionKind):
 
     async def beside(self, session: AsyncSession, card: DecisionView) -> WaitsBeside | None:
         about = await _about(session, card.id)
-        spaces = {each.id: each.name for each in await session.execute(select(Space.id, Space.name))}
         found = {each.id: each for each in await _waiting(session, about.trip_id)}
-        items = [
-            LabelFor(
-                item_id=each.id,
-                title=each.title,
-                where=await project_of(session, each.parent_id) or spaces[each.space_id],
-            )
-            for each in (found[item_id] for item_id in about.listed if item_id in found)
-        ]
-        return WaitsBeside(items=items)
+        listed = [found[item_id] for item_id in about.listed if item_id in found]
+        return WaitsBeside(trip_id=about.trip_id, items=await named(session, listed))
 
 
 register_kind(TripWaits())
