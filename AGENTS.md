@@ -137,7 +137,8 @@ Every command runs from the repository root. The API, the worker and the migrati
 - `uv run python -m jess migrate upgrade head`: apply the migrations; `migrate downgrade base` rolls them all back, and
   any Alembic command works after `migrate`.
 - `uv run python -m jess migrate revision --rev-id 0002 -m "add items"`: write a new migration,
-  `jess/migrations/versions/0002_add_items.py`.
+  `jess/migrations/versions/0002_add_items.py`, and its name in `jess/migrations/latest.txt`, which makes two branches
+  that each add one conflict.
 
 **Run**
 

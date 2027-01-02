@@ -17,7 +17,7 @@ down_revision: str | None = "0041"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-KIND = op.f("ck_plan_runs_kind")
+KIND = sa.schema.conv("ck_plan_runs_kind")
 
 
 def upgrade() -> None:
