@@ -178,3 +178,15 @@ async def test_a_project_says_when_its_open_work_grew(
         await item(session, "Setting up", parent_id=new.id, estimate_min=500)
         progress = await progress_of(session, [grows.id, shrinks.id, splits.id, new.id])
     assert [progress[each.id].grew_min for each in (grows, shrinks, splits, new)] == [90, 0, 0, 0]
+
+
+async def test_a_projects_share_done_goes_by_time_with_half_an_hour_for_a_task_without_a_length(
+    database: Database, user_id: UUID
+) -> None:
+    async with database.transaction(user_id=user_id) as session:
+        house = await item(session, "House", preset=Preset.PROJECT, space_id=await space(session, "Home"))
+        short = await item(session, "No length", parent_id=house.id)
+        await item(session, "Long", parent_id=house.id, estimate_min=90)
+        await run(session, Complete(item_id=short.id))
+        progress = await progress_of(session, [house.id])
+    assert progress[house.id].share_done == 30 / 120
