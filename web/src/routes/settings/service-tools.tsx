@@ -1,4 +1,4 @@
-// The tools of an MCP server, as you accepted them (setup-connect-app.js, Pick its tools): what it may read and do, and
+// The tools of a service, as you accepted them (setup-connect-app.js, Pick its tools): what it may read and do, and
 // what it says otherwise now, which waits for your yes.
 
 import { Button } from "@/components/button";
@@ -42,22 +42,45 @@ function ToolLine({ tool, writes }: { tool: Tool; writes: ServiceWrites }) {
   );
 }
 
-export function ServiceTools({ service, writes }: { service: Service; writes: ServiceWrites }) {
-  const parts = [
-    { title: "What I may read", tools: service.tools.filter(({ acts }) => !acts) },
-    { title: "What I may do", tools: service.tools.filter(({ acts }) => acts) },
-  ];
-  return parts.map(
-    ({ title, tools }) =>
-      tools.length > 0 && (
-        <Section key={title} title={title}>
-          <Lines>
-            {tools.map((tool) => (
-              <ToolLine key={tool.id} tool={tool} writes={writes} />
-            ))}
-          </Lines>
-        </Section>
-      ),
+interface Part {
+  service: Service;
+  writes: ServiceWrites;
+}
+
+function Tools({
+  writes,
+  title,
+  about,
+  tools,
+}: Pick<Part, "writes"> & Record<"title" | "about", string> & { tools: Tool[] }) {
+  if (!tools.length) return null;
+  return (
+    <Section title={title} about={about}>
+      <Lines>
+        {tools.map((tool) => (
+          <ToolLine key={tool.id} tool={tool} writes={writes} />
+        ))}
+      </Lines>
+    </Section>
+  );
+}
+
+export function MayRead(part: Part) {
+  const tools = part.service.tools.filter(({ acts }) => !acts);
+  return (
+    <Tools writes={part.writes} title="What I may read" about="On from the start." tools={tools} />
+  );
+}
+
+export function MayDo(part: Part) {
+  const { name, tools } = part.service;
+  return (
+    <Tools
+      writes={part.writes}
+      title="What I may do"
+      about={`From ${name}'s own list. If it changes, I ask before I use what is new.`}
+      tools={tools.filter(({ acts }) => acts)}
+    />
   );
 }
 
@@ -77,7 +100,7 @@ export function ServiceCopies({ service, writes }: { service: Service; writes: S
             <Switch
               label="Keep a copy"
               on={!service.links_only}
-              onChange={(next) => void writes.setCopies(next)}
+              onChange={(next) => void writes.change({ links_only: !next })}
             />
           }
         />

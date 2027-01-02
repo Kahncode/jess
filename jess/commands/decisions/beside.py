@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from jess.commands.decisions.better_model import ModelBeside
 from jess.commands.decisions.changed import ChangeBeside
 from jess.commands.decisions.day_email import MailDayBeside
+from jess.commands.decisions.found import FoundBeside
 from jess.commands.decisions.imported import AgentBeside, ImportBeside, ImportPartBeside
 from jess.commands.decisions.message import AskedIn, MeetingChecked, MessageBeside, MessageShown
 from jess.commands.decisions.own_rule import OwnRuleBeside
@@ -285,6 +286,7 @@ type Beside = Annotated[
     | MessageBeside
     | UncertainBeside
     | HomeRouteBeside
+    | FoundBeside
     | ModelBeside,
     Field(discriminator="kind"),
 ]

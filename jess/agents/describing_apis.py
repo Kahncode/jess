@@ -7,10 +7,9 @@ what the pages it read say (`jess.commands.mcp.apis.drafting`). Either way it en
 """
 
 import asyncio
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from uuid import UUID
 
-from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,6 +20,7 @@ from jess.commands.mcp.apis.commands import AddApi, OfferApi, ReadApi
 from jess.commands.mcp.apis.drafting import DraftedApi, checked_draft
 from jess.commands.mcp.apis.openapi import read_openapi
 from jess.commands.mcp.apis.proposal import NotAnApiError, Proposal
+from jess.commands.mcp.new_domains import ages_of
 from jess.commands.mcp.views import ServerNotFoundError, read_api_row
 from jess.commands.models.roles import Role
 from jess.commands.runs.agents import agent_job, queue_run
@@ -32,12 +32,9 @@ from jess.db.mcp_models import McpApiRow
 from jess.tools.grants import grants_for
 from jess.web.addresses import addresses_in, checked
 from jess.web.reading import MOST_TEXT, PageUnreadError, read_page
-from shared.domains import registrable
 
 # In characters: the largest descriptions there are weigh a few megabytes
 _LONGEST_FILE = 6_000_000
-# As for an address you never wrote to (D151)
-_NEW = timedelta(days=30)
 
 
 async def add_api(session: AsyncSession, client: SecretsClient, added: AddApi, description: str | None) -> UUID:
@@ -121,16 +118,5 @@ def _held_to_its_pages(researcher: HeldRun, draft: DraftedApi) -> Proposal:
 
 
 async def _with_new_domains(client: SecretsClient, found: Proposal, today: date) -> Proposal:
-    """One registered in the last days may imitate a service: its card says so. What can't be checked isn't said fine."""
-    domains = sorted({each for host in found.hosts if (each := registrable(host.partition(":")[0]))})
-    new, unknown = list[str](), list[str]()
-    for domain in domains:
-        try:
-            since = (await client.domain(domain)).registered_on
-        except CommandError, ValidationError:
-            since = None
-        if since is None:
-            unknown.append(domain)
-        elif today - since <= _NEW:
-            new.append(domain)
-    return found.model_copy(update={"new_domains": new, "unchecked_domains": unknown})
+    new, unknown = await ages_of(client, found.hosts, today)
+    return found.model_copy(update={"new_domains": [each.domain for each in new], "unchecked_domains": list(unknown)})

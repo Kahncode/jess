@@ -9,7 +9,6 @@ import type { Action } from "@/components/actions";
 import { type Answers, type ButtonAnswer, DecisionCard } from "@/components/decision";
 import { FailureCard } from "@/components/failure";
 import { Markdown } from "@/components/markdown";
-import type { Formatter } from "@/lib/format";
 import { AccountCard } from "@/routes/inbox/account-card";
 import { AgentAdded } from "@/routes/inbox/agent-card";
 import { ApproveCard } from "@/routes/inbox/approve-card";
@@ -33,19 +32,14 @@ import { HandOff, MailDraft, WriteReply } from "@/routes/inbox/mail-cards";
 import { isHandOff, isMailDraft, isWriteReply } from "@/routes/inbox/mail-data";
 import { MailDay, Strangers } from "@/routes/inbox/mail-day";
 import { KitCard } from "@/routes/inbox/kit-card";
-import { besideOf, type BesideOf, FAILED, footOf } from "@/routes/inbox/time-words";
+import { besideOf, type BesideOf, decideBy, FAILED } from "@/routes/inbox/time-words";
+import { ServiceCard } from "@/routes/inbox/service-card";
+import { serviceAddress } from "@/routes/inbox/service-words";
 import { OfferedRule } from "@/routes/rules/offered";
 import { BACKUPS, BUCKET_SETUP } from "@/routes/settings/backups-data";
 import { WeeklyReview } from "@/routes/inbox/weekly-review-card";
 import { useFormat } from "@/shell/format";
 import { useAssistant } from "@/lib/theme";
-
-function decideBy(card: Card, soon: boolean, format: Formatter) {
-  const own = footOf(card, soon, format);
-  if (own) return own;
-  if (!card.decide_by) return { text: "No rush" };
-  return { text: `Decide by ${format.when(card.decide_by)}`, soon };
-}
 
 function Unknown({ title }: { title: string | undefined }) {
   const { name } = useAssistant();
@@ -219,6 +213,11 @@ function Added({
   return <AgentAdded decideBy={when} {...rest} />;
 }
 
+function Service({ soon, onLater, ...rest }: { card: Card } & Asking & Answering) {
+  const when = { ...decideBy(rest.card, soon, useFormat()), onLater };
+  return <ServiceCard decideBy={when} {...rest} />;
+}
+
 function Found({
   soon,
   onLater,
@@ -261,6 +260,7 @@ export function InboxCard({
   if (isWeeklyReview(card)) return <WeeklyReview card={card} {...on} />;
   if (card.kind === FAILED || isRestoreTest(card) || isStuck(card))
     return <Failed card={card} {...on} />;
+  if (serviceAddress(card)) return <Service card={card} soon={soon} onLater={onLater} {...on} />;
   const change = besideOf(card, "change");
   if (change) return <ChangeCard key={card.id} card={card} beside={change} onLater={onLater} />;
   const added = besideOf(card, "agent");

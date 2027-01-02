@@ -29,6 +29,7 @@ from jess.commands.home_route.state import turn_on
 from jess.commands.items.create import example_item
 from jess.commands.items.log import EntryKind, write_to_log
 from jess.commands.layer import ChangeSetRow, record_failure, recording
+from jess.commands.mcp.finding.rows import add_found
 from jess.commands.models.listing import keep_listed
 from jess.commands.models.roles import Role
 from jess.commands.people.looking_back import queue_looking_back
@@ -260,7 +261,8 @@ async def fill_planning_tables(session: AsyncSession, item_id: UUID) -> None:
 async def fill_run_tables(session: AsyncSession, item_id: UUID) -> None:
     """A run with what it did, written as its executor would, in transactions of its own."""
     run_id = await open_run(session, NewRun(RunKind.AGENT, "chat"))
-    await create_chat(session, NewChat(text="Run 10 km", item_ids=[item_id]))
+    await create_chat(session, FakeVault([]), NewChat(text="Run 10 km", item_ids=[item_id]))
+    await add_found(session, "Connect my Ledger")
     watch = "INSERT INTO routine_watches (routine_id, user_id, since, watches) SELECT id, user_id, now(), '' FROM made_routines"
     event = "INSERT INTO routine_events (id, user_id, routine_id, key, row) SELECT uuidv7(), user_id, id, '', '{}' FROM made_routines"
     for each in (watch, event):
@@ -288,13 +290,7 @@ async def fill_run_tables(session: AsyncSession, item_id: UUID) -> None:
     at_work = {"user_id": call["user_id"], "item_id": item_id, "run_id": run_id, "state": "working"}
     await session.execute(insert(ItemWork).values(id=uuid.uuid7(), **at_work))
     await session.execute(insert(TogetherTask).values(id=uuid.uuid7(), user_id=call["user_id"], item_id=item_id))
-    looked = {
-        "user_id": call["user_id"],
-        "item_id": item_id,
-        "run_id": run_id,
-        "for_day": date(2026, 12, 25),
-        "digest": "-",
-    }
+    looked = {**owned, "item_id": item_id, "for_day": date(2026, 12, 25), "digest": "-"}
     await session.execute(insert(TaskResearch).values(id=uuid.uuid7(), **looked))
     pages = await in_files(brain_files(session).pages)
     await note_looked_at(session, digests(pages))

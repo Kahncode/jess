@@ -1,5 +1,7 @@
 """
-A search, by whoever searches for you (tech §5.4, D181): Jess itself, or the model provider once you chose it.
+A search, by Jess itself or by the model provider once you chose it (tech §5.4, D181).
+
+A connection you chose searches with its own tools instead (`jess.tools.services`).
 
 An engine that refuses is left alone, for longer each time, on the route it refused: your home, or the server. A search
 that none answers from home is tried once from the server. When all refuse, the search fails and says so: nothing paid
@@ -39,6 +41,9 @@ async def search(held: HeldRun, query: str, now: datetime) -> list[Found]:
         by = (await read_settings(session)).web_search
     if by is WebSearch.PROVIDER:
         return await _by_the_provider(held, query)
+    if by is WebSearch.CONNECTION:
+        # Its tools are the researcher's own while they work (`jess.tools.services`): none does now
+        raise NoSearchError
     if await route_now(held) is Route.HOME and (found := await _from(Route.HOME, held, query, now)) is not None:
         await used_home(held)
         return found

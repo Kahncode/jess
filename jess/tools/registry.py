@@ -99,8 +99,14 @@ RUN_COMMANDS = frozenset(
 
 # The grants for the tools of the servers you connected (`services`), which are no tools of code's: to read, and to act
 SERVICE_READS, SERVICE_ACTIONS = "services.read", "services.act"
+# To search the web with those you picked for it: a researcher's alone
+SERVICE_SEARCH = "services.search"
 # What each may run, as a tool's `commands`
-SERVICE_COMMANDS = {SERVICE_READS: frozenset[str](), SERVICE_ACTIONS: frozenset({"effects.request"})}
+SERVICE_COMMANDS = {
+    SERVICE_READS: frozenset[str](),
+    SERVICE_ACTIONS: frozenset({"effects.request"}),
+    SERVICE_SEARCH: frozenset[str](),
+}
 
 
 class GivenTo(StrEnum):

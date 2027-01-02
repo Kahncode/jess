@@ -82,15 +82,19 @@ class McpDesk:
         return [each for each in await self.jess.cards() if each["kind"].startswith("mcp.")]
 
     async def everything_kept(self) -> str:
-        """Every row of Jess's database."""
-        async with self.work.transaction() as session:
-            readable = "SELECT table_name FROM information_schema.role_table_grants WHERE table_schema = 'public'"
-            readable += " AND privilege_type = 'SELECT' AND grantee = current_user"
-            names = (await session.execute(text(readable))).scalars().all()
-            assert "tool_calls" in names
-            tables = [text(f"SELECT t::text FROM {each} t") for each in names]  # noqa: S608 - our own
-            rows = [(await session.execute(each)).scalars().all() for each in tables]
-        return "\n".join(row for each in rows for row in each)
+        return await everything_kept(self.work)
+
+
+async def everything_kept(work: Work) -> str:
+    """Every row of Jess's database."""
+    async with work.transaction() as session:
+        readable = "SELECT table_name FROM information_schema.role_table_grants WHERE table_schema = 'public'"
+        readable += " AND privilege_type = 'SELECT' AND grantee = current_user"
+        names = (await session.execute(text(readable))).scalars().all()
+        assert "tool_calls" in names
+        tables = [text(f"SELECT t::text FROM {each} t") for each in names]  # noqa: S608 - our own
+        rows = [(await session.execute(each)).scalars().all() for each in tables]
+    return "\n".join(row for each in rows for row in each)
 
 
 async def offered(held: HeldRun) -> dict[str, str]:

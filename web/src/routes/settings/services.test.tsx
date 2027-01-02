@@ -1,57 +1,14 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import type { Schemas } from "@/api/client";
 import { renderAt } from "@/test/app";
 import { fakeConnections } from "@/test/fake-connections";
+import { type Server, localService as hereOn } from "@/test/fake-services";
 import { fakeEventSource } from "@/test/fakes";
 import { type Held, fakeSettings, space } from "@/test/fake-settings";
 
 const KEY = "sk-typed-4f1d";
 const PASTED = JSON.stringify({ mcpServers: { Ledger: { command: "uvx", args: ["ledger"] } } });
-
-type Server = Schemas["ServerView"];
-type Local = Schemas["LocalView"];
-
-const LOCAL: Local = {
-  ecosystem: "python",
-  package: "ledger",
-  version: "1.0",
-  offered: null,
-  hosts: ["api.example.com"],
-  keys: [],
-  variables: [],
-  key_missed: false,
-};
-
-function tool(name: string, more: Partial<Schemas["ToolView"]> = {}): Schemas["ToolView"] {
-  const as = { title: "", description: "", acts: false, deletes: false, on: true, differences: [] };
-  return { id: name, name, state: "accepted", offered: null, ...as, ...more };
-}
-
-function server(local: Partial<Local> = {}, more: Partial<Server> = {}): Server {
-  return {
-    id: "s",
-    space_id: "p",
-    name: "Ledger",
-    address: null,
-    local: { ...LOCAL, ...local },
-    api: null,
-    transport: null,
-    way: "local",
-    key_header: "Authorization",
-    key_prefix: "",
-    only_you_write: false,
-    links_only: false,
-    health: "working",
-    problem: null,
-    broken_since: null,
-    ends_at: null,
-    tools: [tool("look")],
-    secrets: [],
-    ...more,
-  };
-}
 
 /** Jess with one server, that each write leaves as `next` says. */
 function fakeService(first: Server | null, next: Record<string, Server> = {}) {
@@ -106,17 +63,17 @@ it("takes a pasted configuration to a working connection, a yes and a key at a t
   const keys = [{ name: "LEDGER_KEY", secret_id: null }];
   const saved = [{ name: "LEDGER_KEY", secret_id: "k" }];
   const offered = { version: "1.0", digest: "seen" };
-  const added = server({ version: null, keys }, { ...waits, problem: "not_accepted" });
+  const added = hereOn({ version: null, keys }, { ...waits, problem: "not_accepted" });
   const jess = fakeService(null, {
     configuration: added,
-    version: server({ version: null, keys, offered }, { ...waits, problem: "not_accepted" }),
-    accept: server({ keys }, waits),
-    key: server({ keys: saved }, waits),
-    try: server({ keys: saved }),
+    version: hereOn({ version: null, keys, offered }, { ...waits, problem: "not_accepted" }),
+    accept: hereOn({ keys }, waits),
+    key: hereOn({ keys: saved }, waits),
+    try: hereOn({ keys: saved }),
   });
-  renderAt("/settings/connections?open=configuration");
+  renderAt("/settings/connections?open=add");
 
-  const field = await screen.findByLabelText("Its configuration");
+  const field = await screen.findByLabelText("What do you want to connect?");
   fireEvent.change(field, { target: { value: PASTED } });
   await screen.findByRole("button", { name: "Personal" });
   fireEvent.click(screen.getByRole("button", { name: "Look it up" }));
@@ -146,16 +103,16 @@ it("takes a pasted configuration to a working connection, a yes and a key at a t
   expect(jess.writes[0]?.[1]).toEqual(JSON.parse(PASTED));
 });
 
-it("says why one of a configuration can't run here", async () => {
+it("says why one of a configuration can't be connected", async () => {
   fakeService(null);
-  renderAt("/settings/connections?open=configuration");
-  fireEvent.change(await screen.findByLabelText("Its configuration"), {
+  renderAt("/settings/connections?open=add");
+  fireEvent.change(await screen.findByLabelText("What do you want to connect?"), {
     target: { value: PASTED },
   });
   await screen.findByRole("button", { name: "Personal" });
   fireEvent.click(screen.getByRole("button", { name: "Look it up" }));
 
-  const found = await screen.findByText("Files can't run here");
+  const found = await screen.findByText("I can't connect Files");
   expect(found.parentElement).toHaveTextContent(
     "It needs files, apps or a program of your computer",
   );
@@ -163,8 +120,8 @@ it("says why one of a configuration can't run here", async () => {
 
 it("keeps the version in use until a yes, and changes what it reaches", async () => {
   const jess = fakeService(
-    server({ offered: { version: "2.0", digest: "new" }, key_missed: true }),
-    { accept: server({ version: "2.0" }) },
+    hereOn({ offered: { version: "2.0", digest: "new" }, key_missed: true }),
+    { accept: hereOn({ version: "2.0" }) },
   );
   renderAt("/settings/connections?open=s");
 
@@ -184,7 +141,7 @@ it("keeps the version in use until a yes, and changes what it reaches", async ()
 });
 
 it("keeps a copy of what I go through in it, until you say only a link", async () => {
-  const jess = fakeService(server());
+  const jess = fakeService(hereOn());
   renderAt("/settings/connections?open=s");
   const copy = await screen.findByRole("switch", { name: "Keep a copy" });
   expect(copy).toBeChecked();

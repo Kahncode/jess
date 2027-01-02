@@ -2,8 +2,9 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { renderAt } from "@/test/app";
-import { fakeEventSource } from "@/test/fakes";
+import { type Answer, fakeEventSource } from "@/test/fakes";
 import { fakeModels, modelAnswers, MODELS, PICKED } from "@/test/fake-models";
+import { service, tool } from "@/test/fake-services";
 import { fakeSettings, space } from "@/test/fake-settings";
 
 beforeEach(() => {
@@ -17,7 +18,7 @@ afterEach(() => {
 const line = (kind: string, key: string, name: string, cost: number) =>
   ({ kind, key, name, cost, calls: 1 }) as never;
 
-function show(held: Parameters<typeof fakeModels>[0] = {}) {
+function show(held: Parameters<typeof fakeModels>[0] = {}, more: Record<string, Answer> = {}) {
   const models = fakeModels({
     list: MODELS,
     choices: PICKED,
@@ -30,7 +31,10 @@ function show(held: Parameters<typeof fakeModels>[0] = {}) {
     limits: [{ target: { project_id: "p1" }, name: "Workshop", amount: 5, used: 1.9, level: "ok" }],
     ...held,
   });
-  const settings = fakeSettings({ spaces: [space("w", "Work")] }, undefined, modelAnswers(models));
+  const settings = fakeSettings({ spaces: [space("w", "Work")] }, undefined, {
+    ...modelAnswers(models),
+    ...more,
+  });
   return { models, settings, ...renderAt("/settings/tools-and-models") };
 }
 
@@ -177,4 +181,29 @@ it("searches the web by itself until you pick the model provider", async () => {
   await screen.findByText(/^Your model provider searches. Paid with your key there/);
   expect(screen.queryByRole("group", { name: "Web search" })).toBeNull();
   expect(settings.writes).toEqual([["PATCH /api/settings", { web_search: "provider" }]]);
+});
+
+it("searches with the tools you pick of a connection, among those that only read", async () => {
+  const tools = [tool("find"), tool("read"), tool("post", { acts: true })];
+  let now = service({ name: "Finder", tools });
+  const { settings } = show(
+    {},
+    {
+      "GET /api/mcp/servers": () => Response.json([now]),
+      "PUT /api/mcp/search": (_, { body }) => {
+        settings.writes.push(["search", body]);
+        const { tool_ids } = body as { tool_ids: string[] };
+        now = { ...now, tools: tools.map((t) => ({ ...t, searches: tool_ids.includes(t.id) })) };
+        settings.settings = { ...settings.settings, web_search: "connection" };
+        return Response.json({ change_set_id: "c1", value: [now] });
+      },
+    },
+  );
+  await screen.findByText("I search by myself. Free, no key");
+  fireEvent.click(screen.getByRole("button", { name: "Change: Web search" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Finder searches/ }));
+  expect(screen.queryByRole("switch", { name: "Search with post" })).toBeNull();
+  fireEvent.click(screen.getByRole("switch", { name: "Search with find" }));
+  expect(await screen.findByText(/^Finder searches\. What it costs/)).toBeInTheDocument();
+  expect(settings.writes).toEqual([["search", { tool_ids: ["find"] }]]);
 });

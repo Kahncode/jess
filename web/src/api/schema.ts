@@ -3321,6 +3321,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mcp/found": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look
+         * @description Look up how it connects. `state` says when it was found, and `found` is what waits for your yes.
+         */
+        post: operations["look_api_mcp_found_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/found/{found_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Found */
+        get: operations["get_found_api_mcp_found__found_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/found/{found_id}/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect
+         * @description Your yes: a connection, which then signs in, takes its key or is accepted as any other is.
+         */
+        post: operations["connect_api_mcp_found__found_id__connect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mcp/look": {
         parameters: {
             query?: never;
@@ -3335,6 +3392,26 @@ export interface paths {
          * @description What a server asks for, before it is added: the ways to sign in, the best first.
          */
         post: operations["look_at_api_mcp_look_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Search With
+         * @description The tools that search the web in Jess's place, each one that only reads.
+         */
+        put: operations["search_with_api_mcp_search_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7179,7 +7256,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ImportPartBeside"] | components["schemas"]["ImportBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["ChangeBeside"] | components["schemas"]["OfferBeside"] | components["schemas"]["WorkBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["HomeRouteBeside"] | components["schemas"]["ModelBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ImportPartBeside"] | components["schemas"]["ImportBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["ChangeBeside"] | components["schemas"]["OfferBeside"] | components["schemas"]["WorkBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["HomeRouteBeside"] | components["schemas"]["FoundBeside"] | components["schemas"]["ModelBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -8011,6 +8088,8 @@ export interface components {
             cards: components["schemas"]["DecisionView"][];
             /** Changed */
             changed: components["schemas"]["ChangedTask"][];
+            /** Connections */
+            connections: components["schemas"]["FoundView"][];
             guide: components["schemas"]["GuideContext"] | null;
             /**
              * Id
@@ -9044,6 +9123,8 @@ export interface components {
         };
         /** @enum {string} */
         DumpState: "there" | "deleted" | "missing";
+        /** @enum {string} */
+        Ecosystem: "python" | "node";
         /**
          * EffectBeside
          * @description What an approval comes from; None: no message of yours, such as a routine's.
@@ -9582,6 +9663,74 @@ export interface components {
             text: string;
         };
         /**
+         * Found
+         * @description One way to connect what you asked for, as code checked it.
+         */
+        Found: {
+            /** Address */
+            address?: string | null;
+            /**
+             * Gateway
+             * @default false
+             */
+            gateway: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "server" | "package" | "api";
+            /** Name */
+            name: string;
+            /**
+             * New Domains
+             * @default []
+             */
+            new_domains: components["schemas"]["NewDomain"][];
+            /**
+             * Other Domains
+             * @default []
+             */
+            other_domains: string[];
+            package?: components["schemas"]["FoundPackage"] | null;
+            /** Page */
+            page?: string | null;
+            /** Run By */
+            run_by?: string | null;
+            /**
+             * Unchecked Domains
+             * @default []
+             */
+            unchecked_domains: string[];
+            /**
+             * Ways
+             * @default []
+             */
+            ways: components["schemas"]["shared__mcp_contract__Way"][];
+            /**
+             * Why
+             * @default
+             */
+            why: string;
+        };
+        /**
+         * FoundBeside
+         * @description What Jess found to connect (`GET /api/mcp/found/{id}`), and the chat it was found in.
+         */
+        FoundBeside: {
+            /** Chat Id */
+            chat_id: string | null;
+            /**
+             * Found Id
+             * Format: uuid
+             */
+            found_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "found_connection";
+        };
+        /**
          * FoundIn
          * @description Where a text from outside is, and who wrote it, as far as Jess knows.
          */
@@ -9627,6 +9776,38 @@ export interface components {
             /** Start */
             start: number;
         };
+        /**
+         * FoundPackage
+         * @description What would run in the sandbox, once you accepted a version of it.
+         */
+        FoundPackage: {
+            /**
+             * Arguments
+             * @default []
+             */
+            arguments: string[];
+            /** Asked */
+            asked: string;
+            ecosystem: components["schemas"]["Ecosystem"];
+            /**
+             * Hosts
+             * @default []
+             */
+            hosts: string[];
+            /**
+             * Keys
+             * @default []
+             */
+            keys: string[];
+            /** Name */
+            name: string;
+            /** Program */
+            program?: string | null;
+            /** Variables */
+            variables?: {
+                [key: string]: string;
+            };
+        };
         /** FoundPage */
         FoundPage: {
             kind: components["schemas"]["PageKind"];
@@ -9638,6 +9819,37 @@ export interface components {
             path: string;
             /** Score */
             score: number;
+        };
+        /**
+         * FoundState
+         * @enum {string}
+         */
+        FoundState: "looking" | "found" | "nothing" | "connected";
+        /** FoundView */
+        FoundView: {
+            /** Asked */
+            asked: string;
+            card: components["schemas"]["DecisionView"] | null;
+            /** Chat Id */
+            chat_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            found: components["schemas"]["Found"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Server Id */
+            server_id: string | null;
+            /** Space Id */
+            space_id: string | null;
+            state: components["schemas"]["FoundState"];
+            /** Why */
+            why: string | null;
         };
         /** FreeRange */
         FreeRange: {
@@ -11878,6 +12090,16 @@ export interface components {
             /** Text */
             text?: string | null;
         };
+        /** NewDomain */
+        NewDomain: {
+            /** Domain */
+            domain: string;
+            /**
+             * Registered On
+             * Format: date
+             */
+            registered_on: string;
+        };
         /** NewDumpFile */
         NewDumpFile: {
             /** Name */
@@ -12179,7 +12401,7 @@ export interface components {
         };
         /**
          * NotConnected
-         * @description One of the configuration that can't run here, and why.
+         * @description One of the configuration that can't be connected, and why.
          */
         NotConnected: {
             /** Name */
@@ -14492,6 +14714,11 @@ export interface components {
              */
             type: "script";
         };
+        /** SearchTools */
+        SearchTools: {
+            /** Tool Ids */
+            tool_ids: string[];
+        };
         /** SearchView */
         SearchView: {
             /** Results */
@@ -15878,6 +16105,8 @@ export interface components {
             offered: string | null;
             /** On */
             on: boolean;
+            /** Searches */
+            searches: boolean;
             state: components["schemas"]["ToolState"];
             /** Title */
             title: string;
@@ -16284,6 +16513,11 @@ export interface components {
             /** Untrusted */
             untrusted: boolean;
         };
+        /** Wanted */
+        Wanted: {
+            /** Asked */
+            asked: string;
+        };
         /**
          * WayOutKind
          * @enum {string}
@@ -16291,10 +16525,10 @@ export interface components {
         WayOutKind: "next_week" | "drop" | "allow_exception" | "give_length";
         /**
          * WebSearch
-         * @description What searches the web (tech §5.4): Jess itself, for free, or the model provider, paid with your key there.
+         * @description What searches the web (tech §5.4): Jess itself, for free, the model provider, paid with your key there, or tools you picked.
          * @enum {string}
          */
-        WebSearch: "jess" | "provider";
+        WebSearch: "jess" | "provider" | "connection";
         /** WeekView */
         WeekView: {
             /** Objectives */
@@ -17127,6 +17361,15 @@ export interface components {
             /** Value */
             value: components["schemas"]["RuleView"][];
         };
+        /** Written[list[ServerView]] */
+        Written_list_ServerView__: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Value */
+            value: components["schemas"]["ServerView"][];
+        };
         /** Written[list[str]] */
         Written_list_str__: {
             /** Change Set Id */
@@ -17144,6 +17387,21 @@ export interface components {
             summary?: string | null;
             /** Value */
             value: string;
+        };
+        /** Yes */
+        Yes: {
+            /**
+             * Only You Write
+             * @default false
+             */
+            only_you_write: boolean;
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
+            /** Way */
+            way?: ("open" | "registration" | "key" | "app") | null;
         };
         /**
          * YourAnswer
@@ -19811,14 +20069,12 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description `not_a_configuration`: it holds one of another assistant that can't be read. Nothing was kept */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
         };
     };
@@ -19992,14 +20248,12 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description `not_a_configuration`: it holds one of another assistant that can't be read. Nothing was kept */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
         };
     };
@@ -25393,6 +25647,141 @@ export interface operations {
             };
         };
     };
+    look_api_mcp_found_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Wanted"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundView"];
+                };
+            };
+            /** @description No such finding, tool or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `nothing_found`: there is nothing to connect, or it is connected already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `is_a_configuration`: send it to `/api/mcp/configurations`. `key_in_answer`: it holds a key */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_found_api_mcp_found__found_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                found_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundView"];
+                };
+            };
+            /** @description No such finding, tool or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `nothing_found`: there is nothing to connect, or it is connected already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `is_a_configuration`: send it to `/api/mcp/configurations`. `key_in_answer`: it holds a key */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    connect_api_mcp_found__found_id__connect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                found_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Yes"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_ServerView_"];
+                };
+            };
+            /** @description No such finding, tool or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `nothing_found`: there is nothing to connect, or it is connected already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `is_a_configuration`: send it to `/api/mcp/configurations`. `key_in_answer`: it holds a key */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     look_at_api_mcp_look_post: {
         parameters: {
             query?: never;
@@ -25454,6 +25843,51 @@ export interface operations {
             };
             /** @description The vault doesn't answer, or can't be opened */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    search_with_api_mcp_search_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchTools"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_list_ServerView__"];
+                };
+            };
+            /** @description No such finding, tool or space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `nothing_found`: there is nothing to connect, or it is connected already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `is_a_configuration`: send it to `/api/mcp/configurations`. `key_in_answer`: it holds a key */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -31,6 +31,7 @@ from jess.commands.injection.origins import outside_items
 from jess.commands.runs.questions import asked_in
 from jess.db.chat_models import Chat, ChatCard
 from jess.db.item_models import Item, ItemLink
+from jess.db.mcp_models import FoundRow
 from jess.db.models import Decision
 from jess.db.time_models import Run
 from jess.db.user import require_user
@@ -140,14 +141,16 @@ async def _look_again(session: AsyncSession, chat_id: UUID) -> bool:
 
 async def _next_card(session: AsyncSession, chat_id: UUID) -> DecisionView | None:
     """
-    The Inbox's first that wasn't in this chat. What the chat's own turns ask is in it already.
+    The Inbox's first that wasn't in this chat. What the chat's own turns ask or found to connect is in it already.
 
     One that no answer closes comes last: the others would wait behind it.
     """
     here = select(ChatCard.decision_id).where(ChatCard.chat_id == chat_id, ChatCard.decision_id.is_not(None))
-    query = select(Decision.id).where(
-        or_(Decision.id.in_(here), asked_in(chat_id), Decision.id.in_(approvals_of(chat_id)))
+    found = select(FoundRow.decision_id).where(FoundRow.chat_id == chat_id, FoundRow.decision_id.is_not(None))
+    shown = or_(
+        Decision.id.in_(here), asked_in(chat_id), Decision.id.in_(approvals_of(chat_id)), Decision.id.in_(found)
     )
+    query = select(Decision.id).where(shown)
     known = set((await session.execute(query)).scalars())
     left = [card for card in await in_order(session) if card.id not in known]
     return min(left, key=lambda card: (kind := KINDS.get(card.kind)) is not None and kind.standing, default=None)

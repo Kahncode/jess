@@ -24,6 +24,10 @@ export const settingsRoute = createRoute({
 export interface SettingsSearch extends ConnectSearch {
   /** The account that signed in again (jess/api/oauth.py). */
   reconnected?: string;
+  /** The service that just signed in, or was to when `sign_in` says why it didn't (jess/api/oauth.py). */
+  server?: string;
+  /** What I found of what you asked to connect. */
+  found?: string;
   /** The new value of the secret open is asked for. */
   replace?: true;
   /** Whether to remove the account open is asked. */
@@ -36,6 +40,8 @@ function settingsSearch(search: Record<string, unknown>): SettingsSearch {
   return {
     ...connectSearch(search),
     ...(typeof search.reconnected === "string" && { reconnected: search.reconnected }),
+    ...(typeof search.server === "string" && { server: search.server }),
+    ...(typeof search.found === "string" && { found: search.found }),
     ...(search.replace === true && { replace: true }),
     ...(search.remove === true && { remove: true }),
     ...(search.drive === true && { drive: true }),

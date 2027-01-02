@@ -52,7 +52,7 @@ Any card of the Inbox can be talked about, and the whole Inbox gone through in o
 
 - **Opening:** `POST /api/decisions/{id}/chat` gives the first chat the card is in, or a new one named after the card and linked to its item, with no message and no turn. A card closed before it had a chat is refused, 409 `stale_decision`.
 - **The card in hand** is the first of the chat's cards still open, given last in the chat's `cards`, with what is beside it, after those closed. It is the Inbox's own card, answered by the same command, and what you write doesn't drop it, unlike [a question](#questions) a turn asked. The list says `question` while there is one.
-- **The next one:** at the end of every change set that wrote a card, `follow_cards` looks at the chats whose cards changed. Once none of a chat's cards is open, the Inbox's first card that wasn't in it joins: whether the last was answered here, in the Inbox, or closed by itself. The kinds no answer closes come last. What the chat's own turns ask, or Jess asks there by itself, is left out: it is in the chat already. Undo opens the card again, so it is the one in hand again. A chat that reached the end isn't given the cards raised later.
+- **The next one:** at the end of every change set that wrote a card, `follow_cards` looks at the chats whose cards changed. Once none of a chat's cards is open, the Inbox's first card that wasn't in it joins: whether the last was answered here, in the Inbox, or closed by itself. The kinds no answer closes come last. What the chat's own turns ask or [found to connect](services.md#finding-one), or Jess asks there by itself, is left out: it is in the chat already. Undo opens the card again, so it is the one in hand again. A chat that reached the end isn't given the cards raised later.
 - **What a turn knows:** the card, what is beside it, and what was answered so far, in blocks of `context.py`. It can't answer a card or put it away: no run has those commands.
 - **Outside words:** a card taints its chat for good unless its kind says whose its words are ([`words`](../guides/backend.md#decision-cards)), or when its item holds someone else's. A turn reads such a card through the [gate](outside-words.md), once answered too: it is judged by every item it names, as while it was open.
 
@@ -71,7 +71,7 @@ The tool `ask_user` raises a card of kind `runs.choose`, `runs.confirm` or `runs
 
 ## Pasted keys
 
-`jess/parsing/keys.py` finds them, and `jess/commands/keys.py` has the refusals (D96): a key of a known format is taken out of what you write before it is stored, logged or read by a model, and the answer says where it was in the text, so that the app can offer to save it. A string that only looks random is refused with 409 `might_be_a_key` and nothing is kept; the same text goes with `send_anyway`. An answer to a card that holds a key is refused (422 `key_in_answer`).
+A [configuration of another assistant](services.md#finding-one) is taken out first, whole, whatever its keys look like. Then `jess/parsing/keys.py` finds the others, and `jess/commands/keys.py` has the refusals (D96): a key of a known format is taken out of what you write before it is stored, logged or read by a model, and the answer says where it was in the text, so that the app can offer to save it. A string that only looks random is refused with 409 `might_be_a_key` and nothing is kept; the same text goes with `send_anyway`. An answer to a card that holds a key is refused (422 `key_in_answer`).
 
 ## Tests
 

@@ -120,7 +120,13 @@ class AcceptTool(Command[None]):
         if pin is None or pin.digest() != self.offered:
             raise ToolChangedAgainError
         accepted = {"pin": tool.offered, "acts": pin.acts, "deletes": pin.deletes, "offered": None, "is_on": True}
-        await change_row(session, tool, **accepted)
+        # One that acts now no longer searches
+        stops = tool.searches and pin.acts
+        await change_row(session, tool, **accepted, **({"searches": False} if stops else {}))
+        if stops:
+            from jess.commands.mcp.searching import search_by_itself_again  # noqa: PLC0415 - which uses this module
+
+            await search_by_itself_again(session)
         await forget_rules(session, server.id, tool.action)
         return Done(f"Accepted {tool.name} of {server.name} as it is now", None, space_id=server.space_id)
 

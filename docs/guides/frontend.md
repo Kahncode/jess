@@ -84,7 +84,7 @@ A page is a `SettingsPage` (`web/src/shell/registry.ts`): its id (its address, `
 
 ## Secrets
 
-A key or a login is typed in a `SecretInput` (`web/src/components/field.tsx`) and saved with `saveValue()` (`web/src/lib/secure-field.ts`), which opens a secure field and posts the value to its one-time path; `handOver()` does it for a value that is passed on and kept nowhere. Never put a value in a query, in the saved Inbox, in an answer to a card or in any other request.
+A key or a login is typed in a `SecretInput`, or in a `CodeInput` when it is one field of a larger form (both in `web/src/components/field.tsx`), and saved with `saveValue()` (`web/src/lib/secure-field.ts`), which opens a secure field and posts the value to its one-time path; `handOver()` does it for a value that is passed on and kept nowhere. Never put a value in a query, in the saved Inbox, in an answer to a card or in any other request.
 
 ## Adding an onboarding step
 
