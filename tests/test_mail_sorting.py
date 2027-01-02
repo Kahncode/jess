@@ -66,6 +66,7 @@ async def test_a_run_cut_short_leaves_each_email_sorted_or_to_sort(
     await desk.wake(read(to_do("Do the first")), 503)
     assert [each["subject"] for each in await desk.sorted()] == ["Letter 0"]
     calls = len(desk.models.calls)
+    await desk.run("DELETE FROM model_rests")
     await desk.wake(read({}), read({}))
 
     assert [each["subject"] for each in await desk.sorted()] == ["Letter 2", "Letter 1", "Letter 0"]

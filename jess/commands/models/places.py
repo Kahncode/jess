@@ -100,7 +100,7 @@ async def place_key(session: AsyncSession, place: Place) -> UUID | None:
     return (await place_keys(session)).get(place)
 
 
-class PlaceView(BaseModel):
+class ModelPlaceView(BaseModel):
     place: Place
     label: str
     # It has a key, which the vault holds
@@ -111,10 +111,10 @@ class PlaceView(BaseModel):
     keeps: str | None
 
 
-async def read_places(session: AsyncSession) -> list[PlaceView]:
+async def read_places(session: AsyncSession) -> list[ModelPlaceView]:
     keys = await place_keys(session)
     return [
-        PlaceView(
+        ModelPlaceView(
             place=each.place, label=each.label, ready=each.place in keys, get_key=each.get_again, keeps=each.keeps
         )
         for each in ABOUT.values()

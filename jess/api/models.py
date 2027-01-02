@@ -17,7 +17,7 @@ from jess.commands.models.daily import ROUTINE
 from jess.commands.models.embeddings import EmbeddingModelView, list_embedding_models
 from jess.commands.models.key import open_key_field, try_key
 from jess.commands.models.picks import Pick
-from jess.commands.models.places import PlaceView, read_places
+from jess.commands.models.places import ModelPlaceView, read_places
 from jess.commands.models.prices import ModelView, list_models, read_prices
 from jess.commands.models.roles import ChoicesView, Role, read_choices
 from jess.commands.models.speech import SpeechModelView, list_speech_models
@@ -92,7 +92,7 @@ async def get_voice_models(session: Session) -> list[VoiceModelView]:
 
 
 @router.get("/places")
-async def get_places(session: Session) -> list[PlaceView]:
+async def get_places(session: Session) -> list[ModelPlaceView]:
     """Where models can come from, and what each keeps of what it is sent."""
     return await read_places(session)
 

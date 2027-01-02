@@ -80,6 +80,9 @@ async def cant_read(
     """Note it, for its next try. After too many that brought nothing, or when none would help, it waits for you."""
     # Before the row changes
     run_id, tries = app.run_id, 0 if went_on else app.tries + 1
+    if failure.code == "models_rest":
+        # It brings nothing, and ends by itself: it isn't a try
+        tries = app.tries
     wait = BACKOFF[min(max(tries, 1), len(BACKOFF)) - 1] if seconds is None else timedelta(seconds=min(seconds, 86_400))
     next_try = await database_now(session) + wait
     ends = not failure.again or tries >= _MOST_TRIES

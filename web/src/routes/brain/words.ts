@@ -71,8 +71,9 @@ export const filesWord = (count: number) => `${String(count)} ${count === 1 ? "f
 const NOT_ANSWERED: Record<string, string> = {
   over_limit: "This would go over your spending limit, so I haven't answered.",
   no_model: "I have no model to answer with yet. Pick one in Settings, Tools and models.",
-  no_model_key: "I have no key for the models. Enter it in Settings, Tools and models.",
+  no_model_key: "I have no place to get a model from. Add one in Settings, Tools and models.",
   model_gone: "My model is no longer offered. Pick another in Settings, Tools and models.",
+  models_rest: "My models are at their limit, or down. Try again later.",
   no_credit: "Your OpenRouter account has no credit left, so I can't answer.",
 };
 

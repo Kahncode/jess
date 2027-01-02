@@ -4,6 +4,7 @@
 import { infiniteQueryOptions } from "@tanstack/react-query";
 
 import { api, dataOf, type Schemas } from "@/api/client";
+import type { Picked } from "@/routes/models/data";
 import { liveQuery } from "@/shell/live";
 
 export type Chat = Schemas["ChatView"];
@@ -34,9 +35,9 @@ export const chatQuery = (id: string) =>
     tables: TABLES,
   });
 
-/** The model conversations use when a chat has none of its own; null: none is set. */
-export function usualModel(choices: Schemas["ChoicesView"] | undefined): string | null {
-  return choices?.roles.find(({ role }) => role === "chat")?.own ?? choices?.main ?? null;
+/** The first model conversations use when a chat has none of its own; null: none is set. */
+export function usualModel(choices: Schemas["ChoicesView"] | undefined): Picked | null {
+  return choices?.roles.find(({ role }) => role === "chat")?.own[0] ?? choices?.main[0] ?? null;
 }
 
 /** What is said, and what waits: written while Jess replies, and not read yet (D102). */
