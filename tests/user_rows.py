@@ -114,6 +114,7 @@ FILLING = [
     "work.offer",
     "workspaces.more_room",
     "writing.add_part",
+    "time_off.add",
 ]
 
 # What a run read of the library, which its tools note

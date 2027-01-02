@@ -63,6 +63,6 @@ def _with_an_exception(gathered: Gathered, item_id: UUID, late: list[BlockNow]) 
         return None
     at = lasting(way.starts_at, left_to_plan(alone, item_id))
     span, due = spans.Span(at.starts_at, at.ends_at), due_soon(gathered, item_id)
-    if due is None or at.ends_at > due or not is_free(alone, span):
+    if due is None or at.ends_at > due or not is_free(alone, item_id, span):
         return None
     return gathered.origins[way.rule_id], moved(gathered, late[0], span)

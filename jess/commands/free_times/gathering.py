@@ -11,7 +11,7 @@ from jess.commands.objectives.weeks import WEEK, in_formats
 from jess.commands.planning.gathering import Gathered, Horizon, in_weeks, task_block
 from jess.commands.planning.rules import as_spans, read_hours
 from jess.commands.planning.sources import read_blocks
-from jess.commands.planning.taken import taken_time
+from jess.commands.planning.taken import as_busy, taken_time
 from jess.commands.planning.trips import read_places, with_travel
 from jess.commands.scheduling import spans
 from jess.commands.scheduling.inheritance import Placed
@@ -22,7 +22,7 @@ from jess.commands.series.engine import home_zone
 from jess.commands.series.rules import comes_at
 from jess.commands.travel.physical import physical_place
 from jess.commands.travel.stops import PlaceOf
-from jess.solver.types import Busy, Gap, LongestTask, Rule, Span, Task, Week
+from jess.solver.types import Gap, LongestTask, Rule, Span, Task, Week
 
 _DAY, _HALF_WEEK = timedelta(days=1), timedelta(days=3)
 
@@ -69,9 +69,7 @@ async def gather_around(session: AsyncSession, client: SecretsClient, meeting: M
     hours = await read_hours(session, ids, horizon.days, horizon.ends_at, now, zone, taken, also=(placed,))
     asked = spans.Span(comes_at(meeting.first, None, zone), comes_at(meeting.last + _DAY, None, zone))
     allowed = as_spans(spans.meeting(hours.allowed[meeting_id], (asked,)))
-    busy = tuple(
-        Busy(starts_at=each.starts_at, ends_at=each.ends_at, is_meeting=not each.out_of_office) for each in taken
-    )
+    busy = as_busy(taken)
     week = Week(
         period=Span(starts_at=horizon.starts_at, ends_at=horizon.ends_at),
         now=now,

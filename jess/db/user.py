@@ -33,6 +33,8 @@ USER_SETTING = "jess.user_id"
 BOOKKEEPING_TABLES = frozenset(
     {
         "asked_tasks",
+        # What a model said of events that may be time off
+        "time_off_looks",
         "look_backs",
         "script_repairs",
         "users",

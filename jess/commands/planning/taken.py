@@ -1,5 +1,6 @@
 """The time that is taken when a plan is made: your calendars', and what each task was moved away from."""
 
+from collections.abc import Iterable
 from datetime import datetime
 from uuid import UUID
 
@@ -16,6 +17,7 @@ from jess.db.connection_models import CalendarRow
 from jess.db.planning_models import AvoidedTime, TravelBlock
 from jess.db.review_models import ReviewTime
 from jess.providers.events import Period
+from jess.solver.types import Busy
 
 
 async def taken_time(session: AsyncSession, starts_at: datetime, ends_at: datetime) -> list[BusyRange]:
@@ -53,6 +55,18 @@ async def taken_time(session: AsyncSession, starts_at: datetime, ends_at: dateti
     )
     own.update((await session.execute(trips)).scalars())
     return [each for each in busy.ranges if not own.issuperset(each.event_ids)]
+
+
+def for_every_space(taken: Iterable[BusyRange]) -> list[BusyRange]:
+    """What no task may be planned over: time off is only for those of its space (`rules.where_allowed`)."""
+    return [each for each in taken if not each.time_off]
+
+
+def as_busy(taken: Iterable[BusyRange]) -> tuple[Busy, ...]:
+    """As the solver takes it."""
+    return tuple(
+        Busy(starts_at=each.starts_at, ends_at=each.ends_at, is_meeting=not each.out_of_office) for each in taken
+    )
 
 
 async def avoided_times(session: AsyncSession, now: datetime) -> dict[UUID, tuple[spans.Span, ...]]:

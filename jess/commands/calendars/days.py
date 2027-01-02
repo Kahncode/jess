@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.series.engine import NoTimeZoneError, home_zone
 from jess.db.calendar_models import CalendarEventRow
+from jess.db.time_off_models import TimeOff
 from jess.providers.events import Period
 
 
@@ -24,7 +25,7 @@ def starts(day: date, zone: ZoneInfo) -> datetime:
     return datetime.combine(day, time(), zone).astimezone(UTC)
 
 
-def times_of(event: CalendarEventRow, zone: ZoneInfo) -> tuple[datetime, datetime]:
+def times_of(event: CalendarEventRow | TimeOff, zone: ZoneInfo) -> tuple[datetime, datetime]:
     """From when to when an event lasts, its whole days as they are in this zone."""
     if event.starts_on is not None and event.ends_on is not None:
         return starts(event.starts_on, zone), starts(event.ends_on, zone)

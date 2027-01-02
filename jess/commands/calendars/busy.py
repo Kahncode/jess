@@ -9,7 +9,7 @@ from datetime import datetime
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import func, or_, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.days import times_of, touches
@@ -19,6 +19,7 @@ from jess.commands.secrets.client import SecretsClient
 from jess.commands.series.engine import home_zone
 from jess.db.calendar_models import CalendarEventRow, CalendarSync
 from jess.db.connection_models import CalendarRow, Connection
+from jess.db.time_off_models import TimeOff
 from jess.providers.events import EventKind, Period, Reply
 
 
@@ -29,8 +30,10 @@ class BusyRange(BaseModel):
 
     starts_at: datetime
     ends_at: datetime
-    # Nothing is planned on a day it touches
+    # You are away: no meeting
     out_of_office: bool
+    # It makes a space off (`jess.commands.time_off`): a plan keeps out of it for that space alone
+    time_off: bool = False
     # `calendar_events`: several when the meeting is in several of your calendars
     event_ids: tuple[UUID, ...]
 
@@ -77,8 +80,9 @@ async def copied_busy_time(session: AsyncSession, period: Period) -> BusyTime | 
     if covers and not (covers.starts_at <= period.starts_at and period.ends_at <= covers.ends_at):
         return BusyRefused(covers=covers)
     row = CalendarEventRow
+    tied = exists().where(TimeOff.calendar_id == CalendarRow.external_id, TimeOff.event_id == row.external_id)
     query = (
-        select(row, CalendarRow.main)
+        select(row, CalendarRow.main, tied)
         .join(CalendarRow, CalendarRow.id == row.calendar_id)
         .where(row.busy, or_(row.reply.is_(None), row.reply != Reply.DECLINED), touches(period, zone))
         .order_by(row.id)
@@ -86,7 +90,7 @@ async def copied_busy_time(session: AsyncSession, period: Period) -> BusyTime | 
     )
     # The same meeting in two calendars: one uid at one time
     meetings: dict[tuple[str, datetime, datetime], BusyRange] = {}
-    for event, main in (await session.execute(query)).all():
+    for event, main, is_off in (await session.execute(query)).all():
         starts_at, ends_at = times_of(event, zone)
         if ends_at <= starts_at or ends_at <= period.starts_at:
             continue
@@ -97,6 +101,7 @@ async def copied_busy_time(session: AsyncSession, period: Period) -> BusyTime | 
             ends_at=ends_at,
             # On a calendar shared with you, it is someone else who is away
             out_of_office=(main and event.kind == EventKind.OUT_OF_OFFICE) or (seen is not None and seen.out_of_office),
+            time_off=is_off or (seen is not None and seen.time_off),
             event_ids=(*(seen.event_ids if seen else ()), event.id),
         )
     return BusyTime(ranges=tuple(sorted(meetings.values(), key=lambda each: (each.starts_at, each.ends_at))))

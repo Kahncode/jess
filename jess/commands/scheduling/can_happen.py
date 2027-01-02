@@ -149,6 +149,13 @@ class Book:
     def every_window(self) -> tuple[UUID, ...]:
         return tuple(self.windows)
 
+    def work_windows_of(self, space_id: UUID) -> tuple[UUID, ...]:
+        """The windows a space has for work: among those its hours say, else among all of yours."""
+        levels = (self.rules.spaces.get(space_id), self.rules.everything)
+        said = (rule.parameters.windows for rule in levels if rule and isinstance(rule.parameters, HoursRule))
+        ids = next((windows for windows in said if windows), self.every_window)
+        return tuple(each for each in ids if self.windows[each].work)
+
     def windows_of(self, item: Placed, *, above: bool = False) -> tuple[WindowsPart, tuple[UUID, ...]]:
         said = self.rules.windows_of(item, above=above)
         rule, ids = said or (None, self.every_window)

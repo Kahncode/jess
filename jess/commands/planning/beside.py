@@ -5,7 +5,7 @@ Pure functions over what was gathered, on the solver: every other block is pinne
 alone lets blocks move, for a card that asks first.
 """
 
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import Enum
@@ -55,28 +55,36 @@ class Conflict:
 
 def conflicts_of(gathered: Gathered) -> list[Conflict]:
     """With what your calendars have. A trip alone pushes nothing aside: the next replan counts it."""
-    return conflicts_among((*gathered.movable, *gathered.staying), gathered.events, gathered.week.now)
+    return conflicts_among((*gathered.movable, *gathered.staying), gathered.events, gathered.week.now, gathered.off)
 
 
-def conflicts_among(blocks: Iterable[BlockNow], busy: Iterable[Taken], now: datetime) -> list[Conflict]:
-    """In order of time. A block under way stays, whatever comes on it."""
-    busy, found = sorted(busy, key=lambda each: (each.starts_at, each.ends_at)), []
+def conflicts_among(
+    blocks: Iterable[BlockNow], busy: Iterable[Taken], now: datetime, off: Mapping[UUID, Iterable[Taken]]
+) -> list[Conflict]:
+    """In order of time. A block under way stays, whatever comes on it. `off`: when the space of each item is off."""
+    busy, found = list(busy), []
     for block in blocks:
         if block.kind != "work" or block.starts_at is None or block.starts_at <= now:
             continue
-        if others := tuple(each for each in busy if _touch(task_block(block), each)):
+        if others := tuple(
+            each for each in _in_time(busy, off.get(block.item_id, ())) if _touch(task_block(block), each)
+        ):
             found.append(Conflict(block, others))
     return sorted(found, key=lambda each: (task_block(each.block).starts_at, each.block.id))
+
+
+def _in_time(busy: Iterable[Taken], off: Iterable[Taken]) -> list[Taken]:
+    return sorted((*busy, *off), key=lambda each: (each.starts_at, each.ends_at))
 
 
 def _touch(one: Taken, other: Taken) -> bool:
     return one.starts_at < other.ends_at and other.starts_at < one.ends_at
 
 
-def is_free(gathered: Gathered, span: spans.Span, without: Collection[UUID] = ()) -> bool:
-    """Whether nothing is there but these blocks, and it is still to come."""
+def is_free(gathered: Gathered, item_id: UUID, span: spans.Span, without: Collection[UUID] = ()) -> bool:
+    """Whether nothing is there but these blocks, it is still to come, and the item's space isn't off."""
     blocks = [task_block(each) for each in (*gathered.movable, *gathered.staying) if each.id not in without]
-    taken = (*gathered.week.busy, *blocks)
+    taken = (*gathered.week.busy, *blocks, *gathered.off.get(item_id, ()))
     return span.starts_at > gathered.week.now and not any(_touch(span, each) for each in taken)
 
 

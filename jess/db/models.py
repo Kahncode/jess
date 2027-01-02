@@ -51,6 +51,7 @@ from jess.db import (  # noqa: F401 - so `Base.metadata` holds every table
     research_models,
     review_models,
     slow_burn_models,
+    time_off_models,
     together_models,
     web_models,
     work_offer_models,
