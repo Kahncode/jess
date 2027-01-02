@@ -23,11 +23,11 @@ Sources: the design discussion of 06–13/12/26, the spec discussions of 13–14
 | [d051-d100.md](decisions/d051-d100.md) | D51 to D100 | Brand, building, data, access, time, release tags, themes, vault and backups, Google, the calendars, Activity, planning the week, chat and models |
 | [d101-d150.md](decisions/d101-d150.md) | D101 to D150 | Chat and models, places, breaking things before 1.0, adding things, approvals, trust and the sandbox, user B's interview, brain, email |
 | [d151-d200.md](decisions/d151-d200.md) | D151 to D200 | Email, notifications and routines, reading aloud, import, the web, connections and other agents, runs, files, scripts, planning rules, the home route, Drive, Jess's own work, watching the web |
-| [d201-d250.md](decisions/d201-d250.md) | D201 to D250 | Capacity, coaching and goals, time off, the Inbox's groups, Markdown |
+| [d201-d250.md](decisions/d201-d250.md) | D201 to D250 | Capacity, coaching and goals, time off, the Inbox's groups, Markdown, models from several places, browser and purchases |
 
 ## Open, not yet decided
-- **Payments:** v1 stays manual (Jess prepares the cart, the user pays). Research notes in
-  [payments-notes.md](backlog/payments-notes.md); a prerequisite of M19.
+- **Payments made for agents:** which one a person in Spain can use (D216). Research notes in
+  [payments-notes.md](backlog/payments-notes.md).
 - **Budget:** compute budget as currently specced; further ideas parked in [budget-notes.md](backlog/budget-notes.md).
 
 ## Visual direction (06–13/12/26)

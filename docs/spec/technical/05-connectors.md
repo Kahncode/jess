@@ -196,8 +196,10 @@ Any MCP server, with no code for any one of them (D179, D182).
 ### 5.5 Browser (website actions only)
 - **Provider interface:**
   1. **Local Playwright in the sandbox:** default, free. Its traffic leaves through one of two routes (below).
-  2. **Cloud browser:** any service that offers one through the same interface. Logins typed there pass through the
-     provider's browser.
+  2. **Cloud browser** (D217): any service that gives an address to drive a browser with (the Chrome DevTools Protocol).
+     You connect it with the address and a key, and choose it for all sites or some. Jess names none. Logins and cards
+     typed there pass through that company, as its connect card says. The proxy lets this one connection stay open for
+     the browser's session, to that host alone, and cuts it when the run ends.
 - **Network routes for the local browser** (chosen in Settings → Tools, with per-site rules):
   - **Direct (default):** out through `egress` from the VPS. Free, but sites see a datacenter IP and some block or
     challenge it.
@@ -255,11 +257,15 @@ Any MCP server, with no code for any one of them (D179, D182).
   the step; solving services break most sites' terms, and Jess logs in as you, so flagged bot behaviour could restrict
   your real accounts.
 - **Handoff to you:** Jess pauses and sends a "Needs you" notification ("Site X wants a human check, 1 step"). Tapping
-  opens the **live view** of the paused session in the Jess app, streamed over the tailnet (or the provider's live-view
-  link). You do the step and tap Done; Jess continues. **Fallback:** Jess prepares everything (link, filled details,
-  what to click), you do the step on your own device and tap Done.
+  opens the **live view** of the paused session in the Jess app, streamed over the tailnet: pictures of the page one
+  way, your clicks and keys the other. It is the same for the local and the cloud browser. You do the step and tap Done;
+  Jess continues. **Fallback:** Jess prepares everything (link, filled details, what to click), you do the step on your
+  own device and tap Done.
 - Website logins are filled by `secrets`, matched to the exact page origin, never seen by the model; the model only gets
   the page after entry, with the values masked [features §18].
+- **Staying signed in:** what a site keeps in the browser (cookies and storage) is saved in the vault after each
+  session, for that site, and given back to the next one. You can sign Jess out of a site in Settings. A code to sign in
+  is a handoff to you.
 
 ### 5.6 Setup guides
 Everything you set up outside Jess uses one guide (D70) [features §18c].

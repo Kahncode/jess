@@ -78,6 +78,14 @@ late: if Jess was offline at that time, it says so (§8). Finishing or dropping 
 card out of the Inbox, and no reminder comes for it after that; undoing it, or opening the item again, puts back a card
 that was still waiting.
 
+**Blocked by (D220).** An item can wait for others, as many as needed: "Send the invitations" waits for "Book the venue"
+and "Agree the guest list". These are links between items, never words in a note, so planning, the next step and the
+timeline all follow them. Near the end of its page, below the notes and files, an item lists what blocks it and what it
+blocks, each a link to that item with its status, and you add or remove them there, or by telling Jess in a chat, with
+Undo. Jess can also propose some when it breaks work down. Something blocked is never planned before what blocks it, and
+says what it waits for. Two items can't block each other, directly or through others: Jess refuses and says which ones
+would. A blocker done or dropped no longer blocks.
+
 **Dropping.** Drop is the only way to get rid of an item; there is no delete. A dropped item leaves your lists with
 everything under it, and can be brought back.
 

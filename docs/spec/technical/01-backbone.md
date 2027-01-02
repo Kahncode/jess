@@ -35,9 +35,9 @@ own:** everything that matters lives in folders on the VPS disk that containers 
   (§1.14) and the security self-check (§1.18);
 
 Optional, started only once you set up the home route: `home-exit`, a Tailscale container that sends home-route traffic
-out through your home computer, and `egress-home`, the route's own proxy, which alone reaches it (§5.5). Optional later:
-`claude-bridge` / `codex-bridge` containers (§4.3). `whatsapp-bridge`, the WhatsApp connection on your own server,
-reached only by `secrets` (§5.7).
+out through your home computer, and `egress-home`, the route's own proxy, which alone reaches it (§5.5). A Claude or
+ChatGPT plan needs no container: its program runs in `sandbox` (§4.3). `whatsapp-bridge`, the WhatsApp connection on
+your own server, reached only by `secrets` (§5.7).
 
 - Postgres is separate for operations (independent upgrades, health check, clean dumps), not as a security boundary.
 - Containers talk over plain HTTP on separate Docker networks. `jess` authenticates to `secrets` with a service

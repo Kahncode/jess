@@ -54,7 +54,10 @@ section; [features §n] and [user-c §n] are explained in the [spec README](../R
   A secret added, replaced or deleted always is.
 - **Not chosen:** OpenBao (a full Vault-style service with unsealing, policies and its own upgrades; more than one
   person needs), Infisical (needs PostgreSQL and Redis), Vaultwarden / Bitwarden as the machine vault (a password
-  manager hands credentials to people, not processes). Bitwarden is an **import source** for website logins.
+  manager hands credentials to people, not processes). Password managers are an **import source** for website logins
+  (D218): you give the CSV file each of them can export to `secrets`, as in a secure field. It finds the address, the
+  name and the password by the columns' names, shows you the sites and names, never the passwords, and keeps the ones
+  you tick. The file stays in memory and is dropped.
 - Trade-off accepted: root on the VPS can decrypt the vault, but root on the VPS can already read everything.
 
 ### 6.2 Brain: our repo as the record, GBrain as the index
@@ -101,17 +104,36 @@ section; [features §n] and [user-c §n] are explained in the [spec README](../R
   accurate models; native apps do this much better.
 - Audio is deleted after transcription unless you keep it; costs appear in Activity [features §9].
 
-### 6.4 Wallet: manual in v1
-- **Payments are not fully specced yet** [features §19]; research notes for that work are in
-  [payments-notes.md](../backlog/payments-notes.md).
-- **v1 provider: manual.** Jess prepares the cart and the purchase mandate; you pay. The wallet interface stays as
-  specced [features §19].
-- **Payment spike, when purchases become a priority:** which virtual-card issuer or agent payment program an individual
-  in Spain can actually use. Card-network agent programs (e.g. Mastercard Agent Pay, Visa Intelligent Commerce) are
-  rolling out in Europe but go through certified agent platforms; virtual cards issued to agents exist (e.g. AgentCard
-  on Mastercard) but availability for individuals is unconfirmed.
-- Card numbers live only in the vault and are typed into checkout forms by the doer, never seen by the model. Checkouts
-  prefer the local browser, since with a cloud browser the card passes through the provider.
+### 6.4 Wallet
+One interface, and three ways to pay behind it. Code picks the first one that the shop takes and you set up, in this
+order (D216):
+1. **A payment system made for agents.** None is built until one can be used by a person
+   ([payments-notes.md](../backlog/payments-notes.md)); the interface takes the approved order and gives back a receipt,
+   so that one fits.
+2. **Your card, in the vault.** The number, name and expiry date are secrets of kind `card`. The security code is never
+   stored: you type it in a secure field when you approve, and `secrets` drops it once used, or after 15 minutes.
+3. **You pay.** Jess fills the cart and hands the page over to you.
+
+**From the cart to the payment:**
+- **Filling the cart** is a run with a browser and no way to pay: it stops at the order summary. Code, not the model,
+  keeps what it read there as a typed order: shop and page origin, each item with its quantity and price, delivery,
+  taxes, the total in minor units with its currency. An order with no total or no currency can't be approved.
+- **Approving** (§1.5, D118, D215): the card is built by code from that order. Your passkey signs its hash, and
+  `secrets` checks it.
+- **Paying** is another run, started by the approval, for that order alone. If the cart is no longer there, it is filled
+  again. Before the last click, code reads the summary again and compares it with the order: another shop, item,
+  quantity or currency, or a higher total, stops it, and a new card shows what changed. A lower total passes.
+- **The card's fields** are filled by `secrets` through the browser, never by the model, only on the shop's origin or
+  that of the payment frame recorded with the order. The model gets the page with these values masked, and no picture of
+  it while they are there.
+- **Your bank's check** (3-D Secure) is a handoff to you.
+- **Interrupted:** a payment that was running becomes `uncertain`. Jess never pays again by itself, and tells you to
+  look at the shop or your bank (§1.5).
+- **Who can pay:** only the run an approval started. Chats, routines and sub-runs can fill a cart and propose.
+- **The record:** `purchases` keeps the order, the approval, the way it was paid, the shop's own order number and its
+  confirmation page.
+- **Test cases** (nod's): just over the total; quantity times price; a changed currency; a swapped payment frame; a page
+  whose total changes after the approval.
 
 ### 6.5 Speech from text, and live conversation
 - **Reading aloud** (D132) [features §22]: a model role, `text_to_speech`, with the same rules as `speech_to_text`

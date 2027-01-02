@@ -139,15 +139,21 @@ sections to files and explains the other citations.
 
 ## 15. Shared work and files
 
-- Each project has a **files area**: documents Jess writes and maintains (plans, research, comparisons) that you read
-  and comment on.
-- **Pointers to outside sources**, e.g. a Google Drive folder shared with Jess with narrow rights, like sharing with a
-  colleague.
+- Each project has its **files**: documents Jess writes and maintains (plans, research, comparisons), and those you add.
+  The project's page lists them, wherever they are kept.
+- **Where they are kept is your choice** (D221), for each space, and for one project if you want another place: in
+  Google Drive, which Jess suggests once it is connected, or in Jess. Each project gets a folder there. Changing the
+  place moves nothing by itself: Jess offers to move what there is.
+- **In Drive,** you open, edit and comment there, and Drive keeps the versions. Jess reads your comments when it works
+  on the file, and answers them there.
+- **In Jess,** you read a file, write in a text, add a new version of any other, and bring back an old one. To comment,
+  you select a passage and talk about it in a chat.
+- **Folders of yours:** a project can also point to a folder in Drive you already have, among those you let Jess see.
 - **Real files too** (D126): Word documents, slide decks, spreadsheets and PDFs, made or changed when you ask, from
   whatever you start with: nothing, a past file, a template, a design system.
 - **What they should look like** is found where you keep it: the brain, Drive or a git repository. Jess needs no fixed
   place for it.
 - **Jess looks at what it made** before showing it: the pages as images, the formulas calculated.
-- **Your edits aren't lost** (D127). Every version of a file is kept, by you or by Jess, and can be brought back. Jess
-  can't save over a version it hasn't read. What it changed is listed with each new version, since code can't promise
-  that a model touched only what you asked.
+- **Your edits aren't lost** (D127). Every version of a file is kept, by you or by Jess, in Drive's history or in
+  Jess's, and can be brought back. Jess can't save over a version it hasn't read. What it changed is listed with each
+  new version, since code can't promise that a model touched only what you asked.

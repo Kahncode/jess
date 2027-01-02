@@ -1,8 +1,9 @@
 # Payments — research notes (not specced)
 
-Status: **not a spec.** Payments will be specced before milestone M19 ([03-m13-to-m21.md](../../plan/03-m13-to-m21.md)),
-starting from these notes. Until then v1 stays manual: Jess prepares the cart and the purchase mandate, the user pays
-[features §19], [tech §6.4].
+Status: **specced on 02/01/27** in [features §19](../features/08-purchases-and-budget.md) and [tech
+§6.4](../technical/06-providers.md), which win over these notes. What stays open is the last point: a payment system
+made for agents. On 02/01/27, none was found that an individual in Spain can use: the card networks' programs go through
+banks and registered agents, and the cards made for agents are for companies or for the US.
 
 Collected during the code-review brainstorm of 15/12/26 from nod, Hermes and the earlier design discussion.
 
