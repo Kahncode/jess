@@ -1,6 +1,10 @@
 # The script library
 
-The code Jess writes for you, kept in one Python project where nothing is used before it passed its checks (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D22, D161, D163, D166, D167, D170, D171, D187, D198](../spec/decisions.md). How a script is written: [the guide](../guides/scripts.md). `jess/library/`, `jess/commands/library/`, `jess/tools/scripts.py`, `scripts_writing.py`, `scripts_running.py`, `script_calls.py`, `in_scripts.py` and `deciding.py`; `jess/api/library_*.py`; migrations 0095, 0109 and 0123; tables `library_files`, `library_checks`, `library_reads`, `library_drafts`, `library_draft_files` and `library_changes`.
+The code Jess writes for you, kept in one Python project where nothing is used before it passed its checks (M12).
+
+- The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D22, D161, D163, D166, D167, D170, D171, D187, D198](../spec/decisions.md).
+- How a script is written: [the guide](../guides/scripts.md).
+- `jess/library/`, `jess/commands/library/`, `jess/tools/scripts.py`, `scripts_writing.py`, `scripts_running.py`, `script_calls.py`, `in_scripts.py` and `deciding.py`; `jess/api/library_*.py`; migrations 0095, 0109 and 0123; tables `library_files`, `library_checks`, `library_reads`, `library_drafts`, `library_draft_files` and `library_changes`.
 
 | Where | What |
 | --- | --- |
@@ -72,11 +76,20 @@ Each is a row of `runs` once it ended, of kind `script`, with its name (`script`
 - **`library/jess.py`** is generated from the tools' own types ([toolbox.py](../../jess/library/toolbox.py)), always this release's, and is no file of the library: it goes beside it in each check and each run, when a module names it. So pyright checks scripts against it. What runs it is [programs/toolbox.py](../../jess/library/programs/toolbox.py).
 - **The way back:** each call is a line of JSON on the connection Jess opened to run the program. The script holds no address, token or credential of Jess.
 - **The same executor:** a call goes through [the one of the run that started it](runs.md), with its grants, fence, trust ladder and change set, and is recorded in `tool_calls`. So undoing the turn takes back what its scripts changed in Jess, and an email raises [the card a chat's does](mail-replies.md).
-- **What it may call:** what it declares (`not_declared`), and the run that started it has (`not_granted`). `in_scripts.py` leaves out the tools that run programs or work on the task's files, those of [the web](web-research.md), the one that [hands work over](chat.md#work-in-the-background), the one that starts [work on a task](own-tasks.md#what-starts-it), those of [skills](skills.md) and of the theme's draft, the one that proposes a planning rule in your own words, [`tell_me_when`](watching.md#asking) and [`goals_measure`](goals.md#in-chats-and-the-api). `services_use`, a tool of [a service you connected](services.md#an-api), is for scripts alone. [The table of runs](runs.md#the-table-of-runs) has a row of the others.
+- **What it may call:** what it declares (`not_declared`), and the run that started it has (`not_granted`).
+  - `in_scripts.py` leaves out the tools that run programs or work on the task's files, those of [the web](web-research.md), the one that [hands work over](chat.md#work-in-the-background), the one that starts [work on a task](own-tasks.md#what-starts-it), those of [skills](skills.md) and of the theme's draft, the one that proposes a planning rule in your own words, [`tell_me_when`](watching.md#asking) and [`goals_measure`](goals.md#in-chats-and-the-api).
+  - `services_use`, a tool of [a service you connected](services.md#an-api), is for scripts alone.
+  - [The table of runs](runs.md#the-table-of-runs) has a row of the others.
 - **Other people's words:** a script that reads some taints its run, and what the run creates is marked so. One that has a way out, or whose task's files hold such words, taints it before its first call, as nobody can tell what it writes in Jess from what it reads there. The script itself gets the words without their marks; what it gives back is marked for the model.
 - **`jess.decide`** (`deciding.py`) is one typed answer of the `classifier` model, or of `research` when `careful`. The question must be written out in the script's code (`texts_in`), and what it is about is [checked and marked](outside-words.md) once the run read someone else's words. It is metered as the run's, and stops at the spending limit, in a chat too.
 
-**A question** (`ask_user`) ends the program, so a script that waits holds no place in the sandbox. The run then waits [as for any question](chat.md#questions), with the journal of what the script had done: each call and its answer. After your answer the script starts again from the beginning, and each call that is in the journal gets its answer from there, without being done. In a chat, the journal is kept with the turn's run too (`jess/chat/scripts_asked.py`): when the turn is cut with its process, the turn your answer starts goes on with the script first, and the model reads what it gave. One that asks for something else than the journal has is stopped (`WentAnotherWayError`). A question after the script reached a service, outside `jess.once`, is refused (`ask_first`). A `once` that failed after it reached one counts as outside, as nobody can tell what it sent. Scripts that may ask take turns, and none starts while another of its run waits for your answer (`one_at_a_time`). It has its row in `runs` once it ended, one in all: failed, when it may no longer go on, as with a host you took back meanwhile.
+**A question** (`ask_user`) ends the program, so a script that waits holds no place in the sandbox.
+
+- The run then waits [as for any question](chat.md#questions), with the journal of what the script had done: each call and its answer. After your answer the script starts again from the beginning, and each call that is in the journal gets its answer from there, without being done.
+- In a chat, the journal is kept with the turn's run too (`jess/chat/scripts_asked.py`): when the turn is cut with its process, the turn your answer starts goes on with the script first, and the model reads what it gave. One that asks for something else than the journal has is stopped (`WentAnotherWayError`).
+- A question after the script reached a service, outside `jess.once`, is refused (`ask_first`).
+- A `once` that failed after it reached one counts as outside, as nobody can tell what it sent.
+- Scripts that may ask take turns, and none starts while another of its run waits for your answer (`one_at_a_time`). It has its row in `runs` once it ended, one in all: failed, when it may no longer go on, as with a host you took back meanwhile.
 
 ## What you change and decide
 

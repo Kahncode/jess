@@ -42,7 +42,7 @@ The question "Write a reply?" isn't asked, and the last email is answered howeve
 
 ## "A reply arrived on this thread"
 
-`condition.py`, the condition `mail.replied`, for [reminders and follow-ups](backend.md#reminders-and-conditions): `{"kind": "mail.replied", "connection_id": …, "thread_id": …}`. It is kept by the account's id and the thread's, and checked every minute in what the mailbox's reads kept. An automatic answer doesn't fire it. The day they are back moves its deadline, never earlier (`conditions.move_deadline`). While the mailbox can't be read, the line says so and the deadline holds.
+`condition.py`, the condition `mail.replied`, for [reminders and follow-ups](time-engine.md#reminders-and-conditions): `{"kind": "mail.replied", "connection_id": …, "thread_id": …}`. It is kept by the account's id and the thread's, and checked every minute in what the mailbox's reads kept. An automatic answer doesn't fire it. The day they are back moves its deadline, never earlier (`conditions.move_deadline`). While the mailbox can't be read, the line says so and the deadline holds.
 
 ## Tests
 

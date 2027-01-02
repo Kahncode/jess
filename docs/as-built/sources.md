@@ -37,7 +37,7 @@ The job `sources.read` (`queueing.py`) copies the file to the backups, then star
 
 - **It can reach nothing** (`confine.py`): its environment is empty, and before it looks at what the file holds, a seccomp filter leaves it only the system calls that parsing needs. It can open no file, no socket and no process. It unpacks and searches [what you import](imports.md#reading-it) too, with limits of their own. Where the filter can't be set, nothing is read (`cant_confine`): there is no way round.
 - **Limits:** 60 seconds, 640 MB of memory, 64 MB of output, 200 MB unpacked with what is inside counted together (`budget.py`), 10,000 entries in an archive, 500 pages or slides, 50 pictures, 2 million characters, and two files at once. Over one, the process is stopped, the source says which, and the worker goes on.
-- **`python -m jess confined [PATH…]`** tries, from inside such a process, to connect, to list a folder, to start a program, to read its parent's environment and to open each path given. It prints what it tried as JSON, and exits 1 if anything got through. CI runs it in the production image, in the worker's container, on the database's password, a file of `sources/` and the network. The [self-check](stack.md#jess-doctor---security) runs it there too, on two of the worker's own secrets.
+- **`python -m jess confined [PATH…]`** tries, from inside such a process, to connect, to list a folder, to start a program, to read its parent's environment and to open each path given. It prints what it tried as JSON, and exits 1 if anything got through. CI runs it in the production image, in the worker's container, on the database's password, a file of `sources/` and the network. The [self-check](self-check.md#jess-doctor---security) runs it there too, on two of the worker's own secrets.
 
 ## Any other kind
 
@@ -58,7 +58,10 @@ The job `sources.read` (`queueing.py`) copies the file to the backups, then star
 
 One messy thread or document about several things becomes updates to what you have, on one card. `jess/commands/going_through/`.
 
-- **What starts it** (`starting.py`): the label "Jess" on a thread; a chat, with the tool `sources_go_through`, for a file, a thread or an email; a file just read, once; a [routine](routines.md#a-routine-and-its-parts) that goes through your new mail or documents; your yes to the card `Go through "…" for you?` (`sources.offer`, `offering.py`), which the [sorting of mail](mail-sorting.md) raises for a thread it says is about several matters; and `POST /api/sources/{id}/go-through`. A no to that card holds until the thread has a new email. The label is followed: each new email is gone through while the thread has it, and no more once you take it off. A thread asked for again while it is under way, as when an email comes meanwhile, goes again once that ends.
+- **What starts it** (`starting.py`): the label "Jess" on a thread; a chat, with the tool `sources_go_through`, for a file, a thread or an email; a file just read, once; a [routine](routines.md#a-routine-and-its-parts) that goes through your new mail or documents; your yes to the card `Go through "…" for you?` (`sources.offer`, `offering.py`), which the [sorting of mail](mail-sorting.md) raises for a thread it says is about several matters; and `POST /api/sources/{id}/go-through`.
+  - A no to that card holds until the thread has a new email.
+  - The label is followed: each new email is gone through while the thread has it, and no more once you take it off.
+  - A thread asked for again while it is under way, as when an email comes meanwhile, goes again once that ends.
 - **A thread is a source** of kind `thread`, only linked: its ids and its subject. Its text is read live from the mailbox and goes to no table and no log. A segment of it keeps the email it is in, the characters it spans there, the hash of the words, and as its text the excerpt alone. Attachments are read by [the process that reads documents](#the-process-that-reads-a-document) and not kept: 5 documents an email, no picture, sound or invitation. Its source stays when you remove the account.
 - **The notes of a meeting** are a source of kind `meeting`, copied or only linked, and Jess finds them by itself: [after a meeting](after-meetings.md). Of linked ones, `read_source` reads the text where it is each time (`going_through/meeting_text.py`), and `linked` on the source says so. Only the excerpts are kept of them, as of a thread.
 - **The run** `sources.go_run` (`through_run.py`) is the reader: of the kind `model`, tainted from the start, with no tools. Every passage is checked for orders first, and one that gives some is left out. When all of them do, nothing is taken (`held_back`). Over 400,000 characters, it isn't gone through (`too_long`).
@@ -101,10 +104,21 @@ One messy thread or document about several things becomes updates to what you ha
 
 ## Backups
 
-- **A copy of each file** is in `backups/sources/`, made as soon as it is added, or by the [nightly backup](backend.md#local-backups) for one that was missed, and goes to your bucket with the rest. The night fails, and says so, when a file is missing, is damaged and has no copy, or can't be copied.
+- **A copy of each file** is in `backups/sources/`, made as soon as it is added, or by the [nightly backup](backups.md#local-backups) for one that was missed, and goes to your bucket with the rest. The night fails, and says so, when a file is missing, is damaged and has no copy, or can't be copied.
 - **After going back to a time, or a restore,** the rows come back with the database. When the worker starts, each file a row names that isn't in `sources/` comes back from its copy, once its hash is checked. The [host tools](updater.md) fetch from the bucket those that aren't on the server.
 - **A copy no source needs** is deleted from the server after 15 days: any of the last 7 days can be gone back to, and that undone for 7 days more. The one in the bucket stays, and the size watch never proposes it.
 
 ## Tests
 
-`tests/test_sources.py` (adding, reading, deleting, downloads, backups), `tests/test_source_tools.py` (finding, taint, orders held back), `tests/test_going_through.py` (one card, undo, a made-up excerpt, a thread that grew, text never stored, nothing before a yes), `tests/test_going_through_kept.py` (skipping some, one undo, the way back from a task), `tests/test_source_topics.py` (whom each topic may go to, a thread found and read live), `tests/test_source_places.py`, `tests/test_confidentiality.py`, `tests/test_parsing.py` (each kind, a name that lies, zip bombs, a parser that hangs or takes too much memory), `tests/test_parsing_confined.py` (what the process can't reach). `tests/test_readers.py` (a new kind read by a script written once, with the real checks; a file with orders, whose words never reach the run that writes; a reader that never ends or fills the disk; one that fails on a file; the shape of a file). `tests/file_samples.py` makes the files.
+- `tests/test_sources.py` (adding, reading, deleting, downloads, backups)
+- `tests/test_source_tools.py` (finding, taint, orders held back)
+- `tests/test_going_through.py` (one card, undo, a made-up excerpt, a thread that grew, text never stored, nothing before a yes)
+- `tests/test_going_through_kept.py` (skipping some, one undo, the way back from a task)
+- `tests/test_source_topics.py` (whom each topic may go to, a thread found and read live)
+- `tests/test_source_places.py`
+- `tests/test_confidentiality.py`
+- `tests/test_parsing.py` (each kind, a name that lies, zip bombs, a parser that hangs or takes too much memory)
+- `tests/test_parsing_confined.py` (what the process can't reach).
+
+- `tests/test_readers.py` (a new kind read by a script written once, with the real checks; a file with orders, whose words never reach the run that writes; a reader that never ends or fills the disk; one that fails on a file; the shape of a file).
+- `tests/file_samples.py` makes the files.

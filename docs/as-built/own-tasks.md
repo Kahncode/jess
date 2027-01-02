@@ -13,7 +13,13 @@ What is built of Jess working on tasks (features §9, tech §1.8): `jess/command
 
 ## What holds it
 
-`holding.py` says what: Jess paused on the task or anything it is in, its space paused, not kept yet, set aside, waiting, blocked, open tasks under it, another agent at work, or a spending limit. The task shows it (`jess_at_work` of `GET /api/items/{id}`). What starts to hold a task stops the run under way, in the same transaction, and another follows once nothing does. Open tasks under it are the exception: they keep a run from starting, but stop none, as they may be part of its work. Those [Jess left for you](slow-burn.md#what-jess-prepares) keep it from nothing it prepares. A run stopped after it [may have acted outside Jess](#how-it-ends) isn't followed by another: the card says so. The worker's pass finds what only time ends.
+`holding.py` says what: Jess paused on the task or anything it is in, its space paused, not kept yet, set aside, waiting, blocked, open tasks under it, another agent at work, or a spending limit.
+
+- The task shows it (`jess_at_work` of `GET /api/items/{id}`).
+- What starts to hold a task stops the run under way, in the same transaction, and another follows once nothing does.
+- Open tasks under it are the exception: they keep a run from starting, but stop none, as they may be part of its work. Those [Jess left for you](slow-burn.md#what-jess-prepares) keep it from nothing it prepares.
+- A run stopped after it [may have acted outside Jess](#how-it-ends) isn't followed by another: the card says so.
+- The worker's pass finds what only time ends.
 
 After a limit stopped a run, the next starts once the limit has more room than was left, or a day later. It goes on from where the stopped one was, so nothing is done twice. After any other stop, only a run that had gone on from an earlier one, as with your answer, is followed by one that does; any other starts anew.
 
@@ -55,7 +61,7 @@ Its `owner` is `together`. Jess prepares its part before the task's time, then i
 - **Its time:** the wake `together` (`wakes.block_id`), at the start of each block of such a task. Database triggers on `blocks` and on the task's owner write it, so it moves with the block and goes with it, whoever changed it. A block with a day and no time has none.
 - **When it comes:** `together.came` opens a chat named after the task, by code alone: its first message is what Jess says of its part, or that it has nothing yet, or why it failed. The same chat when the task comes again at another time, and one for each time of a repeating task. Then the [notification](notifications.md). Off in Settings, the chat is there all the same. Claimed late, as after Jess was offline, it still comes while the block lasts. Nothing comes, no chat either, when the task is closed or its block moved meanwhile, or while Jess is paused on the task or its space.
 - **Prepared only after the chat opened,** it is said there, as a message of Jess's. The chat's turns have the sources of each run that prepared something told there.
-- **Not done by its end,** it [slipped](scheduling.md#what-slipped) as any task does.
+- **Not done by its end,** it [slipped](replanning.md#what-slipped) as any task does.
 
 ## Tests
 

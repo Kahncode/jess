@@ -86,7 +86,7 @@ Also on it:
 
 ### Choosing a place
 
-`web/src/routes/projects/page/place-panel.tsx`, from `plan-item-1-where.js` (features §3), from an open task's More menu ([as built](backend.md#places)): what Google Maps finds, then home, a few places you used and your contacts.
+`web/src/routes/projects/page/place-panel.tsx`, from `plan-item-1-where.js` (features §3), from an open task's More menu ([as built](calendars.md#places)): what Google Maps finds, then home, a few places you used and your contacts.
 
 - Without a key, or when nothing is found or Google fails, Use this address keeps what you typed, and the panel says why, with the way to the key; Enter always keeps it.
 - The page's facts show it as Where.
@@ -94,7 +94,7 @@ Also on it:
 
 ## The Week
 
-`web/src/routes/week/`, from `plan-week.js` and `plan-base.js` (features §19b, tech §5.1): seven days on a computer, one on a phone, from the [calendar copy](backend.md#the-calendar-copy), read a period at a time and followed live.
+`web/src/routes/week/`, from `plan-week.js` and `plan-base.js` (features §19b, tech §5.1): seven days on a computer, one on a phone, from the [calendar copy](calendars.md#the-calendar-copy), read a period at a time and followed live.
 
 - Next, previous and Today by button, by `j`, `k` and `t`, and by swipe on a phone; the address holds the day and what is open (`?tab=&day=&open=`), so a reload or a link comes back to it.
 - On a computer something is always open beside the week, what is on or comes next unless you choose; on a phone, only what you open, in a sheet over the day.
@@ -111,12 +111,12 @@ Also on it:
 
 ### The plan on the week
 
-- **Replanning** (`week/plan/`, features §7, [as built](scheduling.md#replanning)): Replan is on the weeks that are planned, off with the reason while a calendar can't be read. While it runs, wherever it was started, the button says so and the page stays usable.
+- **Replanning** (`week/plan/`, features §7, [as built](replanning.md#replanning)): Replan is on the weeks that are planned, off with the reason while a calendar can't be read. While it runs, wherever it was started, the button says so and the page stays usable.
   - Asked for here, its result opens: what moved, what is new, what went, what you changed in Google or put on something else, one Undo, and what didn't fit.
   - Started elsewhere, it opens only on a computer with nothing chosen; otherwise a line says the week is planned.
   - A week with no block offers Plan my week, when tasks wait for a time or nothing was ever planned: beside the week on a computer, in a line above each of its days on a phone.
 - **What didn't fit:** a button with how many, then each task with why (people with no time in common are named, as on the task's page) and only the ways out it has; the same on an objective's pane. What you chose stays in the list, with Undo. "Another length" opens the task's page. On a phone, it takes the day's place, as what a replan did does.
-- **A day over your limit** (`plan/over.ts`, `plan/over-notice.tsx`, D205): its head says "Overtime, 8 h 30", and a notice says why, by the task, its date and what it takes, on a phone on that day alone. "Keep it to 6 h" [plans again](scheduling.md#replanning) with that day kept to the limit, and opens what moved, with Undo the plan. A limit that isn't the one of the whole day in time says "Overtime" alone. Test: `plan/over.test.tsx`.
+- **A day over your limit** (`plan/over.ts`, `plan/over-notice.tsx`, D205): its head says "Overtime, 8 h 30", and a notice says why, by the task, its date and what it takes, on a phone on that day alone. "Keep it to 6 h" [plans again](replanning.md#replanning) with that day kept to the limit, and opens what moved, with Undo the plan. A limit that isn't the one of the whole day in time says "Overtime" alone. Test: `plan/over.test.tsx`.
 - **A block open** (`block-pane.tsx`, `block-words.ts`): why it is there, up to three other times it fits, Another time, Done, Open page, and Unpin on one you moved, which the tack marks.
 - **Moving** (`web/src/components/week-drag.ts`, `use-moving.ts`): a drag with the mouse, a press of 350 ms then a drag with a finger, or the arrows (up and down by 15 minutes, left and right by a day), all through the same function, `shifted`; keys pressed together are one move, and Escape gives it up. The block shows at its new time at once, and goes back with the reason when it is refused. `Formatter.moment` turns a place on a day into a moment, so a move is right on the days the clocks change.
 - **Travel** (`trip-pane.tsx`): hatched, with how long each way takes, asked of Google Maps when the trip is opened, and another way for this trip alone.

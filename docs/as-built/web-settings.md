@@ -36,7 +36,7 @@ The key of each action, a key another action has refused with what it means ther
 
 From `setup-backups.js`:
 
-- The latest backups (on this server, in your bucket, their size and your limit, and the last [restore test](backend.md#the-restore-test): when, and whether it passed).
+- The latest backups (on this server, in your bucket, their size and your limit, and the last [restore test](backups.md#the-restore-test): when, and whether it passed).
 - Where they go, with the bucket's key and Change the bucket, going back to an earlier time, the recovery kit (the current version, whether its code was checked, the command and, until it is saved, the check code) and the command to restore.
 - Set up, or Change the bucket, opens the setup (`?open=bucket`): the guide of your provider, what the test found, each failure with the step that fixes it, whether the bucket was saved, then the new kit to save, and the heartbeat to set up if you like.
 - **Heartbeat** (`heartbeat.tsx`), once there is a bucket: where each of its two signs goes, with Change the addresses, and when it last arrived, in brick when one is late by more than the service waits; or Set up (`?open=heartbeat`): two checks to make at healthchecks.io, their addresses, and a test sign to each.
@@ -124,7 +124,7 @@ The steps of this release:
 - Calendars and mail (connect Google, with Add another account, and Mail for an account without it).
 - Your windows (the windows editor; Use this week confirms it, changed or not, and Skip leaves what Jess starts from).
 - Brain dump (`brain-dump-step.tsx`: beside it, [Bring it over](#bringing-things-over); what is on your mind, by voice or typed, kept as any note, then What I understood, its review; Continue doesn't wait for the sorting; what was pasted counts as from outside; without a model it says so and leads to Models, then comes back).
-- First plan (`first-plan-step.tsx`: the [rest of the week](scheduling.md#the-first-plan), planned each time the step opens and shown by day, with how many tasks wait for a time; Put it in my calendar writes it, with Undo, or shows a new one when something changed since; with no task, no calendar or nothing placed, it says so and Continue leaves it in Settings).
+- First plan (`first-plan-step.tsx`: the [rest of the week](replanning.md#the-first-plan), planned each time the step opens and shown by day, with how many tasks wait for a time; Put it in my calendar writes it, with Undo, or shows a new one when something changed since; with no task, no calendar or nothing placed, it says so and Continue leaves it in Settings).
 - Routines (`routines-step.tsx`: [the brief and the wrap](brief-and-wrap.md#how-they-come), and [the weekly review](weekly-review.md), each with its time and a switch, on until you turn it off there; Keep these turns them on together).
 - Trust (`trust-step.tsx`: when Jess acts alone and when it asks; nothing to choose).
 - Browse from home (`home-route-step.tsx`: what it changes, then the same guide as in Settings; optional, and its Inbox card is [Jess's own](home-route.md#the-card), not that of a new step).

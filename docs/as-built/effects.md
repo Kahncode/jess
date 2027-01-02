@@ -1,22 +1,58 @@
 # Effects, approvals and trust
 
-What decides whether Jess acts, asks or refuses, and makes each effect once (tech §1.5, §2.4, §2.6; features §9, §9b; D15, D16, D18, D117 to D121). In `jess/commands/effects/`, `jess/tools/effects.py`, `jess_secrets/effects.py` and `shared/effect_contract.py`; migrations 0049, 0057, 0065, 0068 and 0073. How to add an effect: [the guide](../guides/agent-runs.md#effects). The real ones are [your own events](#your-own-events), [archiving and labelling emails](#archiving-and-labelling-emails), [writing a reply and sending an email](mail-replies.md), and [using a tool of a connected server](services.md#in-a-run).
+What decides whether Jess acts, asks or refuses, and makes each effect once (tech §1.5, §2.4, §2.6; features §9, §9b; D15, D16, D18, D117 to D121).
 
+- In `jess/commands/effects/`, `jess/tools/effects.py`, `jess_secrets/effects.py` and `shared/effect_contract.py`; migrations 0049, 0057, 0065, 0068 and 0073.
+- How to add an effect: [the guide](../guides/agent-runs.md#effects).
+- The real ones are [your own events](#your-own-events), [archiving and labelling emails](#archiving-and-labelling-emails), [writing a reply and sending an email](mail-replies.md), and [using a tool of a connected server](services.md#in-a-run).
 - **What an effect declares** (`actions.py`): its action, connection, space, target with its version, recipients, free text, whether it reaches someone else and whether it can be undone, all derived by its own code. `for_target` may pick another class for what the target says now, as for an event with guests, or one that has none left; it is asked again when the target changed after your yes.
-- **The decision** (`deciding.py`), inside the one command a run has for it (`effects.request`), in this order: your no; your trust rule; for a tainted run whose effect reaches someone else, whether rules name every recipient; then the checks of [confidentiality](#confidentiality), on [items and events](#confidentiality), [files you added](#files-you-added), [files in Drive](#files-in-drive), [pages of the brain](#pages-of-the-brain) and the [core facts](#the-core-facts), and [of the recipients](#is-it-really-them), which can only turn it into a card; last, for what would reach someone else without one, the [safety checker](#the-safety-checker). With no rule, a run that answers a message of yours (the name a [routine's part](routines.md#a-run) opens its chat with isn't one) does at once what touches only you and can be undone. Everything else asks. The run, its taint and the message it answers are read from the database.
+- **The decision** (`deciding.py`), inside the one command a run has for it (`effects.request`), in this order:
+  1. your no;
+  2. your trust rule;
+  3. for a tainted run whose effect reaches someone else, whether rules name every recipient;
+  4. then the checks of [confidentiality](#confidentiality), on [items and events](#confidentiality), [files you added](#files-you-added), [files in Drive](#files-in-drive), [pages of the brain](#pages-of-the-brain) and the [core facts](#the-core-facts), and [of the recipients](#is-it-really-them), which can only turn it into a card;
+  5. last, for what would reach someone else without one, the [safety checker](#the-safety-checker).
+  - With no rule, a run that answers a message of yours (the name a [routine's part](routines.md#a-run) opens its chat with isn't one) does at once what touches only you and can be undone.
+  - Everything else asks.
+  - The run, its taint and the message it answers are read from the database.
 - **Trust rules** (`trust.py`, `trust_rules`): an action of a connection in a space, for everyone or one recipient: `ask`, `tell` or `silent`. A recipient's own rule comes first; with several recipients the strictest decides, and all must be covered. A constraint holds the ceilings: money, and [sharing or deleting a file in Drive](drive.md#changing-files), `ask`; deleting anything else, `tell`. They go with their account or space. The open cards of a removed space are closed too, which is no answer of yours: Jess may ask again in the space its things moved to.
-- **The card** (`cards.py`; what its answers write is in `approving.py`) is written from the effect. `tick` is what "Don't ask again" allows, in its exact words; it isn't offered for money, for a file shared or deleted, beside a warning, large or not, when it is too long to show whole, or for an effect that always asks (`Declared.asks`), as an [email that asks again](mail-follow-ups.md#asking-again) does. Ticked (`dont_ask_again`), the yes writes a `tell` rule for each recipient, or for the space, in the same change set. `beside` (kind `effect`) has the effect's name in code (`action`), the message it comes from, and its chat; the text of a [message it sends](mail-replies.md#its-card), or the long arguments of a [server's tool](services.md#in-a-run), is in the payload (`quoted`), the whole message and the email it answers `beside`, as are, for a [meeting agreed by email](mail-sorting.md#agreed-meetings), the email that settled it and what was checked; the answer's `held_s` says how long Undo has.
+- **The card** (`cards.py`; what its answers write is in `approving.py`) is written from the effect.
+  - `tick` is what "Don't ask again" allows, in its exact words; it isn't offered for money, for a file shared or deleted, beside a warning, large or not, when it is too long to show whole, or for an effect that always asks (`Declared.asks`), as an [email that asks again](mail-follow-ups.md#asking-again) does.
+  - Ticked (`dont_ask_again`), the yes writes a `tell` rule for each recipient, or for the space, in the same change set.
+  - `beside` (kind `effect`) has the effect's name in code (`action`), the message it comes from, and its chat; the text of a [message it sends](mail-replies.md#its-card), or the long arguments of a [server's tool](services.md#in-a-run), is in the payload (`quoted`), the whole message and the email it answers `beside`, as are, for a [meeting agreed by email](mail-sorting.md#agreed-meetings), the email that settled it and what was checked; the answer's `held_s` says how long Undo has.
 - **A yes** makes a grant (`approval_grants`) for this exact effect and its target's version, good for an hour, and a job. What reaches others waits 10 seconds first; Undo removes the grant, the rule and the job's effect, and opens the card again. The job reads the target again: when it changed, or the yes is too old, nothing is done and a new card says what changed; when it can't be read, the effect ends `failed`.
 - **A no** is kept in `declines` for that action on that target, and so is a card dismissed or left to expire, from its expiry on, even before the job marks it. Only a run answering a message written after it may go on with the pair. **A no with a `reason`** isn't kept: it is written in the chat that asked, or in a new one when no chat did, whose turn revises it (`jess/chat/instead.py`). [Work a chat handed over](chat.md#work-in-the-background) that hasn't reported yet is told it itself, and so is Jess's [work on a task](own-tasks.md).
-- **The journal** (`journal.py`, `effects`): a line committed before the effect is made, with its idempotency key, the run and its fence token, why it was allowed: `message`, `rule` or `approval`, and what the checks said of it (`reasons`): the warnings and the safety checker's doubt you said yes to, or that it agreed. It ends `done`, `failed` (known not to be made), `uncertain` or `asked_again`. Activity's entries carry it as `effect`, and `why`, what allowed the entry (`jess/commands/activity_why.py`), for those that are no effect too. The same action with the same arguments on the same target isn't made while another is under way or uncertain, nor again by a run whose last effect there it was, whatever the target's version, which the effect itself changes.
+- **The journal** (`journal.py`, `effects`): a line committed before the effect is made, with its idempotency key, the run and its fence token, why it was allowed: `message`, `rule` or `approval`, and what the checks said of it (`reasons`): the warnings and the safety checker's doubt you said yes to, or that it agreed.
+  - It ends `done`, `failed` (known not to be made), `uncertain` or `asked_again`.
+  - Activity's entries carry it as `effect`, and `why`, what allowed the entry (`jess/commands/activity_why.py`), for those that are no effect too.
+  - The same action with the same arguments on the same target isn't made while another is under way or uncertain, nor again by a run whose last effect there it was, whatever the target's version, which the effect itself changes.
 - **Uncertain** (`uncertain.py`): cut short once a write may have left. What the API or the worker left running is marked so when that process starts again, and a card asks what you find, in the effect's words, and has beside it (kind `uncertain`) when it began, what you approved and the page to check. It is never tried again. What only waited is queued again. An effect whose service can tell (`can_look`, as an email in Sent) is looked for there first (`looking.py`): found, it is done and nothing is asked.
 - **The card follows its target** (`reshowing.py`): a draft edited in Gmail is shown as it is now, with the checks done again, before you answer.
-- **`secrets`** checks each write of an effect again, with the same rule matching: a grant for this action, target, version and digest, unexpired and never used, or a rule that covers it, or D119's own case for a request with a run's lease. A grant may be for several uses of a server's tool (`uses`, 500 at most), as when [an app is cleaned up](imports.md#cleaning-up-there): each goes out once. `jess` passes the grant and all the rules on just before the effect, never for a run. It answers 403 `effect_not_allowed` otherwise. It takes `jess`'s word for what the request does, and that a request is an effect at all, except for a write to a Google calendar, a change to where emails are, an email that is sent, a change to a file in Drive and a call of a server's tool, whose content it compares with what was allowed ([your own events](#your-own-events), [your emails](#archiving-and-labelling-emails), [Drive](drive.md#what-the-vault-lets-through), [servers](services.md#requests)).
+- **`secrets`** checks each write of an effect again, with the same rule matching: a grant for this action, target, version and digest, unexpired and never used, or a rule that covers it, or D119's own case for a request with a run's lease.
+  - A grant may be for several uses of a server's tool (`uses`, 500 at most), as when [an app is cleaned up](imports.md#cleaning-up-there): each goes out once.
+  - `jess` passes the grant and all the rules on just before the effect, never for a run. It answers 403 `effect_not_allowed` otherwise.
+  - It takes `jess`'s word for what the request does, and that a request is an effect at all, except for a write to a Google calendar, a change to where emails are, an email that is sent, a change to a file in Drive and a call of a server's tool, whose content it compares with what was allowed ([your own events](#your-own-events), [your emails](#archiving-and-labelling-emails), [Drive](drive.md#what-the-vault-lets-through), [servers](services.md#requests)).
 - **Jess's own actions** (`OWN_ACTIONS`): what it may [add without asking](captures.md#adding-without-asking), under the connection `jess`, and the [kinds of work it may take](work-offers.md#learning), each in its own space (`space_id` of the list). They are no effects, but have their rules in the same table and list.
 - **The tools of connected servers** (`tool_actions.py`) share two effects, `mcp.call` and `mcp.call_deletes`, which the list leaves out (`Effect.listed`). Rules, grants and noes name each tool by an action of its own (`Effect.rule_action`), under its server's connection, and the list has those you accepted that act.
 - **The API:** `GET /api/trust` lists each connection's actions with their ceiling and rules; `PUT /api/trust/rules` adds or changes one (409 `above_ceiling`), and `DELETE /api/trust/rules/{id}` removes it.
 - **Not yet:** a notification for what is "told": it is in Activity, and in the answer of the chat that did it, and is none of the [five kinds that notify](notifications.md). A routine's or background run doesn't go on by itself after your yes: the effect alone is made. [Work a chat handed over](chat.md#work-in-the-background) and Jess's [work on a task](own-tasks.md) do. The passkey for spending comes with its own work. Settings' page is [What I can do alone](web-settings.md#what-i-can-do-alone).
-- **Tests:** `tests/test_effect_decisions.py` (every combination), `tests/test_effects.py`, `tests/test_effect_cards.py`, `tests/test_effect_invariants.py`, [the invariants](runs.md#what-no-run-may-do), `tests/test_malicious_material.py`, `tests/test_secrets_effects.py`, `tests/test_trust.py`, `tests/test_chat_instead.py`, `tests/test_confidentiality.py`, `tests/test_two_clients.py` (a reply, a follow-up, an invitation and a new email with another client's notes, thread or document, and with their own), `tests/test_brain_confidentiality.py`, `tests/test_safety_checker.py`, `tests/test_recipients.py`, `tests/test_domains.py` and `tests/test_brain_security.py`, which has the brain's security rules in one place.
+- **Tests:**
+  - `tests/test_effect_decisions.py` (every combination)
+  - `tests/test_effects.py`
+  - `tests/test_effect_cards.py`
+  - `tests/test_effect_invariants.py`
+  - [the invariants](runs.md#what-no-run-may-do)
+  - `tests/test_malicious_material.py`
+  - `tests/test_secrets_effects.py`
+  - `tests/test_trust.py`
+  - `tests/test_chat_instead.py`
+  - `tests/test_confidentiality.py`
+  - `tests/test_two_clients.py` (a reply, a follow-up, an invitation and a new email with another client's notes, thread or document, and with their own)
+  - `tests/test_brain_confidentiality.py`
+  - `tests/test_safety_checker.py`
+  - `tests/test_recipients.py`
+  - `tests/test_domains.py`
+  - `tests/test_brain_security.py`, which has the brain's security rules in one place.
 
 ## Confidentiality
 
@@ -32,7 +68,13 @@ What decides whether Jess acts, asks or refuses, and makes each effect once (tec
 
 ### Files you added
 
-`file_sources.py`. A [file](sources.md#going-through-it) goes by topic: a passage the run had read goes without a warning when its project is one the text is for, or inside one, or when everyone it goes to is the person it is about or works with them, at an address you confirmed. A passage of no topic, or of two, and a file read as a whole go to nobody else without one, unless a message of yours that the run answers names the file. A thread's passage may also go to those who are in the thread. The [notes of a meeting](after-meetings.md) go as a file does; those only linked count as read whole when `read_source` gives them. The projects of a thread are those of the items it led to, by the sorting of its emails or by going through it.
+`file_sources.py`.
+
+- A [file](sources.md#going-through-it) goes by topic: a passage the run had read goes without a warning when its project is one the text is for, or inside one, or when everyone it goes to is the person it is about or works with them, at an address you confirmed.
+- A passage of no topic, or of two, and a file read as a whole go to nobody else without one, unless a message of yours that the run answers names the file.
+- A thread's passage may also go to those who are in the thread.
+- The [notes of a meeting](after-meetings.md) go as a file does; those only linked count as read whole when `read_source` gives them.
+- The projects of a thread are those of the items it led to, by the sorting of its emails or by going through it.
 
 ### Files in Drive
 
@@ -79,7 +121,11 @@ What decides whether Jess acts, asks or refuses, and makes each effect once (tec
 `checker.py` (D121, tech §4.4): one typed answer of the `classifier` role, by the prompt `check.md`, with reasoning off, 200 tokens and 20 seconds at most.
 
 - **When:** only once all else would let the effect begin, and only if it reaches someone else. `effects.request` then begins nothing and gives back the question; `doing.py` asks it outside any transaction and requests again with the opinion. Each request decides everything anew.
-- **What it is sent** is written by code: your messages the run answers, the rule, the action's name, space and addresses, and the values each effect gives in `for_checker`. An address that isn't of the usual form, which may hold a sentence, is only said to be there. A text the run wrote is only said to be there, and an event's title is given only when you wrote it, neither someone else nor a run (`your_words.py`). Of a message Jess wrote around your answer to a card, only what you typed is given (`messages.own_words`): the reason of a no, or the value you filled in. A choice is only said to be there, as a run wrote its words.
+- **What it is sent** is written by code: your messages the run answers, the rule, the action's name, space and addresses, and the values each effect gives in `for_checker`.
+  - An address that isn't of the usual form, which may hold a sentence, is only said to be there.
+  - A text the run wrote is only said to be there, and an event's title is given only when you wrote it, neither someone else nor a run (`your_words.py`).
+  - Of a message Jess wrote around your answer to a card, only what you typed is given (`messages.own_words`): the reason of a no, or the value you filled in.
+  - A choice is only said to be there, as a run wrote its words.
 - **What it says** becomes an `Opinion`: a doubt or none. Only a yes with a probability of 0.9 or more is none. A no, a lower one, an empty or invalid answer (asked again once), a failure, a spending limit or no answer in time are a card, with a reason in code's words. So is an opinion on another question than the one that stands now, as when you wrote again meanwhile.
 - **It can't approve:** an opinion is read only where the decision says "act", and can only make it ask.
 
@@ -93,7 +139,7 @@ What Jess does to events you own (features §9, tech §5.1, D119; migration 0055
 - **A repeating event:** `this_date` or `whole_series` must be said (`say_which`). One date changes alone. A whole series changes its time of day and its length only (`other_day`), counted from its first date on the clocks of its own time zone.
 - **What is sent** holds only the changed fields, with the version read in `If-Match`. A write without an answer isn't made again: the event is read, and when that doesn't tell, the effect is `uncertain`.
 - **What `secrets` checks itself** (`jess_secrets/google/own_events.py`): the calendar is yours, you organize the event, it isn't marked as Jess's, its guests are those the claim names, `sendUpdates` is `all` with guests and `none` without, and every value written is the one your yes or the run's claim has. A guest list is let out only for the three actions of [Guests](#guests).
-- **Undo:** a change to an event without guests leaves a row in `event_changes`, in the turn's change set, and a note in `calendar_writes`, so the turn's one Undo puts the event back ([undo](backend.md#writing-in-the-calendars)). Your undo makes a grant of its own, for `calendar.put_back` (`calendars/putting_back.py`). A change guests were emailed about is recorded in a change set apart, which has no undo.
+- **Undo:** a change to an event without guests leaves a row in `event_changes`, in the turn's change set, and a note in `calendar_writes`, so the turn's one Undo puts the event back ([undo](calendars.md#writing-in-the-calendars)). Your undo makes a grant of its own, for `calendar.put_back` (`calendars/putting_back.py`). A change guests were emailed about is recorded in a change set apart, which has no undo.
 - **The calendar's copy** follows at its next sync, asked for at once.
 - **Tests:** `tests/test_own_events.py` and `tests/test_own_event_guests.py` (from the tool to the fake Google and back), `tests/test_own_events_outside.py` (what a run wrote after reading someone else), `tests/test_own_event_writes.py` and `tests/test_guest_writes.py` (what `secrets` refuses).
 

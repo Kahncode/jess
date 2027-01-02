@@ -9,7 +9,7 @@ One file, `writing/How you write.md` of the [data repository](backend.md#data-re
 - **The API:** `GET /api/writing`, `PUT /api/writing/everywhere`, `POST /api/writing/parts`, `PUT` and `DELETE /api/writing/parts/{id}`, and `GET /api/writing/history`, its commits.
 - **Limits** (`page.py`): 2,000 characters a part (`422 too_long`, with its `length` and the `cap`), and 30 parts beside the one for everywhere (`409 too_many`). Two parts can't share a name (`409 name_taken`).
 - **Two saves at once:** each part has a version of its own, and a save from an older one is refused with both (`409 part_changed`). Saves of two parts don't get in each other's way.
-- **The file and its row** (`kept.py`, table `writing_pages`) change together, as the [brain's pages](brain.md#files-commits-and-undo-together) do: one commit (`writing:`) a change, undone by Undo. What you change in the file by hand is committed and recorded as yours before the next change, and before the [nightly backup](backend.md#local-backups), which holds the page. A file edited into something that isn't the page is refused (`503 writing_unreadable`), never guessed at.
+- **The file and its row** (`kept.py`, table `writing_pages`) change together, as the [brain's pages](brain.md#files-commits-and-undo-together) do: one commit (`writing:`) a change, undone by Undo. What you change in the file by hand is committed and recorded as yours before the next change, and before the [nightly backup](backups.md#local-backups), which holds the page. A file edited into something that isn't the page is refused (`503 writing_unreadable`), never guessed at.
 - **No run writes it:** `write_page` refuses any run, whatever command it found (`tests/test_run_grants.py`).
 
 ## What a draft is given

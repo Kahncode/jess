@@ -8,11 +8,34 @@ Where everything is.
 | [plan/](plan/00-implementation-plan.md) | Milestone order and scope: design gate D, then M0 to M21                   | To know when something is built                  |
 | [brand/](brand/README.md)              | Voice guide and brandbook, with the brief for the logo and color           | Before writing UI text or public copy            |
 | [design/](design/DESIGN.md)             | The design system: rules; values in `web/design/`, components in `web/src/` | Before designing or building UI                  |
-| [guides/](guides/backend.md)            | How the code is written: which [tests](guides/testing.md) to write and how they run, the [backend](guides/backend.md) (with [secrets and providers](guides/secrets-and-providers.md), [agent runs and their tools](guides/agent-runs.md), [calling a model](guides/calling-models.md), [the model benchmark](guides/model-benchmark.md) and [the script library](guides/scripts.md)) and [front-end](guides/frontend.md) conventions (with [screens](guides/frontend-screens.md), [styles](guides/frontend-styles.md) and [end-to-end journeys](guides/end-to-end.md)), [releasing](guides/releasing.md), [installing](guides/installing.md) and [connecting another agent](guides/connecting-an-agent.md) | Before writing code                              |
+| [guides/](#guides)                     | How the code is written, and how Jess is released and installed            | Before writing code                              |
 | [as-built/](as-built/README.md)         | What is built so far, separate from the spec                               | To know what exists today                        |
 | research/                               | Evidence behind the design, dated and not kept current. Never instructions | When the spec cites it                           |
 
 Two conventions are deliberate here: reasons live in one log, [spec/decisions.md](spec/decisions.md), and the milestone plan lives in the repository. Issues are created from the plan.
+
+## Guides
+
+| Guide | About |
+| --- | --- |
+| [backend.md](guides/backend.md) | The Python side: package layout, settings, the data repository, health, logging |
+| [database.md](guides/database.md) | Database accounts, sessions and transactions, user data and row-level security, migrations |
+| [commands.md](guides/commands.md) | Writing user data with a command, and asking the user with a decision card |
+| [api.md](guides/api.md) | The guard every route is behind, and live updates |
+| [jobs-and-wakes.md](guides/jobs-and-wakes.md) | Jobs, routines and wakes, conditions and reminders, the update pause |
+| [secrets-and-providers.md](guides/secrets-and-providers.md) | Using a secret, and reaching a user's accounts |
+| [agent-runs.md](guides/agent-runs.md) | Agent runs and their tools |
+| [calling-models.md](guides/calling-models.md) | Calling a model |
+| [model-benchmark.md](guides/model-benchmark.md) | The model benchmark |
+| [scripts.md](guides/scripts.md) | The script library |
+| [frontend.md](guides/frontend.md) | Front-end conventions: structure, addresses, the API, formats, installing and offline, tests |
+| [frontend-screens.md](guides/frontend-screens.md) | Adding a screen, a settings page, an onboarding step, a setup guide or a card |
+| [frontend-styles.md](guides/frontend-styles.md) | Styles, tokens, modes, components and the user's theme |
+| [end-to-end.md](guides/end-to-end.md) | End-to-end journeys |
+| [testing.md](guides/testing.md) | Which tests to write and how they run |
+| [releasing.md](guides/releasing.md) | Releasing |
+| [installing.md](guides/installing.md) | Installing |
+| [connecting-an-agent.md](guides/connecting-an-agent.md) | Connecting another agent |
 
 ## Research
 
