@@ -119,7 +119,11 @@ class Place(ABC):
 
     @abstractmethod
     async def read(self, project_id: UUID, path: str, version: str | None = None) -> OpenFile:
-        """The file, or an earlier version of it. The caller closes it."""
+        """
+        What this version of the file holds, whatever was done to it since. The caller closes it.
+
+        None: as it is there now, which may be a version that Jess hasn't recorded, so whose words it holds isn't known.
+        """
 
     @abstractmethod
     async def save(self, project_id: UUID, path: str, content: Path, was: str | None, made: Made) -> Kept:
@@ -145,8 +149,8 @@ class Place(ABC):
         """Its versions stay where the place keeps them."""
 
     @abstractmethod
-    async def put_back(self, project_id: UUID, gone: str | None, kept: Kept | None, summary: str) -> None:
-        """For an undo: `gone` isn't there any more, and `kept` is there again, as its version had it."""
+    async def put_back(self, project_id: UUID, gone: str | None, kept: Kept | None, made: Made, summary: str) -> None:
+        """For an undo: `gone` isn't there any more, and `kept` is there again, as `made` had made its version."""
 
 
 PLACES: dict[str, type[Place]] = {}

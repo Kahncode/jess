@@ -70,7 +70,7 @@ class MoveProjectFiles(Command[int]):
 
 async def _copied(session: AsyncSession, place: Place, row: ProjectFile) -> Path:
     staged = files_repo(session).staged()
-    held = await place.read(row.project_id, row.path)
+    held = await place.read(row.project_id, row.path, row.version)
 
     def copy() -> None:
         try:

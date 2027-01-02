@@ -129,10 +129,11 @@ async def put_back(session: AsyncSession, changes: Sequence[RecordedChange], sum
         after = change.after or {}
         if change.before is None:
             place, project_id = place_of(session, after["place"]), UUID(after["project_id"])
-            await place.put_back(project_id, after["path"], None, summary)
+            await place.put_back(project_id, after["path"], None, Made("you", untrusted=False), summary)
             continue
         row = await find_row(session, change.row_id)
         kept = Kept(row.path, row.version, row.size_bytes)
         # A change holds only what it changed
         gone = after["path"] if after.get("path", row.path) != row.path else None
-        await place_of(session, row.place).put_back(row.project_id, gone, kept, summary)
+        made = Made(row.made_by, row.untrusted)
+        await place_of(session, row.place).put_back(row.project_id, gone, kept, made, summary)

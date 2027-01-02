@@ -82,6 +82,9 @@ async def list_versions(session: AsyncSession, file_id: UUID) -> list[VersionVie
 
 
 async def open_project_file(session: AsyncSession, row: ProjectFile, version: str | None = None) -> OpenFile:
-    """The caller closes it."""
-    wanted = None if version == row.version else version
-    return await place_of(session, row.place).read(row.project_id, row.path, wanted)
+    """
+    The version its row names, or this one. The caller closes it.
+
+    Never the file as it is in its place: one just changed there is a version whose words the row says nothing of.
+    """
+    return await place_of(session, row.place).read(row.project_id, row.path, version or row.version)

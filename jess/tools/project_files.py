@@ -18,7 +18,7 @@ from jess.commands.layer import Actor, CommandError, execute
 from jess.commands.project_files.commands import SaveProjectFile, staged
 from jess.commands.project_files.of_runs import check_project, file_of_run, projects_of_run
 from jess.commands.project_files.paths import MAX_PATH
-from jess.commands.project_files.places import Made
+from jess.commands.project_files.places import Made, OldVersionError
 from jess.commands.project_files.reading import MadeBy, ProjectFileView, open_project_file
 from jess.commands.project_files.rows import project, rows_of
 from jess.commands.workspaces.kept import is_tainted
@@ -41,6 +41,12 @@ class TooLargeError(CommandError):
 
     def __init__(self) -> None:
         super().__init__("This file is larger than all the files of a task may be: the user has to open it")
+
+
+class NotReadError(CommandError):
+    """As `OldVersionError`, without the version the file has now: the run would save over what it never read."""
+
+    code = OldVersionError.code
 
 
 class ProjectFileHere(BaseModel):
@@ -232,6 +238,8 @@ async def save_file(call: Call, wanted: SaveWanted) -> Result:
                 project_id=of_project.id, path=wanted.path, from_version=wanted.from_version, content=path, made=made
             )
             done = await execute(session, new, actor=Actor.JESS)
+        except OldVersionError as error:
+            raise NotReadError(str(error)) from error
         finally:
             await asyncio.to_thread(path.unlink, missing_ok=True)
     file = done.value

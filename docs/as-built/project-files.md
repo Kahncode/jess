@@ -37,7 +37,14 @@ version is a commit's id (`jess/data_files.py`).
 - **A save leaves the last version whole until the new one is committed.** The new file is written beside the
   repository, the old one is set aside by a rename, and put back if anything fails. A full disk answers `507`
   `disk_full`; a change whose transaction fails afterwards is taken back.
-- **Who made a version** is its commit's author, and its address says whether someone else's words may be in it.
+- **Who made a version** is its commit's author, and its address says whether someone else's words may be in it. An undo
+  keeps both from the version it restores. A commit of the repository's own, such as going back to a time, counts as
+  yours, with someone else's words.
+- **A file's history** is that of its path, and of the one it had before a commit that only renamed it, always in the
+  same project. Git's `--follow` isn't used: it takes a similar file, even another project's, for an earlier version.
+- **Reading gives the version Jess recorded**, from git, never the file in the folder: what was just changed there by
+  hand is read once it is recorded. A version that isn't in the repository, such as one newer than the backup it was
+  restored from, answers `404` until then.
 - **A path stays in its project's folder** (`checked_path`): no `..`, absolute path or link out of it, nor a name
   starting with `.git`, which answers `422` `bad_path`.
 - **Files changed by hand** in that folder are recorded as yours before the next change to the project's files, and each
@@ -49,7 +56,8 @@ They are in [the backups](backups.md#local-backups), LFS objects included, and
 ## Saving
 
 Each save, rename, removal and bringing back names the version it started from. If the file has changed since, it
-answers `409` `old_version` and changes nothing; a new file at a path in use answers `409` `path_taken`. Bringing back
+answers `409` `old_version` and changes nothing. The API gives the file's `current` version with it, and a tool doesn't:
+Jess has to read the file to have it. A new file at a path in use answers `409` `path_taken`. Bringing back
 an old version makes a new one with its content. Each change is a change set, and undoing it is a new version too.
 
 ## Whose words they are

@@ -69,21 +69,22 @@ async def _back_up_data(settings: JessSettings, now: datetime) -> str | None:
     if root is None or folder is None:
         return "There is no folder for the backups of your files"
 
-    def bundle() -> int:
+    def write() -> int:
         """How many of the large files are damaged, and so in no backup."""
         repo, damaged = DataRepo(root), 0
-        # Before the bundle, which only points at them: one in the backups finds all it needs there
-        for sha256, path in repo.objects().items():
-            try:
-                keep_object(path, folder / OBJECTS, sha256)
-            except DamagedObjectError:
-                damaged += 1
-        with nightly_file(folder, "data.bundle", now) as path:
-            repo.write_bundle(path)
+        with nightly_file(folder, "data.bundle", now) as bundle:
+            repo.write_bundle(bundle)
+            # After it, so that those of a save made meanwhile are there too, and before it takes its name: one in the
+            # backups finds all it points at
+            for sha256, path in repo.objects().items():
+                try:
+                    keep_object(path, folder / OBJECTS, sha256)
+                except DamagedObjectError:
+                    damaged += 1
         return damaged
 
     try:
-        damaged = await asyncio.to_thread(bundle)
+        damaged = await asyncio.to_thread(write)
     except (OSError, DataRepoError) as error:
         return f"Your files could not be backed up: {error}"
     return f"{damaged} of the files of your projects are damaged, and in no backup on this server" if damaged else None

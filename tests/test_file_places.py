@@ -17,6 +17,7 @@ from jess.commands.project_files.places import (
     PLACES,
     BadPathError,
     DiskFullError,
+    Kept,
     Made,
     NoSuchProjectFileError,
     OldVersionError,
@@ -97,7 +98,7 @@ async def test_a_change_from_an_old_version_is_refused_and_nothing_is_lost(sessi
 
 
 @pytest.mark.parametrize("name", sorted(PLACES))
-@pytest.mark.parametrize("change", ["add", "save", "bring_back", "rename", "remove"])
+@pytest.mark.parametrize("change", ["add", "save", "bring_back", "rename", "rename_under_itself", "remove", "put_back"])
 async def test_a_transaction_that_fails_takes_its_change_back(
     database: Database, user_id: UUID, name: str, change: str
 ) -> None:
@@ -115,6 +116,10 @@ async def test_a_transaction_that_fails_takes_its_change_back(
                 await place.bring_back(PROJECT, "picture.png", first, second, YOU)
             elif change == "rename":
                 await place.rename(PROJECT, "picture.png", "other.png", second, YOU)
+            elif change == "rename_under_itself":
+                await place.rename(PROJECT, "picture.png", "picture.png/first.png", second, YOU)
+            elif change == "put_back":
+                await place.put_back(PROJECT, None, Kept("picture.png", first, len(PICTURE)), YOU, "undo")
             else:
                 await place.remove(PROJECT, "picture.png", second, YOU)
             raise ZeroDivisionError
@@ -122,6 +127,30 @@ async def test_a_transaction_that_fails_takes_its_change_back(
         place = place_of(session, name)
         assert [each.path for each in await place.files(PROJECT, {"picture.png": second})] == ["picture.png"]
         assert await _read(place, "picture.png") == b"\0second"
+        # Taken back, it still holds the words of who made it
+        assert (await place.versions(PROJECT, "picture.png"))[0].made.untrusted is JESS.untrusted
+
+
+@pytest.mark.parametrize("name", sorted(PLACES))
+async def test_a_file_that_looks_like_another_has_none_of_its_versions(session: AsyncSession, name: str) -> None:
+    place, other, plan = place_of(session, name), uuid7(), b"Sand the hull\nPaint it\nLet it dry\nLaunch it\n"
+    theirs = await _save(session, place, "plan.md", plan)
+    for path, content in (("plan.md", plan + b"Sail\n"), ("copy.md", plan)):
+        new = await staged(session, content)
+        mine = await place.save(other, path, new, None, YOU)
+        assert [each.id for each in await place.versions(other, path)] == [mine.version]
+        with pytest.raises(NoSuchProjectFileError):
+            await place.read(other, path, theirs)
+
+
+@pytest.mark.parametrize("name", sorted(PLACES))
+async def test_a_file_renamed_under_its_own_name_and_back_keeps_its_versions(session: AsyncSession, name: str) -> None:
+    place = place_of(session, name)
+    first = await _save(session, place, "notes", PICTURE)
+    under = await place.rename(PROJECT, "notes", "notes/first", first, YOU)
+    back = await place.rename(PROJECT, "notes/first", "notes", under.version, YOU)
+    assert [each.id for each in await place.versions(PROJECT, "notes")] == [back.version, under.version, first]
+    assert await _read(place, "notes", under.version) == PICTURE
 
 
 def _git(session: AsyncSession, *args: str) -> bytes:

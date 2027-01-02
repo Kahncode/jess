@@ -19,6 +19,7 @@ from jess.commands.backups import nightly
 from jess.commands.runs.registry import RunResult
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.sources import files
+from jess.data_lfs import objects_in_bundle
 from jess.data_repo import Area, DataRepo
 from jess.db.database import Database
 from jess.db.time_models import Routine, Run
@@ -178,8 +179,13 @@ def test_a_full_backup_is_due_once_a_night_and_made_up_for(last: datetime | None
     assert is_due(before_tonight + timedelta(hours=1), last, hour=2)
 
 
-async def test_a_night_backs_up_the_files_and_the_vault_and_checks_the_database(
-    server: Server, settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path
+async def test_a_night_backs_up_the_files_and_the_vault_and_checks_the_database(  # noqa: PLR0913, PLR0917 - what it stands on
+    server: Server,
+    settings: JessSettings,
+    database: Database,
+    user_id: UUID,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     server.full_backup_ended(NOW - timedelta(hours=1))
     picture = Path("files", "garden", "pictüre.png")
@@ -188,6 +194,13 @@ async def test_a_night_backs_up_the_files_and_the_vault_and_checks_the_database(
     (repo.root / picture).parent.mkdir(parents=True)
     (repo.root / picture).write_bytes(PICTURE)
     repo.commit(Area.FILES, "add a picture")
+
+    def keep_while_another_is_saved(*given: Any) -> None:  # noqa: ANN401
+        keep_object(*given)
+        (repo.root / picture).with_name("later.png").write_bytes(PICTURE + b"later")
+        repo.commit(Area.FILES, "add another")
+
+    monkeypatch.setattr(nightly, "keep_object", keep_while_another_is_saved)
 
     async with database.transaction(user_id=user_id) as session:
         outcome = await nightly.back_up(session, settings, server.secrets, NOW)
@@ -198,6 +211,10 @@ async def test_a_night_backs_up_the_files_and_the_vault_and_checks_the_database(
     new.root.mkdir()
     new.restore(copies / "data-2026-12-23.bundle", copies / "lfs")
     assert (new.root / picture).read_bytes() == PICTURE
+    # What was saved meanwhile is in the backup whole, or not at all
+    (tmp_path / "work").mkdir()
+    pointed = objects_in_bundle(copies / "data-2026-12-23.bundle", tmp_path / "work")
+    assert pointed <= kept_objects(copies / "lfs").keys()
     [snapshot] = (server.root / "backups" / "vault").iterdir()
     assert Vault.open(snapshot, server.key).use(server.secret, user=USER, connection="backups").value == VALUE
 

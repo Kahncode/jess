@@ -21,8 +21,8 @@ from jess.commands.project_files.commands import SaveProjectFile, staged
 from jess.commands.project_files.in_jess import InJess
 from jess.commands.project_files.moving import MoveProjectFiles
 from jess.commands.project_files.places import PLACES, Made, PlaceFailedError
-from jess.commands.project_files.reading import ProjectFileView
-from jess.data_files import FilesRepo
+from jess.commands.project_files.reading import ProjectFileView, open_project_file
+from jess.data_files import OUTSIDE_EDIT, FilesRepo
 from jess.data_repo import DataRepo
 from jess.db.database import Database, data_root
 from jess.settings import DataSettings, JessSettings
@@ -172,6 +172,8 @@ async def test_going_back_to_a_time_gives_the_file_as_it_was(tmp_path: Path) -> 
     DataRepo(repo.root).go_back(datetime(2026, 12, 1, 9, 30, tzinfo=UTC))
 
     assert path.read_bytes() == PICTURE
+    # The repository's own commits are versions too, made by someone the API knows
+    assert [each.maker for each in repo.log("hull/picture.png")] == [OUTSIDE_EDIT] * 3
 
 
 async def _add(database: Database, user_id: UUID, project: UUID, path: str, content: bytes, **made: Any) -> UUID:  # noqa: ANN401
@@ -195,9 +197,29 @@ async def test_what_you_change_by_hand_is_recorded_as_yours_before_a_save(
         before = (await known_files.find_row(session, file_id)).version
         (folder / "plan.md").write_text("Sand it twice")
         (folder / "new.txt").write_text("By hand")
+        # Until then, it reads as the version that Jess knows
+        held = await open_project_file(session, await known_files.find_row(session, file_id))
+        assert held.file.read() == b"Sand it"
         await known_files.settle(session, project)
         new, plan = await known_files.rows_of(session, project)
         assert (new.path, plan.version != before, plan.untrusted) == ("new.txt", True, True)
+
+
+async def test_an_undo_keeps_whose_words_the_version_holds(api: AsyncClient, project: UUID) -> None:
+    async def save(content: bytes, was: str) -> dict[str, Any]:
+        return (await _send(api, "PUT", f"{at}/content", content, from_version=was, typed=True)).json()
+
+    added = await _send(api, "POST", "", b"Theirs", project_id=str(project), path="plan.md")
+    at, first = f"/{added.json()['value']['id']}", added.json()["value"]["version"]
+    saved = await save(b"More", first)
+    await api.post(f"/api/activity/{saved['change_set_id']}/undo", headers=write_headers())
+    undone = (await api.get(f"{FILES}{at}/versions")).json()[0]["id"]
+    assert undone not in {first, saved["value"]["version"]}
+    now = (await save(b"Again", first))["value"]["version"]
+
+    back = await _send(api, "POST", f"{at}/bring-back", {"from_version": now, "version": undone})
+
+    assert back.json()["value"]["untrusted"] is True
 
 
 # Another place, on a data folder of its own, which the database takes once its check is gone

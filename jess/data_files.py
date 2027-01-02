@@ -10,12 +10,13 @@ The files of projects in the data repository (tech §4.9): `files/<project>/`, e
 A path is never followed through a link. Every function is blocking, as in `jess.data_repo`.
 """
 
+import io
 import os
 import stat
 import tempfile
 import time
 import uuid
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -25,10 +26,12 @@ from jess import data_lfs
 from jess.data_repo import Area, Commit, DataRepo, DataRepoError
 
 _FOLDER = Area.FILES.folder
-_MOST_VERSIONS = 1000
+# A larger one is read from the disk
+_IN_MEMORY = 1024 * 1024
 # Longer than an upload takes
 _LEFT_BEHIND_SECONDS = 2 * 24 * 3600
 # As `Commit`, with whose words it brought
+_OWN, _OUTSIDE = "own@localhost", "outside@localhost"
 _FORM = "--format=%x1e%H%x1f%ct%x1f%an%x1f%ae%x1f%s%x1f"
 
 
@@ -62,9 +65,10 @@ class Maker:
     untrusted: bool
 
     def option(self) -> str:
-        return f"--author={self.name} <{'outside' if self.untrusted else 'own'}@localhost>"
+        return f"--author={self.name} <{_OUTSIDE if self.untrusted else _OWN}>"
 
 
+# What was changed by hand, and what the repository commits by itself, such as on going back to a time
 OUTSIDE_EDIT = Maker("you", untrusted=True)
 
 
@@ -124,28 +128,40 @@ class FilesRepo(DataRepo):
         then = next((each for each in self.log(path) if each.id == commit), None)
         if then is None:
             raise FileGoneError(f"No version {commit} of this file")  # noqa: TRY003, EM102
+        blob = f"{commit}:{_FOLDER}/{then.path}"
+        if int(self._git("cat-file", "-s", blob)) <= _IN_MEMORY:
+            # It takes no room, so a full disk doesn't stop it
+            return self._whole(then.path, io.BytesIO(self._run("cat-file", "blob", blob)))
         # Unlinked from the start: it goes when it is closed
         file = cast("BinaryIO", tempfile.TemporaryFile(dir=self.staged().parent))  # noqa: SIM115 - the caller closes it
         try:
-            self._run("cat-file", "blob", f"{commit}:{_FOLDER}/{then.path}", into=file)
+            self._run("cat-file", "blob", blob, into=file)
         except BaseException:
             file.close()
             raise
         return self._whole(then.path, file)
 
     def log(self, path: str) -> list[FileCommit]:
-        """The commits that left this file there, the newest first."""
-        with self._open():
-            options = (f"--max-count={_MOST_VERSIONS}", "--follow", "-z", "--name-status", _FORM)
-            listed = os.fsdecode(self._run("log", *options, "HEAD", "--", f"{_FOLDER}/{path}"))
-        found: list[FileCommit] = []
+        """
+        The commits that left this file there, the newest first, also under the names it had before.
+
+        It takes no lock, as no commit ever changes: reading never waits for a save.
+        """
+        # Git's own `--follow` takes a file that looks like another, of any project, for a copy of it. Only the project's
+        # commits are read here, and only a commit that renames one file, whole, and does nothing else is a rename
+        folder = f"{_FOLDER}/{path.partition('/')[0]}/"
+        listed = os.fsdecode(
+            self._run("log", "-z", "--name-status", "--find-renames=100%", _FORM, "HEAD", "--", folder)
+        )
+        called, found = f"{_FOLDER}/{path}", list[FileCommit]()
         for entry in listed.split("\x1e")[1:]:
             commit, at, name, whose, summary, changed = entry.split("\x1f", 5)
-            kind, *paths = changed.strip("\n\0").split("\0")
-            if kind != "D":
-                maker = Maker(name, untrusted=not whose.startswith("own@"))
-                then = paths[-1].removeprefix(f"{_FOLDER}/")
-                found.append(FileCommit(commit, datetime.fromtimestamp(int(at), UTC), summary, maker, then))
+            left, renamed = _left_by(changed.strip("\n\0").split("\0"))
+            if called not in left:
+                continue
+            when, maker = datetime.fromtimestamp(int(at), UTC), _maker_of(name, whose)
+            found.append(FileCommit(commit, when, summary, maker, called.removeprefix(f"{_FOLDER}/")))
+            called = renamed or called
         return found
 
     def here(self, folder: str, known: Mapping[str, str]) -> dict[str, tuple[str, int]]:
@@ -181,12 +197,15 @@ class FilesRepo(DataRepo):
         aside: dict[Path, Path] = {}
         placed: list[Path] = []
         try:
-            for path, new in changes.items():
+            # Those that go first: one may leave its name to a folder, or a folder's to a file
+            for path, new in sorted(changes.items(), key=lambda change: change[1] is not None):
                 at = self._locate(path)
                 if at.exists():
                     aside[at] = self.staged()
                     at.rename(aside[at])
-                if new is not None:
+                if new is None:
+                    self._leave(at.parent)
+                else:
                     at.parent.mkdir(parents=True, exist_ok=True)
                     new.rename(at)
                     placed.append(at)
@@ -195,14 +214,14 @@ class FilesRepo(DataRepo):
         except BaseException:
             for at in placed:
                 at.unlink(missing_ok=True)
+                if at not in aside:
+                    self._leave(at.parent)
             for at, was in aside.items():
+                at.parent.mkdir(parents=True, exist_ok=True)
                 was.rename(at)
             raise
         for was in aside.values():
             was.unlink(missing_ok=True)
-        for path, new in changes.items():
-            if new is None:
-                self._leave(self._locate(path).parent)
         return self._git("rev-parse", "HEAD") if made else None
 
     def _leave(self, folder: Path) -> None:
@@ -230,7 +249,7 @@ class FilesRepo(DataRepo):
     def _whole(self, path: str, file: BinaryIO) -> OpenFile:
         """The file, or the object its pointer names."""
         try:
-            size = os.fstat(file.fileno()).st_size
+            size = file.seek(0, os.SEEK_END)
             file.seek(0)
             start = file.read(data_lfs.POINTER_BYTES + 1)
             file.seek(0)
@@ -245,6 +264,24 @@ class FilesRepo(DataRepo):
         except FileNotFoundError:
             raise FileLostError from None
         return OpenFile(held, os.fstat(held.fileno()).st_size)
+
+
+def _left_by(changed: Sequence[str]) -> tuple[set[str], str | None]:
+    """The files that a commit left there, from git's list, and what the one it renamed was called, if that is all it did."""
+    left, renamed, at = set[str](), None, 0
+    while at < len(changed):
+        kind = changed[at][:1]
+        paths = changed[at + 1 : at + (3 if kind == "R" else 2)]
+        at += 1 + len(paths)
+        if kind != "D":
+            left.add(paths[-1])
+        if kind == "R" and len(paths) + 1 == len(changed):
+            renamed = paths[0]
+    return left, renamed
+
+
+def _maker_of(name: str, whose: str) -> Maker:
+    return Maker(name, untrusted=whose == _OUTSIDE) if whose in {_OWN, _OUTSIDE} else OUTSIDE_EDIT
 
 
 def _is_pointer(path: str, new: Path) -> bool:

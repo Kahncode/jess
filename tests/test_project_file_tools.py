@@ -100,7 +100,9 @@ async def test_what_a_run_read_goes_with_what_it_saves(desk: CodeDesk) -> None:
         ran = await desk.python(held, "b = open('in/hull.bin', 'rb').read(); open('out.bin', 'wb').write(b + b)")
         assert ran.status == "done"
         again = {"project_id": str(hull), "path": "hull.bin", "task_path": "out.bin"}
-        assert await _refused(held, "project_files_save", **again, from_version=own["version"]) == "old_version"
+        old = await call_tool(held, "project_files_save", {**again, "from_version": own["version"]})
+        # Never the version it has now: the run could then save over what it didn't read
+        assert (old.content["error"], taken.content["version"] in str(old.content)) == ("old_version", False)
         saved = await call_tool(held, "project_files_save", {**again, "from_version": taken.content["version"]})
         assert (saved.status, saved.content["size_bytes"]) == ("done", 4)
 

@@ -38,9 +38,9 @@ one that may read it.
     raises a card as any routine's failure.
   - The worker tries it by itself, every 5 minutes, until one worked, which turns it on (`jess/worker/first_backup.py`);
     turned off or paused after that, it stays so.
-- **The data folder's large files** (tech §4.9): a bundle holds only their pointers. Before it, the worker copies each
-  object of git LFS that has no copy yet to `backups/data/lfs/`, named by its SHA-256 and checked against it. So a
-  bundle in the backups finds there all it points at.
+- **The data folder's large files** (tech §4.9): a bundle holds only their pointers. Once it is written, and before
+  it takes its name, the worker copies each object of git LFS that has no copy yet to `backups/data/lfs/`, named by its
+  SHA-256 and checked against it. So a bundle in the backups finds there all it points at, whatever was saved meanwhile.
   - One over 4 GB is kept in parts, `<sha256>.<n>-<count>`: S3 takes 5 GB in one request.
   - None is ever deleted: the repository's history needs them all.
   - One that is damaged before it was ever copied is left out, and fails the run: the others and the bundle are kept.

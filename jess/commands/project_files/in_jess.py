@@ -33,6 +33,7 @@ from jess.data_repo import DataRepoError
 from jess.db.database import data_root, in_thread_to_its_end, on_failure
 
 _FULL = ("no space left on device", "disk quota exceeded")
+_MOST_VERSIONS = 1000
 _TAKEN_BACK = "take back what was not kept"
 
 
@@ -90,7 +91,7 @@ class InJess(Place):
         listed = await in_files(lambda: self._repo.log(at))
         return [
             Version(each.id, each.at, Made(each.maker.name, each.maker.untrusted), each.summary.partition(": ")[2])
-            for each in listed
+            for each in listed[:_MOST_VERSIONS]
         ]
 
     async def bring_back(self, project_id: UUID, path: str, version: str, was: str, made: Made) -> Kept:
@@ -113,7 +114,7 @@ class InJess(Place):
 
         def change() -> str:
             commit = self._repo.rename(before, after, summary, maker)
-            on_failure(self._session, lambda: self._rename_back(after, before, maker))
+            on_failure(self._session, lambda: self._rename_back(after, before, was))
             return commit or was
 
         return Kept(checked_path(to), await in_files(change), current.size)
@@ -124,25 +125,20 @@ class InJess(Place):
 
         def change() -> None:
             self._repo.swap({at: None}, f"remove {path}", _maker(made))
-            on_failure(self._session, lambda: self._as_it_was(at, was))
+            on_failure(self._session, lambda: self._take_back({at: was}))
 
         await in_files(change)
 
-    async def put_back(self, project_id: UUID, gone: str | None, kept: Kept | None, summary: str) -> None:
+    async def put_back(self, project_id: UUID, gone: str | None, kept: Kept | None, made: Made, summary: str) -> None:
         changes: dict[str, str | None] = {} if gone is None else {_at(project_id, gone): None}
         if kept is not None:
             changes[_at(project_id, kept.path)] = kept.version
-        made = Made("you", untrusted=False)
 
         def change() -> None:
-            now = {path: version for path, version in changes.items() if version or self._is_there(path)}
-            copies = {path: self._copy(path, version) if version else None for path, version in now.items()}
-            try:
-                self._repo.swap(copies, summary, _maker(made))
-            finally:
-                for copy in copies.values():
-                    if copy is not None:
-                        copy.unlink(missing_ok=True)
+            were = {path: self._repo.log(path)[0].id if self._is_there(path) else None for path in changes}
+            now = {path: version for path, version in changes.items() if version or were[path]}
+            if self._go_to(now, summary, _maker(made)):
+                on_failure(self._session, lambda: self._take_back({path: were[path] for path in now}))
 
         await in_files(change)
 
@@ -160,17 +156,34 @@ class InJess(Place):
             size = content.stat().st_size
             commit = self._repo.swap({at: content}, summary, _maker(made))
             if commit is not None:
-                on_failure(self._session, lambda: self._as_it_was(at, was))
+                on_failure(self._session, lambda: self._take_back({at: was}))
             return commit or was or self._repo.log(at)[0].id, size
 
         return Kept(at.partition("/")[2], *await in_files(change))
 
-    def _as_it_was(self, at: str, version: str | None) -> None:
-        self._repo.swap({at: self._copy(at, version) if version else None}, _TAKEN_BACK, Maker("jess", untrusted=False))
+    def _take_back(self, files: Mapping[str, str | None]) -> None:
+        """Each is again the version it was, whose words are then still those of who made it. None: it wasn't there."""
+        self._go_to(files, _TAKEN_BACK, self._maker_then(files))
 
-    def _rename_back(self, now: str, before: str, maker: Maker) -> None:
+    def _maker_then(self, files: Mapping[str, str | None]) -> Maker:
+        makers = [each.maker for at, version in files.items() for each in self._repo.log(at) if each.id == version]
+        return makers[0] if makers else Maker("jess", untrusted=False)
+
+    def _go_to(self, files: Mapping[str, str | None], summary: str, maker: Maker) -> bool:
+        """Each is this version from now on, or goes (None), in one commit. False: they were so already."""
+        copies: dict[str, Path | None] = {}
+        try:
+            for at, version in files.items():
+                copies[at] = self._copy(at, version) if version else None
+            return self._repo.swap(copies, summary, maker) is not None
+        finally:
+            for copy in copies.values():
+                if copy is not None:
+                    copy.unlink(missing_ok=True)
+
+    def _rename_back(self, now: str, before: str, version: str) -> None:
         with suppress(FileGoneError):
-            self._repo.rename(now, before, _TAKEN_BACK, maker)
+            self._repo.rename(now, before, _TAKEN_BACK, self._maker_then({before: version}))
 
     def _is_there(self, at: str) -> bool:
         with suppress(DataRepoError):
