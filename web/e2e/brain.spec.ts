@@ -29,7 +29,8 @@ test("Jess recalls the page you edited, and you confirm what it worked out", asy
   await jess.getByRole("button", { name: "Edit" }).click();
   await jess.getByRole("textbox", { name: "Boiler prices" }).fill(PRICE);
   await jess.getByRole("button", { name: "Save" }).click();
-  await expect(jess.getByText(PRICE)).toBeVisible();
+  // On the page, not in the form, which stays until the save is answered: leaving sooner would cut it short
+  await expect(jess.getByRole("paragraph").filter({ hasText: PRICE })).toBeVisible();
 
   expect(await models.wasTold(PRICE)).toBe(false);
   const read = { calls: "brain_read", arguments: { page: "Boiler prices" } };

@@ -1,7 +1,8 @@
 // Live data (tech §1.16): one stream per open app, `GET /api/events`. Each change names the tables it wrote; the app
 // refetches the queries that read one of them, as each declares in `meta.tables` (liveQuery). After a gap, it refetches
 // everything: when the server says `reset` (its log no longer reaches back to where the app was), and when the app
-// opens a new stream itself after the old one stopped. A stream refused (signed out) sends the app to sign in.
+// opens a new stream itself after the old one stopped. The first stream tells only what comes after it opened, so what
+// the screens read before is refetched then. A stream refused (signed out) sends the app to sign in.
 
 import {
   notifyManager,
@@ -78,7 +79,9 @@ export function connectLive(client: QueryClient, { onRefused, onNotice }: LiveOp
     source = stream;
     stream.addEventListener("ready", () => {
       updatingEnded();
-      if (afterGap) void client.invalidateQueries();
+      void client.invalidateQueries({
+        predicate: ({ meta }) => afterGap || meta?.tables !== undefined,
+      });
     });
     stream.addEventListener("reset", () => {
       updatingEnded();
