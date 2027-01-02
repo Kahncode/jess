@@ -10,6 +10,7 @@ from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
+from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -38,7 +39,7 @@ from jess.commands.scheduling.parts import Unmet
 from jess.commands.scheduling.rules import RuleView, list_rules
 from jess.commands.scheduling.scope import ScopeView
 from jess.commands.series.rules import comes_at
-from jess.db.planning_models import PlanException
+from jess.db.planning_models import KeptDay, PlanException
 from jess.library.planning import Times
 from jess.providers.events import Period
 from jess.solver.types import (
@@ -83,14 +84,18 @@ class _Translation:
     # Every day of the weeks planned
     days: _Days
     items: list[Placed]
+    # Those you keep to your limit
+    kept_days: frozenset[date]
     rules: list[Rule] = field(default_factory=list)
     origins: dict[UUID, UUID] = field(default_factory=dict)
 
-    def on_days(self, weekdays: Collection[int] | None, starts: time, ends: time) -> Spans:
+    def on_days(
+        self, weekdays: Collection[int] | None, starts: time, ends: time, *, without: Collection[date] = ()
+    ) -> Spans:
         """The same local hours on each of the days, one span for each: a limit is for one day."""
         found = []
         for day in self.days:
-            if weekdays is not None and day.weekday() not in weekdays:
+            if day in without or (weekdays is not None and day.weekday() not in weekdays):
                 continue
             last = day + _DAY if ends == spans.MIDNIGHT else day
             starts_at, ends_at = comes_at(day, starts, self.zone), comes_at(last, ends, self.zone)
@@ -127,10 +132,7 @@ class _Translation:
             case GapRule(minutes=minutes):
                 self.rules.append(Gap(**said, minutes=minutes))
             case LimitDayRule() as limit:
-                within = self.on_days(None, limit.starts or spans.MIDNIGHT, limit.ends or spans.MIDNIGHT)
-                counts = tasks is None and limit.minutes is not None
-                most = {"minutes": limit.minutes, "max_tasks": limit.tasks, "counts_meetings": counts}
-                self.rules.append(Limit(**said, spans=within, **most))
+                self._add_day_limit(said, limit)
             case LimitWeekRule(minutes=minutes):
                 self.rules.append(Limit(**said, spans=self.weeks(), minutes=minutes))
             case LongestTaskRule(minutes=minutes):
@@ -141,6 +143,20 @@ class _Translation:
                 self.rules.append(BreakPerHour(**said, break_minutes=minutes))
             case HoursRule() | OwnWordsRule():
                 pass  # `add_hours`: which one holds for an item is inherited. `add_own`: what it answered
+
+    def _add_day_limit(self, said: dict[str, Any], limit: LimitDayRule) -> None:
+        """One that is "when possible" gives way for urgent work only, and always holds on the days you keep to it."""
+        counts = said["tasks"] is None and limit.minutes is not None
+        most = {"minutes": limit.minutes, "max_tasks": limit.tasks, "counts_meetings": counts}
+        gives_way = said["strength"] is Strength.WHEN_POSSIBLE
+        kept = self.kept_days if gives_way else frozenset()
+        hours = limit.starts or spans.MIDNIGHT, limit.ends or spans.MIDNIGHT
+        if within := self.on_days(None, *hours, without=kept):
+            self.rules.append(Limit(**said, spans=within, only_for_urgent=gives_way, **most))
+        if within := self.on_days(None, *hours, without=set(self.days) - kept):
+            made = uuid.uuid5(said["id"], "kept")
+            self.origins[made] = said["id"]
+            self.rules.append(Limit(**said | {"id": made, "strength": Strength.ALWAYS}, spans=within, **most))
 
     def own(self, rule: RuleView, said: OwnWordsRule) -> OwnRule:
         tasks = frozenset(each.id for each in self.items if applies(rule.applies_to, each))
@@ -196,6 +212,7 @@ async def read_hours(  # noqa: PLR0913, PLR0917 - the items, and the times
     busy: Sequence[BusyRange],
     *,
     also: Sequence[Placed] = (),
+    keep_day: date | None = None,
 ) -> Hours:
     """
     For these items, on the days planned; where each is allowed goes on until `until`, for due dates further out.
@@ -203,11 +220,14 @@ async def read_hours(  # noqa: PLR0913, PLR0917 - the items, and the times
     `busy`: your calendars, for your rules in your own words: `UnansweredError` when one wasn't asked about them yet.
 
     `also`: what is to be placed and is no item, such as a meeting that isn't agreed yet.
+
+    `keep_day`: a day to keep to your limit, beside those that are already.
     """
     period = Period(starts_at=comes_at(days[0], None, zone), ends_at=until)
     book = await read_book(session, period, await read_hours_rules(session), await list_opening_hours(session))
     items = [*await read_placed(session, item_ids), *also]
-    made = _Translation(zone, days, items)
+    kept = (await session.execute(select(KeptDay.day).where(KeptDay.day.in_(days)))).scalars()
+    made = _Translation(zone, days, items, frozenset({*kept, *([keep_day] if keep_day else [])}))
     rules = await list_rules(session)
     for rule in rules:
         made.add(rule)

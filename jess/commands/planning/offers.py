@@ -154,7 +154,9 @@ def for_conflicts(gathered: Gathered, conflicts: Sequence[Conflict]) -> Offer | 
     others = all_blocks(gathered, {each.block.id for each in conflicts})
     moves, stuck = [], []
     for each in conflicts:
-        places = place_block(gathered, each.block, others)
+        # It moves without your yes: over a day's limit only when it is urgent or due (D205)
+        over = Hold.HOURS if _may_go_over(gathered, each.block.item_id) else Hold.DAYS
+        places = place_block(gathered, each.block, others, (Hold.ALL, over))
         others.append(task_block(each.block))
         if places:
             others[-1] = others[-1].model_copy(update=dict(when(places[0])))
@@ -184,6 +186,12 @@ def still_good(gathered: Gathered, about: Offer | NoPlace) -> bool:
 def is_pressing(gathered: Gathered, item_id: UUID) -> bool:
     """Urgent, by its priority or its due date: worth a card when it doesn't fit by itself."""
     return gathered.wanted[item_id].priority is Priority.URGENT or due_soon(gathered, item_id) is not None
+
+
+def _may_go_over(gathered: Gathered, item_id: UUID) -> bool:
+    wanted = gathered.wanted.get(item_id)
+    overdue = wanted is not None and wanted.due_at is not None and wanted.due_at <= gathered.week.now
+    return wanted is not None and (overdue or is_pressing(gathered, item_id))
 
 
 def for_task(gathered: Gathered, item_id: UUID) -> Offer | NoPlace | None:

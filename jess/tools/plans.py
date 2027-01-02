@@ -17,7 +17,7 @@ from jess.commands.layer import Actor, execute
 from jess.commands.planning.cards import ClosePlanCards
 from jess.commands.planning.moving import MoveBlock, UnpinBlock, move_block
 from jess.commands.planning.replanning import plan
-from jess.commands.planning.result import DidNotFit, PlanResult, Refusal
+from jess.commands.planning.result import DayOverLimit, DidNotFit, PlanResult, Refusal
 from jess.commands.planning.runs import PlanRunStatus, read_run
 from jess.commands.planning.starting import replan_in_run
 from jess.commands.planning.view import read_plan
@@ -37,6 +37,8 @@ class PlanNow(BaseModel):
     # A replan is under way
     planning: bool
     did_not_fit: list[DidNotFit]
+    # The days longer than the daily limit, by how much and for what
+    over_limit: list[DayOverLimit]
     # The titles of what those wait for, by id
     titles: dict[UUID, str]
     # How many tasks with a length have no time yet
@@ -75,7 +77,7 @@ class ItemLater(BaseModel):
 
 @tool(
     "plan_read",
-    "Read what the last replan left out and why, and how many tasks have no time yet.",
+    "Read what the last replan left out and why, which days it made longer than the limit and for what, and how many tasks have no time yet.",
     NoArguments,
     answers=PlanNow,
 )
@@ -86,6 +88,7 @@ async def read(call: Call, _: NoArguments) -> Result:
         planned_at=now.last.finished_at if now.last else None,
         planning=now.running is not None,
         did_not_fit=now.did_not_fit,
+        over_limit=now.over_limit,
         titles=now.titles,
         to_plan=now.to_plan,
     )

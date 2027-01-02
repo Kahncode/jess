@@ -39,6 +39,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 | `passed_times` | the times a task had that passed without it being done, and whether an event was there, so each is dealt with once and put off can be counted (§3.6, §3.13) |
 | `slow_burn` | how often an item was brought up and passed over, and whether you want it left alone (§3.13) |
 | `plan_exceptions`, `avoided_times` | your yes to one rule not holding for one task, until a time; where a task had a block you deleted in Google (§3.6) |
+| `kept_days` | the days you keep to your daily limit, whatever is urgent (§3.6) |
 | `captures` | what you add until it is sorted: its text or file, where it came from, whether it is outside material, its state, and what you said beside it (§1.16) |
 | `item_events` | update log, append-only: status changes, progress notes, comments; actor (you / Jess / system / another agent) and `run_id` |
 | `body_revisions` | previous bodies, for undo. A save names the revision it started from; if that is no longer the current one, it is refused and the app shows both versions. Never merged automatically |

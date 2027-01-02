@@ -18,7 +18,7 @@ from jess.commands.planning.moving import UnpinBlock, move_block
 from jess.commands.planning.place import BlockPlace, read_place
 from jess.commands.planning.runs import PlanRunView, has_plan, read_run
 from jess.commands.planning.slipped_day import SlippedDay, read_slipped
-from jess.commands.planning.starting import allow_exception, keep_plan_shown, preview_plan, start_replan
+from jess.commands.planning.starting import allow_exception, keep_plan_shown, keep_to_limit, preview_plan, start_replan
 from jess.commands.planning.view import PlanView, read_plan
 from jess.commands.planning.ways_out import MoveToNextWeek, next_week
 from jess.commands.secrets.client import SecretsClient
@@ -87,6 +87,16 @@ async def get_run(session: Session, run_id: UUID) -> PlanRunView:
 async def replan(session: Session) -> PlanRunView:
     """Start a replan, or give the one under way. Its end is told as `plan_runs` in the live stream."""
     return await start_replan(session)
+
+
+@router.post("/plan/days/{day}/keep-to-limit", status_code=HTTPStatus.ACCEPTED, responses=REFUSED)
+async def keep_day_to_limit(session: Session, day: date) -> PlanRunView:
+    """
+    Plan again with that day within your limit, whatever is urgent. Its change set undoes both.
+
+    409 `nothing_to_keep` for a day that isn't planned or is over, or when no daily limit is "when possible".
+    """
+    return await keep_to_limit(session, day, clock.now())
 
 
 @router.get("/plan/first")
