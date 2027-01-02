@@ -372,7 +372,7 @@ Gmail's own automatic reply while you are away (features §7b, D207; migration 0
 - **Who gets it:** everyone who writes, your contacts alone, or your organization alone for a work account.
 - **One you set in Gmail** is read before the card and again before the change: another one by then asks again.
 - **Without the permission,** or with the switch off, the tool still writes the text, and gives it with Gmail's page
-  for you to turn it on there.
+  for you to turn it on there. To turn one off, it gives the page alone.
 - **What `secrets` checks itself** (`jess_secrets/google/auto_reply.py`): a grant, never a rule, for exactly this reply,
   and that turning it on writes plain text, turning it off leaves it off.
 - **Undo:** each change is a row of `auto_replies`, in a change set of its own (`auto_reply.record`). Undo in Activity
@@ -385,6 +385,8 @@ Gmail's own automatic reply while you are away (features §7b, D207; migration 0
   - It asks to change the dates, with the text written again, or to turn it off when the time off is over or gone.
   - What you wrote in Gmail since is what gets changed, its formatting left out, and the card shows it with its subject.
   - Nothing changes before your yes. Each new time is asked about once, and a card that no longer fits closes.
+  - When no model can write the text again, the card has the text as it was, and says to look at its dates.
+  - With the permission gone or the switch off, no card can come: the run fails, and says to look at the reply in Gmail.
   - When the mailbox doesn't answer, it looks again in an hour. A reply you turned off in Gmail is left alone, and so is
     one Jess never set.
 - **Tests:** `tests/test_auto_reply.py` (from the chat to the fake Gmail and back, and the time off that moves) and
