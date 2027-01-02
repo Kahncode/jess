@@ -13,7 +13,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.days import zone_or_utc
-from jess.commands.goals.common import GoalNotFoundError, Method, Source
+from jess.commands.goals.common import GoalNotFoundError, Method, Source, made_for
 from jess.commands.goals.standing import Going, Line
 from jess.commands.goals.work import GOALS, Served, read_served
 from jess.commands.items.common import OPEN_STATUSES, ItemRef, ReviewRhythm, Status
@@ -83,6 +83,7 @@ class _Known:
 
     measure: Measure
     readings: Sequence[MeasureReading]
+    # None too when the last look was of another page or service, as after an undo
     look: MeasureLook | None
 
 
@@ -124,7 +125,9 @@ class Goals:
         measure, readings = known.measure, known.readings
         start, first, value, read_at = measure.start, None, None, None
         if measure.method == Method.DERIVED:
-            value = Fraction(start or 0) + self._tasks_done(item)
+            # Each task is one step towards the target, up or down
+            begins, done = Fraction(start or 0), self._tasks_done(item)
+            value = begins - done if measure.target < begins else begins + done
         elif readings:
             value, read_at = Fraction(readings[-1].value), readings[-1].read_at
             if start is None:
@@ -202,7 +205,12 @@ async def _known(session: AsyncSession) -> dict[UUID, _Known]:
         readings[each.measure_id].append(each)
     query = select(Measure, MeasureLook).outerjoin(MeasureLook, MeasureLook.measure_id == Measure.id)
     rows = (await session.execute(query.execution_options(populate_existing=True))).all()
-    return {measure.item_id: _Known(measure, readings[measure.id], look) for measure, look in rows}
+    return {
+        measure.item_id: _Known(
+            measure, readings[measure.id], look if look is not None and look.made_for == made_for(measure) else None
+        )
+        for measure, look in rows
+    }
 
 
 async def list_goals(session: AsyncSession, statuses: Collection[Status] = OPEN_STATUSES) -> list[GoalView]:

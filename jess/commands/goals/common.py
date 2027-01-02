@@ -1,5 +1,7 @@
 """What the commands on a goal's number share: how it is known, its values, and its rows."""
 
+import hashlib
+import json
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated
@@ -60,6 +62,12 @@ class CountedByItselfError(CommandError):
 async def find_measure(session: AsyncSession, item_id: UUID, *, lock: bool = False) -> Measure | None:
     query = select(Measure).where(Measure.item_id == item_id).execution_options(populate_existing=True)
     return (await session.execute(query.with_for_update() if lock else query)).scalar_one_or_none()
+
+
+def made_for(measure: Measure) -> str:
+    """A digest of what its script reads and how the number is called. A look made for another says nothing of it."""
+    what = [measure.name, measure.unit, measure.page, str(measure.tool_id), measure.arguments]
+    return hashlib.sha256(json.dumps(what, sort_keys=True).encode()).hexdigest()
 
 
 def plain_number(value: Decimal) -> str:

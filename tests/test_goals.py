@@ -101,14 +101,18 @@ async def test_a_measure_is_set_read_and_taken_back(api: AsyncClient, database: 
         goal = await item(session, "Be fit", preset=Preset.OBJECTIVE, space_id=await space(session, "Home"), **YEAR)
         weight = await item(session, "Weigh less", preset=Preset.GOAL, parent_id=goal.id, **YEAR)
         runs = await item(session, "Run often", preset=Preset.GOAL, parent_id=goal.id, **YEAR)
-        once = await item(session, "First run", parent_id=runs.id)
-        await run(session, Complete(item_id=once.id))
+        boxes = await item(session, "Sort the boxes", preset=Preset.GOAL, parent_id=goal.id, **YEAR)
+        for each in (runs, boxes):
+            once = await item(session, "Once", parent_id=each.id)
+            await run(session, Complete(item_id=once.id))
 
     measure = {"name": "Weight", "unit": "kg", "target": 70, **ASKED}
     await write(api, "PUT", f"goals/{weight.id}/measure", measure | {"start": 70}, 422)
     await write(api, "PUT", f"goals/{weight.id}/measure", measure | {"start": 90})
     counted = {"name": "Runs", "target": 40, "method": "derived"}
     set_runs = await write(api, "PUT", f"goals/{runs.id}/measure", counted)
+    left = {"name": "Boxes left", "start": 30, "target": 0, "method": "derived"}
+    await write(api, "PUT", f"goals/{boxes.id}/measure", left)
     await write(api, "POST", f"goals/{runs.id}/readings", {"value": 3}, 409)
     await write(api, "POST", f"goals/{weight.id}/readings", {"value": 88, "at": "2027-02-01T08:00:00Z"})
     await write(api, "POST", f"goals/{weight.id}/readings", {"value": "84.5", "at": "2027-03-01T08:00:00Z"})
@@ -119,6 +123,8 @@ async def test_a_measure_is_set_read_and_taken_back(api: AsyncClient, database: 
         ("Weigh less", 84.5, "on_track"),
         # None since January: it was done on the day this test runs, in another year
         ("Run often", 1, "behind"),
+        # It goes down by one for each
+        ("Sort the boxes", 29, "behind"),
     ]
     told = await read(api, weight.id)
     assert (told["should_be"], told["read_at"]) == (85, "2027-03-01T08:00:00Z")
@@ -151,13 +157,14 @@ async def test_a_project_says_when_its_open_work_grew(
 ) -> None:
     async with database.transaction(user_id=user_id) as session:
         home = await space(session, "Home")
-        grows, shrinks, new = [
-            await item(session, name, preset=Preset.PROJECT, space_id=home) for name in ("Grows", "Shrinks", "New")
+        grows, shrinks, splits, new = [
+            await item(session, name, preset=Preset.PROJECT, space_id=home)
+            for name in ("Grows", "Shrinks", "Splits", "New")
         ]
-        old = [await item(session, "Old", parent_id=each.id, estimate_min=60) for each in (grows, shrinks)]
+        old = [await item(session, "Old", parent_id=each.id, estimate_min=60) for each in (grows, shrinks, splits)]
         dropped = await item(session, "Dropped since", parent_id=shrinks.id, estimate_min=60)
     with migrated_database.owner_connection() as owner:
-        ids = [each.id for each in (grows, shrinks, *old, dropped)]
+        ids = [each.id for each in (grows, shrinks, splits, *old, dropped)]
         # Only the command layer writes an item, and no command sets when it was made
         owner.execute("ALTER TABLE items DISABLE TRIGGER USER")
         owner.execute("UPDATE items SET created_at = now() - interval '60 days' WHERE id = ANY(%s)", (ids,))
@@ -166,6 +173,8 @@ async def test_a_project_says_when_its_open_work_grew(
         await run(session, Drop(item_id=dropped.id))
         await item(session, "More", parent_id=grows.id, estimate_min=90)
         await item(session, "In its place", parent_id=shrinks.id, estimate_min=45)
+        for step in ("First half", "Second half"):
+            await item(session, step, parent_id=old[2].id, estimate_min=30)
         await item(session, "Setting up", parent_id=new.id, estimate_min=500)
-        progress = await progress_of(session, [grows.id, shrinks.id, new.id])
-    assert [progress[each.id].grew_min for each in (grows, shrinks, new)] == [90, 0, 0]
+        progress = await progress_of(session, [grows.id, shrinks.id, splits.id, new.id])
+    assert [progress[each.id].grew_min for each in (grows, shrinks, splits, new)] == [90, 0, 0, 0]

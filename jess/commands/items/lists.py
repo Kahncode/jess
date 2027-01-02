@@ -208,7 +208,9 @@ def _progress_query(item_ids: Sequence[UUID]) -> Select:
         .scalar_subquery()
     )
     ended_at = case((item.status == Status.DONE, item.done_at), (item.status == Status.DROPPED, dropped_at))
-    was_open = ~under_it & (item.created_at <= then) & (ended_at.is_(None) | (ended_at > then))
+    # One split since was a task then, and its steps weren't there
+    had_under = exists().where(under.parent_id == item.id, under.created_at <= then)
+    was_open = ~had_under & (item.created_at <= then) & (ended_at.is_(None) | (ended_at > then))
 
     def work(condition: ColumnElement[bool]) -> ColumnElement[int]:
         return func.coalesce(func.sum(func.coalesce(item.estimate_min, UNKNOWN_MIN)).filter(condition), 0)

@@ -6,19 +6,17 @@ sandbox, with the text alone. The first look writes the script, and a text that 
 A look that reads nothing leaves the last value, and says why. All it can write is a reading of its own measure.
 """
 
-import hashlib
-import json
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import delete, exists, or_, select, update
+from sqlalchemy import delete, exists, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.conditions.watch_state import WatchState, plain_line
-from jess.commands.goals.common import Method
+from jess.commands.goals.common import Method, made_for
 from jess.commands.goals.readings import KeepRead
 from jess.commands.items.common import OPEN_STATUSES
 from jess.commands.layer import Actor, CommandError, execute
@@ -43,11 +41,6 @@ _COMMANDS = frozenset({KeepRead.command})
 _WHY = 200
 
 
-def made_for(measure: Measure) -> str:
-    what = [measure.name, measure.unit, measure.page, str(measure.tool_id), measure.arguments]
-    return hashlib.sha256(json.dumps(what, sort_keys=True).encode()).hexdigest()
-
-
 async def start_looks(session: AsyncSession) -> None:
     """The worker's pass: a look at each measure that is due. None once its goal ended, or while Jess is paused on it."""
     now = clock.now()
@@ -57,14 +50,12 @@ async def start_looks(session: AsyncSession) -> None:
         .outerjoin(MeasureLook, MeasureLook.measure_id == Measure.id)
         .where(Measure.method == Method.SCRIPT, Item.status.in_(OPEN_STATUSES), Item.jess_paused.is_(False))
         .where(~exists().where(Run.id == MeasureLook.run_id, Run.status == "running"))
-        .where(or_(MeasureLook.measure_id.is_(None), MeasureLook.next_at <= now))
         .order_by(MeasureLook.next_at.asc().nulls_first(), Measure.id)
-        .limit(MOST_AT_ONCE)
     )
-    for measure, look in (await session.execute(query.execution_options(populate_existing=True))).all():
+    rows = (await session.execute(query.execution_options(populate_existing=True))).all()
+    for measure, look in [(measure, look) for measure, look in rows if _is_due(measure, look, now)][:MOST_AT_ONCE]:
         about, made = measure.id, made_for(measure)
         if look is not None and look.made_for != made:
-            # As after an undo: what it knew is of another page or service
             await session.execute(delete(MeasureLook).where(MeasureLook.measure_id == about))
         new = NewRun(RunKind.MODEL, "background", item_id=measure.item_id, tainted=True)
         run_id = await queue_run(session, look_at_measure, new)
@@ -74,6 +65,13 @@ async def start_looks(session: AsyncSession) -> None:
         starting = insert(MeasureLook).values(**fresh, **values)
         again = {"run_id": run_id, "next_at": next_at}
         await session.execute(starting.on_conflict_do_update(index_elements=["measure_id"], set_=again))
+
+
+def _is_due(measure: Measure, look: MeasureLook | None, now: datetime) -> bool:
+    if look is None or look.made_for != made_for(measure):
+        # As after an undo: what it knew is of another page or service, and so is when it would look again
+        return True
+    return look.next_at is not None and look.next_at <= now
 
 
 @dataclass(frozen=True)

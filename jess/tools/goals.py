@@ -5,6 +5,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.goals.common import MeasureName, Method, Number, Unit
 from jess.commands.goals.measuring import DAILY, RAREST, SOONEST, RemoveMeasure, SetMeasure
@@ -19,6 +20,7 @@ from jess.commands.goals.views import (
 )
 from jess.commands.items.common import ReviewRhythm
 from jess.commands.items.links import Link, LinkKind, Unlink
+from jess.commands.layer import Actor, Command, execute
 from jess.db.item_models import ItemLink
 from jess.db.time_models import Run
 from jess.outside.sources import Whose, declare
@@ -104,7 +106,7 @@ class MeasureWanted(BaseModel):
 )
 async def measure(call: Call, wanted: MeasureWanted) -> Result:
     if wanted.how == "work":
-        done = await call.execute(RemoveMeasure(item_id=wanted.item_id))
+        command: RemoveMeasure | SetMeasure = RemoveMeasure(item_id=wanted.item_id)
     else:
         fields = wanted.model_dump(include={"item_id", "name", "unit", "start", "target", "asked_every"})
         if wanted.how == Method.SCRIPT:
@@ -113,8 +115,9 @@ async def measure(call: Call, wanted: MeasureWanted) -> Result:
             fields |= {"arguments": target.arguments}
         async with call.transaction() as session:
             tainted = (await session.execute(select(Run.tainted).where(Run.id == call.held.id))).scalar_one()
-        done = await call.execute(SetMeasure.model_validate(fields | {"method": wanted.how, "tainted": tainted}))
-    return Result(done.summary or "", await _now(call, wanted.item_id))
+        command = SetMeasure.model_validate(fields | {"method": wanted.how, "tainted": tainted})
+    async with call.transaction() as session:
+        return await _done(session, command, wanted.item_id)
 
 
 class ReadingWanted(BaseModel):
@@ -134,8 +137,8 @@ class ReadingWanted(BaseModel):
     commands=(AddReading,),
 )
 async def add_reading(call: Call, wanted: ReadingWanted) -> Result:
-    done = await call.execute(AddReading(**wanted.model_dump()))
-    return Result(done.summary or "", await _now(call, wanted.item_id))
+    async with call.transaction() as session:
+        return await _done(session, AddReading(**wanted.model_dump()), wanted.item_id)
 
 
 class ServesWanted(BaseModel):
@@ -156,17 +159,16 @@ class ServesWanted(BaseModel):
     commands=(Link, Unlink),
 )
 async def serve(call: Call, wanted: ServesWanted) -> Result:
-    if wanted.serves:
-        link = Link(kind=LinkKind.SERVES, from_item_id=wanted.item_id, to_item_id=wanted.goal_id)
-        said = (await call.execute(link)).summary
-    else:
-        query = select(ItemLink.id).where(ItemLink.kind == LinkKind.SERVES, ItemLink.to_item_id == wanted.goal_id)
-        async with call.transaction() as session:
-            link_id = await session.scalar(query.where(ItemLink.from_item_id == wanted.item_id))
-        said = None if link_id is None else (await call.execute(Unlink(link_id=link_id))).summary
-    return Result(said or "Nothing to change", await _now(call, wanted.goal_id))
-
-
-async def _now(call: Call, item_id: UUID) -> GoalDetail:
     async with call.transaction() as session:
-        return await read_goal(session, item_id)
+        if wanted.serves:
+            link = Link(kind=LinkKind.SERVES, from_item_id=wanted.item_id, to_item_id=wanted.goal_id)
+            return await _done(session, link, wanted.goal_id)
+        query = select(ItemLink.id).where(ItemLink.kind == LinkKind.SERVES, ItemLink.to_item_id == wanted.goal_id)
+        link_id = await session.scalar(query.where(ItemLink.from_item_id == wanted.item_id))
+        return await _done(session, None if link_id is None else Unlink(link_id=link_id), wanted.goal_id)
+
+
+async def _done(session: AsyncSession, command: Command[Any] | None, goal_id: UUID) -> Result:
+    """The goal as it is now, read in the command's transaction: when it isn't one, nothing was changed."""
+    said = None if command is None else (await execute(session, command, actor=Actor.JESS)).summary
+    return Result(said or "Nothing to change", await read_goal(session, goal_id))

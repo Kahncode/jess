@@ -9,7 +9,7 @@ A goal has one measure, or none. `measures.set` gives it a name, a unit, a start
 | How | The number |
 | --- | --- |
 | No measure | The work done for the goal, in % |
-| `derived` | How many tasks for the goal were finished, since its time box began if it has one |
+| `derived` | One step from the start towards the target, up or down, for each task finished for the goal, since its time box began if it has one |
 | `asked` | What you say, with how often to ask: `measures.add_reading`, now or at a time in the past |
 | `script` | What a script reads on a page or from a connected app, each day unless set otherwise (15 minutes to a week) |
 
@@ -31,7 +31,7 @@ The worker starts a look at each measure that is due (`looking.py`), three at a 
 
 - **A failed look** adds no reading. The last one stays, `read_at` says when it was read, and `cannot_read` why it can't be now. The same number again only moves `read_at`.
 - **A page made again:** after three looks that don't recognise it, the script is written again, once.
-- **Nothing there says the number:** Jess looks no more until the measure is set again.
+- **Nothing there says the number:** Jess looks no more until the measure is set again, or an undo brings back another page or app: that one is looked at at once.
 - **Someone else's words** reach a run with no tool, whose one command, `measures.keep_read`, is refused for any measure but the one the run was started for.
 
 ## Proposing a measure
@@ -46,7 +46,7 @@ Two minutes after a goal is added without a measure, and only on its first day, 
 
 ## Progress of projects
 
-`progress` of an item (`jess/commands/items/lists.py`): done against total time, and `grew_min`, how much more open work it has than four weeks ago, or than at the end of its first week for a newer one; 0 when it has no more. Projects says it on a project with an end. An ongoing one has what was done in the last week and month.
+`progress` of an item (`jess/commands/items/lists.py`): done against total time, and `grew_min`, how much more open work it has than four weeks ago, or than at the end of its first week for a newer one; 0 when it has no more. A task split since counts as it was then. Projects says it on a project with an end. An ongoing one has what was done in the last week and month.
 
 ## Tests
 

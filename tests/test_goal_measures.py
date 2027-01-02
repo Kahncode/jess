@@ -151,6 +151,25 @@ async def test_a_page_that_does_not_say_it_is_read_no_more(desk: _Desk) -> None:
     assert len(desk.chat.outside.calls) == asked
 
 
+async def test_an_undo_has_the_page_before_read_again(desk: _Desk) -> None:
+    goal = await desk.measured(writes(900))
+    other = "http://bank.example/other"
+    desk.web.web.pages[other] = Page("<p>Nothing of it</p>", 200)
+    body = {"name": "What is left", "unit": "€", "target": 0, "method": "script", "page": other}
+    changed = await desk.chat.write("PUT", f"/goals/{goal}/measure", body)
+    desk.chat.outside.answers = [calls("final_result", can_tell=False)]
+    await desk.passes()
+    assert (await desk.read(goal))["measure"]["cannot_read"]
+
+    await desk.chat.write("POST", f"/activity/{changed['change_set_id']}/undo")
+    back = await desk.read(goal)
+    assert (back["value"], back["measure"]["cannot_read"]) == (900, None)
+    desk.page("Left to pay: 700")
+    desk.chat.outside.answers = [writes(700)]
+    await desk.passes()
+    assert (await desk.read(goal))["value"] == 700
+
+
 async def test_what_a_page_says_calls_no_tool_and_changes_no_other_goal(
     desk: _Desk, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -232,6 +251,8 @@ async def test_a_chat_measures_a_goal_and_says_what_serves_it(desk: _Desk) -> No
         calls("goals_measure", **about, how="asked", name="Longest run", unit="km", target=21, asked_every="weekly"),
         calls("goals_add_reading", **about, value=6.5),
         calls("goals_serve", goal_id=str(goal), item_id=str(plan)),
+        # The wrong way round: refused, and nothing is linked
+        calls("goals_serve", goal_id=str(plan), item_id=str(goal)),
         calls("goals_read"),
         says("You are at 6.5 km."),
     ]
