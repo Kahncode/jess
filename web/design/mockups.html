@@ -290,11 +290,34 @@ dialog.modal:not([open]) { display: none; }
 .work > summary { cursor: pointer; color: var(--ink-muted); font-size: 14px; }
 .work pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
-/* A table Jess wrote (markdown.tsx) */
-.md-table { overflow-x: auto; }
-.md-table table { border-collapse: collapse; width: 100%; }
-.md-table :is(td, th) { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); font-weight: 400; vertical-align: baseline; }
-.md-table th { color: var(--ink-muted); }
+/* Text in Markdown (markdown.tsx): one fixed set of elements */
+.md { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; max-width: 68ch; overflow-wrap: anywhere; }
+.md :is(h3, h4) { margin: 0; font: 600 var(--text-question) var(--font-heading); }
+.md :is(ul, ol) { margin: 0; padding-left: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.md ul { list-style: disc; }
+.md ol { list-style: decimal; }
+.md li :is(ul, ol, pre, blockquote, .table-scroll, p + p) { margin-top: 4px; }
+.md li.task { list-style: none; margin-left: -20px; display: flex; gap: 8px; align-items: baseline; }
+.md li.task > div { flex: 1; min-width: 0; }
+.md .box { width: 14px; height: 14px; border: 1.5px solid var(--ink-muted); border-radius: 3px; flex: none; display: grid; place-items: center; transform: translateY(2px); }
+.md .box svg { width: 11px; height: 11px; stroke-width: 3; }
+.md blockquote { margin: 0; padding-left: 12px; border-left: 3px solid var(--line); color: var(--ink-muted); display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.md code { font-family: var(--font-code); font-size: 0.9em; }
+.md pre { margin: 0; font: 13px/20px var(--font-code); background: var(--paper-sunken); border-radius: var(--radius); padding: 12px; overflow: auto; }
+.md pre code { font: inherit; }
+.md hr { width: 100%; margin: 0; border: 0; border-top: 1px solid var(--line); }
+.md .table-scroll { overflow-x: auto; }
+.md table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.md :is(td, th) { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); font-weight: 400; vertical-align: baseline; }
+.md th { color: var(--ink-muted); }
+
+/* Where it is written: Write, and Preview in the same space (markdown-field.tsx) */
+.md-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.md-field > .head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.md-field > .head > :first-child { flex: 1; min-width: 0; }
+.md-field textarea { font: inherit; color: var(--ink); background: var(--paper-sunken); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; width: 100%; resize: vertical; min-height: 400px; }
+.md-field textarea:focus { background: var(--paper-raised); border-color: var(--ink-muted); outline: 0; }
+.md-field .preview { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; min-height: 400px; background: var(--paper-raised); }
 
 /* Pencil: strokes drawn by the pencil's code */
 .pencil { position: absolute; overflow: visible; pointer-events: none; fill: none; stroke: var(--accent); stroke-linecap: round; stroke-linejoin: round; filter: url(#graphite); }
@@ -594,7 +617,6 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
 .j-tree summary { font-weight: 500; }
 .j-tree details .j-row { padding-left: 34px; }
 .app .j-tree .j-row { min-height: 32px; padding-block: 4px; }
-.j-md { display: grid; gap: 12px; max-width: 68ch; }
 .j-set { display: grid; grid-template-columns: 220px minmax(0, 1fr); height: 711px; }
 .j-set > .j-nav { padding: 24px 14px; border-right: 1px solid var(--line); align-content: start; }
 .j-set > .j-nav h1 { padding: 0 10px 12px; }
@@ -695,9 +717,6 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
 .p-next.now .pencil { position: static; flex: none; }
 .p-next.skipped > span { text-decoration: line-through; color: var(--ink-muted); }
 .p-paused { border: 1.5px dashed var(--ink-muted); border-radius: var(--radius); padding: 12px 16px; display: grid; gap: 4px; }
-.p-doc { display: grid; gap: 12px; max-width: 68ch; }
-.p-doc ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
-.p-doc a { color: var(--accent-ink); }
 .p-adddoc { font: inherit; text-align: left; color: var(--ink-muted); background: none; border: 1.5px dashed var(--line); border-radius: var(--radius); padding: 16px; cursor: pointer; }
 .p-adddoc:hover { border-color: var(--ink-muted); }
 
@@ -902,9 +921,6 @@ section > h2.label { margin: 0 0 4px; font: 500 14px/20px var(--font-body); }
 .p-can i.on { background: var(--accent-soft); color: var(--ink); }
 .p-can i.half { background: linear-gradient(var(--paper-sunken) 50%, var(--accent-soft) 50%); color: var(--ink); }
 .p-section { display: grid; gap: 12px; min-width: 0; }
-.p-scroll { overflow-x: auto; }
-.p-table { max-width: 620px; }
-.p-table th, .p-table tr > td:first-child { color: var(--ink-muted); }
 .p-sources { display: grid; }
 .p-source { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; }
 .p-source .icon { margin-top: 4px; color: var(--ink-muted); }
@@ -1664,6 +1680,47 @@ const J = (() => {
   });
   const pages = {};
   return { code, out, applyFilters, from, row, panes, pages, fillChosen, link, back, note, line, lines, section, onOff, seg, picks, field, summary };
+})();
+</script>
+<script>
+// Text in Markdown, and the field it is written in, for every screen: the app's markdown.tsx and markdown-field.tsx.
+const Md = (() => {
+  const inline = text => text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\[(.+?)\]\((.+?)\)/g, '<a class="link" href="$2">$1</a>');
+  function table(lines) {
+    const cells = line => line.split('|').slice(1, -1).map(c => inline(c.trim())), [head, , ...body] = lines.map(cells);
+    return `<div class="table-scroll"><table><tr>${head.map(c => `<th>${c}</th>`).join('')}</tr>${body.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+  }
+  /** The parts of Markdown the mockups' texts use: paragraphs, headings, lists, tables, links and bold. */
+  const blocks = text => text.trim().split(/\n\s*\n/).map(chunk => {
+    const lines = chunk.split('\n').map(l => l.trim());
+    if (lines[0].startsWith('|')) return table(lines);
+    if (lines[0].startsWith('- ')) return `<ul>${lines.map(l => `<li>${inline(l.slice(2))}</li>`).join('')}</ul>`;
+    if (lines[0].startsWith('## ')) return `<h3>${inline(lines[0].slice(3))}</h3>`;
+    return `<p>${inline(lines.join('<br>'))}</p>`;
+  }).join('');
+  /** Elements already made, or a text in Markdown. */
+  const html = (shown, from = '') => `<div class="md" ${from ? `data-from="${from}"` : ''}>${shown}</div>`;
+  const shown = text => html(blocks(text));
+
+  /** One step of a list, ticked or not. It is only shown. */
+  const task = (done, text) => `<li class="task"><span class="box" role="img" aria-label="${done ? 'Done' : 'Not done'}">${done ? icon('check') : ''}</span><div>${text}</div></li>`;
+
+  /** Write and Preview. `typed` is the Markdown, `preview` its elements, empty when nothing is written yet. */
+  function field({ label, heading = `<span class="label">${label}</span>`, typed = '', preview = '', side = 'Write' }) {
+    const button = name => `<button type="button" data-md-side="${name}" aria-pressed="${name === side}">${name}</button>`;
+    return `<div class="md-field"><div class="head">${heading}<span class="seg" role="group" aria-label="${label}, as">${button('Write')}${button('Preview')}</span></div>
+      <textarea aria-label="${label}, in Markdown" ${side === 'Write' ? '' : 'hidden'}>${typed}</textarea>
+      <div class="preview" ${side === 'Preview' ? '' : 'hidden'}>${preview ? html(preview) : '<p class="muted">Nothing written yet.</p>'}</div></div>`;
+  }
+  document.addEventListener('click', event => {
+    const pressed = event.target.closest('[data-md-side]');
+    if (!pressed) return;
+    const host = pressed.closest('.md-field'), side = pressed.dataset.mdSide;
+    host.querySelectorAll('[data-md-side]').forEach(b => b.setAttribute('aria-pressed', b === pressed));
+    host.querySelector('textarea').hidden = side !== 'Write';
+    host.querySelector('.preview').hidden = side !== 'Preview';
+  });
+  return { shown, html, task, field };
 })();
 </script>
 <script>
@@ -3030,7 +3087,7 @@ J.guide = (() => {
 J.brain = (() => {
   const decide = '<button class="btn sm">Confirm</button><button class="btn sm">Delete</button>';
   const fact = (text, kind, how, actions = '') => J.line(`<span class="sure ${kind}">${text}</span>`, how, actions, true);
-  const md = html => J.from('jess', html, 'j-md');
+  const md = html => Md.html(html, 'jess');
   const section = (title, rows) => J.section(title, J.from('setup', J.lines(rows)));
   const good = text => `<span class="row small"><span class="dot done"></span>${text}</span>`;
   const plain = (path, name, kind, text, links = []) => ({ path, name, kind, page: md(`<p>${text}</p>`), links });
@@ -3057,7 +3114,7 @@ J.brain = (() => {
   };
   const skill = {
     path: 'Skills', name: 'Write a quote', kind: 'Skill, used 11 times. Changed on 12/12/26, after you shortened a quote', links: ['contoso', 'quote'],
-    page: `${md('<p>What to ask first, how to set out the price, and what you always want in a quote. I follow it when you or a client ask for one.</p><h3>Steps</h3><ol style="margin:0;padding-left:20px"><li>Read the last two quotes for this client, and the notes since.</li><li>One page: what they get, the price, the dates.</li><li>Give one price. Offer an option only when they asked.</li><li>Never carry a discount over from another client.</li></ol>')}
+    page: `${md('<p>What to ask first, how to set out the price, and what you always want in a quote. I follow it when you or a client ask for one.</p><h3>Steps</h3><ol><li>Read the last two quotes for this client, and the notes since.</li><li>One page: what they get, the price, the dates.</li><li>Give one price. Offer an option only when they asked.</li><li>Never carry a discount over from another client.</li></ol>')}
       ${section('Checked against', [J.line('The October quote for Contoso', 'Same price and dates', good('Passes')), J.line('A quote with a discount from someone else', 'It must refuse', good('Passes'))])}`,
     raw: '---\nname: write-a-quote\nuse_when: you or a client ask for a quote\n---\n1. Read the last two quotes for this client, and the notes since.\n2. One page: what they get, the price, the dates.\n3. Give one price. Offer an option only when they asked.\n4. Never carry a discount over from another client.',
   };
@@ -3103,17 +3160,24 @@ J.brain = (() => {
   const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const time = (label, value) => `<span class="field j-short"><input value="${value}" aria-label="${label}"></span>`;
 
-  J.brain.write = f => `<div class="j-head"><div><p class="small muted">${f.path}</p><h1>${f.name}</h1></div></div>
-    <div class="j-sec" data-from="fixed"><textarea class="d-write" rows="16" aria-label="${f.name}">${f.raw.replace(/^---[^]*?---\n/, '')}</textarea><p class="small muted">A line you write under Facts is something you said. [[Marta]] links to Marta's page.</p>${buttons('Save')}</div>`;
+  /* What is typed, without the file's header, and as it will look. */
+  const typed = f => f.raw.replace(/^---[^]*?---\n/, '');
+  const SHOWN = `<p>A client since October. They are waiting for a revised quote for<br>March, and the project starts with a kickoff on Thursday.</p><h3>Facts</h3>
+    <ul><li><a class="link" href="#brain">Marta</a> is the person to write to  (you said, 2026-11-03)</li><li>Pays invoices about 10 days late  (worked out, 4 invoices)</li><li>Wants quotes as a PDF  (worked out, 3 quotes)</li><li>Their office moves in March  (claimed, email 2026-12-10)</li></ul>`;
+  J.brain.write = (f, side) => `<div class="j-sec" data-from="fixed">${Md.field({ label: f.name, heading: `<div><p class="small muted">${f.path}</p><h1>${f.name}</h1></div>`, typed: typed(f), preview: SHOWN, side })}
+    <p class="small muted">A line you write under Facts is something you said. [[Marta]] links to Marta's page.</p>${buttons('Save')}</div>`;
+  J.brain.writeSkill = f => `<div class="j-head"><div><p class="small muted">${f.path}</p><h1>${f.name}</h1></div></div>
+    <div class="j-sec" data-from="fixed" style="gap:16px"><label class="j-sec" style="gap:4px"><span class="label">When I use it</span><textarea class="d-write" rows="3">You or a client ask for a quote.</textarea><span class="small muted">I read this to know when it helps. One or two sentences.</span></label>
+      ${Md.field({ label: 'How I do it', typed: typed(f), preview: `<ol>${typed(f).split('\n').map(step => `<li>${step.replace(/^\d+\. /, '')}</li>`).join('')}</ol>` })}${buttons('Save')}</div>`;
   J.brain.create = () => `<div class="j-head"><h1>New page</h1></div>
     <div class="j-sec j-read" data-from="fixed" style="gap:16px">${J.field('Name', '', 'Boiler prices')}<div class="j-sec" style="gap:4px"><span class="label">Kind</span>${J.seg(['Note', 'Person', 'Company', 'Project'], 'Note')}</div>
-      <label class="j-sec" style="gap:4px"><span class="label">What you know</span><textarea class="d-write" rows="8" aria-label="What you know"></textarea></label>${buttons('Add')}</div>`;
+      ${Md.field({ label: 'What you know' })}${buttons('Add')}</div>`;
 
   /* The hours on a person's page: a line, or the form that changes it. */
   const hours = open => J.section('When Marta can be reached', open
     ? `<div class="card" data-from="fixed"><div class="row">${DAYS.map((d, i) => toggle(d, i < 5)).join('')}</div><div class="row">${time('From', '09:00')}<span>to</span>${time('To', '12:00')}<span class="small muted">Lisbon time</span><button class="btn sm">Change</button></div><div><button class="btn sm">${icon('plus')}Other hours on some days</button></div><div class="row"><button class="btn">Save</button><button class="btn">Any time</button></div></div>`
     : J.from('setup', J.lines([J.line('Mon to Fri, 09:00 to 12:00', 'Lisbon time. You said so, 03/11/26', '<button class="btn sm" data-go="brain:A person\'s hours">Change</button>')])), 'I plan calls and meetings with Marta in these hours.');
-  J.brain.person = open => `${J.from('jess', '<p>Your contact at Contoso since October. Decides on quotes together with Paul Berg.</p>', 'j-md')}${hours(open)}
+  J.brain.person = open => `${Md.html('<p>Your contact at Contoso since October. Decides on quotes together with Paul Berg.</p>', 'jess')}${hours(open)}
     ${J.section('Last contact', J.from('setup', J.lines([J.line('Marta wrote to you', 'Email "Thursday", today 08:52'), J.line('You met', 'Contoso review, Thu 10/12'), J.line('You wrote to Marta', 'Email "Next quarter", 09/12/26')])) + `<div class="row">${J.link('Show 31 more')}</div>` + J.lines([J.line('Keep in touch', 'Off. With a rhythm, I remind you when it has been that long', '<button class="btn sm">Every 6 weeks</button><button class="btn sm">Another</button>', true)]))}
     ${J.section('Addresses', J.from('setup', J.lines([J.line('marta@contoso.example', 'You confirmed it, 20/10/26'), J.line('<span class="sure claimed">+351 555 0142</span>', 'An email from Marta says so, 10/12/26', '<button class="btn sm">Confirm</button><button class="btn sm">Delete</button>', true)])))}
     ${J.section('Facts', J.from('setup', J.lines([J.line('<span class="sure stated">Prefers email over calls</span>', 'You said so, 03/11/26'), J.line('<span class="sure inferred">Answers fastest before 10:00</span>', 'Worked out from 9 replies', '<button class="btn sm">Confirm</button><button class="btn sm">Delete</button>', true)])))}`;
@@ -3133,7 +3197,7 @@ J.brain = (() => {
   }) + FILES.skill.page;
   /* A skill that came with Jess, changed by you and by an update: both changed the same line, so it waits. */
   FILES.theme = { path: 'Skills', name: 'Write a theme', kind: 'Skill, came with me. You changed it on 02/12/26', links: [],
-    page: '<div class="j-md" data-from="jess"><p>How I write or change a theme: both modes, the phone too, and approvals always readable.</p></div>' };
+    page: Md.html('<p>How I write or change a theme: both modes, the phone too, and approvals always readable.</p>', 'jess') };
   J.brain.skillUpdate = () => `<div class="card"><div><h3>You and the update changed the same line</h3><p class="muted" data-from="fixed">Until you choose, I use yours as it was.</p></div>
     <div data-from="jess">${J.lines([J.line('New', 'I check the contrast of each pair of colors'), J.line('Stays yours', 'I always start from your green. The update wanted to ask each time')])}</div>
     <div class="row" data-from="fixed"><button class="btn">${icon('check')}Use it</button><button class="btn">${icon('edit')}Edit</button><button class="btn">${icon('close')}Keep mine as it was</button></div></div>` + FILES.theme.page;
@@ -3174,8 +3238,8 @@ J.brain = (() => {
 
   const typing = `<section class="j-sec"><h2>3 files</h2><div class="j-group" data-from="setup" style="margin:0 -10px">${HITS.map(hit).join('')}</div><p class="small muted">Press Enter to ask me instead.</p></section>`;
   const items = { ...Object.fromEntries(Object.entries(FILES).map(([id, f]) => [id, doc(f)])), search, typing, create: J.brain.create() };
-  const ON = { Browse: 'contoso', 'A page': 'contoso', 'A skill': 'skill', 'A draft of a skill': 'skill', 'A script': 'invoice', 'A script I changed': 'invoice', 'A skill with an update': 'theme', 'Two facts disagree': 'marta', Search: 'search', 'Core facts': 'core', 'Search, typing': 'typing', 'No search model': 'typing', 'A person': 'marta', "A person's hours": 'marta', Editing: 'contoso', 'New page': 'create' };
-  const CHANGED = { 'No search model': () => ({ typing: typing + noModel }), "A person's hours": () => ({ marta: doc({ ...FILES.marta, page: J.brain.person(true) }) }), Editing: () => ({ contoso: J.brain.write(FILES.contoso) }), 'A draft of a skill': () => ({ skill: doc({ ...FILES.skill, page: J.brain.skillDraft() }) }), 'A skill with an update': () => ({ theme: doc({ ...FILES.theme, page: J.brain.skillUpdate() }) }), 'Two facts disagree': () => ({ marta: doc({ ...FILES.marta, page: J.brain.contradiction(FILES.marta.page) }) }), 'A script I changed': () => ({ invoice: doc({ ...FILES.invoice, page: J.brain.scriptChanged() }) }) };
+  const ON = { Browse: 'contoso', 'A page': 'contoso', 'A skill': 'skill', 'A draft of a skill': 'skill', 'A script': 'invoice', 'A script I changed': 'invoice', 'A skill with an update': 'theme', 'Two facts disagree': 'marta', Search: 'search', 'Core facts': 'core', 'Search, typing': 'typing', 'No search model': 'typing', 'A person': 'marta', "A person's hours": 'marta', Editing: 'contoso', 'Editing, preview': 'contoso', 'Editing a skill': 'skill', 'New page': 'create' };
+  const CHANGED = { 'No search model': () => ({ typing: typing + noModel }), "A person's hours": () => ({ marta: doc({ ...FILES.marta, page: J.brain.person(true) }) }), Editing: () => ({ contoso: J.brain.write(FILES.contoso) }), 'Editing, preview': () => ({ contoso: J.brain.write(FILES.contoso, 'Preview') }), 'Editing a skill': () => ({ skill: J.brain.writeSkill(FILES.skill) }), 'A draft of a skill': () => ({ skill: doc({ ...FILES.skill, page: J.brain.skillDraft() }) }), 'A skill with an update': () => ({ theme: doc({ ...FILES.theme, page: J.brain.skillUpdate() }) }), 'Two facts disagree': () => ({ marta: doc({ ...FILES.marta, page: J.brain.contradiction(FILES.marta.page) }) }), 'A script I changed': () => ({ invoice: doc({ ...FILES.invoice, page: J.brain.scriptChanged() }) }) };
   const TYPED = { Search: 'What did the bank say about the rate?', 'Search, typing': 'bank rate', 'No search model': 'bank rate' };
   const noModel = `<div class="card" data-from="fixed" style="margin-top:24px"><p>These hold the exact words you typed. With a search model, I also find files that say it another way.</p><div><button class="btn" data-go="settings:Tools and models">Pick a model</button></div></div>`;
   const top_ = state => `<div class="j-top"><h1>Brain</h1><div class="field grow" style="max-width:640px;min-width:240px">${icon('search')}<input aria-label="Ask or search" placeholder="Ask, or search every file" value="${TYPED[state] || ''}"></div><span class="grow j-wide-only"></span><button class="btn">${icon('plus')}New page</button></div>`;
@@ -3183,7 +3247,7 @@ J.brain = (() => {
   screen({
     id: 'brain', group: 'Jess', name: 'Brain', tab: null,
     note: 'Every file Jess knows from, to browse, read and correct: people, projects, notes, skills, scripts and sources.',
-    states: ['Browse', 'A skill', 'A draft of a skill', 'A script', 'A script I changed', 'A skill with an update', 'Two facts disagree', 'Search', 'Core facts', 'A page', 'A person', "A person's hours", 'Editing', 'New page', 'Search, typing', 'No search model'],
+    states: ['Browse', 'A skill', 'A draft of a skill', 'A script', 'A script I changed', 'A skill with an update', 'Two facts disagree', 'Search', 'Core facts', 'A page', 'A person', "A person's hours", 'Editing', 'Editing, preview', 'Editing a skill', 'New page', 'Search, typing', 'No search model'],
     desktop: state => `<div class="body full">${whole(state, ON[state])}</div>`,
     phone: state => whole(state, state === 'Browse' ? '' : ON[state]),
   });
@@ -3220,24 +3284,10 @@ const Plan = (() => {
     return `<div class="p-hours" style="height:${(end - start) * scale}px">${marks.join('')}</div>`;
   }
 
-  const inline = text => text.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\[(.+?)\]\((.+?)\)/g, '<a href="$2">$1</a>');
-  function table(lines) {
-    const cells = line => line.split('|').slice(1, -1).map(c => inline(c.trim())), [head, , ...body] = lines.map(cells);
-    return `<div class="p-scroll"><table class="p-table"><tr>${head.map(c => `<th>${c}</th>`).join('')}</tr>${body.map(r => `<tr>${r.map(c => `<td class="num">${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
-  }
-  /** The one document area of a page. Markdown in, a fixed set of tags out: paragraphs, headings, lists, tables, links. */
-  const markdown = text => text.trim().split(/\n\s*\n/).map(chunk => {
-    const lines = chunk.split('\n').map(l => l.trim());
-    if (lines[0].startsWith('|')) return table(lines);
-    if (lines[0].startsWith('- ')) return `<ul>${lines.map(l => `<li>${inline(l.slice(2))}</li>`).join('')}</ul>`;
-    if (lines[0].startsWith('## ')) return `<h3>${inline(lines[0].slice(3))}</h3>`;
-    return `<p>${inline(lines.join(' '))}</p>`;
-  }).join('');
-
   const facts = rows => `<dl class="p-facts">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
   const viewSwitch = on => `<span class="seg">${[['projects', 'List'], ['timeline', 'Timeline']].map(([id, name]) => `<button aria-pressed="${name === on}" onclick="location.hash='${id}'">${name}</button>`).join('')}</span>`;
   const dot = (kind, text) => `<span class="p-dot"><span class="dot ${kind}"></span>${text}</span>`;
-  return { event, column, hours, facts, viewSwitch, dot, clock, length, markdown };
+  return { event, column, hours, facts, viewSwitch, dot, clock, length };
 })();
 </script>
 <script>
@@ -3391,9 +3441,18 @@ const Plan = (() => {
     return LINES[on] ? said(LINES[on](it)) : '';
   };
 
+  /** The notes being written, or as they will look. `side`: Write or Preview. */
+  const VISIT = '## Before the visit\n\nTwo quotes are **in**, one is ~~late~~ lost.\nAsk for the *total*.\n\n- [x] Measure the cupboard\n- [ ] Send the photos\n- Ask about\n  - the guarantee\n  - the `EN_12828` papers\n\n| | First | Second |\n| --- | --- | --- |\n| Guarantee | 2 years | 5 years |\n\n> We can come on Tuesday.';
+  const VISIT_SHOWN = `<h3>Before the visit</h3><p>Two quotes are <strong>in</strong>, one is <del>late</del> lost.<br>Ask for the <em>total</em>.</p>
+    <ul>${Md.task(true, 'Measure the cupboard')}${Md.task(false, 'Send the photos')}<li>Ask about<ul><li>the guarantee</li><li>the <code>EN_12828</code> papers</li></ul></li></ul>
+    <div class="table-scroll"><table><tr><th></th><th>First</th><th>Second</th></tr><tr><td>Guarantee</td><td>2 years</td><td>5 years</td></tr></table></div>
+    <blockquote><p>We can come on Tuesday.</p></blockquote>`;
+  Plan.writing = side => `<section class="p-section" data-from="fixed">${Md.field({ label: 'Notes', heading: '<h2>Notes</h2>', typed: VISIT, preview: VISIT_SHOWN, side })}
+    <div class="row"><button class="btn">${icon('check')}Save</button><button class="btn">${icon('close')}Cancel</button></div></section>`;
+
   /** Two versions of the same notes. Nothing is merged: the user picks, or edits both by hand. */
   Plan.conflict = () => {
-    const version = (title, note, text, keep) => `<div class="card"><div><h3>${title}</h3><p class="small muted">${note}</p></div><div class="p-doc">${Plan.markdown(text)}</div><div><button class="btn" data-more="kept">${icon('check')}${keep}</button></div></div>`;
+    const version = (title, note, text, keep) => `<div class="card"><div><h3>${title}</h3><p class="small muted">${note}</p></div>${Md.shown(text)}<div><button class="btn" data-more="kept">${icon('check')}${keep}</button></div></div>`;
     return `<section class="p-section"><h2>Notes</h2><p data-from="fixed">These notes changed while you were writing. Yours aren't saved yet: which do you keep?</p>
       <div class="p-versions">${version('Yours', 'Not saved', 'Two quotes are in. <ins>I prefer the second company: they answered the same day.</ins>\n\n**First step:** decide whether the longer guarantee is worth €170.', 'Keep yours')}
       ${version('Saved by Jess', 'Today 10:32', 'Two quotes are in. <ins>The first one now includes taking the old boiler away.</ins>\n\n**First step:** decide whether the longer guarantee is worth <ins>€450</ins>.', 'Keep this one')}</div>
@@ -3611,7 +3670,7 @@ const Plan = (() => {
   const rows = list => `<div class="p-sources">${list.map(source).join('')}</div>`;
   const PARTS = {
     times: it => Plan.times(it),
-    doc: it => (it.conflict ? Plan.conflict() : it.doc ? section('Notes', 'jess', `<div class="p-doc">${Plan.markdown(it.doc)}</div>`, `<span class="small muted">${it.docBy}</span>${edit}`) : '<button class="p-adddoc" data-from="fixed">Write a note, or ask me to</button>'),
+    doc: it => (it.conflict ? Plan.conflict() : it.writing ? Plan.writing(it.writing) : it.doc ? section('Notes', 'jess', Md.shown(it.doc), `<span class="small muted">${it.docBy}</span>${edit}`) : '<button class="p-adddoc" data-from="fixed">Write a note, or ask me to</button>'),
     progress: ({ progress: p }) => (p ? `<section class="p-section" data-from="fixed"><div class="p-big"><span class="meter"><i style="width:${p.part}%"></i></span><span class="num">${p.text}</span></div><p class="small muted">${p.note}</p></section>` : ''),
     measure: it => (it.measure ? `<div data-from="jess">${decision({ q: 'How do I know "Learn Portuguese" is going well?', why: 'Every goal needs a number, so I can tell you when it falls behind.', options: [option('50 lessons done by December', 'Suggested. Read from your language app'), option('The hours you spend on it', 'Counted from your tasks'), option('Ask me each month', 'You give me a number')], by: 'Until then, I count the work done on its tasks' })}</div>` : ''),
     chart: it => (it.chart ? section('Progress', 'fixed', chart(it.chart)) : ''),
@@ -3668,7 +3727,7 @@ const Plan = (() => {
     return draw;
   };
 
-  const PAGES = { Task: 'Compare boiler quotes', 'Simple task': 'Call the bank about the rate', "Jess's task": 'Find three examples', 'Jess paused': 'Compare boiler quotes', Project: 'Northwind workshop', Goal: 'Run 10 km by June', 'Goal, behind': 'Save €6,000 in 2027', 'Goal, no number yet': 'Learn Portuguese', 'More menu': 'Compare boiler quotes', 'Wait for someone': 'Compare boiler quotes', Labels: 'Compare boiler quotes', 'Notes changed elsewhere': 'Compare boiler quotes', 'Finish a project': 'Northwind workshop', Repeat: 'Car inspection', 'Repeat on weekdays': 'Water the plants', 'Repeat, then end': 'Water the plants', 'Repeat at several times': 'Water the plants', 'Repeat every few hours': 'Water the plants', 'Repeat in a month': 'Water the plants', 'Repeat in chosen months': 'Water the plants', 'Repeat, after': 'Oil change', 'On a schedule, late': 'Car inspection', 'After it\'s done': 'Oil change', 'Skip if missed': 'Water the plants', 'Move one time': 'Water the plants', 'Remind me': 'Call the bank about the rate', 'Remind me, when': 'Invite the last guests', 'Choose a place': 'Oil change', 'Choose a place, no map': 'Oil change', 'When it can happen': 'Call the bank about the rate', 'When a project can happen': 'Contoso quote', 'Who it is with': 'Check the numbers together', 'No time in common': 'Check the numbers together' };
+  const PAGES = { Task: 'Compare boiler quotes', 'Simple task': 'Call the bank about the rate', "Jess's task": 'Find three examples', 'Jess paused': 'Compare boiler quotes', Project: 'Northwind workshop', Goal: 'Run 10 km by June', 'Goal, behind': 'Save €6,000 in 2027', 'Goal, no number yet': 'Learn Portuguese', 'More menu': 'Compare boiler quotes', 'Wait for someone': 'Compare boiler quotes', Labels: 'Compare boiler quotes', 'Writing notes': 'Compare boiler quotes', 'Notes, preview': 'Compare boiler quotes', 'Notes changed elsewhere': 'Compare boiler quotes', 'Finish a project': 'Northwind workshop', Repeat: 'Car inspection', 'Repeat on weekdays': 'Water the plants', 'Repeat, then end': 'Water the plants', 'Repeat at several times': 'Water the plants', 'Repeat every few hours': 'Water the plants', 'Repeat in a month': 'Water the plants', 'Repeat in chosen months': 'Water the plants', 'Repeat, after': 'Oil change', 'On a schedule, late': 'Car inspection', 'After it\'s done': 'Oil change', 'Skip if missed': 'Water the plants', 'Move one time': 'Water the plants', 'Remind me': 'Call the bank about the rate', 'Remind me, when': 'Invite the last guests', 'Choose a place': 'Oil change', 'Choose a place, no map': 'Oil change', 'When it can happen': 'Call the bank about the rate', 'When a project can happen': 'Contoso quote', 'Who it is with': 'Check the numbers together', 'No time in common': 'Check the numbers together' };
   const MORE = { 'More menu': 'menu', 'Wait for someone': 'wait', Labels: 'labels', 'Finish a project': 'finish', Repeat: 'repeat', 'Repeat on weekdays': 'repeat-week', 'Repeat, then end': 'repeat-ends', 'Repeat at several times': 'repeat-times', 'Repeat every few hours': 'repeat-hours', 'Repeat in a month': 'repeat-month', 'Repeat in chosen months': 'repeat-year', 'Repeat, after': 'repeat-after', 'Move one time': 'move-one', 'Remind me': 'remind', 'Remind me, when': 'remind-when', 'Choose a place': 'place', 'Choose a place, no map': 'place-typed', 'When it can happen': 'can-happen', 'When a project can happen': 'can-happen', 'Who it is with': 'people', 'No time in common': 'people-never' };
   screen({
     id: 'item', group: 'Plan', name: 'Task, project or goal', tab: 'Projects',
@@ -3682,6 +3741,7 @@ const Plan = (() => {
       const it = Plan.find(PAGES[state], store);
       it.more = MORE[state];
       if (state === 'No time in common') it.facts = it.facts.map(f => (f[0] === 'Can happen' ? ['Can happen', 'Never: no time in common'] : f));
+      it.writing = { 'Writing notes': 'Write', 'Notes, preview': 'Preview' }[state];
       it.conflict = state === 'Notes changed elsewhere';
       Plan.pages(root, store);
     },

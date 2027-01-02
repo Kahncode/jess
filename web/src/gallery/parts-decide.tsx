@@ -10,7 +10,6 @@ import { CodeInput, Field, JessBar, SecretField, SecretInput } from "@/component
 import { Icon } from "@/components/icon";
 import { GuideResults, SetupGuide } from "@/components/guide";
 import { InjectionCard } from "@/components/injection";
-import { Markdown } from "@/components/markdown";
 import { OutsideLink } from "@/components/outside-link";
 import { Outside } from "@/components/surfaces";
 import { UndoLine } from "@/components/undo-line";
@@ -250,15 +249,6 @@ export function Around() {
           after="Next time I'll just tell you."
           onUndo={ignore}
         />
-      </Part>
-      <Part name="Jess's text, as Markdown: a tag in it is only text">
-        <div className="card">
-          <Markdown
-            text={
-              "The quote is **€4,800**, as in *March*.\n\n- Setup, 4 days\n- Training, 2 days\n\nIt keeps <b>this</b> as text."
-            }
-          />
-        </div>
       </Part>
       <Part name="From outside: never styled as Jess">
         <Outside source="Email from Contoso, 14/12/26">

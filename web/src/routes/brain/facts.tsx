@@ -1,12 +1,13 @@
 // The facts of a page, each with how Jess knows it. What was worked out or claimed can be confirmed or deleted.
 
 import { Button } from "@/components/button";
+import { MarkdownLine } from "@/components/markdown";
 import { Line, Lines, Warning } from "@/components/surfaces";
-import { Inline } from "@/routes/projects/markdown";
+import { plainLine } from "@/lib/markdown";
 import { useFormat } from "@/shell/format";
 import type { Page } from "./data";
 import { useDeciding } from "./use-deciding";
-import { howKnown, lineWords } from "./words";
+import { howKnown } from "./words";
 
 export function Facts({ page }: { page: Page }) {
   const format = useFormat();
@@ -18,14 +19,14 @@ export function Facts({ page }: { page: Page }) {
       {refused && <Warning>{refused}</Warning>}
       <Lines>
         {page.facts.map((fact, i) => {
-          const about = lineWords(fact.text);
+          const about = plainLine(fact.text);
           return (
             <Line
               key={`${String(i)} ${fact.text}`}
               wrap
               main={
                 <span className={`sure ${fact.confidence}`}>
-                  <Inline text={fact.text} />
+                  <MarkdownLine text={fact.text} />
                 </span>
               }
               note={howKnown(format, fact)}

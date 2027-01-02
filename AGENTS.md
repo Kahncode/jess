@@ -93,7 +93,7 @@ Settled in `docs/spec/technical/01-backbone.md` §1.11. Don't substitute or add 
 | Scheduling | OR-Tools CP-SAT                                             | A solver places time slots, never a model              |
 | Recordings | PyAV (FFmpeg's libraries)                                   | Decoded and cut on the server for any speech model (D114) |
 | Files      | pypdf, PDFium (pypdfium2), openpyxl; the standard library for the rest | Read in a process that can reach nothing (D152) |
-| Front end  | React and Vite PWA, Tailwind, TanStack Router and Query, Web Push | One home on desktop and phone, no app stores (D12, D51) |
+| Front end  | React and Vite PWA, Tailwind, TanStack Router and Query, Web Push; `mdast-util-from-markdown` with its GitHub extensions | One home on desktop and phone, no app stores (D12, D51); one parser for every Markdown text (D211) |
 | Live data  | REST and Server-Sent Events                                 | Streams replay from an event log (§1.16)               |
 | Deployment | Docker Compose on a VPS, Tailscale, images on GHCR          | Self-hosted, with a host updater that can roll back    |
 

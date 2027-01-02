@@ -35,7 +35,7 @@ CI runs the generated client's check (`uv run scripts/api_client.py --check`), l
 | `web/src/guides/` | The setup guides: what a guide is (`guide.ts`), one file per thing to set up, and all of them (`all.ts`) ([below](#adding-a-setup-guide)) |
 | `web/src/pencil/` | The pencil: the shapes, the strokes, the moments of DESIGN.md's Motion, and `Marks`, which reads every duration and easing from a token and removes what a component drew when it unmounts |
 | `web/src/gallery/` | The gallery at `/gallery`: every component, state and moment, in development builds only |
-| `web/src/lib/` | Code with no UI: writes (`api.ts`, with the CSRF header and an idempotency key kept across retries), the formatter (`format.ts`), the hours of a week as they are drawn and dragged (`hours.ts`), whether the window is a phone's (`phone.ts`), the read-only state of an update (`updating.ts`), passkeys (`passkeys.ts`, the browser's `navigator.credentials`), the session and what ending it forgets (`session.ts`), where signing in goes on to (`return-to.ts`), leaving for another site's sign-in and coming back (`leaving.ts`), the device's database (`device-db.ts`), what it keeps for offline (`offline.ts`) and what was added until it is sent (`captures-kept.ts`, `captures-send.ts`), the files brought over, sent in pieces (`dump-send.ts`), the microphone (`recorder.ts`), the words said aloud (`spoken.ts`, `say-date.ts`) and their sound (`reading.ts`), the screen kept on meanwhile (`screen-on.ts`), what other apps share (`shared-in.ts`), the `#`, `@` and `p1` of a line (`shortcuts.ts`), pictures (`pictures.ts`), the words alone of Jess's Markdown (`markdown.ts`), the user's theme in this tab (`theme.ts`) |
+| `web/src/lib/` | Code with no UI: writes (`api.ts`, with the CSRF header and an idempotency key kept across retries), the formatter (`format.ts`), the hours of a week as they are drawn and dragged (`hours.ts`), whether the window is a phone's (`phone.ts`), the read-only state of an update (`updating.ts`), passkeys (`passkeys.ts`, the browser's `navigator.credentials`), the session and what ending it forgets (`session.ts`), where signing in goes on to (`return-to.ts`), leaving for another site's sign-in and coming back (`leaving.ts`), the device's database (`device-db.ts`), what it keeps for offline (`offline.ts`) and what was added until it is sent (`captures-kept.ts`, `captures-send.ts`), the files brought over, sent in pieces (`dump-send.ts`), the microphone (`recorder.ts`), the words said aloud (`spoken.ts`, `say-date.ts`) and their sound (`reading.ts`), the screen kept on meanwhile (`screen-on.ts`), what other apps share (`shared-in.ts`), the `#`, `@` and `p1` of a line (`shortcuts.ts`), pictures (`pictures.ts`), the one parser of [Markdown](#markdown) and a text's words alone (`markdown.ts`), the user's theme in this tab (`theme.ts`) |
 | `web/src/styles/index.css` | The one stylesheet: layers, tokens, Tailwind, fonts, base styles, and `components.css` imported in the components layer |
 | `web/src/styles/components.css` | The components' look, plain CSS, also built into `mockups.html`: the one source |
 | `web/tests/` | Tests of the build and the page, not of one module: the built CSS and a theme over it, the production build, `mode.js`, the rules on the components' sources, the mockups page's scripts |
@@ -268,6 +268,26 @@ A journey that fails leaves its trace, its screenshot and the containers' logs i
 - **Only tokens.** No raw color, font, duration or easing in `components.css`, `src/components/` or `src/pencil/`: a new value is a token first. `web/tests/rules.test.ts` checks it, and that only `ApprovalCard` uses the approval frame, filled by `approve-card.tsx` alone (D44).
 - **The gallery** (`/gallery`, development only) shows every component and state, every pencil moment, the colors, type and contrast, with switches for the mode, the phone's width and reduced motion. A new component or variant goes into it in the same change. `web/tests/build.test.ts` checks it isn't in a production build.
 - **Themes.** `web/tests/styles.test.ts` checks that an unlayered theme (`web/tests/fixtures/theme.css`) can change the colors and fonts, a button's look, hide the pencil and animate a done item.
+
+## Markdown
+
+One parser, one renderer and one field serve every screen (D211). Never write another, or a pattern that reads Markdown.
+
+| For | Use |
+| --- | --- |
+| What Jess wrote, on a card or in a chat | `<Markdown text />` (`web/src/components/markdown.tsx`): one paragraph is its text alone, so it sits inside a line |
+| A text that stands by itself, such as notes | `<Markdown page text />`: always blocks. `other`, another version of it, marks the blocks the two don't share |
+| One line of a page, such as a fact | `<MarkdownLine text />`: its marks, never a list or a heading |
+| A row where marks don't fit, or a label | `plainText` (`web/src/lib/markdown.ts`); of the Brain, `plainLine` for a fact and `plainPassage` for a passage found |
+| Writing it | `<MarkdownField label value onChange />` (`web/src/components/markdown-field.tsx`): the draft, the save and its refusals stay the screen's |
+
+- **Dates and amounts** are written before parsing: `<Markdown text={written(format, text)} />`.
+- **A link to a page of the Brain**, `[[Marta]]`, is one only under `PageLinks` (`web/src/components/page-links.ts`),
+  which says which pages there are; a page that isn't there is its name. Without `PageLinks` it stays as typed.
+- **Outside words never go through it:** an email, a file, a web page, a passage or release notes are React's text.
+- **Nothing else is drawn:** the elements are a fixed set, built in React. A link opens only an `http`, `https` or
+  `mailto` address. The security test is in `markdown.test.tsx`; a screen that uses the renderer needs none of its own.
+- **Its look** is `.md` and `.md-field` in `components.css`. In the mockups, `Md` of `text-0-kit.js` draws both.
 
 ## The user's theme
 
