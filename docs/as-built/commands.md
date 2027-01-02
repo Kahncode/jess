@@ -238,6 +238,8 @@ In `jess/commands/`. Every write goes through a command.
 | `mail.propose` | actor Jess: [the sorting of new mail](mail-sorting.md) |
 | `mail.correct` | [the sorting of new mail](mail-sorting.md) |
 | `mail.read_anyway` | [the sorting of new mail](mail-sorting.md) |
+| `auto_reply.record` | actor Jess: [the automatic reply](effects.md#the-automatic-reply) an effect set |
+| `auto_reply.close_cards` | actor Jess: [questions about it](effects.md#the-automatic-reply) that no longer fit |
 | `mail.record_move` | actor Jess: the emails an effect [archived or labelled](effects.md#archiving-and-labelling-emails) |
 | `mail.close_cards` | actor Jess: the cards of a [draft](mail-replies.md#in-your-mailbox) settled in the mailbox |
 | `mail.end_wait` | actor Jess: [what an answer ends](mail-follow-ups.md#what-ends-by-itself) |

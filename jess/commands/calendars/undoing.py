@@ -52,7 +52,11 @@ def _by_event(rows: Sequence[CalendarWrite]) -> list[_Written]:
 async def undo_change_set(
     session: AsyncSession, client: SecretsClient, change_set_id: UUID, *, actor: Actor, now: datetime
 ) -> UUID:
-    """Undo a change set, its events and the emails it moved and the automatic reply it set included, and return the undo's. For whatever undoes on your word."""
+    """
+    Undo a change set, with its events, the emails it moved and the automatic reply it set, and return the undo's.
+
+    For whatever undoes on your word.
+    """
     # The events of what a finished task freed are written after its change set (`jess.commands.planning.freeing`)
     await lock_undo(session, change_set_id)
     if moves := await moved_by(session, change_set_id):

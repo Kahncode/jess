@@ -8,6 +8,7 @@ D15, D16, D18, D117 to D121).
 - How to add an effect: [the guide](../guides/agent-runs.md#effects).
 - The real ones are [your own events](#your-own-events),
   [archiving and labelling emails](#archiving-and-labelling-emails),
+  [the automatic reply](#the-automatic-reply),
   [writing a reply and sending an email](mail-replies.md), and
   [using a tool of a connected server](services.md#in-a-run).
 - **What an effect declares** (`actions.py`): its action, connection, space, target with its version, recipients, free
@@ -77,9 +78,10 @@ D15, D16, D18, D117 to D121).
   - `jess` passes the grant and all the rules on just before the effect, never for a run. It answers 403
     `effect_not_allowed` otherwise.
   - It takes `jess`'s word for what the request does, and that a request is an effect at all, except for a write to a
-    Google calendar, a change to where emails are, an email that is sent, a change to a file in Drive and a call of a
-    server's tool, whose content it compares with what was allowed ([your own events](#your-own-events),
-    [your emails](#archiving-and-labelling-emails), [Drive](drive.md#what-the-vault-lets-through),
+    Google calendar, a change to where emails are, an email that is sent, the automatic reply, a change to a file in
+    Drive and a call of a server's tool, whose content it compares with what was allowed
+    ([your own events](#your-own-events), [your emails](#archiving-and-labelling-emails),
+    [the automatic reply](#the-automatic-reply), [Drive](drive.md#what-the-vault-lets-through),
     [servers](services.md#requests)).
 - **Jess's own actions** (`OWN_ACTIONS`): what it may [add without asking](captures.md#adding-without-asking), under the
   connection `jess`, and the [kinds of work it may take](work-offers.md#learning), each in its own space (`space_id` of
@@ -352,3 +354,34 @@ yours on them. No tool offers them to a run: code calls `organize`.
   undone.
 - **Tests:** `tests/test_mail_organizing.py` (from the card to the fake Gmail and back) and
   `tests/test_google_mail_moves.py` (what `secrets` refuses).
+
+## The automatic reply
+
+Gmail's own automatic reply while you are away (features §7b, D207; migration 0137; `jess/commands/auto_reply/`,
+`jess/tools/auto_reply.py`). Gmail sends it: Jess only asks, then sets it.
+
+- **Always a card:** `mail.auto_reply` turns it on and `mail.auto_reply_off` turns it off. Both have the ceiling "ask",
+  so no rule can be given, and no card offers to stop asking. The card has the account, the dates, who gets it, the
+  whole text and what is in Gmail now. No answer is a no.
+- **In a chat only:** the tools `mail_auto_reply` and `mail_auto_reply_off`. After `time_off_add`, the answer names the
+  space's accounts, so Jess offers a reply in one line. Whole days, where you are: it stops at the midnight after the
+  last one, shown as 23:59.
+- **The text** is written by the `drafting` role in your language and the way you write, for that account
+  (`writing.py`). A change to it goes through the same tool, with a new card.
+- **Who gets it:** everyone who writes, your contacts alone, or your organization alone for a work account.
+- **One you set in Gmail** is read before the card and again before the change: another one by then asks again.
+- **Without the permission,** or with the switch off, the tool still writes the text, and gives it with Gmail's page
+  for you to turn it on there.
+- **What `secrets` checks itself** (`jess_secrets/google/auto_reply.py`): a grant, never a rule, for exactly this reply,
+  and that turning it on writes plain text, turning it off leaves it off.
+- **Undo:** each change is a row of `auto_replies`, in a change set of its own (`auto_reply.record`). Undo in Activity
+  puts back the whole reply that was there, by a grant of its own for `mail.auto_reply_back`. One you changed in Gmail
+  since refuses it (`changed_since`); a mailbox that can't be changed answers 409 `auto_reply_not_put_back`.
+- **When the time off changes** (`following.py`): a reply is tied to the space's time off that shares its days. When
+  that one moves, ends early or is gone, the run `auto_reply.follow_run` raises a card.
+  - It asks to change the dates, with the text written again, or to turn it off when the time off is over or gone.
+  - Nothing changes before your yes. Each new time is asked about once, and a card that no longer fits closes.
+  - When the mailbox doesn't answer, it looks again in an hour. A reply you turned off in Gmail is left alone, and so is
+    one Jess never set.
+- **Tests:** `tests/test_auto_reply.py` (from the chat to the fake Gmail and back, and the time off that moves) and
+  `tests/test_google_auto_reply.py` (what `secrets` refuses).
