@@ -39,7 +39,7 @@ _AS_TEXT = {
     # Its first sheet alone
     f"{_OWN}spreadsheet": "text/csv",
 }
-_NEEDS = {DriveAction.CREATE: Permission.DRIVE_FILES}
+_NEEDS = {DriveAction.CREATE: Permission.DRIVE_FILES, DriveAction.ANSWER: Permission.DRIVE_FILES}
 
 
 class _Shortcut(BaseModel):

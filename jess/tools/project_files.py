@@ -14,11 +14,13 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from jess.commands.effects.requesting import RequestEffect
 from jess.commands.layer import Actor, CommandError, execute
+from jess.commands.project_files.at_work import file_at_work, look_again
 from jess.commands.project_files.commands import SaveProjectFile, staged
-from jess.commands.project_files.of_runs import check_project, file_of_run, projects_of_run
+from jess.commands.project_files.of_runs import check_project, projects_of_run
 from jess.commands.project_files.paths import MAX_PATH
-from jess.commands.project_files.places import Made, OldVersionError
+from jess.commands.project_files.places import AsksFirstError, Made, OldVersionError, PlaceFailedError
 from jess.commands.project_files.reading import MadeBy, ProjectFileView, open_project_file
 from jess.commands.project_files.rows import project, rows_of
 from jess.commands.workspaces.kept import is_tainted
@@ -28,7 +30,16 @@ from jess.outside.sources import Whose, declare
 from jess.settings import get_settings
 from jess.tools.asking import NoArguments
 from jess.tools.code import Path
+from jess.tools.effects import EffectResult
 from jess.tools.files import NotTextError, content_of, put_file
+from jess.tools.project_files_shared import (
+    NotReadError,
+    TakesAYesError,
+    WithFile,
+    asking_for_permission,
+    beside,
+    save_asking,
+)
 from jess.tools.registry import NOT_SUB_RUNS, Call, Result, tool
 from jess.tools.sandboxed import ASKS_FOR_ROOM, opened
 
@@ -41,12 +52,6 @@ class TooLargeError(CommandError):
 
     def __init__(self) -> None:
         super().__init__("This file is larger than all the files of a task may be: the user has to open it")
-
-
-class NotReadError(CommandError):
-    """As `OldVersionError`, without the version the file has now: the run would save over what it never read."""
-
-    code = OldVersionError.code
 
 
 class ProjectFileHere(BaseModel):
@@ -64,6 +69,8 @@ class FilesOfProject(BaseModel):
     files: list[ProjectFileHere]
     # How many more there are
     more: int
+    # Why its place couldn't be looked at, so these are as last seen. Null: it was
+    unread: str | None
 
 
 class ProjectFilesHere(BaseModel):
@@ -77,7 +84,7 @@ class ReadWanted(BaseModel):
     start: Annotated[int, Field(ge=0)] = 0
 
 
-class ProjectFileText(BaseModel):
+class ProjectFileText(WithFile):
     item_id: UUID
     # What a save of this file starts from
     version: str
@@ -94,7 +101,7 @@ class TakeWanted(BaseModel):
     task_path: Path
 
 
-class Taken(BaseModel):
+class Taken(WithFile):
     item_id: UUID
     version: str
     size_bytes: int
@@ -129,10 +136,10 @@ class SavedFile(BaseModel):
 
 
 declare(ProjectFileHere, Whose.ROW, "made_by")
-declare(FilesOfProject, Whose.PART)
+declare(FilesOfProject, Whose.PART, "unread")
 declare(ProjectFilesHere, Whose.YOURS)
 declare(ProjectFileText, Whose.ROW, "version")
-declare(Taken, Whose.YOURS)
+declare(Taken, Whose.ROW, "version")
 declare(SavedFile, Whose.YOURS)
 
 
@@ -146,11 +153,20 @@ declare(SavedFile, Whose.YOURS)
 async def list_files(call: Call, _: NoArguments) -> Result:
     found: list[FilesOfProject] = []
     async with call.transaction() as session:
-        for project_id in await projects_of_run(session, call.held):
+        projects = await projects_of_run(session, call.held)
+    for project_id in projects:
+        unread = None
+        try:
+            async with asking_for_permission(call), call.held.record.transaction() as session:
+                await look_again(session, project_id)
+        except PlaceFailedError as error:
+            unread = str(error)
+        async with call.transaction() as session:
             rows = await rows_of(session, project_id)
             views = [ProjectFileView.of(each).model_dump() for each in rows[:_MOST_LISTED]]
             files = [ProjectFileHere.model_validate({**each, "file_id": each["id"]}) for each in views]
-            found.append(FilesOfProject(item_id=project_id, files=files, more=max(len(rows) - _MOST_LISTED, 0)))
+            more = max(len(rows) - _MOST_LISTED, 0)
+            found.append(FilesOfProject(item_id=project_id, files=files, more=more, unread=unread))
     return Result(f"Listed {sum(len(each.files) for each in found)} files", ProjectFilesHere(projects=found))
 
 
@@ -162,9 +178,9 @@ async def list_files(call: Call, _: NoArguments) -> Result:
     answers=ProjectFileText,
 )
 async def read_file(call: Call, wanted: ReadWanted) -> Result:
-    async with call.transaction() as session:
-        row = await file_of_run(session, call.held, wanted.file_id)
-        held = await open_project_file(session, row)
+    async with asking_for_permission(call), call.held.record.transaction() as session:
+        work = await file_at_work(session, call.held, wanted.file_id)
+        row, held = work.row, await open_project_file(session, work.row)
     text = await asyncio.to_thread(_part, held, wanted.start)
     following = wanted.start + _READ_AT_ONCE if len(text) > _READ_AT_ONCE else None
     shown = ProjectFileText(
@@ -173,6 +189,7 @@ async def read_file(call: Call, wanted: ReadWanted) -> Result:
         text=text[:_READ_AT_ONCE],
         next_start=following,
         untrusted=row.untrusted,
+        **dict(beside(work)),
     )
     return Result("Read a file of the project", shown)
 
@@ -200,8 +217,9 @@ def _part(held: OpenFile, start: int) -> str:
     commands=ASKS_FOR_ROOM,
 )
 async def take_file(call: Call, wanted: TakeWanted) -> Result:
-    async with call.transaction() as session:
-        row = await file_of_run(session, call.held, wanted.file_id)
+    async with asking_for_permission(call), call.held.record.transaction() as session:
+        work = await file_at_work(session, call.held, wanted.file_id)
+        row = work.row
         # A run holds the task's files in memory, never more than twice this
         if row.size_bytes > 2 * get_settings().workspaces.max_mb * MEGABYTE:
             raise TooLargeError
@@ -209,7 +227,8 @@ async def take_file(call: Call, wanted: TakeWanted) -> Result:
     with held.file:
         content = await asyncio.to_thread(held.file.read)
     await put_file(call, wanted.task_path, content, outside=row.untrusted)
-    taken = Taken(item_id=row.project_id, version=row.version, size_bytes=len(content), untrusted=row.untrusted)
+    about = {"item_id": row.project_id, "version": row.version, "untrusted": row.untrusted}
+    taken = Taken(**about, size_bytes=len(content), **dict(beside(work)))
     return Result("Put a file of the project with the task's", taken)
 
 
@@ -224,11 +243,40 @@ async def take_file(call: Call, wanted: TakeWanted) -> Result:
     commands=(SaveProjectFile,),
 )
 async def save_file(call: Call, wanted: SaveWanted) -> Result:
-    content, outside = (wanted.text or "").encode(), False
-    if wanted.task_path is not None:
-        before = await opened(call, to_read=True)
-        content, outside = content_of(before, wanted.task_path), before.tainted
-    async with call.transaction() as session:
+    content, outside = await _content(call, wanted)
+    try:
+        return await _saved(call, wanted, content, outside=outside)
+    except AsksFirstError as error:
+        raise TakesAYesError(error) from error
+
+
+@tool(
+    "project_files_save_asking",
+    "The same as project_files_save, for a text file it refused as `asks_first`: one that others see in Drive, or a"
+    " Google document, in Markdown. Made at once, or asked with a card.",
+    SaveWanted,
+    answers=(SavedFile, EffectResult),
+    given_to=NOT_SUB_RUNS,
+    commands=(SaveProjectFile, RequestEffect),
+)
+async def save_file_asking(call: Call, wanted: SaveWanted) -> Result:
+    content, outside = await _content(call, wanted)
+    try:
+        return await _saved(call, wanted, content, outside=outside)
+    except AsksFirstError as error:
+        return await save_asking(call, error, wanted.project_id, wanted.path, wanted.from_version, content)
+
+
+async def _content(call: Call, wanted: SaveWanted) -> tuple[bytes, bool]:
+    """And whether someone else's words are in it."""
+    if wanted.task_path is None:
+        return (wanted.text or "").encode(), False
+    before = await opened(call, to_read=True)
+    return content_of(before, wanted.task_path), before.tainted
+
+
+async def _saved(call: Call, wanted: SaveWanted, content: bytes, *, outside: bool) -> Result:
+    async with asking_for_permission(call), call.transaction() as session:
         await check_project(session, call.held, wanted.project_id)
         of_project = await project(session, wanted.project_id)
         made = Made("jess", untrusted=outside or await is_tainted(session, call.held))
@@ -239,7 +287,7 @@ async def save_file(call: Call, wanted: SaveWanted) -> Result:
             )
             done = await execute(session, new, actor=Actor.JESS)
         except OldVersionError as error:
-            raise NotReadError(str(error)) from error
+            raise NotReadError from error
         finally:
             await asyncio.to_thread(path.unlink, missing_ok=True)
     file = done.value

@@ -33,7 +33,9 @@ _NEVER = frozenset(
         "import_look",
         "import_read",
         # With the user's words in a chat, and a script of its own
+        "project_files_answer",
         "project_files_save",
+        "project_files_save_asking",
         "project_files_take",
         "rules_propose_own_words",
         "scripts_find",

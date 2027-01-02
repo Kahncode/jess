@@ -13,7 +13,7 @@ from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.templates import Fact, PlainText
-from jess.commands.drive.opening import open_files
+from jess.commands.drive.opening import NoAnswerFromDriveError, open_files
 from jess.commands.effects.actions import (
     Declared,
     Doing,
@@ -24,7 +24,6 @@ from jess.commands.effects.actions import (
     register_effect,
 )
 from jess.commands.effects.limits import Limit
-from jess.commands.layer import CommandError
 from jess.commands.own_events.saying import named, plain
 from jess.providers.files import FileChangedError, FilesProvider, StoredFile
 from jess.providers.problems import PermissionMissingError, ProviderError, UnreachableError
@@ -54,15 +53,6 @@ def _brief(name: str) -> str:
     """For a title with two names."""
     name = plain(name) or "Untitled"
     return f'"{name if len(name) <= _BRIEF else name[: _BRIEF - 1].rstrip() + "…"}"'
-
-
-class NoAnswerFromDriveError(CommandError):
-    """It may have been made: only Drive tells, so the effect is `uncertain`."""
-
-    code = "drive_no_answer"
-
-    def __init__(self) -> None:
-        super().__init__("Drive didn't answer")
 
 
 class Filing(Effect):
@@ -201,17 +191,26 @@ class CreateFile(Filing):
         return [Fact(label="Folder", value=plain(self.folder_name or "The top of your Drive")[:_SHOWN] or "Untitled")]
 
 
-class _OfFile(Filing):
+class OfFile(Filing):
     file_id: FileId
 
 
 @register_effect
-class ChangeFile(_OfFile):
+class ChangeFile(OfFile):
     action = DriveAction.CHANGE.value
     does = "change files in Drive"
     happened, did_not = "It changed", "It didn't"
     yes_label, no_label = "Change it", "Leave it"
     text: Annotated[str, Field(max_length=MOST_TEXT)]
+    # Drive's version of what the text was written from. With one, an edit since ends it: it is never asked again
+    from_version: str | None = None
+
+    async def read_target(self, doing: Doing) -> TargetState | None:
+        target = await super().read_target(doing)
+        if target is not None and self.from_version not in {None, target.version}:
+            words = "The file was changed since I read it"
+            raise EffectFailedError(words)
+        return target
 
     def change(self) -> FileChange:
         return FileChange(action=DriveAction.CHANGE, file=self.file_id, text=digest_of_text(self.text))
@@ -224,7 +223,7 @@ class ChangeFile(_OfFile):
 
 
 @register_effect
-class MoveFile(_OfFile):
+class MoveFile(OfFile):
     action = DriveAction.MOVE.value
     does = "move files in Drive"
     happened, did_not = "It moved", "It didn't"
@@ -247,7 +246,7 @@ class MoveFile(_OfFile):
 
 
 @register_effect
-class ShareFile(_OfFile):
+class ShareFile(OfFile):
     action = DriveAction.SHARE.value
     limit = Limit.EACH_TIME
     does = "share files in Drive"
@@ -277,7 +276,7 @@ class ShareFile(_OfFile):
 
 
 @register_effect
-class DeleteFile(_OfFile):
+class DeleteFile(OfFile):
     action = DriveAction.DELETE.value
     limit = Limit.EACH_TIME
     does = "delete files in Drive"

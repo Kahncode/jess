@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict
 
 from jess.providers.writing import WriteError
 
+GOOGLE_DOCUMENT = "application/vnd.google-apps.document"
+
 
 class SeenByOthersError(WriteError):
     """Others see the file, or the folder it goes in: writing there takes your yes."""

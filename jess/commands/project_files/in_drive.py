@@ -54,7 +54,7 @@ from jess.data_files import OpenFile
 from jess.db.database import on_failure
 from jess.db.project_file_models import ProjectFile
 from jess.providers.files import MOST_BYTES
-from jess.providers.project_files import FileInFolder, SeenByOthersError
+from jess.providers.project_files import GOOGLE_DOCUMENT, FileInFolder, SeenByOthersError
 
 _SHARED = "Others see this in Drive, so I save there only once you said yes"
 _DOCUMENT = "This is a Google document, which has no version I can keep: I write in it only once you said yes"
@@ -224,7 +224,6 @@ class InDrive(Place):
                 listing.folders[here] = await self._asking(
                     project_id,
                     lambda inside=inside, name=here[-1]: drive.files.make_folder(name, inside),
-                    folder=inside,
                 )
             folder = listing.folders[here]
         return folder
@@ -243,11 +242,11 @@ class InDrive(Place):
         """A new version, unless the file holds the same already."""
         drive = await self._drive(project_id)
         if file.own_document:
-            raise AsksFirstError(_DOCUMENT, drive.account.id, file_id=file.external_id)
+            raise AsksFirstError(_DOCUMENT, drive.account.id, file_id=_as_text(file))
         if hashlib.md5(content).hexdigest() == file.md5:  # noqa: S324 - as Google names what is in a file
             return Kept(was.path, was.version, len(content))
         new = await self._asking(
-            project_id, lambda: drive.files.save(file.external_id, file.version, content), file=file.external_id
+            project_id, lambda: drive.files.save(file.external_id, file.version, content), file=_as_text(file)
         )
 
         async def take_back() -> None:
@@ -284,6 +283,11 @@ class InDrive(Place):
                 return await write()
         except SeenByOthersError as error:
             raise AsksFirstError(_SHARED, drive.account.id, file_id=file, folder_id=folder) from error
+
+
+def _as_text(file: FileInFolder) -> str | None:
+    """Its id, when an effect can write it (`jess.commands.drive.filing.ChangeFile`)."""
+    return file.external_id if file.kind == GOOGLE_DOCUMENT or file.kind.startswith("text/") else None
 
 
 async def _ended(doing: Awaitable[object]) -> None:

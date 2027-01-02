@@ -85,9 +85,10 @@ class CantKeepError(CommandError):
 
 class AsksFirstError(CantKeepError):
     """
-    Saving it there takes your yes: an effect makes it, or you do in Drive.
+    Saving it there takes your yes.
 
-    `file_id`, or for a new one `folder_id`, and its account: what the effect is about.
+    `file_id`, or for a new one `folder_id`, and its account: what the effect is about. Neither: no effect makes it, so
+    you do in Drive.
     """
 
     code = "asks_first"
@@ -110,14 +111,15 @@ class NotAllowedInDriveError(PlaceFailedError):
         self.permission = permission
         self.connection_id = connection_id
         self.account = account
-        needs = _NEEDS.get(permission, "see what is in the project's folder")
-        super().__init__(f"I need your permission to {needs}: allow it for {account}, in Settings, Connections")
+        self.needs = _NEEDS[permission]
+        super().__init__(f"I need your permission to {self.needs}: allow it for {account}, in Settings, Connections")
 
     def details(self) -> dict[str, Any]:
         return {"permission": self.permission.value, "connection_id": str(self.connection_id)}
 
 
 _NEEDS = {
+    Permission.DRIVE_READ: "see the folders you pick in your Drive",
     Permission.DRIVE_FILES: "keep files of my own in your Drive",
     Permission.DRIVE_WRITE: "write in the folders you pick in your Drive",
 }
