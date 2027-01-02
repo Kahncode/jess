@@ -24,6 +24,7 @@ export type Panel =
   | "place"
   | "can-happen"
   | "people"
+  | "measure"
   | null;
 
 const FAILED = "That didn't go through. Try again.";

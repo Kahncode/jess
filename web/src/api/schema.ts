@@ -11943,6 +11943,8 @@ export interface components {
             name: string;
             /** Page */
             page: string | null;
+            /** Start */
+            start: number | null;
             /** Tool Id */
             tool_id: string | null;
             /** Unit */

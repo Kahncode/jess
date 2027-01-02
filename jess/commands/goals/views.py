@@ -30,6 +30,8 @@ _MOST_READINGS = 100
 class MeasureView(BaseModel):
     name: str
     unit: str | None
+    # Where it starts, as it was set. Null: at its first reading
+    start: float | None
     method: Method
     asked_every: ReviewRhythm | None
     page: str | None

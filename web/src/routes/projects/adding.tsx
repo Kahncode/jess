@@ -1,8 +1,7 @@
 // Adding by hand (plan-projects.js): a task, project or goal from its name alone. Enter adds it and leaves the field
 // empty and in focus for the next one; the project or space chosen stays.
 
-import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type SubmitEvent, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
@@ -10,17 +9,13 @@ import { Segmented } from "@/components/segmented";
 import { Warning } from "@/components/surfaces";
 import { spacesQuery } from "@/shell/queries";
 import { isProject, type Item } from "./data";
+import { EMPTY } from "./goals/measure-draft";
+import { MeasureFields } from "./goals/measure-fields";
+import { measureText } from "./goals/words";
 import { MenuButton } from "./menu";
 import { OPEN } from "./search";
+import { type Draft, type Kind, KINDS, type Place, useAdding } from "./use-adding";
 import { length } from "./words";
-import { type NewItem, useItemWrites } from "./writes";
-
-const KINDS = [
-  { id: "task", label: "Task" },
-  { id: "project", label: "Project" },
-  { id: "goal", label: "Goal" },
-] as const;
-type Kind = (typeof KINDS)[number]["id"];
 
 const EXAMPLES: Record<Kind, string> = {
   task: "Call the plumber",
@@ -37,18 +32,21 @@ export interface AddingProps {
   onClose: () => void;
 }
 
-function Value({ name, text }: { name: string; text: string }) {
+function Value({
+  name,
+  text,
+  icon = "down",
+}: {
+  name: string;
+  text: string;
+  icon?: "down" | "close";
+}) {
   return (
     <>
       <span className="muted">{name}</span> {text}
-      <Icon name="down" />
+      <Icon name={icon} />
     </>
   );
-}
-
-interface Place {
-  project: string | null;
-  space: string | null;
 }
 
 function PlaceFields({
@@ -101,63 +99,23 @@ function PlaceFields({
   );
 }
 
-/** Where an item goes when no space was chosen, waiting for the spaces while they load. */
-async function firstSpace(queryClient: QueryClient): Promise<string> {
-  const [first] = await queryClient.query({ ...spacesQuery, staleTime: "static" });
-  if (!first) throw new Error("There is no space to add to");
-  return first.id;
-}
-
-interface Draft {
-  name: string;
-  kind: Kind;
-  place: Place;
-  due: string;
-  takes: number | null;
-}
-
-/**
- * What the form holds, and adding it: the name empties at once, and the write goes on without it, once the spaces are
- * there. What fails comes back into the form, unless the next one is being written, and is named in `failed`.
- */
-function useAdding(project: string | undefined, space: string | null) {
-  const writes = useItemWrites();
-  const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<Draft>({
-    name: "",
-    kind: "task",
-    place: { project: project ?? null, space },
-    due: "",
-    takes: null,
-  });
-  const [failed, setFailed] = useState<readonly string[]>([]);
-  const create = async (title: string, { kind, place, due, takes }: Draft) => {
-    const inProject = kind === "task" ? place.project : null;
-    const where = inProject
-      ? { parent_id: inProject }
-      : { space_id: place.space ?? (await firstSpace(queryClient)) };
-    const body: NewItem = {
-      title,
-      body: "",
-      preset: kind,
-      ...where,
-      ...(due ? { due } : {}),
-      ...(takes && kind === "task" ? { estimate_min: takes } : {}),
-    };
-    await writes.create(body);
-  };
-  const add = (event: SubmitEvent) => {
-    event.preventDefault();
-    const title = draft.name.trim();
-    if (!title) return;
-    setDraft({ ...draft, name: "", due: "", takes: null });
-    setFailed((names) => names.filter((name) => name !== title));
-    create(title, draft).catch(() => {
-      setDraft((now) => (now.name ? now : draft));
-      setFailed((names) => [...names, title]);
-    });
-  };
-  return { draft, setDraft, failed, add };
+/** Opens how it is measured; pressed again, it is left for Jess to ask. */
+function MeasureButton({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => void }) {
+  const { measure } = draft;
+  const said = measure?.name.trim();
+  const text = said ? measureText({ name: said, unit: measure?.unit.trim() ?? null }) : "Not set";
+  return (
+    <button
+      type="button"
+      className="btn sm"
+      aria-expanded={measure !== null}
+      onClick={() => {
+        setDraft({ ...draft, measure: measure ? null : EMPTY });
+      }}
+    >
+      <Value name="Measure" text={text} icon={measure ? "close" : "down"} />
+    </button>
+  );
 }
 
 function Details({
@@ -190,6 +148,7 @@ function Details({
           }}
         />
       </label>
+      {kind === "goal" && <MeasureButton draft={draft} setDraft={setDraft} />}
       {kind === "task" && (
         <MenuButton
           label="Takes"
@@ -209,7 +168,7 @@ function Details({
 }
 
 export function Adding({ items, project, space, onClose }: AddingProps) {
-  const { draft, setDraft, failed, add } = useAdding(project, space);
+  const { draft, setDraft, failed, problem, add } = useAdding(project, space);
   return (
     <form className="card p-adding" aria-label="Add" onSubmit={add}>
       <Segmented
@@ -235,6 +194,15 @@ export function Adding({ items, project, space, onClose }: AddingProps) {
         />
       </span>
       <Details draft={draft} setDraft={setDraft} items={items} />
+      {draft.kind === "goal" && draft.measure && (
+        <MeasureFields
+          draft={draft.measure}
+          onDraft={(measure) => {
+            setDraft({ ...draft, measure });
+          }}
+        />
+      )}
+      {problem && <Warning>{problem}</Warning>}
       {failed.length > 0 && (
         <Warning>
           I couldn&apos;t add {failed.map((name) => `"${name}"`).join(", ")}. Try again.

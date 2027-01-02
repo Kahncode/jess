@@ -20,9 +20,11 @@ import { lastDone, onDay, repeatsFact } from "../repeats";
 import { OPEN, owners } from "../search";
 import { canHappenQuery } from "../when/data";
 import { canHappenFact, listed, unknownText } from "../when/words";
-import { dueDay, length, ownerWord } from "../words";
+import { MeasurePart } from "../goals/facts";
+import { useMeasureFacts } from "../goals/use-facts";
+import { dueDay, ownerWord, takesWords } from "../words";
 import { type Changes, useItemWrites } from "../writes";
-import { hasHours } from "./more";
+import { hasHours, type More } from "./more";
 
 type Priority = Schemas["Priority"];
 const PRIORITIES: { id: Priority; label: string }[] = [
@@ -67,6 +69,7 @@ function useFacts(item: Detail): [string, ReactNode][] {
   const { data: spaces = [] } = useQuery(spacesQuery);
   const canHappen = useCanHappen(item);
   const rules = useRuleFacts(item);
+  const measure = useMeasureFacts(item);
   const series = item.repeat.series;
   const last = series?.kind === "after_done" ? lastDone(format, item.repeat.occurrences) : null;
   const facts: [string, ReactNode][] = [
@@ -76,8 +79,9 @@ function useFacts(item: Detail): [string, ReactNode][] {
     ["With", listed(item.people.map((person) => person.name)) || null],
     ["Project", item.parent?.title ?? null],
     ["Space", spaces.find((s) => s.id === item.space_id)?.name ?? null],
+    ...measure,
     [item.preset === "goal" ? "By" : "Due", item.due ? dueDay(format, item.due) : null],
-    ["Takes", item.estimate_min ? length(item.estimate_min) : null],
+    ["Takes", takesWords(item)],
     ...canHappen,
     ...rules,
     ["Where", item.place ? <Where place={item.place} /> : null],
@@ -229,7 +233,7 @@ function FactsForm({ item, onDone }: { item: Detail; onDone: () => void }) {
   );
 }
 
-export function Facts({ item }: { item: Detail }) {
+export function Facts({ item, more }: { item: Detail; more: More }) {
   const facts = useFacts(item);
   const [editing, setEditing] = useState(false);
   const editable = item.status !== "dropped";
@@ -266,6 +270,7 @@ export function Facts({ item }: { item: Detail }) {
           ))}
         </dl>
       )}
+      {!editing && <MeasurePart item={item} more={more} />}
     </section>
   );
 }

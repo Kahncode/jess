@@ -9,6 +9,7 @@ import { useDrawn } from "@/pencil/use-marks";
 import { useFormat } from "@/shell/format";
 import { useAssistant } from "@/lib/theme";
 import type { Arranged, Group, Item } from "./data";
+import { GoalRow } from "./goals/row";
 import { NextStepLine } from "./next-step";
 import { dueDay, length, progressOf, whoOf } from "./words";
 
@@ -132,11 +133,10 @@ function GroupProgress({ project }: { project: Item }) {
   const words = progressOf(project);
   if (!words) return null;
   if (!words.part) return <span className="small muted num">{words.count}</span>;
-  const width = words.part.total ? (words.part.done / words.part.total) * 100 : 0;
   return (
     <span className="p-progress">
       <span className="meter" aria-hidden="true">
-        <i style={{ width: `${String(width)}%` }} />
+        <i style={{ width: `${String(words.part.share * 100)}%` }} />
       </span>
       <span className="small muted num">{words.count}</span>
     </span>
@@ -193,22 +193,6 @@ function GroupView({ group, shown, ticked, actions }: GroupProps) {
         ))}
       </div>
     </details>
-  );
-}
-
-function GoalRow({ goal, current, onOpen }: { goal: Item; current: boolean; onOpen: () => void }) {
-  return (
-    <button
-      type="button"
-      className="p-goal"
-      data-row={goal.id}
-      aria-current={current ? "true" : undefined}
-      onClick={onOpen}
-    >
-      <span className="p-title">{goal.title}</span>
-      <span className="small muted grow">Goal</span>
-      <NextStepLine item={goal} />
-    </button>
   );
 }
 
