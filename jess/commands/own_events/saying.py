@@ -11,6 +11,8 @@ from shared.calendar_contract import EventTime
 
 _DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 _TITLE, _VALUE = 60, 200
+# Of a name in a title that has two
+BRIEF = 45
 # Of an action, on its card
 MOST_FACTS = 12
 
@@ -23,6 +25,12 @@ def plain(text: str) -> str:
 def named(title: str) -> str:
     title = plain(title) or "No title"
     return f'"{title if len(title) <= _TITLE else title[: _TITLE - 1].rstrip() + "…"}"'
+
+
+def named_briefly(name: str) -> str:
+    """For a title with two names."""
+    name = plain(name) or "Untitled"
+    return f'"{name if len(name) <= BRIEF else name[: BRIEF - 1].rstrip() + "…"}"'
 
 
 def day_name(day: date) -> str:

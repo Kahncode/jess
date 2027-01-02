@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.connections.broker import calendars_through, contacts_through
 from jess.commands.connections.commands import RecordProblem, SaveCalendars, SaveSignIn
+from jess.commands.connections.drive_card import close_allowed
 from jess.commands.connections.incidents import follow_health
 from jess.commands.connections.views import read_connection, read_row, vault_name
 from jess.commands.decisions.views import database_now
@@ -117,7 +118,9 @@ async def save_account(
     # What changes from now on is what you missed (`jess.commands.accounts.catching_up`)
     missed = update(ConnectionRead).where(ConnectionRead.connection_id == connection_id).values(changed=0)
     await session.execute(missed)
-    return await execute(session, signed_in, actor=Actor.YOU)
+    saved = await execute(session, signed_in, actor=Actor.YOU)
+    await close_allowed(session, connection_id, account.granted)
+    return saved
 
 
 async def read_account(

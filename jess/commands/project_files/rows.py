@@ -17,7 +17,7 @@ from jess.commands.items.common import Preset
 from jess.commands.layer import Actor, ChangeSetRow, NotFoundError, recording
 from jess.commands.project_files.choosing import place_for
 from jess.commands.project_files.in_jess import files_repo, in_files
-from jess.commands.project_files.places import Kept, Made, NoSuchProjectFileError, place_of
+from jess.commands.project_files.places import JESS, Kept, Made, NoSuchProjectFileError, place_of
 from jess.db.models import Item
 from jess.db.pause import refuse_while_read_only
 from jess.db.project_file_models import ProjectFile
@@ -74,35 +74,45 @@ def _as_kept(kept: Kept, made: Made) -> dict[str, object]:
     return of_file | {"made_by": made.by, "untrusted": made.untrusted}
 
 
-async def settle(session: AsyncSession, project_id: UUID) -> None:
-    """Record what its places have that Jess didn't do, as yours. Its files are this transaction's from now on."""
+async def settle(session: AsyncSession, project_id: UUID, only: str | None = None) -> None:
+    """
+    Record what its places have that Jess didn't, as yours unless Jess made it by an effect. Its files are this transaction's from now on.
+
+    `only`: in this place alone.
+    """
     of_project = await lock_files(session, project_id)
     rows = await rows_of(session, project_id)
     row = ChangeSetRow(Actor.YOU, f'Outside edit: files of "{of_project.title}"', of_run=False)
     row.space_id = of_project.space_id
     async with recording(session, row):
         for name in {await place_for(session, of_project), *(each.place for each in rows)}:
+            if only not in {None, name}:
+                continue
             known = {each.path: each for each in rows if each.place == name}
             versions = {path: each.version for path, each in known.items()}
             here = {each.path: each for each in await place_of(session, name).files(project_id, versions)}
+            elsewhere = {each.path for each in rows if each.place != name}
             for path, kept in here.items():
+                if path in elsewhere and path not in known:
+                    # What it was before it moved, or another of the same name: the project has one of each
+                    continue
                 if (was := known.get(path)) is None:
-                    await add_row(session, project_id, name, kept, _YOURS)
+                    await add_row(session, project_id, name, kept, kept.made or _YOURS)
                 elif was.version != kept.version:
-                    await change_row(session, was.id, kept, _YOURS)
+                    await change_row(session, was.id, kept, kept.made or _YOURS)
             gone = [each.id for path, each in known.items() if path not in here]
             await session.execute(delete(ProjectFile).where(ProjectFile.id.in_(gone)))
 
 
 async def settle_all(session: AsyncSession) -> None:
-    """Each night, before the backup: every project that has files, or a folder."""
+    """Each night, before the backup: every project that has files in Jess, or a folder there."""
     repo = files_repo(session)
     await in_files(repo.clear_staged)
     folders = await in_files(lambda: {each.name for each in (repo.root / "files").glob("*") if each.is_dir()})
     projects = select(Item.id).where(Item.preset == Preset.PROJECT)
     for project_id in (await session.execute(projects.order_by(Item.id))).scalars().all():
-        if str(project_id) in folders or await rows_of(session, project_id):
-            await settle(session, project_id)
+        if str(project_id) in folders or any(each.place == JESS for each in await rows_of(session, project_id)):
+            await settle(session, project_id, only=JESS)
 
 
 def _of_files(changes: Sequence[RecordedChange]) -> list[RecordedChange]:

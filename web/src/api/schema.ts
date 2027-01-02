@@ -5210,6 +5210,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/project-files/folder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose Folder
+         * @description A folder you have already, or one Jess makes. The project keeps its new files there from now on.
+         *
+         *     Refused with 409 `move_first` while it has files in another one, and 503 `drive_not_allowed` without the
+         *     permission, which it names.
+         */
+        put: operations["choose_folder_api_project_files_folder_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/project-files/move": {
         parameters: {
             query?: never;
@@ -5221,7 +5244,7 @@ export interface paths {
         put?: never;
         /**
          * Move Files
-         * @description Every file of the project to this place, which it keeps from now on: how many moved. All of them, or none.
+         * @description Every file of the project to this place, which it keeps from now on, and what can't be moved there, with why.
          */
         post: operations["move_files_api_project_files_move_post"];
         delete?: never;
@@ -9961,6 +9984,16 @@ export interface components {
             write: boolean;
         };
         /**
+         * DriveFolderView
+         * @description The folder in Drive of a project.
+         */
+        DriveFolderView: {
+            /** Link */
+            link: string;
+            /** Yours */
+            yours: boolean;
+        };
+        /**
          * DriveSees
          * @description What Jess sees, each with all of the one before. Stored: never rename one.
          * @enum {string}
@@ -10506,6 +10539,24 @@ export interface components {
         FirstPlan: {
             /** Kept */
             kept: boolean;
+        };
+        /**
+         * FolderChosen
+         * @description The folder in an account's Drive that a project keeps its files in.
+         */
+        FolderChosen: {
+            /**
+             * Connection Id
+             * Format: uuid
+             */
+            connection_id: string;
+            /** Folder */
+            folder: string | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
         };
         /** FolderView */
         FolderView: {
@@ -13155,6 +13206,17 @@ export interface components {
              */
             to: string;
         };
+        /** MovedFiles */
+        MovedFiles: {
+            /** History In */
+            history_in: string | null;
+            /** Moved */
+            moved: number;
+            /** Not Whole */
+            not_whole: components["schemas"]["NotMoved"][];
+            /** Stay */
+            stay: components["schemas"]["NotMoved"][];
+        };
         /**
          * MovesBeside
          * @description Other times for what is planned: each thing that moves, and those that have nowhere else to go.
@@ -13731,6 +13793,13 @@ export interface components {
             /** Name */
             name: string;
             why: components["schemas"]["CannotRun"];
+        };
+        /** NotMoved */
+        NotMoved: {
+            /** Path */
+            path: string;
+            /** Why */
+            why: string;
         };
         /**
          * NoteBecomes
@@ -15099,10 +15168,13 @@ export interface components {
             chosen: string | null;
             /** Files */
             files: components["schemas"]["ProjectFileView"][];
+            folder: components["schemas"]["DriveFolderView"] | null;
             /** Place */
             place: string;
             /** Places */
             places: string[];
+            /** Suggested */
+            suggested: string | null;
         };
         /**
          * Provider
@@ -17248,6 +17320,8 @@ export interface components {
             place: string;
             /** Places */
             places: string[];
+            /** Suggested */
+            suggested: string | null;
         };
         /** SpaceView */
         SpaceView: {
@@ -19146,6 +19220,14 @@ export interface components {
             /** Summary */
             summary?: string | null;
             value: components["schemas"]["LinkView"];
+        };
+        /** Written[MovedFiles] */
+        Written_MovedFiles_: {
+            /** Change Set Id */
+            change_set_id: string | null;
+            /** Summary */
+            summary?: string | null;
+            value: components["schemas"]["MovedFiles"];
         };
         /** Written[NoneType] */
         Written_NoneType_: {
@@ -32305,6 +32387,65 @@ export interface operations {
             };
         };
     };
+    choose_folder_api_project_files_folder_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FolderChosen"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Written_NoneType_"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `bad_path`: no file of a project can be called that */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `files_unavailable`: nothing changed */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `disk_full`: nothing was saved, the last version is whole */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     move_files_api_project_files_move_post: {
         parameters: {
             query?: never;
@@ -32324,7 +32465,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Written_int_"];
+                    "application/json": components["schemas"]["Written_MovedFiles_"];
                 };
             };
             /** @description No such item */

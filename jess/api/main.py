@@ -257,7 +257,7 @@ def create_app(settings: JessSettings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.database = database
-    app.state.secrets = SecretsClient(settings.secrets)
+    app.state.secrets = database.through = SecretsClient(settings.secrets)
     app.state.agent_limit = AgentLimit(settings.agents.requests_per_minute)
     app.state.brain_index = BrainIndex(settings.brain)
     app.state.places = PlaceMemory()

@@ -138,10 +138,12 @@ class Work:
     fence: Fence | None = None
     # The run is of a chat of an agent of yours: each transaction shows what is in its key's spaces alone
     of_agent: OfAgent | None = None
+    # The run's client of `secrets`, which carries its lease. None: the process's
+    through: Any = None
 
     @asynccontextmanager
     async def transaction(self) -> AsyncIterator[AsyncSession]:
-        async with self.database.transaction(user_id=self.user_id, fence=self.fence) as session:
+        async with self.database.transaction(user_id=self.user_id, fence=self.fence, through=self.through) as session:
             if self.of_agent is not None:
                 await limit_to_key(session, self.of_agent, at_work=self.fence is not None)
             yield session

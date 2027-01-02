@@ -124,11 +124,14 @@ GO_THROUGH = {"sources_go_through": frozenset[str]()}
 CODE = dict.fromkeys(("code_git", "code_run", "files_add", "files_write"), frozenset({"decisions.raise_approval"})) | {
     "files_list": frozenset[str](),
     "files_read": frozenset[str](),
-    # A file of its own project, put with those of the task
-    "project_files_take": frozenset({"decisions.raise_approval"}),
+    "project_files_take": frozenset({"decisions.raise_approval"}),  # A file of its own project, put with the task's
 }
-# A file of its own project, a new version of one it read
-PROJECT_FILES = {"project_files_save": frozenset({"project_files.save"})}
+# A file of its own project, a new version of one it read. Where others see it, and an answer to them: an effect
+PROJECT_FILES = {
+    "project_files_answer": frozenset({"effects.request"}),
+    "project_files_save_asking": frozenset({"effects.request", "project_files.save"}),
+    "project_files_save": frozenset({"project_files.save"}),
+}
 # To a service you allowed (D167). Never for a sub-run
 REACHES = {
     "code_hosts": frozenset[str](),

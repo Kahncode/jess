@@ -62,6 +62,7 @@ All are imported by `models.py`.
 | `jess/db/capture_models.py` | what you add until it is sorted |
 | `jess/db/source_models.py` | [the files you add](../as-built/sources.md) and their text |
 | `jess/db/project_file_models.py` | [the files of projects](../as-built/project-files.md) and where they are kept |
+| `jess/db/project_drive_models.py` | [their folders in Drive](../as-built/project-files.md#in-drive), and who made each version there |
 | `jess/db/idempotency_models.py` | the keys of the API's writes |
 | `jess/db/notes_search_models.py` | the looks for [a meeting's notes](../as-built/after-meetings.md) |
 | `jess/db/import_models.py` | [what you import](../as-built/imports.md) |

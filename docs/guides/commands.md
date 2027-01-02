@@ -76,7 +76,10 @@ done.change_set_id, done.value  # the change set, None if nothing changed; what 
     first; its `ChangeSetRow` has `of_run=False`, so in a run it stays apart from the run's own changes.
   - `on_failure(session, take_back)` (`jess/db/database.py`) puts the files back should the transaction fail; write them
     with `in_thread_to_its_end(work)`, which a cancellation waits for, never `asyncio.to_thread`, and register
-    `take_back` inside `work`, once they changed; `data_root(session)` is the data folder.
+    `take_back` inside `work`, once they changed; `data_root(session)` is the data folder. What was written in an
+    account is taken back the same way: `take_back` may return a coroutine, which never uses the session.
+  - A command that needs an account reaches `secrets` with `through(session)` (`jess/db/database.py`): the run's own
+    client in a run. Only a project's files in Drive do so, since each save has to compare what is there.
   - The [brain](../as-built/brain.md)'s commands work so.
 - **Tested once:** `example` sets up what the command needs, through other commands, and returns one to run.
   `tests/test_commands.py` runs every registered command, undoes it and compares the database with the start, so a new

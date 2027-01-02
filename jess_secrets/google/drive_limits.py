@@ -8,7 +8,7 @@ When Google doesn't say where a file is, the request ends with what Google said:
 """
 
 import sqlite3
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass
 from http import HTTPStatus
 from pathlib import Path
@@ -16,7 +16,7 @@ from typing import Any, Protocol
 from urllib.parse import quote
 from uuid import UUID
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from jess_secrets.errors import NoAnswerError
 from jess_secrets.google.allowlist import CALENDAR_HOST
@@ -24,6 +24,7 @@ from jess_secrets.google.jess_calendar import Entry
 from jess_secrets.store import transaction
 from shared.calendar_contract import MAIN
 from shared.drive_contract import DriveChoice, DriveSees, KeepDrive
+from shared.drive_project_contract import document_version
 from shared.forward_contract import ForwardResponse
 
 FOLDER = "application/vnd.google-apps.folder"
@@ -32,7 +33,7 @@ SHORTCUT = "application/vnd.google-apps.shortcut"
 MARK = "jess"
 FIELDS = (
     "id,name,mimeType,parents,trashed,shared,driveId,ownedByMe,modifiedTime,version,size,webViewLink,appProperties,"
-    "shortcutDetails(targetId)"
+    "shortcutDetails(targetId),headRevisionId,md5Checksum"
 )
 FILES = f"https://{CALENDAR_HOST}/drive/v3/files"
 _CALENDARS = f"https://{CALENDAR_HOST}/calendar/v3"
@@ -41,6 +42,10 @@ _MOST_LOOKS = 200
 _SCHEMA = """CREATE TABLE IF NOT EXISTS drive_choices (
     connection TEXT NOT NULL, user_id TEXT NOT NULL, content TEXT NOT NULL, PRIMARY KEY (connection, user_id)
 )"""
+_PROJECTS = """CREATE TABLE IF NOT EXISTS drive_projects (
+    connection TEXT NOT NULL, user_id TEXT NOT NULL, content TEXT NOT NULL, PRIMARY KEY (connection, user_id)
+)"""
+_FOLDERS = TypeAdapter(tuple[str, ...])
 
 type Ask = Callable[[str], Awaitable[ForwardResponse]]
 
@@ -68,12 +73,19 @@ class File(BaseModel):
     # Of a drive several people share: Google doesn't fill `shared` in there
     drive: str | None = Field(default=None, alias="driveId")
     version: str = ""
+    # The version of what is in it. Google's own documents have none
+    head: str = Field(default="", alias="headRevisionId")
+    modified: str = Field(default="", alias="modifiedTime")
     marks: dict[str, str] = Field(default={}, alias="appProperties")
     shortcut: _Shortcut | None = Field(default=None, alias="shortcutDetails")
 
     @property
     def is_folder(self) -> bool:
         return self.kind == FOLDER
+
+    @property
+    def content_version(self) -> str:
+        return self.head or document_version(self.modified)
 
     @property
     def others_see(self) -> bool:
@@ -109,11 +121,17 @@ class DriveChoices:
                 "INSERT OR REPLACE INTO drive_choices VALUES (?, ?, ?)",
                 (asked.connection, str(asked.user), asked.choice.model_dump_json()),
             )
+            folders = _FOLDERS.dump_json(asked.projects).decode()
+            db.execute(
+                "INSERT OR REPLACE INTO drive_projects VALUES (?, ?, ?)",
+                (asked.connection, str(asked.user), folders),
+            )
 
     def forget(self, user: UUID, connection: str) -> None:
         with transaction(self._path) as db:
             query = "DELETE FROM drive_choices WHERE connection = ? AND user_id = ?"
             _ready(db).execute(query, (connection, str(user)))
+            db.execute("DELETE FROM drive_projects WHERE connection = ? AND user_id = ?", (connection, str(user)))
 
     def of(self, user: UUID, connection: str) -> DriveChoice:
         with transaction(self._path) as db:
@@ -121,21 +139,32 @@ class DriveChoices:
             found = _ready(db).execute(query, (connection, str(user))).fetchone()
         return DriveChoice.model_validate_json(found[0]) if found else DriveChoice()
 
+    def projects(self, user: UUID, connection: str) -> tuple[str, ...]:
+        """The folders of yours that projects keep their files in."""
+        with transaction(self._path) as db:
+            query = "SELECT content FROM drive_projects WHERE connection = ? AND user_id = ?"
+            found = _ready(db).execute(query, (connection, str(user))).fetchone()
+        return _FOLDERS.validate_json(found[0]) if found else ()
+
 
 class Choices(Protocol):
     def of(self, user: UUID, connection: str) -> DriveChoice: ...
 
+    def projects(self, user: UUID, connection: str) -> tuple[str, ...]: ...
+
 
 def _ready(db: sqlite3.Connection) -> sqlite3.Connection:
     db.execute(_SCHEMA)
+    db.execute(_PROJECTS)
     return db
 
 
 class Limits:
     """For one request: what it may reach, each folder on the way read once."""
 
-    def __init__(self, choice: DriveChoice, user: UUID, ask: Ask) -> None:
+    def __init__(self, choice: DriveChoice, user: UUID, ask: Ask, projects: tuple[str, ...] = ()) -> None:
         self.choice = choice
+        self._projects = frozenset(projects)
         self._user = user
         self.ask = ask
         self._read: dict[str, File | None] = {}
@@ -149,6 +178,10 @@ class Limits:
             self._read[file_id] = file_in(answer)
         return self._read[file_id]
 
+    def know(self, folder: File) -> None:
+        """One that a list gave: it isn't read again."""
+        self._read.setdefault(folder.id, folder)
+
     async def lets_read(self, file: File, event: EventNamed | None = None) -> bool:
         if file.trashed:
             return False
@@ -157,7 +190,10 @@ class Limits:
         if self.choice.sees is DriveSees.MADE:
             return False
         attached = event is not None and await self._is_attached(file, event)
-        return attached or (await self._is_picked(file) and await self._leads_inside(file))
+        # What you put in a folder Jess made is for it too
+        return attached or (
+            (await self._is_picked(file) or await self._is_in_made(file)) and await self._leads_inside(file)
+        )
 
     async def _leads_inside(self, file: File) -> bool:
         """A shortcut has its file's name: one to a file outside would say that it exists."""
@@ -178,15 +214,28 @@ class Limits:
     async def _is_picked(self, file: File) -> bool:
         """It is a folder you picked, or under one."""
         picked = set(self.choice.folders) if self.choice.sees is DriveSees.FOLDERS else set[str]()
-        if not picked:
+        return bool(picked) and await self._is_under(file, lambda each: each.id in picked, picked)
+
+    async def in_project(self, file: File) -> bool:
+        """It is a folder a project keeps its files in, or is in one: made by Jess, or yours, which you let it write in."""
+        if await self._is_in_made(file):
+            return True
+        if not self._projects or not self.choice.write or not await self.lets_read(file):
             return False
+        return await self._is_under(file, lambda each: each.id in self._projects, self._projects)
+
+    async def _is_in_made(self, file: File) -> bool:
+        return await self._is_under(file, lambda each: each.is_folder and self.is_made(each))
+
+    async def _is_under(self, file: File, is_it: Callable[[File], bool], known: Collection[str] = frozenset()) -> bool:
+        """It is such a folder, or under one. `known`: their ids, when that says it without reading them."""
         left, seen = [file], {file.id}
         while left:
             here = left.pop()
-            if here.id in picked:
+            if is_it(here):
                 return True
             for parent in here.parents:
-                if parent in picked:
+                if parent in known:
                     return True
                 if parent not in seen and (above := await self.find(parent)) is not None:
                     left.append(above)

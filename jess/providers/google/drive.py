@@ -19,6 +19,7 @@ from jess.providers.files import (
     FileUnreadableError,
     OfEvent,
     StoredFile,
+    WrittenFile,
 )
 from jess.providers.google.answers import read
 from jess.providers.google.contacts import one_line
@@ -26,6 +27,7 @@ from jess.providers.link import Answer, Link
 from jess.providers.problems import Api
 from jess.providers.writing import WriteRefusedError
 from shared.drive_contract import ChangeRequest, DriveAction, FileChange, FolderCount
+from shared.drive_project_contract import document_version
 from shared.sign_in_contract import Permission
 
 _FILES = "https://www.googleapis.com/drive/v3/files"
@@ -39,7 +41,7 @@ _AS_TEXT = {
     # Its first sheet alone
     f"{_OWN}spreadsheet": "text/csv",
 }
-_NEEDS = {DriveAction.CREATE: Permission.DRIVE_FILES}
+_NEEDS = {DriveAction.CREATE: Permission.DRIVE_FILES, DriveAction.ANSWER: Permission.DRIVE_FILES}
 
 
 class _Shortcut(BaseModel):
@@ -74,7 +76,11 @@ class _Event(BaseModel):
 
 
 class _Changed(BaseModel):
-    link: str | None = Field(default=None, alias="webViewLink")
+    id: str
+    version: str | None = Field(default=None, alias="headRevisionId")
+    # None: Google answered with what isn't the file
+    modified: str | None = Field(default=None, alias="modifiedTime")
+    md5: str | None = Field(default=None, alias="md5Checksum")
 
 
 class GoogleDrive:
@@ -123,7 +129,7 @@ class GoogleDrive:
         answer = await self._link.get(_FILES, {"within": folder_id})
         return None if answer.status == HTTPStatus.NOT_FOUND else self._got(answer, FolderCount)
 
-    async def change(self, change: FileChange, text: str | None) -> str | None:
+    async def change(self, change: FileChange, text: str | None) -> WrittenFile | None:
         """The version goes with the effect, and `secrets` compares it: Google has no such check."""
         body = ChangeRequest(change=change, text=text).model_dump(mode="json", exclude_none=True)
         answer = await self._link.send("POST", _FILES, {}, body)
@@ -131,7 +137,11 @@ class GoogleDrive:
             raise FileChangedError
         if answer.status in {HTTPStatus.BAD_REQUEST, HTTPStatus.NOT_FOUND}:
             raise WriteRefusedError
-        return self._got(answer, _Changed, _NEEDS.get(change.action, Permission.DRIVE_WRITE)).link
+        file = self._got(answer, _Changed, _NEEDS.get(change.action, Permission.DRIVE_WRITE))
+        if file.modified is None:
+            return None
+        version = file.version or document_version(file.modified)
+        return WrittenFile(external_id=file.id, version=version, md5=file.md5)
 
     def _got[T: BaseModel](self, answer: Answer, kind: type[T], needs: Permission = Permission.DRIVE_READ) -> T:
         return read(answer, kind, api=Api.FILES, needs=needs, project=self._project)

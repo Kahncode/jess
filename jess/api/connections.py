@@ -18,12 +18,12 @@ from jess.commands.accounts.removing import RemovedAccount, remove_account
 from jess.commands.calendars.jess_calendar import JessCalendarSetup, YourAnswer, set_up_jess_calendar
 from jess.commands.calendars.trying import WritesTest, try_writes
 from jess.commands.connections.commands import AddConnection
+from jess.commands.connections.drive_limit import tell
 from jess.commands.connections.reading import ProblemView, try_connection, try_contacts
 from jess.commands.connections.setup import ChangeAccount
 from jess.commands.connections.signing_in import change_account, open_client_field, start_sign_in
 from jess.commands.connections.views import AccountKind, ConnectionView, list_connections, read_connection
 from jess.commands.drive.choosing import ChooseDrive
-from jess.commands.drive.opening import tell
 from jess.commands.drive.showing import DriveTest, try_drive
 from jess.commands.mail.choosing import ChooseMail
 from jess.commands.mail.opening import wait_for_mail

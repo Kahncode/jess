@@ -33,6 +33,9 @@ USER_SETTING = "jess.user_id"
 BOOKKEEPING_TABLES = frozenset(
     {
         "asked_tasks",
+        # Where a project's files are in Drive, and who made each version there: what Google doesn't say
+        "drive_folders",
+        "drive_versions",
         # What a model said of events that may be time off
         "time_off_asks",
         "time_off_looks",

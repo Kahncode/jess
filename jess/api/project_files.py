@@ -30,8 +30,9 @@ from jess.commands.project_files.commands import (
     RenameProjectFile,
     SaveProjectFile,
 )
-from jess.commands.project_files.moving import MoveProjectFiles
+from jess.commands.project_files.moving import MovedFiles, MoveProjectFiles
 from jess.commands.project_files.places import JESS, PLACES, Made, PlaceName
+from jess.commands.project_files.pointing import pointed_to
 from jess.commands.project_files.reading import (
     ProjectFilesView,
     ProjectFileView,
@@ -39,9 +40,11 @@ from jess.commands.project_files.reading import (
     list_project_files,
     list_versions,
     open_project_file,
+    suggested,
 )
 from jess.commands.project_files.rows import find_row
 from jess.data_files import OpenFile
+from shared.drive_contract import FileId
 
 router = APIRouter(prefix="/project-files", tags=["project files"])
 _PIECE = 1024 * 1024
@@ -60,6 +63,8 @@ class SpacePlace(BaseModel):
     # Null: you chose none, so in Jess
     chosen: str | None
     places: list[str]
+    # A place worth choosing, while you chose none: your Drive, once Jess may keep files there
+    suggested: str | None
 
 
 class FileRenamed(BaseModel):
@@ -79,6 +84,15 @@ class FilePlaceChosen(BaseModel):
     project_id: UUID | None = None
     # Null: a project follows its space
     place: PlaceName | None
+
+
+class FolderChosen(BaseModel):
+    """The folder in an account's Drive that a project keeps its files in."""
+
+    project_id: UUID
+    connection_id: UUID
+    # Its id at Google, as its link has it. Null: Jess makes one
+    folder: FileId | None
 
 
 class FilesToMove(BaseModel):
@@ -109,7 +123,9 @@ async def add_file(
 async def get_place(session: Session, space_id: UUID) -> SpacePlace:
     """Where the projects of a space keep their files."""
     chosen = await chosen_place(session, space_id=space_id)
-    return SpacePlace(place=chosen or JESS, chosen=chosen, places=list(PLACES))
+    return SpacePlace(
+        place=chosen or JESS, chosen=chosen, places=list(PLACES), suggested=await suggested(session, chosen)
+    )
 
 
 @router.put("/place", responses=REFUSED)
@@ -118,9 +134,20 @@ async def choose_place(session: Session, body: FilePlaceChosen) -> Written[None]
     return await run(session, ChoosePlace(**body.model_dump()))
 
 
+@router.put("/folder", responses=_SAVED)
+async def choose_folder(session: Session, body: FolderChosen) -> Written[None]:
+    """
+    A folder you have already, or one Jess makes. The project keeps its new files there from now on.
+
+    Refused with 409 `move_first` while it has files in another one, and 503 `drive_not_allowed` without the
+    permission, which it names.
+    """
+    return await run(session, await pointed_to(session, body.project_id, body.connection_id, body.folder))
+
+
 @router.post("/move", responses=_SAVED)
-async def move_files(session: Session, body: FilesToMove) -> Written[int]:
-    """Every file of the project to this place, which it keeps from now on: how many moved. All of them, or none."""
+async def move_files(session: Session, body: FilesToMove) -> Written[MovedFiles]:
+    """Every file of the project to this place, which it keeps from now on, and what can't be moved there, with why."""
     return await run(session, MoveProjectFiles(project_id=body.project_id, to=body.to))
 
 
