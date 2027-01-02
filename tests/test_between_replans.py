@@ -117,6 +117,23 @@ async def test_appointments_arriving_together_are_one_line_with_one_undo(desk: P
     assert len(await desk.cards()) == 1
 
 
+async def test_what_a_replan_moved_isnt_moved_again_once_you_undo_it(desk: PlanningDesk) -> None:
+    await desk.task("Outline", 60)
+    await desk.replan()
+    before = await desk.blocks()
+    start, end, _ = before["Outline"]
+    desk.busy("Dentist", start, end)
+    moved = await desk.replan()
+    assert (await desk.blocks())["Outline"][0] != start
+
+    assert moved.change_set_id is not None
+    assert (await desk.desk.undo(moved.change_set_id)).status_code == 200
+    await desk.poll()
+    await desk.keep()
+
+    assert await desk.blocks() == before
+
+
 async def test_only_a_new_task_and_a_displaced_block_are_ever_planned_without_a_yes(desk: PlanningDesk) -> None:
     """The invariant of tech §3.6: over a week that fills up, with everything that could tempt it."""
     lengths = itertools.cycle((60, 120, 45, 240, 90))

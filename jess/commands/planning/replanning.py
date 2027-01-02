@@ -31,7 +31,8 @@ from jess.commands.calendars.writes import CalendarWriteFailedError, Reason, Wri
 from jess.commands.calendars.writing import hold_syncs, write_events
 from jess.commands.layer import Actor, execute, record_failure
 from jess.commands.planning.answering import offer_again
-from jess.commands.planning.arriving import looked_at
+from jess.commands.planning.arriving import looked_at, note_seen
+from jess.commands.planning.beside import conflicts_of
 from jess.commands.planning.cards import follow_replan
 from jess.commands.planning.draft import TIME_TO_READ, Draft, digest_of, has_begun
 from jess.commands.planning.feasibility import changed_flags, due_at_risk
@@ -245,6 +246,9 @@ class _Planning:
         # What gets a time now had one that passed: read before the new one is there
         slipped = await find_slipped(session, gathered.week.now)
         change_set_id = await self._write_blocks(session, calendar, gathered, changes, flags)
+        # Dealt with: undone, `plan.keep_up` doesn't do the same again
+        away = {each.id for each in (*(was for was, _, _ in changes.moved), *changes.removed)}
+        await note_seen(session, [each for each in conflicts_of(gathered) if each.block.id in away])
         placed = {to.item_id for to, _ in changes.added}
         await keep_passed(session, [each for each in slipped if each.item_id in placed], change_set_id)
         if self._focus is None:
