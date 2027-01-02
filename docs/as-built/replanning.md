@@ -29,8 +29,9 @@ One command reads the calendars, plans the week, writes it to the Jess calendar 
   ([rules in your own words](scheduling.md#rules-in-your-own-words)) or `failed`. Activity tells it too.
 - **What is planned** (`tasks.py`, `lengths.py`): active, unfinished finite tasks and open occurrences, yours or
   together, that aren't waiting, paused or blocked by something that isn't planned. Something with tasks under it gets
-  blocks of its own only when it is an objective of these weeks. The past blocks of a task that can be split count as
-  done.
+  blocks of its own only when it is an objective of these weeks. Nothing is placed while its space is
+  [off](time-off.md#what-is-planned), and the other spaces may then use that space's work windows. The past blocks of a
+  task that can be split count as done.
 - **Travel** (`trips.py`): the trips of your appointments and of the blocks that don't move are taken time. A task to be
   placed brings its way there and back from home, asked about for noon the next day, and tasks within 2 km of each other
   may share a trip. Travel that isn't known counts for nothing. Jess's own travel events aren't in the way of a plan,
@@ -99,8 +100,9 @@ New tasks take free time, appointments push blocks aside, and the rest is asked 
   with no transaction open, then holds the syncs and gathers again before it writes. A calendar that can't be read, or a
   [rule in your own words](scheduling.md#rules-in-your-own-words) that doesn't answer, ends it there, with nothing
   placed, moved or asked. It does nothing before your first replan, or the [first plan](#the-first-plan) you kept.
-- **What queues it** (`arriving.py`): an item you add, change or choose for a week, 15 seconds later; a sync, when a
-  block is on something not dealt with yet or a new task for these weeks is ready.
+- **What queues it** (`arriving.py`): an item you add, change or choose for a week, 15 seconds later; a sync, or a
+  change of what you are [off](time-off.md) from, when a block is on something not dealt with yet or a new task for
+  these weeks is ready.
   - One waits at a time, beside a check that tries again later.
   - The routine `plan.check` (`checking.py`), turned on by the worker after the first replan (turned off, it stays off),
     queues it each day at 04:30 UTC to look over the whole plan too, trying again during the day when a calendar can't
@@ -111,10 +113,10 @@ New tasks take free time, appointments push blocks aside, and the rest is asked 
     planned, takes free time within all of its rules, those "when possible" included. Any other waits for the next
     replan, however it was added. It is new (`new_tasks`) until it was looked at once with a length and nothing holding
     it.
-  - **A block something else is on** moves to the next free time within your hours and before its due date, over a break
-    only if it must, and over a day's limit only [when it is urgent or due](scheduling.md#days-longer-than-your-limit).
-    All of them together are one change set: one line, one undo. Those pinned, or with nowhere to go, stay and are
-    reported in one card.
+  - **A block something else is on,** or in time its space is [off](time-off.md), moves to the next free time within
+    your hours and before its due date, over a break only if it must, and over a day's limit only [when it is urgent or
+    due](scheduling.md#days-longer-than-your-limit). All of them together are one change set: one line, one undo. Those
+    pinned, or with nowhere to go, stay and are reported in one card.
   - **A task that slipped** takes its next free time: see [below](#what-slipped).
 - **Travel** counts as in a [replan](#replanning) (`get_around` in `fresh.py`), with the way to the blocks that stay and
   back taken too (`trips_beside`), so nothing is placed on a trip. A trip alone never moves a block, nor raises a card:

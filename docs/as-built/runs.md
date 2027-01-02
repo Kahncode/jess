@@ -90,6 +90,9 @@ questions of a run. How to write one, or a tool: [the guide](../guides/agent-run
   - the calendars and the days (read only),
   - [your trips](trips.md#a-trip) (read, and in a chat or a routine's part propose one, a change or a removal),
   - [your own events](effects.md#your-own-events) (create, move, change, cancel),
+  - [time off](effects.md#time-off) (add),
+  - the [public holidays](time-off.md#public-holidays) (read, and in a chat or a routine's part note that you work on
+    one),
   - in a chat [your mail](mail-replies.md) (find, write, and hand over a message Jess can't send),
   - [code and the files of a task](workspaces.md),
   - [the scripts Jess wrote](scripts.md#the-tools) (find, read, write, run),

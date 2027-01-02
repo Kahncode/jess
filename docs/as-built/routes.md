@@ -148,6 +148,10 @@ The API's routes, by area and sorted by path. How a route is written: [the API](
 | `POST /api/rules` | [when things may happen](scheduling.md) |
 | `PATCH /api/rules/{id}` | [when things may happen](scheduling.md) |
 | `DELETE /api/rules/{id}` | [when things may happen](scheduling.md) |
+| `GET /api/time-off/holidays` | [public holidays](time-off.md#api) |
+| `PUT /api/time-off/holidays/calendars` | [public holidays](time-off.md#api) |
+| `PUT /api/time-off/holidays/days/{day}` | [public holidays](time-off.md#api) |
+| `PUT /api/time-off/holidays/names` | [public holidays](time-off.md#api) |
 | `GET /api/travel` | [travel blocks](travel.md#travel-blocks) |
 | `POST /api/travel/{id}/mode` | [travel blocks](travel.md#travel-blocks) |
 | `GET /api/travel/{id}/ways` | [travel blocks](travel.md#travel-blocks) |

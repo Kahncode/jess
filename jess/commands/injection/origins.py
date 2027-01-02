@@ -30,6 +30,7 @@ from shared.calendar_contract import OwnEventAction
 _WRITES_WORDS = (
     OwnEventAction.CREATE,
     OwnEventAction.CREATE_WITH_GUESTS,
+    OwnEventAction.CREATE_TIME_OFF,
     OwnEventAction.CHANGE,
     OwnEventAction.CHANGE_WITH_GUESTS,
 )

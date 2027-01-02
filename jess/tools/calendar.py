@@ -60,8 +60,16 @@ async def read(call: Call, wanted: PeriodWanted) -> Result:
     return Result(f"Read {len(found.events)} events and {len(found.blocks)} blocks", found)
 
 
-@tool("days_read", "Read each day's windows, and how many minutes it has left for tasks.", DaysWanted, answers=Days)
+@tool(
+    "days_read",
+    "Read each day's windows, how many minutes it has left for tasks, and the spaces the user is off in.",
+    DaysWanted,
+    answers=Days,
+)
 async def read_the_days(call: Call, wanted: DaysWanted) -> Result:
     async with call.transaction() as session:
         days = await read_days(session, wanted.first, wanted.last, call.clock())
+    for day in days:
+        # A holiday's name is someone else's words: `calendar_read` and `holidays_read` give it, marked as such
+        day.off = [each.model_copy(update={"title": ""}) for each in day.off]
     return Result(f"Read {len(days)} days", Days(days=days))

@@ -48,11 +48,12 @@ D15, D16, D18, D117 to D121).
   job. What reaches others waits 10 seconds first; Undo removes the grant, the rule and the job's effect, and opens the
   card again. The job reads the target again: when it changed, or the yes is too old, nothing is done and a new card
   says what changed; when it can't be read, the effect ends `failed`.
-- **A no** is kept in `declines` for that action on that target, and so is a card dismissed or left to expire, from its
-  expiry on, even before the job marks it. Only a run answering a message written after it may go on with the pair. **A
-  no with a `reason`** isn't kept: it is written in the chat that asked, or in a new one when no chat did, whose turn
-  revises it (`jess/chat/instead.py`). [Work a chat handed over](chat.md#work-in-the-background) that hasn't reported
-  yet is told it itself, and so is Jess's [work on a task](own-tasks.md).
+- **A no** is kept in `declines` for that action on that target (or on its `matter`, when one target may be several
+  questions), and so is a card dismissed or left to expire, from its expiry on, even before the job marks it. Only a run
+  answering a message written after it may go on with the pair.
+  - **A no with a `reason`** isn't kept: it is written in the chat that asked, or in a new one when no chat did, whose
+    turn revises it (`jess/chat/instead.py`). [Work a chat handed over](chat.md#work-in-the-background) that hasn't
+    reported yet is told it itself, and so is Jess's [work on a task](own-tasks.md).
 - **The journal** (`journal.py`, `effects`): a line committed before the effect is made, with its idempotency key, the
   run and its fence token, why it was allowed: `message`, `rule` or `approval`, and what the checks said of it
   (`reasons`): the warnings and the safety checker's doubt you said yes to, or that it agreed.
@@ -285,6 +286,29 @@ tools `event_create`, `event_move`, `event_change` and `event_cancel` (`jess/too
 - **Tests:** `tests/test_own_events.py` and `tests/test_own_event_guests.py` (from the tool to the fake Google and
   back), `tests/test_own_events_outside.py` (what a run wrote after reading someone else),
   `tests/test_own_event_writes.py` and `tests/test_guest_writes.py` (what `secrets` refuses).
+
+### Time off
+
+The tool `time_off_add` (features §7b, D119, D206; `jess/tools/time_off.py`, `jess/commands/time_off/adding.py`) takes
+whole days off in one or more spaces, each with an event of its own. The action is `calendar.create_time_off`, an event
+of yours without guests.
+
+- **Which event:** on the main calendar of an account of the space, an out of office when that account is for work. It
+  is at times, from midnight to midnight where you are, and always says `declineNone`: Google declines nobody for it. An
+  account of the kind personal, a space with no account of its own, which uses another's main calendar, or an account
+  where Google refuses the kind, gets an ordinary event on whole days.
+- **Only a refusal leads to the ordinary event.** After no answer, the event is read as for any other, and nothing else
+  is tried. When a card asked first, a refusal fails the effect and says so: your yes was for an out of office.
+- **Each space is asked about by itself,** also when several share a calendar: the card and a no are for the event's
+  start and the space (`Declared.matter`). A space you declined doesn't hold back the others.
+- **What is fine meanwhile,** in your words, is kept in `time_off`, never in the event.
+- **What `secrets` checks itself:** an out of office goes out only as this action, on `primary`, for a new event, at
+  times, with no guest and with `declineNone`. Any other value, or an ordinary event under this action that isn't on
+  whole days, is refused.
+- **Undo:** `time_off.record` writes the event's row and the time off in the turn's change set, so the turn's one Undo
+  deletes the event and ends the time off.
+- **Tests:** `tests/test_time_off_asked.py` (from the tool to the fake Google and back) and
+  `tests/test_own_event_writes.py` (what `secrets` refuses).
 
 ### Guests
 
