@@ -1,5 +1,5 @@
-// Projects' place in the app: the list with an item open beside it, `/projects`, and the whole page of an item,
-// `/projects/<id>`. A tab (src/screens.ts).
+// Projects' place in the app: the list with an item open beside it, `/projects`, the same on a timeline,
+// `/projects/timeline`, and the whole page of an item, `/projects/<id>`. A tab (src/screens.ts).
 
 import { createRoute } from "@tanstack/react-router";
 
@@ -8,6 +8,8 @@ import type { Screen } from "@/shell/registry";
 import { WholePage } from "./page/whole";
 import { ProjectsScreen } from "./projects";
 import { parseSearch } from "./search";
+import { parseSearch as parseTimeline } from "./timeline/search";
+import { TimelineScreen } from "./timeline/timeline";
 
 const projectsRoute = createRoute({
   getParentRoute: () => frameRoute,
@@ -15,6 +17,15 @@ const projectsRoute = createRoute({
   validateSearch: parseSearch,
   component: function Projects() {
     return <ProjectsScreen search={projectsRoute.useSearch()} />;
+  },
+});
+
+const timelineRoute = createRoute({
+  getParentRoute: () => frameRoute,
+  path: "/projects/timeline",
+  validateSearch: parseTimeline,
+  component: function OnATimeline() {
+    return <TimelineScreen search={timelineRoute.useSearch()} />;
   },
 });
 
@@ -29,5 +40,5 @@ const itemRoute = createRoute({
 export const projectsScreen = {
   entry: { label: "Projects", to: "/projects", icon: "folder", place: "tab", order: 40 },
   route: projectsRoute,
-  more: [itemRoute],
+  more: [timelineRoute, itemRoute],
 } satisfies Screen;

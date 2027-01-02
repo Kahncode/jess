@@ -107,6 +107,8 @@ on a phone, one card at a time, with its place, Previous, Next and All.
 - A [rule in your own words](scheduling.md#rules-in-your-own-words) (`own-rule.tsx`): beside it, "Your week with it",
   the days that have something, with the times it rules out or would rather not have, your events, and what is planned
   there and would move.
+- The [rules of your time off](time-off.md#what-is-still-fine) (`time-off-rules.tsx`): beside them, "Your days with
+  these rules", the day before, a typical one and the day you are back, with what is off, open and planned.
 - A question about something you added (`added-card.tsx`) has beside it what you said, with the words it is about in
   bold, what is already sorted, and See all of it, the review.
 

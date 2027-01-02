@@ -210,7 +210,7 @@ async def _ended(call: Call, did: EndedScript, done: Worked) -> Result:
             call.held, replace(did, outcome=RunResult.DELIVER if worked else RunResult.FAILED, said=said)
         )
     content = ScriptRan(**dict(done.ran), answer=answer, bad_input=done.ran.exit_code == _BAD_INPUT)
-    return Result(f"{did.name}: {done.said}", content, done.card, done.output)
+    return Result(f"{did.name}: {done.said}", content, done.card, output=done.output)
 
 
 def _worked(done: Worked) -> bool:

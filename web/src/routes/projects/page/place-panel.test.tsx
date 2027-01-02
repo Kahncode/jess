@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
+import type { Place } from "@/routes/projects/places";
 import { renderAt } from "@/test/app";
 import { FakeEventSource, fakeEventSource, serve } from "@/test/fakes";
 import { FakeItems, item } from "@/test/items";
@@ -14,7 +15,7 @@ const GARAGE = {
   meters_from_home: 1430,
 };
 const MARTA = { ref: "people/1", name: "Marta, Contoso", address: "3 Sample Road" };
-const HOME: Schemas["PlaceView"] = {
+const HOME: Place = {
   id: "p1",
   source: "home",
   name: null,
@@ -33,7 +34,7 @@ afterEach(() => {
 /** The panel, opened from More, with what looking places up answers. */
 async function open(
   maps: Schemas["PlacesFound"]["state"],
-  place: Schemas["PlaceView"] | null = null,
+  place: Place | null = null,
   now: Schemas["PlaceNow"] | null = null,
 ) {
   const fake = new FakeItems([item("t1", { title: "Car inspection", place })]);

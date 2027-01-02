@@ -16,13 +16,14 @@ from jess.commands import Actor, execute
 from jess.commands.costs.ledger import Purpose, Reserved, Used, reserve, settle
 from jess.commands.costs.limits import month_start
 from jess.commands.models import daily, look
+from jess.commands.models.choosing import PickModels
 from jess.commands.models.prices import read_prices
-from jess.commands.models.roles import PickModels, Role
+from jess.commands.models.roles import Role
 from jess.commands.runs.registry import RunResult
 from jess.db.database import Database
 from jess.settings import get_settings
 from tests.conftest import write_headers
-from tests.fake_openrouter import FINDER, LARGE, SEEKER, SMALL, embedder, listed, offer
+from tests.fake_openrouter import FINDER, LARGE, SEEKER, SMALL, embedder, listed, offer, picked
 from tests.model_desk import ModelDesk, model_desk, reach
 
 NEXT = "cedar/next"
@@ -47,7 +48,7 @@ class Looking:
     async def used(self, read: int, written: int, role: Role = Role.CHAT, model: str = LARGE) -> None:
         """A call of last month."""
         async with self.desk.database.transaction(user_id=self.desk.user) as session:
-            entry = await reserve(session, Purpose(role), model, Decimal(1), typed=True)
+            entry = await reserve(session, Purpose(role), picked(model), Decimal(1), typed=True)
             assert isinstance(entry, Reserved)
             await settle(session, entry.entry_id, Used(Decimal(1), read, written))
             at = await month_start(session) - timedelta(days=3)
@@ -87,7 +88,7 @@ class Looking:
         return answered.json()
 
     async def main(self) -> str:
-        return (await self.api.get("/api/models/roles")).json()["main"]
+        return (await self.api.get("/api/models/roles")).json()["main"][0]["model"]
 
 
 @pytest.fixture
@@ -220,10 +221,10 @@ async def test_a_card_about_a_model_you_changed_yourself_closes_and_is_no_no(loo
     models = (scored(LARGE, 52), scored(SMALL, 20), scored(NEXT, 58))
     assert len(await looking.look(*models)) == 1
     async with looking.desk.database.transaction(user_id=looking.desk.user) as session:
-        await execute(session, PickModels(main=SMALL), actor=Actor.YOU)
+        await execute(session, PickModels(main=picked(SMALL)), actor=Actor.YOU)
     assert await looking.cards() == []
     async with looking.desk.database.transaction(user_id=looking.desk.user) as session:
-        await execute(session, PickModels(main=LARGE), actor=Actor.YOU)
+        await execute(session, PickModels(main=picked(LARGE)), actor=Actor.YOU)
     assert len(await looking.look(*models, month_later=True)) == 1
 
 
@@ -260,14 +261,16 @@ async def test_in_place_of_an_embeddings_model_only_one_that_keeps_nothing_is_su
     ]
     outside.private.append(offer("cedar/free", "0"))
     path = "/api/models/roles/embeddings"
-    picked = await looking.api.put(path, json={"model": FINDER}, headers=write_headers())
-    assert picked.status_code == 200, picked.text
+    chosen = await looking.api.put(
+        path, json={"model": {"place": "openrouter", "model": FINDER}}, headers=write_headers()
+    )
+    assert chosen.status_code == 200, chosen.text
 
     [card] = await looking.endings(*outside.models)
     assert card["beside"]["other"]["model"] == SEEKER
     await looking.answer(card, "use")
     roles = (await looking.api.get("/api/models/roles")).json()["roles"]
-    assert {each["role"]: each["own"] for each in roles}["embeddings"] == SEEKER
+    assert {each["role"]: [own["model"] for own in each["own"]] for each in roles}["embeddings"] == [SEEKER]
 
 
 async def test_the_daily_read_turns_the_look_on_and_it_comes_on_the_first_of_each_month(

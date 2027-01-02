@@ -191,6 +191,7 @@ describe("Automations", () => {
       output: null,
       result: null,
       cost: 0,
+      models: [],
     };
     const { posted } = jess([{ ...INVOICES, group: "running_now", runs: [run] }]);
     renderAt("/automations");

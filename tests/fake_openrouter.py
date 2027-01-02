@@ -9,7 +9,8 @@ from typing import Any
 
 import httpx2
 
-from shared.models_contract import MODELS_HOST
+from jess.commands.models.picks import Pick
+from shared.models_contract import PLACE_HOSTS, Place
 
 KEY = "sk-or-v1-7c0f5e21"
 # $4 and $20 a million tokens, read and written; then $1 and $5
@@ -27,6 +28,10 @@ SECOND = b"".join(
     round(4000 * math.sin(2 * math.pi * 220 * sample / RATE)).to_bytes(2, "little", signed=True)
     for sample in range(RATE)
 )
+
+
+def picked(model: str) -> Pick:
+    return Pick(place=Place.OPENROUTER, model=model)
 
 
 def listed(model: str, prompt: str, completion: str, **given: Any) -> dict[str, Any]:  # noqa: ANN401
@@ -155,6 +160,9 @@ class FakeOpenRouter:
     def __init__(self) -> None:
         self.key = KEY
         self.models = [listed(LARGE, "0.000004", "0.00002"), listed(SMALL, "0.000001", "0.000005")]
+        # Its list as anyone reads it, without a key; and the other places, by their host
+        self.public = self.models
+        self.beside: dict[str, Callable[[httpx2.Request], httpx2.Response]] = {}
         # What is left of the key's own limit, and of the account's credit; None: OpenRouter won't say
         self.limit_left: float | None = None
         self.credit: float | None = 5
@@ -174,7 +182,7 @@ class FakeOpenRouter:
         # What the next calls answer: a reply, or an error's status
         self.answer: Reply | int | httpx2.HTTPError = Reply(REPLY)
         # Taken first, one a call: a reply, an error's status, or a function that is given what the model was told
-        self.answers: Sequence[Reply | int | Callable[[str], Reply]] = []
+        self.answers: Sequence[Reply | int | httpx2.Response | Callable[[str], Reply]] = []
         self.calls: list[httpx2.Request] = []
         # The checks of texts from outside, apart from the calls: each text's words, by call. Those that hold one of
         # `orders` give orders; `unchecked` fails them all
@@ -185,7 +193,14 @@ class FakeOpenRouter:
         self.refused: list[str] = []
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
-        assert request.url.host == MODELS_HOST
+        if (other := self.beside.get(request.url.host)) is not None:
+            return other(request)
+        assert request.url.host == PLACE_HOSTS[Place.OPENROUTER]
+        if "authorization" not in request.headers and request.url.path == "/api/v1/models":
+            return httpx2.Response(200, json={"data": self.public})
+        return self._with_a_key(request)
+
+    def _with_a_key(self, request: httpx2.Request) -> httpx2.Response:
         if request.headers["authorization"] != f"Bearer {self.key}":
             return httpx2.Response(401, json={"error": {"code": 401, "message": f"No key {self.key}"}})
         kinds = {"transcription": self.speech, "embeddings": self.embedders}
@@ -227,7 +242,9 @@ class FakeOpenRouter:
         if isinstance(answer, httpx2.HTTPError):
             raise answer
         if isinstance(answer, int):
-            return httpx2.Response(answer, json={"error": {"code": answer, "message": "no"}})
+            answer = httpx2.Response(answer, json={"error": {"code": answer, "message": "no"}})
+        if isinstance(answer, httpx2.Response):
+            return answer
         return httpx2.Response(200, headers={"content-type": "text/event-stream"}, stream=answer)
 
     def _is_refused(self, texts: list[str]) -> bool:

@@ -28,6 +28,8 @@ EGRESS_KEYS, RUN_TOKENS, SANDBOX_CA = "config/egress-keys", "config/run-tokens",
 DATABASE_BACKUPS, VAULT_BACKUPS, DATA_BACKUPS = "backups/db", "backups/vault", "backups/data"
 # A copy of each file of sources/, which the worker puts back there when one is missing (tech §2.9)
 SOURCE_BACKUPS = "backups/sources"
+# The large files that the data folder's nightly bundles only point at, in a folder the worker makes (tech §2.8)
+OBJECT_BACKUPS = f"{DATA_BACKUPS}/lfs"
 
 
 # The brain's search index, made again from data/ when it is missing: in no backup and no snapshot (tech §6.2)

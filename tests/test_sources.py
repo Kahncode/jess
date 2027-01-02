@@ -101,6 +101,7 @@ async def test_what_cant_be_checked_for_orders_waits_then_is_read_once(desk: Cap
     assert found["state"] == "to_check"
     assert found["next_try_at"] is not None
     desk.desk.outside.unchecked = False
+    await desk.desk.wake()
     tried = await desk.api.post(f"/api/sources/{source_id}/try", headers=write_headers(str(uuid.uuid7())))
     assert tried.status_code == 200
     assert (await read(desk, source_id))["state"] == "ready"

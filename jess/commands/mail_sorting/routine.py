@@ -18,7 +18,7 @@ from jess.commands.mail_meetings.waiting import accounts_with_meetings
 from jess.commands.mail_sorting.daily import ask_about_the_day, is_day_due
 from jess.commands.mail_sorting.filing import is_filing_due
 from jess.commands.mail_sorting.waiting import accounts_waiting
-from jess.commands.models.key import NEEDS_KEY
+from jess.commands.models.places import NEEDS_PLACE
 from jess.commands.runs.leases import NewRun, RunKind
 from jess.commands.runs.registry import Outcome, Routine, RunResult, Source, register_routine
 from jess.db.connection_models import Connection
@@ -82,7 +82,7 @@ ROUTINE = register_routine(
         label="the sorting of new mail",
         script=_script,
         next_time=lambda after: after + _EVERY,
-        needs=(NEEDS_KEY,),
+        needs=(NEEDS_PLACE,),
         sources=(Source(name="mail_to_sort", marker=_marker),),
         calls_model=True,
     )

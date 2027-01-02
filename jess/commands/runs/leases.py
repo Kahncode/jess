@@ -29,6 +29,7 @@ from jess.commands.runs.of_agents import agent_of_run
 from jess.commands.runs.on_a_website import OnAWebsite
 from jess.commands.runs.on_the_web import OnTheWeb
 from jess.commands.runs.one_service import OneService
+from jess.commands.runs.parking import RESTS_UNTIL
 from jess.commands.runs.policy import signature
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.secrets.client import SecretsClient
@@ -127,10 +128,8 @@ class HeldRun:
     _outside: Work
     _client: SecretsClient
     routine: str | None = None
-    # The chat it is a turn of
-    chat_id: UUID | None = None
-    # The one that handed it its work
-    works_for_id: UUID | None = None
+    chat_id: UUID | None = None  # The chat it is a turn of
+    works_for_id: UUID | None = None  # The one that handed it its work
     # Another run started it: it never asks you anything (tech §1.4)
     is_sub_run: bool = False
     # You wait for it: a chat's turn, or a run it started. The sandbox takes it first
@@ -297,4 +296,5 @@ async def finish_in(
         await after_failed_run(session, held.id)
     from jess.commands.looking_back.quiet import after_run  # noqa: PLC0415 - so does it
 
-    await after_run(session, held, outcome.result)
+    if RESTS_UNTIL not in (state or {}):  # it isn't over: its models rest
+        await after_run(session, held, outcome.result)

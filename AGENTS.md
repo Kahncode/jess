@@ -39,7 +39,7 @@ jess/
 ├── jess_secrets/          the `secrets` container: the encrypted vault, the broker, the sign-ins to Google accounts and to MCP servers, the backups' copy to an S3 bucket, the outside heartbeat's pings, what the home route's Tailscale is told, the lookups of domains, what each run may reach from the sandbox and their service, in the image; never imports `jess`
 ├── shared/                settings and logging, under the app; never imports `jess`
 ├── host/                  the host tools (`jess` command), an independent package; never imports `jess`; tests in host/tests
-├── tests/                 the app's tests, with the fake Google (`fake_google/`), the fake OpenRouter, the fake push service (`fake_push.py`), the fake MCP servers (`fake_mcp.py`, on the web; `local_servers.py`, in the sandbox) and the end-to-end stack's Compose override (`e2e/`)
+├── tests/                 the app's tests, with the fake Google (`fake_google/`), the fake OpenRouter, the fake OpenAI and Anthropic (`fake_makers.py`), the fake push service (`fake_push.py`), the fake MCP servers (`fake_mcp.py`, on the web; `local_servers.py`, in the sandbox) and the end-to-end stack's Compose override (`e2e/`)
 ├── dev/postgres/          the database accounts and database, for development and tests
 ├── scripts/               Python development scripts and their tests; `benchmark/` is the model benchmark's parts and cases
 ├── brand/pencil/          the generated pencil images, sources of their masks (scripts/pencil_masks.py); never shipped
@@ -105,7 +105,7 @@ Settled in `docs/spec/technical/01-backbone.md` §1.11. Don't substitute or add 
 | Backend    | Python, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic         | Built from the owner's `py-fastapi-template`           |
 | Database   | PostgreSQL                                                  | One instance per user; no Supabase (D13)               |
 | Jobs       | procrastinate (queue in Postgres)                           | Jobs are short: wake, think, act once, sleep (D6)      |
-| AI         | Pydantic AI under Jess's own harness, OpenRouter for models | Typed outputs that code applies; no LangChain (D7)     |
+| AI         | Pydantic AI under Jess's own harness; models from OpenRouter, OpenAI or Anthropic | Typed outputs that code applies; no LangChain (D7); no place is required (D212) |
 | Scheduling | OR-Tools CP-SAT                                             | A solver places time slots, never a model              |
 | Recordings | PyAV (FFmpeg's libraries)                                   | Decoded and cut on the server for any speech model (D114) |
 | Files      | pypdf, PDFium (pypdfium2), openpyxl; the standard library for the rest | Read in a process that can reach nothing (D152) |
@@ -123,7 +123,8 @@ Every command runs from the repository root. The API, the worker and the migrati
 `CONFIG_YAML_PATH` names: set it once per shell, `export CONFIG_YAML_PATH=jess/config/config.local.yaml` (PowerShell:
 `$env:CONFIG_YAML_PATH = "jess/config/config.local.yaml"`).
 
-**Install** (uv, and Node.js 22 or 24 with pnpm: `corepack enable pnpm` installs the version `web/package.json` pins)
+**Install** (uv, git with git-lfs, and Node.js 22 or 24 with pnpm: `corepack enable pnpm` installs the version
+`web/package.json` pins)
 
 - `uv run --no-project python scripts/setup.py`: install the dependencies (`uv sync --locked`,
   `pnpm --dir web install --frozen-lockfile`) and the git hooks.
@@ -148,9 +149,10 @@ Every command runs from the repository root. The API, the worker and the migrati
   or a new vault in the place of one that can't be opened (both with the service stopped). Its settings are its own:
   `CONFIG_YAML_PATH=jess_secrets/config/config.local.yaml`, in the folder `scripts/stack.py prepare` sets up.
 - `uv run python -m jess secrets [create-egress-keys | egress-rules | push-rules | fetch | write-rules | mail-rules |
-  drive-rules]` and `uv run python -m jess data [save | go-back TIME | return-to COMMIT | restore BUNDLE]`: what the
-  stack's start and the host tools run in Jess's containers, for the keys of the sandbox's way out, going back to a
-  time, a restore and the self-check; you never need them by hand.
+  drive-rules]` and `uv run python -m jess data [save | go-back TIME | return-to COMMIT |
+  restore BUNDLE [OBJECTS] | objects BUNDLE]`: what the stack's start and the host
+  tools run in Jess's containers, for the keys of the sandbox's way out, going back to a time, a restore and the
+  self-check; you never need them by hand.
 - `uv run python -m jess backups [now]`: the `backups` container's nightly full backup of the database, or one now:
   `sudo docker compose … exec backups python -m jess backups now` on a server. It needs wal-g and PostgreSQL's files, so
   it runs in the production stack only.

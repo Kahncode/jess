@@ -64,9 +64,10 @@ The `secrets` container is `jess_secrets/`; how its vault, key and service work:
     `jess_secrets/google/probe.py`.
   - It is also added to the [fake Google](end-to-end.md#the-fake-google) if a journey or a test uses it.
   - A request to Gmail is listed in `jess_secrets/google/mail.py` instead, with its tests in
-    `tests/test_google_mail_broker.py`, or `tests/test_google_mail_moves.py` for a change to where emails are, and what
-    it must refuse also joins `jess_secrets/google/mail_probe.py`, which the self-check runs: never one that deletes an
-    email, reaches Spam, the trash or Gmail's settings.
+    `tests/test_google_mail_broker.py`, or `tests/test_google_mail_moves.py` for a change to where emails are, or
+    `tests/test_google_auto_reply.py` for the automatic reply, and what it must refuse also joins
+    `jess_secrets/google/mail_probe.py`, which the self-check runs: never one that deletes an email, or reaches Spam,
+    the trash or another of Gmail's settings.
   - A request to Drive is written by `jess_secrets/google/drive.py`, never passed on: a new one is added there, held to
     `drive_limits.py`, with its tests in `tests/test_google_drive_broker.py`, or `tests/test_google_drive_changes.py`
     for a change, and what it must refuse also joins `jess_secrets/google/drive_probe.py`.
@@ -90,7 +91,7 @@ The `secrets` container is `jess_secrets/`; how its vault, key and service work:
   secret off with it, and never without one.
 - **A new service's keys** get their form in `host/jess_host/doctor/checks/credentials.py`, so that the
   [self-check](../as-built/self-check.md#jess-doctor---security) finds one outside the vault.
-- **What uses a secret waits for it:** a routine declares `needs=(needs_secret("openrouter", "the OpenRouter key"),)`,
+- **What uses a secret waits for it:** a routine declares `needs=(needs_secret("backups", "the backup bucket"),)`,
   so it is blocked, saying so, while the secret is missing or not tested yet.
 - The recovery kit and the master key leave `secrets` only as the output of `python -m jess secrets recovery-kit`, for
   root on the host (D62): never add a route that answers with either. What the kit holds changes only through `Vault`,
@@ -106,6 +107,8 @@ provider's:
   and names nothing of a provider's.
   - It gives the whole answer or raises a `ProviderError` (`problems.py`), one class for each way to fail: never part of
     a list, never a provider's words.
+  - Google answers a request for some `fields` with 204 and no body when it has none of them: `body_of`
+    (`google/answers.py`, and `jess_secrets/google/drive_limits.py`) reads it as `{}`, never as a failure.
   - Four other errors aren't the account's: `TokenRefusedError` (`events.py`), read the calendar whole; `WriteError`
     (`writing.py`), a write that was refused, so nothing was written; `PositionForgottenError` (`mail.py`), look for the
     emails by date; and `NoTimetableError` (`routes.py`), public transport isn't known for that day. After
@@ -149,6 +152,8 @@ provider's:
     (`jess/commands/planning/taken.py`).
   - Ask `off_times` (`jess/commands/time_off/off.py`) when each space is off, public holidays included ([as
     built](../as-built/time-off.md#what-is-planned)).
+    When nothing of one item may be planned is its `closed`, which counts [the rules you confirmed and your
+    yeses](../as-built/time-off.md#what-is-still-fine).
   - An event with `untrusted` set holds someone else's words (tech §1.3).
 - **To write Jess's own events**, use `write_events` of `jess/commands/calendars/writing.py` and nothing else: it takes
   the events, each with the version Jess read (`EventWrite`), and the command that records them, which must change a

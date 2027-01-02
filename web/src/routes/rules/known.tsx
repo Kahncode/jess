@@ -6,7 +6,7 @@ import { useId, useState } from "react";
 
 import { Button } from "@/components/button";
 import { isProject, itemsQuery } from "@/routes/projects/data";
-import { OPEN } from "@/routes/projects/search";
+import { OPEN } from "@/routes/projects/statuses";
 import { spacesQuery } from "@/shell/queries";
 import type { Kind, Rules, Scope } from "./data";
 import { RuleForm } from "./form";
@@ -19,6 +19,7 @@ const KINDS: { kind: Kind; label: string }[] = [
   { kind: "gap", label: "Gap" },
   { kind: "no_go", label: "No-go time" },
   { kind: "limit_day", label: "Limit a day" },
+  { kind: "limit_travel_day", label: "Limit a travel day" },
   { kind: "limit_week", label: "Limit a week" },
   { kind: "longest_task", label: "Longest task" },
   { kind: "preferred", label: "Preferred time" },

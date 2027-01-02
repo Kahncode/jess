@@ -1,5 +1,5 @@
 """
-What a new instance starts from: three windows, and the rules of D85 on how full a day gets and when you pause.
+What a new instance starts from: three windows, the rules of D85 on how full a day gets, and the one for travel days.
 
 Written once, as the user is created, as rows like any other: you change or remove them, with undo. These values are
 read nowhere else: what plans reads the rows.
@@ -11,7 +11,13 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import Command, Done
-from jess.commands.scheduling.kinds import BreakPerHourRule, LimitDayRule, LongestWithoutBreakRule, Parameters
+from jess.commands.scheduling.kinds import (
+    BreakPerHourRule,
+    LimitDayRule,
+    LimitTravelDayRule,
+    LongestWithoutBreakRule,
+    Parameters,
+)
 from jess.commands.scheduling.rules import NewRule, insert_rule
 from jess.commands.scheduling.scope import Scope
 from jess.commands.scheduling.windows import NewWindow, write_window
@@ -30,6 +36,7 @@ _WINDOWS = {
 _FOR_WORK = frozenset({"Work", "Deep work"})
 _RULES: tuple[Parameters, ...] = (
     LimitDayRule(minutes=360),
+    LimitTravelDayRule(minutes=120),
     LongestWithoutBreakRule(minutes=120, break_minutes=10),
     BreakPerHourRule(break_minutes=5),
 )

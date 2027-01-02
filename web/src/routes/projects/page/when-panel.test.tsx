@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
+import type { Place } from "@/routes/projects/places";
 import { renderAt } from "@/test/app";
 import { fakeSchedule, rule, scheduleAnswers } from "@/test/fake-schedule";
 import { fakeEventSource, serve } from "@/test/fakes";
@@ -42,7 +43,7 @@ interface Given {
   /** What it would be with the hours of the form. */
   tried?: (hours: Schemas["ItemHours"]) => CanHappen;
   rules?: Schemas["RuleView"][];
-  place?: Schemas["PlaceView"];
+  place?: Place;
 }
 
 async function open({ found, tried, rules = [], place }: Given) {

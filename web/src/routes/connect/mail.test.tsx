@@ -53,7 +53,10 @@ function withMail(
   more: Partial<Schemas["ConnectionView"]> = {},
   can_send: Schemas["CanSend"] = "no",
 ) {
-  const mail = { choice: { on: true, send: false, organize: false, ...choice }, can_send };
+  const mail = {
+    choice: { on: true, send: false, organize: false, auto_reply: false, ...choice },
+    can_send,
+  };
   return connection("a", { granted: READS, mail, ...more });
 }
 
@@ -74,7 +77,7 @@ it("asks for nothing of the mail once it is left out", async () => {
   });
   expect(google.writes[1]).toEqual([
     "PUT /api/connections/new/mail",
-    { on: false, send: false, organize: false },
+    { on: false, send: false, organize: false, auto_reply: false },
   ]);
 });
 
@@ -94,16 +97,17 @@ it.each<[string, Schemas["ConnectionView"], Schemas["ProblemView"] | null, strin
   [
     "each permission left unticked, not only the first",
     withMail(
-      { send: true, organize: true },
-      { missing: ["mail_drafts", "mail_send", "mail_organize"] },
+      { send: true, organize: true, auto_reply: true },
+      { missing: ["mail_drafts", "mail_send", "mail_organize", "mail_auto_reply"] },
     ),
     missing("mail_drafts"),
-    "Three things are missing",
+    "Four things are missing",
     [
       "I can read your mail",
       "I can't write drafts",
       "I can't send mail",
       "I can't label or archive",
+      "I can't turn on automatic replies",
     ],
   ],
   [
@@ -153,7 +157,7 @@ it("opens Google for what is turned on, unless it is allowed already, and never 
     expect(leaveFor).toHaveBeenCalledWith(GOOGLE, null);
   });
   expect(google.writes.slice(-2)).toEqual([
-    ["PUT /api/connections/a/mail", { on: true, send: true, organize: false }],
+    ["PUT /api/connections/a/mail", { on: true, send: true, organize: false, auto_reply: false }],
     ["POST /api/connections/a/sign-in", undefined],
   ]);
   expect(screen.getByText(/^Google hasn't allowed it yet/)).toBeInTheDocument();
@@ -219,6 +223,6 @@ it("turns mail on from the card's step, and comes back there from Google", async
   });
   expect(google.writes[0]).toEqual([
     "PUT /api/connections/a/mail",
-    { on: true, send: false, organize: false },
+    { on: true, send: false, organize: false, auto_reply: true },
   ]);
 });

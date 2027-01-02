@@ -1,7 +1,7 @@
 """
 The tables, as SQLAlchemy models. The migrations create them; a test checks the two agree.
 
-Change sets are in `jess.db.change_models`, the keys of your agents in `jess.db.agent_models`, what you add in `jess.db.capture_models`, the files among it in `jess.db.source_models`, what you import in `jess.db.import_models`, `jess.db.import_app_models` and `jess.db.import_part_models`, items and their side tables in `jess.db.item_models`, decision cards in `jess.db.decision_models`, the onboarding's progress in `jess.db.onboarding_models`, the measures of goals in `jess.db.goal_models`, planning's in `jess.db.planning_models` and `jess.db.passed_models`, how long things take in `jess.db.pace_models`, your windows and scheduling rules in `jess.db.scheduling_models`, models and what they cost in `jess.db.model_models`, the soul file in `jess.db.agreement_models`, repeating series in `jess.db.series_models`, conditions and reminders in `jess.db.reminder_models`, routines in `jess.db.routine_models`, the weekly review in `jess.db.review_models`, runs in `jess.db.time_models`, what each did in `jess.db.run_models`, updates in `jess.db.update_models`, going back in `jess.db.go_back_models`, the secret inventory in `jess.db.secret_models`, connected accounts in `jess.db.connection_models`, MCP servers in `jess.db.mcp_models`, what Jess keeps of your mail in `jess.db.mail_models`, what Jess writes in their calendars in `jess.db.calendar_write_models`, what Jess does outside and what you allow in `jess.db.effect_models`, what it learns from in `jess.db.learning_models`, the texts checked for orders in `jess.db.injection_models`, the people and companies around you in `jess.db.people_models`, the looks for a meeting's notes in `jess.db.notes_search_models`, how you write in `jess.db.writing_models`, your settings in `jess.db.settings_models`, what you never get to in `jess.db.slow_burn_models`, when you are off in `jess.db.time_off_models`, Jess's work on tasks in `jess.db.item_work_models`, its part of those you do together in `jess.db.together_models`, what it looked up before them in `jess.db.research_models`, the work it offers in `jess.db.work_offer_models`, the files a task's runs work on in `jess.db.workspace_models`, your trips in `jess.db.trip_models`, the search engines left alone in `jess.db.web_models`. Every table of user data has a `user_id`, under row-level security (`jess.db.user`). The command layer's trigger records those commands write (`jess.commands`); the rest are in `jess.db.user.BOOKKEEPING_TABLES`.
+Change sets are in `jess.db.change_models`, the keys of your agents in `jess.db.agent_models`, what you add in `jess.db.capture_models`, the files among it in `jess.db.source_models`, what you import in `jess.db.import_models`, `jess.db.import_app_models` and `jess.db.import_part_models`, items and their side tables in `jess.db.item_models`, decision cards in `jess.db.decision_models`, the onboarding's progress in `jess.db.onboarding_models`, the measures of goals in `jess.db.goal_models`, planning's in `jess.db.planning_models` and `jess.db.passed_models`, how long things take in `jess.db.pace_models`, your windows and scheduling rules in `jess.db.scheduling_models`, models and what they cost in `jess.db.model_models`, the soul file in `jess.db.agreement_models`, repeating series in `jess.db.series_models`, conditions and reminders in `jess.db.reminder_models`, routines in `jess.db.routine_models`, the weekly review in `jess.db.review_models`, runs in `jess.db.time_models`, what each did in `jess.db.run_models`, updates in `jess.db.update_models`, going back in `jess.db.go_back_models`, the secret inventory in `jess.db.secret_models`, connected accounts in `jess.db.connection_models`, MCP servers in `jess.db.mcp_models`, what Jess keeps of your mail in `jess.db.mail_models`, what Jess writes in their calendars in `jess.db.calendar_write_models`, what Jess does outside and what you allow in `jess.db.effect_models`, what it learns from in `jess.db.learning_models`, the texts checked for orders in `jess.db.injection_models`, the people and companies around you in `jess.db.people_models`, the looks for a meeting's notes in `jess.db.notes_search_models`, how you write in `jess.db.writing_models`, your settings in `jess.db.settings_models`, what you never get to in `jess.db.slow_burn_models`, when you are off in `jess.db.time_off_models`, Jess's work on tasks in `jess.db.item_work_models`, its part of those you do together in `jess.db.together_models`, what it looked up before them in `jess.db.research_models`, the work it offers in `jess.db.work_offer_models`, the files a task's runs work on in `jess.db.workspace_models`, your trips in `jess.db.trip_models`, the views you keep in `jess.db.kept_view_models`, the files of projects in `jess.db.project_file_models`, the search engines left alone in `jess.db.web_models`. Every table of user data has a `user_id`, under row-level security (`jess.db.user`). The command layer's trigger records those commands write (`jess.commands`); the rest are in `jess.db.user.BOOKKEEPING_TABLES`.
 """
 
 from datetime import datetime
@@ -12,10 +12,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     Index,
-    Integer,
-    LargeBinary,
     Text,
-    UniqueConstraint,
     Uuid,
     false,
     text,
@@ -26,12 +23,15 @@ from sqlalchemy.orm import Mapped, mapped_column
 from jess.db import (  # noqa: F401 - so `Base.metadata` holds every table
     agent_models,
     agreement_models,
+    auto_reply_models,
     contact_models,
     goal_models,
     home_models,
+    idempotency_models,
     import_app_models,
     injection_models,
     item_work_models,
+    kept_view_models,
     learned_models,
     mail_follow_models,
     mail_meeting_models,
@@ -45,6 +45,7 @@ from jess.db import (  # noqa: F401 - so `Base.metadata` holds every table
     offered_time_models,
     pace_models,
     passed_models,
+    project_file_models,
     push_models,
     repair_models,
     research_models,
@@ -135,7 +136,6 @@ __all__ = [
     "Event",
     "EventChangeRow",
     "GoBack",
-    "IdempotencyKey",
     "ImportFile",
     "ImportMaking",
     "ImportPart",
@@ -218,11 +218,7 @@ __all__ = [
 
 
 class WorkerTick(Base):
-    """
-    The last time each worker showed it was alive, written at a regular interval.
-
-    A system table: it belongs to the instance, not to a user, so it has no `user_id`.
-    """
+    """The last time each worker showed it was alive. A system table: the instance's, so it has no `user_id`."""
 
     __tablename__ = "worker_ticks"
 
@@ -277,24 +273,4 @@ class Space(Base):
     paused_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # What you never get to is looked for there (tech §3.13)
     slow_burn: Mapped[bool] = mapped_column(Boolean, server_default=false())
-    created_at: Mapped[datetime] = created_at_column()
-
-
-class IdempotencyKey(Base):
-    """A write's idempotency key, the hash of its request and its response, kept 30 days (tech §1.16)."""
-
-    __tablename__ = "idempotency_keys"
-    __table_args__ = (
-        UniqueConstraint("user_id", "key"),
-        CheckConstraint("length(key) BETWEEN 1 AND 255", name="key"),
-        Index("ix_idempotency_keys_created_at", "created_at"),
-    )
-
-    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
-    user_id: Mapped[UUID] = user_id_column()
-    key: Mapped[str] = mapped_column(Text)
-    request_hash: Mapped[bytes] = mapped_column(LargeBinary)
-    status_code: Mapped[int] = mapped_column(Integer)
-    content_type: Mapped[str | None] = mapped_column(Text)
-    body: Mapped[bytes] = mapped_column(LargeBinary)
     created_at: Mapped[datetime] = created_at_column()

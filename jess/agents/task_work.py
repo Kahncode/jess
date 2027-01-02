@@ -33,8 +33,8 @@ from jess.commands.items.next_step import read_tree
 from jess.commands.layer import Actor, execute
 from jess.commands.models.roles import Role
 from jess.commands.runs.agents import agent_job
-from jess.commands.runs.leases import HeldRun, finish_in
-from jess.commands.runs.parking import Parked
+from jess.commands.runs.leases import HeldRun
+from jess.commands.runs.parking import Parked, park
 from jess.commands.runs.questions import Asked, question
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.slow_burn.leaving import steps_left
@@ -162,5 +162,5 @@ async def _waits_for(held: HeldRun, end: TaskEnd) -> str | None:
 async def _park(held: HeldRun, parked: Parked) -> None:
     async with held.record.transaction() as session:
         work = await held_work(session, held)
-        await finish_in(session, held, parked.outcome, parked.stored(_JOB))
+        await park(session, held, parked, _JOB)
         await change(session, work, state="waiting", in_a_row=0, doing=None)

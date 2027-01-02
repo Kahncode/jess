@@ -732,7 +732,7 @@ networks:
   # jess → secrets: the vault and the broker
   secrets:
     internal: true
-  # secrets → the services it holds tokens for: Google, OpenRouter, MCP servers, the heartbeat service
+  # secrets → the services it holds tokens for: Google, OpenRouter, OpenAI, Anthropic, MCP servers, the heartbeat service
   secrets-internet: {}
   # egress → secrets: internal policy and placeholder resolution
   egress-secrets:

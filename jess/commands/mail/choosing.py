@@ -43,6 +43,7 @@ class ChooseMail(Command[None]):
                 "mail": self.choice.on,
                 "mail_send": self.choice.send,
                 "mail_organize": self.choice.organize,
+                "mail_auto_reply": self.choice.auto_reply,
             }
             if not self.choice.on:
                 values["people_back"] = None
@@ -63,5 +64,10 @@ class ChooseMail(Command[None]):
 def _said(choice: MailChoice) -> str:
     if not choice.on:
         return "Turned mail off"
-    more = [said for on, said in ((choice.send, "sending"), (choice.organize, "labelling and archiving")) if on]
+    parts = (
+        (choice.send, "sending"),
+        (choice.organize, "labelling and archiving"),
+        (choice.auto_reply, "turning on automatic replies"),
+    )
+    more = [said for on, said in parts if on]
     return ", ".join(["Allowed reading mail", "writing drafts", *more])

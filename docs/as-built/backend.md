@@ -140,21 +140,26 @@ The app's stream of changes, `GET /api/events` (a run has [its own](chat.md#chat
 ## Data repository
 
 The data folder as one git repository (tech §1.13, §2.8; [`jess/data_repo.py`](../../jess/data_repo.py)). Git is in the
-image, and needed in development.
+image, with git-lfs, and both are needed in development.
 
 - **Created** by the API at its start, when missing: an empty first commit (`data: start the history`) and the folders
   `brain/`, `skills/`, `files/`, `theme/` and `writing/`. An API that can't create it doesn't start.
 - **Commits:** by area, `brain:`, `skill:`, `script:` (both in `skills/`), `files:`, `theme:`, `writing:`; `data:` for
-  the whole repository. The author is always Jess. Keep commits, and each change of the [brain](brain.md), of
+  the whole repository. The author is always Jess, but of [a project's files](project-files.md#in-jess), where it is
+  who made the version. Keep commits, and each change of the [brain](brain.md), of
   [how you write](writing.md), of the [script library](scripts.md) and of the [skills](skills.md), and Jess's writes to
   the [theme's draft](skills.md#those-that-come-with-jess).
 - **Going back to a time:** every file becomes as it was at the last commit made by then (to the second), and later ones
   are removed, as a new `data:` commit: the history only grows. What no commit held yet is saved in a `data:` commit
   just before. A time before the first commit is refused.
-  `python -m jess data save | go-back TIME | return-to COMMIT | restore BUNDLE` (`jess/data_command.py`) does it while
+  `python -m jess data save | go-back TIME | return-to COMMIT | restore BUNDLE [OBJECTS]`
+  (`jess/data_command.py`) does it while
   Jess is stopped, for the [host tools](updater.md#going-back-to-a-time).
 - **Bundle:** the whole history in one file, which `git clone` restores. It holds what is committed, so not a theme's
   draft changed since the last Keep. The [nightly backup](backups.md#local-backups) writes it.
+- **Large files:** in `files/`, what isn't text is in git LFS: git holds a pointer, and the content is in
+  `.git/lfs/objects/`, with no server ([a project's files](project-files.md#in-jess)). The bundle has only the pointers;
+  the backup copies the contents beside it. git-lfs is in the image, pinned by its digest.
 - **Exact files:** a `.gitignore` or `.gitattributes` among the files changes nothing: every file is stored, byte for
   byte. The repository's hooks and the machine's git settings are ignored.
 - **One at a time:** a lock on `.git/jess.lock`, which the API and the worker share. Under it, lock files a killed git

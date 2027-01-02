@@ -2,7 +2,8 @@
 
 One thing on a website, such as sending a form, done in a browser of its own once you said yes to exactly that
 (M19). The target: [tech §5.5](../spec/technical/05-connectors.md),
-[tech §1.3 to §1.6](../spec/technical/01-backbone.md) and [D222](../spec/decisions/d201-d250.md); what was tried first: [sandbox-spikes.md](../research/sandbox-spikes.md).
+[tech §1.3 to §1.6](../spec/technical/01-backbone.md) and [D222](../spec/decisions/d201-d250.md);
+what was tried first: [sandbox-spikes.md](../research/sandbox-spikes.md).
 
 | Where | What |
 | --- | --- |

@@ -21,8 +21,9 @@ from jess.commands.brain.paths import PageKind
 from jess.commands.people.hours import ClaimPersonHours, SetPersonHours
 from jess.commands.people.items import SetItemPeople
 from jess.commands.people.views import at_page
+from jess.commands.planning.allowed import DuringOff, where_allowed
 from jess.commands.planning.result import DidNotFit
-from jess.commands.planning.rules import as_spans, where_allowed
+from jess.commands.planning.rules import as_spans
 from jess.commands.planning.runs import PlanRunView
 from jess.commands.scheduling.can_happen import Book
 from jess.commands.scheduling.hours import Hours, WeeklyRange
@@ -101,7 +102,7 @@ def test_a_call_with_two_people_is_only_where_both_and_you_can(
     book = Book(ZoneInfo(you.zone), [window], HoursRules(), openings, Span(starts_at, ends_at))
     call = Placed(uuid7(), uuid7(), None, None, (), people)
 
-    allowed = as_spans(where_allowed(book, call, OffTimes()))
+    allowed = as_spans(where_allowed(book, call, DuringOff(OffTimes(), {})))
     task = solver.Task(id=call.id, minutes=60, allowed=allowed)
     plan = solve(Week(period=solver.Span(starts_at=starts_at, ends_at=ends_at), now=starts_at, tasks=(task,)))
 

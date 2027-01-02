@@ -16,7 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.runs.leases import HeldRun, NewRun, finish, hold, open_run
-from jess.commands.runs.parking import Parked
+from jess.commands.runs.parking import Parked, park
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.secrets.client import SecretsClient
 from jess.db.fencing import RunStoppedError
@@ -49,8 +49,8 @@ def agent_job(*, name: str) -> Callable[[AgentFunction], Task[Any, Any, ...]]:
                 async with hold(work, client, UUID(run_id)) as held:
                     ended = await _outcome(function, held)
                     if isinstance(ended, Parked):
-                        # Ends here, so it holds no worker: your answer starts another from this state
-                        await finish(held, ended.outcome, ended.stored(name))
+                        async with held.record.transaction() as session:
+                            await park(session, held, ended, name)
                     elif ended is not None:
                         await finish(held, ended)
             finally:

@@ -15,7 +15,7 @@ import {
 import { fakeSettings, space } from "@/test/fake-settings";
 import { FakeEventSource, fakeEventSource } from "@/test/fakes";
 
-const choice: Schemas["MailChoice"] = { on: true, send: false, organize: false };
+const choice: Schemas["MailChoice"] = { on: true, send: false, organize: false, auto_reply: false };
 const WITH_MAIL = connection("a", {
   granted: [...PERMISSIONS, "mail_read", "mail_labels", "mail_drafts"],
   mail: { choice, can_send: "no" },

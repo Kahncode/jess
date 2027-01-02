@@ -14,8 +14,8 @@ from jess.api.main import create_app
 from jess.api.sessions import SESSION_COOKIE
 from jess.chat.turns import Turns
 from jess.commands import Actor, execute
+from jess.commands.models.choosing import PickModels
 from jess.commands.models.prices import read_prices
-from jess.commands.models.roles import PickModels
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.recording import record_secret_events
 from jess.commands.spaces import CreateSpace
@@ -23,14 +23,14 @@ from jess.db.database import Database
 from jess.settings import JessSettings
 from jess_secrets.crypto import new_key
 from jess_secrets.vault import Vault
-from shared.models_contract import MODELS_HOST
+from shared.models_contract import PLACE_HOSTS, Place
 from shared.secrets_contract import VALUE_MEDIA_TYPE
 from shared.sign_in_contract import REDIRECT_PATH
 from tests.conftest import ADDRESS, signed_in_token, write_headers
 from tests.egress_stand_in import StandInEgress
 from tests.fake_google import CLIENT, FakeGoogle
 from tests.fake_mcp import HOST, SIGN_IN_HOST, FakeMcp
-from tests.fake_openrouter import KEY, LARGE, SMALL
+from tests.fake_openrouter import KEY, LARGE, SMALL, picked
 from tests.secrets_service import client_of, details, service
 
 VALUE_HEADERS = {"Origin": ADDRESS, "X-Jess-CSRF": "1", "Content-Type": VALUE_MEDIA_TYPE}
@@ -64,7 +64,11 @@ async def connected_jess(  # noqa: PLR0913 - what is beyond it
     def outside(request: Request) -> Response:
         if server is not None and request.url.host in {HOST, SIGN_IN_HOST}:
             return server(request)
-        return models(request) if models is not None and request.url.host == MODELS_HOST else google(request)
+        return (
+            models(request)
+            if models is not None and request.url.host == PLACE_HOSTS[Place.OPENROUTER]
+            else google(request)
+        )
 
     there = service(vault, outside, proxy=egress and egress.known_as)
     if egress is not None:
@@ -76,7 +80,7 @@ async def connected_jess(  # noqa: PLR0913 - what is beyond it
         async with database.transaction(user_id=user_id) as session:
             await record_secret_events(session, secrets)
             await read_prices(session, secrets)
-            await execute(session, PickModels(main=LARGE, cheap=SMALL), actor=Actor.YOU)
+            await execute(session, PickModels(main=picked(LARGE), cheap=picked(SMALL)), actor=Actor.YOU)
         app.state.turns = Turns(app.state.database, secrets)
     transport, cookies = ASGITransport(app), {SESSION_COOKIE: token}
     async with (

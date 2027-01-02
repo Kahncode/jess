@@ -82,8 +82,8 @@ def _use(db: sqlite3.Connection, request: _Asks, effect: Claim) -> bool:
     grant, now = Grant.model_validate_json(found[0]), datetime.now(UTC)
     asked = (request.user, request.connection, effect.action, effect.digest, effect.target, effect.version)
     given = (grant.user, grant.connection, grant.action, grant.digest, grant.target, grant.version)
-    asked = (*asked, effect.event, effect.mail, effect.send, effect.file)
-    given = (*given, grant.event, grant.mail, grant.send, grant.file)
+    asked = (*asked, effect.event, effect.mail, effect.send, effect.reply, effect.file)
+    given = (*given, grant.event, grant.mail, grant.send, grant.reply, grant.file)
     if asked != given or grant.expires_at <= now:
         return False
     if grant.uses:

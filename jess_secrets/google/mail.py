@@ -9,10 +9,11 @@ The only requests the broker sends to Gmail (tech §5.1, D141, D142), checked he
   (`jess_secrets.effects`), for a sign-in with that permission; and the reverse, only as your undo;
 - an email sent, only as the very effect that your yes or a rule allows, and only while its draft is as you saw it: its
   recipients, subject, text and files are read here from the bytes that leave, and are those that were allowed. Only
-  `messages/send`, which says all of it: `drafts/send` names a draft alone, and Google lists no permission of ours for it.
+  `messages/send`, which says all of it: `drafts/send` names a draft alone, and Google lists no permission of ours for it;
+- the automatic reply, read and changed (`jess_secrets.google.auto_reply`), for a sign-in with that permission.
 
-No other request is listed, so an email is never deleted or moved to the trash, and Gmail's settings are never read or
-changed.
+No other request is listed, so an email is never deleted or moved to the trash, and none of Gmail's other settings is
+ever read or changed.
 """
 
 import re
@@ -28,6 +29,7 @@ from pydantic import AfterValidator, BaseModel, Field, StringConstraints, Valida
 
 from jess_secrets.errors import EffectNotAllowedError, RefusedAddressError
 from jess_secrets.google.allowlist import GMAIL_HOST, Address
+from jess_secrets.google.auto_reply import SETTINGS, checked_reply
 from shared.effect_contract import Claim
 from shared.email_content import read_email
 from shared.forward_contract import ForwardResponse
@@ -138,6 +140,9 @@ def mail_request(
         return _sent(given, body, effect)
     if len(given) != len(headers):
         raise RefusedAddressError
+    if SETTINGS.allows(url):
+        change = checked_reply(method, given, body, effect)
+        return MailRequest("PUT" if change else "GET", change, needs=Permission.MAIL_AUTO_REPLY)
     if method == "GET":
         listed = any(read.allows(url) for read in _READS) and _by_own_label(url)
         if body or not given.keys() <= _READ_HEADERS or not listed:

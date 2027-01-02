@@ -280,13 +280,12 @@ async def test_an_offer_goes_once_the_tasks_new_words_have_none(desk: ChatDesk) 
 
 
 async def test_a_look_that_failed_is_tried_again_later(desk: ChatDesk) -> None:
-    home = await new_space(desk, "Home")
-    await yours(desk, FIVE[0], home, 500)
+    await yours(desk, FIVE[0], await new_space(desk, "Home"), 500)
     assert await offered(desk) == []
     await looked(desk)
     assert await found(desk, "SELECT tries, again_at > now() FROM work_looks") == [(1, True)]
     async with desk.work.transaction() as session:
-        await session.execute(text("UPDATE work_looks SET again_at = now()"))
+        await session.execute(text("WITH woken AS (DELETE FROM model_rests) UPDATE work_looks SET again_at = now()"))
     desk.outside.answers = [offers()]
     await looked(desk)
     assert len(await offered(desk)) == 1

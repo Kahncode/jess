@@ -26,6 +26,7 @@ from jess.commands.runs.leases import HeldRun, NewRun, RunKind
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.time_off.candidates import may_be_time_off
 from jess.commands.time_off.found import card_for, follow_cards
+from jess.commands.time_off.offering import offer_rules
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.time_off_models import TimeOffLook
 from jess.db.user import require_user
@@ -46,6 +47,7 @@ class Looks(BaseModel):
 async def look_for_time_off(session: AsyncSession, now: datetime) -> None:
     """After a sync, once every account was read."""
     await follow_cards(session, now)
+    await offer_rules(session, now)
     if await model_for(session, Role.CLASSIFIER) is None:
         return
     rows = (await session.execute(select(TimeOffLook).execution_options(populate_existing=True))).scalars()

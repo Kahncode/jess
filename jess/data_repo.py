@@ -1,11 +1,13 @@
 """
-The data repository (tech §1.13): `data/` is one git repository, and this module alone commits to it.
+The data repository (tech §1.13): `data/` is one git repository, and this module and the one built on it alone commit to it.
 
 - `create`: the repository and the areas' folders, at the API's first start.
 - `commit`: what changed in one area, tagged with it (`theme: keep the theme`), so each history can be filtered.
 - `committed`, `content`, `contents` and `history`: what the commits hold, for the brain's pages (`jess.commands.brain`).
 - `go_back`: every file as it was at a time, as a new commit: no history is ever lost, and going back can be undone.
-- `write_bundle`: the whole history in one file, for backups (tech §2.8); `restore` brings it back on a new server.
+- `write_bundle`: the whole history in one file, for backups (tech §2.8), but for the objects of git LFS (`objects`,
+  `jess.data_lfs`), which are copied beside it; `restore` brings both back on a new server.
+- The files of projects are saved and read by `jess.data_files`, which builds on this one.
 
 Commits on the whole repository are tagged `data:`. Every function here is blocking, and holds a lock that the API and
 the worker share, so git never runs twice at once in it.
@@ -15,18 +17,17 @@ import hashlib
 import os
 import re
 import subprocess
-import sys
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
+from typing import IO
 
-if sys.platform == "win32":
-    import msvcrt
-else:
-    import fcntl
+from jess import data_lfs
+from jess.data_lfs import DataRepoError
+from jess.data_lock import locked
 
 
 class Area(StrEnum):
@@ -54,41 +55,15 @@ _CONFIG = {
     "core.fsmonitor": "false",
     "gc.autoDetach": "false",
     "maintenance.autoDetach": "false",
-}
+} | data_lfs.CONFIG
 # Files are stored and restored byte for byte, whatever a .gitattributes among them says: this file wins over it
-_ATTRIBUTES = "* -text -ident -filter !working-tree-encoding\n"
+_ATTRIBUTES = "* -text -ident -filter !working-tree-encoding\n" + data_lfs.attributes()
 # What a git killed half-way leaves, which would refuse every later commit
 _STALE_LOCKS = ("index.lock", "HEAD.lock", f"refs/heads/{_BRANCH}.lock")
 
 
-class DataRepoError(RuntimeError):
-    pass
-
-
 def _utc_now() -> datetime:
     return datetime.now(UTC)
-
-
-@contextmanager
-def _locked(path: Path) -> Iterator[None]:
-    """Wait for the lock file, and hold it. The system releases it should the process die."""
-    with path.open("a+b") as file:
-        if sys.platform == "win32":
-            file.seek(0)
-            while True:
-                try:
-                    msvcrt.locking(file.fileno(), msvcrt.LK_LOCK, 1)
-                    break
-                except OSError:  # Windows gives up after 10 seconds
-                    continue
-        else:
-            fcntl.flock(file.fileno(), fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            if sys.platform == "win32":
-                file.seek(0)
-                msvcrt.locking(file.fileno(), msvcrt.LK_UNLCK, 1)
 
 
 @dataclass(frozen=True)
@@ -206,12 +181,18 @@ class DataRepo:
         with self._open():
             self._go_to(commit, "undo going back")
 
-    def restore(self, bundle: Path) -> None:
-        """The whole history from a bundle, on a new server: never over a history there is."""
+    def restore(self, bundle: Path, objects: Path | None = None) -> None:
+        """
+        The whole history from a bundle, on a new server: never over a history there is.
+
+        `objects`: the folder of the backup's LFS objects, which are there before the files that need them.
+        """
         with self._open():
             if self._git("rev-list", "--count", "HEAD") != "1" or self._git("ls-files"):
                 msg = "The data repository has a history already"
                 raise DataRepoError(msg)
+            if objects is not None:
+                data_lfs.bring_objects(self.root / ".git", objects)
             self._git("fetch", "--quiet", str(bundle.absolute()), f"+refs/heads/{_BRANCH}:refs/restored/{_BRANCH}")
             self._git("reset", "--hard", "--quiet", f"refs/restored/{_BRANCH}")
             self._git("update-ref", "-d", f"refs/restored/{_BRANCH}")
@@ -230,6 +211,10 @@ class DataRepo:
         # git removes a folder with its last file
         self._make_folders()
 
+    def objects(self) -> dict[str, Path]:
+        """Each object of git LFS, by its SHA-256. None ever changes or goes."""
+        return data_lfs.objects(self.root / ".git")
+
     def write_bundle(self, path: Path) -> None:
         """Write the whole history to one file, all of it or nothing. It holds what is committed only."""
         with self._open():
@@ -242,10 +227,13 @@ class DataRepo:
         """The repository, created if missing, locked, with nothing staged."""
         git = self.root / ".git"
         (git / "info").mkdir(parents=True, exist_ok=True)
-        with _locked(git / "jess.lock"):
+        with locked(git / "jess.lock"):
             for name in _STALE_LOCKS:
                 (git / name).unlink(missing_ok=True)
-            (git / "info" / "attributes").write_text(_ATTRIBUTES, encoding="utf-8")
+            attributes = git / "info" / "attributes"
+            # Only when it isn't this: on a full disk, writing it again would empty it
+            if not attributes.is_file() or attributes.read_text(encoding="utf-8") != _ATTRIBUTES:
+                attributes.write_text(_ATTRIBUTES, encoding="utf-8")
             if not (git / "HEAD").is_file() or not self._git("for-each-ref", f"refs/heads/{_BRANCH}"):
                 self._git("init", "--quiet", "--template=", f"--initial-branch={_BRANCH}")
                 self._git("commit", "--quiet", "--allow-empty", f"--message={_WHOLE}: start the history")
@@ -257,25 +245,23 @@ class DataRepo:
         for area in Area:
             (self.root / area.folder).mkdir(exist_ok=True)
 
-    def _commit(self, tag: str, summary: str) -> bool:
+    def _commit(self, tag: str, summary: str, *options: str) -> bool:
         """Commit what is staged, unless it is what the last commit holds."""
         if self._git("write-tree") == self._git("rev-parse", "HEAD^{tree}"):
             return False
-        self._git("commit", "--quiet", f"--message={tag}: {summary}")
+        self._git("commit", "--quiet", f"--message={tag}: {summary}", *options)
         return True
 
     def _git(self, *args: str) -> str:
         return self._run(*args).decode("utf-8", errors="replace").strip()
 
-    def _run(self, *args: str, given: bytes = b"") -> bytes:
+    def _run(self, *args: str, given: bytes = b"", into: IO[bytes] | int = subprocess.PIPE) -> bytes:
         # The repository is always named: git never looks for one in a parent folder, nor in the environment
         command = ["git", "--git-dir=.git", "--work-tree=.", "--literal-pathspecs"]
         for key, value in _CONFIG.items():
             command += ["-c", f"{key}={value}"]
         now = f"@{int(self.clock().timestamp())} +0000"
-        environment = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")} | {
-            "GIT_CONFIG_NOSYSTEM": "1",
-            "GIT_CONFIG_GLOBAL": os.devnull,
+        named = {
             "GIT_AUTHOR_NAME": "Jess",
             "GIT_AUTHOR_EMAIL": "jess@localhost",
             "GIT_AUTHOR_DATE": now,
@@ -286,9 +272,10 @@ class DataRepo:
         done = subprocess.run(  # noqa: S603 - git, with our own arguments and no shell
             [*command, *args],
             cwd=self.root,
-            env=environment,
+            env=data_lfs.environment(named),
             input=given,
-            capture_output=True,
+            stdout=into,
+            stderr=subprocess.PIPE,
             check=False,
         )
         if done.returncode != 0:
@@ -296,4 +283,4 @@ class DataRepo:
                 f"git {args[0]} failed in the data repository: {done.stderr.decode('utf-8', errors='replace').strip()}"
             )
             raise DataRepoError(msg)
-        return done.stdout
+        return done.stdout or b""

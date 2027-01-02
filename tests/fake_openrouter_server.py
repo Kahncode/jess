@@ -17,7 +17,7 @@ from fastapi import FastAPI, Request, Response, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict
 
-from shared.models_contract import MODELS_HOST
+from shared.models_contract import PLACE_HOSTS, Place
 from tests.fake_openrouter import LARGE, SMALL, FakeOpenRouter, calls, listed, says
 
 # Room for a real chat, unlike the models of the tests that count tokens
@@ -65,9 +65,9 @@ def create_app() -> FastAPI:
 
     @app.middleware("http")
     async def _by_host(request: Request, call_next) -> Response:  # noqa: ANN001 - Starlette's own
-        if request.url.hostname != MODELS_HOST:
+        if request.url.hostname != PLACE_HOSTS[Place.OPENROUTER]:
             return await call_next(request)
-        address = str(request.url.replace(scheme="https", netloc=MODELS_HOST))
+        address = str(request.url.replace(scheme="https", netloc=PLACE_HOSTS[Place.OPENROUTER]))
         asked = httpx2.Request(request.method, address, headers=request.headers.raw, content=await request.body())
         answered = app.state.models.fake(asked)
         kept = {name: value for name, value in answered.headers.items() if name != "content-length"}

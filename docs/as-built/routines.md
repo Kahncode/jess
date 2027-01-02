@@ -105,7 +105,8 @@ and calendars, never the providers.
   With no model, an error or a spending limit, `lines` stays empty and the rows are there.
 - **In a routine you answer,** no model words the rows: it is read part by part.
 - **One after the other** (`chaining.py`): your own parts, scripts and skills each take a run, queued as the one before
-  ends. One that asks you something holds the others until you answer; one that failed doesn't; one you stopped stops
+  ends. One that asks you something holds the others until you answer, and so does one whose
+  [models all rest](models.md#models-and-costs), until it went on; one that failed doesn't; one you stopped stops
   them. One cut short with its process is found by the worker's loop. One whose script couldn't be mended runs again,
   alone, when you say **Try again** on [its card](learning.md#a-script-that-breaks) (`try_again`).
 - **What came before** (`found.py`): each is given what started the run and what the parts before it gave: rows, a few

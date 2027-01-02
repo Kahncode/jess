@@ -38,9 +38,21 @@ ADD --chmod=755 --checksum=sha256:b137200f2adef0787ac5b460d0c2be56be0284811bbb42
     https://github.com/wal-g/wal-g/releases/download/v3.0.10/wal-g-pg-22.04-aarch64 /wal-g
 FROM wal-g-$TARGETARCH AS wal-g
 
+# git-lfs, for the large files of the data folder (jess/data_lfs.py, tech §4.9), pinned the same way
+FROM scratch AS git-lfs-amd64
+ADD --checksum=sha256:e72cf723a4a660438862282e8aecf3885fc8123e88bfcad534cf6b941a354b75 \
+    https://github.com/git-lfs/git-lfs/releases/download/v3.8.1/git-lfs-linux-amd64-v3.8.1.tar.gz /git-lfs.tar.gz
+FROM scratch AS git-lfs-arm64
+ADD --checksum=sha256:67895dd77b63329796bc5efdd47b57f218e1f7b98717ebaf936a8238dbcaec0f \
+    https://github.com/git-lfs/git-lfs/releases/download/v3.8.1/git-lfs-linux-arm64-v3.8.1.tar.gz /git-lfs.tar.gz
+FROM git-lfs-$TARGETARCH AS git-lfs
+
 FROM python:3.14-slim
 # The data folder is a git repository (jess/data_repo.py)
 RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=bind,from=git-lfs,target=/mnt/git-lfs \
+    tar --extract --gzip --file /mnt/git-lfs/git-lfs.tar.gz --directory /usr/local/bin --no-same-owner \
+        --strip-components=1 git-lfs-3.8.1/git-lfs && git lfs version
 COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /bin/
 COPY --from=wal-g /wal-g /usr/local/bin/wal-g
 # `backups` runs as PostgreSQL's user (999 in its official image): wal-g stops when its UID has no account in the image

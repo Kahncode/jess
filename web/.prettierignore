@@ -4,6 +4,7 @@ design/
 src/styles/components.css
 src/styles/screens.css
 src/styles/plan.css
+src/styles/timeline.css
 src/styles/chats.css
 dist/
 pnpm-lock.yaml

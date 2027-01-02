@@ -32,7 +32,12 @@ _NEVER = frozenset(
         "import_list",
         "import_look",
         "import_read",
+        # With the user's words in a chat
+        "mail_auto_reply",
+        "mail_auto_reply_off",
         # With the user's words in a chat, and a script of its own
+        "project_files_save",
+        "project_files_take",
         "rules_propose_own_words",
         "scripts_find",
         "scripts_read",
@@ -47,6 +52,9 @@ _NEVER = frozenset(
         "task_work",
         "theme_read",
         "theme_write",
+        "time_off_propose_rules",
+        # It opens a screen for the user, who asks a chat
+        "views_show",
         "web_download",
         # A run of its own is the model's to start, and what it found is the model's to choose from
         "connections_find",
@@ -87,6 +95,7 @@ _READS = {
     "message_": "your mail",
     "people_": "the people you know",
     "plan_": "your plan",
+    "project_files_": "the files of your projects",
     "read_source": "your files",
     "review_": "your reviews",
     "routine": "your routines",
@@ -95,6 +104,7 @@ _READS = {
     "settings_": "your settings",
     "sources_": "your files",
     "spaces_": "your labels",
+    "time_off_": "your calendars",
     "trips_": "your trips",
 }
 # Every script with a tool starts in their folder

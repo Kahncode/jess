@@ -22,7 +22,7 @@ from uuid import UUID
 
 from pydantic_ai.messages import ModelMessage, ModelRequest, UserContent, UserPromptPart
 from pydantic_ai.models import Model
-from sqlalchemy import select, update
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.agents.history import stored
@@ -42,13 +42,14 @@ from jess.chat.context import (
 )
 from jess.chat.missing import missing
 from jess.chat.over import over_limit
-from jess.chat.pictures import Unread, can_see
+from jess.chat.pictures import Unread, can_see, chat_models
 from jess.chat.scripts_asked import NO_ANSWER, go_on_with_scripts, kept
 from jess.chat.store import Ending, add_reply, lock_chat, open_turn, read_unread, touch
 from jess.commands.brain.files import BrainUnavailableError
 from jess.commands.costs.ledger import Purpose
 from jess.commands.decisions.views import DecisionState, get_decision
-from jess.commands.models.roles import Role, model_for
+from jess.commands.models.picks import Pick, pick_or_none
+from jess.commands.models.roles import Role, known_price
 from jess.commands.repeats.noting import note_asked
 from jess.commands.runs.events import EventKind, add_event
 from jess.commands.runs.leases import HeldRun, finish_in
@@ -56,7 +57,6 @@ from jess.commands.runs.questions import answered, drop_questions, use_answer
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.db.chat_models import Chat
 from jess.db.fencing import check_fence
-from jess.db.model_models import ModelPrice
 from jess.db.plain import plain
 from jess.db.time_models import Run
 from jess.outside.gate import Gate
@@ -137,18 +137,19 @@ class Turn(Watcher):
     async def _model(self) -> tuple[Chat, Model, int | None]:
         async with self._transaction() as session:
             chat = await lock_chat(session, self.chat_id)
-            name = chat.model or await model_for(session, Role.CHAT)
-            self._sees = await can_see(session, name)
-            known = select(ModelPrice.context_tokens).where(ModelPrice.model == name)
-            context_tokens = (await session.execute(known)).scalar_one_or_none()
-        return chat, await self._call(Role.CHAT, chat.model), context_tokens
+            picks = await chat_models(session, chat)
+            self._sees = await can_see(session, picks)
+            known = [await known_price(session, each) for each in picks]
+            # Any of them may answer, with all that was said
+            context_tokens = min((each.context_tokens for each in known if each is not None), default=None)
+        return chat, await self._call(Role.CHAT, pick_or_none(chat.place, chat.model)), context_tokens
 
-    async def _call(self, role: Role, name: str | None = None) -> Model:
+    async def _call(self, role: Role, first: Pick | None = None) -> Model:
         user_id = self.held.record.user_id
         assert user_id is not None  # noqa: S101 - a chat is someone's
         calls = ModelCalls(self.held.record.database, self.held.client)
         purpose = Purpose(role, item_id=self.held.item_id, run_id=self.held.id)
-        return await calls.model(user_id, purpose, turn=None if self._for_agent else TypedTurn(), name=name)
+        return await calls.model(user_id, purpose, turn=None if self._for_agent else TypedTurn(), first=first)
 
     @property
     def _for_agent(self) -> bool:

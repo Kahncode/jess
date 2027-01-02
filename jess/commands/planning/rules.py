@@ -18,7 +18,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.busy import BusyRange
+from jess.commands.planning.allowed import DuringOff, lent_to, may_ask, where_allowed
+from jess.commands.planning.away import days_travelling
 from jess.commands.planning.own_words import OwnRule, answers_to, applies, as_rules, read_given
+from jess.commands.planning.tasks import Wanted
 from jess.commands.scheduling import spans
 from jess.commands.scheduling.can_happen import Book, read_book
 from jess.commands.scheduling.inheritance import Placed, read_hours_rules, read_placed
@@ -27,6 +30,7 @@ from jess.commands.scheduling.kinds import (
     GapRule,
     HoursRule,
     LimitDayRule,
+    LimitTravelDayRule,
     LimitWeekRule,
     LongestTaskRule,
     LongestWithoutBreakRule,
@@ -39,7 +43,8 @@ from jess.commands.scheduling.parts import Unmet
 from jess.commands.scheduling.rules import RuleView, list_rules
 from jess.commands.scheduling.scope import ScopeView
 from jess.commands.series.rules import comes_at
-from jess.commands.time_off.off import OffTimes, off_times
+from jess.commands.time_off.off import Asking, OffTimes, off_times
+from jess.commands.time_off.rules import TimeOffRules
 from jess.db.planning_models import KeptDay, PlanException
 from jess.library.planning import Times
 from jess.providers.events import Period
@@ -73,8 +78,10 @@ class Hours:
     exceptions: frozenset[Exempt]
     # Those that can't be anywhere in what is left of the weeks planned, whatever the rules: whose hours don't meet
     unmet: dict[UUID, Unmet]
-    # When the space of each item is off, for those whose space ever is
+    # When nothing of each item is planned as its space is off, for those whose space ever is
     off: dict[UUID, tuple[spans.Span, ...]] = field(default_factory=dict)
+    # Where each may ask to be planned all the same
+    asking: dict[UUID, tuple[Asking, ...]] = field(default_factory=dict)
 
 
 def as_spans(found: Iterable[spans.Span]) -> Spans:
@@ -90,17 +97,19 @@ class _Translation:
     off: OffTimes
     # Those you keep to your limit
     kept_days: frozenset[date]
+    # Those you travel on, also after these weeks: a due date further out counts them (`feasibility`)
+    travel_days: _Days
     rules: list[Rule] = field(default_factory=list)
     origins: dict[UUID, UUID] = field(default_factory=dict)
 
-    def on_days(
-        self, weekdays: Collection[int] | None, starts: time, ends: time, *, without: Collection[date] = ()
-    ) -> Spans:
-        """The same local hours on each of the days, one span for each: a limit is for one day."""
+    def on_days(self, weekdays: Collection[int] | None, starts: time, ends: time) -> Spans:
+        """The same local hours on each of the days planned."""
+        return self._on([day for day in self.days if weekdays is None or day.weekday() in weekdays], starts, ends)
+
+    def _on(self, days: Iterable[date], starts: time, ends: time) -> Spans:
+        """One span for each day: a limit is for one day."""
         found = []
-        for day in self.days:
-            if day in without or (weekdays is not None and day.weekday() not in weekdays):
-                continue
+        for day in days:
             last = day + _DAY if ends == spans.MIDNIGHT else day
             starts_at, ends_at = comes_at(day, starts, self.zone), comes_at(last, ends, self.zone)
             if starts_at < ends_at:  # a clock change may skip all of it
@@ -135,8 +144,15 @@ class _Translation:
                 self.rules.append(Within(**said, spans=self.on_days(days, starts, ends)))
             case GapRule(minutes=minutes):
                 self.rules.append(Gap(**said, minutes=minutes))
-            case LimitDayRule() as limit:
-                self._add_day_limit(said, limit)
+            case LimitDayRule(minutes=minutes, tasks=most, starts=starts, ends=ends):
+                counts = {
+                    "minutes": minutes,
+                    "max_tasks": most,
+                    "counts_meetings": tasks is None and minutes is not None,
+                }
+                self._add_day_limit(said, counts, self.days, (starts or spans.MIDNIGHT, ends or spans.MIDNIGHT))
+            case LimitTravelDayRule(minutes=minutes):
+                self._add_day_limit(said, {"minutes": minutes}, self.travel_days)
             case LimitWeekRule(minutes=minutes):
                 self.rules.append(Limit(**said, spans=self.weeks(), minutes=minutes))
             case LongestTaskRule(minutes=minutes):
@@ -148,16 +164,19 @@ class _Translation:
             case HoursRule() | OwnWordsRule():
                 pass  # `add_hours`: which one holds for an item is inherited. `add_own`: what it answered
 
-    def _add_day_limit(self, said: dict[str, Any], limit: LimitDayRule) -> None:
+    def _add_day_limit(
+        self,
+        said: dict[str, Any],
+        most: dict[str, Any],
+        days: _Days,
+        hours: tuple[time, time] = (spans.MIDNIGHT, spans.MIDNIGHT),
+    ) -> None:
         """One that is "when possible" gives way for urgent work only, and always holds on the days you keep to it."""
-        counts = said["tasks"] is None and limit.minutes is not None
-        most = {"minutes": limit.minutes, "max_tasks": limit.tasks, "counts_meetings": counts}
         gives_way = said["strength"] is Strength.WHEN_POSSIBLE
         kept = self.kept_days if gives_way else frozenset()
-        hours = limit.starts or spans.MIDNIGHT, limit.ends or spans.MIDNIGHT
-        if within := self.on_days(None, *hours, without=kept):
+        if within := self._on([day for day in days if day not in kept], *hours):
             self.rules.append(Limit(**said, spans=within, only_for_urgent=gives_way, **most))
-        if within := self.on_days(None, *hours, without=set(self.days) - kept):
+        if within := self._on([day for day in days if day in kept], *hours):
             made = uuid.uuid5(said["id"], "kept")
             self.origins[made] = said["id"]
             self.rules.append(Limit(**said | {"id": made, "strength": Strength.ALWAYS}, spans=within, **most))
@@ -186,7 +205,7 @@ class _Translation:
             for rule_id, rule in said.items():
                 # The hours of its space or of everything, never those you gave the item, its project or its mode
                 general = rule.applies_to.item_id is None and rule.applies_to.mode is None
-                lent = lent_by_others(book, self.off, item.space_id) if general else ()
+                lent = lent_to(book, self.off, item.space_id) if general else ()
                 by_windows = bool(windows) and windows[0].id == rule_id
                 by_days = bool(days) and days[0].id == rule_id
                 groups[_HoursOf(rule_id, by_windows, by_days, item.space_id if lent else None, lent)].add(item.id)
@@ -213,27 +232,6 @@ class _HoursOf(NamedTuple):
     lent: tuple[spans.Span, ...]
 
 
-def lent_by_others(book: Book, off: OffTimes, space_id: UUID) -> tuple[spans.Span, ...]:
-    """The hours the other spaces have for work, while they are off: this one may use them then (tech §3.11)."""
-    found: list[spans.Span] = []
-    for other, times in off.by_space.items():
-        if other != space_id:
-            found += spans.meeting(book.asked.windows(book.work_windows_of(other)), times)
-    return spans.merged(found)
-
-
-def where_allowed(book: Book, item: Placed, off: OffTimes) -> tuple[spans.Span, ...]:
-    """
-    Where a window of yours meets the hours of all it depends on, never while its space is off.
-
-    The rules are the solver's to weigh.
-    """
-    found = spans.without(book.asked.windows(book.every_window), off.of(item.space_id))
-    for each in book.asked.theirs(item):
-        found = spans.meeting(found, each.spans)
-    return found
-
-
 async def read_hours(  # noqa: PLR0913, PLR0917 - the items, and the times
     session: AsyncSession,
     item_ids: Collection[UUID],
@@ -246,6 +244,8 @@ async def read_hours(  # noqa: PLR0913, PLR0917 - the items, and the times
     also: Sequence[Placed] = (),
     keep_day: date | None = None,
     own_words: bool = True,
+    wanted: Mapping[UUID, Wanted] | None = None,
+    as_if: Mapping[UUID, TimeOffRules] | None = None,
 ) -> Hours:
     """
     For these items, on the days planned; where each is allowed goes on until `until`, for due dates further out.
@@ -257,13 +257,17 @@ async def read_hours(  # noqa: PLR0913, PLR0917 - the items, and the times
     `keep_day`: a day to keep to your limit, beside those that are already.
 
     `own_words`: False leaves out your rules in your own words.
+
+    `wanted`: the tasks among them, for how long each is. `as_if`: as in `off_times`.
     """
     period = Period(starts_at=comes_at(days[0], None, zone), ends_at=until)
     book = await read_book(session, period, await read_hours_rules(session), await list_opening_hours(session))
     items = [*await read_placed(session, item_ids), *also]
-    off = await off_times(session, spans.Span(period.starts_at, period.ends_at), zone)
+    off = await off_times(session, spans.Span(period.starts_at, period.ends_at), zone, as_if)
+    during = DuringOff(off, wanted or {})
     kept = (await session.execute(select(KeptDay.day).where(KeptDay.day.in_(days)))).scalars()
-    made = _Translation(zone, days, items, off, frozenset({*kept, *([keep_day] if keep_day else [])}))
+    travel_days = await days_travelling(session, days[0], until.astimezone(zone).date())
+    made = _Translation(zone, days, items, off, frozenset({*kept, *([keep_day] if keep_day else [])}), travel_days)
     rules = await list_rules(session)
     for rule in rules:
         made.add(rule)
@@ -281,12 +285,16 @@ async def read_hours(  # noqa: PLR0913, PLR0917 - the items, and the times
         for said, item_id in given
         if said == rule_id
     )
-    allowed = {item.id: where_allowed(book, item, off) for item in items}
+    allowed = {item.id: where_allowed(book, item, during) for item in items}
     ends_at = comes_at(days[-1] + _DAY, None, zone)
     left = spans.Span(max(now, period.starts_at), ends_at)
     unmet = {item.id: why for item in items if (why := book.never_reached(item, left))} if now < ends_at else {}
-    return Hours(allowed, tuple(made.rules), made.origins, exceptions, unmet, _off_of(items, off))
+    made.rules += during.limits(items)
+    return Hours(allowed, tuple(made.rules), made.origins, exceptions, unmet, *_off_of(book, items, during))
 
 
-def _off_of(items: Iterable[Placed], off: OffTimes) -> dict[UUID, tuple[spans.Span, ...]]:
-    return {item.id: times for item in items if (times := off.of(item.space_id))}
+def _off_of(
+    book: Book, items: Iterable[Placed], during: DuringOff
+) -> tuple[dict[UUID, tuple[spans.Span, ...]], dict[UUID, tuple[Asking, ...]]]:
+    off = {item.id: times for item in items if (times := during.closed(item))}
+    return off, {item.id: found for item in items if item.id in off and (found := may_ask(book, item, during))}

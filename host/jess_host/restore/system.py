@@ -11,7 +11,7 @@ import shutil
 from pathlib import Path
 from typing import TextIO
 
-from jess_host.go_back.files import SystemBackups, give_to_postgres, keep_sources
+from jess_host.go_back.files import SystemBackups, give_to_postgres, keep_objects, keep_sources
 from jess_host.install import layout
 from jess_host.install.machine import InstallError
 from jess_host.recovery_kit import FIRST_LINE
@@ -60,7 +60,7 @@ class NewServer:
     def bring_back(self, kit: str) -> None:
         fetched, backups = self._work / "fetched", self._backups()
         backup = str(self._fetch(fetched, {"kit": kit})["backup"])
-        backups.restore_files(fetched / "data.bundle")
+        backups.restore_files(fetched / "data.bundle", keep_objects(fetched, self._root, self._jess()))
         keep_sources(fetched, self._root)
         try:
             # Their owner is the `jess` user, as `secrets` needs: it fetched them

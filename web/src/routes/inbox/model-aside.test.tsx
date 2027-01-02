@@ -9,6 +9,7 @@ inboxTests();
 
 const NAME = "<b>Cedar</b> Large 2";
 const yours = {
+  place: "openrouter" as const,
   model: "cedar/large",
   name: "Cedar Large",
   score: 52,
@@ -17,6 +18,7 @@ const yours = {
   last_month: 9.2,
 };
 const other = {
+  place: "openrouter" as const,
   model: "cedar/large-2",
   name: NAME,
   score: 58,
@@ -55,8 +57,18 @@ const ENDING = card(
     beside: {
       kind: "model",
       slot: "embeddings",
-      yours: { model: "cedar/find", name: "Cedar Find", read_per_million: 0.015 },
-      other: { model: "cedar/find-large", name: "Cedar Find Large", read_per_million: 0.09 },
+      yours: {
+        place: "openrouter",
+        model: "cedar/find",
+        name: "Cedar Find",
+        read_per_million: 0.015,
+      },
+      other: {
+        place: "openrouter",
+        model: "cedar/find-large",
+        name: "Cedar Find Large",
+        read_per_million: 0.09,
+      },
       better: false,
       costs_less: false,
       ends_on: "2027-01-31",

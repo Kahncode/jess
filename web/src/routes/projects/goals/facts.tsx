@@ -3,7 +3,7 @@
 import { Button } from "@/components/button";
 import type { Detail } from "../data";
 import type { More } from "../page/more";
-import { OPEN } from "../search";
+import { OPEN } from "../statuses";
 import { useGoal } from "./data";
 import { MeasureForm } from "./measure-form";
 

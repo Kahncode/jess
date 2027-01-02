@@ -65,7 +65,10 @@ it("connects a work account from Settings, its secret through the secure field a
   await waitFor(() => {
     expect(google.writes).toEqual([
       ["POST /api/connections", { provider: "google", kind: "work", space_id: "w" }],
-      ["PUT /api/connections/new/mail", { on: true, send: false, organize: false }],
+      [
+        "PUT /api/connections/new/mail",
+        { on: true, send: false, organize: false, auto_reply: true },
+      ],
       ["POST /api/connections/new/client/fields", undefined],
       ["POST /api/secure-fields/google", { client_id: CLIENT_ID, client_secret: SECRET }],
       ["POST /api/connections/new/sign-in", undefined],

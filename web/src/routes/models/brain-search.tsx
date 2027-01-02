@@ -3,7 +3,7 @@
 
 import type { ReactNode } from "react";
 
-import { type Choices, useModelWrites } from "./data";
+import { type Choices, type Picked, useModelWrites } from "./data";
 import { ModelLine } from "./picker";
 import { JOBS } from "./words";
 
@@ -18,12 +18,12 @@ export function BrainSearch({
   /** Says what it does beside the model picked too, as the onboarding does. */
   explained?: boolean;
   /** What a model cost, at its line's end. */
-  cost?: (model: string) => ReactNode;
+  cost?: (model: Picked) => ReactNode;
 }) {
   const { setJob } = useModelWrites();
   const job = choices.roles.find(({ role }) => role === "embeddings");
   if (!job) return null;
-  const model = job.own;
+  const model = job.own[0] ?? null;
   return (
     <ModelLine
       title={JOBS[job.role]}

@@ -105,7 +105,7 @@ async def test_a_body_too_large_is_heard_out_but_not_for_ever(
     limit = app.state.settings.sources.max_file_mb
     monkeypatch.setattr(guard, "MEGABYTE", 1)
     monkeypatch.setattr(guard, "MAX_RECORDING_BYTES", 1)
-    monkeypatch.setattr(captured, "_HEARD_OUT", 4 * limit)
+    monkeypatch.setattr(captured, "HEARD_OUT", 4 * limit)
     came = 0
 
     async def body() -> AsyncIterator[bytes]:

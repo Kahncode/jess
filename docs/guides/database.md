@@ -52,6 +52,7 @@ All are imported by `models.py`.
 | Module | Holds |
 | --- | --- |
 | `jess/db/item_models.py` | items and their side tables |
+| `jess/db/kept_view_models.py` | [the views you keep](../as-built/views.md#the-views-you-keep) |
 | `jess/db/decision_models.py` | decision cards |
 | `jess/db/change_models.py` | change sets |
 | `jess/db/agent_models.py` | the [keys of your other agents](../as-built/agent-keys.md) and what they work on |
@@ -60,6 +61,8 @@ All are imported by `models.py`.
 | `jess/db/work_offer_models.py` | [the work Jess offers](../as-built/work-offers.md) |
 | `jess/db/capture_models.py` | what you add until it is sorted |
 | `jess/db/source_models.py` | [the files you add](../as-built/sources.md) and their text |
+| `jess/db/project_file_models.py` | [the files of projects](../as-built/project-files.md) and where they are kept |
+| `jess/db/idempotency_models.py` | the keys of the API's writes |
 | `jess/db/notes_search_models.py` | the looks for [a meeting's notes](../as-built/after-meetings.md) |
 | `jess/db/import_models.py` | [what you import](../as-built/imports.md) |
 | `jess/db/time_models.py` | the time engine's tables |

@@ -13,6 +13,7 @@ from structlog.testing import capture_logs
 
 from jess_secrets.crypto import new_key
 from jess_secrets.vault import Vault
+from shared.models_contract import PLACE_HOSTS, Place
 from shared.secrets_contract import Used
 from tests.secrets_service import TOKEN, details, service
 
@@ -118,8 +119,23 @@ async def test_anything_but_the_secrets_own_connection_and_hosts_is_refused(
     assert (bench.outside.reached, bench.uses()) == ([], [])
 
 
+@pytest.mark.parametrize("place", list(Place))
+async def test_the_key_of_a_place_of_models_reaches_its_own_host_alone(bench: Bench, place: Place) -> None:
+    """Security: also a key saved with more hosts than its place's (D212)."""
+    hosts = [*PLACE_HOSTS.values(), "example.com"]
+    key = bench.vault.store(user=USER, details=details(connection=place, allowed_hosts=hosts), value=VALUE)
+    answers = {
+        host: (await bench.send(connection=place, secret_id=str(key), url=f"https://{host}/v1/models")).status_code
+        for host in hosts
+    }
+    assert answers == {host: 200 if host == PLACE_HOSTS[place] else 403 for host in hosts}
+    assert [each.url.host for each in bench.outside.reached] == [PLACE_HOSTS[place]]
+
+
 async def test_a_host_with_its_own_port_is_another_host(bench: Bench) -> None:
-    answered = await bench.send(url="https://example.com:8443/")
+    secret = details(connection="example", allowed_hosts=["example.com", "example.com:8443"])
+    secret_id = bench.vault.store(user=USER, details=secret, value=VALUE)
+    answered = await bench.send(url="https://example.com:8443/", connection="example", secret_id=str(secret_id))
 
     assert answered.status_code == 200
     assert len(bench.outside.reached) == 1

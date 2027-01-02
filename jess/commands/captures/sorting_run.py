@@ -29,13 +29,12 @@ from jess.commands.costs.ledger import Purpose
 from jess.commands.decisions.beside import FoundIn
 from jess.commands.decisions.views import item_space
 from jess.commands.layer import Actor, CommandError, execute
-from jess.commands.models.roles import Role, model_for
+from jess.commands.models.roles import Role, price_for
 from jess.commands.runs.agents import agent_job
 from jess.commands.runs.leases import HeldRun
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.db.capture_models import Capture
 from jess.db.fencing import RunStoppedError
-from jess.db.model_models import ModelPrice
 from jess.db.pause import JessIsUpdatingError
 from jess.db.user import require_user
 from jess.settings import get_settings
@@ -126,13 +125,13 @@ async def _ask(session: AsyncSession, held: HeldRun, close: Collection[UUID]) ->
     core, loaded = await core_facts(session), Loaded(items=set(beside.shown), untrusted=capture.outside)
     loaded.pages |= CORE_LOADED if core else {}
     await record_sources(session, held.id, loaded)
-    model = await model_for(session, Role.VISION)
-    sees = (await session.execute(select(ModelPrice.sees).where(ModelPrice.model == model))).scalar_one_or_none()
+    price = await price_for(session, Role.VISION)
+    sees = price is None or price.sees
     name = await assistant_name(session, get_settings().data.root)
     space_id = capture.space_id or await item_space(session, capture.item_id or capture.project_id)
     told = (await how_to_work(session, space_id), core)
     working = "\n\n".join(each for each in told if each)
-    return _Asked(await require_user(session), capture, beside, name, working, sees=sees is not False)
+    return _Asked(await require_user(session), capture, beside, name, working, sees=sees)
 
 
 async def _read(held: HeldRun, asked: _Asked) -> tuple[list[Reading], bool]:

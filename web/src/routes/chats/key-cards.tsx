@@ -3,11 +3,12 @@
 
 import { type SubmitEvent, useState } from "react";
 
-import { api, ApiError, type Schemas, send } from "@/api/client";
+import { api, ApiError, type Schemas } from "@/api/client";
 import { Button } from "@/components/button";
 import { Field } from "@/components/field";
 import { Card, Warning } from "@/components/surfaces";
 import { saveValue } from "@/lib/secure-field";
+import { saveModelsKey, testModelsKey } from "@/routes/models/use-key";
 import { REFUSED } from "@/routes/settings/connections-data";
 import { refusalText } from "@/routes/settings/data";
 import { type CaughtKey, type HeldBack, useChats } from "@/shell/chats-context";
@@ -37,8 +38,8 @@ async function save(key: CaughtKey, name: string, purpose: string): Promise<stri
     return "Saved to your vault";
   }
   // The one key Jess has a place for already: once tried, it is the one its models use
-  await saveValue((init) => api.POST("/api/models/key/fields", init), key.value);
-  return send((init) => api.POST("/api/models/key/test", init)).then(
+  await saveModelsKey(key.value);
+  return testModelsKey().then(
     () => "Saved to your vault. It works",
     (error: unknown) =>
       error instanceof ApiError && error.code === "key_refused"

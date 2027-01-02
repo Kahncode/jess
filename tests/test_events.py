@@ -21,6 +21,7 @@ from jess.db.access_tables import SignInSession
 from jess.db.database import Database, libpq_url
 from jess.settings import JessSettings
 from tests.conftest import ADDRESS, signed_in_token
+from tests.fake_openrouter import picked
 
 # Long: a test never waits for it, only for the database's notification
 HEARTBEAT = 30.0
@@ -81,7 +82,7 @@ async def test_a_call_that_was_paid_for_arrives(settings: JessSettings, database
         assert (await next_message(messages))["event"] == "ready"
         # No command writes the ledger, so no change set tells the open apps
         async with database.transaction(user_id=user_id) as session:
-            entry = await reserve(session, Purpose(Role.CHAT), "cedar/large", Decimal(1), typed=True)
+            entry = await reserve(session, Purpose(Role.CHAT), picked("cedar/large"), Decimal(1), typed=True)
             assert isinstance(entry, Reserved)
             await settle(session, entry.entry_id, Used(Decimal(1)))
         assert (await next_message(messages))["data"] == '{"tables": ["cost_entries"]}'

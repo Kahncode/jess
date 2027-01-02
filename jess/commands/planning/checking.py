@@ -16,6 +16,7 @@ from jess.commands.backups.first import try_first
 from jess.commands.planning.arriving import is_planning
 from jess.commands.planning.beside import Conflict
 from jess.commands.planning.gathering import Gathered
+from jess.commands.planning.in_time_off import or_in_time_off
 from jess.commands.planning.late import for_late
 from jess.commands.planning.offers import NoPlace, Offer, due_soon, for_conflicts, for_task
 from jess.commands.planning.result import When
@@ -56,7 +57,7 @@ def _found(gathered: Gathered, asked: Asked) -> Iterator[Offer | NoPlace]:
             found = for_slipped(gathered, item_id, asked.slipped[item_id])
         else:
             found = for_late(gathered, item_id) or for_task(gathered, item_id)
-        if found is not None:
+        if (found := or_in_time_off(gathered, item_id, found)) is not None:
             yield found
 
 

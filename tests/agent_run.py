@@ -1,6 +1,6 @@
 """An agent's run at work, as its job holds it, for a test to call tools in."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable
 from contextlib import asynccontextmanager
 from typing import Any, Literal
 from uuid import UUID
@@ -21,7 +21,7 @@ async def agent_run(
     client: SecretsClient,
     trigger: Trigger = "chat",
     parent: UUID | None = None,
-    grants: list[str] | None = None,
+    grants: Iterable[str] | None = None,
 ) -> AsyncIterator[HeldRun]:
     """`grants`: others than those of its trigger."""
     grants = grants_for(RunKind.AGENT, trigger) if grants is None else grants

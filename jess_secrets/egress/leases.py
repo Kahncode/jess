@@ -29,7 +29,7 @@ from jess_secrets.store import transaction
 from jess_secrets.vault import Vault
 from shared.egress_contract import Egress, Reach, RunKey, StartEgress, WidenEgress
 from shared.forward_contract import RunLease
-from shared.models_contract import MODELS_CONNECTION
+from shared.models_contract import PLACE_HOSTS
 from shared.secrets_contract import Kind
 
 _SCHEMA = """CREATE TABLE IF NOT EXISTS egress_runs (
@@ -162,7 +162,7 @@ class EgressRuns:
 
     def _opened(self, user: UUID, key: GivenKey) -> OpenedKey:
         connection = key.connection
-        if connection == MODELS_CONNECTION or maps.is_maps(connection) or allowlist.is_google(connection):
+        if connection in PLACE_HOSTS or maps.is_maps(connection) or allowlist.is_google(connection):
             raise EgressNotAllowedError
         try:
             if self._vault.kind_of(key.secret_id, user=user) not in _FOR_RUNS:

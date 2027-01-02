@@ -17,6 +17,7 @@ from jess.commands.scheduling.kinds import (
     GapRule,
     HoursRule,
     LimitDayRule,
+    LimitTravelDayRule,
     LimitWeekRule,
     LongestTaskRule,
     LongestWithoutBreakRule,
@@ -53,6 +54,8 @@ async def rule_words(session: AsyncSession, rule: RuleView) -> str:  # noqa: C90
             what = f"a gap of {length_words(minutes)}"
         case LimitDayRule(minutes=minutes, tasks=tasks):
             what = f"at most {length_words(minutes) if minutes else f'{tasks} tasks'} a day"
+        case LimitTravelDayRule(minutes=minutes):
+            what = f"at most {length_words(minutes)} on a day you travel"
         case LimitWeekRule(minutes=minutes):
             what = f"at most {length_words(minutes)} a week"
         case LongestTaskRule(minutes=minutes):
@@ -87,6 +90,8 @@ async def no_place_words(session: AsyncSession, about: NoPlace, zone: ZoneInfo, 
 
 
 async def offer_words(session: AsyncSession, about: Offer, zone: ZoneInfo, now: datetime) -> ChoosePayload:
+    if about.why is WhyOffered.TIME_OFF:
+        return _time_off_words(about, zone, now)
     if about.slipped:
         return slipped_card(about, zone, now)
     if about.why is WhyOffered.CONFLICT:
@@ -106,6 +111,15 @@ async def offer_words(session: AsyncSession, about: Offer, zone: ZoneInfo, now: 
     line = f"{due or 'It is urgent'}, and it fits {at} only if {what} {'moves' if len(others) == 1 else 'move'}."
     options = _options(f"Move {'it' if len(others) == 1 else 'them'}", "Wait for the next replan")
     return ChoosePayload(title=f"Make room for {title}?", line=markdown(line), options=options)
+
+
+def _time_off_words(about: Offer, zone: ZoneInfo, now: datetime) -> ChoosePayload:
+    [one] = about.moves
+    assert one.now is not None  # noqa: S101 - the time it asks for
+    at = moment_words(one.now.starts_at, zone, now)
+    title = f"{named(one.title)} only fits during your time off"
+    line = f'{_due_words(about, zone, now)}. You said this may ask: "{about.asks_as}". No answer keeps your time off.'
+    return ChoosePayload(title=title, line=markdown(line), options=_options(f"Allow {at}", "Keep my time off"))
 
 
 def _due_words(about: Offer, zone: ZoneInfo, now: datetime) -> str:

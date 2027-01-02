@@ -31,7 +31,7 @@ from jess.commands.decisions.beside import FoundIn
 from jess.commands.going_through.starting import go_through
 from jess.commands.injection.checked import Verdict
 from jess.commands.layer import CommandError
-from jess.commands.models.roles import Role, model_for
+from jess.commands.models.roles import Role, price_for
 from jess.commands.readers.kinds import kind_of
 from jess.commands.readers.reading import UnknownFile, read_unknown
 from jess.commands.runs.agents import agent_job
@@ -42,7 +42,6 @@ from jess.commands.sources.passages import passages
 from jess.commands.sources.queueing import LOST, TO_READ, CantReadError, Failure, cant_read
 from jess.commands.sources.views import SourceKind, SourceState
 from jess.db.fencing import RunStoppedError
-from jess.db.model_models import ModelPrice
 from jess.db.pause import JessIsUpdatingError
 from jess.db.source_models import SourceRow, SourceSegment
 from jess.db.user import require_user
@@ -120,10 +119,10 @@ async def _read(held: HeldRun) -> Outcome:
     async with held.work().transaction() as session:
         if (source := await _mine(session, held)) is None:
             return Outcome(result=RunResult.SILENT, output="It isn't to read any more")
-        model = await model_for(session, Role.VISION)
-        sees = (await session.execute(select(ModelPrice.sees).where(ModelPrice.model == model))).scalar_one_or_none()
+        price = await price_for(session, Role.VISION)
+        sees = price is None or price.sees
         name = await assistant_name(session, get_settings().data.root)
-        taken = _Taken(source.id, await require_user(session), source, name, sees is not False)
+        taken = _Taken(source.id, await require_user(session), source, name, sees)
     if source.state != SourceState.TO_CHECK:
         media_type, parts = await _parts(held, taken)
         if parts is None:

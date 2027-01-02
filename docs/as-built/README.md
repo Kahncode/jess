@@ -32,23 +32,25 @@ differ, the [plan](../plan/00-implementation-plan.md) says whether the differenc
 | [Writing and sending emails](mail-replies.md) | A reply or a new email, written as a draft and sent only by your yes or a rule |
 | [Routines](routines.md) | Routines made of parts you choose, when they run, and what each run showed |
 | [The morning brief and the evening wrap](brief-and-wrap.md) | What each part shows, the send list, and how both are turned on |
+| [Views](views.md) | The one filter of the list and the week, the views you keep, and views made by asking |
 | [The next step](next-step.md) | What to do next in anything with something under it |
 | [The weekly review](weekly-review.md) | What came of last week, the loose ends, and next week's objectives and plan |
 | [The goals review](goals-review.md) | Every three months, the goals for the year and the next quarter's objectives |
-| [Trips and your time zone](trips.md) | The time zone you are in, and the trips found in your calendar |
+| [Trips and your time zone](trips.md) | The time zone you are in, the trips found in your calendar, and what a trip changes in your plan |
 | [What you never get to](slow-burn.md) | The tasks and projects nothing happened to for 4 weeks, and what Jess prepares on them |
 | [Goals](goals.md) | A number for every goal, how it is read, and where it should be by now |
 | [Captures](captures.md) | What you add, typed, spoken, as a picture or shared, and how it is sorted |
 | [Notifications](notifications.md) | What may interrupt you, and how a notification reaches a device |
 | [Sources](sources.md) | The files you add and the threads of emails linked: read, found again and gone through |
+| [The files of a project](project-files.md) | The files kept with a project, every version of them, and where they are kept |
 | [Drive](drive.md) | What Jess sees in each account's Drive, and how files there are changed |
 | [Imports](imports.md) | A dump of what you had elsewhere, or an app you connected, gone through one part at a time |
 | [Weekly objectives](weekly-objectives.md) | Items chosen for a week, apart from their due date, and the Week's Objectives tab |
-| [Scheduling](scheduling.md) | Windows, opening hours and scheduling rules, the solver, days longer than your limit, and what is learned of how long things take |
+| [Scheduling](scheduling.md) | Windows, opening hours and scheduling rules, the solver, days longer than your limit, and what is learned of how long things take; a project over time, and how far each item can slip (M18) |
 | [Travel](travel.md) | How long it takes to get somewhere, which way you go, and the travel blocks in your calendar |
 | [Planning the week](replanning.md) | The replan, the first plan, planning between replans, and new times for what slipped |
 | [Days and the week](days-and-week.md) | Free times to offer for a meeting, what the Week reads, and a day |
-| [Time off](time-off.md) | Being off in a space, from an event of your calendar or asked for in a chat, what is planned then, and public holidays |
+| [Time off](time-off.md) | Being off in a space, from an event of your calendar or asked for in a chat, what is planned then, what is still fine in your words, and public holidays |
 | [Services](services.md) | Any app you ask to connect, as an MCP server or an API, with its tools and its health |
 | [Keys for your other agents](agent-keys.md) | What another agent may do by MCP or the API, with a key of its own |
 | [Sandbox](sandbox.md) | Where Jess runs programs: the `sandbox` container, its limits, and what a run can't do |
@@ -69,7 +71,7 @@ differ, the [plan](../plan/00-implementation-plan.md) says whether the differenc
 | [Updater](updater.md) | `jess update` and its rollback, `jess go-back`, and the monthly `jess restore --test` |
 | [Front end](frontend.md) | The installable web app: design tokens, fonts, modes, the component library and its gallery, served by the API (M0); Sign in, the app's frame with live data, formats, shortcuts and the undo line, and Activity (M1); the spend meter and what things cost (M6); Why I could in Activity (M8) |
 | [Front end: Today, the weekly review, the Inbox and notifications](web-today.md) | The Inbox, with answers given offline (M1), and its cards: the recovery kit's check code, failed copies and restore tests, old backups (M3), accounts that can't be read (M4), the plan (M5), approvals with the "Don't ask again" tick, prompt injection warnings and effects Jess can't be sure of (M8), mail (M10) and the work Jess takes (M15); Today, where the app opens (M5), with the brief and the wrap, the weekly review and notifications (M11) |
-| [Front end: Projects and the Week](web-plan.md) | Projects and the item page, with Repeat and Remind me, its times moved or skipped one by one (M2), and choosing where a task happens (M4); the Week, with the events of every account (M4), and planning on it: Replan, what didn't fit, moving blocks, travel, windows and the time left (M5); Settings, Schedule rules, with the windows editor, how full a day gets, getting around and the rules (M5); the work Jess takes, on a task's page (M15) |
+| [Front end: Projects and the Week](web-plan.md) | Projects and the item page, with Repeat and Remind me, its times moved or skipped one by one (M2), and choosing where a task happens (M4); a project on a timeline (M18); the Week, with the events of every account (M4), and planning on it: Replan, what didn't fit, moving blocks, travel, windows and the time left (M5); Settings, Schedule rules, with the windows editor, how full a day gets, getting around and the rules (M5); the work Jess takes, on a task's page (M15) |
 | [Front end: chats, adding things and sources](web-chats.md) | Chats, the Jess bar and Help me with this on the setup guides (M6); adding things with the +, typed, spoken, as a picture or shared from Android, kept on the device until sent, the mic, pictures in Help me with this, and the review of what Jess made of a note (M7); files of any kind added or shared, the review of what a file or a thread holds, and a source's page, open at a passage (M10) |
 | [Front end: the Brain and automations](web-brain.md) | Automations (M2), with Stop this on a running one (M6), mail in "Sort new mail" (M10) and what a routine uses (M12); a routine's page; the Brain (M9); skills and scripts in it, with the changes that wait, and Settings, Skills and scripts (M12) |
 | [Front end: Settings, the onboarding and setup guides](web-settings.md) | You, Spaces, Keys and formats, Theme with the user's own theme, Devices (M1); Backups, with the bucket's and the heartbeat's setups and the setup guides (M3); your windows and the first plan in the onboarding (M5); models and their limit, and How to work with me (M6, M7); What I can do alone and the onboarding's Trust step (M8); the model for brain search (M9); bringing things over, in Chats, the Inbox and the onboarding (M13); the work Jess takes (M15) |

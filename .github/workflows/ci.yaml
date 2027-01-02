@@ -873,6 +873,10 @@ jobs:
           timeout 180 sudo bash -c "until ls $JESS_ROOT/backups/db/basebackups_005/*_backup_stop_sentinel.json; do sleep 3; done"
           query "CREATE TABLE ci_data (note text); INSERT INTO ci_data VALUES ('then')"
           echo 'then' | sudo -u jess tee "$JESS_ROOT/data/ci-note.md"
+          # A picture of a project, which git only points at
+          picture="$JESS_ROOT/data/files/ci/picture.png"
+          sudo -u jess mkdir -p "$JESS_ROOT/data/files/ci"
+          printf 'then\0' | sudo -u jess tee "$picture" > /dev/null
           compose run --rm --no-TTY --no-deps worker data save
           # A file you added, with its local copy, which the worker makes in use
           file=$(printf 'An invented contract' | sha256sum | cut -d' ' -f1)
@@ -886,13 +890,16 @@ jobs:
           query "UPDATE ci_data SET note = 'now'; DELETE FROM sources"
           sudo rm "$JESS_ROOT/sources/$file"
           echo now | sudo -u jess tee "$JESS_ROOT/data/ci-note.md"
+          printf 'now\0' | sudo -u jess tee "$picture" > /dev/null
           passkey go-back "$RUNNER_TEMP/passkey.json" "$moment"
           [ "$(state)" = "then then" ] || { state >&2; exit 1; }
+          sudo cat "$picture" | cmp - <(printf 'then\0')
           # The file deleted since is back, from its local copy
           [ "$(query "SELECT sha256 FROM sources")" = "$file" ]
           timeout 60 sudo bash -c "until [ -e $JESS_ROOT/sources/$file ]; do sleep 1; done"
           passkey undo "$RUNNER_TEMP/passkey.json"
           [ "$(state)" = "now now" ] || { state >&2; exit 1; }
+          sudo cat "$picture" | cmp - <(printf 'now\0')
           [ "$(query "SELECT count(*) FROM sources")" = 0 ]
           # Its approval is used once, and what it left is gone
           sudo test ! -e "$JESS_ROOT/vault/go-back.json"
@@ -971,7 +978,13 @@ jobs:
           timeout 60 bash -c "until grep -qs '^Listening on ' '$RUNNER_TEMP/s3.log'; do sleep 0.2; done" || { cat "$RUNNER_TEMP/s3.log"; exit 1; }
           passkey bucket "$RUNNER_TEMP/passkey.json" "$BUCKET_IP:9443"
           echo last | sudo -u jess tee "$JESS_ROOT/data/ci-note.md"
+          # A picture of a project: git holds a pointer, and the nightly backup the picture beside the bundle
+          picture="$JESS_ROOT/data/files/ci/picture.png"
+          head -c 3000000 /dev/urandom | tee "$RUNNER_TEMP/picture.png" | sudo -u jess tee "$picture" > /dev/null
           compose run --rm --no-TTY --no-deps worker data save
+          object=$(sha256sum < "$RUNNER_TEMP/picture.png" | cut -d' ' -f1)
+          pointer=$(sudo -u jess git -C "$JESS_ROOT/data" cat-file blob HEAD:files/ci/picture.png)
+          [[ "$pointer" = *"oid sha256:$object"* ]]
           # A file added two days ago, which the restore test looks for in the bucket: the nightly backup copies it
           file=$(printf 'Another invented contract' | sha256sum | cut -d' ' -f1)
           printf 'Another invented contract' | sudo -u jess tee "$JESS_ROOT/sources/$file" > /dev/null
@@ -980,6 +993,7 @@ jobs:
           passkey nightly "$RUNNER_TEMP/passkey.json"
           timeout 60 sudo bash -c "until [ -e $JESS_ROOT/backups/sources/$file ]; do sleep 1; done"
           timeout 60 sudo bash -c "until ls $JESS_ROOT/backups/data/data-*.bundle $JESS_ROOT/backups/vault/vault-*.db; do sleep 1; done"
+          sudo test -e "$JESS_ROOT/backups/data/lfs/$object"
           # The copy takes only the files that haven't changed for a minute, but every change of the database
           sleep 65
           query "UPDATE ci_data SET note = 'last'"
@@ -1018,6 +1032,7 @@ jobs:
           rm "$RUNNER_TEMP/kit"
           restored="$(query "SELECT note FROM ci_data") $(sudo cat "$JESS_ROOT/data/ci-note.md")"
           [ "$restored" = "last last" ] || { echo "::error::restored: $restored"; exit 1; }
+          sudo cmp "$picture" "$RUNNER_TEMP/picture.png"
           timeout 60 sudo bash -c "until [ -e $JESS_ROOT/sources/$file ]; do sleep 1; done"
           [ "$(sudo cat "$JESS_ROOT/sources/$file")" = 'Another invented contract' ]
           curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/ready

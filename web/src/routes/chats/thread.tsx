@@ -24,6 +24,7 @@ import { type Chat, type Message, sortOut } from "./data";
 import { HandedWork } from "./handed-work";
 import { CardInHand, ClosedCard } from "./inbox-cards";
 import { CaughtCard } from "./key-cards";
+import { OpenedView } from "./opened";
 import { Sources } from "./sources";
 import { SentPictures } from "./attached";
 import type { Reply } from "./use-reply";
@@ -89,6 +90,7 @@ function Replied({ message, last }: { message: Message; last: boolean }) {
         {work && work.tools.length > 0 && (
           <ShowWork steps={workSteps(format, work)} ran={ranIn(work)} />
         )}
+        <OpenedView work={work} />
         <Sources pages={message.pages} />
         {text && <Listen id={message.id} text={text} what="this reply" />}
         {changeSet && (
