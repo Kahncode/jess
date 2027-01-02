@@ -168,7 +168,7 @@ class TripWaits(DecisionKind):
 
     async def beside(self, session: AsyncSession, card: DecisionView) -> WaitsBeside | None:
         about = await _about(session, card.id)
-        spaces = dict((await session.execute(select(Space.id, Space.name))).tuples().all())
+        spaces = {each.id: each.name for each in await session.execute(select(Space.id, Space.name))}
         found = {each.id: each for each in await _waiting(session, about.trip_id)}
         items = [
             LabelFor(
