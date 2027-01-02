@@ -65,6 +65,20 @@ of a second:
 | the front page of a newspaper | 260 to 350 |
 | a heavy one, which hadn't finished loading after 15 seconds | 375 to 490 |
 
+**Then on the real containers:** a Debian 13 machine with AppArmor, Docker 26.1, the production Compose file and the
+sandbox's image, with Debian's Chromium 156, under the shipped seccomp and AppArmor profiles, bubblewrap and the proxy.
+
+| Tried | Result |
+| --- | --- |
+| A form on a test site, filled and sent through the proxy | **Works**, sent once |
+| A redirect to the clouds' metadata address, and a form that sends to a container | Refused, and shown to the run |
+| Cookies and storage in the next session | None |
+| Stop, with a page open | 7 processes of the browser, then none |
+| The sandbox's rules, tried in a run with a browser's limits | All hold |
+| The whole container, with that small page open | 248 MB |
+
+The heavier pages of the table above were not opened there.
+
 - About 90 threads and processes, under the 200 of a run.
 - Turning off Chromium's isolation of sites saved nothing.
 - **What holds a page is then the run,** and giving it more rights so that Chromium holds it too would weaken every

@@ -47,8 +47,9 @@ What the site gave to download, and a picture of the last page, are kept with th
 - **Lead elsewhere.** `jess/browser/hosts.py` says what each address is:
   - the site's own, those of the same owner (`pay.example.com` for `forms.example.com`) and those on the card: pages
     are opened and read, and things are sent there;
-  - another public one: only parts of a page, such as a picture or a script, 60 at most. Nothing is sent there, and no
-    page of it is opened or read, in a frame either;
+  - another public one: only parts of a page, such as a picture or a script, 60 at most. Only reads go there, and no
+    page of it is opened or read, in a frame either. A script of the site may still put what it knows in the address of
+    a part: that is at most what you approved for the site;
   - one inside a network, or on another port: nothing. The proxy checks it again once the name is resolved, and a
     redirect as any request.
   - Those refused are shown to the model, and kept in what the run recorded (`refused`).
