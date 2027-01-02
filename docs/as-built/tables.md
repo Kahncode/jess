@@ -76,6 +76,8 @@ row-level security they are under: [the backend](backend.md).
 | `source_segments` | [files and threads of emails](sources.md) |
 | `source_reviews` | [files and threads of emails](sources.md) |
 | `source_links` | [files and threads of emails](sources.md) |
+| `project_files` | [the files of a project](project-files.md) |
+| `file_places` | [the files of a project](project-files.md#places) |
 | `imports` | [imports](imports.md) |
 | `import_apps` | [imports](imports.md) |
 | `import_files` | [imports](imports.md) |
@@ -130,9 +132,16 @@ row-level security they are under: [the backend](backend.md).
 | `day_times` | [what is learned](scheduling.md#what-is-learned) |
 | `learned_ratios` | [what is learned](scheduling.md#what-is-learned) |
 | `learned_capacities` | [what is learned](scheduling.md#what-is-learned) |
+| `time_off` | [time off](time-off.md) |
+| `time_off_looks` | [time off](time-off.md) |
+| `holiday_calendars` | [public holidays](time-off.md#public-holidays) |
+| `holidays_left_out` | [public holidays](time-off.md#public-holidays) |
+| `holidays_worked` | [public holidays](time-off.md#public-holidays) |
 | `trips` | [trips](trips.md) |
 | `trip_events` | [trips](trips.md) |
 | `trip_looks` | [trips](trips.md) |
+| `trip_items` | [trips](trips.md) |
+| `trip_asks` | [trips](trips.md) |
 
 ## Runs, models and effects
 

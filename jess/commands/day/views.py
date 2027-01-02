@@ -15,10 +15,12 @@ from jess.commands.calendars.views import CalendarEventView, CalendarHealth, rea
 from jess.commands.day.finished import Finished, read_finished
 from jess.commands.items.common import Preset, Status
 from jess.commands.items.projects import project_of
+from jess.commands.planning.taken import for_every_space
 from jess.commands.scheduling import spans
 from jess.commands.scheduling.windows import list_windows
 from jess.commands.series.rules import comes_at
 from jess.commands.series.views import OccurrenceView, current_occurrences
+from jess.commands.time_off.off import Off, off_times
 from jess.commands.travel.views import TripView, read_trips
 from jess.commands.zones import NoTimeZoneError, zone_or_utc
 from jess.db.item_models import Item
@@ -59,6 +61,8 @@ class DayView(BaseModel):
     tasks: list[DayTask]
     # What nothing takes in your windows. None when that isn't known: no windows, or a calendar that can't be read
     free: list[FreeTime] | None
+    # What you are off from in it, and why
+    off: list[Off]
 
 
 async def read_day(session: AsyncSession, day: date, zone: ZoneInfo) -> DayView:
@@ -70,9 +74,12 @@ async def read_day(session: AsyncSession, day: date, zone: ZoneInfo) -> DayView:
     taken += [
         spans.Span(each.starts_at, each.ends_at) for each in tasks if each.starts_at and each.ends_at and not each.done
     ]
+    home = await zone_or_utc(session)
+    off = await off_times(session, whole, home)
     unread = any(each.problem is not None for each in calendar.calendars)
-    free = None if unread else await _free(session, period, whole, taken)
-    return DayView(day=day, events=calendar.events, calendars=calendar.calendars, trips=trips, tasks=tasks, free=free)
+    free = None if unread else await _free(session, period, whole, [*taken, *off.everywhere])
+    shown = {"events": calendar.events, "calendars": calendar.calendars, "trips": trips, "tasks": tasks}
+    return DayView(day=day, **shown, free=free, off=off.within(whole))
 
 
 async def _read_tasks(session: AsyncSession, day: date, whole: spans.Span) -> list[DayTask]:
@@ -153,7 +160,7 @@ async def _free(
         for each in windows
         for span in spans.spans_of(each.hours.on, ZoneInfo(each.time_zone) if each.time_zone else home, whole)
     )
-    taken = [*taken, *(spans.Span(each.starts_at, each.ends_at) for each in busy.ranges)]
+    taken = [*taken, *(spans.Span(each.starts_at, each.ends_at) for each in for_every_space(busy.ranges))]
     return [
         FreeTime(starts_at=each.starts_at, ends_at=each.ends_at) for each in spans.without(hours, spans.merged(taken))
     ]

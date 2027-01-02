@@ -3,10 +3,10 @@ Getting around, as a plan counts it (features §7, tech §3.7).
 
 The trips of what stays where it is, your appointments and the blocks no plan moves, are taken time. A task still to be
 placed brings its way there and back from home, asked about for the middle of a day, as nobody knows yet when it will
-be. Tasks near each other may share a trip. The trips themselves are worked out for real once the plan is written.
+be. One near where you stay on a trip has it from there, and is done on the trip if it can. Tasks near each other may share a trip. The trips themselves are worked out for real once the plan is written.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from itertools import combinations
@@ -14,6 +14,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jess.commands.planning.rules import as_spans
 from jess.commands.scheduling import spans
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.travel.between import Around, Between, Key, Way, betweens_of
@@ -21,6 +22,7 @@ from jess.commands.travel.choosing import kilometers
 from jess.commands.travel.rows import TripRow, read_rows
 from jess.commands.travel.rules import TravelMode
 from jess.commands.travel.situation import read_around
+from jess.commands.travel.stays import OnTrip, Stay, Stays
 from jess.commands.travel.stops import PlaceOf, Stop, places_of, read_stops
 from jess.commands.travel.times import PASSING, Trip, Unknown
 from jess.commands.travel.working_out import SAME_KM, Ways, work_out
@@ -48,6 +50,8 @@ class Places:
     asked_for_tasks: dict[tuple[UUID, Way], TravelMode]
     # What was worked out already, which may be written again while the plan is made
     rows: dict[Key, TripRow] = field(compare=False)
+    # Those you are on in these weeks
+    away: tuple[OnTrip, ...] = ()
 
 
 async def read_places(session: AsyncSession, week: Week, movable: Mapping[UUID, UUID]) -> Places:
@@ -62,7 +66,8 @@ async def read_places(session: AsyncSession, week: Week, movable: Mapping[UUID, 
         if anchor.block_id is not None and anchor.block_id in movable
     }
     tasks = await places_of(session, [each.id for each in week.tasks])
-    return Places(await read_around(session), stops, tasks, asked, of_tasks, rows)
+    away = (await Stays.read(session)).during(week.now, week.period.ends_at)
+    return Places(await read_around(session), stops, tasks, asked, of_tasks, rows, away)
 
 
 async def with_travel(session: AsyncSession, client: SecretsClient, week: Week, places: Places) -> Week:
@@ -72,9 +77,18 @@ async def with_travel(session: AsyncSession, client: SecretsClient, week: Week, 
         hour=12, minute=0, second=0, microsecond=0
     )
     located = await _located(ways, places.tasks)
-    tasks = [await _with_way(ways, each, located.get(each.id), places, noon) for each in week.tasks]
+    on = {each: trip for each, at in located.items() if (trip := await _trip_near(ways, at, places.away))}
+    tasks = []
+    for each in week.tasks:
+        if (trip := on.get(each.id)) is not None:
+            tasks.append(await _with_way(ways.on(trip.stay), _during(each, trip), located[each.id], places, noon))
+        else:
+            tasks.append(await _with_way(ways, each, located.get(each.id), places, noon))
     going = {each.id for each in tasks if each.travel_there or each.travel_back}
-    near = await _near(ways, {each: at for each, at in located.items() if each in going}, noon)
+    near = tuple[Near, ...]()
+    for stay in {None, *(trip.stay for trip in on.values())}:
+        here = {each: at for each, at in located.items() if each in going and _stay(on.get(each)) == stay}
+        near += await _near(ways.on(stay), here, noon)
     return week.model_copy(update={"tasks": tuple(tasks), "busy": (*week.busy, *trips), "near": near})
 
 
@@ -114,8 +128,34 @@ async def _located(ways: Ways, places: Mapping[UUID, PlaceOf]) -> dict[UUID, Pos
     return {each: at for each, at in found.items() if isinstance(at, Position)}
 
 
+def _stay(trip: OnTrip | None) -> Stay | None:
+    return trip.stay if trip else None
+
+
+async def _trip_near(ways: Ways, there: Position, away: Sequence[OnTrip]) -> OnTrip | None:
+    """The first trip you stay nearer to it on than home is."""
+    if isinstance(home := await ways.at_home(), Unknown):
+        return None
+    for trip in away:
+        base = await ways.on(trip.stay).at_start()
+        if isinstance(base, Position) and kilometers(base, there) < kilometers(home, there):
+            return trip
+    return None
+
+
+def _during(task: Task, trip: OnTrip) -> Task:
+    """On the trip, when it has the room."""
+    here = spans.Span(
+        trip.starts_at, trip.ends_at or max((each.ends_at for each in task.allowed), default=trip.starts_at)
+    )
+    allowed = tuple(spans.Span(each.starts_at, each.ends_at) for each in task.allowed)
+    there = spans.meeting(allowed, (here,))
+    room = sum((each.ends_at - each.starts_at for each in there), timedelta())
+    return task.model_copy(update={"allowed": as_spans(there)}) if room >= (task.minutes or 0) * _MINUTE else task
+
+
 async def _with_way(ways: Ways, task: Task, there: Position | None, places: Places, noon: datetime) -> Task:
-    home = await ways.at_home()
+    home = await ways.at_start()
     if there is None or isinstance(home, Unknown) or kilometers(home, there) <= SAME_KM:
         return task
     asked = places.asked_for_tasks

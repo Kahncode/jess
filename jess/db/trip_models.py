@@ -4,13 +4,15 @@ Trips (features §7b, tech §3.10): where you are when it isn't home, and in whi
 - `trips`: one row for each trip you said yes to, or asked for. What follows you is in its time zone while it lasts
   (`jess.commands.zones`), unless you keep home's time.
 - `trip_events`: the flights, trains and stays of a trip, as they were when it last followed them.
+- `trip_items`: the tasks looked at for a trip, and whether each waits until you are home again.
+- `trip_asks`: the trips whose other tasks were read, once each. The engine's own, so no command writes it.
 - `trip_looks`: the travel events read for trips, gone with them. The engine's own, so no command writes it.
 """
 
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Text, UniqueConstraint, Uuid, false
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Integer, Text, UniqueConstraint, Uuid, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from jess.db.base import Base, created_at_column, user_id_column
@@ -41,6 +43,8 @@ class Trip(Base):
     ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Where you stay
     base_address: Mapped[str | None] = mapped_column(Text)
+    # You said there is a bike for you there
+    bike: Mapped[bool] = mapped_column(Boolean, server_default=false())
     project_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("items.id"), index=True)
     # Its place and its address may be someone else's words (tech §1.3)
     untrusted: Mapped[bool] = mapped_column(Boolean, server_default=false())
@@ -63,6 +67,34 @@ class TripEvent(Base):
     part: Mapped[str] = mapped_column(Text)
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class TripItem(Base):
+    """A task judged for a trip. One that waits isn't planned before its end. Both go with the trip, and the task."""
+
+    __tablename__ = "trip_items"
+    __table_args__ = (UniqueConstraint("trip_id", "item_id"),)
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    trip_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("trips.id", ondelete="CASCADE"))
+    item_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("items.id", ondelete="CASCADE"), index=True)
+    # The place it was judged by. None: by its title, with the others
+    place_id: Mapped[UUID | None] = mapped_column(Uuid)
+    waits: Mapped[bool] = mapped_column(Boolean)
+    # You said so: nothing that is read later changes it
+    yours: Mapped[bool] = mapped_column(Boolean, server_default=false())
+
+
+class TripAsk(Base):
+    """A trip whose tasks without a place were read, once, and the run that did."""
+
+    __tablename__ = "trip_asks"
+
+    trip_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("trips.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    run_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("runs.id"))
+    tries: Mapped[int] = mapped_column(Integer, server_default="1")
 
 
 class TripLook(Base):

@@ -121,6 +121,7 @@ class WriteRules:
                 raise RefusedAddressError
         elif (
             write.emails
+            or write.change.out_of_office
             or write.attendees is not None
             or not await self._is_jesss_place(write, write.calendar_id, user, ask)
         ):

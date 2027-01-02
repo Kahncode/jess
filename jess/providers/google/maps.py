@@ -4,6 +4,7 @@ from http import HTTPStatus
 
 from pydantic import BaseModel, ValidationError
 
+from jess.providers.google.answers import body_of
 from jess.providers.link import Answer
 from jess.providers.problems import ClientRefusedError, RateLimitedError, UnreachableError
 from shared.core.logging import get_logger
@@ -12,9 +13,9 @@ _REFUSED = frozenset({HTTPStatus.BAD_REQUEST, HTTPStatus.UNAUTHORIZED, HTTPStatu
 
 
 def read_maps[T: BaseModel](answer: Answer, content: type[T]) -> T:
-    if answer.status == HTTPStatus.OK:
+    if (given := body_of(answer)) is not None:
         try:
-            return content.model_validate_json(answer.body)
+            return content.model_validate_json(given)
         except ValidationError:
             get_logger().warning("An answer of Google Maps couldn't be read", content=content.__name__)
             raise UnreachableError from None

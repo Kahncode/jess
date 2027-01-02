@@ -8,7 +8,7 @@ import pytest
 
 from jess.commands.items.common import Preset
 from jess.commands.items.create import CreateItem
-from jess.commands.trips.cards import project_for
+from jess.commands.trips.projects import project_for
 from jess.db.database import Database
 from jess.settings import JessSettings
 from tests.fake_calendar import ME

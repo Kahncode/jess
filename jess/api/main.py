@@ -60,6 +60,7 @@ from jess.api.onboarding import router as onboarding_router
 from jess.api.people import router as people_router
 from jess.api.places import router as places_router
 from jess.api.plan import router as plan_router
+from jess.api.project_files import router as project_files_router
 from jess.api.push import router as push_router
 from jess.api.reading import router as reading_router
 from jess.api.recovery_kit import router as recovery_kit_router
@@ -77,6 +78,7 @@ from jess.api.slow_burn import router as slow_burn_router
 from jess.api.sources import router as sources_router
 from jess.api.spaces import router as spaces_router
 from jess.api.theme import router as theme_router
+from jess.api.time_off import router as time_off_router
 from jess.api.travel import router as travel_router
 from jess.api.trust import router as trust_router
 from jess.api.updates import router as updates_router
@@ -183,12 +185,14 @@ def _all_routes() -> APIRouter:
         people_router,
         places_router,
         plan_router,
+        project_files_router,
         push_router,
         scheduling_router,
         travel_router,
         trust_router,
         calendar_router,
         day_router,
+        time_off_router,
         backups_router,
         going_back_router,
         recovery_kit_router,

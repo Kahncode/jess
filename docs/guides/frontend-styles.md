@@ -28,6 +28,7 @@ Then, in this order:
 - `screens.css`: the frame's and the screens' shared patterns (`.frame`, `.menu`, `.panes`, `.list-row`, `.settings`),
   from the mockups' `shell.css` and `jess.css`, for the window's width rather than a drawn phone.
 - `plan.css`: Projects, the item page and the Week (`.p-*`), from the mockups' `plan.css` and `plan-2.css`.
+- `timeline.css`: Projects on a timeline, from the mockups' `plan.css`.
 - `today.css`: Today, the brief and the wrap (`.today-*`, `.day-*`, `.brief`), from the mockups' `daily.css`.
 - `review.css`: the weekly review (`.review-*`), from the same.
 - `chats.css`: the Jess bar, Chats and a guide's help (`.chats`, `.talk`, `.composer`), from the same.

@@ -140,7 +140,8 @@ async def _ask(client: httpx2.AsyncClient, host: str, key: str) -> tuple[MapsPro
             answer = await client.post(f"https://{host}{path}", json=body, headers={KEY_HEADER: key})
     except httpx2.HTTPError, TimeoutError:
         return MapsProblem.NO_ANSWER, None
-    if answer.status_code == HTTPStatus.OK:
+    # Without a body when it has none of the fields asked for: the key works
+    if answer.status_code in {HTTPStatus.OK, HTTPStatus.NO_CONTENT}:
         return None, None
     refusal = _refusal(answer.content)
     problems = _REASONS | {"SERVICE_DISABLED": _SWITCHED_OFF[host]}

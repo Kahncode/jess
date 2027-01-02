@@ -94,12 +94,12 @@ class Traveller:
         assert done.change_set_id is not None
         return done.change_set_id
 
-    async def place(self, title: str, latitude: float) -> None:
-        """The task is at a place Google Maps knows, found by the task's title."""
+    async def place(self, title: str, latitude: float, *, of: str | None = None) -> None:
+        """The task, `of` or the one of this title, is at a place Google Maps knows, found by the title."""
         ref = title.replace(" ", "-")
         self.put(ref, f"Shop of {title}", f"Quai {title} 7", latitude)
         place = NewPlace(source=PlaceSource.GOOGLE, address=title, source_ref=ref)
-        await self.planning.run(SetPlace(item_id=self.planning.ids[title], place=place))
+        await self.planning.run(SetPlace(item_id=self.planning.ids[of or title], place=place))
 
     def put(self, ref: str, name: str, street: str, latitude: float) -> None:
         location = {"latitude": latitude, "longitude": 4.35}

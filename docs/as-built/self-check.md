@@ -98,8 +98,8 @@ The updater never undoes an update for `home-route:rules`.
 
 One of the broker's rules for writing to your calendars doesn't hold:
 
-- one of these goes out: a write to another calendar, to your own event without your yes, with guests, that emails,
-  without a version, or that takes Jess's mark off its event on the main one;
+- one of these goes out: a write to another calendar, to your own event without your yes, with guests, that emails, that
+  is an out of office you didn't ask for, without a version, or that takes Jess's mark off its event on the main one;
 - a yes lets out another event or change than its own, an event others organize, guests it didn't name, someone invited
   beside those it named, or a change its guests aren't told of;
 - an effect goes out with no yes, an unknown, used or expired one, one for another version, or, after someone else's

@@ -23,13 +23,12 @@ from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ChooseAnswer, ChoosePayload, Option, Template
 from jess.commands.decisions.views import DecisionState, DecisionView
-from jess.commands.items.common import OPEN_STATUSES, Preset
 from jess.commands.layer import Actor, Command, Done, execute
 from jess.commands.runs.cards import as_markdown, day_words
-from jess.commands.trips.commands import AddTrip, ChangeTrip, RemoveTrip, TripView, is_open_project
+from jess.commands.trips.commands import AddTrip, ChangeTrip, RemoveTrip, TripView
+from jess.commands.trips.projects import is_open_project
 from jess.commands.trips.travels import Away, Part, PartOfTrip, days_away, same_clock
-from jess.db.models import Decision, Item
-from jess.db.trip_models import Trip
+from jess.db.models import Decision
 
 FOUND, CHANGED, MOVED, OFF = "trips.found", "trips.changed", "trips.moved", "trips.off"
 THERE, HOME_TIME, NOT_GOING = "there", "home_time", "not_going"
@@ -96,7 +95,7 @@ class AnswerTripCard(Command[TripView | None]):
     async def example(cls, session: AsyncSession) -> Self:
         trip = await AddTrip.example(session)
         assert trip.ends_at is not None and trip.space_id is not None  # noqa: S101, PT018 - the example's
-        kept = trip.model_dump(exclude={"home_time"}) | {"untrusted": True}
+        kept = trip.model_dump(exclude={"home_time", "bike"}) | {"untrusted": True}
         card = found_card(FoundTrip.model_validate(kept), ZoneInfo("Europe/Paris"), None, trip.starts_at)
         raised = (await execute(session, card, actor=Actor.JESS)).value
         assert raised is not None  # noqa: S101 - a new matter
@@ -242,23 +241,6 @@ async def open_found(session: AsyncSession) -> list[tuple[Decision, FoundTrip]]:
     query = select(Decision).where(Decision.kind == FOUND, Decision.state == DecisionState.OPEN).order_by(Decision.id)
     rows = (await session.execute(query.execution_options(populate_existing=True))).scalars().all()
     return [(row, FoundTrip.model_validate(row.about)) for row in rows]
-
-
-async def project_for(session: AsyncSession, place: str) -> tuple[UUID, str] | None:
-    """An open project of yours with the place in its title, when there is one alone that no trip has."""
-    query = select(Item.id, Item.title).where(Item.preset == Preset.PROJECT, Item.status.in_(OPEN_STATUSES))
-    query, words = query.where(Item.id.not_in(select(Trip.project_id))), _words(place)
-    named = [(each.id, each.title) for each in await session.execute(query) if _has(_words(each.title), words)]
-    return named[0] if len(named) == 1 else None
-
-
-def _words(text: str) -> list[str]:
-    return "".join(each if each.isalnum() else " " for each in text.casefold()).split()
-
-
-def _has(said: list[str], words: list[str]) -> bool:
-    """As whole words: "Nice" isn't in "A nicer kitchen"."""
-    return bool(words) and any(said[at : at + len(words)] == words for at in range(len(said)))
 
 
 class CloseFoundTrips(Command[int]):

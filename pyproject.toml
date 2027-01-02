@@ -154,7 +154,8 @@ name = "reading a file knows nothing else of Jess: a file from a stranger may at
 type = "forbidden"
 source_modules = ["jess.parsing"]
 forbidden_modules = [
-    "jess.__main__", "jess.access", "jess.agents", "jess.ai", "jess.api", "jess.assistant", "jess.chat", "jess.commands", "jess.data_command", "jess.data_repo",
+    "jess.__main__", "jess.access", "jess.agents", "jess.ai", "jess.api", "jess.assistant", "jess.chat", "jess.commands", "jess.data_command", "jess.data_files", "jess.data_lfs",
+    "jess.data_lock", "jess.data_repo",
     "jess.db", "jess.healthcheck", "jess.jobs", "jess.migrate", "jess.migrations", "jess.outside", "jess.providers", "jess.sandbox", "jess.settings",
     "jess.solver", "jess.theme", "jess.theme_json", "jess.tools", "jess.web", "jess.worker",
     "shared", "sqlalchemy", "psycopg", "fastapi", "httpx2", "procrastinate",
@@ -165,7 +166,8 @@ name = "the solver is a pure function: it takes and returns its own types, and r
 type = "forbidden"
 source_modules = ["jess.solver"]
 forbidden_modules = [
-    "jess.__main__", "jess.access", "jess.agents", "jess.ai", "jess.api", "jess.assistant", "jess.chat", "jess.commands", "jess.data_command", "jess.data_repo",
+    "jess.__main__", "jess.access", "jess.agents", "jess.ai", "jess.api", "jess.assistant", "jess.chat", "jess.commands", "jess.data_command", "jess.data_files", "jess.data_lfs",
+    "jess.data_lock", "jess.data_repo",
     "jess.db", "jess.healthcheck", "jess.jobs", "jess.migrate", "jess.migrations", "jess.outside", "jess.parsing", "jess.providers", "jess.sandbox", "jess.settings",
     "jess.theme", "jess.theme_json", "jess.tools", "jess.web", "jess.worker",
     "shared", "sqlalchemy", "psycopg", "fastapi", "httpx2", "procrastinate",

@@ -144,10 +144,15 @@ The API's routes, by area and sorted by path. How a route is written: [the API](
 | `POST /api/plan/replan` | [the plan](replanning.md#replanning) |
 | `GET /api/plan/runs/{id}` | [the plan](replanning.md#replanning) |
 | `GET /api/plan/slipped/{day}` | [what slipped](replanning.md#what-slipped) |
+| `GET /api/plan/timeline` | [the timeline](scheduling.md#the-timeline) |
 | `GET /api/rules` | [when things may happen](scheduling.md) |
 | `POST /api/rules` | [when things may happen](scheduling.md) |
 | `PATCH /api/rules/{id}` | [when things may happen](scheduling.md) |
 | `DELETE /api/rules/{id}` | [when things may happen](scheduling.md) |
+| `GET /api/time-off/holidays` | [public holidays](time-off.md#api) |
+| `PUT /api/time-off/holidays/calendars` | [public holidays](time-off.md#api) |
+| `PUT /api/time-off/holidays/days/{day}` | [public holidays](time-off.md#api) |
+| `PUT /api/time-off/holidays/names` | [public holidays](time-off.md#api) |
 | `GET /api/travel` | [travel blocks](travel.md#travel-blocks) |
 | `POST /api/travel/{id}/mode` | [travel blocks](travel.md#travel-blocks) |
 | `GET /api/travel/{id}/ways` | [travel blocks](travel.md#travel-blocks) |
@@ -235,6 +240,7 @@ The API's routes, by area and sorted by path. How a route is written: [the API](
 | Under `/api/imports` | [what you import](imports.md) |
 | Under `/api/library/drafts` | [the script library](scripts.md#changes-that-wait) |
 | `POST /api/library/services/take-back` | [taking back a service of scripts](scripts.md#services) |
+| Under `/api/project-files` | [the files of a project](project-files.md#the-api) |
 | `GET /api/sources` | [the files you add](sources.md#the-api) |
 | `GET /api/sources/{id}` | [the files you add](sources.md#the-api) |
 | `DELETE /api/sources/{id}` | [the files you add](sources.md#the-api) |

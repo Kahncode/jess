@@ -9,7 +9,7 @@ from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import delete, exists, or_, select, text
+from sqlalchemy import ColumnElement, and_, delete, exists, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars import journal
@@ -38,8 +38,19 @@ async def free_blocks(session: AsyncSession, item_ids: Collection[UUID]) -> None
     await settle(session, item_ids)
     await close_open(session, [f"{IN_THE_WAY}{each}" for each in item_ids], over=True)
     row = PlannedBlock
-    to_come = or_(row.starts_at > clock.now(), row.on_date > clock.now().date())
-    gone = delete(row).where(row.item_id.in_(item_ids), to_come).returning(row.google_event_id)
+    await _free(session, item_ids, or_(row.starts_at > clock.now(), row.on_date > clock.now().date()))
+
+
+async def free_times(session: AsyncSession, item_ids: Collection[UUID], starts_at: datetime, ends_at: datetime) -> None:
+    """In the command that keeps these items off a time: their blocks to come in it. One you pinned stays."""
+    row = PlannedBlock
+    there = row.starts_at > clock.now(), row.ends_at > starts_at, row.starts_at < ends_at
+    await _free(session, item_ids, and_(*there, ~row.pinned))
+
+
+async def _free(session: AsyncSession, item_ids: Collection[UUID], which: ColumnElement[bool]) -> None:
+    row = PlannedBlock
+    gone = delete(row).where(row.item_id.in_(item_ids), which).returning(row.google_event_id)
     events = sorted(each for each in (await session.execute(gone)).scalars() if each is not None)
     await follow_blocks(session)
     if not events:
@@ -60,7 +71,7 @@ async def delete_freed(session: AsyncSession, change_set_id: str, event_ids: lis
             again = {"change_set_id": change_set_id, "event_ids": event_ids, "tries": tries + 1}
             await defer_at(session, now + _FIRST_WAIT * 2**tries, delete_freed, **again)
             return
-        summary = "Couldn't delete the events of a finished task's blocks"
+        summary = "Couldn't delete the events of blocks that are gone"
         await record_failure(session, actor=Actor.JESS, summary=summary, failure=str(error))
     finally:
         await client.close()

@@ -132,7 +132,7 @@ async def _whose(call: Call, before: Opened) -> bool:
         return before.tainted or await is_tainted(session, call.held)
 
 
-def _content(before: Opened, path: str) -> bytes:
+def content_of(before: Opened, path: str) -> bytes:
     if (content := before.held.files.get(path)) is None:
         raise NoSuchFileError
     return content
@@ -169,7 +169,7 @@ async def list_files(call: Call, _: NoArguments) -> Result:
 async def read_file(call: Call, wanted: ReadFileWanted) -> Result:
     before = await opened(call, to_read=True)
     try:
-        text = _content(before, wanted.path).decode("utf-8")
+        text = content_of(before, wanted.path).decode("utf-8")
     except UnicodeDecodeError:
         raise NotTextError from None
     if "\0" in text:
@@ -189,11 +189,11 @@ async def read_file(call: Call, wanted: ReadFileWanted) -> Result:
 )
 async def write_file(call: Call, wanted: WriteFileWanted) -> Result:
     content = wanted.text.encode()
-    await _put(call, wanted.path, content)
+    await put_file(call, wanted.path, content)
     return Result("Wrote a file", Written(size_bytes=len(content)))
 
 
-async def _put(call: Call, path: str, content: bytes, *, outside: bool = False) -> None:
+async def put_file(call: Call, path: str, content: bytes, *, outside: bool = False) -> None:
     before = await opened(call)
     done = await keep_files(call, before, {**before.held.files, path: content}, outside=outside)
     if path in done.refused:
@@ -215,7 +215,7 @@ async def add_file(call: Call, wanted: AddFileWanted) -> Result:
         file, sha256 = as_file(source), source.sha256
     content = await asyncio.to_thread(SourceFiles.configured().path(sha256).read_bytes)
     # Always someone else's words, as whoever reads it anywhere else is told
-    await _put(call, wanted.path, content, outside=True)
+    await put_file(call, wanted.path, content, outside=True)
     return Result("Put a file the user added with the others", Added(file=file, size_bytes=len(content)))
 
 
@@ -228,7 +228,7 @@ async def add_file(call: Call, wanted: AddFileWanted) -> Result:
     given_to=_KEEPS,
 )
 async def keep_file(call: Call, wanted: KeepFileWanted) -> Result:
-    content = _content(await opened(call, to_read=True), wanted.path)
+    content = content_of(await opened(call, to_read=True), wanted.path)
     async with call.transaction() as session:
         if (item := await session.get(Item, wanted.item_id)) is None:
             raise ItemNotFoundError

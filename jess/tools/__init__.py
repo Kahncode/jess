@@ -17,7 +17,7 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
 - `free_times`: three free times for a meeting, to offer someone.
 - `questions`: asks you something, and waits for the answer.
 - `code`: Python, a shell, git and a download, run in the sandbox (`sandboxed`), and what they may reach (`ways_out`).
-  `files`: the files of the task they work on.
+  `files`: the files of the task they work on. `project_files`: those kept with its project, every version of them.
 - `scripts`: the script library: found and read. `scripts_writing`: changed, once checked. `scripts_running`:
   one of its scripts, run. `in_scripts`: the tools one may call, `script_calls`: its calls, answered, and `deciding`:
   its typed questions to a model.
@@ -55,6 +55,7 @@ from jess.tools import (
     goals_reviews,
     grants,
     handing_over,
+    holidays,
     import_apps,
     imports,
     imports_from_apps,
@@ -66,6 +67,7 @@ from jess.tools import (
     own_rules,
     people,
     plans,
+    project_files,
     questions,
     registry,
     reviews,
@@ -82,6 +84,7 @@ from jess.tools import (
     sources,
     task_work,
     theme,
+    time_off,
     trips,
     watching,
     ways_out,
@@ -108,6 +111,7 @@ __all__ = [
     "goals_reviews",
     "grants",
     "handing_over",
+    "holidays",
     "import_apps",
     "imports",
     "imports_from_apps",
@@ -119,6 +123,7 @@ __all__ = [
     "own_rules",
     "people",
     "plans",
+    "project_files",
     "questions",
     "registry",
     "reviews",
@@ -135,6 +140,7 @@ __all__ = [
     "sources",
     "task_work",
     "theme",
+    "time_off",
     "trips",
     "watching",
     "ways_out",

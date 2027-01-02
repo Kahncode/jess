@@ -148,8 +148,17 @@ def _insert(request: httpx2.Request, account: Account, calendar_id: str) -> http
         return refused(409, "duplicate", "The requested identifier already exists.")
     if not {"start", "end"} <= set(asked):
         return refused(400, "required", "Missing end time.")
+    if asked.get("eventType") == "outOfOffice" and not _takes_out_of_office(account, calendar_id, asked):
+        return refused(400, "invalid", "This event type isn't available here.")
     about = {"creator": {"email": account.address}, "iCalUID": f"{event_id}@google.com"}
     return httpx2.Response(200, json=account.put_event(calendar_id, event_id, about | asked))
+
+
+def _takes_out_of_office(account: Account, calendar_id: str, asked: dict[str, Any]) -> bool:
+    """Work and school accounts alone have it, on the main calendar and at times."""
+    main = account.calendar(calendar_id)["id"] == account.address
+    at_times = "dateTime" in asked["start"] and "dateTime" in asked["end"]
+    return account.for_work and main and at_times and "attendees" not in asked
 
 
 def _change(request: httpx2.Request, account: Account, calendar_id: str, event_id: str) -> httpx2.Response:

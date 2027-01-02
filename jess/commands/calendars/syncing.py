@@ -106,6 +106,7 @@ async def sync_accounts(
     await _note_meetings(session, now)
     await _close_agreed(session)
     await _follow_offers(session, now)
+    await _look_for_time_off(session, now)
     await _follow_trips(session, now)
     return unread
 
@@ -172,6 +173,7 @@ async def _save(session: AsyncSession, connection_id: UUID, read: AccountRead, n
                 news |= saved_events.news
                 changed += saved_events.changed
                 await _follow(session, calendar.external_id, now)
+                await _follow_time_off(session, calendar.id)
     if changed:
         this = ConnectionRead.connection_id == connection_id
         await session.execute(update(ConnectionRead).where(this).values(changed=ConnectionRead.changed + changed))
@@ -182,6 +184,12 @@ async def _follow(session: AsyncSession, external_id: str, now: datetime) -> Non
     from jess.commands.planning.following import queue_following  # noqa: PLC0415 - it uses the syncs
 
     await queue_following(session, external_id, now)
+
+
+async def _follow_time_off(session: AsyncSession, calendar_id: UUID) -> None:
+    from jess.commands.time_off.following import follow_events  # noqa: PLC0415 - it reads the copy the syncs write
+
+    await follow_events(session, calendar_id)
 
 
 async def _follow_review(session: AsyncSession, now: datetime) -> None:
@@ -206,6 +214,12 @@ async def _follow_offers(session: AsyncSession, now: datetime) -> None:
     from jess.commands.free_times.offers import follow_offers  # noqa: PLC0415 - as above
 
     await follow_offers(session, now)
+
+
+async def _look_for_time_off(session: AsyncSession, now: datetime) -> None:
+    from jess.commands.time_off.looking import look_for_time_off  # noqa: PLC0415 - as above
+
+    await look_for_time_off(session, now)
 
 
 async def _follow_trips(session: AsyncSession, now: datetime) -> None:

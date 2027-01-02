@@ -15,7 +15,7 @@ from sqlalchemy import delete, func, insert, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
-from jess.db.models import IdempotencyKey
+from jess.db.idempotency_models import IdempotencyKey
 from jess.db.user import require_user
 
 IDEMPOTENCY_HEADER = "Idempotency-Key"

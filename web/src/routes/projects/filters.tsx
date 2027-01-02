@@ -104,7 +104,12 @@ export function Filters({
   items,
   onFilter,
   shown,
-}: FilterProps & { shown: boolean }) {
+  names,
+}: FilterProps & {
+  shown: boolean;
+  /** Those to offer; every one when left out. */
+  names?: readonly FilterName[];
+}) {
   const options = useOptions(space, items);
   const values: Record<FilterName, string | undefined> = {
     space: space ?? undefined,
@@ -115,7 +120,7 @@ export function Filters({
   };
   return (
     <div className="p-filters" role="group" aria-label="Filters" data-shown={shown}>
-      {TITLES.map(([name, title]) => (
+      {TITLES.filter(([name]) => !names || names.includes(name)).map(([name, title]) => (
         <Filter
           key={name}
           name={name}

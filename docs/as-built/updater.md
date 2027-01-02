@@ -229,7 +229,9 @@ The code is in [host/jess_host/go_back/](../../host/jess_host/go_back/).
 - **In order:**
   1. `secrets-fetch` brings the newest full backup and the changes after it to `updates/restore-test/`. The newest vault
      snapshot in the bucket must open with this server's key; it never leaves that container. Each file you added must
-     be whole there, by its hash; none is kept.
+     be whole there, by its hash; none is kept. So must each large file that the
+     [data folder's bundle](backups.md#local-backups) points at, which `python -m jess data objects` reads from it in
+     the `worker`'s image.
   2. `postgres-restore-test` restores the database, by the same [restore.sh](../../deploy/postgres/restore.sh) as going
      back, without a network, a password or the backups on this server. It must have read into the last change in the
      bucket: recovery alone stops at a missing or damaged one without an error. Then it reads every table whole, so
@@ -245,7 +247,7 @@ The code is in [host/jess_host/go_back/](../../host/jess_host/go_back/).
 - **Exit codes:** `0` when it passed, or no bucket is set up; `1` when it failed; `75` when it couldn't be made now
   (Jess doesn't answer, an update isn't finished), which says nothing of the backups: Jess isn't told, and systemd tries
   again an hour later.
-- **It needs** free disk space for twice the database, plus 2 GB: too little fails it.
+- **It needs** free disk space for twice the database and the data folder's bundle, plus 2 GB: too little fails it.
 - **Tests:** `host/tests/test_restore_test.py`, on a fake server. CI's `install` job does it for real: it passes, fails
   while the bucket gives other bytes for the changes, passes again, and leaves no container, volume or file.
 

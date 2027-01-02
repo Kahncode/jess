@@ -16,12 +16,15 @@ READS: dict[str, frozenset[str]] = dict.fromkeys(
         "days_read",
         "drive_find",
         "drive_read",
+        "holidays_read",
         "items_read",
         "items_search",
         "labels_list",
         "people_find",
         "people_history",
         "plan_read",
+        "project_files_list",
+        "project_files_read",
         "read_source",
         "routines_read",
         "rules_read",
@@ -70,10 +73,12 @@ OWN_EVENTS = dict.fromkeys(
 WAY_OUT = OWN_EVENTS | dict.fromkeys(
     ("drive_change", "drive_create", "drive_delete", "drive_move", "drive_share"), frozenset({"effects.request"})
 )
+WAY_OUT |= {"time_off_add": frozenset({"effects.request", "time_off.record"})}
 # Jess's own blocks, on its own calendar
 PLAN = {
     "blocks_move": {"blocks.move"},
     "blocks_unpin": {"blocks.unpin"},
+    "holidays_work": {"holidays.work"},
     "plan_next_week": {"plan.next_week"},
     "plan_replan": {"decisions.raise", "plan.close_cards", "plan.write"},
 }
@@ -114,7 +119,11 @@ GO_THROUGH = {"sources_go_through": frozenset[str]()}
 CODE = dict.fromkeys(("code_git", "code_run", "files_add", "files_write"), frozenset({"decisions.raise_approval"})) | {
     "files_list": frozenset[str](),
     "files_read": frozenset[str](),
+    # A file of its own project, put with those of the task
+    "project_files_take": frozenset({"decisions.raise_approval"}),
 }
+# A file of its own project, a new version of one it read
+PROJECT_FILES = {"project_files_save": frozenset({"project_files.save"})}
 # To a service you allowed (D167). Never for a sub-run
 REACHES = {
     "code_hosts": frozenset[str](),
@@ -190,7 +199,9 @@ RESEARCHER: Tools = dict.fromkeys(("services.search", "web_open", "web_search"),
 type Tools = Mapping[str, set[str] | frozenset[str]]
 SUB_RUN: Tools = READS | ITEMS | CODE | SCRIPTS | SKILLS | SERVICE_READS | SERVICES_IN_SCRIPTS
 ADDS = WRITES_SCRIPTS | WRITES_SKILLS | CONNECTS
-UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT | OFFERS | REACHES | ADDS | SERVICE_ACTIONS | LOOKS_UP
+UNWATCHED: Tools = (
+    SUB_RUN | ASKS | BRAIN | WAY_OUT | OFFERS | REACHES | ADDS | SERVICE_ACTIONS | LOOKS_UP | PROJECT_FILES
+)
 # With your words in it
 WATCHED: Tools = UNWATCHED | PLAN | OF_PEOPLE | TRIPS | OWN_RULES | CORRECTS_SKILLS
 # A script's own calls: these alone, of those it declares and the run that started it has. No program, and no file of
