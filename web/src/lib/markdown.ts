@@ -128,6 +128,12 @@ export function withPages(text: string): (string | PageName)[] {
 
 const asTyped = (text: string) => text;
 
+/** `[[people/Marta|her]]` is "her". */
+const pagesByName = (text: string) =>
+  withPages(text)
+    .map((each) => (typeof each === "string" ? each : each.shown))
+    .join("");
+
 function words(nodes: PhrasingContent[], say: (text: string) => string): string {
   return nodes
     .map((node) => {
@@ -141,28 +147,25 @@ function words(nodes: PhrasingContent[], say: (text: string) => string): string 
 }
 
 /** The words of each line, without a mark: one for a row of a table, its cells apart. */
-function linesIn(node: Nodes): string[] {
+function linesIn(node: Nodes, say: (text: string) => string): string[] {
   if (node.type === "paragraph" || node.type === "heading")
-    return words(node.children, asTyped).split("\n");
+    return words(node.children, say).split("\n");
   if (node.type === "code") return node.value.split("\n");
   if (node.type === "tableRow")
-    return [node.children.map((cell) => words(cell.children, asTyped)).join(", ")];
-  return "children" in node ? node.children.flatMap(linesIn) : [];
+    return [node.children.map((cell) => words(cell.children, say)).join(", ")];
+  return "children" in node ? node.children.flatMap((child) => linesIn(child, say)) : [];
 }
 
-export const wordLines = (text: string): string[] => linesIn(parse(text));
+export const wordLines = (text: string): string[] => linesIn(parse(text), asTyped);
 
 const onOneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
 /** The words alone, for a line where marks don't fit: a row of a list. */
 export const plainText = (text: string): string => onOneLine(wordLines(text).join(" "));
 
-/** The words alone of one line of a page of the Brain: `[[people/Marta|her]]` is "her". */
-export const plainLine = (text: string): string =>
-  onOneLine(
-    words(lineOf(text), (part) =>
-      withPages(part)
-        .map((each) => (typeof each === "string" ? each : each.shown))
-        .join(""),
-    ),
-  );
+/** The words alone of one line of a page of the Brain, such as a fact, with the pages it names as they are read. */
+export const plainLine = (text: string): string => onOneLine(words(lineOf(text), pagesByName));
+
+/** The same of a passage of a page, which can be several lines, a heading among them. */
+export const plainPassage = (text: string): string =>
+  onOneLine(linesIn(parse(text), pagesByName).join(" "));

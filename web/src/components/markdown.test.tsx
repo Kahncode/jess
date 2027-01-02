@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 
 import { Markdown, MarkdownLine } from "@/components/markdown";
 import { PageLinks } from "@/components/page-links";
-import { plainLine, plainText } from "@/lib/markdown";
+import { plainLine, plainPassage, plainText } from "@/lib/markdown";
 
 const link = (href: string, text = href) =>
   `<a class="link" href="${href}" rel="noopener noreferrer" target="_blank">${text}</a>`;
@@ -107,5 +107,8 @@ it("gives the words alone for a row", () => {
   ).toBe("Thursday needs no travel, see max_open_tasks");
   expect(plainLine("2026. Ask [[people/Marta|her]], *not* `[[Tom]]`")).toBe(
     "2026. Ask her, not [[Tom]]",
+  );
+  expect(plainPassage("## Facts\n- Ask [[people/Marta|her]]\n- *Opens* at ten")).toBe(
+    "Facts Ask her Opens at ten",
   );
 });

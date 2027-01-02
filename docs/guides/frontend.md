@@ -278,7 +278,7 @@ One parser, one renderer and one field serve every screen (D211). Never write an
 | What Jess wrote, on a card or in a chat | `<Markdown text />` (`web/src/components/markdown.tsx`): one paragraph is its text alone, so it sits inside a line |
 | A text that stands by itself, such as notes | `<Markdown page text />`: always blocks. `other`, another version of it, marks the blocks the two don't share |
 | One line of a page, such as a fact | `<MarkdownLine text />`: its marks, never a list or a heading |
-| A row where marks don't fit, or a label | `plainText` and, for a line of the Brain, `plainLine` (`web/src/lib/markdown.ts`) |
+| A row where marks don't fit, or a label | `plainText` (`web/src/lib/markdown.ts`); of the Brain, `plainLine` for a fact and `plainPassage` for a passage found |
 | Writing it | `<MarkdownField label value onChange />` (`web/src/components/markdown-field.tsx`): the draft, the save and its refusals stay the screen's |
 
 - **Dates and amounts** are written before parsing: `<Markdown text={written(format, text)} />`.
