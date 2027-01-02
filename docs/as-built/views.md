@@ -53,8 +53,8 @@ each day's time left is the same with or without a filter (`web/src/routes/week/
 
 - A trip to or from an appointment, and a block's old place, go with what they are for. A trip of yours goes with its
   project, and is clear when the filter is that project.
-- An event of Google is no task: it stays clear only when a space alone is set and its account is of that space. Time off of a
-  day or more is the same, by the spaces it is for.
+- An event of Google is no task: it stays clear only when a space alone is set and its account is of that space.
+  Time off of a day or more is the same, by the spaces it is for.
 
 ## On the timeline
 
