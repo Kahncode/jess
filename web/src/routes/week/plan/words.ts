@@ -54,6 +54,7 @@ export function refusedText(refusal: Refusal): string {
 export const endedText = (run: PlanRun) => (run.refusal ? refusedText(run.refusal) : CUT_SHORT);
 
 const REFUSED: Record<string, string> = {
+  nothing_to_keep: "I can't shorten that day: it is over, or your limit is a strict one now.",
   planning_now: "I'm planning already. Try again in a moment.",
   no_time_zone: "I don't know your time zone. Set it in Settings, You.",
   no_exception: "That rule doesn't take exceptions any more, or this task is finished.",

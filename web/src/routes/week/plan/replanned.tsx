@@ -156,12 +156,20 @@ function Planned({ run, result }: { run: PlanRun; result: PlanResult }) {
   );
 }
 
+/** "Thursday keeps to your limit", when that was asked. */
+const plannedTitle = (format: Formatter, { keep_day: day }: PlanRun) =>
+  day ? `${format.weekday(`${day}T12:00:00`)} keeps to your limit` : "Your week is planned";
+
 export function ReplannedPane({ planning }: { planning: Planning }) {
   const format = useFormat();
   const run = planning.view?.last;
   if (!run) return null;
   const { result, finished_at: at } = run;
-  const title = !result ? "I planned nothing" : run.undone ? "Plan undone" : "Your week is planned";
+  const title = !result
+    ? "I planned nothing"
+    : run.undone
+      ? "Plan undone"
+      : plannedTitle(format, run);
   return (
     <div className="p-main">
       <div>
