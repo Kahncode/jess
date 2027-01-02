@@ -2,7 +2,8 @@
 
 The API's routes, by area and sorted by path. How a route is written: [the API](../guides/api.md).
 
-- Under `/api`, every route is behind the [guard](../guides/api.md#the-apis-guard): sign-in session, CSRF header, idempotency keys.
+- Under `/api`, every route is behind the [guard](../guides/api.md#the-apis-guard): sign-in session, CSRF header,
+  idempotency keys.
 - Every write, but a chat's, answers the change set it recorded and its summary, for the undo line.
 - In the image, the API also serves the built [web app](frontend.md) at every other address, except under `/api`.
 - The API docs are served in development.
@@ -275,8 +276,11 @@ The API's routes, by area and sorted by path. How a route is written: [the API](
 
 For the [host updater](updater.md) (tech §1.10), in `jess/api/admin.py` and `jess/api/admin_updates.py`.
 
-- It is a second app the API process serves on its own port (`admin.port`, 8081), never on the app's, and only with the updater's token (`admin.token_file`, the `updater_token` secret in the image); without one, it refuses every request.
-- Those of updates, of going back, of the restore test and of the self-check act for the instance's one user, through the database function `jess_instance_user()`, the app account's only way to it without a session; before it exists, the mode is `auto` and the others answer 409.
+- It is a second app the API process serves on its own port (`admin.port`, 8081), never on the app's, and only with the
+  updater's token (`admin.token_file`, the `updater_token` secret in the image); without one, it refuses every request.
+- Those of updates, of going back, of the restore test and of the self-check act for the instance's one user, through
+  the database function `jess_instance_user()`, the app account's only way to it without a session; before it exists,
+  the mode is `auto` and the others answer 409.
 
 | Route | Notes |
 | --- | --- |

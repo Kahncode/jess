@@ -1,8 +1,12 @@
 # Jess — Technical spec: overview and glossary
 
-How Jess is built. What it does is in the [features spec](../features/00-overview.md), and the reasons behind choices are in [decisions.md](../decisions.md). The [spec README](../README.md) explains citations such as [features §n] and [user-c §n].
+How Jess is built. What it does is in the [features spec](../features/00-overview.md), and the reasons behind choices
+are in [decisions.md](../decisions.md). The [spec README](../README.md) explains citations such as [features §n] and
+[user-c §n].
 
-Build order is in [00-implementation-plan.md](../../plan/00-implementation-plan.md). Open points are collected under "Backlog and spikes" in [07-bootstrap-backlog-ops.md](07-bootstrap-backlog-ops.md). Notes for the person running Jess (not build requirements) are in its appendix "Operating notes".
+Build order is in [00-implementation-plan.md](../../plan/00-implementation-plan.md). Open points are collected under
+"Backlog and spikes" in [07-bootstrap-backlog-ops.md](07-bootstrap-backlog-ops.md). Notes for the person running Jess
+(not build requirements) are in its appendix "Operating notes".
 
 ## Files
 
@@ -11,13 +15,14 @@ Build order is in [00-implementation-plan.md](../../plan/00-implementation-plan.
 | File | Sections |
 |---|---|
 | [00-overview.md](00-overview.md) | This overview and the glossary |
-| [01-backbone.md](01-backbone.md) | §1: instances, containers, run model, tool grants, effects and the checker, sandbox, workspaces, concurrency, access, updates, stack, comparison with nod, disk layout, file ownership, outside heartbeat, API and front end, CI, security self-check, themes |
+| [01-backbone.md](01-backbone.md) | §1: instances, containers, run model, tool grants, effects and the checker, sandbox, workspaces, concurrency, access, updates, stack, comparison with nod, disk layout (§1.1 to §1.13) |
 | [02-data.md](02-data.md) | §2: data principles, items, calendar mirror, runs/effects/decisions tables, money, working agreement, undo, backups and restore, sources and ingestion |
 | [03-time.md](03-time.md) | §3: wakes, recurring series, conditions, late wakes, horizon and weekly objectives, solver, travel, estimates, capacity, time zones and trips, time off, notifications |
 | [04-ai.md](04-ai.md) | §4: the harness, call shapes, models and providers, checker and injection signals, context building, skills and scripts, observability, import |
 | [05-connectors.md](05-connectors.md) | §5: Google, MCP, Slack, web search, browser |
 | [06-providers.md](06-providers.md) | §6: vault, brain, speech to text, wallet |
 | [07-bootstrap-backlog-ops.md](07-bootstrap-backlog-ops.md) | Bootstrap tasks, backlog and spikes, operating notes |
+| [08-interface-and-checks.md](08-interface-and-checks.md) | §1, continued: file ownership, outside heartbeat, API and front end, CI, security self-check, themes, keys for other agents (§1.14 to §1.20) |
 
 ## Glossary
 

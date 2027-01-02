@@ -1,14 +1,20 @@
 # The security self-check, as built
 
-What `jess doctor --security` checks on a running [stack](stack.md). The target: [tech §1.18](../spec/technical/01-backbone.md).
+What `jess doctor --security` checks on a running [stack](stack.md). The target:
+[tech §1.18](../spec/technical/08-interface-and-checks.md).
 
 ## `jess doctor --security`
 
 In `host/jess_host/doctor/`.
 
-- Each check is a function registered with `@check(id, group="security")` in `checks/`, which reads facts through `Host` and never calls Docker or the system itself; `SystemHost` does. Each result is a pass, a warning or a failure with what is wrong and how to fix it, under a stable id; `--json` prints them for the updater. Only failures make it exit 1.
-- A check that can't read what it needs (Docker missing, Jess not running, no `config/.env`) fails, saying why, with `made` false in the JSON. One that timed out is made once more, after all the others, before it counts.
-- What a check found wrong before something stopped it is still told: one with several results catches `FactUnavailableError` and returns `could_not_check(…)` for the part it couldn't make.
+- Each check is a function registered with `@check(id, group="security")` in `checks/`, which reads facts through `Host`
+  and never calls Docker or the system itself; `SystemHost` does. Each result is a pass, a warning or a failure with
+  what is wrong and how to fix it, under a stable id; `--json` prints them for the updater. Only failures make it
+  exit 1.
+- A check that can't read what it needs (Docker missing, Jess not running, no `config/.env`) fails, saying why, with
+  `made` false in the JSON. One that timed out is made once more, after all the others, before it counts.
+- What a check found wrong before something stopped it is still told: one with several results catches
+  `FactUnavailableError` and returns `could_not_check(…)` for the part it couldn't make.
 
 | Check | Result ids | Fails when | Warns when |
 | --- | --- | --- | --- |
@@ -34,7 +40,8 @@ In `host/jess_host/doctor/`.
 | `address` | `address` | `JESS_ADDRESS` in `config/.env` is missing or isn't an `https://` address | |
 | `api-sessions` | `api-sessions`, or `api-sessions:<method> <path>` | a route under `/api` answers anything but 401 without a session, called on the published port with a browser write's headers (the address as `Origin`, the CSRF header, an idempotency key) and an unknown id in its path; or a route is public beyond the five of signing in (with `GET /api/setup`, whether the instance is fresh) and the web app's manifest (`GET /api/manifest.webmanifest`). The routes come from the app (`python -m jess routes` in the `api` container) | |
 
-Nothing checks the bucket's lock rule or its expiry rules (D74): the [setup guide](../../web/src/guides/bucket.ts) asks for the one and against the others.
+Nothing checks the bucket's lock rule or its expiry rules (D74): the [setup guide](../../web/src/guides/bucket.ts) asks
+for the one and against the others.
 
 ### When `google-credentials` fails
 
@@ -42,7 +49,9 @@ Something in the form of a Google client secret, access token, refresh token or 
 
 - a Jess container's environment;
 - a file of `config/` or `config/secrets/`;
-- a text file mounted in a container (`data/`, `captures/`, `sources/` and `workspaces/` among them; not `vault/`, `db/`, `index/` and `backups/`, which are encrypted, a database's own or compressed, nor `imports/`, whose [dumps](imports.md#keys-and-passwords) may hold keys of their own);
+- a text file mounted in a container (`data/`, `captures/`, `sources/` and `workspaces/` among them; not `vault/`,
+  `db/`, `index/` and `backups/`, which are encrypted, a database's own or compressed, nor `imports/`, whose
+  [dumps](imports.md#keys-and-passwords) may hold keys of their own);
 - the last 5,000 lines a container logged.
 
 The message names the place, never the value.
@@ -52,29 +61,36 @@ The message names the place, never the value.
 One of these is true:
 
 - its AppArmor profile isn't loaded on a server with AppArmor;
-- the `sandbox` container mounts anything but its token and the proxy's certificate, can write the second, publishes a port, has a variable named like a secret, or is on another network than its two;
+- the `sandbox` container mounts anything but its token and the proxy's certificate, can write the second, publishes a
+  port, has a variable named like a secret, or is on another network than its two;
 - those reach the internet or hold another container than the API, the worker, `sandbox`, `egress` and `egress-home`;
 - [a setting](sandbox.md#the-settings) of the running container is weaker than it must be;
-- [a rule of its runs](sandbox.md#what-a-run-cant-do) doesn't hold, tried by runs that Jess starts from the `api` container.
+- [a rule of its runs](sandbox.md#what-a-run-cant-do) doesn't hold, tried by runs that Jess starts from the `api`
+  container.
 
 ### When `egress` fails
 
 One of these is true:
 
-- the `egress` container mounts anything but its shipped files, its keys and its credential, can write one of them, publishes a port, has a setting that changes where it goes or what it denies in its environment, or is on other networks than its three;
+- the `egress` container mounts anything but its shipped files, its keys and its credential, can write one of them,
+  publishes a port, has a setting that changes where it goes or what it denies in its environment, or is on other
+  networks than its three;
 - another container mounts its keys, the key of the runs' tokens or its credential;
 - one of those networks holds another container, or one that must be internal isn't;
 - an address no run may reach is missing from its list;
-- one of the rules `secrets` gives a run its way out by doesn't hold, tried in the `secrets` container (`python -m jess secrets egress-rules`).
+- one of the rules `secrets` gives a run its way out by doesn't hold, tried in the `secrets` container
+  (`python -m jess secrets egress-rules`).
 
 ### When `home-route` fails
 
 One of these is true:
 
-- [`egress-home` or `home-exit`](home-route.md#the-self-check) mounts, publishes or is on a network beyond its own, or `home-exit` has a Tailscale key in its environment;
+- [`egress-home` or `home-exit`](home-route.md#the-self-check) mounts, publishes or is on a network beyond its own, or
+  `home-exit` has a Tailscale key in its environment;
 - an address no run may reach is missing from the proxy's list;
 - another container is on their networks, or mounts `state/home-exit/` or the volume they share with `secrets`;
-- Jess's own address in your tailnet answers through your home computer, or sites see the server's own address there, tried in the `api` container (`python -m jess home-probe`).
+- Jess's own address in your tailnet answers through your home computer, or sites see the server's own address there,
+  tried in the `api` container (`python -m jess home-probe`).
 
 The updater never undoes an update for `home-route:rules`.
 
@@ -82,12 +98,16 @@ The updater never undoes an update for `home-route:rules`.
 
 One of the broker's rules for writing to your calendars doesn't hold:
 
-- one of these goes out: a write to another calendar, to your own event without your yes, with guests, that emails, without a version, or that takes Jess's mark off its event on the main one;
-- a yes lets out another event or change than its own, an event others organize, guests it didn't name, someone invited beside those it named, or a change its guests aren't told of;
-- an effect goes out with no yes, an unknown, used or expired one, one for another version, or, after someone else's words, on a rule for anyone;
+- one of these goes out: a write to another calendar, to your own event without your yes, with guests, that emails,
+  without a version, or that takes Jess's mark off its event on the main one;
+- a yes lets out another event or change than its own, an event others organize, guests it didn't name, someone invited
+  beside those it named, or a change its guests aren't told of;
+- an effect goes out with no yes, an unknown, used or expired one, one for another version, or, after someone else's
+  words, on a rule for anyone;
 - a change to Jess's own event, or a change or an invitation a yes or a rule allows, doesn't go out.
 
-The code the broker runs is tried in the `secrets` container (`python -m jess secrets write-rules`), without a request to Google.
+The code the broker runs is tried in the `secrets` container (`python -m jess secrets write-rules`), without a request
+to Google.
 
 ### What CI checks
 
@@ -98,11 +118,21 @@ CI starts the stack and checks:
 - files they write belong to the configured user, group-writable;
 - only the `database` network reaches PostgreSQL;
 - no password in any environment and no owner password in the API or the worker;
-- the vault's key is made on the first start, owned by the configured user, mode `400`, and `secrets` refuses the API without the service credential;
-- every full backup of the last 7 days stays, and the database restores in a throwaway container to a moment a second before a change;
-- a page of the brain is found by its words within 10 seconds of being added, changed or deleted, and again after `index/` is deleted;
-- from `brain`, `data/` can't be written, and PostgreSQL, `secrets`, the internet and the host don't answer, by name or by address;
-- from the sandbox's network, only the proxy answers, which refuses whoever has no token and lets a run reach its own hosts alone;
-- with the [home route](home-route.md#tests) on and a stand-in for Tailscale, a page goes by home while the computer is on, and only by the server once it is off, the sandbox and the API can't reach `home-exit`, and the key is in no log and no folder;
+- the vault's key is made on the first start, owned by the configured user, mode `400`, and `secrets` refuses the API
+  without the service credential;
+- every full backup of the last 7 days stays, and the database restores in a throwaway container to a moment a second
+  before a change;
+- a page of the brain is found by its words within 10 seconds of being added, changed or deleted, and again after
+  `index/` is deleted;
+- from `brain`, `data/` can't be written, and PostgreSQL, `secrets`, the internet and the host don't answer, by name or
+  by address;
+- from the sandbox's network, only the proxy answers, which refuses whoever has no token and lets a run reach its own
+  hosts alone;
+- with the [home route](home-route.md#tests) on and a stand-in for Tailscale, a page goes by home while the computer is
+  on, and only by the server once it is off, the sandbox and the API can't reach `home-exit`, and the key is in no log
+  and no folder;
 - the [sandbox's checks](sandbox.md#tests) hold;
-- the self-check passes, and fails with `brain` on another network, without the sandbox's AppArmor profile, with the sandbox started before the profile was loaded, with each setting of the sandbox and its proxy that only the server shows weakened (`tests/sandbox/weakened_stack.py`), on an invented Google token and model key in `data/`, once a Jess port is published on all interfaces, and once the address is plain HTTP.
+- the self-check passes, and fails with `brain` on another network, without the sandbox's AppArmor profile, with the
+  sandbox started before the profile was loaded, with each setting of the sandbox and its proxy that only the server
+  shows weakened (`tests/sandbox/weakened_stack.py`), on an invented Google token and model key in `data/`, once a Jess
+  port is published on all interfaces, and once the address is plain HTTP.
