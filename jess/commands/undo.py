@@ -17,6 +17,7 @@ from jess.commands.brain.recorded import put_back, settle, wrote_pages
 from jess.commands.changes import ChangedSince, RecordedChange, changed_since, read_changes, restore
 from jess.commands.layer import COMMANDS, Actor, ChangeSetRow, CommandError, NotFoundError, recording
 from jess.commands.library import recorded as library
+from jess.commands.project_files import rows as project_files
 from jess.commands.skills import recorded as skills
 from jess.commands.skills.shipping import stays_undone
 from jess.commands.writing import kept as writing
@@ -136,6 +137,17 @@ async def _settle_files(session: AsyncSession, changes: list[RecordedChange]) ->
     for kept in (writing, library, skills):
         if kept.wrote(changes):
             await kept.settle(session)
+    await project_files.settle_changed(session, changes)
+
+
+async def _put_files_back(session: AsyncSession, changes: list[RecordedChange], summary: str) -> None:
+    if wrote_pages(changes):
+        await put_back(session, changes, summary)
+    if writing.wrote(changes):
+        await writing.put_back(session, summary)
+    for kept in (library, skills, project_files):
+        if kept.wrote(changes):
+            await kept.put_back(session, changes, summary)
 
 
 async def undo(session: AsyncSession, change_set_id: UUID, *, actor: Actor, events_put_back: bool = False) -> UUID:
@@ -160,14 +172,7 @@ async def undo(session: AsyncSession, change_set_id: UUID, *, actor: Actor, even
             # Newest first, so a row is removed before the one it depends on
             for change in reversed(changes):
                 await restore(session, change)
-            if wrote_pages(changes):
-                await put_back(session, changes, row.summary)
-            if writing.wrote(changes):
-                await writing.put_back(session, row.summary)
-            if library.wrote(changes):
-                await library.put_back(session, changes, row.summary)
-            if skills.wrote(changes):
-                await skills.put_back(session, changes, row.summary)
+            await _put_files_back(session, changes, row.summary)
             if original.actor == Actor.SYSTEM:
                 await stays_undone(session, changes)
     except IntegrityError as error:

@@ -20,6 +20,7 @@ from jess.commands.layer import Actor, Command, CommandError, Done, NotFoundErro
 from jess.db.mcp_models import McpServerRow
 from jess.db.model_models import Allowance
 from jess.db.models import Connection, Item, RuleWindow, SchedulingRule, Space, TrustRuleRow
+from jess.db.project_file_models import FilePlace
 from jess.db.user import require_user
 
 SpaceName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
@@ -209,6 +210,8 @@ class RemoveSpace(Command[None]):
         await session.execute(delete(TrustRuleRow).where(TrustRuleRow.space_id == self.space_id))
         # So does its limit; what was spent there stays in the ledger
         await session.execute(delete(Allowance).where(Allowance.space_id == self.space_id))
+        # And where its projects kept their files: those that moved follow their new space
+        await session.execute(delete(FilePlace).where(FilePlace.space_id == self.space_id))
         try:
             await session.execute(delete(Space).where(Space.id == self.space_id))
             await session.flush()

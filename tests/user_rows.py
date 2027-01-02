@@ -118,7 +118,8 @@ FILLING = [
     "work.offer",
     "workspaces.more_room",
     "writing.add_part",
-    "trips.add",  # last: the project it makes would be one of the review's above
+    "trips.add",  # last, with the next: the project it makes would be one of the review's above
+    "project_files.move",
 ]
 
 # What a run read of the library, which its tools note

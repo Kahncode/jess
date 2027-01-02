@@ -77,6 +77,8 @@ RUN_COMMANDS = frozenset(
         "people.start_page",
         # How often to be in touch with someone, when you say so in a chat or a part of a routine
         "people.keep_in_touch",
+        # A file of the project it is about, from the version it read: every version is kept
+        "project_files.save",
         # What another agent of yours asked for in its chat, as the key's own and by its rights (tech §1.20)
         "agents.add_item",
         "agents.update_item",

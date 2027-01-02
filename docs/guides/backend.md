@@ -36,7 +36,7 @@ The API and the worker are two processes of one image (`jess/Dockerfile`), start
 | `python -m jess healthcheck api\|worker` | the container's health check: exit 0 when healthy |
 | `python -m jess setup-code` | a new setup code, printed on its own line: `jess setup-code` runs it in the `api` container |
 | `python -m jess secrets […]` | the `secrets` container: its service, or [one of its commands](#the-commands-of-secrets) |
-| `python -m jess data [save\|go-back\|return-to\|restore]` | the data repository while Jess is stopped, for `jess go-back` and `jess restore` |
+| `python -m jess data [save\|go-back\|return-to\|restore\|objects]` | the data repository while Jess is stopped, for `jess go-back`, `jess restore` and its test |
 | `python -m jess backups [now\|install-wal-g]` | the `backups` container: its nightly full backup, one now, or the one-shot step that gives PostgreSQL wal-g ([as built](../as-built/backups.md#local-backups)) |
 | `python -m jess home-probe` | whether the [home route](../as-built/home-route.md#the-self-check) still keeps out of your tailnet, as JSON: exits 1 if not; `jess doctor --security` reads it |
 | `python -m jess send-probe` | whether each mailbox's sign-in could send mail, as JSON; nothing is sent: `jess doctor --security` reads it |

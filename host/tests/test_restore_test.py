@@ -21,6 +21,8 @@ class FakeServer:
     # The files you added: in the bucket, and those the restored database names
     sources: frozenset[str] = frozenset({"a", "b"})
     named: frozenset[str] = frozenset({"a"})
+    # The large files that the data folder's bundle points at: "o" is in the bucket
+    bundled: frozenset[str] = frozenset({"o"})
     restored: dict[str, int] = field(default_factory=lambda: dict(ROWS))
     # What the database in use still has as it was: rows went and others changed since
     unchanged: dict[str, int] = field(default_factory=lambda: {**ROWS, "runs": 12, "items": 119})
@@ -49,7 +51,11 @@ class FakeServer:
     def fetch(self) -> Fetched | None:
         assert not self.left
         self._step("fetch", "fetched")
-        return None if self.in_bucket is None else Fetched(self.in_bucket, self.sources)
+        return (
+            None
+            if self.in_bucket is None
+            else Fetched(self.in_bucket, self.sources, frozenset({"o", "old"}), self.bundled)
+        )
 
     def restore(self, backup: str) -> Restored:
         self._step("restore", "container")
@@ -98,7 +104,8 @@ def test_a_backup_that_restores_passes_and_leaves_nothing(store: Store) -> None:
         (FakeServer(restored={**ROWS, "items": 118}), "items (118 of at least 119)"),
         (FakeServer(restored={"alembic_version": 1, "items": 120}), "runs (0 of at least 12)"),
         (FakeServer(restored={}, unchanged={}), "isn't Jess's"),
-        (FakeServer(named=frozenset({"a", "c"})), "misses 1 of the files"),
+        (FakeServer(named=frozenset({"a", "c"})), "misses 1 of the files you added"),
+        (FakeServer(bundled=frozenset({"o", "p"})), "misses 1 of the files of your projects"),
         (FakeServer(full=True), "disk space"),
     ],
 )

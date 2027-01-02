@@ -14,8 +14,8 @@
   and CI (`jess.sandbox.probe`).
 - `home-probe`: whether the route through your home still keeps out of your tailnet, for `jess doctor --security`
   (`jess.web.home.probe`).
-- `data save|go-back TIME|return-to COMMIT|restore BUNDLE`: the data repository while Jess is stopped, for the host tools
-  (`jess.data_command`).
+- `data save|go-back TIME|return-to COMMIT|restore BUNDLE [OBJECTS]|objects BUNDLE`: the data repository while Jess is stopped, for
+  the host tools (`jess.data_command`).
 - `secrets [serve|create-key|recovery-kit|rotate-key|new-vault|fetch|write-rules|
   mail-rules|drive-rules|create-egress-keys|egress-rules|push-rules]`: the `secrets` container's process, which imports nothing of `jess` (`jess_secrets.main`).
 - `backups [run|now|install-wal-g]`: the `backups` container's process, which imports nothing of `jess` either
@@ -98,8 +98,8 @@ def _parser() -> argparse.ArgumentParser:
     commands.add_parser("sandbox-probe", help="try to get out of a run in the sandbox, and say which rules hold")
     commands.add_parser("home-probe", help="try the route through your home, and say which of its rules hold")
     data = commands.add_parser("data", help="the data repository while Jess is stopped, for the host tools")
-    data.add_argument("action", choices=["save", "go-back", "return-to", "restore"])
-    data.add_argument("given", nargs="?", help="the time, the commit or the bundle")
+    data.add_argument("action", choices=["save", "go-back", "return-to", "restore", "objects"])
+    data.add_argument("given", nargs="*", help="the time, the commit, or the bundle and the folder of its objects")
     secrets = commands.add_parser("secrets", help="run the secrets container: its vault and its service")
     secrets.add_argument("action", nargs="?", default="serve", choices=SECRETS_ACTIONS)
     backups = commands.add_parser("backups", help="run the backups container: the database's nightly full backup")

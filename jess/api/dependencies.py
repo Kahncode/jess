@@ -6,7 +6,8 @@ from typing import Annotated
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.api.guard import AGENT_STATE, USER_STATE, WRITE_SESSION_STATE
+from jess.api.guard import AGENT_STATE
+from jess.api.write_transaction import USER_STATE, WRITE_SESSION_STATE
 from jess.db.agent import enter_as_agent
 from jess.db.database import Database
 

@@ -11,7 +11,7 @@ one that may read it.
 | --- | --- | --- |
 | `backups/db/` | the database, by [wal-g](https://github.com/wal-g/wal-g): full backups in `basebackups_005/`, the changes between them in `wal_005/` | PostgreSQL, and `backups` ([`jess_backups/`](../../jess_backups/nightly.py)) |
 | `backups/vault/` | `vault-<day>.db`: the vault, still encrypted, mode `600`; once a heartbeat is set up, `heartbeat-<day>.json`: [its file](#the-outside-heartbeat) | `secrets` |
-| `backups/data/` | `data-<day>.bundle`: the [data repository](backend.md#data-repository), which `git clone` restores | the worker |
+| `backups/data/` | `data-<day>.bundle`: the [data repository](backend.md#data-repository), with the large files it only points at in `lfs/` | the worker |
 | `backups/sources/` | a copy of each [file you added](sources.md), named by its hash. They never change, so each is copied once; one stays 15 days after you delete it, so going back to a time finds it | the worker |
 
 - **The database's changes:** PostgreSQL's `archive_command` saves each segment of its log as it is finished, and tries
@@ -38,6 +38,12 @@ one that may read it.
     raises a card as any routine's failure.
   - The worker tries it by itself, every 5 minutes, until one worked, which turns it on (`jess/worker/first_backup.py`);
     turned off or paused after that, it stays so.
+- **The data folder's large files** (tech §4.9): a bundle holds only their pointers. Before it, the worker copies each
+  object of git LFS that has no copy yet to `backups/data/lfs/`, named by its SHA-256 and checked against it. So a
+  bundle in the backups finds there all it points at.
+  - One over 4 GB is kept in parts, `<sha256>.<n>-<count>`: S3 takes 5 GB in one request.
+  - None is ever deleted: the repository's history needs them all.
+  - One that is damaged before it was ever copied is left out, and fails the run: the others and the bundle are kept.
 - **One file a night** (`nightly_file` of `shared/backups.py`), named by the day in UTC: a second run in a day replaces
   it. It is written aside and takes its place whole, then all but the last 7 are deleted, so a night that fails deletes
   none.
@@ -82,11 +88,12 @@ the host tools ask for as JSON on its standard input:
 
 - the full backup before a moment, the changes after it and the [files you added](sources.md) that the server doesn't
   name as its own (`sources_here`), with the vault's bucket;
-- or, with a recovery kit, the newest of everything, every file you added, the vault checked against the kit's key, and
-  the heartbeat's file if there is one;
+- or, with a recovery kit, the newest of everything, every file you added, every large file of the data folder,
+  the vault checked against the kit's key, and the heartbeat's file if there is one;
 - or, for the [restore test](#the-restore-test), the newest full backup and the changes after it, once the newest vault
   in the bucket opened with this server's key, in the container's memory, and each file you added was found whole by its
-  hash: `sources` names them, and none is kept.
+  hash: `sources` names them, and none is kept. The same for the data folder's large files, in `objects`, read as they
+  come and never written to the disk; its newest bundle stays, for the host tools to ask which of them it points at.
 
 - Full backups go by when they ended, which the last file of each says, never by when they reached the bucket: a first
   copy sends many in the same second. It only reads the bucket.
@@ -168,8 +175,8 @@ bucket's key; it mounts `backups/` read-only, but for `backups/vault/`, where it
   - `secrets` refuses a date in the last 30 days (`too_recent`) or another bucket, and keeps the last whole full backup
     before the date with its change files, the last nightly of the vault, the heartbeat's file and the data folder
     before it, and any file it doesn't know.
-  - It never deletes a [file you added](sources.md) (`sources/`), however old, as it may still be in use: those count in
-    the size, and nothing proposes them.
+  - It never deletes a [file you added](sources.md) (`sources/`), nor a large file of the data folder
+    (`data/lfs/`), however old, as it may still be in use: those count in the size, and nothing proposes them.
   - A full backup's sentinel goes first, so a cleanup that stops never leaves one that looks whole, and how far back the
     bucket goes (`since`) follows what is left.
   - The next size watch goes on with a long one; one that fails raises the card again, saying why.

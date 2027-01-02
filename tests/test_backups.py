@@ -1,8 +1,8 @@
 """The local backups (tech §2.8): the last 7 nights kept, a vault snapshot that opens, and a night that fails says so."""
 
+import hashlib
 import json
 import sqlite3
-import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
@@ -19,6 +19,7 @@ from jess.commands.backups import nightly
 from jess.commands.runs.registry import RunResult
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.sources import files
+from jess.data_repo import Area, DataRepo
 from jess.db.database import Database
 from jess.db.time_models import Routine, Run
 from jess.settings import BackupsSettings, DataSettings, JessSettings, SourcesSettings
@@ -27,13 +28,14 @@ from jess.worker.main import run_worker
 from jess_backups.nightly import is_due
 from jess_secrets.crypto import new_key
 from jess_secrets.vault import Vault
-from shared.backups import nightly_file
+from shared.backups import DamagedObjectError, keep_object, kept_objects, nightly_file
 from tests.conftest import ScratchDatabase
 from tests.secrets_service import client_of, details, service
 
 NOW = datetime(2026, 12, 23, 3, 0, tzinfo=UTC)
 USER = UUID("01900000-0000-7000-8000-000000000001")
 VALUE = "sk-the-value"
+PICTURE = b"\x89PNG\x00" * 100
 
 
 class Server:
@@ -108,6 +110,23 @@ def test_the_last_7_nights_stay_and_a_night_that_fails_removes_none(tmp_path: Pa
     assert sorted(path.name for path in folder.iterdir()) == ["notes.txt", *kept]
 
 
+def test_a_large_file_is_kept_in_parts_and_counts_only_when_all_are_there(tmp_path: Path) -> None:
+    source, folder = tmp_path / "picture", tmp_path / "lfs é"
+    source.write_bytes(PICTURE)
+    sha256 = hashlib.sha256(PICTURE).hexdigest()
+    with pytest.raises(DamagedObjectError):
+        keep_object(source, folder, "0" * 64, part_bytes=200)
+    assert list(folder.iterdir()) == []
+
+    keep_object(source, folder, sha256, part_bytes=200)
+
+    parts = kept_objects(folder)[sha256]
+    assert [part.stat().st_size for part in parts] == [200, 200, 100]
+    assert b"".join(part.read_bytes() for part in parts) == PICTURE
+    parts[1].unlink()
+    assert kept_objects(folder) == {}
+
+
 @pytest.fixture
 def connecting(monkeypatch: pytest.MonkeyPatch) -> Event:
     """Set once the code opens a database: a snapshot of it has begun."""
@@ -163,14 +182,22 @@ async def test_a_night_backs_up_the_files_and_the_vault_and_checks_the_database(
     server: Server, settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path
 ) -> None:
     server.full_backup_ended(NOW - timedelta(hours=1))
+    picture = Path("files", "garden", "pictüre.png")
+    repo, new = DataRepo(server.root / "data"), DataRepo(tmp_path / "new sérver")
+    repo.create()
+    (repo.root / picture).parent.mkdir(parents=True)
+    (repo.root / picture).write_bytes(PICTURE)
+    repo.commit(Area.FILES, "add a picture")
 
     async with database.transaction(user_id=user_id) as session:
         outcome = await nightly.back_up(session, settings, server.secrets, NOW)
 
     assert outcome.result is RunResult.SILENT, outcome.output
-    assert server.files("data") == ["data-2026-12-23.bundle"]
-    bundle = server.root / "backups" / "data" / "data-2026-12-23.bundle"
-    subprocess.run(["git", "clone", "--quiet", bundle, tmp_path / "restored"], check=True, capture_output=True)  # noqa: ASYNC221, S603, S607
+    assert server.files("data") == ["data-2026-12-23.bundle", "lfs"]
+    copies = server.root / "backups" / "data"
+    new.root.mkdir()
+    new.restore(copies / "data-2026-12-23.bundle", copies / "lfs")
+    assert (new.root / picture).read_bytes() == PICTURE
     [snapshot] = (server.root / "backups" / "vault").iterdir()
     assert Vault.open(snapshot, server.key).use(server.secret, user=USER, connection="backups").value == VALUE
 
