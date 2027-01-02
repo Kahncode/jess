@@ -233,6 +233,21 @@ async def test_background_work_leaves_room_for_a_chat_and_goes_after_one_that_wa
     assert places.idle
 
 
+async def test_a_browser_has_one_place_of_its_own_and_takes_none_from_the_others() -> None:
+    places = Places(2)
+    async with (
+        asyncio.timeout(_WITHIN_SECONDS),
+        places.one(for_chat=False, browser=True),
+        places.one(for_chat=False),
+        places.one(for_chat=True),
+    ):
+        second = asyncio.create_task(places.one(for_chat=True, browser=True).__aenter__())
+        await asyncio.sleep(0)
+        assert not second.done()
+        assert not places.idle
+    await asyncio.wait_for(second, _WITHIN_SECONDS)
+
+
 def _tar(*entries: tarfile.TarInfo) -> bytes:
     packed = io.BytesIO()
     with tarfile.open(fileobj=packed, mode="w") as tar:

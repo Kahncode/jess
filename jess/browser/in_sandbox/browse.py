@@ -14,7 +14,6 @@ import json
 import os
 import re
 import socket
-import sys
 from contextlib import suppress
 from enum import StrEnum
 from pathlib import Path
@@ -39,7 +38,11 @@ _DESCRIBED = """(each) => {
   const kind = tag === "select" ? "choice" : type === "file" ? "file"
     : ["checkbox", "radio"].includes(type) ? type : ["submit", "button", "image", "reset"].includes(type) ? "button"
     : tag === "input" || tag === "textarea" || each.isContentEditable ? "text" : tag === "a" ? "link" : role || "button";
-  const label = [...(each.labels || [])].map((one) => one.innerText).join(" ");
+  const label = [...(each.labels || [])].map((one) => {
+    const own = one.cloneNode(true);
+    own.querySelectorAll("select, textarea").forEach((inner) => inner.remove());
+    return own.textContent;
+  }).join(" ");
   const said = each.getAttribute("aria-label") || label || each.placeholder || (kind === "button" && each.value)
     || each.innerText || each.title || each.alt || each.name || "";
   return {
@@ -58,7 +61,6 @@ class CantError(Exception):
 class Cannot(StrEnum):
     DO = "cannot"
     FIND = "no_control"
-    FOLLOW = "led_elsewhere"
 
 
 class Browsing:
@@ -174,9 +176,7 @@ class Browsing:
         host = _host(self._there.url)
         if host is not None and await self._ask(host, whole=True) != "site":
             self._refused.add(host)
-            self._controls = []
             await self._there.goto("about:blank")
-            raise CantError(Cannot.FOLLOW)
 
     async def _read(self) -> dict[str, object]:
         """The page's words and controls, those of its parts that are the site's too. Another's are never read."""
@@ -294,4 +294,3 @@ def _host(address: str) -> str | None:
 
 if __name__ == "__main__":
     asyncio.run(Browsing(socket.socket(fileno=int(os.environ["JESS_CHANNEL"]))).serve())
-    sys.exit(0)

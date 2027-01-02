@@ -132,7 +132,7 @@ async def _done(desk: EffectDesk, *steps: Reply) -> EffectRow:
     return await desk.carry_out()
 
 
-def step(**step: object) -> Reply:
+def step(**step: Any) -> Reply:  # noqa: ANN401
     return calls("browser", **step)
 
 

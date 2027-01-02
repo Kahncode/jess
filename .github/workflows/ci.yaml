@@ -222,7 +222,8 @@ jobs:
     # restores its database to a moment seconds before a change, and passes the security self-check. The brain container finds a page as it is added, changed and deleted,
     # reaches Jess alone, and makes its index again. On the sandbox's network, only the proxy answers, and it lets a run
     # reach its own hosts alone. The sandbox runs under its AppArmor profile, keeps runs apart and to their limits (for
-    # memory, on what their processes map), ends one on Stop, and refuses to start with any setting weakened; the self-check names those it can't see itself. With the home
+    # memory, on what their processes map), ends one on Stop, and refuses to start with any setting weakened; the self-check names those it can't see itself. Its
+    # browser fills and sends a form on a test site, is led to no address inside a network, and ends on Stop. With the home
     # route on, and a stand-in for Tailscale, a page goes out by the computer at home while it is on. The door there opens
     # and closes with the `nc` of Tailscale's own image too
     runs-on: ubuntu-latest
@@ -693,6 +694,12 @@ jobs:
             echo "The self-check passed with a plain-HTTP address" >&2; exit 1
           fi
           jq -e '.results[] | select(.id == "address" and .status == "failure")' "$RUNNER_TEMP/doctor.json"
+      # Last: it makes the instance's user, without a passkey
+      - name: In the sandbox's browser, an approved form is filled and sent once, and nothing more
+        run: |
+          read -ra compose <<<"$COMPOSE -f tests/sandbox/website.yaml"
+          "${compose[@]}" up --detach --wait --force-recreate --no-deps sandbox egress site
+          uv run python -m tests.sandbox.website "${compose[@]}"
       - name: Logs
         if: failure()
         # With the profile, or `home-exit` and `egress-home` are left out

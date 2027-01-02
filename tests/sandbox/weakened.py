@@ -38,9 +38,9 @@ WEAKENED: dict[str, tuple[str, dict[str, Any]]] = {
     "no seccomp": ("seccomp", _without(_SECCOMP, "seccomp=unconfined")),
     "Docker's own seccomp": ("seccomp", _without(_SECCOMP)),
     "Docker's covered /proc": ("namespaces", _without("systempaths=unconfined")),
-    "no limit on processes": ("limits", {"deploy": {"resources": {"limits": {"cpus": "2.0", "memory": "2G"}}}}),
+    "no limit on processes": ("limits", {"deploy": {"resources": {"limits": {"cpus": "2.0", "memory": "3G"}}}}),
     "no limit on memory": ("limits", {"deploy": {"resources": {"limits": {"cpus": "2.0", "pids": 1024}}}}),
-    "no limit on the processor": ("limits", {"deploy": {"resources": {"limits": {"memory": "2G", "pids": 1024}}}}),
+    "no limit on the processor": ("limits", {"deploy": {"resources": {"limits": {"memory": "3G", "pids": 1024}}}}),
     "memory without a size": ("tmpfs", {"tmpfs": ["/tmp"]}),  # noqa: S108
     "a folder of the server": ("mounts", {"volumes": ["/usr/share:/srv/jess/data:ro"]}),
 }

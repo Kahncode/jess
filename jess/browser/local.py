@@ -16,19 +16,17 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 
 from jess.browser.hosts import Is, what_is
-from jess.browser.in_sandbox import program
+from jess.browser.in_sandbox import LIMITS, program
 from jess.browser.interface import BrowserGoneError, Page, StepFailedError
 from jess.commands.runs.leases import HeldRun
 from jess.commands.workspaces.way_out import way_out
-from jess.sandbox.client import Ended, Limits, Program
+from jess.sandbox.client import Ended, Program
 from jess.sandbox.running import run_program
 from shared.core.logging import get_logger
 from shared.effect_contract import Claim
 from shared.egress_contract import Reach, StartEgress
 from shared.sandbox_frames import Reason
 
-# A session takes 250 to 500 MB (docs/research/sandbox-spikes.md), and its helper program doesn't start with 512
-LIMITS = Limits(seconds=900, memory_mb=1024, processes=200, output_kb=256, files_mb=256)
 _STARTS_WITHIN, _STEP_WITHIN, _ENDS_WITHIN = 120, 60, 20
 # The proxy uses what it was told for a second (deploy/egress/config.yaml)
 _PROXY_KNOWS_AFTER = 1.1
@@ -37,7 +35,6 @@ _PROBLEMS = {
     "no_answer": "This page didn't answer",
     "cannot": "This can't be done with this control, as the page is now. Read the page again",
     "no_control": "The page has no such control now. Read it again",
-    "led_elsewhere": "This led to another site, which isn't part of what the user approved, so I left it",
 }
 
 

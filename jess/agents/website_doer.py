@@ -15,7 +15,8 @@ from sqlalchemy import select
 from jess.agents.loop import AgentLoop, Waiting
 from jess.agents.prompts import prompt
 from jess.ai.client import ModelCalls
-from jess.browser.local import LIMITS, LocalBrowser, local_browser
+from jess.browser.in_sandbox import LIMITS
+from jess.browser.local import LocalBrowser, local_browser
 from jess.commands.costs.ledger import Purpose
 from jess.commands.effects.actions import Doing, EffectFailedError
 from jess.commands.models.roles import Role

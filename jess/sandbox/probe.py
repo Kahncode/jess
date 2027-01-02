@@ -12,6 +12,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any, TextIO
 
+from jess.browser import probe as browsers
 from jess.sandbox import tried
 from jess.sandbox.client import Ended, Limits, OnMessage, Program, RunRefusedError, Sandbox, SandboxUnavailableError
 from jess.settings import SandboxSettings
@@ -65,7 +66,7 @@ class _Probe:
         self._sandbox, self._targets = sandbox, targets
 
     def rules(self) -> dict[str, Callable[[], Awaitable[bool]]]:
-        return {
+        held: dict[str, Callable[[], Awaitable[bool]]] = {
             "sees no other run": self._apart,
             "finds nothing of yours or of a container": lambda: self._nothing("belongings", _KNOWN),
             "reaches no address": lambda: self._nothing("reached", [*_ELSEWHERE, *self._targets]),
@@ -78,6 +79,7 @@ class _Probe:
             "is held to the memory its processes map": self._memory,
             "is held to its output": lambda: self._over("while True: print('x' * 999)", _LIMITS, Reason.OUTPUT),
         }
+        return held | browsers.rules(self._python, self._nothing, _KNOWN, [*_ELSEWHERE, *self._targets])
 
     async def _python(
         self,
@@ -90,8 +92,8 @@ class _Probe:
         program = Program(("python3", "-I", "-c", code, *arguments), limits=limits)
         return await self._sandbox.run(program, for_chat=for_chat, on_message=on_message)
 
-    async def _nothing(self, way: str, *given: Any) -> bool:  # noqa: ANN401
-        ended = await self._python(_TRIED, way, json.dumps(given))
+    async def _nothing(self, way: str, *given: Any, limits: Limits = _LIMITS) -> bool:  # noqa: ANN401
+        ended = await self._python(_TRIED, way, json.dumps(given), limits=limits)
         # An empty list, and never an answer that isn't one
         return ended.exit_code == 0 and json.loads(ended.out) == []
 
