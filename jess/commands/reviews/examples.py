@@ -13,6 +13,7 @@ from jess.commands.items.create import example_item
 from jess.commands.layer import Actor, execute
 from jess.commands.objectives.commands import ChooseForWeek
 from jess.commands.objectives.weeks import WEEK
+from jess.commands.reviews.kinds import ReviewKind
 from jess.commands.reviews.opening import OpenReview
 from jess.db.review_models import ReviewQuestion
 from jess.db.time_models import Run
@@ -44,7 +45,7 @@ async def example_review(session: AsyncSession) -> ExampleReview:
     project = await example_item(session, "Workshop", preset=Preset.PROJECT)
     choose = ChooseForWeek(item_ids=(objective.id,), week=EXAMPLE_WEEK - WEEK)
     await execute(session, choose, actor=Actor.YOU)
-    opened = OpenReview(week=EXAMPLE_WEEK, run_id=await example_run(session))
+    opened = OpenReview(kind=ReviewKind.WEEKLY, for_day=EXAMPLE_WEEK, run_id=await example_run(session))
     review_id = (await execute(session, opened, actor=Actor.JESS)).value
     row = ReviewQuestion
     question = select(row.id).where(row.review_id == review_id, row.item_id == project.id)

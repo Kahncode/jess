@@ -4,20 +4,21 @@ from datetime import date, datetime
 from uuid import UUID
 
 from pydantic import BaseModel
-from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.layer import NotFoundError
+from jess.commands.goals.views import GoalView
 from jess.commands.objectives.weeks import WEEK
+from jess.commands.reviews.kinds import ReviewKind
 from jess.commands.reviews.last_week import LastWeekObjective, read_last_week
 from jess.commands.reviews.loose_ends import QuestionView, read_loose_ends
 from jess.commands.reviews.next_week import NextWeek, read_next_week
+from jess.commands.reviews.other_goals import read_other_goals
+from jess.commands.reviews.parts import at_part
 from jess.commands.reviews.planning import ReviewPlan, read_review_plan
-from jess.commands.reviews.rows import ReviewState, get_open, get_review
+from jess.commands.reviews.rows import ReviewState, get_review
 from jess.commands.routines.read import ShownPart, routine_run
 from jess.commands.series import clock
-from jess.db.review_models import WeeklyReview
-from jess.db.routine_models import RoutineRun, RoutineRunPart
+from jess.db.review_models import Review
 
 
 class WeeklyReviewView(BaseModel):
@@ -35,18 +36,15 @@ class WeeklyReviewView(BaseModel):
     # The part you stopped at. None: you didn't start
     at_part_id: UUID | None
     objectives: list[LastWeekObjective]
+    # Your goals it is time to look at, but for those of the goals review, each with what is in it
+    goals: list[GoalView]
     loose_ends: list[QuestionView]
     next_week: NextWeek
     plan: ReviewPlan
 
 
-class PartNotFoundError(NotFoundError):
-    def __init__(self) -> None:
-        super().__init__("The review has no such part")
-
-
-async def read_review(session: AsyncSession, review: WeeklyReview) -> WeeklyReviewView:
-    now, at = clock.now(), select(RoutineRun.at_part_id).where(RoutineRun.run_id == review.run_id)
+async def read_review(session: AsyncSession, review: Review) -> WeeklyReviewView:
+    now = clock.now()
     return WeeklyReviewView(
         id=review.id,
         state=ReviewState(review.state),
@@ -56,8 +54,9 @@ async def read_review(session: AsyncSession, review: WeeklyReview) -> WeeklyRevi
         ended_at=review.ended_at,
         run_id=review.run_id,
         parts=(await routine_run(session, review.run_id)).parts,
-        at_part_id=(await session.execute(at)).scalar_one(),
+        at_part_id=await at_part(session, review),
         objectives=await read_last_week(session, review.week),
+        goals=await read_other_goals(session, review),
         loose_ends=await read_loose_ends(session, review),
         next_week=await read_next_week(session, review, now),
         plan=await read_review_plan(session, review, now),
@@ -65,13 +64,4 @@ async def read_review(session: AsyncSession, review: WeeklyReview) -> WeeklyRevi
 
 
 async def read_one(session: AsyncSession, review_id: UUID) -> WeeklyReviewView:
-    return await read_review(session, await get_review(session, review_id))
-
-
-async def stop_at(session: AsyncSession, review_id: UUID, part_id: UUID) -> None:
-    """Where you are in it, for any device. Kept with its run, which is history: no change of yours, and no undo."""
-    review = await get_open(session, review_id)
-    of_run = select(RoutineRunPart.id).where(RoutineRunPart.id == part_id, RoutineRunPart.run_id == review.run_id)
-    if (await session.execute(of_run)).scalar_one_or_none() is None:
-        raise PartNotFoundError
-    await session.execute(update(RoutineRun).where(RoutineRun.run_id == review.run_id).values(at_part_id=part_id))
+    return await read_review(session, await get_review(session, review_id, ReviewKind.WEEKLY))

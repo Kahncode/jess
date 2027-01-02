@@ -12,15 +12,18 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
 from jess.commands.decisions.raising import RaiseDecision
+from jess.commands.goals.views import GoalView
 from jess.commands.layer import Actor, Command, execute
 from jess.commands.objectives.commands import SuggestedIds
 from jess.commands.planning.cards import ClosePlanCards
 from jess.commands.planning.replanning import plan
 from jess.commands.planning.runs import PlanRunStatus, read_run
 from jess.commands.planning.writing import WritePlan
+from jess.commands.reviews.answering import AnswerQuestion, LooseEndAnswer
 from jess.commands.reviews.ending import FinishReview, SkipReview
+from jess.commands.reviews.kinds import ReviewKind
 from jess.commands.reviews.last_week import CorrectLastWeek, How, LastWeekObjective
-from jess.commands.reviews.loose_ends import AnswerQuestion, LooseEndAnswer, QuestionView
+from jess.commands.reviews.loose_ends import QuestionView
 from jess.commands.reviews.next_week import KeepObjectives, NextWeek, Suggested
 from jess.commands.reviews.opening import OpenReview, open_review
 from jess.commands.reviews.planning import plan_in_run
@@ -50,6 +53,8 @@ class Review(BaseModel):
     # The first day of the week it plans
     week: date
     last_week: list[LastWeekObjective]
+    # The goals it is time to look at, how each goes
+    goals: list[GoalView]
     loose_ends: list[QuestionView]
     next_week: NextWeek
     planned: bool
@@ -87,8 +92,8 @@ declare(Prepared, Whose.ROW)
 
 @tool(
     "review_open",
-    "Open the user's weekly review, or read it where it was left: what came of last week's objectives, the loose ends"
-    " to ask about, and what to suggest for next week. Go through it with them one part at a time.",
+    "Open the user's weekly review, or read it where it was left: what came of last week's objectives, how their goals"
+    " go, the loose ends to ask about, and what to suggest for next week. Go through it with them one part at a time.",
     NoArguments,
     given_to=CHAT_ONLY,
     answers=Review,
@@ -96,13 +101,14 @@ declare(Prepared, Whose.ROW)
 )
 async def open_(call: Call, _: NoArguments) -> Result:
     async with call.transaction() as session:
-        found = await read_review(session, await open_review(session, call.held.id))
+        found = await read_review(session, await open_review(session, ReviewKind.WEEKLY, call.held.id))
     run = found.plan.run
     review = Review(
         id=found.id,
         state=found.state,
         week=found.week,
         last_week=found.objectives,
+        goals=found.goals,
         loose_ends=found.loose_ends,
         next_week=found.next_week,
         planned=run is not None and run.status is PlanRunStatus.PLANNED and not run.undone,
@@ -129,8 +135,8 @@ async def correct(call: Call, wanted: Corrected) -> Result:
 
 @tool(
     "review_answer",
-    "Keep the user's answer to one of the review's loose ends, one of its `answers`. `step` goes with `step` and"
-    " `first_step`: what to do next, in their words.",
+    "Keep the user's answer to one of the questions of the weekly or the goals review, one of its `answers`. `step` goes"
+    " with `step` and `first_step`: what to do next, in their words. `value` goes with `said`: where the number is.",
     QuestionAnswered,
     given_to=CHAT_ONLY,
     answers=Nothing,
@@ -178,7 +184,8 @@ async def plan_week(call: Call, wanted: OfReview) -> Result:
 
 @tool(
     "review_end",
-    "End the weekly review, once the user says it is done, or that they skip it for that week.",
+    "End the weekly or the goals review, once the user says it is done, or that they skip it this time. Done, a goals"
+    " review ends the goals whose year is over.",
     Ended,
     given_to=CHAT_ONLY,
     answers=Nothing,

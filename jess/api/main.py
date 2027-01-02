@@ -34,6 +34,7 @@ from jess.api.decisions import router as decisions_router
 from jess.api.errors import command_refused
 from jess.api.events import router as events_router
 from jess.api.goals import router as goals_router
+from jess.api.goals_reviews import router as goals_reviews_router
 from jess.api.going_back import router as going_back_router
 from jess.api.guard import ApiGuard
 from jess.api.health import router as health_router
@@ -160,6 +161,7 @@ def _all_routes() -> APIRouter:
         slow_burn_router,
         automations_router,
         routines_router,
+        goals_reviews_router,
         reviews_router,
         send_list_router,
         runs_router,
