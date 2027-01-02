@@ -7,6 +7,8 @@ and finds those files again the next time. The target: [tech §1.4, §1.7, §4.1
 
 ## The files of a task
 
+Those a project keeps are [apart](project-files.md).
+
 - **Whose they are** (`kept.py`): those of the item the run is about, or of the oldest open item linked to its chat, for
   a turn or [work it handed over](chat.md#work-in-the-background). A chat about none has its own, which go to its task
   once it has one, so its next turn and the task's next run find them. When that task has files already, the chat goes

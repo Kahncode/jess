@@ -1,5 +1,5 @@
 """
-Every night: what you changed by hand in the brain and in how you write committed, the data folder's bundle, the files you added, the vault's snapshot, and a check that the database's backups go on (tech §2.8).
+Every night: what you changed by hand in the brain and in how you write committed, the data folder's bundle with the large files beside it, the files you added, the vault's snapshot, and a check that the database's backups go on (tech §2.8).
 
 The database's own full backup is made an hour before by the `backups` container, which Jess can't ask anything: this
 only reads that it happened, so a backup that stops shows in Automations and in the Inbox like any failed routine. Each
@@ -16,13 +16,14 @@ from jess.commands.backups.read import database_backups
 from jess.commands.brain.recorded import settle
 from jess.commands.layer import CommandError
 from jess.commands.library import recorded as library
+from jess.commands.project_files import rows as project_files
 from jess.commands.runs.registry import Need, Outcome, Routine, RunResult, register_routine
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.skills import recorded as skills
 from jess.commands.writing import kept as writing
 from jess.data_repo import DataRepo, DataRepoError
 from jess.settings import JessSettings, get_settings
-from shared.backups import nightly_file
+from shared.backups import OBJECTS, DamagedObjectError, keep_object, nightly_file
 
 AT = time(3, tzinfo=UTC)
 # A night's full backup, and time to make up for one missed while the server was off
@@ -57,6 +58,7 @@ async def _commit_outside_edits(session: AsyncSession) -> str | None:
         if await library.is_started(session):
             await library.settle(session)
         await skills.settle(session)
+        await project_files.settle_all(session)
     except CommandError as error:
         return f"What you changed by hand in your files could not be committed: {error}"
     return None
@@ -67,15 +69,25 @@ async def _back_up_data(settings: JessSettings, now: datetime) -> str | None:
     if root is None or folder is None:
         return "There is no folder for the backups of your files"
 
-    def bundle() -> None:
-        with nightly_file(folder, "data.bundle", now) as path:
-            DataRepo(root).write_bundle(path)
+    def write() -> int:
+        """How many of the large files are damaged, and so in no backup."""
+        repo, damaged = DataRepo(root), 0
+        with nightly_file(folder, "data.bundle", now) as bundle:
+            repo.write_bundle(bundle)
+            # After it, so that those of a save made meanwhile are there too, and before it takes its name: one in the
+            # backups finds all it points at
+            for sha256, path in repo.objects().items():
+                try:
+                    keep_object(path, folder / OBJECTS, sha256)
+                except DamagedObjectError:
+                    damaged += 1
+        return damaged
 
     try:
-        await asyncio.to_thread(bundle)
+        damaged = await asyncio.to_thread(write)
     except (OSError, DataRepoError) as error:
         return f"Your files could not be backed up: {error}"
-    return None
+    return f"{damaged} of the files of your projects are damaged, and in no backup on this server" if damaged else None
 
 
 async def _back_up_vault(secrets: SecretsClient) -> str | None:

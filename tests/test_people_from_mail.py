@@ -108,6 +108,12 @@ async def test_looking_back_adds_who_you_wrote_to_as_far_as_chosen_with_no_model
         assert (await session.execute(select(func.count()).select_from(CostEntry))).scalar_one() == 0
 
 
+async def test_looking_back_in_an_empty_mailbox_ends_with_nobody(desk: MailDesk) -> None:
+    seen = await look(desk, "year")
+
+    assert (seen["people"], seen["emails"], seen["problem"]) == (0, 0, None)
+
+
 async def test_one_cut_short_goes_on_from_there_and_adds_nobody_twice(
     desk: MailDesk, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -14,6 +14,7 @@ from jess_secrets.errors import SecretNotFoundError
 from jess_secrets.fetch import Asked, Fetched, NothingToFetchError, fetch
 from jess_secrets.key_file import read_key
 from jess_secrets.vault import Vault
+from shared.backups import kept_objects
 from shared.secrets_contract import Bucket, Kind
 from tests.fake_bucket import BUCKET, FakeBucket
 from tests.secrets_service import details
@@ -40,6 +41,14 @@ def _sources(bucket: FakeBucket, *contents: bytes) -> list[str]:
     names = [hashlib.sha256(content).hexdigest() for content in contents]
     bucket.objects |= {f"jess/sources/{name}": content for name, content in zip(names, contents, strict=True)}
     return names
+
+
+def _object(bucket: FakeBucket, *parts: bytes) -> str:
+    """A large file of a project, in the bucket in as many parts."""
+    sha256 = hashlib.sha256(b"".join(parts)).hexdigest()
+    for number, part in enumerate(parts, 1):
+        bucket.objects[f"jess/data/lfs/{sha256}.{number}-{len(parts)}"] = part
+    return sha256
 
 
 @pytest.fixture
@@ -138,6 +147,7 @@ def _lost_server(bucket: FakeBucket, folder: Path) -> tuple[str, bytes]:
 async def test_a_new_server_gets_the_newest_of_everything_with_its_kit(bucket: FakeBucket, tmp_path: Path) -> None:
     kit, key = _lost_server(bucket, tmp_path)
     [source] = _sources(bucket, b"a contract")
+    film = _object(bucket, b"first ", b"second")
     to = tmp_path / "fetched é"
     to.mkdir()
 
@@ -151,6 +161,8 @@ async def test_a_new_server_gets_the_newest_of_everything_with_its_kit(bucket: F
     assert read_key(to / "master.key") == key
     assert (to / "data.bundle").read_bytes() == b"files"
     assert (to / "sources" / source).read_bytes() == b"a contract"
+    parts = kept_objects(to / "data" / "lfs")[film]
+    assert b"".join(part.read_bytes() for part in parts) == b"first second"
 
 
 async def test_a_kit_that_is_old_or_cut_short_is_refused_before_anything_is_used(
@@ -170,13 +182,16 @@ async def test_the_test_gets_the_newest_backup_and_leaves_the_vault_where_it_ope
 ) -> None:
     _, key = _lost_server(bucket, tmp_path)
     [source] = _sources(bucket, b"a contract")
+    film = _object(bucket, b"first ", b"second")
+    # Sent in part: the bundle that needs it finds it missing
+    bucket.objects[f"jess/data/lfs/{'b' * 64}.1-2"] = b"half"
     to = tmp_path / "fetched é"
     to.mkdir()
 
     fetched = await _fetch(bucket, to, Asked(test=True), key)
 
-    assert (fetched.backup, fetched.sources) == (OTHER_LINE, [source])
-    assert [path.name for path in to.iterdir()] == ["db"]
+    assert (fetched.backup, fetched.sources, fetched.objects) == (OTHER_LINE, [source], [film])
+    assert sorted(path.name for path in to.iterdir()) == ["data.bundle", "db"]
 
 
 @pytest.mark.parametrize("damaged", [b"", b"not a vault", None])
@@ -194,12 +209,12 @@ async def test_a_vault_in_the_bucket_that_does_not_open_fails_the_test(
         await _fetch(bucket, tmp_path / "fetched é", Asked(test=True), key)
 
 
-async def test_a_file_you_added_that_is_damaged_in_the_bucket_fails_the_test(
-    bucket: FakeBucket, tmp_path: Path
+@pytest.mark.parametrize("damaged", ["sources", "data/lfs"])
+async def test_a_file_that_is_damaged_in_the_bucket_fails_the_test(
+    bucket: FakeBucket, tmp_path: Path, damaged: str
 ) -> None:
     _, key = _lost_server(bucket, tmp_path)
-    [source] = _sources(bucket, b"a contract")
-    bucket.objects[f"jess/sources/{source}"] = b"a contrac"
+    bucket.objects[f"jess/{damaged}/{hashlib.sha256(b'a contract').hexdigest()}"] = b"a contrac"
 
     with pytest.raises(NothingToFetchError, match="damaged"):
         await _fetch(bucket, tmp_path, Asked(test=True), key)

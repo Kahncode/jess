@@ -3,12 +3,15 @@ The local backups' files (tech §2.8), as each part that writes or reads `backup
 
 - `db/`: the database, written by wal-g (`jess_backups`): `last_full_backup` reads when the newest full one ended.
 - `vault/` and `data/`: one file a night, written by `secrets` and by `jess`, each with `nightly_file`.
+- `data/lfs/`: what the bundles of `data/` only point at, each object of git LFS once, by its SHA-256 (`keep_object`).
 """
 
 import contextlib
+import hashlib
 import json
 import os
-from collections.abc import Iterator
+import re
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -18,6 +21,17 @@ KEPT = 7
 # Where wal-g keeps the full backups. It writes a backup's sentinel last, so one without it is not whole
 _FULL_BACKUPS = "basebackups_005"
 _SENTINEL = "_backup_stop_sentinel.json"
+# Of `data/`, and of whatever holds a copy of it
+OBJECTS = "lfs"
+# A larger object is kept in parts: S3 takes 5 GB in one request, and the copy to the bucket stops at a file it refuses
+PART_BYTES = 4_000_000_000
+# An object's file by its hash, and for one in parts, which of how many
+OBJECT_FILE = re.compile(r"(?P<sha256>[0-9a-f]{64})(?:\.(?P<part>\d+)-(?P<of>\d+))?")
+_CHUNK = 1024 * 1024
+
+
+class DamagedObjectError(Exception):
+    """An object of git LFS whose content isn't what its name says."""
 
 
 @contextmanager
@@ -41,6 +55,55 @@ def nightly_file(folder: Path, name: str, now: datetime) -> Iterator[Path]:
     nights = sorted(folder.glob(f"{stem}-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]{suffix}"))
     for old in nights[:-KEPT]:
         old.unlink()
+
+
+def keep_object(source: Path, folder: Path, sha256: str, part_bytes: int = PART_BYTES) -> None:
+    """Copy an object of git LFS to the folder, whole and checked against its hash; nothing when it is there already."""
+    if sha256 in kept_objects(folder, only=sha256):
+        return
+    folder.mkdir(parents=True, exist_ok=True)
+    count = max(1, -(-source.stat().st_size // part_bytes))
+    names = [sha256] if count == 1 else [f"{sha256}.{number}-{count}" for number in range(1, count + 1)]
+    written = {folder / f".{name}.writing": folder / name for name in names}
+    digest = hashlib.sha256()
+    try:
+        with source.open("rb") as given:
+            for writing in written:
+                with writing.open("wb") as out:
+                    left = part_bytes
+                    while left and (chunk := given.read(min(left, _CHUNK))):
+                        out.write(chunk)
+                        digest.update(chunk)
+                        left -= len(chunk)
+                _to_disk(writing)
+        if digest.hexdigest() != sha256:
+            raise DamagedObjectError(sha256)
+        for writing, path in written.items():
+            writing.replace(path)
+        _to_disk(folder)
+    finally:
+        for writing in written:
+            writing.unlink(missing_ok=True)
+
+
+def kept_objects(folder: Path, only: str = "") -> dict[str, list[Path]]:
+    """Each object of git LFS in the folder, by its hash, with its file or its parts in order. One short of a part is none."""
+    names = [path.name for path in folder.glob(f"{only}*") if path.is_file()] if folder.is_dir() else []
+    return {sha256: [folder / name for name in files] for sha256, files in whole_objects(names).items()}
+
+
+def whole_objects(names: Iterable[str]) -> dict[str, list[str]]:
+    """Of these names of files, those that make a whole object of git LFS, by its hash, the parts in order."""
+    parts: dict[tuple[str, int], dict[int, str]] = {}
+    for name in names:
+        if found := OBJECT_FILE.fullmatch(name):
+            of, part = int(found["of"] or 1), int(found["part"] or 1)
+            parts.setdefault((found["sha256"], of), {})[part] = name
+    return {
+        sha256: [files[part] for part in range(1, of + 1)]
+        for (sha256, of), files in parts.items()
+        if files.keys() == set(range(1, of + 1))
+    }
 
 
 def _to_disk(path: Path) -> None:

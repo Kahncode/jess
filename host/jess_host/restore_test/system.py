@@ -1,8 +1,9 @@
 """
-The real `Server` of the restore test: two one-shots of the Compose stack, and a folder. Run as root.
+The real `Server` of the restore test: three one-shots of the Compose stack, and a folder. Run as root.
 
 `secrets-fetch` brings the backups back and checks the vault, whose key never leaves it; `postgres-restore-test` restores
-the database and counts its rows (deploy/postgres/restore.sh). Both write to updates/restore-test/ alone.
+the database and counts its rows (deploy/postgres/restore.sh). Between them, the `worker`'s image reads
+which large files the data folder's bundle points at. All write to updates/restore-test/ alone.
 """
 
 import json
@@ -20,6 +21,8 @@ from jess_host.update.snapshot import MARGIN_BYTES
 from jess_host.update.system import PROJECT, SystemInstance
 
 FETCH, RESTORE = "secrets-fetch", "postgres-restore-test"
+# Jess's own service, which runs beside: only its one-shots are a test's. None other runs under the updater's lock
+_READ_BUNDLE = "worker"
 _LABEL = "label=com.docker.compose"
 _TIMELINE_DIGITS = 8
 _SOURCE = "source|"
@@ -41,9 +44,11 @@ class SystemServer:
         return None if self._instance.health().ready else "Jess doesn't answer"
 
     def lacks_space(self) -> bool:
-        # The backups, then the database made from them
+        # The backups, then the database made from them; the data folder's bundle, then the history read from it
         disk = self._instance.disk()
-        return disk.snapshot_free < 2 * disk.database_size + MARGIN_BYTES
+        bundles = (self._instance.root / layout.DATA_BACKUPS).glob("*.bundle")
+        bundle = max((path.stat().st_size for path in bundles), default=0)
+        return disk.snapshot_free < 2 * (disk.database_size + bundle) + MARGIN_BYTES
 
     def fetch(self) -> Fetched | None:
         fetched = self._folder("fetched", self._jess())
@@ -51,13 +56,15 @@ class SystemServer:
         try:
             told = json.loads(answer.strip().splitlines()[-1])
             backup, sources = told["backup"], frozenset(told["sources"])
+            objects = frozenset(told["objects"])
         except (ValueError, KeyError, IndexError, TypeError) as error:
             msg = "the backups fetched from the bucket can't be read"
             raise UpdateError(msg) from error
         if backup is None:
             return None
+        named = self._backups().objects_named(fetched)
         give_to_postgres(fetched)
-        return Fetched(backup, sources)
+        return Fetched(backup, sources, objects, named)
 
     def restore(self, backup: str) -> Restored:
         database = self._folder("db", (layout.POSTGRES_ID, layout.POSTGRES_ID))
@@ -82,8 +89,9 @@ class SystemServer:
 
     def clear(self) -> None:
         # By their labels: a test that was killed leaves its containers running
-        for service in (FETCH, RESTORE):
-            named = ("--filter", f"{_LABEL}.project={PROJECT}", "--filter", f"{_LABEL}.service={service}")
+        for service in (FETCH, RESTORE, _READ_BUNDLE):
+            labels = (f"project={PROJECT}", f"service={service}", "oneoff=True")
+            named = [part for label in labels for part in ("--filter", f"{_LABEL}.{label}")]
             if ids := self._docker("ps", "--all", "--quiet", *named).split():
                 self._docker("rm", "--force", "--volumes", *ids)
         try:
