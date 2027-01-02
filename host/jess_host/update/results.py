@@ -45,7 +45,11 @@ def send_self_check(context: Context, results: Mapping[str, Checked], failures: 
     """Tell Jess which checks fail, or that none does (tech §1.18). If it can't take it, the update goes on."""
     instance = context.instance
     failed = [
-        {"id": each[:_ID_LENGTH], "message": (results[each].message or each)[:_MESSAGE_LENGTH]}
+        {
+            "id": each[:_ID_LENGTH],
+            "message": (results[each].message or each)[:_MESSAGE_LENGTH],
+            "made": results[each].made,
+        }
         for each in failures[:_FAILURES]
     ]
     try:

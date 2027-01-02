@@ -7,7 +7,7 @@ off is never a failure: pages go out directly then.
 
 from jess_host.doctor.checks.closed import holds, of_service, service_of
 from jess_host.doctor.checks.egress import is_shipped, kinds_reached, open_in, others_on, shared
-from jess_host.doctor.core import Result, Status, check
+from jess_host.doctor.core import Result, Status, check, could_not_check
 from jess_host.doctor.facts import Container, Context, FactUnavailableError
 from jess_host.install.layout import HOME_EXIT
 from jess_host.install.stack import has_home_route
@@ -89,8 +89,7 @@ def _rules(context: Context) -> Result:
     try:
         rules = context.host.home_rules(context.container_of("api"))
     except FactUnavailableError as error:
-        message = f"Could not check what is reached through your home computer: {error}"
-        return Result("home-route:rules", Status.FAILURE, message, "Fix what stopped the check, then run it again.")
+        return could_not_check("home-route:rules", error, "what is reached through your home computer")
     if broken := [name for name, held in rules.items() if not held]:
         message = f"Through your home computer, these rules don't hold: {'; '.join(broken)}."
         return Result("home-route:rules", Status.FAILURE, message, _NARROW)

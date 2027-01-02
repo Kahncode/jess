@@ -33,6 +33,7 @@ The data repository and `state/` aren't in the snapshot; no snapshot holds the v
 What fails in the self-check is one card in the Inbox, under Today, however many runs find it (`jess/commands/updates/self_check.py`, tech §1.18). It names the first five failures and the command that shows them all.
 
 - It is raised, or takes new words, only when the checks that fail aren't the same as before, with one failure in Activity each time.
+- A check that couldn't be made (`made` is false in the doctor's JSON) is told apart: the card says that it couldn't be made, not that your server may be less protected. When others really fail, the card is about those, and lists after them what couldn't be checked, up to five of each. Once made, if it fails, that is another failure, which asks again even if you had closed the card. For an update, both count as failures.
 - "Leave it until it changes", or a dismissal, keeps it closed while the same checks fail. "I fixed it" closes it too, but the next run that still finds a failure asks again.
 - It is a [notification](notifications.md) of a failure, once for the same checks: others that fail are another.
 - A run whose self-check passes closes it. A failure after that is a new card, even of the same checks, and even if you had closed the last one.

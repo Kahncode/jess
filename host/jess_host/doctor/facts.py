@@ -14,6 +14,10 @@ class FactUnavailableError(Exception):
     """A fact could not be read: the check that needs it fails, saying why (fail closed)."""
 
 
+class FactTimedOutError(FactUnavailableError):
+    """A fact didn't come in time, as on a busy machine: the check that needs it is made again later in the run."""
+
+
 @dataclass(frozen=True)
 class PathInfo:
     uid: int
