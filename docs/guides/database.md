@@ -134,6 +134,12 @@ run_sql_script(protect_user_rows("items") + record_changes("items"))  # record_c
 - Revisions are numbered: `uv run python -m jess migrate revision --rev-id 0002 -m "add items"` writes
   `jess/migrations/versions/0002_add_items.py`. Write them by hand, or start from `--autogenerate` and read what it
   wrote.
+- `jess/migrations/latest.txt` names the newest migration, and that command rewrites it. Two branches that each add a
+  migration so conflict on it, and the second can't be merged until it takes in `main`: give its migration the next
+  number (its file, `revision`, `down_revision`, docstring and whatever cites it) and write its name in the file.
+  `tests/test_migrations.py` fails when the file is wrong. Never resolve the conflict by keeping both lines.
+- Call `op` inside functions only: `op.f` at the top of a file stops that command. A constraint's name kept in a
+  constant is `sa.schema.conv("…")`.
 - Every revision has a working `downgrade`. `tests/test_migrations.py` applies all of them, rolls them back and checks
   the database is exactly as before (tables, types, routines, privileges), then applies them again; and it checks the
   models match the migrated schema.

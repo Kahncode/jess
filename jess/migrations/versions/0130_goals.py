@@ -33,7 +33,7 @@ CHECKS = {
     ),
 }
 READING_CHECKS = {"source": "source IN ('you', 'script')", "value": "value <> 'NaN'"}
-MEASURE_FK = op.f("fk_measure_readings_measure_id_measures")
+MEASURE_FK = sa.schema.conv("fk_measure_readings_measure_id_measures")
 
 
 def _columns() -> tuple[sa.Column, ...]:

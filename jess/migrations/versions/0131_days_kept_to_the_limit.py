@@ -25,7 +25,7 @@ down_revision: str | None = "0130"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-TABLE, CHECK = "kept_days", op.f("ck_plan_runs_keep_day")
+TABLE, CHECK = "kept_days", sa.schema.conv("ck_plan_runs_keep_day")
 
 
 def upgrade() -> None:

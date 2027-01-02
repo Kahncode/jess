@@ -51,7 +51,7 @@ EVENTS = """
 """
 CAPTURE_SOURCES = "'typed', 'voice', 'pasted', 'picture', 'shared', 'mail'"
 CONTENT = "text IS NOT NULL OR media_type IS NOT NULL OR source"
-READ_ONCE = op.f("uq_run_sources_once")
+READ_ONCE = sa.schema.conv("uq_run_sources_once")
 OLD_KEY = ["run_id", "item_id", "calendar_id", "event_id", "page", "connection_id", "thread_id"]
 READ_KIND = (
     "(kind = 'item') = (item_id IS NOT NULL) AND (kind = 'event') = (event_id IS NOT NULL)"

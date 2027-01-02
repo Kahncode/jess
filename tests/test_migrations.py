@@ -10,7 +10,7 @@ from sqlalchemy import create_engine, pool
 
 from jess.db.database import sqlalchemy_url
 from jess.db.models import Base
-from jess.migrate import include_object
+from jess.migrate import LATEST, include_object, migration_config, newest_migration
 from tests.conftest import ScratchDatabase
 from tests.databases import migrate
 
@@ -63,6 +63,10 @@ def test_migrations_apply_roll_back_and_apply_again(
 
     migrate(empty_database.owner_url, "head")
     assert snapshot(empty_database) == migrated
+
+
+def test_the_newest_migration_is_named_so_two_branches_adding_one_conflict() -> None:
+    assert LATEST.read_text(encoding="utf-8").strip() == newest_migration(migration_config())
 
 
 def test_models_match_the_migrated_schema(migrated_database: ScratchDatabase) -> None:

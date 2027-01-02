@@ -23,7 +23,10 @@ _KIND = (
     " AND (kind = 'event') = (calendar_id IS NOT NULL) AND (kind = 'page') = (page IS NOT NULL)"
 )
 _ONCE = ("run_id", "item_id", "calendar_id", "event_id", "page")
-_OLD, _NEW = op.f("uq_run_sources_run_id_item_id_calendar_id_event_id_page"), op.f("uq_run_sources_once")
+_OLD, _NEW = (
+    sa.schema.conv("uq_run_sources_run_id_item_id_calendar_id_event_id_page"),
+    sa.schema.conv("uq_run_sources_once"),
+)
 
 
 def upgrade() -> None:
