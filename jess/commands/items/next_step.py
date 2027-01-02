@@ -183,6 +183,7 @@ async def read_tree(session: AsyncSession, item_ids: Sequence[UUID] | None = Non
     wait = (WaitingOn.item_id == Item.id) & WaitingOn.closed_at.is_(None)
     columns = (Item.id, Item.parent_id, Item.space_id, Item.title, Item.preset, Item.state, Item.status, Item.owner)
     more = (Item.priority, Item.due, Item.estimate_min, Item.plan_from, Item.jess_paused, Item.created_at)
+    more += (Item.done_kind,)
     query = select(*columns, *more, Item.done_at, WaitingOn.who, WaitingOn.chase_on).outerjoin(WaitingOn, wait)
     query = query.where(Item.status != Status.DROPPED).order_by(Item.id)
     if item_ids is not None:

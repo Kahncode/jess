@@ -131,7 +131,8 @@ class Limit(_Rule):
     At most so long, or so many tasks, in each of these spans: a day, an evening, a week.
 
     Give each day as a span of its own: days that touch, merged as one, would have one limit together.
-    `counts_meetings` adds the meetings, and the breaks that work earns by the rules on breaks.
+    `counts_meetings` adds the meetings, and the breaks that work earns by the rules on breaks. `only_for_urgent`: when it
+    is "when possible", it gives way only for what is urgent, overdue or would miss its due date (D205).
     """
 
     kind: Literal["limit"] = "limit"
@@ -139,6 +140,7 @@ class Limit(_Rule):
     minutes: Minutes | None = None
     max_tasks: Minutes | None = None
     counts_meetings: bool = False
+    only_for_urgent: bool = False
 
     @model_validator(mode="after")
     def _one_limit(self) -> Self:
@@ -273,6 +275,14 @@ class Relaxed(Span):
     task_ids: frozenset[UUID]
 
 
+class OverLimit(Relaxed):
+    """A span over a limit that gives way only for urgent work: `task_ids` is that work."""
+
+    # How far over, in time or in tasks
+    minutes: int | None
+    tasks: int | None
+
+
 class Collision(_Data):
     """A pinned block on something else: reported, never moved."""
 
@@ -286,3 +296,4 @@ class Plan(_Data):
     not_placed: tuple[NotPlaced, ...]
     relaxed: tuple[Relaxed, ...]
     collisions: tuple[Collision, ...]
+    over_limit: tuple[OverLimit, ...] = ()

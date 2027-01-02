@@ -12,6 +12,7 @@ from jess.commands.items.common import Owner
 from jess.commands.items.lifecycle import Complete
 from jess.commands.layer import Actor, execute
 from jess.commands.reviews.examples import example_run
+from jess.commands.reviews.kinds import ReviewKind
 from jess.commands.reviews.loose_ends import QuestionView, read_loose_ends
 from jess.commands.reviews.opening import OpenReview
 from jess.commands.reviews.rows import open_one
@@ -57,9 +58,9 @@ async def never(desk: ChatDesk) -> list[NeverGotTo]:
 async def loose_ends(desk: ChatDesk) -> list[QuestionView]:
     """Of a weekly review that opens now."""
     async with desk.work.transaction() as session:
-        opened = OpenReview(week=date(2027, 1, 4), run_id=await example_run(session))
+        opened = OpenReview(kind=ReviewKind.WEEKLY, for_day=date(2027, 1, 4), run_id=await example_run(session))
         await execute(session, opened, actor=Actor.JESS)
-        review = await open_one(session)
+        review = await open_one(session, ReviewKind.WEEKLY)
         assert review is not None
         return await read_loose_ends(session, review)
 

@@ -14,9 +14,17 @@ from jess.commands.brain.page import Page
 from jess.commands.brain.pages import read_content
 from jess.commands.brain.paths import CORE_FACTS, BadPathError
 from jess.commands.brain.read import PageNotFoundError
-from jess.commands.layer import CommandError, NotFoundError
+from jess.commands.items.time_boxes import open_yearly_goal
 from jess.commands.routines.in_use import in_use
 from jess.commands.routines.kinds import PART_KINDS, part_kind
+from jess.commands.routines.refusals import (
+    MadeRoutineNotFoundError,
+    NoLengthError,
+    NoPlaceError,
+    NotInUseError,
+    PartNotFoundError,
+    PartSettingsError,
+)
 from jess.commands.routines.schedule import (
     AtTime,
     ConditionMet,
@@ -44,6 +52,7 @@ from jess.commands.routines.spec import (
 from jess.commands.skills.recorded import now_named
 from jess.commands.skills.uses import merged_skills
 from jess.db.brain_models import BrainPage
+from jess.db.item_models import Item
 from jess.db.routine_models import MadeRoutine, RoutinePart
 from jess.db.time_models import Routine
 from jess.db.user import require_user
@@ -52,44 +61,6 @@ from jess.library.tree import script_path
 PREFIX = "routines.r"
 # A page that is gone still has to be shown as something
 _GONE = "gone.md"
-
-
-class MadeRoutineNotFoundError(NotFoundError):
-    def __init__(self) -> None:
-        super().__init__("No such routine")
-
-
-class PartNotFoundError(NotFoundError):
-    def __init__(self) -> None:
-        super().__init__("This routine has no such part")
-
-
-class PartSettingsError(CommandError):
-    status = 422
-    code = "part_settings"
-
-    def __init__(self, name: str) -> None:
-        super().__init__(f'These settings aren\'t valid for the part "{name}"')
-
-
-class NotInUseError(CommandError):
-    """A script or a skill that isn't there, or isn't in use."""
-
-    status = 422
-    code = "not_in_use"
-
-    def __init__(self, name: str) -> None:
-        super().__init__(f"There is no script or skill in use named {name}")
-
-
-class NoPlaceError(CommandError):
-    """A template without a place for Jess: a copy of it could never be written in."""
-
-    status = 422
-    code = "no_place_marked"
-
-    def __init__(self) -> None:
-        super().__init__("This template has no part marked for me, so I couldn't write anything in its copies")
 
 
 def routine_of(routine_id: UUID) -> str:
@@ -108,7 +79,7 @@ def schedule_of(row: MadeRoutine) -> Schedule:
     if row.follows is not None:
         return FollowsHours(follows=Follows(row.follows))
     assert row.at is not None  # noqa: S101 - `ck_made_routines_time`
-    return AtTime(at=row.at, days=tuple(row.days or ()), monthly=row.monthly)
+    return AtTime(at=row.at, days=tuple(row.days or ()), monthly=row.monthly, quarterly=row.quarterly)
 
 
 async def list_routines(session: AsyncSession) -> list[RoutineView]:
@@ -124,6 +95,7 @@ async def list_routines(session: AsyncSession) -> list[RoutineView]:
     }
     there, merged = await in_use(session), await merged_skills(session)
     on = set((await session.execute(select(Routine.name))).scalars())
+    waits = any(row.shipped == Shipped.GOALS_REVIEW for row in rows) and not await has_yearly_goal(session)
     return [
         RoutineView(
             id=row.id,
@@ -134,10 +106,16 @@ async def list_routines(session: AsyncSession) -> list[RoutineView]:
             schedule=schedule_of(row),
             answered=row.answered,
             asked=row.asked,
+            length_min=row.length_min,
+            waits_for_goal=waits and row.shipped == Shipped.GOALS_REVIEW,
             parts=tuple(_part(each, paths, there, merged) for each in parts if each.routine_id == row.id),
         )
         for row in rows
     ]
+
+
+async def has_yearly_goal(session: AsyncSession) -> bool:
+    return bool(await session.scalar(select(select(Item.id).where(open_yearly_goal()).exists())))
 
 
 async def get_routine(session: AsyncSession, routine_id: UUID, *, lock: bool = False) -> RoutineView:
@@ -199,6 +177,10 @@ async def write_routine(  # noqa: PLR0913 - the routine, and what it is to be
     user_id = await require_user(session)
     routine_id = was.id if was else uuid.uuid7()
     values = {"name": spec.name, "answered": spec.answered, **_time_values(spec.schedule)}
+    if spec.length_min is not None:
+        if (was.length_min if was else shipped) is None:
+            raise NoLengthError
+        values["length_min"] = spec.length_min
     if was is None:
         await session.execute(
             insert(MadeRoutine).values(id=routine_id, user_id=user_id, shipped=shipped, asked=asked, **values)
@@ -222,11 +204,12 @@ async def write_routine(  # noqa: PLR0913 - the routine, and what it is to be
 def _time_values(schedule: Schedule) -> dict[str, Any]:
     columns = ("follows", "at", "days", "event", "event_who", "event_project_id", "event_calendar_id")
     columns += ("event_condition",)
-    none: dict[str, Any] = dict.fromkeys(columns) | {"monthly": False}
+    none: dict[str, Any] = dict.fromkeys(columns) | {"monthly": False, "quarterly": False}
     if isinstance(schedule, FollowsHours):
         return none | {"follows": schedule.follows.value}
     if isinstance(schedule, AtTime):
-        return none | {"at": schedule.at, "days": list(schedule.days), "monthly": schedule.monthly}
+        rhythm = {"monthly": schedule.monthly, "quarterly": schedule.quarterly}
+        return none | {"at": schedule.at, "days": list(schedule.days)} | rhythm
     event = schedule.event
     values = none | {"event": event.on}
     if isinstance(event, NewMail | MeetingEnded):

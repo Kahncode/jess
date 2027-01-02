@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.routines.first_run import show_first_run, show_first_runs
 from jess.commands.routines.found import found_before
-from jess.commands.routines.rows import MadeRoutineNotFoundError
+from jess.commands.routines.refusals import MadeRoutineNotFoundError
 from jess.commands.runs.leases import NewRun, RunKind
 from jess.commands.runs.parking import carry_sources
 from jess.db.routine_models import MadeRoutine, RoutineRun, RoutineRunPart

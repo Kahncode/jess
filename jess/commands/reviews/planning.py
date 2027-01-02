@@ -16,9 +16,10 @@ from jess.commands.planning.runs import PlanRunKind, PlanRunView, find_run
 from jess.commands.planning.sources import read_titles
 from jess.commands.planning.starting import replan_in_run, start_replan
 from jess.commands.planning.view import still_left
+from jess.commands.reviews.kinds import ReviewKind
 from jess.commands.reviews.rows import get_open
 from jess.db.planning_models import PlanRun
-from jess.db.review_models import WeeklyReview
+from jess.db.review_models import Review
 
 
 class ReviewPlan(BaseModel):
@@ -30,7 +31,7 @@ class ReviewPlan(BaseModel):
     titles: dict[UUID, str]
 
 
-async def read_review_plan(session: AsyncSession, review: WeeklyReview, now: datetime) -> ReviewPlan:
+async def read_review_plan(session: AsyncSession, review: Review, now: datetime) -> ReviewPlan:
     asked = select(PlanRun).where(PlanRun.kind == PlanRunKind.REPLAN, PlanRun.week == review.week)
     asked = asked.where(PlanRun.status != "interrupted", PlanRun.created_at >= review.created_at)
     run = await find_run(session, asked.order_by(PlanRun.id.desc()).limit(1))
@@ -41,11 +42,11 @@ async def read_review_plan(session: AsyncSession, review: WeeklyReview, now: dat
 
 async def plan_the_week(session: AsyncSession, review_id: UUID) -> PlanRunView:
     """As a job, from the app."""
-    review = await get_open(session, review_id)
+    review = await get_open(session, review_id, ReviewKind.WEEKLY)
     return await start_replan(session, review.week)
 
 
 async def plan_in_run(session: AsyncSession, review_id: UUID, run_id: UUID) -> UUID:
     """For a chat, which carries it out itself. The plan to carry out."""
-    review = await get_open(session, review_id)
+    review = await get_open(session, review_id, ReviewKind.WEEKLY)
     return await replan_in_run(session, run_id, review.week)

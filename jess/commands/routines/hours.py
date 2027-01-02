@@ -24,5 +24,5 @@ async def your_hours(session: AsyncSession) -> YourHours:
 
 
 def next_run(hours: YourHours, routine: RoutineView, after: datetime) -> datetime | None:
-    """The first time it runs after this moment. None: its days have no time for it, or it has nothing on."""
-    return None if routine.empty else hours.next_time(routine.schedule, after)
+    """The first time it runs after this moment. None: its days have no time for it, or it has nothing to do."""
+    return None if routine.rests else hours.next_time(routine.schedule, after)

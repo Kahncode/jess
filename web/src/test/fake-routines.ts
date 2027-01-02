@@ -36,6 +36,8 @@ export const review = (more: Partial<MadeRoutine> = {}): MadeRoutine => ({
   schedule: { kind: "follows_hours", follows: "work_week_end" },
   answered: true,
   asked: false,
+  length_min: 30,
+  waits_for_goal: false,
   usual_at: new Date(2026, 11, 18, 16).toISOString(),
   parts: [
     builtIn("last", "Last week"),
@@ -87,8 +89,10 @@ function viewOf(spec: Schemas["RoutineSpec"], was: MadeRoutine | undefined): Mad
     shipped: null,
     usual_at: null,
     asked: false,
+    waits_for_goal: false,
   };
-  return { ...(was ?? added), ...spec, parts };
+  const before = was ?? added;
+  return { ...before, ...spec, length_min: spec.length_min ?? was?.length_min ?? null, parts };
 }
 
 export function routineAnswers(fake: FakeRoutines): Record<string, Answer> {

@@ -1,8 +1,8 @@
 """
 Trips, and the one clock that follows you: where you are at a moment, for your reminders and what the database reads
 
-Revision ID: 0131
-Revises: 0130
+Revision ID: 0133
+Revises: 0132
 Create Date: 2027-01-02
 """
 
@@ -22,8 +22,8 @@ from jess.migrations.user_data import (
     user_id_column,
 )
 
-revision: str = "0131"
-down_revision: str | None = "0130"
+revision: str = "0133"
+down_revision: str | None = "0132"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -104,7 +104,7 @@ def upgrade() -> None:
         run_sql_script(protect_user_rows(table) + record_changes(table))
     run_sql_script(protect_user_rows(LOOKS))
     op.add_column("reminders", sa.Column("last_local", sa.DateTime(), nullable=True))
-    run_sql_script((SQL / "0131_trips.sql").read_text(encoding="utf-8"))
+    run_sql_script((SQL / "0133_trips.sql").read_text(encoding="utf-8"))
 
 
 def downgrade() -> None:

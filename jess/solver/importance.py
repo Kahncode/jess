@@ -3,6 +3,9 @@ Which work matters most (tech §3.6): what would miss its due date, then the obj
 
 Each level matters more than all those after it together. Within one, work counts by its priority and its slack: the
 time left until it must start.
+
+Going over a limit that gives way only for urgent work (D205) has its place among them: after the work it may be for, and
+before all that is left out rather than put over it.
 """
 
 from dataclasses import dataclass, replace
@@ -14,10 +17,14 @@ from jess.solver.work import Load
 
 # What can't be in time any more still comes before the objectives
 LATE_LEVEL = 1
-_AT_RISK, _CARRIED_OVER, _THIS_WEEK, _REST = 0, 2, 3, 4
+# Over such a limit for its due date; then at all, for what is urgent by its priority too
+DUE_OVERTIME_LEVEL, OVERTIME_LEVEL = 2, 6
+_AT_RISK, _CARRIED_OVER, _THIS_WEEK = 0, 3, 4
 # No priority given is neither high nor low
 _PRIORITIES = {Priority.URGENT: 0, Priority.HIGH: 1, Priority.MEDIUM: 2, None: 2, Priority.LOW: 3}
-LEVELS = _REST + 4
+# By priority, in that order
+_REST = (5, 7, 8, 9)
+LEVELS = _REST[-1] + 1
 _SLACK_RANKS = 7
 _FAR = 1 << 40
 _DAY = 24 * 60 // STEP_MINUTES
@@ -36,6 +43,8 @@ class Rank:
     # Overdue, urgent, or to start within a day: placed early, even if other blocks have to move
     urgent: bool
     slack: int
+    # Urgent by its priority, or at risk, or needed by such work: a limit for urgent work only gives way for it
+    may_go_over: bool
 
     @property
     def can_be_late(self) -> bool:
@@ -80,9 +89,9 @@ def _own_rank(load: Load, due: int | None, lo: int, hi: int) -> Rank:
     elif load.objective is Objective.THIS_WEEK:
         level, why = _THIS_WEEK, Why.OBJECTIVE
     else:
-        level, why = _REST + priority, Why.PRIORITY
+        level, why = _REST[priority], Why.PRIORITY
     urgent = overdue or priority == 0 or slack < _DAY
-    return Rank(level, 1 << (3 - priority), why, due, at_risk, overdue, urgent, slack)
+    return Rank(level, 1 << (3 - priority), why, due, at_risk, overdue, urgent, slack, at_risk or priority == 0)
 
 
 def _slack_rank(slack: int) -> int:
@@ -98,7 +107,7 @@ def ranks_of(loads: list[Load], lo: int, hi: int) -> list[Rank]:
     for load in reversed(loads):
         mine = ranks[load.task.id]
         for before in load.after:
-            theirs = ranks[before]
+            theirs = ranks[before] = replace(ranks[before], may_go_over=ranks[before].may_go_over or mine.may_go_over)
             if mine.level < theirs.level:
                 ranks[before] = replace(
                     theirs, level=mine.level, weight=mine.weight, why=Why.NEEDED_FIRST, urgent=mine.urgent

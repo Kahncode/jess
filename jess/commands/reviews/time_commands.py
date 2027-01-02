@@ -11,11 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import Actor, Command, Done, execute
 from jess.commands.pauses import day_and_time
+from jess.commands.reviews.kinds import ReviewKind, name_of
 from jess.commands.runs.pausing import MoveNextRoutine
 from jess.db.review_models import ReviewTime
 from jess.db.user import require_user
 
-LENGTH = timedelta(minutes=30)
+_LENGTH = timedelta(minutes=30)
 _EXAMPLE = datetime(2027, 1, 8, 15, tzinfo=UTC)
 
 
@@ -24,6 +25,9 @@ class KeepReviewTime(Command[UUID]):
 
     command = "reviews.keep_time"
     was: UUID | None = None
+    kind: ReviewKind
+    # What its routine says
+    length_min: int
     for_at: AwareDatetime
     starts_at: AwareDatetime
     ends_at: AwareDatetime
@@ -39,14 +43,16 @@ class KeepReviewTime(Command[UUID]):
         await session.execute(insert(ReviewTime).values(**ids, **values))
         minutes = (self.ends_at - self.starts_at) // timedelta(minutes=1)
         when = await day_and_time(session, self.starts_at)
-        return Done(f"Kept {minutes} minutes for the weekly review, {when}", ids["id"])
+        return Done(f"Kept {minutes} minutes for the {name_of(self.kind)}, {when}", ids["id"])
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:  # noqa: ARG003
         return cls(
+            kind=ReviewKind.WEEKLY,
+            length_min=30,
             for_at=_EXAMPLE,
             starts_at=_EXAMPLE,
-            ends_at=_EXAMPLE + LENGTH,
+            ends_at=_EXAMPLE + _LENGTH,
             calendar_id="jess@example.com",
             event_id=uuid.uuid7().hex,
         )
@@ -59,8 +65,9 @@ class FreeReviewTime(Command[None]):
     time_id: UUID
 
     async def apply(self, session: AsyncSession) -> Done[None]:
-        await session.execute(delete(ReviewTime).where(ReviewTime.id == self.time_id))
-        return Done("The weekly review's time is free again", None)
+        gone = delete(ReviewTime).where(ReviewTime.id == self.time_id).returning(ReviewTime.kind)
+        name = name_of(ReviewKind((await session.execute(gone)).scalar_one()))
+        return Done(f"The {name}'s time is free again", None)
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
@@ -80,17 +87,19 @@ class FollowReviewTime(Command[None]):
     routine: str | None = None
 
     async def apply(self, session: AsyncSession) -> Done[None]:
-        this = update(ReviewTime).where(ReviewTime.id == self.time_id)
+        this = update(ReviewTime).where(ReviewTime.id == self.time_id).returning(ReviewTime.kind)
         if self.starts_at is None:
-            await session.execute(this.values(calendar_id=None, event_id=None))
-            return Done("You deleted the weekly review's time in Google. The review still comes", None)
-        await session.execute(this.values(starts_at=self.starts_at, ends_at=self.ends_at))
+            freed = await session.execute(this.values(calendar_id=None, event_id=None))
+            name = name_of(ReviewKind(freed.scalar_one()))
+            return Done(f"You deleted the {name}'s time in Google. The review still comes", None)
+        followed = await session.execute(this.values(starts_at=self.starts_at, ends_at=self.ends_at))
+        name = name_of(ReviewKind(followed.scalar_one()))
         if self.routine is not None:
             await MoveNextRoutine(name=self.routine, to=self.starts_at).apply(session)
         when = await day_and_time(session, self.starts_at)
-        return Done(f"You moved the weekly review to {when} in Google", None)
+        return Done(f"You moved the {name} to {when} in Google", None)
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
         kept = await execute(session, await KeepReviewTime.example(session), actor=Actor.JESS)
-        return cls(time_id=kept.value, starts_at=_EXAMPLE + LENGTH, ends_at=_EXAMPLE + 2 * LENGTH)
+        return cls(time_id=kept.value, starts_at=_EXAMPLE + _LENGTH, ends_at=_EXAMPLE + 2 * _LENGTH)

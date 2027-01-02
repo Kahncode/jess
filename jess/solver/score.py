@@ -8,7 +8,7 @@ from typing import NamedTuple
 from uuid import UUID
 
 from jess.solver.grid import Range, Ranges
-from jess.solver.importance import LATE_LEVEL, LEVELS
+from jess.solver.importance import DUE_OVERTIME_LEVEL, LATE_LEVEL, LEVELS, OVERTIME_LEVEL
 from jess.solver.limits import LimitSpan, TaskGap
 from jess.solver.pauses import Work, too_long
 from jess.solver.problem import Part, Problem
@@ -37,7 +37,7 @@ class Score:
     # Rules that must hold and don't: no plan to give
     refused: int
 
-    # What isn't placed, level by level
+    # What isn't placed, level by level, and between two of them how far over the limits for urgent work only
     missing: tuple[int, ...]
     broken: int
     # How long the urgent work waits
@@ -51,9 +51,10 @@ def shared(work: Work, span: Range) -> int:
     return max(0, min(work.end, span[1]) - max(work.start, span[0]))
 
 
-def used(limit: LimitSpan, blocks: Sequence[Work]) -> int:
-    """How much of the limit the planned blocks take."""
-    touching = [(work, shared(work, limit.span)) for work in blocks if work.unit in limit.units]
+def used(limit: LimitSpan, blocks: Sequence[Work], among: frozenset[int] | None = None) -> int:
+    """How much of the limit the planned blocks take, or those `among` its units."""
+    units = limit.units if among is None else among
+    touching = [(work, shared(work, limit.span)) for work in blocks if work.unit in units]
     if limit.tasks:
         return len({work.unit for work, steps in touching if steps})
     return sum(steps for _, steps in touching) * limit.scale
@@ -65,6 +66,16 @@ def broken_limits(problem: Problem, blocks: Sequence[Work]) -> Iterator[Broken]:
             units = [w.unit for w in blocks if w.unit in limit.units and shared(w, limit.span)]
             cost = None if limit.cost is None else limit.cost * over
             yield Broken(limit.rule_id, cost, *limit.span, tuple(sorted({each for each in units if each is not None})))
+
+
+def _overtime(problem: Problem, blocks: Sequence[Work]) -> tuple[int, int]:
+    """How far over the limits for urgent work only: for a due date, and in all."""
+    for_due = total = 0
+    for limit in problem.limits:
+        if limit.urgent is not None and (over := limit.over(taken := used(limit, blocks))):
+            for_due += limit.over_for_due(taken, used(limit, blocks, limit.urgent))
+            total += over
+    return for_due, total
 
 
 def runs(blocks: Sequence[Work]) -> list[list[Work]]:
@@ -181,6 +192,7 @@ def score(problem: Problem, starts: Starts) -> Score:
         early = (start - problem.lo) * early_weight(problem, part)
         waiting += early if rank.urgent else 0
         lateness += early
+    missing[DUE_OVERTIME_LEVEL], missing[OVERTIME_LEVEL] = _overtime(problem, blocks_of(problem, starts))
     broken = broken_rules(problem, starts)
     refused = sum(each.cost is None for each in broken)
     cost = sum(each.cost or 0 for each in broken)

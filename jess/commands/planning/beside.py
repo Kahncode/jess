@@ -19,7 +19,7 @@ from jess.commands.planning.rules import as_spans
 from jess.commands.planning.writing import Changes, changes_of
 from jess.commands.scheduling import spans
 from jess.solver import Plan, Week, solve
-from jess.solver.types import Busy, Exempt, Outside, Rule, Strength, Task, TaskBlock, Why, Within
+from jess.solver.types import Busy, Exempt, Limit, Outside, Rule, Strength, Task, TaskBlock, Why, Within
 
 
 class Hold(Enum):
@@ -28,6 +28,8 @@ class Hold(Enum):
     ALL = "all"
     # Your hours, days and no-go times: a plan goes over a limit or a break before it goes there
     HOURS = "hours"
+    # Those, and the most there may be in a day: work that isn't urgent goes over a break alone
+    DAYS = "days"
     NONE = "none"
 
 
@@ -205,7 +207,11 @@ def _held(rule: Rule, hold: Hold, item_id: UUID | None = None, stand_in: UUID | 
     changes: dict[str, object] = {}
     if stand_in is not None and rule.tasks is not None and item_id in rule.tasks:
         changes["tasks"] = rule.tasks | {stand_in}
-    holds = hold is Hold.ALL or (hold is Hold.HOURS and isinstance(rule, Within | Outside))
+    if stand_in is not None and isinstance(rule, Limit):
+        # Whoever asks says which limits hold for this one thing: a meeting, or what you may say yes to
+        changes["only_for_urgent"] = False
+    holds = hold is Hold.ALL or (hold in {Hold.HOURS, Hold.DAYS} and isinstance(rule, Within | Outside))
+    holds = holds or (hold is Hold.DAYS and isinstance(rule, Limit) and rule.only_for_urgent)
     if holds and rule.strength is Strength.WHEN_POSSIBLE:
         changes["strength"] = Strength.ASK_FIRST
     return rule.model_copy(update=changes)

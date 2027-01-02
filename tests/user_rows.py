@@ -104,6 +104,7 @@ FILLING = [
     "plan.write",
     "reviews.keep",
     "reviews.keep_time",
+    "reviews.say_how_it_went",
     "routines.keep",
     "routines.turn_on",
     "send_list.leave",

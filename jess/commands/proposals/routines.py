@@ -106,6 +106,8 @@ def _facts(was: RoutineView | None, to: RoutineSpec, when: str) -> list[Fact]:
         found += _whole("When", when or "When something happens")
     if to.answered != (was is not None and was.answered):
         found.append(("Your parts", "A chat you answer" if to.answered else "A few lines, by itself"))
+    if to.length_min not in (None, was and was.length_min):
+        found.append(("Kept in your calendar", f"{to.length_min} minutes"))
     before = {each.id: each for each in was.parts} if was else {}
     for each in to.parts:
         old = before.get(each.id) if each.id else None

@@ -80,13 +80,14 @@ async def test_you_go_on_from_where_you_stopped(desk: ReviewDesk) -> None:
     review = await desk.read()
     assert [each["kind"] for each in review["parts"]] == [
         "review.last_week",
+        "review.goals",
         "review.loose_ends",
         "review.objectives",
         "review.plan",
     ]
     assert (review["week"], review["at_part_id"]) == (NEXT_WEEK.isoformat(), None)
 
-    stopped = review["parts"][2]["id"]
+    stopped = review["parts"][3]["id"]
     await desk.send("at", {"part_id": stopped}, "PUT", 204)
 
     assert (await desk.read())["at_part_id"] == stopped

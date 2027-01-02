@@ -1,5 +1,5 @@
 """
-Which week a review plans, by its first day in your formats.
+Which week a weekly review plans, by its first day in your formats.
 
 One that comes when your work week ends plans the week after it. One you set a time for, or open yourself, plans the
 nearest week still ahead: on a Saturday the next one, on a Monday the one that begins. It is settled as the review
