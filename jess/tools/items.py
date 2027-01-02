@@ -19,11 +19,12 @@ from jess.commands.items.create import CreateItem, NewItem
 from jess.commands.items.labels import LabelName
 from jess.commands.items.lifecycle import BringBack, Complete, Drop
 from jess.commands.items.lists import ItemFilter, ItemSummary, Sort, list_items
+from jess.commands.items.projects import nearest_project
 from jess.commands.items.read import ItemDetail, read_item
 from jess.commands.items.waiting import SetAside, SetWaiting
 from jess.commands.layer import CommandError
 from jess.commands.learning.areas import NoteArea
-from jess.commands.learning.lengths import nearest_project, usual_lengths
+from jess.commands.learning.lengths import usual_lengths
 from jess.commands.learning.splitting import SplitItem, SplitView, SplitWanted
 from jess.commands.objectives.commands import AddObjective
 from jess.commands.objectives.weeks import in_formats

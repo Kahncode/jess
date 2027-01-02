@@ -95,7 +95,8 @@ def _slipped(wanted: Wanted, blocks: Sequence[BlockNow], now: datetime, today: d
         return None
     if wanted.splittable and not wanted.repeats:
         planned = sum((each.ends_at - each.starts_at for each in times), timedelta())
-        if planned < timedelta(minutes=wanted.estimate or 0):
+        # What was learned since it was planned doesn't keep it from slipping
+        if planned < timedelta(minutes=min(wanted.estimate or 0, wanted.length or 0)):
             return None
     return last
 

@@ -121,7 +121,10 @@ def left_to_plan(gathered: Gathered, item_id: UUID) -> int:
     # The length of the block of one that isn't split is the one you want
     if planned and not wanted.splittable:
         return 0
-    return max(0, task.minutes - planned)
+    # Nor is what was learned since it was planned: the next replan gives it that
+    learned = (wanted.length or 0) - (wanted.estimate or 0)
+    left = task.minutes - planned
+    return 0 if planned and left <= learned else max(0, left)
 
 
 def _task(gathered: Gathered, item_id: UUID) -> Task | None:

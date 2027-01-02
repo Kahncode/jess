@@ -1,4 +1,4 @@
-"""How long a task took, as you say it in the wrap (features §10): kept on the task, and nothing follows from it."""
+"""How long a task took, as you say it in the wrap (features §10): kept on the task, and learned from each night (`jess.commands.pace`)."""
 
 from typing import Self
 from uuid import UUID

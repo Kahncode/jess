@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.items.common import Mode, Preset, Status
-from jess.commands.items.projects import projects_above
+from jess.commands.items.projects import nearest_project
 from jess.db.models import Item
 
 # With fewer done, the model's own estimate stands
@@ -49,8 +49,3 @@ async def usual_lengths(session: AsyncSession) -> UsualLengths:
         if minutes is not None and len(lengths) < _LATEST:
             lengths.append(minutes)
     return UsualLengths({kind: round(median(each)) for kind, each in found.items() if len(each) >= _ENOUGH})
-
-
-async def nearest_project(session: AsyncSession, item_id: UUID | None) -> UUID | None:
-    """The item itself when it is a project, or the first one above it."""
-    return next((each for each, _ in await projects_above(session, item_id)), None)
