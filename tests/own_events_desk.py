@@ -92,7 +92,12 @@ class Yours:
     async def yes(self) -> None:
         """To the only open card."""
         (card,) = await self.effects.open_cards()
-        said = AnswerDecision(decision_id=card["id"], version=card["version"], answer=ApproveAnswer(approved=True))
+        await self.answer(str(card["id"]), approved=True)
+
+    async def answer(self, decision_id: str | None, *, approved: bool) -> None:
+        """To this open card."""
+        (card,) = [each for each in await self.effects.open_cards() if str(each["id"]) == decision_id]
+        said = AnswerDecision(decision_id=card["id"], version=card["version"], answer=ApproveAnswer(approved=approved))
         async with self.effects.work.transaction() as session:
             await execute(session, said, actor=Actor.YOU)
 

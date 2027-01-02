@@ -20,6 +20,7 @@ from jess.commands.layer import Actor, Command, CommandError, Done, NotFoundErro
 from jess.db.mcp_models import McpServerRow
 from jess.db.model_models import Allowance
 from jess.db.models import Connection, Item, RuleWindow, SchedulingRule, Space, TrustRuleRow
+from jess.db.time_off_models import TimeOff
 from jess.db.user import require_user
 
 SpaceName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
@@ -82,6 +83,11 @@ class LastSpaceError(CommandError):
         super().__init__("This is your only space, so it stays")
 
 
+def is_work(name: str) -> bool:
+    """Whether a space of this name is for work: nothing else says it, so any other than "Personal" is."""
+    return name.casefold() != _PERSONAL
+
+
 def _name_taken(error: IntegrityError) -> bool:
     return isinstance(error.orig, UniqueViolation) and error.orig.diag.constraint_name == _UNIQUE_NAME
 
@@ -119,7 +125,7 @@ class CreateSpace(Command[SpaceView]):
     name: SpaceName
 
     async def apply(self, session: AsyncSession) -> Done[SpaceView]:
-        values = {"name": self.name, "slow_burn": self.name.casefold() == _PERSONAL}
+        values = {"name": self.name, "slow_burn": not is_work(self.name)}
         statement = insert(Space).values(id=uuid.uuid7(), user_id=await require_user(session), **values)
         try:
             space = (await session.execute(statement.returning(Space))).scalar_one()
@@ -205,6 +211,8 @@ class RemoveSpace(Command[None]):
         await forget_space(session, self.space_id)
         await forget_kinds(session, self.space_id)
         await forget_page(session, self.space_id)
+        # Being off there isn't being off where its things go
+        await session.execute(delete(TimeOff).where(TimeOff.space_id == self.space_id))
         # What you allowed there isn't allowed where its things go
         await session.execute(delete(TrustRuleRow).where(TrustRuleRow.space_id == self.space_id))
         # So does its limit; what was spent there stays in the ledger

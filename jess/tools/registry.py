@@ -88,6 +88,8 @@ RUN_COMMANDS = frozenset(
         "blocks.unpin",
         "plan.write",
         "plan.next_week",
+        # The user works on one public holiday, as they say in a chat
+        "holidays.work",
         # The scripts Jess writes, once they passed their checks. From a run that read someone else's words, only a draft
         "library.keep",
         "library.keep_draft",
@@ -104,6 +106,7 @@ RUN_COMMANDS = frozenset(
         # What an effect did to an event of yours, which the turn's undo puts back: the write itself is the effect's
         "own_events.record",
         "own_events.record_told",
+        "time_off.record",
     }
 )
 

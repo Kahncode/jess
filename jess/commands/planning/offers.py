@@ -174,12 +174,14 @@ def one_item(moves: Sequence[OfferedMove]) -> UUID | None:
 def still_good(gathered: Gathered, about: Offer | NoPlace) -> bool:
     """Whether every block is where the offer found it, and every time it offers is still free."""
     if isinstance(about, NoPlace):
-        return about.at is None or is_free(gathered, spans.Span(about.at.starts_at, about.at.ends_at))
+        return about.at is None or is_free(gathered, about.item_id, spans.Span(about.at.starts_at, about.at.ends_at))
     here = {each.id: when(task_block(each)) for each in (*gathered.movable, *gathered.staying) if each.starts_at}
     every = (*about.moves, *about.stuck)
     ids = {each.block_id for each in every if each.block_id is not None}
     return all(each.block_id is None or here.get(each.block_id) == each.was for each in every) and all(
-        is_free(gathered, spans.Span(each.now.starts_at, each.now.ends_at), ids) for each in about.moves if each.now
+        is_free(gathered, each.item_id, spans.Span(each.now.starts_at, each.now.ends_at), ids)
+        for each in about.moves
+        if each.now
     )
 
 

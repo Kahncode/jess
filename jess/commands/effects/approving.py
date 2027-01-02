@@ -150,7 +150,7 @@ class DeclineEffect(Command[None]):
             "decision_id": self.decision_id,
             "connection": wanted.declared.connection,
             "action": wanted.claim.action,
-            "target": wanted.claim.target,
+            "target": wanted.matter,
             # The moment itself: what you write after it lifts it, in the same second too, or before its expiry is marked
             "created_at": card.expires_at if expired else func.clock_timestamp(),
         }

@@ -47,6 +47,8 @@ MODEL_RUNS = {
     ("scripts.mend_rule", "yours"): ModelRun(frozenset({"library.mend"})),
     # Whether you asked for the same before, from your words alone: a question at most
     ("chats.same_task", "yours"): ModelRun(frozenset({"decisions.raise"})),
+    # Whether an event you wrote looks like time off: a question at most
+    ("time_off.look_run", "yours"): ModelRun(frozenset({"decisions.raise"})),
     # What to do better next time. After someone else's words, a draft
     ("runs.look_back", "yours"): ModelRun(frozenset({"library.keep", "skills.write"})),
     ("runs.look_back", "shared"): ModelRun(frozenset({"library.keep_draft"}), tainted=True),
@@ -110,13 +112,24 @@ OF_IMPORTS = {"imports.part_run", "imports.write_run"}
 OF_MEETINGS = {"meetings.look_run"}
 # That of a watch, with the one that mends its script: tests/test_watching.py
 OF_WATCHES = {"conditions.look"}
+# That of the events that may be time off: tests/test_time_off_found.py
+OF_TIME_OFF = {"time_off.look_run"}
 # That of your trips: tests/test_trips_security.py
 OF_TRIPS = {"trips.look_run"}
 # Those of goals: tests/test_goal_measures.py
 OF_GOALS = {"goals.propose", "measures.look"}
 # Each has a test of its own, not the one of the others
 TESTED_APART = (
-    OF_MAIL | OF_ITS_WORK | OF_UPKEEP | OF_SOURCES | OF_IMPORTS | OF_WATCHES | OF_MEETINGS | OF_TRIPS | OF_GOALS
+    OF_MAIL
+    | OF_ITS_WORK
+    | OF_UPKEEP
+    | OF_SOURCES
+    | OF_IMPORTS
+    | OF_WATCHES
+    | OF_MEETINGS
+    | OF_TIME_OFF
+    | OF_TRIPS
+    | OF_GOALS
 )
 # Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `routine` and `part_try` rows,
 # and of the `background` row for a chat's work and a task's, less what each may not (test_handed_work_security.py,

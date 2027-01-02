@@ -138,7 +138,7 @@ KIND = register_kind(EffectKind())
 
 def matter_of(wanted: Wanted) -> str:
     """The matter of its card: this action on this target, however it is worded."""
-    return matter_named(wanted.declared.connection, wanted.claim.action, wanted.claim.target)
+    return matter_named(wanted.declared.connection, wanted.claim.action, wanted.matter)
 
 
 def matter_named(connection: str, action: str, target: str) -> str:

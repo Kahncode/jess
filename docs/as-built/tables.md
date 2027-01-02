@@ -130,6 +130,11 @@ row-level security they are under: [the backend](backend.md).
 | `day_times` | [what is learned](scheduling.md#what-is-learned) |
 | `learned_ratios` | [what is learned](scheduling.md#what-is-learned) |
 | `learned_capacities` | [what is learned](scheduling.md#what-is-learned) |
+| `time_off` | [time off](time-off.md) |
+| `time_off_looks` | [time off](time-off.md) |
+| `holiday_calendars` | [public holidays](time-off.md#public-holidays) |
+| `holidays_left_out` | [public holidays](time-off.md#public-holidays) |
+| `holidays_worked` | [public holidays](time-off.md#public-holidays) |
 | `trips` | [trips](trips.md) |
 | `trip_events` | [trips](trips.md) |
 | `trip_looks` | [trips](trips.md) |

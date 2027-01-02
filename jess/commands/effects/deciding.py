@@ -49,6 +49,11 @@ class Wanted:
     declared: Declared
     claim: Claim
 
+    @property
+    def matter(self) -> str:
+        """What its card and a no are about, with its action."""
+        return self.declared.matter or self.claim.target
+
     @classmethod
     def by(cls, asker: Asker, effect: Effect, target: TargetState | None) -> Self:
         claim = claim_of(effect, target, tainted=asker.tainted, answers_you=asker.message_at is not None)
@@ -115,7 +120,7 @@ async def is_declined(session: AsyncSession, wanted: Wanted) -> bool:
     noes = select(Decline.created_at).where(
         Decline.connection == wanted.declared.connection,
         Decline.action == claim.action,
-        Decline.target == claim.target,
+        Decline.target == wanted.matter,
     )
     last = (await session.execute(noes.order_by(Decline.created_at.desc()).limit(1))).scalar_one_or_none()
     return last is not None and (asker.message_at is None or asker.message_at <= last)
