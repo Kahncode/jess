@@ -29,8 +29,8 @@ from jess.commands.effects.doing import Acted, act, make_approved
 from jess.commands.effects.limits import Limit
 from jess.commands.effects.trust import SetTrustRule
 from jess.commands.layer import ChangeSetRow, Executed, recording
+from jess.commands.models.choosing import PickModels
 from jess.commands.models.prices import read_prices
-from jess.commands.models.roles import PickModels
 from jess.commands.runs.leases import HeldRun
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.recording import record_secret_events
@@ -46,7 +46,7 @@ from shared.forward_contract import ForwardRequest
 from shared.sign_in_contract import Provider
 from tests.agent_run import Trigger, agent_run
 from tests.fake_domains import FakeDomains
-from tests.fake_openrouter import KEY, LARGE, SMALL, FakeOpenRouter, Reply, calls
+from tests.fake_openrouter import KEY, LARGE, SMALL, FakeOpenRouter, Reply, calls, picked
 from tests.items import space
 from tests.secrets_service import HOST, client_of, details, service
 
@@ -272,5 +272,5 @@ async def effect_desk(work: Work, folder: Path, *, with_model: bool = True) -> E
     async with work.transaction() as session:
         await record_secret_events(session, client)
         await read_prices(session, client)
-        await execute(session, PickModels(main=LARGE, cheap=SMALL), actor=Actor.YOU)
+        await execute(session, PickModels(main=picked(LARGE), cheap=picked(SMALL)), actor=Actor.YOU)
     return EffectDesk(work, client, things, model, space_id, secret_id, domains)

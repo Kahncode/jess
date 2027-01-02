@@ -224,7 +224,7 @@ it.each<[string, string, Partial<FakeConnections>, number, string]>([
 });
 
 it("offers no help before a model is set", async () => {
-  fakeChats({ choices: { main: null, cheap: null, roles: [] } }, KEYS);
+  fakeChats({ choices: { main: [], cheap: [], roles: [] } }, KEYS);
   renderAt(MAPS_SETUP);
   await screen.findByRole("button", { name: "Check the key" });
   await screen.findByRole("textbox", { name: "Ask Jess" });

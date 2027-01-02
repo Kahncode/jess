@@ -32,10 +32,11 @@ from jess.chat.work_reports import MADE_LENGTH, WorkEnded, WorkReport, shown_of,
 from jess.chat.work_waiting import cards_waited_for
 from jess.commands.decisions.views import database_now
 from jess.commands.layer import CommandError
+from jess.commands.models.picks import pick_or_none
 from jess.commands.models.roles import Role
 from jess.commands.runs.agents import agent_job, queue_run
 from jess.commands.runs.leases import HeldRun, NewRun, RunKind, finish_in
-from jess.commands.runs.parking import Parked, carry_sources
+from jess.commands.runs.parking import Parked, carry_sources, park
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.zones import zone_or_utc
 from jess.db.chat_models import Chat, HandedWork
@@ -128,11 +129,12 @@ async def do_work(held: HeldRun) -> None:
 
 async def _task(held: HeldRun) -> AgentTask[WorkReport]:
     async with held.record.transaction() as session:
-        query = select(HandedWork, Chat.model).join(Chat, Chat.id == HandedWork.chat_id)
+        query = select(HandedWork, Chat).join(Chat, Chat.id == HandedWork.chat_id)
         found = (await session.execute(query.where(HandedWork.run_id == held.id))).first()
         if found is None:
             raise RunStoppedError  # its chat was deleted
-        work, model = found
+        work, chat = found
+        model = pick_or_none(chat.place, chat.model)
         now = (await database_now(session)).astimezone(zone := await zone_or_utc(session))
         stable = prompt("work", await assistant_name(session, get_settings().data.root))
     told = f"It is {now:%A %Y-%m-%d %H:%M}, {zone.key}.\n\n# {work.title}\n\n{work.task}"
@@ -159,7 +161,7 @@ def _outcome(_: WorkReport | None) -> Outcome:
 async def _park(held: HeldRun, parked: Parked) -> None:
     async with held.record.transaction() as session:
         await _hold(session, held.works_for_id)
-        await finish_in(session, held, parked.outcome, parked.stored(_JOB))
+        await park(session, held, parked, _JOB)
         await session.execute(update(HandedWork).where(HandedWork.run_id == held.id).values(state="waiting"))
 
 

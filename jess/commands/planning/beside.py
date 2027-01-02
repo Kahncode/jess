@@ -83,10 +83,18 @@ def _touch(one: Taken, other: Taken) -> bool:
     return one.starts_at < other.ends_at and other.starts_at < one.ends_at
 
 
-def is_free(gathered: Gathered, item_id: UUID, span: spans.Span, without: Collection[UUID] = ()) -> bool:
-    """Whether nothing is there but these blocks, it is still to come, and the item's space isn't off."""
+def is_free(
+    gathered: Gathered, item_id: UUID, span: spans.Span, without: Collection[UUID] = (), *, asked: bool = False
+) -> bool:
+    """Nothing is there but these, it is to come, and its space isn't off, or, `asked`, is where it may ask to be."""
+    off = gathered.off.get(item_id, ())
+    if asked:
+        where = [each.spans for each in gathered.asking.get(item_id, ()) if each.is_it]
+        if not any(spans.meeting((span,), each) == (span,) for each in where):
+            return False
+        off = ()
     blocks = [task_block(each) for each in (*gathered.movable, *gathered.staying) if each.id not in without]
-    taken = (*gathered.week.busy, *blocks, *gathered.off.get(item_id, ()))
+    taken = (*gathered.week.busy, *blocks, *off)
     return span.starts_at > gathered.week.now and not any(_touch(span, each) for each in taken)
 
 
@@ -120,6 +128,21 @@ def place_task(
     if task is None or not (minutes := left_to_plan(gathered, item_id)):
         return None, None
     return _placed(gathered, task.model_copy(update={"minutes": minutes}), item_id, others, hold)
+
+
+def place_within(  # noqa: PLR0913, PLR0917 - how long, where, and beside what
+    gathered: Gathered,
+    item_id: UUID,
+    minutes: int,
+    where: Iterable[spans.Span],
+    others: Sequence[TaskBlock],
+    hold: Hold,
+) -> Places | None:
+    """One block of it there, wherever else it is allowed."""
+    if (task := _task(gathered, item_id)) is None:
+        return None
+    alone = task.model_copy(update={"minutes": minutes, "splittable": False, "allowed": as_spans(where)})
+    return _placed(gathered, alone, item_id, others, hold)[0]
 
 
 def left_to_plan(gathered: Gathered, item_id: UUID) -> int:

@@ -26,8 +26,10 @@ const FAILED: Record<string, string> = {
     "Reading this would go over a spending limit, so I didn't. You can raise it in Settings, Tools and models.",
   model_gone: ANOTHER,
   no_voice_model: ANOTHER,
-  no_model_key: "I have no OpenRouter key. Add it in Settings, Connections.",
+  no_model_key:
+    "I have no place to get a voice from. Add an OpenRouter key in Settings, Connections.",
   model_key_refused: "OpenRouter refuses my key. Replace it in Settings, Connections.",
+  models_rest: "The model I read with is at its limit, or down. Try again later.",
   no_credit: "Your OpenRouter account, or its key, has no credit left.",
   updating: "I'm updating, so I can't read aloud until I'm back.",
 };
@@ -70,7 +72,7 @@ export interface ListenTo {
 /** Whether something reads aloud: a model was picked. */
 function useVoice(): boolean {
   const { data: choices } = useQuery(choicesQuery);
-  return Boolean(choices?.roles.some(({ role, own }) => role === "text_to_speech" && own));
+  return Boolean(choices?.roles.some(({ role, own }) => role === "text_to_speech" && own.length));
 }
 
 export function Listen({ id, text, what }: ListenTo) {

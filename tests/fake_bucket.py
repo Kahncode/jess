@@ -2,12 +2,14 @@
 
 import base64
 import hashlib
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from urllib.parse import unquote
 
 import httpx2
 
+from shared.models_contract import PUBLIC_LIST
 from shared.secrets_contract import Bucket
 
 BUCKET = Bucket(address="storage.example.com", name="jess-backups", key_id="K004", key="bucket-key-secret-4f1d")
@@ -95,3 +97,15 @@ class FakeBucket:
 
     def _stored(self, key: str) -> str:
         return f"{self.stored_at.get(key, datetime.now(UTC)):%Y-%m-%dT%H:%M:%S.000Z}"
+
+
+def beside_public_models(bucket: FakeBucket) -> Callable[[httpx2.Request], httpx2.Response]:
+    """The bucket, and the one address `secrets` reads with no key: the public list of models."""
+
+    def outside(request: httpx2.Request) -> httpx2.Response:
+        if str(request.url) != PUBLIC_LIST:
+            return bucket(request)
+        assert "authorization" not in request.headers
+        return httpx2.Response(200, json={"data": []})
+
+    return outside

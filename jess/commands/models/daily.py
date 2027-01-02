@@ -1,5 +1,5 @@
 """
-The provider's lists, read every day: the prices calls are paid at, and whether a model of yours is ending (D160).
+The places' lists, read every day: the prices calls are paid at, and whether a model of yours is ending (D160).
 
 Its first run turns on the monthly look at models too.
 """
@@ -10,9 +10,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.backups.first import try_first
 from jess.commands.layer import CommandError
-from jess.commands.models.key import NEEDS_KEY
 from jess.commands.models.look import ROUTINE as MONTHLY_LOOK
 from jess.commands.models.look import tell_endings
+from jess.commands.models.places import NEEDS_PLACE
 from jess.commands.models.prices import read_prices
 from jess.commands.runs.registry import Outcome, Routine, RunResult, register_routine
 from jess.commands.secrets.client import SecretsClient
@@ -45,6 +45,6 @@ ROUTINE = register_routine(
         label="the reading of the models' prices",
         script=_script,
         next_time=_next_read,
-        needs=(NEEDS_KEY,),
+        needs=(NEEDS_PLACE,),
     )
 )

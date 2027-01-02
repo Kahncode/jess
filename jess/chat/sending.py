@@ -26,6 +26,7 @@ from jess.commands.keys import MightBeKeyError
 from jess.commands.layer import CommandError, NotFoundError
 from jess.commands.mcp.finding.pasted import take_configurations
 from jess.commands.mcp.local.taken import Found, FoundOnTheWeb, Refused
+from jess.commands.models.picks import Pick
 from jess.commands.models.prices import price_of
 from jess.commands.runs.questions import drop_questions
 from jess.commands.secrets.client import SecretsClient
@@ -71,8 +72,8 @@ class NewChat(BaseModel):
     guide: GuideContext | None = None
     # The page of the brain on screen
     page: PagePath | None = None
-    # Its own model; None: the one conversations use
-    model: str | None = None
+    # Its own model, tried before those conversations use. None: it has none
+    model: Pick | None = None
     send_anyway: bool = False
 
 
@@ -168,12 +169,18 @@ async def _open(session: AsyncSession, new: NewChat, checked: _Checked | None) -
         else "New chat"
     )
     kept = None if guide is None else guide.model_dump(mode="json")
-    chat = Chat(user_id=await require_user(session), title=title_of(title), model=new.model, guide=kept, page=new.page)
+    chat = Chat(
+        user_id=await require_user(session), title=title_of(title), guide=kept, page=new.page, **_model(new.model)
+    )
     chat.id = uuid7()
     session.add(chat)
     await session.flush()
     await link_items(session, chat.id, new.item_ids)
     return chat.id
+
+
+def _model(pick: Pick | None) -> dict[str, str | None]:
+    return {"place": pick and pick.place.value, "model": pick and pick.model}
 
 
 def title_of(text: str) -> str:
@@ -226,8 +233,8 @@ class ChangeChat(BaseModel):
     """What is given alone changes."""
 
     model_config = ConfigDict(extra="forbid")
-    # None: the one conversations use again
-    model: str | None = None
+    # None: those conversations use, again
+    model: Pick | None = None
     guide: GuideContext | None = None
 
 
@@ -238,7 +245,7 @@ async def change_chat(session: AsyncSession, chat_id: UUID, change: ChangeChat) 
     if "model" in change.model_fields_set:
         if change.model is not None:
             await price_of(session, change.model)
-        values["model"] = change.model
+        values |= _model(change.model)
     if "guide" in change.model_fields_set:
         values["guide"] = None if change.guide is None else change.guide.without_keys().model_dump(mode="json")
     await touch(session, chat_id, **values)

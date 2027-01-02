@@ -13,7 +13,7 @@ import { EMPTY } from "./goals/measure-draft";
 import { MeasureFields } from "./goals/measure-fields";
 import { measureText } from "./goals/words";
 import { MenuButton } from "./menu";
-import { OPEN } from "./search";
+import { OPEN } from "./statuses";
 import { type Draft, type Kind, KINDS, type Place, useAdding } from "./use-adding";
 import { length } from "./words";
 

@@ -79,6 +79,7 @@ questions of a run. How to write one, or a tool: [the guide](../guides/agent-run
   - [people](people.md#names-said-in-words) (find, read when you were in touch, set who an item is with, and in a chat
     or a routine's part propose when they can be reached and set how often to be in touch),
   - labels and spaces,
+  - in a chat [the list or the week, opened on a filter](views.md#by-asking),
   - [the brain](brain.md#in-runs) (search, read, remember, link, correct, forget),
   - [your files and emails](sources.md#finding-it-again) (search, read, and in a chat
     [go through](sources.md#going-through-it) one),
@@ -90,7 +91,8 @@ questions of a run. How to write one, or a tool: [the guide](../guides/agent-run
   - the calendars and the days (read only),
   - [your trips](trips.md#a-trip) (read, and in a chat or a routine's part propose one, a change or a removal),
   - [your own events](effects.md#your-own-events) (create, move, change, cancel),
-  - [time off](effects.md#time-off) (add),
+  - time off ([add](effects.md#time-off), read, and in a chat propose
+    [what is still fine](time-off.md#what-is-still-fine) during it),
   - the [public holidays](time-off.md#public-holidays) (read, and in a chat or a routine's part note that you work on
     one),
   - in a chat [your mail](mail-replies.md) (find, write, and hand over a message Jess can't send),
@@ -115,6 +117,7 @@ questions of a run. How to write one, or a tool: [the guide](../guides/agent-run
   what it becomes, open for a week.
   - A yes makes that change only while what was there still is (409 `changed_since_asked`). One you said yes to and then
     changed back can be asked again; a no is final.
+  - The [rules of your time off](time-off.md#what-is-still-fine) are such a card too, open until the time off ends.
   - Your own events change by an [effect](effects.md#your-own-events) alone: any other write of a run to one of your
     calendars is refused (403 `your_calendar`).
 - **What a run does outside Jess** is an [effect](effects.md): one command decides whether it is made, asked or refused.

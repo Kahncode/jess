@@ -36,6 +36,7 @@ from shared.core.logging import get_logger
 from shared.drive_contract import KeepDrive
 from shared.effect_contract import Grant, TrustRules
 from shared.forward_contract import ForwardRequest, ForwardResponse, RevokeRun
+from shared.models_contract import PLACE_HOSTS
 from shared.sign_in_contract import Permission
 from shared.stream_contract import StreamHead
 
@@ -110,7 +111,8 @@ class Broker:
             self._vault.use, request.secret_id, user=request.user, connection=request.connection
         )
         url, host = address_of(request.url)
-        if host not in secret.allowed_hosts:
+        # A model place's key: its own host, whatever the key was saved with
+        if host not in secret.allowed_hosts or host != PLACE_HOSTS.get(request.connection, host):
             raise _refused(request, host)
         if request.effect is not None:
             # Here, once for each request `jess` asks for: a grant is used up even if the service then never answers

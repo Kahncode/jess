@@ -23,7 +23,7 @@ from jess.ai.billing import FAILED, NOT_SENT, Bill
 from jess.ai.failures import (
     AnswerCutError,
     ModelCallError,
-    ModelGoneError,
+    ModelUnlistedError,
     NoModelKeyError,
     OverLimitError,
     UnreadableAnswerError,
@@ -33,7 +33,7 @@ from jess.ai.failures import (
 from jess.ai.metering import cost_of
 from jess.commands.costs.ledger import NOTHING, OverLimit, Purpose, Used, reserve
 from jess.commands.layer import CommandError, NotFoundError
-from jess.commands.models.key import API, models_key
+from jess.commands.models.places import ABOUT, place_key
 from jess.commands.models.private import PRIVATELY
 from jess.commands.models.roles import model_for
 from jess.commands.secrets.client import SecretsClient
@@ -41,7 +41,9 @@ from jess.commands.secrets.refusals import NoAnswerError
 from jess.commands.secrets.streaming import OpenedStream
 from jess.db.database import Database
 from shared.forward_contract import ForwardRequest
-from shared.models_contract import MODELS_CONNECTION
+from shared.models_contract import Place
+
+_ABOUT = ABOUT[Place.OPENROUTER]
 
 
 class Answer(BaseModel):
@@ -79,19 +81,19 @@ class PrivateCalls:
         `most`: what it costs at most, by the model; not listed any more, it is gone. `without`: what no model raises.
         """
         async with self._database.transaction(user_id=user_id) as session:
-            if (key := await models_key(session)) is None:
+            if (key := await place_key(session, Place.OPENROUTER)) is None:
                 raise NoModelKeyError
-            if (model := await model_for(session, purpose.role)) is None:
+            if (pick := await model_for(session, purpose.role)) is None:
                 raise without
             try:
-                used = Used(await most(session, model), estimated=True)
+                used = Used(await most(session, pick.model), estimated=True)
             except NotFoundError:
-                raise ModelGoneError from None
-            entry = await reserve(session, purpose, model, used.cost, typed=typed)
+                raise ModelUnlistedError(_ABOUT.label) from None
+            entry = await reserve(session, purpose, pick, used.cost, typed=typed)
         # Once the transaction is over, so the limit's card stays
         if isinstance(entry, OverLimit):
             raise OverLimitError(entry.limit)
-        return Reserved(user_id, model, key, Bill(self._database, user_id, entry.entry_id), used)
+        return Reserved(user_id, pick.model, key, Bill(self._database, user_id, entry.entry_id), used)
 
     async def ask[T: Answer](self, reserved: Reserved, path: str, asked: dict[str, Any], kind: type[T]) -> T:
         """Send it, settle it, and read the answer."""
@@ -130,16 +132,16 @@ class PrivateCalls:
         if opened.head.status >= HTTPStatus.BAD_REQUEST:
             await opened.aclose()
             await bill.settle(NOTHING)
-            raise of_status(opened.head.status)
+            raise of_status(opened.head.status, _ABOUT.label)
         return opened
 
     async def _send(self, reserved: Reserved, path: str, asked: dict[str, Any], accept: str) -> OpenedStream:
         request = ForwardRequest(
             user=reserved.user_id,
-            connection=MODELS_CONNECTION,
+            connection=Place.OPENROUTER.value,
             secret_id=reserved.key,
             method="POST",
-            url=f"{API}{path}",
+            url=f"{_ABOUT.api}{path}",
             headers={"accept": accept, "content-type": "application/json"},
             # Encoded: the contract's type decodes it
             body=base64.b64encode(json.dumps({"model": reserved.model, **asked, "provider": PRIVATELY}).encode()),

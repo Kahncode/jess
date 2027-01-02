@@ -31,6 +31,7 @@ from jess.commands.items.log import EntryKind, write_to_log
 from jess.commands.layer import ChangeSetRow, record_failure, recording
 from jess.commands.mcp.finding.rows import add_found
 from jess.commands.models.listing import keep_listed
+from jess.commands.models.rests import rest
 from jess.commands.models.roles import Role
 from jess.commands.people.looking_back import queue_looking_back
 from jess.commands.planning.starting import start_replan
@@ -54,6 +55,7 @@ from jess.providers.writing import EventContent
 from jess.tools.loaded import Loaded, record_sources
 from shared.approval_contract import Action
 from tests.conftest import signed_in_token
+from tests.fake_openrouter import picked
 from tests.home_desk import COMPUTER
 from tests.import_desk import fill_imports
 from tests.mail_rows import fill_mail
@@ -61,11 +63,11 @@ from tests.pace_rows import PACE_ROWS
 from tests.push_desk import fill_push
 from tests.secrets_service import FakeVault, added, used
 from tests.source_rows import fill_sources, fill_workspace
+from tests.time_off_rows import TIME_OFF_ROWS
 from tests.trips_desk import READ_FOR_TRIPS
 from tests.writing_desk import fill_writing
 
-# Commands whose examples together write in every table that a command writes: running all of them takes ten times longer,
-# and `tests/test_commands.py` runs each one. For a new table, add one that writes in it
+# Their examples write in every table a command writes, faster than running all: for a new table, add one that does
 FILLING = [
     "agents.note_work",
     "agreement.save_soul",
@@ -117,6 +119,7 @@ FILLING = [
     "updates.offer",
     "work.offer",
     "workspaces.more_room",
+    "views.keep",
     "writing.add_part",
     "holidays.leave_out",
     "holidays.set_calendar",
@@ -160,7 +163,6 @@ _LEARNED: list[LiteralString] = [
     "INSERT INTO look_backs (id, user_id, chat_id, run_id) SELECT uuidv7(), c.user_id, c.id, r.id FROM chats c, runs r LIMIT 1",
 ]
 PLANNING_ROWS: list[LiteralString] = [
-    "INSERT INTO time_off_looks (id, user_id, calendar_id, event_id, title) VALUES (uuidv7(), jess_user_id(), 'a', 'b', 'c')",
     # What a rule in your own words answered, kept by the plan that asked it
     "INSERT INTO rule_answers (user_id, digest, answers) SELECT user_id, repeat('0', 64), '{}' FROM items WHERE id = :item",
     "INSERT INTO seen_conflicts (id, user_id, key, until) VALUES (uuidv7(), jess_user_id(), 'a', now())",
@@ -170,6 +172,7 @@ PLANNING_ROWS: list[LiteralString] = [
     ),
     "INSERT INTO blocks (id, user_id, item_id, kind, on_date) VALUES (uuidv7(), jess_user_id(), :item, 'work', '2027-01-04')",
     *PACE_ROWS,
+    *TIME_OFF_ROWS,
 ]
 # What reads a measure by itself, and a goal one was thought of for, which no command writes
 _GOALS: list[LiteralString] = [
@@ -201,25 +204,22 @@ async def fill(session: AsyncSession) -> None:
     await fill_writing(session)
     await fill_push(session)
     await start_replan(session)
-    await reserve(session, Purpose(Role.CHAT), "example/large", Decimal("0.01"), typed=False)
-    await keep_listed(
-        session, SpeechModel, [{"model": "example/ear", "name": "Ear", "second_price": Decimal("0.00001")}]
-    )
+    await reserve(session, Purpose(Role.CHAT), picked("example/large"), Decimal("0.01"), typed=False)
+    await rest(session, picked("example/large"), "model_busy", None, whole_place=False)
+    ear = {"model": "example/ear", "name": "Ear", "second_price": Decimal("0.00001")}
+    await keep_listed(session, SpeechModel, [ear])
     finder = {"model": "example/finder", "name": "Finder", "read_price": Decimal("0.00001")}
     await keep_listed(session, EmbeddingModel, [finder])
     sayer = {"model": "cedar/sayer", "name": "Sayer", "character_price": 1, "second_price": 0, "voices": ["anna"]}
     await keep_listed(session, VoiceModel, [sayer])
     await turn_on(session, COMPUTER, "203.0.113.7", "198.51.100.4")
     await signed_in_token(session)
-    stored = idempotency.StoredResponse(200, "application/json", b"{}")
-    await idempotency.store(session, "key", b"request", stored)
+    await idempotency.store(session, "key", b"request", idempotency.StoredResponse(200, "application/json", b"{}"))
     await record_secret_events(session, FakeVault([added(user := await require_user(session)), used(user)]))
     happened_at = datetime(2026, 12, 20, 3, 2, tzinfo=UTC)
+    updated = {"outcome": "updated", "version": "0.2.0", "from_version": "0.1.0"}
     await record_result(
-        session,
-        ReportedResult(
-            id=uuid.uuid7(), outcome="updated", version="0.2.0", from_version="0.1.0", happened_at=happened_at
-        ),
+        session, ReportedResult.model_validate({"id": uuid.uuid7(), "happened_at": happened_at} | updated)
     )
     undone = {"action": Action.UNDO, "outcome": "done"}
     await record_going_back(session, ReportedGoBack(id=uuid.uuid7(), happened_at=happened_at, **undone))

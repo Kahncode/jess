@@ -68,16 +68,17 @@ From `setup-backups.js`:
   leave it out again).
 - The one that turns speech into text (the cheapest until you pick another, priced for an hour of talking).
 - The one that reads aloud, then its voice (left out until you pick one, priced for a brief, with Listen to try it).
-- Under Models by use the one of each kind of work, each with its price and Change, which opens OpenRouter's list with a
-  price on each (`web/src/routes/models/`; main, conversation, planning and research on the web list only models that
-  can call Jess's functions).
+- Under Models by use the one of each kind of work, each with its price and Change, which opens the list of every
+  place's models with a price on each (`web/src/routes/models/`; main, conversation, planning and research on the web
+  list only models that can call Jess's functions).
 - Under Tools, what searches the web, Jess itself or the model provider, paid (`web-search.tsx`), and where Jess goes
   out from, with Change (`home-route-row.tsx`; [Browse from home](web-connections.md#browse-from-home)).
 - The month's cost and its limit.
 - The limits of the spaces, and of the projects and automations that have one.
 
-A price is OpenRouter's, turned into dollars per million words at three words for four tokens, and rounded to two
-figures. Without a model, it opens the onboarding's step.
+Each line shows and changes the first model of its [list](models.md#models-and-costs); the rest of the list isn't shown,
+and the only key asked for is OpenRouter's. A price is the one the API gives, turned into dollars per million words
+at three words for four tokens, and rounded to two figures. Without a model, it opens the onboarding's step.
 
 ### How to work with me
 

@@ -13,7 +13,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.items.common import OPEN_STATUSES, ItemRef, Mode, Preset, Status
-from jess.commands.items.lists import ItemFilter, conditions
+from jess.commands.items.filters import ItemFilter, ViewFilter, conditions
 from jess.commands.pace.ratios import Ratios, corrected
 from jess.commands.pace.reading import read_ratios
 from jess.commands.planning.slack import LatestEnd, Slipping, latest_ends
@@ -179,9 +179,10 @@ class _Items:
         return Latest(id=row.id, title=row.title, ends_at=latest.at, due=due)
 
 
-async def read_timeline(session: AsyncSession, where: ItemFilter, now: datetime) -> Timeline:
+async def read_timeline(session: AsyncSession, where: ViewFilter, now: datetime) -> Timeline:
     items = await _read(session, now)
-    found = set((await session.execute(select(Item.id).where(*conditions(where)))).scalars())
+    narrowed = await conditions(session, ItemFilter(**dict(where)))
+    found = set((await session.execute(select(Item.id).where(*narrowed))).scalars())
     shown = [each for each in items.rows if each in found and _is_shown(items.rows[each], now)]
     tasks = [each for each in shown if items.rows[each].preset not in (Preset.PROJECT, *_GOALS)]
     projects = {each for each in shown if items.rows[each].preset == Preset.PROJECT and not items.is_done(each)}

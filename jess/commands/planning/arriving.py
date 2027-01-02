@@ -18,6 +18,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.markers import changes_marker
+from jess.commands.planning.allowed import DuringOff
 from jess.commands.planning.beside import Conflict, conflicts_among
 from jess.commands.planning.gathering import Horizon, in_weeks, task_block
 from jess.commands.planning.result import RefusedError
@@ -25,10 +26,10 @@ from jess.commands.planning.sources import read_blocks
 from jess.commands.planning.taken import for_every_space, taken_time
 from jess.commands.planning.tasks import Wanted, read_wanted
 from jess.commands.scheduling import spans
+from jess.commands.scheduling.inheritance import read_placed
 from jess.commands.series import clock
 from jess.commands.time_off.off import off_times
 from jess.commands.zones import NoTimeZoneError
-from jess.db.models import Item
 from jess.db.planning_models import NewTask, PlanRun, SeenConflict
 from jess.db.user import require_user
 from jess.jobs import defer_at
@@ -141,9 +142,10 @@ async def _on_something_new(session: AsyncSession, horizon: Horizon, now: dateti
         return False
     busy = for_every_space(await taken_time(session, horizon.starts_at, horizon.ends_at))
     off = await off_times(session, spans.Span(horizon.starts_at, horizon.ends_at), horizon.zone)
-    query = select(Item.id, Item.space_id).where(Item.id.in_({each.item_id for each in here}))
-    spaces = {item_id: off.of(space_id) for item_id, space_id in await session.execute(query)}
-    found = conflicts_among(here, busy, now, spaces)
+    wanted = await read_wanted(session, horizon.first, horizon.weeks, horizon.zone) if off.found else ()
+    during = DuringOff(off, {each.id: each for each in wanted})
+    closed = {each.id: during.closed(each) for each in await read_placed(session, {each.item_id for each in here})}
+    found = conflicts_among(here, busy, now, closed)
     return not {each.key for each in found} <= await seen(session, now)
 
 

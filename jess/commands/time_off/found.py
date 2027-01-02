@@ -31,6 +31,8 @@ from jess.db.time_off_models import TimeOffLook
 from jess.db.user import require_user
 
 KIND = "time_off.found"
+# The card of the rules (`jess.commands.proposals.time_off`)
+RULES_KIND = "time_off.rules"
 _MOST_NAMED = 2
 _NAME = 40
 
@@ -150,7 +152,7 @@ class CloseFound(Command[None]):
 
     async def apply(self, session: AsyncSession) -> Done[None]:
         query = select(Decision).where(
-            Decision.id == self.decision_id, Decision.kind == KIND, Decision.state == DecisionState.OPEN
+            Decision.id == self.decision_id, Decision.kind.in_((KIND, RULES_KIND)), Decision.state == DecisionState.OPEN
         )
         if (row := (await session.execute(query.with_for_update())).scalar_one_or_none()) is not None:
             await close(session, row, DecisionState.DISMISSED, None)

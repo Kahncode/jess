@@ -13,12 +13,13 @@ from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import func, not_, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.layer import CommandError
 from jess.commands.runs.leases import HeldRun
+from jess.commands.runs.parking import goes_on
 from jess.commands.runs.registry import RunResult, every_routine
 from jess.commands.skills.recorded import content_of, now_named
 from jess.db.routine_models import RoutinePart, RoutineRun, RoutineRunPart
@@ -132,11 +133,9 @@ async def failing(session: AsyncSession, row: SkillRow) -> list[WentWrong]:
     """The last two that went wrong, the latest first. Empty: it isn't failing."""
     ended = or_(
         SkillUse.corrected.is_not(None),
-        # One that asked you something goes on in another run, which carries its uses
+        # One that asked you, or whose models rest, goes on in another run, which carries its uses
         # And one that tried again after a correction only shows it is right once you had nothing to say of the next
-        (Run.status == "finished")
-        & (Run.result != RunResult.NEEDS_YOU)
-        & (SkillUse.retry.is_(False) | (Run.result == RunResult.FAILED)),
+        (Run.status == "finished") & not_(goes_on()) & (SkillUse.retry.is_(False) | (Run.result == RunResult.FAILED)),
     )
     query = (
         select(SkillUse.run_id, SkillUse.corrected, Run.result)
@@ -183,7 +182,7 @@ async def note_correction(session: AsyncSession, held: HeldRun, name: str, said:
 
 
 async def carry_uses(session: AsyncSession, of: UUID, to: UUID) -> None:
-    """A run that goes on from your answer still follows what the one that asked had read."""
+    """A run that goes on from another, as from your answer, still follows what that one had read."""
     columns = ("skill", "user_id", "digest", "seen", "routine", "retry")
     uses = select(SkillUse.__table__.c["skill"], *(SkillUse.__table__.c[name] for name in columns[1:]))
     for row in (await session.execute(uses.where(SkillUse.run_id == of))).mappings():

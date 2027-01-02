@@ -9,7 +9,7 @@ from uuid import UUID
 import pytest
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from pydantic import BaseModel, HttpUrl
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from jess.agents.background import AgentTask, in_background
 from jess.agents.tracing import start_tracing, stop_tracing
@@ -27,6 +27,7 @@ from jess.commands.runs.parking import Parked
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.undo import undo
 from jess.db.database import Database
+from jess.db.model_models import ModelRest
 from jess.db.models import Decision
 from jess.db.time_models import Run
 from jess.jobs import Work, defer
@@ -178,3 +179,32 @@ async def test_traces_are_off_unless_set_and_leave_out_what_was_said(desk: Model
     told = "".join(each.to_json() for each in spans)
     assert "cedar/large" in told
     assert not [words for words in ("Which day suits?", "Friday", "Pick a day") if words in told]
+
+
+async def test_when_its_models_all_rest_a_run_waits_and_goes_on_by_itself_from_where_it_was(
+    desk: ModelDesk, settings: JessSettings
+) -> None:
+    desk.outside.answers = [calls("items_search", query="day"), 429, calls("final_result", day="Friday")]
+    first = await start(desk)
+    await work(settings)
+    (waits,) = await runs(desk)
+    assert (waits.status, waits.result) == ("finished", "silent")
+    assert "The first is back at" in (waits.output or "")
+    async with desk.database.transaction(user_id=desk.user) as session:
+        wake = text("SELECT scheduled_at FROM procrastinate_jobs WHERE task_name = 'runs.go_on_rested'")
+        (at,) = (await session.scalars(wake)).all()
+        until = await session.scalar(select(ModelRest.until))
+    assert at == until
+
+    # Sooner than its time, as the clock can't be turned
+    await desk.back()
+    for _ in range(2):  # woken twice, it goes on once
+        async with desk.database.transaction(user_id=desk.user) as session:
+            await defer(session, parking.go_on_rested, run_id=str(first))
+    await work(settings)
+    await work(settings)
+
+    _, second = await runs(desk)
+    assert (second.resumes_run_id, second.result, second.output) == (first, "deliver", "Friday")
+    _, before, after = (json.loads(each.content)["messages"] for each in desk.outside.calls)
+    assert after[: len(before)] == before

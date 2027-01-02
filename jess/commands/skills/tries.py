@@ -11,12 +11,13 @@ What became of Jess's own fixes of a skill (D198): how many in a row didn't help
 from dataclasses import dataclass
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, or_, select
+from sqlalchemy import ColumnElement, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from jess.commands.decisions.views import DecisionState
 from jess.commands.library.drafts import DraftKind, DropDraft
+from jess.commands.runs.parking import goes_on
 from jess.commands.runs.registry import RunResult
 from jess.commands.skills.recorded import content_of
 from jess.db.library_models import LibraryChange, LibraryDraftFile
@@ -60,7 +61,7 @@ async def _went_well(session: AsyncSession, name: str, version: str) -> bool:
         .join(Run, Run.id == SkillUse.run_id)
         .where(SkillUse.skill == name, SkillUse.digest == version)
         .where(SkillUse.corrected.is_(None), SkillUse.retry.is_(False), Run.status == "finished")
-        .where(Run.result.not_in([RunResult.FAILED, RunResult.NEEDS_YOU]))
+        .where(Run.result != RunResult.FAILED, not_(goes_on()))
     )
     return (await session.execute(query.limit(1))).first() is not None
 
