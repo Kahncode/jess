@@ -51,6 +51,7 @@ _FOR_RUNS = frozenset({Kind.API_KEY, Kind.BOT_TOKEN})
 class Policy(BaseModel):
     reach: Reach
     hosts: list[str]
+    domains: list[str]
     keys: list[GivenKey]
 
 
@@ -72,7 +73,7 @@ class EgressRuns:
             raise EgressNotAllowedError
         self._revoked.check(asked.lease)
         keys = [self._given(asked.user, key) for key in asked.keys]
-        policy = Policy(reach=asked.reach, hosts=asked.hosts, keys=keys)
+        policy = Policy(reach=asked.reach, hosts=asked.hosts, domains=asked.domains, keys=keys)
         self._config(asked.user, policy)  # raises for a key that can't go to its hosts
         if asked.effect is not None:
             # Last, as it uses the yes up: a second browser is never opened for it
@@ -150,7 +151,8 @@ class EgressRuns:
         return [key for key in known.policy.keys if host in self._opened(known.user, key).allowed_hosts]
 
     def _config(self, user: UUID, policy: Policy) -> dict[str, object]:
-        return config_for(policy.reach, policy.hosts, [self._opened(user, key) for key in policy.keys])
+        keys = [self._opened(user, key) for key in policy.keys]
+        return config_for(policy.reach, policy.hosts, keys, policy.domains)
 
     def _given(self, user: UUID, key: RunKey) -> GivenKey:
         given = GivenKey(key.secret_id, key.connection, _random("jess-placeholder-"), _random("jess-stage-"))

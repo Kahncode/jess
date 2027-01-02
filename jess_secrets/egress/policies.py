@@ -19,6 +19,7 @@ with named hosts may use these methods and that one alone, so no other escapes t
 
 import hashlib
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from uuid import UUID
 
@@ -27,7 +28,7 @@ from shared.egress_contract import Reach
 
 type Rules = list[dict[str, object]]
 
-_HTTPS_PORT = 443
+_HTTP_PORT, _HTTPS_PORT = 80, 443
 _METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "QUERY"]
 
 
@@ -48,11 +49,12 @@ class OpenedKey:
     allowed_hosts: frozenset[str]
 
 
-def config_for(reach: Reach, hosts: list[str], keys: list[OpenedKey]) -> dict[str, object]:
+def config_for(reach: Reach, hosts: list[str], keys: list[OpenedKey], domains: Sequence[str] = ()) -> dict[str, object]:
     """The proxy's config for a run. Raises `EgressNotAllowedError` for a key that may not go to all of the run's hosts."""
     secrets = [entry for key in keys for entry in _entries(key, hosts)]
     # Always there: without `rules`, the proxy would let everything through
     rules: Rules = [{"host": "*"}] if reach is Reach.EXTERNAL else [rule for host in hosts for rule in _allowed(host)]
+    rules += [rule for domain in domains for rule in _all_of(domain)]
     config: dict[str, object] = {"rules": rules, "secrets": secrets, "transforms": []}
     digest = hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()
     return {"config_hash": f"sha256:{digest}", **config}
@@ -80,6 +82,12 @@ def _swap(old: str, new: str, rules: Rules, *, require: bool = False) -> dict[st
 def _allowed(host: str) -> Rules:
     name, port = _split(host)
     return [{"host": name, "ports": [port], "methods": [*_METHODS, "CONNECT"]}]
+
+
+def _all_of(domain: str) -> Rules:
+    """It and every host under it, at the web's ports."""
+    ports, methods = [_HTTP_PORT, _HTTPS_PORT], [*_METHODS, "CONNECT"]
+    return [{"host": name, "ports": ports, "methods": methods} for name in (domain, f"*.{domain}")]
 
 
 def _at(hosts: list[str]) -> Rules:

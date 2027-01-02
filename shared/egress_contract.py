@@ -11,6 +11,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, Field, model_validator
 
+from shared.domains import registrable
 from shared.effect_contract import Claim
 from shared.forward_contract import RunLease
 from shared.secrets_contract import Connection, Data, Host
@@ -46,11 +47,20 @@ class StartEgress(Data):
     keys: list[RunKey] = Field(default_factory=list, max_length=20)
     # The effect it is opened for, as a browser's: `secrets` gives it for what you allowed alone, and once
     effect: Claim | None = None
+    # With an effect alone, domains someone registered: each with all the hosts under it, at the web's two ports. A
+    # redirect to one of them can't be asked about first
+    domains: list[Host] = Field(default_factory=list, max_length=20)
 
     @model_validator(mode="after")
     def _only_named_has_hosts(self) -> Self:
         if (self.reach is Reach.NAMED) != bool(self.hosts) or (self.keys and self.reach is not Reach.NAMED):
             msg = "hosts go with `named` and nothing else, and keys with hosts"
+            raise ValueError(msg)
+        if self.domains and (self.reach is not Reach.NAMED or self.keys or self.effect is None):
+            msg = "domains go with an effect and named hosts, and never with keys"
+            raise ValueError(msg)
+        if any(registrable(each, private=True) != each for each in self.domains):
+            msg = "a domain is one that someone registered"
             raise ValueError(msg)
         return self
 

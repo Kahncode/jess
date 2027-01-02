@@ -5,7 +5,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid7
 
 import httpx2
 from fastapi import FastAPI
@@ -83,3 +83,11 @@ class FakeVault(SecretsClient):
 
     async def forget_events(self, up_to: int) -> None:
         self.waiting = [event for event in self.waiting if event.seq > up_to]
+
+
+def a_yes(user: UUID, host: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    """To one thing on a website: the grant, as Jess passes it on, and the claim of its effect."""
+    same = {"action": "website.act", "target": f"https://{host}/", "version": None, "digest": "0" * 64}
+    grant = same | {"id": str(uuid7()), "user": str(user), "connection": "jess", "expires_at": "2999-01-01T00:00:00Z"}
+    about = {"reaches_others": True, "undoable": False, "tainted": True, "answers_you": False}
+    return grant, same | about | {"space": str(uuid7()), "grant": grant["id"]}

@@ -10,6 +10,8 @@ LIMITS = Limits(seconds=900, memory_mb=1024, processes=200, output_kb=256, files
 
 
 @cache
-def program() -> str:
-    """Its code, for `python3 -c`."""
-    return files(__name__).joinpath("browse.py").read_text(encoding="utf-8")
+def command() -> tuple[str, ...]:
+    """Its code, for Python, and what it asks of each control, for the page."""
+    here = files(__name__)
+    browse, described = (here.joinpath(name).read_text(encoding="utf-8") for name in ("browse.py", "described.js"))
+    return "python3", "-c", browse, described

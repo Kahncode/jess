@@ -14,6 +14,7 @@ import json
 import os
 import re
 import socket
+import sys
 from contextlib import suppress
 from enum import StrEnum
 from pathlib import Path
@@ -33,25 +34,8 @@ _FOUND = (
     "a[href], button, input:not([type=hidden]), select, textarea, summary, [contenteditable=true], [role=button],"
     " [role=link], [role=checkbox], [role=radio], [role=tab], [role=option], [role=combobox]"
 )
-_DESCRIBED = """(each) => {
-  const tag = each.tagName.toLowerCase(), type = (each.type || "").toLowerCase(), role = each.getAttribute("role");
-  const kind = tag === "select" ? "choice" : type === "file" ? "file"
-    : ["checkbox", "radio"].includes(type) ? type : ["submit", "button", "image", "reset"].includes(type) ? "button"
-    : tag === "input" || tag === "textarea" || each.isContentEditable ? "text" : tag === "a" ? "link" : role || "button";
-  const label = [...(each.labels || [])].map((one) => {
-    const own = one.cloneNode(true);
-    own.querySelectorAll("select, textarea").forEach((inner) => inner.remove());
-    return own.textContent;
-  }).join(" ");
-  const said = each.getAttribute("aria-label") || label || each.placeholder || (kind === "button" && each.value)
-    || each.innerText || each.title || each.alt || each.name || "";
-  return {
-    kind, name: said, needed: !!each.required, off: !!each.disabled,
-    value: type === "password" ? "" : ["checkbox", "radio"].includes(type) ? String(each.checked)
-      : tag === "select" ? [...each.selectedOptions].map((one) => one.label).join(", ") : kind === "text" ? each.value || "" : "",
-    options: tag === "select" ? [...each.options].map((one) => one.label) : [],
-  };
-}"""
+# What a control is, in the page's own language: described.js
+_DESCRIBED = sys.argv[1]
 
 
 class CantError(Exception):
@@ -75,6 +59,8 @@ class Browsing:
         self._saved: list[str] = []
         self._saving: set[asyncio.Task[None]] = set()
         self._sent = 0
+        # By frame, the last host it had
+        self._last: dict[Frame, str] = {}
 
     async def serve(self) -> None:
         reader, self._writer = await asyncio.open_connection(sock=self._channel, limit=_LINE)
@@ -173,7 +159,7 @@ class Browsing:
         with suppress(Error):
             await self._there.wait_for_load_state("networkidle", timeout=_QUIET_MS)
         # A redirect isn't asked about first: the proxy refuses what isn't the site's, and here it isn't read either
-        host = _host(self._there.url)
+        host = _writer(self._there.url)
         if host is not None and await self._ask(host, whole=True) != "site":
             self._refused.add(host)
             await self._there.goto("about:blank")
@@ -209,9 +195,20 @@ class Browsing:
     async def _is_the_site_s(self, frame: Frame) -> bool:
         if frame == self._there.main_frame:
             return True
-        host = _host(frame.url)
-        # One without an address is its page's own
-        return host is None or await self._ask(host, whole=True) == "site"
+        if (host := _writer(frame.url)) is not None:
+            return await self._ask(host, whole=True) == "site"
+        # One without an address was written by what it showed before, or by a page around it: all must be the site's
+        around: Frame | None = frame
+        while around is not None:
+            host = _writer(around.url) or self._last.get(around)
+            if host is not None and await self._ask(host, whole=True) != "site":
+                return False
+            around = around.parent_frame
+        return True
+
+    def _went(self, frame: Frame) -> None:
+        if (host := _writer(frame.url)) is not None:
+            self._last[frame] = host
 
     async def _may_go(self, route: Route, request: Request) -> None:
         host = _host(request.url)
@@ -243,6 +240,7 @@ class Browsing:
 
     def _opened(self, page: Page) -> None:
         self._page = page
+        page.on("framenavigated", self._went)
         page.on("dialog", self._answer)
         page.on("download", self._save)
         page.on("close", self._closed)
@@ -281,6 +279,11 @@ def _is_a_whole_page(request: Request) -> bool:
     except Error:
         # A new window's first page has no frame yet
         return True
+
+
+def _writer(address: str) -> str | None:
+    """The host whose page wrote what is shown there. None: the address doesn't say."""
+    return _host(address.removeprefix("blob:"))
 
 
 def _host(address: str) -> str | None:

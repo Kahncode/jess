@@ -137,8 +137,7 @@ async def browser(call: Call, step: Step) -> Result:
     if (site := call.held.website) is None:
         raise NoWebsiteError
     page = await _done(site, step)
-    site.page = page
-    site.refused.update(page.refused)
+    site.saw(page)
     return Result(f"{_did(step)}: {page.address[:_SAID]}", page, output=_refused(page))
 
 

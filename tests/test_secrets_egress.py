@@ -21,7 +21,7 @@ from jess_secrets.egress.probe import probe
 from jess_secrets.vault import Vault
 from shared.egress_contract import Reached, ReachResult
 from shared.secrets_contract import Kind
-from tests.secrets_service import TOKEN, client_of, details
+from tests.secrets_service import TOKEN, a_yes, client_of, details
 
 CREDENTIAL = "the-proxy-s-credential"
 USER = UUID("01900000-0000-7000-8000-000000000001")
@@ -81,7 +81,7 @@ async def test_jess_and_the_proxy_each_open_their_own_routes_alone(service: Serv
 
 async def test_a_browsers_way_out_takes_a_yes_once_and_widens_while_it_lasts(service: Service) -> None:
     """A page may ask for many parts, and no other run's list grows: neither one with a key, nor one that was stopped."""
-    grant, claim = _yes()
+    grant, claim = a_yes(USER, HOST)
     browser = asked(jess_tools=True, effect=claim)
     assert (await service.call("POST", "/egress", browser)).status_code == 403
     assert (await service.call("POST", "/egress", browser | {"effect": claim | {"grant": None}})).status_code == 403
@@ -107,10 +107,13 @@ async def test_a_browsers_way_out_takes_a_yes_once_and_widens_while_it_lasts(ser
     [
         {"reach": "external", "hosts": [], "jess_tools": True},
         {"lease": lease(lasts=-1)},
+        # Whole domains go with an effect, and are one owner's
+        {"domains": ["example.com"]},
+        {"domains": ["co.uk"], "effect": a_yes(USER, HOST)[1]},
     ],
 )
 async def test_a_way_out_a_run_may_not_have_is_refused(service: Service, changes: dict[str, Any]) -> None:
-    assert (await service.call("POST", "/egress", asked(**changes))).status_code in {403, 409}
+    assert (await service.call("POST", "/egress", asked(**changes))).status_code in {403, 409, 422}
 
 
 async def test_only_an_outside_service_s_key_goes_to_a_run_and_only_to_its_hosts(service: Service) -> None:
@@ -203,11 +206,3 @@ async def test_what_a_run_reached_is_recorded_once_then_forgotten(
     assert [(each.run_id, each.host, each.method, each.result, each.status) for each in kept] == [
         (each.run, HOST, "GET", each.result.value, each.status) for each in waiting
     ]
-
-
-def _yes() -> tuple[dict[str, Any], dict[str, Any]]:
-    """To one thing on a website: the grant, as Jess passes it on, and the claim of its effect."""
-    same = {"action": "website.act", "target": f"https://{HOST}/", "version": None, "digest": "0" * 64}
-    grant = same | {"id": str(uuid7()), "user": str(USER), "connection": "jess", "expires_at": "2999-01-01T00:00:00Z"}
-    about = {"reaches_others": True, "undoable": False, "tainted": True, "answers_you": False}
-    return grant, same | about | {"space": str(uuid7()), "grant": grant["id"]}

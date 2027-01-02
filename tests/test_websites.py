@@ -11,7 +11,6 @@ import pytest
 from sqlalchemy import text
 
 from jess.agents import website_doer
-from jess.browser.hosts import MOST_PARTS, Is, what_is
 from jess.browser.interface import BrowserGoneError, Control, Page
 from jess.commands.decisions.views import DecisionView, read_decision
 from jess.commands.effects.actions import EffectFailedError
@@ -182,10 +181,15 @@ async def test_a_page_cannot_add_an_action(desk: EffectDesk, site: Site) -> None
     assert site.did == [("open", ADDRESS)]
 
 
-@pytest.mark.parametrize("how", ["the browser is gone", "it was stopped"])
-async def test_one_interrupted_is_not_sure_and_is_not_tried_again(desk: EffectDesk, site: Site, how: str) -> None:
+@pytest.mark.parametrize(
+    ("how", "answer"),
+    [("the browser is gone", "unsure"), ("the browser is gone", "not_done"), ("it was stopped", "unsure")],
+)
+async def test_one_interrupted_is_not_sure_and_is_not_tried_again(
+    desk: EffectDesk, site: Site, how: str, answer: str
+) -> None:
     await desk.answer(await _asked(desk))
-    desk.model.answers = [*BOOKS, calls("final_result", outcome="unsure")]
+    desk.model.answers = [*BOOKS, calls("final_result", outcome=answer)]
     if how == "the browser is gone":
         site.gone = True
         await desk.carry_out()
@@ -270,29 +274,3 @@ def test_a_page_is_given_the_files_you_approved_as_they_were() -> None:
     for changed in ({"cv.txt": b"Ada, and more"}, {}):
         with pytest.raises(EffectFailedError):
             website_doer.approved(changed, [given])
-
-
-@pytest.mark.parametrize(
-    ("host", "whole", "expected"),
-    [
-        ("forms.example.com", True, Is.SITE),
-        ("pay.example.com", True, Is.SITE),
-        ("desk.example.net", True, Is.SITE),
-        ("cdn.example.org", False, Is.PART),
-        ("cdn.example.org", True, Is.NO),
-        ("forms.example.com:8443", True, Is.NO),
-        # Another's site at the same host of sites
-        ("evil.github.io", True, Is.NO),
-        ("10.0.0.1", False, Is.NO),
-        ("169.254.169.254:80", False, Is.NO),
-        ("localhost:80", False, Is.NO),
-        ("postgres", False, Is.NO),
-    ],
-)
-def test_which_addresses_an_action_may_use(host: str, whole: bool, expected: Is) -> None:  # noqa: FBT001
-    sites = ("forms.example.com", "desk.example.net", "ada.github.io")
-    assert what_is(host, sites, 0, whole=whole) is expected
-
-
-def test_the_parts_of_a_page_have_a_limit() -> None:
-    assert what_is("cdn.example.org", (), MOST_PARTS, whole=False) is Is.NO

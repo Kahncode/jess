@@ -79,6 +79,6 @@ def settle(ending: Ending, site: OnAWebsite) -> None:
     """Returns when it was done. `EffectFailedError`: it wasn't. `CantTellError`: nobody knows."""
     if ending.outcome == "done":
         return
-    if (ending.outcome == "unsure" and site.begun) or site.sent:
+    if (ending.outcome == "unsure" and site.begun) or site.may_have_sent:
         raise CantTellError
     raise EffectFailedError(_WORDS[ending.why or Why.OTHER])

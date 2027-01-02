@@ -39,6 +39,17 @@ def what_is(host: str, sites: Collection[str], parts: int, *, whole: bool) -> Is
     return Is.PART if not whole and port in _WEB_PORTS and parts < MOST_PARTS else Is.NO
 
 
+def open_at_first(sites: Collection[str]) -> tuple[list[str], list[str]]:
+    """
+    The hosts and the domains that are the site's, as `what_is` says, for the run's list (`StartEgress`).
+
+    All at once: a browser asks about an address before its request, and never about the one a redirect leads to.
+    """
+    names = {each.partition(":")[0] for each in sites}
+    hosts = {*sites, *names, *(f"{each}:{_HTTP}" for each in names)}
+    return sorted(hosts), sorted(filter(None, {registrable(each, private=True) for each in names}))
+
+
 def _is_on_the_web(name: str, port: str) -> bool:
     try:
         checked(f"http://{name}:{port or _HTTP}/")

@@ -26,17 +26,26 @@ class OnAWebsite:
     clicked: bool = False
     # How often the browser had sent something by then
     sent_before: int = 0
+    # A step that may do something was begun, and no page came after it: nobody knows what it did
+    in_doubt: bool = False
     # The addresses the pages asked for and were refused, all along
     refused: set[str] = field(default_factory=set)
 
     def begin(self) -> None:
+        """Before each step that may do something there."""
         if not self.begun:
             self.begun, self.sent_before = True, self.page.sent if self.page else 0
             self.acts()
+        self.in_doubt = True
+
+    def saw(self, page: Page) -> None:
+        """The page after a step, which says how often something was sent."""
+        self.page, self.in_doubt = page, False
+        self.refused.update(page.refused)
 
     @property
-    def sent(self) -> bool:
-        return self.begun and self.page is not None and self.page.sent > self.sent_before
+    def may_have_sent(self) -> bool:
+        return self.in_doubt or (self.begun and self.page is not None and self.page.sent > self.sent_before)
 
     def says(self, words: str) -> bool:
         """Whether the page says this now, and didn't before the last click."""

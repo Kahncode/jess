@@ -32,7 +32,7 @@ that answer holds the keys' values, and the proxy's is refused everywhere else.
 | Policy | Reaches |
 | --- | --- |
 | `none` | nothing |
-| `named` | the hosts listed for the run, on their port, 443 unless another is named |
+| `named` | the hosts listed for the run, on their port, 443 unless another is named. For [an approved action on a website](website-actions.md#what-a-page-cant-do), also whole domains, at ports 80 and 443 |
 | `external` | any public address, with no key. Refused by `secrets` when the run has any of Jess's tools |
 
 Whatever the policy, no private, loopback, link-local, carrier-grade, tailnet or metadata address, nor `192.0.2.0/24`,

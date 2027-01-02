@@ -12,7 +12,7 @@ services:
       - ../tests/sandbox/site.py:/site.py:ro
     networks:
       web:
-        aliases: [forms.example.com]
+        aliases: [forms.example.com, www.example.com, ads.example.net]
   egress:
     networks: {web: {}}
 networks:

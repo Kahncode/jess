@@ -15,11 +15,13 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
-from jess.browser.hosts import Is, what_is
-from jess.browser.in_sandbox import LIMITS, program
+from jess.browser.hosts import Is, open_at_first, what_is
+from jess.browser.in_sandbox import LIMITS, command
 from jess.browser.interface import BrowserGoneError, Page, StepFailedError
+from jess.commands.refused import CommandError
 from jess.commands.runs.leases import HeldRun
 from jess.commands.workspaces.way_out import way_out
+from jess.db.fencing import RunStoppedError
 from jess.sandbox.client import Ended, Program
 from jess.sandbox.running import run_program
 from shared.core.logging import get_logger
@@ -57,6 +59,7 @@ class LocalBrowser:
         self._to_say: asyncio.Queue[bytes | None] = asyncio.Queue()
         self._waiting: dict[int, asyncio.Future[_Said]] = {}
         self._ready: asyncio.Future[_Said] = asyncio.get_running_loop().create_future()
+        self._allowing = set[asyncio.Task[None]]()
         self._number = 0
         self._running: asyncio.Task[Ended] | None = None
 
@@ -130,6 +133,8 @@ class LocalBrowser:
 
     async def stop(self) -> None:
         """Its processes are gone when it returns, or about to be: the connection they live by is closed."""
+        for each in self._allowing:
+            each.cancel()
         if self._running is not None:
             self._running.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
@@ -146,20 +151,37 @@ class LocalBrowser:
         except ValidationError:
             return None
         if said.asks is not None:
-            found = await self._what_is(said.asks, whole=said.whole)
-            return json.dumps({"key": said.key, "is": found}).encode()
+            return self._what_is(said.asks, said.key, whole=said.whole)
         waiting = self._ready if said.ready else self._waiting.pop(said.id or 0, None)
         if waiting is not None and not waiting.done():
             waiting.set_result(said)
         return None
 
-    async def _what_is(self, host: str, *, whole: bool) -> Is:
+    def _what_is(self, host: str, key: str, *, whole: bool) -> bytes | None:
+        """The answer, or None: it follows once the proxy knows the host, and holds up no other meanwhile."""
         found = what_is(host, self._sites, len(self._parts), whole=whole)
-        if found is not Is.NO and host not in self._parts and host not in self._sites:
-            self._parts.add(host)
+        if found is not Is.PART:
+            return _is(key, found)
+        self._parts.add(host)
+        allowing = asyncio.create_task(self._allow(host, key))
+        self._allowing.add(allowing)
+        allowing.add_done_callback(self._allowing.discard)
+        return None
+
+    async def _allow(self, host: str, key: str) -> None:
+        try:
             await self._held.client.widen_egress(self._held.lease(), [host])
-            await asyncio.sleep(_PROXY_KNOWS_AFTER)
-        return found
+        except (CommandError, RunStoppedError) as error:
+            # The page goes without it
+            get_logger().warning("A part of a page can't be allowed", error=type(error).__name__)
+            self._to_say.put_nowait(_is(key, Is.NO))
+            return
+        await asyncio.sleep(_PROXY_KNOWS_AFTER)
+        self._to_say.put_nowait(_is(key, Is.PART))
+
+
+def _is(key: str, found: Is) -> bytes:
+    return json.dumps({"key": key, "is": found}).encode()
 
 
 @asynccontextmanager
@@ -173,13 +195,20 @@ async def local_browser(
     """
     user = held.record.user_id
     assert user is not None  # noqa: S101 - a run is someone's
+    hosts, domains = open_at_first(sites)
     asked = StartEgress(
-        user=user, lease=held.lease(), reach=Reach.NAMED, jess_tools=True, hosts=sorted(sites), effect=effect
+        user=user,
+        lease=held.lease(),
+        reach=Reach.NAMED,
+        jess_tools=True,
+        hosts=hosts,
+        domains=domains,
+        effect=effect,
     )
     browser = LocalBrowser(held, sites)
     async with way_out(held, asked) as out:
         files = {f"{UPLOADS}{name.rpartition('/')[2]}": content for name, content in uploads.items()}
-        going = Program(("python3", "-c", program()), files, limits=LIMITS, way_out=out.token, browser=True)
+        going = Program(command(), files, limits=LIMITS, way_out=out.token, browser=True)
         try:
             await browser.start(going)
             yield browser

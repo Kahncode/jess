@@ -117,6 +117,21 @@ def test_a_run_reaches_its_own_hosts_alone_while_another_runs(bench: Bench) -> N
     assert outcomes[second.lease.run, host] is ReachResult.REFUSED
 
 
+def test_a_domain_is_all_its_hosts_at_the_web_s_ports_and_no_other(bench: Bench) -> None:
+    run = bench.run("forms.example.com", domains=("example.com",))
+    # Nothing answers there in these tests: 502 is let through, 403 isn't
+    answers = {
+        "example.com": 502,
+        "www.example.com": 502,
+        "a.b.example.com": 502,
+        "notexample.com": 403,
+        "example.com.example.org": 403,
+        f"www.example.com:{bench.secrets_port}": 403,
+    }
+    assert {host: run.get(host).status for host in answers} == answers
+    assert {host: run.get_in_clear(host if ":" in host else f"{host}:80").status for host in answers} == answers
+
+
 def test_nobody_passes_without_a_run_s_token(bench: Bench) -> None:
     host = bench.outside.at(API)
     run = bench.run(host)

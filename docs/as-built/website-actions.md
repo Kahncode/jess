@@ -28,7 +28,7 @@ what was tried first: [sandbox-spikes.md](../research/sandbox-spikes.md).
 | `done`, with the page's words that say so | clicked, and the page says these words now and didn't before | `done` |
 | `done` | clicked nothing, or the page doesn't say them | the model is asked once more |
 | `not_done` | sent nothing since it began to fill in | `failed`, with why in Jess's own words |
-| `not_done` | sent something since | `uncertain` |
+| `not_done` | sent something since, or its last step that may do something gave no page | `uncertain` |
 | `unsure` | filled in or clicked something | `uncertain` |
 | nothing: stopped, cut short, out of time | filled in or clicked something | `uncertain` |
 
@@ -46,16 +46,18 @@ What the site gave to download, and a picture of the last page, are kept with th
   as any page's.
 - **Lead elsewhere.** `jess/browser/hosts.py` says what each address is:
   - the site's own, those of the same owner (`pay.example.com` for `forms.example.com`) and those on the card: pages
-    are opened and read, and things are sent there;
+    are opened and read, and things are sent there. The run's list has all of them from its start, at ports 80 and 443
+    (`StartEgress.domains`), as nothing asks before a redirect;
   - another public one: only parts of a page, such as a picture or a script, 60 at most. Only reads go there, and no
-    page of it is opened or read, in a frame either. A script of the site may still put what it knows in the address of
-    a part: that is at most what you approved for the site;
+    page of it is opened or read, in a frame either. A frame without an address (`about:srcdoc`, `data:`) is read only
+    when it never showed another site's page, and no page around it is another's. A script of the site may still put
+    what it knows in the address of a part: that is at most what you approved for the site;
   - one inside a network, or on another port: nothing. The proxy checks it again once the name is resolved, and a
     redirect as any request.
   - Those refused are shown to the model, and kept in what the run recorded (`refused`).
 - **Find a browser without your yes.** `secrets` opens the way out for an unused grant alone, and uses it up
-  (`StartEgress.effect`). Only then can the run's list of hosts grow (`widen_egress`), 100 at most, and never for a run
-  with a key.
+  (`StartEgress.effect`). Only then can it have whole domains, and its list of hosts grow (`widen_egress`), 100 at most.
+  Never for a run with a key.
 
 ## The browser in the sandbox
 
@@ -79,8 +81,10 @@ built yet.
 ## Tests
 
 - `tests/test_websites.py`: from the request to each end, with a browser that is a stand-in; a page that gives orders to
-  a model that follows them; an interruption and a Stop; which runs have the browser; which addresses it may use.
+  a model that follows them; an interruption and a Stop; which runs have the browser.
+- `tests/test_browser.py`: which addresses it may use, and that a page's parts are allowed together.
 - `tests/test_secrets_egress.py`: a yes opens one way out, which grows within its limits.
 - `python -m jess sandbox-probe` tries the [rules of a run](sandbox.md#what-a-run-cant-do) in a browser's too.
 - `tests/sandbox/website.py`, in CI's `stack` job, on the real containers: a form filled and sent once on a test site, a
-  redirect and a form to addresses inside a network, nothing kept between sessions, and Stop.
+  redirect to another host of the site, a redirect and a form to addresses inside a network, another site's frame that
+  isn't read, nothing kept between sessions, and Stop.

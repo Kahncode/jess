@@ -4,7 +4,7 @@ One approved thing on a website, on the real containers: Chromium in the sandbox
 
     python -m tests.sandbox.website docker compose --env-file <.env> -f deploy/compose.yaml -f tests/sandbox/website.yaml
 
-Jess makes four effects in the `api` container (`website_inside.py`): it sends a form, is led to an address inside a
+Jess makes four effects in the `api` container (`website_inside.py`): it sends a form, whose answer is on another host of the site, is led to an address inside a
 network by a redirect and by a form, and is stopped. Each opens a new session.
 """
 
@@ -73,6 +73,8 @@ def _right(said: list[dict[str, object]], sent: list[dict[str, str]]) -> bool:
         and sent == [{"name": "Ada Example", "when": "Evening"}]
         # Nothing is kept from one session for the next
         and all("Your first visit. Nothing kept" in each for each in texts[:3])
+        # Another site's words aren't read, in a frame of its own either
+        and not any("Words of another site" in each for each in texts)
         # The addresses inside were refused, and are shown
         and "169.254.169.254:80" in texts[1]
         and "postgres:5432" in texts[2]
