@@ -12,7 +12,8 @@ Where everything is.
 | [as-built/](as-built/README.md)         | What is built so far, separate from the spec                               | To know what exists today                        |
 | research/                               | Evidence behind the design, dated and not kept current. Never instructions | When the spec cites it                           |
 
-Two conventions are deliberate here: reasons live in one log, [spec/decisions.md](spec/decisions.md), with its entries in [spec/decisions/](spec/decisions/), and the milestone plan lives in the repository. Issues are created from the plan.
+Two conventions are deliberate here: reasons live in one log, [spec/decisions.md](spec/decisions.md), with its entries
+in [spec/decisions/](spec/decisions/), and the milestone plan lives in the repository. Issues are created from the plan.
 
 ## Guides
 

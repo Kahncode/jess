@@ -1,8 +1,12 @@
 # Jess — Technical spec: overview and glossary
 
-How Jess is built. What it does is in the [features spec](../features/00-overview.md), and the reasons behind choices are in [decisions.md](../decisions.md). The [spec README](../README.md) explains citations such as [features §n] and [user-c §n].
+How Jess is built. What it does is in the [features spec](../features/00-overview.md), and the reasons behind choices
+are in [decisions.md](../decisions.md). The [spec README](../README.md) explains citations such as [features §n] and
+[user-c §n].
 
-Build order is in [00-implementation-plan.md](../../plan/00-implementation-plan.md). Open points are collected under "Backlog and spikes" in [07-bootstrap-backlog-ops.md](07-bootstrap-backlog-ops.md). Notes for the person running Jess (not build requirements) are in its appendix "Operating notes".
+Build order is in [00-implementation-plan.md](../../plan/00-implementation-plan.md). Open points are collected under
+"Backlog and spikes" in [07-bootstrap-backlog-ops.md](07-bootstrap-backlog-ops.md). Notes for the person running Jess
+(not build requirements) are in its appendix "Operating notes".
 
 ## Files
 

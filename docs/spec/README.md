@@ -1,6 +1,8 @@
 # How to use the Jess spec
 
-Read this before reading or changing anything in `spec/`. The rules for changing it are in the root [AGENTS.md](../../AGENTS.md), under Critical Rules, section 2 (and section 0 for personal data). Load only the files your task needs; don't read the whole spec "just in case".
+Read this before reading or changing anything in `spec/`. The rules for changing it are in the root
+[AGENTS.md](../../AGENTS.md), under Critical Rules, section 2 (and section 0 for personal data). Load only the files
+your task needs; don't read the whole spec "just in case".
 
 ## What each document is for
 
@@ -15,7 +17,8 @@ Read this before reading or changing anything in `spec/`. The rules for changing
 
 Inside a spec, a bare `§n` means a section of that same spec, whichever file it is in.
 
-In `research/`, tags such as [hermes], [nod] and [themes] mean the research file of that name: [hermes §9] there is [hermes.md](../research/hermes.md), the review of the product, not user C's setup.
+In `research/`, tags such as [hermes], [nod] and [themes] mean the research file of that name: [hermes §9] there is
+[hermes.md](../research/hermes.md), the review of the product, not user C's setup.
 
 ## Where to find things (technical spec)
 

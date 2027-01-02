@@ -1,6 +1,7 @@
 # Tables, as built
 
-The tables of Jess's database, by area. How to add one: [the database](../guides/database.md). The accounts and the row-level security they are under: [the backend](backend.md).
+The tables of Jess's database, by area. How to add one: [the database](../guides/database.md). The accounts and the
+row-level security they are under: [the backend](backend.md).
 
 - procrastinate's own tables (version 3.12) are beside these.
 - `worker_ticks`, `update_pause` and `engine_rests` are the instance's. All others are the user's.

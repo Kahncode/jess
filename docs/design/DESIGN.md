@@ -1,6 +1,7 @@
 # Design system
 
-The rules for how Jess looks and moves. Read this before designing, planning or changing any UI. See it working, in both modes, in the component gallery: `pnpm --dir web dev`, then <http://localhost:5173/gallery> (development builds only).
+The rules for how Jess looks and moves. Read this before designing, planning or changing any UI. See it working, in both
+modes, in the component gallery: `pnpm --dir web dev`, then <http://localhost:5173/gallery> (development builds only).
 
 | File | What it is |
 | --- | --- |
@@ -15,16 +16,23 @@ The rules for how Jess looks and moves. Read this before designing, planning or 
 | [icons/](../../web/design/icons/) | The app icons. Generated |
 | [design_system.py](../../scripts/design_system.py) | Writes `mockups.html` and `tokens.css`. `--check` fails when one is stale or a contrast pair is too low; [mockups.test.ts](../../web/tests/mockups.test.ts) fails when a script of the page throws or uses a name nothing defines |
 
-**To change something:** edit `tokens.json` or `components.css`, run `uv run scripts/design_system.py`, and look at the gallery in both modes. A new component or variant goes into the gallery in the same change as the code.
+**To change something:** edit `tokens.json` or `components.css`, run `uv run scripts/design_system.py`, and look at the
+gallery in both modes. A new component or variant goes into the gallery in the same change as the code.
 
-**To change a mockup:** edit its script in `web/design/src/mockups/`, run `uv run scripts/design_system.py`, then `pnpm --dir web test`, which reads the built page. The scripts load in alphabetical order and share their top-level names; what several groups of screens use goes in a `<group>-0-kit.js`, which loads before every screen.
+**To change a mockup:** edit its script in `web/design/src/mockups/`, run `uv run scripts/design_system.py`, then
+`pnpm --dir web test`, which reads the built page. The scripts load in alphabetical order and share their top-level
+names; what several groups of screens use goes in a `<group>-0-kit.js`, which loads before every screen.
 
-**Where it comes from:** fact's design system (`docs/web/design/DESIGN.md` in the fact repository). Jess keeps its structure: one accent, flat bordered surfaces, one radius, the spacing scale, the status colors and the pencil. The paper, the fonts, the sizes and the motion are Jess's own ([D43 to D45](../spec/decisions/d001-d050.md)). The voice is in [voice.md](../brand/voice.md).
+**Where it comes from:** fact's design system (`docs/web/design/DESIGN.md` in the fact repository). Jess keeps its
+structure: one accent, flat bordered surfaces, one radius, the spacing scale, the status colors and the pencil. The
+paper, the fonts, the sizes and the motion are Jess's own ([D43 to D45](../spec/decisions/d001-d050.md)). The voice is
+in [voice.md](../brand/voice.md).
 
 ## Principles
 
 1. **One warm thing on cool paper.** Terracotta is the only accent. Every other color means a state.
-2. **One component per meaning.** Reuse before adding. A new variant goes into the component and the gallery, never a one-off in a page.
+2. **One component per meaning.** Reuse before adding. A new variant goes into the component and the gallery, never a
+   one-off in a page.
 3. **Only the named values in code.** No raw colors, no spacing off the scale.
 4. **Finishing feels good.** The pencil marks what you did: ticked, struck, chosen, dropped.
 5. **Serious things stay still.** Approvals, failures and dense text have no pencil and no bounce.
@@ -34,15 +42,19 @@ The rules for how Jess looks and moves. Read this before designing, planning or 
 
 Values and roles are in `tokens.json`. Light is the default; dark is available, with the same roles.
 
-- **Terracotta** is a fill or a pencil mark (`accent`), text (`accent-ink`) or a chosen option (`accent-soft`). Never use `accent` for small text.
-- **Amber (`status-soon`) means "look now"**: a close decide-by time, the inbox count, a warning on an approval. A card that simply needs an answer is not amber: nearly everything in the inbox does, so amber would mean nothing.
-- **Brick (`status-failed`)** is failures and deleting. With red-green color blindness it is hard to tell from terracotta in dark, so a filled brick button never sits beside a filled terracotta one.
+- **Terracotta** is a fill or a pencil mark (`accent`), text (`accent-ink`) or a chosen option (`accent-soft`). Never
+  use `accent` for small text.
+- **Amber (`status-soon`) means "look now"**: a close decide-by time, the inbox count, a warning on an approval. A card
+  that simply needs an answer is not amber: nearly everything in the inbox does, so amber would mean nothing.
+- **Brick (`status-failed`)** is failures and deleting. With red-green color blindness it is hard to tell from
+  terracotta in dark, so a filled brick button never sits beside a filled terracotta one.
 - A status color always comes with its word. A dot is never alone.
 - Contrast: 4.5 for text, 3 for marks and outlines. The pairs are in `tokens.json` and the script checks them.
 
 ## Type
 
-Two families, self-hosted: **Besley** for headings and the wordmark, **Source Sans 3** for everything else. No third font: code and tool output use the device's own monospace font, and only behind "show work".
+Two families, self-hosted: **Besley** for headings and the wordmark, **Source Sans 3** for everything else. No third
+font: code and tool output use the device's own monospace font, and only behind "show work".
 
 | Style | Size / line | Font | Use |
 | --- | --- | --- | --- |
@@ -52,35 +64,51 @@ Two families, self-hosted: **Besley** for headings and the wordmark, **Source Sa
 | Body | 16 / 24 | Source Sans 3, 400 | Everything else. Never under 16 in a field: iOS zooms in |
 | Small | 14 / 20 | Source Sans 3, 400 | Notes, durations, labels (500) |
 
-The two exceptions at 13 px are the inbox count and the phone's navigation labels. Times, durations and money use `tabular-nums`, so columns line up. Prose stops at 72 characters.
+The two exceptions at 13 px are the inbox count and the phone's navigation labels. Times, durations and money use
+`tabular-nums`, so columns line up. Prose stops at 72 characters.
 
 ## Shape and space
 
 - **Radius:** 6 px, and 4 px for marks inside a control. No pills. Only a status dot and a radio are round.
-- **Surfaces** are flat with a border. A shadow means it floats: `shadow-popover` for the undo line and menus, `shadow-modal` for dialogs.
+- **Surfaces** are flat with a border. A shadow means it floats: `shadow-popover` for the undo line and menus,
+  `shadow-modal` for dialogs.
 - **Spacing:** 4, 8, 12, 16, 24, 32.
-- **Controls:** 40 px high, 32 px in a dense row, 44 px on a phone. Small marks such as a checkbox have a touch area of at least 44 px.
+- **Controls:** 40 px high, 32 px in a dense row, 44 px on a phone. Small marks such as a checkbox have a touch area of
+  at least 44 px.
 
 ## Layout
 
-- **Desktop:** the wordmark top left with the tabs under it, the android top right, looking at the content (D37). Today has decisions on the left and the day on the right.
-- **Phone:** the Jess bar and the navigation sit at the bottom, under the thumb. The undo line floats above them. The day view replaces the week.
+- **Desktop:** the wordmark top left with the tabs under it, the android top right, looking at the content (D37). Today
+  has decisions on the left and the day on the right.
+- **Phone:** the Jess bar and the navigation sit at the bottom, under the thumb. The undo line floats above them. The
+  day view replaces the week.
 
 ## Screens
 
-The mockups decide the layout of each screen. Tabs: Today, Inbox, Week, Projects. The android opens Jess's menu: Chats, Automations, Brain, Activity, Settings. On the phone, the tabs sit at the bottom and a detail replaces its list.
+The mockups decide the layout of each screen. Tabs: Today, Inbox, Week, Projects. The android opens Jess's menu: Chats,
+Automations, Brain, Activity, Settings. On the phone, the tabs sit at the bottom and a detail replaces its list.
 
-**A list beside a pane.** Inbox, Projects, Chats, Automations, Brain, Activity and Settings fill the window: a list on the left, the opened item beside it, each scrolling on its own. Something is always open, so nothing is a modal or a page to come back from. `j` and `k` move. Questions answer with `1` `2` `3`, approvals with `y` `e` `n`, so going fast through questions can't approve anything.
+**A list beside a pane.** Inbox, Projects, Chats, Automations, Brain, Activity and Settings fill the window: a list on
+the left, the opened item beside it, each scrolling on its own. Something is always open, so nothing is a modal or a
+page to come back from. `j` and `k` move. Questions answer with `1` `2` `3`, approvals with `y` `e` `n`, so going fast
+through questions can't approve anything.
 
-**Keys work on every keyboard.** A letter is the one printed on the key. The digit row counts as digits even where digits need Shift, as on AZERTY. Every shortcut can be changed in Settings, Keys and formats; two actions can't share a key, so an approval can never take a question's key. Keys are shown on buttons on a computer, not on a phone, unless Settings turns them off.
+**Keys work on every keyboard.** A letter is the one printed on the key. The digit row counts as digits even where
+digits need Shift, as on AZERTY. Every shortcut can be changed in Settings, Keys and formats; two actions can't share a
+key, so an approval can never take a question's key. Keys are shown on buttons on a computer, not on a phone, unless
+Settings turns them off.
 
 **Dates, times and amounts are never written by hand.** One formatter writes them, in the browser's locale (D49).
 
-**Fixed frame, changing content (D48).** No model builds interface. In the mockups, "Show what builds it" marks each part: fixed, yours, or written by Jess.
+**Fixed frame, changing content (D48).** No model builds interface. In the mockups, "Show what builds it" marks each
+part: fixed, yours, or written by Jess.
 
-Today shows only what must be decided today. Everything else waits under "Can wait" and in the inbox. What others owe you is not here: it is a view in Projects, and becomes a question once it has waited too long.
+Today shows only what must be decided today. Everything else waits under "Can wait" and in the inbox. What others owe
+you is not here: it is a view in Projects, and becomes a question once it has waited too long.
 
-The morning brief is a card over Today until you close it, and says only what the page under it doesn't. The weekly review is a page of its own, opened from its Inbox card: its parts on the left, the one you're at beside them; on the phone, one part at a time.
+The morning brief is a card over Today until you close it, and says only what the page under it doesn't. The weekly
+review is a page of its own, opened from its Inbox card: its parts on the left, the one you're at beside them; on the
+phone, one part at a time.
 
 ## Components
 
@@ -110,7 +138,8 @@ The morning brief is a card over Today until you close it, and says only what th
 
 ## Motion
 
-Everything is pencil: strokes, rubbing out, graphite. No flying icons, no confetti, no handwriting font. The logo never animates: on an empty screen it is simply there. A focused field shows its border and fill, with no pencil.
+Everything is pencil: strokes, rubbing out, graphite. No flying icons, no confetti, no handwriting font. The logo never
+animates: on an empty screen it is simply there. A focused field shows its border and fill, with no pencil.
 
 | Moment | What happens |
 | --- | --- |
@@ -130,33 +159,56 @@ Everything is pencil: strokes, rubbing out, graphite. No flying icons, no confet
 
 Rules:
 
-- **It answers at once and never blocks.** The state changes on the tap; the drawing catches up. The next tap doesn't wait.
-- **Every answer has the same beat**, whether you press an option or a button: 220 ms to mark what you pressed while the others step back, then 140 ms for the next question to take its place. An option is marked in pencil, a button by its fill. Presses during the beat are ignored, so none lands on a question you haven't seen. Moving through a list with `j` and `k` has no animation.
+- **It answers at once and never blocks.** The state changes on the tap; the drawing catches up. The next tap doesn't
+  wait.
+- **Every answer has the same beat**, whether you press an option or a button: 220 ms to mark what you pressed while the
+  others step back, then 140 ms for the next question to take its place. An option is marked in pencil, a button by its
+  fill. Presses during the beat are ignored, so none lands on a question you haven't seen. Moving through a list with
+  `j` and `k` has no animation.
 - **Small moments stay under a second.** Only the finished day is bigger, at most once a day.
 - **No two marks are the same.** Shapes wobble; the tick has three.
 - **The list doesn't move under the finger.** A ticked item stays where it is.
-- **Pencil never hides what you need to read.** It may cover only what is done, dropped or on its way out. This is why progress is tally marks and not a shaded bar.
+- **Pencil never hides what you need to read.** It may cover only what is done, dropped or on its way out. This is why
+  progress is tally marks and not a shaded bar.
 - **Never on** approvals, failures, warnings, briefings, tables or the week grid.
-- **Reduced motion:** every mark appears finished. The device's setting, or `data-motion="reduced"` on the root element (the gallery's switch).
+- **Reduced motion:** every mark appears finished. The device's setting, or `data-motion="reduced"` on the root element
+  (the gallery's switch).
 - **Sound** (a pencil scratch) is off by default. Phones that can vibrate give a short tap.
 
 ## Themes
 
-A user can replace this look with their own CSS ([features §23](../spec/features/09-views-and-channels.md), [tech §1.19](../spec/technical/08-interface-and-checks.md)). The rules in this file are for Jess's own interface; a theme may break any of them. To keep themes practical to write, the front end follows these:
+A user can replace this look with their own CSS ([features §23](../spec/features/09-views-and-channels.md),
+[tech §1.19](../spec/technical/08-interface-and-checks.md)). The rules in this file are for Jess's own interface; a
+theme may break any of them. To keep themes practical to write, the front end follows these:
 
-- **Tokens are named for their role, never their value:** `accent`, not `terracotta`. Every color, font, size and duration in a component comes from a token, including the durations and easings JavaScript uses: the pencil reads them when it draws. `web/tests/rules.test.ts` fails on a raw color, font, duration or easing in the components' CSS or code.
-- **Class names are readable and stable** (`.btn`, `.item`, `.approval`), never hashed. State is in attributes (`aria-pressed`, `data-state="done"`), so CSS can style it.
+- **Tokens are named for their role, never their value:** `accent`, not `terracotta`. Every color, font, size and
+  duration in a component comes from a token, including the durations and easings JavaScript uses: the pencil reads them
+  when it draws. `web/tests/rules.test.ts` fails on a raw color, font, duration or easing in the components' CSS or
+  code.
+- **Class names are readable and stable** (`.btn`, `.item`, `.approval`), never hashed. State is in attributes
+  (`aria-pressed`, `data-state="done"`), so CSS can style it.
 - **All of Jess's CSS is in cascade layers**, tokens and Tailwind's utilities included, so any theme rule wins.
-- **Tailwind's utilities are for layout inside a page. A component's look is in its own class**, in plain CSS, so a theme has a name to style.
-- **The mode is `data-mode` on the root element**, `light` or `dark`. A theme that sets a color on `:root` sets it in both; `[data-mode="dark"]` sets dark alone.
+- **Tailwind's utilities are for layout inside a page. A component's look is in its own class**, in plain CSS, so a
+  theme has a name to style.
+- **The mode is `data-mode` on the root element**, `light` or `dark`. A theme that sets a color on `:root` sets it in
+  both; `[data-mode="dark"]` sets dark alone.
 
-**The assistant's name and logo** (D61). A theme's `theme.json` may rename the assistant and give it a logo and an app icon. Jess's interface never spells "Jess" in its copy once signed in: it takes the name from the theme (`useAssistant`). The wordmark is the name in lowercase (`text-transform`, so a theme can keep its own case). A custom logo is a plain image in place of the pencil logo, `.logo` or `.pencil-image` sized as Jess's and fitted whole (`object-fit: contain`), so it shows on desktop and phone, in both modes, as drawn: its colors are its own, not the tokens'. A logo that works in both modes is the theme's job.
+**The assistant's name and logo** (D61). A theme's `theme.json` may rename the assistant and give it a logo and an app
+icon. Jess's interface never spells "Jess" in its copy once signed in: it takes the name from the theme
+(`useAssistant`). The wordmark is the name in lowercase (`text-transform`, so a theme can keep its own case). A custom
+logo is a plain image in place of the pencil logo, `.logo` or `.pencil-image` sized as Jess's and fitted whole
+(`object-fit: contain`), so it shows on desktop and phone, in both modes, as drawn: its colors are its own, not the
+tokens'. A logo that works in both modes is the theme's job.
 
-**Animations.** CSS can change every duration, easing, color and stroke width, hide the pencil (`.pencil, .dust { display: none }`) and add its own `@keyframes` on a state. Where JavaScript animates a property, the theme's rule needs `!important` to win. The shapes of the strokes are drawn in JavaScript, so CSS can hide them but not redraw them.
+**Animations.** CSS can change every duration, easing, color and stroke width, hide the pencil
+(`.pencil, .dust { display: none }`) and add its own `@keyframes` on a state. Where JavaScript animates a property, the
+theme's rule needs `!important` to win. The shapes of the strokes are drawn in JavaScript, so CSS can hide them but not
+redraw them.
 
 ## Pencil images: one drawing, colored by tokens
 
-A generated image is a **source** and is never shipped. It has three colors: a flat cream background, graphite lines and one green accent. A script splits it into two masks, and the page fills each with a token:
+A generated image is a **source** and is never shipped. It has three colors: a flat cream background, graphite lines and
+one green accent. A script splits it into two masks, and the page fills each with a token:
 
 | Mask | Holds | Filled with |
 | --- | --- | --- |
@@ -165,15 +217,24 @@ A generated image is a **source** and is never shipped. It has three colors: a f
 
 So one image follows the mode and the user's theme, and a change of accent needs no new image.
 
-**How:** each source is `brand/pencil/<name>.jpg` (or `.png`), starting with [logo.jpg](../../brand/pencil/logo.jpg). [pencil_masks.py](../../scripts/pencil_masks.py) writes its two masks, cropped to the drawing, to `web/design/assets/`, where the app and the mockups read them; `--check` fails in CI when one is missing, stale or orphaned, and the pre-commit hook writes them. `PencilImage` ([pencil-image.tsx](../../web/src/components/pencil-image.tsx)) stacks two elements masked by them, filled with `--accent` and `--ink`. The code comes from fact; for Jess it has one output folder and fills the accent with `--accent`, and `ACCENT_SPAN` is 0.5, so a pale green leaves no blotches.
+**How:** each source is `brand/pencil/<name>.jpg` (or `.png`), starting with [logo.jpg](../../brand/pencil/logo.jpg).
+[pencil_masks.py](../../scripts/pencil_masks.py) writes its two masks, cropped to the drawing, to `web/design/assets/`,
+where the app and the mockups read them; `--check` fails in CI when one is missing, stale or orphaned, and the
+pre-commit hook writes them. `PencilImage` ([pencil-image.tsx](../../web/src/components/pencil-image.tsx)) stacks two
+elements masked by them, filled with `--accent` and `--ink`. The code comes from fact; for Jess it has one output folder
+and fills the accent with `--accent`, and `ACCENT_SPAN` is 0.5, so a pale green leaves no blotches.
 
 The prompts are in [image-prompts.md](../brand/image-prompts.md).
 
 ## App icon
 
-The icon is the logo itself, cropped to the head, with the disc's terracotta running to the edges. It is the same at every size: no separate simple drawing.
+The icon is the logo itself, cropped to the head, with the disc's terracotta running to the edges. It is the same at
+every size: no separate simple drawing.
 
-- [app_icons.py](../../scripts/app_icons.py) makes every file in `web/design/icons/` from the logo's masks and the light colors. Run `uv run scripts/app_icons.py` after changing either, then `design_system.py`. `--check` fails when an icon is stale.
+- [app_icons.py](../../scripts/app_icons.py) makes every file in `web/design/icons/` from the logo's masks and the light
+  colors. Run `uv run scripts/app_icons.py` after changing either, then `design_system.py`. `--check` fails when an icon
+  is stale.
 - Up to 64 px, the pencil lines are darkened so they don't fade. Nothing else differs.
-- `icon-maskable-512.png` is a looser crop, for Android only: a phone may cut it to a circle, and the face has to stay whole.
+- `icon-maskable-512.png` is a looser crop, for Android only: a phone may cut it to a circle, and the face has to stay
+  whole.
 - Corners are square in the files. The device rounds them.

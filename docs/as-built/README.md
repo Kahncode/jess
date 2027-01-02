@@ -1,6 +1,7 @@
 # As built
 
-What exists in the code today, separate from the [spec](../spec/README.md), which describes the target. When the two differ, the [plan](../plan/00-implementation-plan.md) says whether the difference is a later milestone.
+What exists in the code today, separate from the [spec](../spec/README.md), which describes the target. When the two
+differ, the [plan](../plan/00-implementation-plan.md) says whether the difference is a later milestone.
 
 | Part | Built |
 | --- | --- |
