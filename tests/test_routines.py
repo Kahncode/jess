@@ -73,7 +73,7 @@ async def test_without_a_model_the_rows_are_there(desk: RoutineDesk, without: st
     if without == "money":
         await desk.chats.models.limit("0")
     else:
-        desk.chats.outside.answer = 500
+        desk.chats.outside.answer = 400
     run = await desk.run(await desk.add(built_in(GREETING), own("Waiting", "What waits?")))
 
     assert states(run) == [("A greeting", "shown"), ("Waiting", "failed")]

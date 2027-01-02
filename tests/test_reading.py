@@ -18,14 +18,15 @@ from jess.ai.reading import NoVoiceModelError, ReadingCalls
 from jess.api.main import create_app
 from jess.api.sessions import SESSION_COOKIE
 from jess.commands import Actor, execute
+from jess.commands.models.choosing import SetRoleModel
 from jess.commands.models.prices import read_prices
-from jess.commands.models.roles import Role, SetRoleModel
+from jess.commands.models.roles import Role
 from jess.db.base import Base
 from jess.db.database import Database
 from jess.settings import JessSettings
 from tests.conftest import ADDRESS, signed_in_token, write_headers
 from tests.databases import ScratchDatabase
-from tests.fake_openrouter import RATE, SAYER, SECOND, SINGER, Reply
+from tests.fake_openrouter import RATE, SAYER, SECOND, SINGER, Reply, picked
 from tests.model_desk import ModelDesk, model_desk
 
 WORDS = "Lunch with Margarida on Tuesday 22 December."
@@ -40,7 +41,11 @@ async def desk(database: Database, user_id: UUID, tmp_path: Path) -> AsyncIterat
 async def _pick(desk: ModelDesk, model: str | None = SAYER) -> None:
     async with desk.database.transaction(user_id=desk.user) as session:
         voice = "tom" if model else None
-        await execute(session, SetRoleModel(role=Role.TEXT_TO_SPEECH, model=model, voice=voice), actor=Actor.YOU)
+        await execute(
+            session,
+            SetRoleModel(role=Role.TEXT_TO_SPEECH, model=picked(model) if model else None, voice=voice),
+            actor=Actor.YOU,
+        )
 
 
 async def _hear(desk: ModelDesk, *, parts: int | None = None) -> bytes:

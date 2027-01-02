@@ -19,7 +19,7 @@ from jess.commands.mail_follow_ups.standing import Standing, Stands, is_read, ma
 from jess.commands.mail_follow_ups.waits import follow_waits
 from jess.commands.mail_replies.kept import open_in
 from jess.commands.mail_replies.replies import begin
-from jess.commands.models.key import NEEDS_KEY
+from jess.commands.models.places import NEEDS_PLACE
 from jess.commands.runs.registry import Outcome, Routine, RunResult, Source, register_routine
 from jess.db.calendar_reads import FRESH
 from jess.db.connection_models import Connection
@@ -103,7 +103,7 @@ ROUTINE = register_routine(
         label="following up on emails",
         script=_script,
         next_time=lambda after: after + _EVERY,
-        needs=(NEEDS_KEY,),
+        needs=(NEEDS_PLACE,),
         sources=(Source(name="mail_to_follow", marker=_marker),),
         calls_model=True,
     )

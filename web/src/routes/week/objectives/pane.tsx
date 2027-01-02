@@ -12,7 +12,7 @@ import { type Detail, itemQuery } from "@/routes/projects/data";
 import { FinishQuestion } from "@/routes/projects/page/finish-question";
 import { KIND_WORD } from "@/routes/projects/page/more";
 import { AddUnder, Child } from "@/routes/projects/page/tasks";
-import { OPEN } from "@/routes/projects/search";
+import { OPEN } from "@/routes/projects/statuses";
 import { dueDay, takesWords } from "@/routes/projects/words";
 import { useFormat } from "@/shell/format";
 import { LeftOne } from "../plan/left-out";

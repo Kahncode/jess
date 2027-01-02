@@ -20,10 +20,10 @@ from jess.db.user import require_user
 from jess.db.workspace_models import CodeHost
 from shared.maps_contract import MAPS_CONNECTION
 from shared.mcp_contract import MCP_PREFIX
-from shared.models_contract import MODELS_CONNECTION
+from shared.models_contract import PLACE_HOSTS
 from shared.secrets_contract import Host, Kind
 
-_JESS_S_OWN = (MODELS_CONNECTION, MAPS_CONNECTION)
+_JESS_S_OWN = (*PLACE_HOSTS, MAPS_CONNECTION)
 
 
 class CodeKey(BaseModel):

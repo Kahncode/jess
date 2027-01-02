@@ -10,7 +10,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope
 from jess.commands.captures.files import MEGABYTE
 
 # The most of a body too large that is read all the same: the largest `sources.max_file_mb` there is, and some more
-_HEARD_OUT = 210 * MEGABYTE
+HEARD_OUT = 210 * MEGABYTE
 
 
 @dataclass
@@ -55,7 +55,7 @@ async def read_body(request: Request, limit: int) -> bytes | None:
         came += len(chunk)
         if came <= limit:
             body += chunk
-        elif came > _HEARD_OUT:
+        elif came > HEARD_OUT:
             break
         else:
             body.clear()

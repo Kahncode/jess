@@ -33,7 +33,7 @@ FILE: dict[int | str, dict[str, Any]] = {
     HTTPStatus.OK: {"content": {ANY_TYPE: {"schema": {"type": "string", "format": "binary"}}}}
 }
 # Someone else's file: saved, never opened as a page of Jess's own address, whatever is in it or its name says
-_FILE_HEADERS = {
+FILE_HEADERS = {
     "Cache-Control": "private, no-store",
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": "default-src 'none'; sandbox",
@@ -43,7 +43,7 @@ _FILE_HEADERS = {
 
 def to_save(path: Path, name: str) -> FileResponse:
     disposition = f"attachment; filename*=UTF-8''{quote(name, safe='')}"
-    return FileResponse(path, media_type=ANY_TYPE, headers=_FILE_HEADERS | {"Content-Disposition": disposition})
+    return FileResponse(path, media_type=ANY_TYPE, headers=FILE_HEADERS | {"Content-Disposition": disposition})
 
 
 class FileMissingError(CommandError):

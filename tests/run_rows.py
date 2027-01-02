@@ -23,12 +23,15 @@ READS: dict[str, frozenset[str]] = dict.fromkeys(
         "people_find",
         "people_history",
         "plan_read",
+        "project_files_list",
+        "project_files_read",
         "read_source",
         "routines_read",
         "rules_read",
         "search_sources",
         "settings_read",
         "spaces_list",
+        "time_off_read",
         "trips_read",
     ),
     frozenset[str](),
@@ -89,6 +92,8 @@ TRIPS = dict.fromkeys(
 )
 # A planning rule in your own words, asked with a card: only with words you wrote in the run's chat
 OWN_RULES = {"rules_propose_own_words": {"decisions.raise_approval"}}
+# What is still fine while you are off, in the same way
+OWN_RULES |= {"time_off_propose_rules": {"decisions.raise_approval"}}
 # What runs by itself changes on your yes. Only a chat asks, and never one that is a part of a routine
 CHANGE_ROUTINES = {"routines_propose": {"decisions.raise_approval"}}
 # The weekly review and the goals review are yours to settle: only in a chat, as you say there
@@ -118,7 +123,11 @@ GO_THROUGH = {"sources_go_through": frozenset[str]()}
 CODE = dict.fromkeys(("code_git", "code_run", "files_add", "files_write"), frozenset({"decisions.raise_approval"})) | {
     "files_list": frozenset[str](),
     "files_read": frozenset[str](),
+    # A file of its own project, put with those of the task
+    "project_files_take": frozenset({"decisions.raise_approval"}),
 }
+# A file of its own project, a new version of one it read
+PROJECT_FILES = {"project_files_save": frozenset({"project_files.save"})}
 # To a service you allowed (D167). Never for a sub-run
 REACHES = {
     "code_hosts": frozenset[str](),
@@ -142,6 +151,8 @@ WRITES_SKILLS = {"skills_write": frozenset({"skills.write", "library.keep_draft"
 # You said what a skill gave is wrong, in your own words
 CORRECTS_SKILLS = {"skills_corrected": frozenset[str]()}
 # The draft of your look alone, when you ask in a chat
+# A list or the week opened on what you ask a chat to see, and kept once you say so there
+VIEWS = {"views_show": {"views.keep"}}
 THEME = {"theme_read": frozenset[str](), "theme_write": frozenset[str]()}
 KEEP_IN_ROUTINE = {"routine_keep": {"routines.keep"}}
 
@@ -194,7 +205,9 @@ RESEARCHER: Tools = dict.fromkeys(("services.search", "web_open", "web_search"),
 type Tools = Mapping[str, set[str] | frozenset[str]]
 SUB_RUN: Tools = READS | ITEMS | CODE | SCRIPTS | SKILLS | SERVICE_READS | SERVICES_IN_SCRIPTS
 ADDS = WRITES_SCRIPTS | WRITES_SKILLS | CONNECTS
-UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT | OFFERS | REACHES | ADDS | SERVICE_ACTIONS | LOOKS_UP
+UNWATCHED: Tools = (
+    SUB_RUN | ASKS | BRAIN | WAY_OUT | OFFERS | REACHES | ADDS | SERVICE_ACTIONS | LOOKS_UP | PROJECT_FILES
+)
 # With your words in it
 WATCHED: Tools = UNWATCHED | PLAN | OF_PEOPLE | TRIPS | OWN_RULES | CORRECTS_SKILLS
 # A script's own calls: these alone, of those it declares and the run that started it has. No program, and no file of
@@ -254,6 +267,7 @@ AGENT_RUNS: dict[str, Tools | None] = {
     | HANDS_OVER
     | ON_TASKS
     | THEME
+    | VIEWS
     | IMPORTS
     | TELLS_WHEN
     | GOALS

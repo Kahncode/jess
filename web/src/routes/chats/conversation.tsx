@@ -20,6 +20,7 @@ import { type Chat, chatQuery } from "./data";
 import { HeldCard } from "./key-cards";
 import { Panel } from "./panel";
 import { Thread, Yours } from "./thread";
+import { useGoThere } from "./use-go-there";
 import { useReply } from "./use-reply";
 import { type Talk, useTalk } from "./use-talk";
 import { makes } from "./words";
@@ -102,6 +103,7 @@ function Open({ chat, onBack }: { chat: Chat; onBack: () => void }) {
   const [side, setSide] = useState("chat");
   const reply = useReply(chat.id, chat.replying);
   const talk = useTalk({ chatId: chat.id });
+  useGoThere(chat);
   const back = `/chats?open=${encodeURIComponent(chat.id)}`;
   const { refused } = useAnswers();
   const interview = useInterviewOf(chat.id);

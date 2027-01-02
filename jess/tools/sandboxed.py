@@ -131,7 +131,7 @@ async def _ask_for_room(call: Call, workspace_id: UUID | None, error: CommandErr
 
 async def run_job(call: Call, job: Job) -> Result:
     done = await run_beside(call, job)
-    return Result(done.said, done.ran, done.card, done.output)
+    return Result(done.said, done.ran, done.card, output=done.output)
 
 
 async def run_beside(call: Call, job: Job) -> Worked:

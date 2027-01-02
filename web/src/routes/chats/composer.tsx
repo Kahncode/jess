@@ -9,7 +9,7 @@ import { JessBar } from "@/components/field";
 import { Icon } from "@/components/icon";
 import { usePhone } from "@/lib/phone";
 import { useAssistant } from "@/lib/theme";
-import { choicesQuery, modelsQuery } from "@/routes/models/data";
+import { choicesQuery, idOf, modelsQuery, type Picked } from "@/routes/models/data";
 import { modelWords } from "@/routes/models/words";
 import { AddImport } from "@/routes/imports/add";
 import { AddButton, MicButton } from "@/shell/adding/mic";
@@ -60,6 +60,8 @@ function Waiting({ chatId, message }: { chatId: string; message: Message }) {
 const MORE = "more";
 const USUAL = "";
 
+const idOrNone = (pick: Picked | null | undefined) => (pick ? idOf(pick) : USUAL);
+
 /** The chat's own model, from the next reply on: the usual ones first, then all of them. */
 function ModelPicker({ chat }: { chat: Chat }) {
   const format = useFormat();
@@ -69,20 +71,22 @@ function ModelPicker({ chat }: { chat: Chat }) {
   const { data: choices } = useQuery(choicesQuery);
   const [all, setAll] = useState(false);
   const usable = models.filter(({ tools }) => tools);
-  const usual = usualModel(choices);
+  const usual = idOrNone(usualModel(choices));
+  const own = idOrNone(chat.model);
   if (!usable.length) return null;
-  const first = new Set([usual, choices?.main, choices?.cheap, chat.model]);
-  const shown = usable.filter(({ model }) => model !== usual && (all || first.has(model)));
-  const named = usable.find(({ model }) => model === usual);
+  const first = new Set([own, idOrNone(choices?.main[0]), idOrNone(choices?.cheap[0])]);
+  const shown = usable.filter((each) => idOf(each) !== usual && (all || first.has(idOf(each))));
+  const named = usable.find((each) => idOf(each) === usual);
   const pick = (value: string) => {
     if (value === MORE) {
       setAll(true);
       return;
     }
+    const picked = usable.find((each) => idOf(each) === value);
     void send((init) =>
       api.PATCH("/api/chats/{chat_id}", {
         params: { path: { chat_id: chat.id } },
-        body: { model: value === USUAL ? null : value },
+        body: { model: picked ? { place: picked.place, model: picked.model } : null },
         ...init,
       }),
     )
@@ -96,14 +100,14 @@ function ModelPicker({ chat }: { chat: Chat }) {
       Model{" "}
       <select
         aria-label="Model for this chat"
-        value={chat.model === usual ? USUAL : (chat.model ?? USUAL)}
+        value={own === usual ? USUAL : own}
         onChange={(event) => {
           pick(event.target.value);
         }}
       >
         <option value={USUAL}>{named ? modelWords(format, named) : "The usual one"}</option>
         {shown.map((model) => (
-          <option key={model.model} value={model.model}>
+          <option key={idOf(model)} value={idOf(model)}>
             {modelWords(format, model)}
           </option>
         ))}

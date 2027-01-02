@@ -82,9 +82,9 @@ KEPT = (
         (change(1, 60), set()),
         # After a restore, the log goes on under another timeline
         (full(8, 40) | change(9, 40, timeline=2) | change(7, 40, timeline=2), set(change(7, 40, timeline=2))),
-        # What isn't named as a backup is left alone, and so is a file you added, however old
+        # What isn't named as a backup is left alone, and so is a file you added or one of a project, however old
         ({"db/wal_005/00000002.history.zst": 90, "setup-test/1": 90, "photos/vault-1.db": 90}, set()),
-        (OLD | KEPT | {f"sources/{'a' * 64}": 90}, set(OLD)),
+        (OLD | KEPT | {f"sources/{'a' * 64}": 90, f"data/lfs/{'a' * 64}": 90}, set(OLD)),
     ],
 )
 def test_only_what_no_moment_kept_needs_goes(held: dict[str, int], goes: set[str]) -> None:

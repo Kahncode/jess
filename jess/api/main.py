@@ -42,6 +42,7 @@ from jess.api.home_route import router as home_route_router
 from jess.api.import_parts import router as import_parts_router
 from jess.api.imports import router as imports_router
 from jess.api.items import router as items_router
+from jess.api.kept_views import router as kept_views_router
 from jess.api.labels import router as labels_router
 from jess.api.library_drafts import router as library_drafts_router
 from jess.api.library_scripts import router as library_scripts_router
@@ -60,6 +61,7 @@ from jess.api.onboarding import router as onboarding_router
 from jess.api.people import router as people_router
 from jess.api.places import router as places_router
 from jess.api.plan import router as plan_router
+from jess.api.project_files import router as project_files_router
 from jess.api.push import router as push_router
 from jess.api.reading import router as reading_router
 from jess.api.recovery_kit import router as recovery_kit_router
@@ -144,6 +146,7 @@ def _all_routes() -> APIRouter:
         home_route_router,
         import_parts_router,
         imports_router,
+        kept_views_router,
         labels_router,
         library_drafts_router,
         library_scripts_router,
@@ -184,6 +187,7 @@ def _all_routes() -> APIRouter:
         people_router,
         places_router,
         plan_router,
+        project_files_router,
         push_router,
         scheduling_router,
         travel_router,

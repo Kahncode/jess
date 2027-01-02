@@ -6,7 +6,7 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
 - `executor`: runs one call: refuses what wasn't granted, records the call, and what it loaded (`loaded`).
 - `blockers`: what an item waits for.
 - `items`, `labels`, `plans`, `calendar`: your items, and your plan. `people`: who they are with. `asking`: what needs your tap, as a card,
-  and `own_rules`: a planning rule in your own words.
+  and `own_rules`: a planning rule in your own words. `time_off_rules`: what is still fine while you are off.
 - `brain`: what Jess knows, searched, read, and kept.
 - `effects`: what a tool with an effect outside Jess calls. `own_events`: your own events, created, moved, changed and
   canceled so. `event_guests`: their guests, invited and removed.
@@ -18,7 +18,7 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
 - `free_times`: three free times for a meeting, to offer someone.
 - `questions`: asks you something, and waits for the answer.
 - `code`: Python, a shell, git and a download, run in the sandbox (`sandboxed`), and what they may reach (`ways_out`).
-  `files`: the files of the task they work on.
+  `files`: the files of the task they work on. `project_files`: those kept with its project, every version of them.
 - `scripts`: the script library: found and read. `scripts_writing`: changed, once checked. `scripts_running`:
   one of its scripts, run. `in_scripts`: the tools one may call, `script_calls`: its calls, answered, and `deciding`:
   its typed questions to a model.
@@ -69,6 +69,7 @@ from jess.tools import (
     own_rules,
     people,
     plans,
+    project_files,
     questions,
     registry,
     reviews,
@@ -86,7 +87,9 @@ from jess.tools import (
     task_work,
     theme,
     time_off,
+    time_off_rules,
     trips,
+    views,
     watching,
     ways_out,
     web,
@@ -125,6 +128,7 @@ __all__ = [
     "own_rules",
     "people",
     "plans",
+    "project_files",
     "questions",
     "registry",
     "reviews",
@@ -142,7 +146,9 @@ __all__ = [
     "task_work",
     "theme",
     "time_off",
+    "time_off_rules",
     "trips",
+    "views",
     "watching",
     "ways_out",
     "web",

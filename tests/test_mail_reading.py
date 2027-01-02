@@ -62,6 +62,17 @@ async def test_each_email_is_found_once_whatever_happened_since_the_last_read(de
     assert len(box.given) == len(set(box.given)) == 6
 
 
+async def test_an_empty_mailbox_is_read_like_any_other(desk: MailDesk) -> None:
+    await desk.read()
+    box = await desk.mailbox()
+    assert box is not None
+    assert (box.problem, box.failures) == (None, 0)
+
+    desk.box.receive("The first one", at=NOW)
+    await desk.read(NOW + MINUTE)
+    assert await desk.subjects() == ["The first one"]
+
+
 async def test_a_read_cut_short_is_taken_up_where_it_was(desk: MailDesk) -> None:
     await desk.read()
     for number in range(20):

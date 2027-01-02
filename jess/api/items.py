@@ -17,8 +17,9 @@ from jess.commands.items.body import SaveBody
 from jess.commands.items.change import ChangeItem, ItemChanges
 from jess.commands.items.common import Body, ItemView, Owner, Status, Took
 from jess.commands.items.create import CreateItem, NewItem
+from jess.commands.items.filters import DueWhen, ItemFilter, PlannedWhen
 from jess.commands.items.lifecycle import BringBack, Complete, Drop
-from jess.commands.items.lists import ItemFilter, ItemSummary, Sort, list_items
+from jess.commands.items.lists import ItemSummary, Sort, list_items
 from jess.commands.items.log import EntryKind, EntryText, EventView, write_to_log
 from jess.commands.items.read import ItemDetail, read_item
 from jess.commands.items.structure import ChangeParent, MoveToSpace
@@ -142,6 +143,9 @@ async def get_items(  # noqa: PLR0913 - the filters
     due_before: date | None = None,
     due_after: date | None = None,
     goal_id: UUID | None = None,
+    window_id: UUID | None = None,
+    due: DueWhen | None = None,
+    planned: PlannedWhen | None = None,
     sort: Sort = Sort.CREATED,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE)] = 100,
@@ -155,6 +159,9 @@ async def get_items(  # noqa: PLR0913 - the filters
         due_before=due_before,
         due_after=due_after,
         goal_id=goal_id,
+        window_id=window_id,
+        due=due,
+        planned=planned,
     )
     page = await list_items(session, where, sort=sort, offset=offset, limit=limit)
     return ItemPageOut(items=page.items, next_offset=page.next_offset)
@@ -250,21 +257,13 @@ async def set_people(session: Session, item_id: UUID, body: People) -> Written[I
 
 @router.put("/{item_id}/parent", responses=REFUSED)
 async def change_parent(session: Session, item_id: UUID, body: Parent) -> Written[ItemView]:
-    """
-    Refused with 409 `parent_loop` when the parent is the item or under it.
-
-    And with 409 `blocks_loop` or `blocks_what_is_in_it`, as a link is, when something would wait for itself there.
-    """
+    """Refused with 409 `parent_loop` when it is the item or under it, or `blocks_loop` or `blocks_what_is_in_it`."""
     return await run(session, ChangeParent(item_id=item_id, parent_id=body.parent_id))
 
 
 @router.put("/{item_id}/space", responses=REFUSED)
 async def move_to_space(session: Session, item_id: UUID, body: SpaceMove) -> Written[ItemView]:
-    """
-    Moves the item out of its parent, if it has one, in the same change set.
-
-    Refused with 409 `blocks_loop` when something would then wait for itself.
-    """
+    """Moves it out of its parent too. Refused with 409 `blocks_loop` when something would then wait for itself."""
     return await run(session, MoveToSpace(item_id=item_id, space_id=body.space_id))
 
 

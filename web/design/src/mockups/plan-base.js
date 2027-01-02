@@ -8,7 +8,7 @@ const Plan = (() => {
   /** One event: { kind: google | jess | travel | held | ghost | fixed, from, to, name, calendar, done, open, fresh, pinned }. */
   function event(e, { start, scale }, key) {
     const height = Math.max((e.to - e.from) * scale - 2, 18), one = height < 34;
-    const classes = ['p-event', e.kind, one ? 'one' : height < 58 ? 'mid' : '', e.done ? 'done' : '', e.open ? 'open' : '', e.kind === 'travel' ? 'hatch' : ''].join(' ');
+    const classes = ['p-event', e.kind, one ? 'one' : height < 58 ? 'mid' : '', e.done ? 'done' : '', e.open ? 'open' : '', e.faded ? 'faded' : '', e.kind === 'travel' ? 'hatch' : ''].join(' ');
     const time = height < 42 ? '' : `<span class="p-time num">${clock(e.from)} to ${clock(e.to)}</span>`;
     const style = `top:${(e.from - start) * scale}px;height:${height}px;${e.calendar ? `--calendar:${COLORS[e.calendar]}` : ''}`;
     return `<div class="${classes}" ${key ? `data-block="${key}"` : ''} style="${style}" title="${e.name}, ${clock(e.from)} to ${clock(e.to)}"><span class="p-name">${e.done ? icon('check') : ''}${e.pinned ? icon('tack').replace('"icon"', '"icon icon-tack"') : ''}${e.name}</span>${time}</div>`;
@@ -31,5 +31,17 @@ const Plan = (() => {
   const facts = rows => `<dl class="p-facts">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
   const viewSwitch = on => `<span class="seg">${[['projects', 'List'], ['timeline', 'Timeline']].map(([id, name]) => `<button aria-pressed="${name === on}" onclick="location.hash='${id}'">${name}</button>`).join('')}</span>`;
   const dot = (kind, text) => `<span class="p-dot"><span class="dot ${kind}"></span>${text}</span>`;
-  return { event, column, hours, facts, viewSwitch, dot, clock, length };
+  /** The filters of a view, the same over the list, the week and the timeline. `set`: by name; `kept`: the view is one you keep. */
+  const filter = (name, value) => `<button class="btn sm ${value ? 'p-on' : ''}">${value ? `${name}: ${value}` : name}${icon(value ? 'close' : 'down')}</button>`;
+  function filters(set = {}, kept = '') {
+    const names = ['Space', 'Project', 'Label', 'Who', 'Status', 'Time of day', 'Goal'].filter((n, i) => i < 5 || set[n]);
+    const after = kept ? `<button class="btn sm p-square" aria-label="Change the view ${kept}">${icon('more')}</button>` : Object.keys(set).length ? '<button class="btn sm">Keep as a view</button>' : '';
+    return `<div class="row p-filters" data-from="fixed">${names.map(n => filter(n, set[n])).join('')}${filter('More')}${after}</div>`;
+  }
+  /** On a phone they are behind one button, which says what is set. */
+  function phoneFilter(set = {}) {
+    const [first, ...more] = Object.entries(set);
+    return `<button class="btn sm ${first ? 'p-on' : ''}">${icon('filter')}${more.length ? `${more.length + 1} filters` : first ? first.join(': ') : 'Filter'}</button>`;
+  }
+  return { filters, phoneFilter, event, column, hours, facts, viewSwitch, dot, clock, length };
 })();

@@ -19,6 +19,8 @@ export interface WeekEntry {
   stale?: boolean | undefined;
   /** A block at the same time as an event. */
   clash?: boolean | undefined;
+  /** Not in the view open: it is still there, and takes its time. */
+  faded?: boolean | undefined;
   /** You put it there: a replan leaves it. */
   pinned?: boolean | undefined;
   /** It can be dragged, or moved by the arrows. */

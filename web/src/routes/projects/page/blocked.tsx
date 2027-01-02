@@ -12,7 +12,7 @@ import { Warning } from "@/components/surfaces";
 import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
 import { type Detail, type Item, itemsQuery } from "../data";
-import { OPEN } from "../search";
+import { OPEN } from "../statuses";
 import { linkedWords } from "../words";
 import { useItemWrites } from "../writes";
 import type { More } from "./more";

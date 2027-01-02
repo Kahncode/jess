@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.decisions.views import DecisionState
 from jess.commands.layer import NotFoundError
 from jess.commands.routines.kinds import PartRow
+from jess.commands.runs.parking import rests_until
 from jess.db.brain_models import BrainPage
 from jess.db.models import Decision
 from jess.db.routine_models import RoutineRun, RoutineRunPart
@@ -139,7 +140,7 @@ _RESULTS: dict[str, PartState] = {"silent": "nothing", "needs_you": "waiting", "
 
 
 def of_run(run: Run) -> PartState:
-    if run.status == "running":
+    if run.status == "running" or rests_until(run) is not None:
         return "working"
     if run.status == "stopped":
         return "stopped"

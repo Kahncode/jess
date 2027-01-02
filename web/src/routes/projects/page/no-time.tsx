@@ -11,7 +11,7 @@ import { reachText } from "@/routes/people/words";
 import { capital } from "@/routes/rules/words";
 import { useFormat } from "@/shell/format";
 import type { Detail } from "../data";
-import { OPEN } from "../search";
+import { OPEN } from "../statuses";
 import { canHappenQuery } from "../when/data";
 import { unmetText } from "../when/words";
 import type { More } from "./more";

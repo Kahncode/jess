@@ -4,7 +4,7 @@
 import type { Status as DotStatus } from "@/components/surfaces";
 import type { Formatter } from "@/lib/format";
 import type { Detail, Item, NextStep } from "./data";
-import { OPEN, STATUSES, type Status } from "./search";
+import { OPEN, STATUSES, type Status } from "./statuses";
 
 const DOTS: Partial<Record<Status, DotStatus>> = {
   in_progress: "active",

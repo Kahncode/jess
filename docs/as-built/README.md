@@ -32,6 +32,7 @@ differ, the [plan](../plan/00-implementation-plan.md) says whether the differenc
 | [Writing and sending emails](mail-replies.md) | A reply or a new email, written as a draft and sent only by your yes or a rule |
 | [Routines](routines.md) | Routines made of parts you choose, when they run, and what each run showed |
 | [The morning brief and the evening wrap](brief-and-wrap.md) | What each part shows, the send list, and how both are turned on |
+| [Views](views.md) | The one filter of the list and the week, the views you keep, and views made by asking |
 | [The next step](next-step.md) | What to do next in anything with something under it |
 | [The weekly review](weekly-review.md) | What came of last week, the loose ends, and next week's objectives and plan |
 | [The goals review](goals-review.md) | Every three months, the goals for the year and the next quarter's objectives |
@@ -41,6 +42,7 @@ differ, the [plan](../plan/00-implementation-plan.md) says whether the differenc
 | [Captures](captures.md) | What you add, typed, spoken, as a picture or shared, and how it is sorted |
 | [Notifications](notifications.md) | What may interrupt you, and how a notification reaches a device |
 | [Sources](sources.md) | The files you add and the threads of emails linked: read, found again and gone through |
+| [The files of a project](project-files.md) | The files kept with a project, every version of them, and where they are kept |
 | [Drive](drive.md) | What Jess sees in each account's Drive, and how files there are changed |
 | [Imports](imports.md) | A dump of what you had elsewhere, or an app you connected, gone through one part at a time |
 | [Weekly objectives](weekly-objectives.md) | Items chosen for a week, apart from their due date, and the Week's Objectives tab |
@@ -48,7 +50,7 @@ differ, the [plan](../plan/00-implementation-plan.md) says whether the differenc
 | [Travel](travel.md) | How long it takes to get somewhere, which way you go, and the travel blocks in your calendar |
 | [Planning the week](replanning.md) | The replan, the first plan, planning between replans, and new times for what slipped |
 | [Days and the week](days-and-week.md) | Free times to offer for a meeting, what the Week reads, and a day |
-| [Time off](time-off.md) | Being off in a space, from an event of your calendar or asked for in a chat, what is planned then, and public holidays |
+| [Time off](time-off.md) | Being off in a space, from an event of your calendar or asked for in a chat, what is planned then, what is still fine in your words, and public holidays |
 | [Services](services.md) | Any app you ask to connect, as an MCP server or an API, with its tools and its health |
 | [Keys for your other agents](agent-keys.md) | What another agent may do by MCP or the API, with a key of its own |
 | [Sandbox](sandbox.md) | Where Jess runs programs: the `sandbox` container, its limits, and what a run can't do |

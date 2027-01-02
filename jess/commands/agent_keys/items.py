@@ -15,8 +15,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.items.at_work import at_work
 from jess.commands.items.common import Body, Estimate, Owner, Preset, Priority, Status, Title, get_item
+from jess.commands.items.filters import ItemFilter
 from jess.commands.items.links import LinkKind
-from jess.commands.items.lists import ItemFilter, ItemSummary, list_items, listed, summaries
+from jess.commands.items.lists import ItemSummary, list_items, listed, summaries
 from jess.commands.layer import NotFoundError
 from jess.db.agent import Agent
 from jess.db.models import Item, ItemLink, Space

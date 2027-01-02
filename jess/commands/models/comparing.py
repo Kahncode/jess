@@ -54,7 +54,7 @@ def _usable(yours: ModelPrice, other: ModelPrice, *, sees: bool) -> bool:
     A variant (`:batch`, `:free`) and an alias that moves (`~`) are the same models on other terms.
     """
     return (
-        other.model != yours.model
+        (other.place, other.model) != (yours.place, yours.model)
         and ":" not in other.model
         and not other.model.startswith("~")
         and other.ends_on is None

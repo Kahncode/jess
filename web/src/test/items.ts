@@ -1,8 +1,9 @@
 // A stateful stand-in for the items API, for the Projects tests: items, their notes with revisions, and finishing with
 // open items refused as the API refuses it; how they repeat, their times and reminders (fake-times.ts), and undoing a
-// write. Every write is recorded in `sent`.
+// write. What blocks what is in `links`, and every write is recorded in `sent`.
 
 import type { Schemas } from "@/api/client";
+import type { Place } from "@/routes/projects/places";
 import type { Answer, Sent } from "@/test/fakes";
 import { FakeTimes, type TimeWrite } from "@/test/fake-times";
 
@@ -15,7 +16,7 @@ interface Stored extends Item {
   jess_at_work: Schemas["JessAtWork"] | null;
   jess_made: Schemas["JessMade"] | null;
   jess_paused_since: string | null;
-  place?: Schemas["PlaceView"] | null;
+  place?: Place | null;
   people?: Schemas["NamedPerson"][];
 }
 
@@ -55,6 +56,8 @@ export function item(id: string, more: Partial<Stored> = {}): Stored {
     next_step: null,
     wait: null,
     occurrence: null,
+    planned: null,
+    serves: [],
     body: "",
     body_revision_id: null,
     left_alone: false,
@@ -67,8 +70,7 @@ export function item(id: string, more: Partial<Stored> = {}): Stored {
 }
 
 const OPEN = new Set(["not_started", "planned", "in_progress", "waiting", "paused"]);
-type Named = Pick<Schemas["PlaceView"], "source"> &
-  Partial<Schemas["PlaceView"]> & { typed?: string };
+type Named = Pick<Place, "source"> & Partial<Place> & { typed?: string };
 
 export class FakeItems {
   readonly items = new Map<string, Stored>();
@@ -78,7 +80,6 @@ export class FakeItems {
   private before: () => void = () => undefined;
   readonly sent: { method: string; path: string; body: unknown }[] = [];
   private made = 0;
-  /** What blocks what. */
   links: { id: string; from: string; to: string }[] = [];
   /** Why the next link is refused: the chain it would close, and the one in it that is in the next. */
   loop: string[] | null = null;
@@ -114,12 +115,11 @@ export class FakeItems {
     return this.links.flatMap((link) => {
       const other = this.items.get(link.from === id ? link.to : link.from);
       if (!other || (link.from !== id && link.to !== id)) return [];
-      const { title, status, done_at, wait } = other;
-      const waiting_on = wait ? { item_id: other.id, who: wait.who } : null;
-      const now = { starts_at: null, on_date: null, done_at, waiting_on };
-      const direction = link.from === id ? ("to" as const) : ("from" as const);
-      const item = { id: other.id, title, status, ...now };
-      return [{ id: link.id, kind: "blocks" as const, direction, item }];
+      const waiting_on = other.wait && { item_id: other.id, who: other.wait.who };
+      const now = { starts_at: null, on_date: null, done_at: other.done_at, waiting_on };
+      const item = { id: other.id, title: other.title, status: other.status, ...now };
+      const direction = link.from === id ? "to" : "from";
+      return [{ id: link.id, kind: "blocks", direction, item }];
     });
   }
 

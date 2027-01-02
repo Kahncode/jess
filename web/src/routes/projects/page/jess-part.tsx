@@ -16,7 +16,7 @@ import { useAssistant } from "@/lib/theme";
 import { timeOrWhen } from "@/routes/inbox/time-words";
 import { useFormat } from "@/shell/format";
 import type { Detail } from "../data";
-import { OPEN } from "../search";
+import { OPEN } from "../statuses";
 import { named } from "../words";
 import { type Changes, useItemWrites } from "../writes";
 import { type Step, useJessSteps } from "./jess-steps";

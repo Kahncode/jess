@@ -173,6 +173,8 @@ CREDENTIALS = {
     "1//0" + "3dEf" * 10: "google-credentials",
     "AIza" + "Sy4_-" * 7: "google-credentials",
     "sk-or" + "-v1-" + "0f1e" * 16: "model-credentials",
+    "sk-ant" + "-api03-" + "0f1e" * 16: "model-credentials",
+    "sk-proj" + "-" + "0f1e" * 16: "model-credentials",
     "jess-push" + "-" + "a1_" * 14 + "b": "push-credentials",
 }
 

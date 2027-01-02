@@ -34,7 +34,9 @@ BOOKKEEPING_TABLES = frozenset(
     {
         "asked_tasks",
         # What a model said of events that may be time off
+        "time_off_asks",
         "time_off_looks",
+        "time_off_offers",
         "look_backs",
         # What reads a measure by itself, and the goals one was thought of for: the engine's, beside the measures
         "measure_looks",
@@ -107,6 +109,7 @@ BOOKKEEPING_TABLES = frozenset(
         # What your rules in your own words answered: asked again when it isn't there
         "rule_answers",
         "model_prices",
+        "model_rests",
         "speech_models",
         "embedding_models",
         "voice_models",

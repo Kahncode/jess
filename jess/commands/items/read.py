@@ -15,7 +15,7 @@ from jess.commands.items.labels import LabelView
 from jess.commands.items.links import LinkKind
 from jess.commands.items.lists import ItemSummary, Progress, labels_of, listed, progress_of, summaries
 from jess.commands.items.log import EventView
-from jess.commands.items.next_step import NextStep, StepWait, next_steps, next_times, open_blockers
+from jess.commands.items.next_step import NextStep, StepWait, coming_times, next_steps, open_blockers
 from jess.commands.pace.reading import planned_length
 from jess.commands.people.views import with_people
 from jess.commands.places.views import PlaceView, read_place
@@ -108,7 +108,7 @@ async def _links(session: AsyncSession, item_id: UUID) -> list[LinkOut]:
     )
     rows = found.all()
     times: dict[UUID, tuple[datetime | None, date | None]] = {}
-    for block in await next_times(session, [other.id for _, other, _ in rows]) if rows else ():
+    for block in await coming_times(session, [other.id for _, other, _ in rows]) if rows else ():
         times.setdefault(block.item_id, (block.starts_at, block.on_date))
     links: list[LinkOut] = []
     for link, other, who in rows:

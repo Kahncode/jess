@@ -181,6 +181,7 @@ async def test_a_run_that_was_cut_leaves_its_task_to_the_next_night(desk: WebDes
     assert await _looked(desk) == ["failed"]
     async with desk.chat.work.transaction() as session:
         await session.execute(text("UPDATE task_research SET state = 'looking', ended_at = NULL"))
+    await desk.chat.models.wake()
     desk.chat.outside.answers = [_model(lambda _: QUESTION)] * 20
     await _night(desk)
     assert await _looked(desk) == ["failed", "done"]

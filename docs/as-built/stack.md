@@ -126,8 +126,8 @@ beside a development stack. It is emptied before each run and removed after.
   test makes a device there, and reads what reached it. A journey tells the browser to subscribe with it
   ([how](../guides/end-to-end.md#the-fake-push-service)).
 - **`secrets` reaches them** through its settings `google`, `openrouter` and `push`.
-  - `openrouter` has only an `address`, which answers for `openrouter.ai`, and `push` one for the browsers' push
-    services.
+  - `openrouter` has only an `address`, which answers for the hosts of every place models come from
+    (`PLACE_HOSTS`), and `push` one for the browsers' push services.
   - `google` has two: `address`, which then answers for `oauth2.googleapis.com`, `www.googleapis.com`,
     `people.googleapis.com`, `gmail.googleapis.com`, `places.googleapis.com` and `routes.googleapis.com`, and `sign_in`,
     the page the browser opens.

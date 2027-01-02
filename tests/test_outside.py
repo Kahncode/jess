@@ -172,6 +172,7 @@ async def test_what_couldnt_be_checked_isnt_read_and_the_chat_says_so(desk: Chat
     assert await cards(desk) == []
 
     desk.outside.unchecked = False
+    await desk.models.wake()
     chat = await look(desk, "Lunch")
     assert "Mallory" in read_by_models(desk.outside.calls)
     assert chat["messages"][-1]["text"] == "Lunch"

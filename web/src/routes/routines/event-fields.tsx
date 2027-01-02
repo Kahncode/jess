@@ -4,7 +4,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Field } from "@/components/field";
 import { isGoal, isProject, itemsQuery } from "@/routes/projects/data";
-import { OPEN } from "@/routes/projects/search";
+import { OPEN } from "@/routes/projects/statuses";
 import { statusWord } from "@/routes/projects/words";
 import { useFormat } from "@/shell/format";
 import { comingQuery } from "./data";

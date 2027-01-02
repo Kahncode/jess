@@ -256,7 +256,7 @@ async def test_the_providers_search_is_used_only_once_you_chose_it_and_its_failu
 
     async def paid(*given: object) -> list[object]:
         asked.append(str(given[-1]))
-        raise NoCreditError
+        raise NoCreditError("OpenRouter")  # noqa: EM101
 
     monkeypatch.setattr(searching, "provider_search", paid)
     await _change(desk, ChangeSettings(web_search=WebSearch.PROVIDER))

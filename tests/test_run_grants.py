@@ -69,6 +69,8 @@ YOURS = (
     # Where you are, which moves your hours, your routines and your reminders
     "trips",
     "trip_events",
+    # What you allowed while you are off
+    "time_off_yeses",
     # What code may reach, and the disk its files may take
     "code_hosts",
     "workspace_rooms",

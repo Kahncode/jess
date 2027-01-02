@@ -21,7 +21,15 @@ import { LimitField } from "@/routes/costs/limit-field";
 import { LIMIT_REACHED } from "@/routes/costs/words";
 import { BrainSearch } from "@/routes/models/brain-search";
 import { ReadingAloud } from "@/routes/models/reading-aloud";
-import { type Choices, choicesQuery, type JobModel, useModelWrites } from "@/routes/models/data";
+import {
+  atOpenRouter,
+  type Choices,
+  choicesQuery,
+  idOf,
+  type JobModel,
+  type Picked,
+  useModelWrites,
+} from "@/routes/models/data";
 import { ModelLine } from "@/routes/models/picker";
 import { TwoModels } from "@/routes/models/two-models";
 import { JOBS, needsTools, SLOTS } from "@/routes/models/words";
@@ -41,10 +49,11 @@ function Speech({
 }: {
   job: JobModel;
   choices: Choices;
-  cost: (model: string) => ReactNode;
+  cost: (model: Picked) => ReactNode;
 }) {
   const { setJob } = useModelWrites();
-  const model = job.own ?? choices.cheapest_speech;
+  const own = job.own[0];
+  const model = own ?? (choices.cheapest_speech ? atOpenRouter(choices.cheapest_speech) : null);
   if (!model) return null;
   return (
     <ModelLine
@@ -54,9 +63,7 @@ function Speech({
       cost={cost(model)}
       onPick={(picked) => setJob(job.role, picked)}
       reset={
-        job.own
-          ? { label: "Back to the cheapest", onReset: () => setJob(job.role, null) }
-          : undefined
+        own ? { label: "Back to the cheapest", onReset: () => setJob(job.role, null) } : undefined
       }
     />
   );
@@ -65,16 +72,17 @@ function Speech({
 function Job({ job, choices }: { job: JobModel; choices: Choices }) {
   const { setJob } = useModelWrites();
   if (job.follows === "cheapest_speech" || job.follows === null) return null;
+  const own = job.own[0];
   const followed = SLOTS[job.follows].title.toLowerCase();
   return (
     <ModelLine
       title={JOBS[job.role]}
-      does={job.own ? "Its own" : `The ${followed}`}
-      model={job.own ?? choices[job.follows]}
+      does={own ? "Its own" : `The ${followed}`}
+      model={own ?? choices[job.follows][0] ?? null}
       tools={needsTools(job.role)}
       onPick={(model) => setJob(job.role, model)}
       reset={
-        job.own
+        own
           ? { label: `Back to the ${followed}`, onReset: () => setJob(job.role, null) }
           : undefined
       }
@@ -104,10 +112,12 @@ function Models() {
   const { data: choices } = useQuery(choicesQuery);
   const { data: spent } = useQuery(breakdownQuery);
   if (!choices) return null;
-  if (!choices.main && !choices.cheap) return <SetUp />;
+  if (!choices.main.length && !choices.cheap.length) return <SetUp />;
   const speech = choices.roles.find(({ role }) => role === "speech_to_text");
-  const costOf = (model: string) => {
-    const cost = spent?.by_model.find((line) => line.key === model)?.cost ?? 0;
+  const costOf = (model: Picked) => {
+    // OpenRouter's are there by their name alone
+    const key = model.place === "openrouter" ? model.model : idOf(model);
+    const cost = spent?.by_model.find((line) => line.key === key)?.cost ?? 0;
     return spent && <span className="num muted">{format.dollars(cost)} this month</span>;
   };
   return (

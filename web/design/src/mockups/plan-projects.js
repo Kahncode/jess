@@ -12,24 +12,20 @@
   const group = (p, draw) => `<details class="p-group" open><summary>${icon('right')}<span class="p-title">${p.name}</span><span class="small muted p-due num">${p.due || ''}</span><span class="grow"></span>${p.left ? `<span class="small muted p-left num">${p.left}</span>` : ''}${progress(p)}${p.total ? `<button class="btn sm" data-open="${p.name}">Open</button>` : ''}</summary>${nextStep(p)}<div class="items">${p.tasks.map(draw).join('')}</div></details>`;
 
   const VIEWS = [['All', ALL, ''], ['Today', '', 5], ['Waiting on someone', '', 3], ['Jess is doing', '', 5], ['No time yet', '', 8], ['Due this month', '', 6]];
-  const ASKED = [[HOME, HOME, 6], ['Quick, under 15 min', '', 4]];
+  const YOURS = [[HOME, HOME, 6], ['Work with no time', '', 4]];
   function views(state) {
     const link = ([name, opens, count]) => `<button class="p-view" aria-pressed="${opens === state}" ${opens ? `onclick="show('projects','${opens}')"` : ''}><span class="grow">${name}</span><span class="small muted num">${state === FRESH ? '' : count}</span></button>`;
-    return `<nav class="p-views p-scroller"><div data-from="fixed"><span class="label">Views</span>${VIEWS.map(link).join('')}</div>${state === FRESH ? '' : `<div data-from="setup"><span class="label">Made by asking</span>${ASKED.map(link).join('')}</div>`}<p class="p-keys small muted">${KEYS.kbd('next')}${KEYS.kbd('previous')}move<br>${KEYS.kbd('done')}done<br>${KEYS.kbd('open')}open page</p></nav>`;
+    return `<nav class="p-views p-scroller"><div data-from="fixed"><span class="label">Views</span>${VIEWS.map(link).join('')}</div>${state === FRESH ? '' : `<div data-from="setup"><span class="label">Yours</span>${YOURS.map(link).join('')}</div>`}<p class="p-keys small muted">${KEYS.kbd('next')}${KEYS.kbd('previous')}move<br>${KEYS.kbd('done')}done<br>${KEYS.kbd('open')}open page</p></nav>`;
   }
 
-  const filter = (name, value) => `<button class="btn sm ${value ? 'p-on' : ''}">${value ? `${name}: ${value}` : name}${icon(value ? 'close' : 'down')}</button>`;
-  function filters(state) {
-    const set = { [HOME]: { Label: 'home' }, [NONE]: { Space: 'Work', 'Time of day': 'Evenings' } }[state] || {};
-    if (state === FRESH) return '';
-    return `<div class="row p-filters" data-from="fixed">${['Space', 'Project', 'Label', 'Who', 'Status', 'Time of day', 'Goal'].filter((n, i) => i < 5 || set[n]).map(n => filter(n, set[n])).join('')}${filter('More')}${Object.keys(set).length && state !== HOME ? '<button class="btn sm">Keep as a view</button>' : ''}</div>`;
-  }
+  const SET = { [HOME]: { Label: 'home' }, [NONE]: { Space: 'Work', 'Time of day': 'Evenings' } };
+  const filters = state => (state === FRESH ? '' : Plan.filters(SET[state], state === HOME ? HOME : ''));
 
   const TITLES = { [HOME]: [HOME, 'You asked for &quot;show me Home stuff&quot; on 02/12/26.'] };
   const FIRST = { [ALL]: 'Find three examples', [ADDING]: 'Find three examples', [HOME]: 'Compare boiler quotes' };
   const projectsFor = state => Plan.projects().filter(p => [ALL, ADDING].includes(state) || ['Home repairs', 'Lisbon trip'].includes(p.name));
   const goal = '<div class="p-goal" data-open="Run 10 km by June"><span class="p-title">Run 10 km by June</span><span class="small muted num grow">Goal. Now 6.5 km</span><span class="p-progress"><span class="meter"><i style="width:65%"></i></span><span class="small muted num">65%</span></span></div>';
-  const empty = `<div class="p-empty"><h2>Nothing matches these filters</h2><p class="muted">No work task is planned in your evenings.</p><button class="btn" onclick="show('projects','${ALL}')">Clear the filters</button></div>`;
+  const empty = `<div class="p-empty"><h2>Nothing matches these filters</h2><button class="btn" onclick="show('projects','${ALL}')">Clear the filters</button></div>`;
   const FIELDS = { Task: [['Project', 'On its own'], ['Due', 'No date'], ['Takes', 'Not set']], Project: [['Space', 'Work'], ['Due', 'No date']], Goal: [['Space', 'Personal'], ['By', 'No date'], ['Measure', 'Not set']] };
   const value = ([name, text]) => `<button class="btn sm"><span class="muted">${name}</span> ${text}${icon('down')}</button>`;
   /** Adding by hand: only the name is needed. Enter adds it and leaves the field ready for the next one. */
@@ -45,8 +41,8 @@
     return `<div class="body full"><div class="p-split three">${views(state)}<div class="p-scroller p-listpane"><div class="p-titlebar"><div class="grow"><h1>${title}</h1>${note ? `<p class="small muted">${note}</p>` : ''}</div>${addButton}${Plan.viewSwitch('List')}</div><div data-addbox>${state === ADDING ? adding('Task') : ''}</div>${filters(state)}${columns}${list(state, row)}</div><div class="p-scroller p-pane">${pane}</div></div></div>`;
   }
   function phone(state) {
-    const [title, note] = TITLES[state] || ['Projects', ''], on = { [ALL]: 'Filter', [HOME]: 'Label: home', [NONE]: '2 filters' }[state] || 'Filter';
-    return `<div data-list class="col"><div class="p-titlebar"><h1 class="grow">${title}</h1>${addButton}${Plan.viewSwitch('List')}</div><div data-addbox>${state === ADDING ? adding('Task') : ''}</div>${note ? `<p class="small muted">${note}</p>` : ''}<div class="row"><button class="btn sm">Views${icon('down')}</button><button class="btn sm ${[HOME, NONE].includes(state) ? 'p-on' : ''}">${icon('filter')}${on}</button></div>${list(state, smallRow)}</div><div data-detail class="col" hidden><button class="p-crumb small" data-back>${icon('left')}${title}</button><div data-page="${FIRST[state] || FIRST[ALL]}" data-mode="phone"></div></div>`;
+    const [title, note] = TITLES[state] || ['Projects', ''];
+    return `<div data-list class="col"><div class="p-titlebar"><h1 class="grow">${title}</h1>${addButton}${Plan.viewSwitch('List')}</div><div data-addbox>${state === ADDING ? adding('Task') : ''}</div>${note ? `<p class="small muted">${note}</p>` : ''}<div class="row"><button class="btn sm">Views${icon('down')}</button>${Plan.phoneFilter(SET[state])}</div>${list(state, smallRow)}</div><div data-detail class="col" hidden><button class="p-crumb small" data-back>${icon('left')}${title}</button><div data-page="${FIRST[state] || FIRST[ALL]}" data-mode="phone"></div></div>`;
   }
 
   let keys = null;

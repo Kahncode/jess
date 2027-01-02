@@ -67,6 +67,7 @@ row-level security they are under: [the backend](backend.md).
 | `labels` | |
 | `item_labels` | |
 | `item_events` | |
+| `kept_views` | [the views you keep](views.md#the-views-you-keep) |
 | `body_revisions` | |
 | `proposal_answers` | [what Jess learns](captures.md#usual-lengths) |
 | `item_areas` | [what Jess learns](captures.md#usual-lengths) |
@@ -76,6 +77,8 @@ row-level security they are under: [the backend](backend.md).
 | `source_segments` | [files and threads of emails](sources.md) |
 | `source_reviews` | [files and threads of emails](sources.md) |
 | `source_links` | [files and threads of emails](sources.md) |
+| `project_files` | [the files of a project](project-files.md) |
+| `file_places` | [the files of a project](project-files.md#places) |
 | `imports` | [imports](imports.md) |
 | `import_apps` | [imports](imports.md) |
 | `import_files` | [imports](imports.md) |
@@ -132,6 +135,9 @@ row-level security they are under: [the backend](backend.md).
 | `learned_capacities` | [what is learned](scheduling.md#what-is-learned) |
 | `time_off` | [time off](time-off.md) |
 | `time_off_looks` | [time off](time-off.md) |
+| `time_off_yeses` | [time off](time-off.md#what-may-ask) |
+| `time_off_offers` | [time off](time-off.md#what-is-still-fine) |
+| `time_off_asks` | [time off](time-off.md#what-may-ask) |
 | `holiday_calendars` | [public holidays](time-off.md#public-holidays) |
 | `holidays_left_out` | [public holidays](time-off.md#public-holidays) |
 | `holidays_worked` | [public holidays](time-off.md#public-holidays) |
@@ -159,6 +165,7 @@ row-level security they are under: [the backend](backend.md).
 | `chat_cards` | [chat](chat.md#chats-and-turns) |
 | `model_prices` | [models and costs](models.md#models-and-costs) |
 | `model_choices` | [models and costs](models.md#models-and-costs) |
+| `model_rests` | [what rests](models.md#models-and-costs) |
 | `cost_entries` | [models and costs](models.md#models-and-costs) |
 | `allowances` | [models and costs](models.md#models-and-costs) |
 | `trust_rules` | [effects](effects.md) |

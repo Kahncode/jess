@@ -8,7 +8,7 @@ import { Warning } from "@/components/surfaces";
 import { useFormat } from "@/shell/format";
 import { type Detail, isGoal, type Item } from "../data";
 import { isHabit } from "../goals/habits";
-import { OPEN } from "../search";
+import { OPEN } from "../statuses";
 import { NextStepLine } from "../next-step";
 import type { Finish } from "../use-finish";
 import { dueDay, progressLine, statusWord } from "../words";

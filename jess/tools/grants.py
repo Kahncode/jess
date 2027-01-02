@@ -50,12 +50,15 @@ _IN_A_TRY = frozenset(
         "people_find",
         "people_history",
         "plan_read",
+        "project_files_list",
+        "project_files_read",
         "read_source",
         "routines_read",
         "rules_read",
         "search_sources",
         "settings_read",
         "spaces_list",
+        "time_off_read",
         "trips_read",
     }
 )

@@ -103,3 +103,12 @@ async def test_what_waits_goes_on_until_it_is_to_be_chased(
     late = NOW + timedelta(days=20)
     monkeypatch.setattr(clock, "now", lambda: late)
     assert datetime.fromisoformat((await room())["ends_at"]) == late
+
+
+async def test_it_takes_the_filter_of_every_view(api: AsyncClient, ids: Ids) -> None:
+    async def titles(**narrowed: str) -> set[str]:
+        answer = await api.get("/api/plan/timeline", params=narrowed)
+        return {each["title"] for each in answer.json()["items"]}
+
+    assert await titles(status="waiting") == {"Room"}
+    assert await titles(planned="no_time", project_id=str(ids["Project"])) == {"Slides", "Catering", "Old"}

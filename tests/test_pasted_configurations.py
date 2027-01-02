@@ -101,7 +101,11 @@ async def test_one_that_can_not_be_read_is_refused_and_nothing_is_kept(desk: Fin
 async def test_a_message_refused_for_its_picture_leaves_no_key_in_the_vault(desk: FindingDesk, user_id: UUID) -> None:
     chat = desk.web.chat
     before = await chat.models.secrets.held(user_id)
-    body = {"text": json.dumps(PASTED), "pictures": [WHAT_I_SEE], "model": "cedar/small"}
+    body = {
+        "text": json.dumps(PASTED),
+        "pictures": [WHAT_I_SEE],
+        "model": {"place": "openrouter", "model": "cedar/small"},
+    }
     assert (await chat.write("POST", "/chats", body, 409))["error"] == "no_vision"
     assert await chat.models.secrets.held(user_id) == before
 

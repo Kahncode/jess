@@ -206,19 +206,22 @@ class FakeBackups:
         (self.fetched / "db").mkdir()
         (self.fetched / "sources").mkdir()
         (self.fetched / "sources" / SOURCE).write_text("a contract", encoding="utf-8")
+        (self.fetched / "data" / "lfs").mkdir(parents=True)
+        (self.fetched / "data" / "lfs" / SOURCE).write_text("a picture", encoding="utf-8")
         return '{"backup": "base_1"}'
 
     def move(self, *_: object) -> None: ...
     def remove(self, *_: object) -> None: ...
     def restore(self, *_: object) -> None: ...
-    def restore_files(self, *_: object) -> None: ...
+
+    def restore_files(self, bundle: Path, objects: Path | None) -> None:  # noqa: ARG002
+        assert objects is not None
+        assert (objects / SOURCE).read_text(encoding="utf-8") == "a picture"
 
 
-def test_the_heartbeats_addresses_and_the_files_you_added_come_back(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_the_heartbeats_addresses_and_the_files_come_back(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root = tmp_path / "srv jess é"
-    for folder in ("vault", "config/vault-key", "updates/restoring", "backups/sources"):
+    for folder in ("vault", "config/vault-key", "updates/restoring", "backups/sources", "backups/data"):
         (root / folder).mkdir(parents=True)
     server, me = NewServer(root), (os.getuid(), os.getgid())
     monkeypatch.setattr(server, "_backups", lambda: FakeBackups(root / "updates" / "restoring" / "fetched"))
@@ -230,3 +233,4 @@ def test_the_heartbeats_addresses_and_the_files_you_added_come_back(
     assert sorted(path.name for path in (root / "vault").iterdir()) == ["heartbeat.json", "vault.db"]
     assert (root / "vault" / "heartbeat.json").stat().st_mode & 0o777 == 0o600
     assert (root / "backups" / "sources" / SOURCE).read_text(encoding="utf-8") == "a contract"
+    assert (root / "backups" / "data" / "lfs" / SOURCE).is_file()

@@ -167,12 +167,17 @@ class S3:
 
     async def download(self, key: str, to: Path) -> None:
         """Write an object to a new file, a chunk at a time: a full backup's part is larger than an answer may be."""
+        with to.open("xb") as file:
+            async for chunk in self.chunks(key):
+                file.write(chunk)
+
+    async def chunks(self, key: str) -> AsyncIterator[bytes]:
+        """What an object holds, as it comes."""
         async with self._request("GET", key) as response:
             if not response.is_success:
                 await _read(response, self._call("GET", key))
-            with to.open("xb") as file:
-                async for chunk in response.aiter_bytes(_CHUNK):
-                    file.write(chunk)
+            async for chunk in response.aiter_bytes(_CHUNK):
+                yield chunk
 
     async def _send(
         self,
