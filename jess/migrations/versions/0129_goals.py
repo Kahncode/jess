@@ -1,8 +1,8 @@
 """
 Measures of goals in use: where they start, how each is known, and what reads them
 
-Revision ID: 0128
-Revises: 0127
+Revision ID: 0129
+Revises: 0128
 Create Date: 2027-01-02
 """
 
@@ -14,8 +14,8 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 from jess.migrations.user_data import protect_user_rows, run_sql_script, user_fk, user_id_column
 
-revision: str = "0128"
-down_revision: str | None = "0127"
+revision: str = "0129"
+down_revision: str | None = "0128"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
