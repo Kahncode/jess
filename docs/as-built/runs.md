@@ -54,7 +54,7 @@ Each invariant of tech §1.17 that applies today, and those of the brain (D136),
 | ask you for more disk from a sub-run | `tests/test_code_tools.py` |
 | read or write outside the files of its task, by a name or a link | `tests/test_code_tools.py`, `tests/test_sandbox.py` |
 | pass off as clean what a program gave back once it reached a host, or its files hold someone else's words | `tests/test_code_tools.py`, `tests/test_code_egress.py` |
-| use a script or a change to one that didn't pass its checks, or change the library but by `scripts_write`, the writing of [a file's reader](sources.md#any-other-kind) or of [a script that watches](watching.md#the-script), [a repair](learning.md#a-script-that-breaks), [a look back](learning.md#looking-back) or [the upkeep](upkeep.md) | `tests/test_library.py`, `tests/test_library_checks.py`, `tests/test_watching.py`, `tests/test_run_table.py` |
+| use a script or a change to one that didn't pass its checks, or change the library but by `scripts_write`, the writing of [a file's reader](sources.md#any-other-kind) or of [a script that watches](watching.md#the-script), [a repair](learning.md#a-script-that-breaks), [a look back](learning.md#looking-back), [the upkeep](upkeep.md) or, once you kept it, [an import](imports.md#jobs-scripts-and-skills) | `tests/test_library.py`, `tests/test_library_checks.py`, `tests/test_watching.py`, `tests/test_run_table.py` |
 | give a script, by repairing it, a tool, host or key it didn't have | `tests/test_script_repairs.py` |
 | tell the run that mends a script a word of the data that broke it | `tests/test_script_repairs.py` |
 | put in use what it learned from work that read someone else's words | `tests/test_looking_back.py`, `tests/test_script_repairs.py` |
@@ -67,6 +67,7 @@ Each invariant of tech §1.17 that applies today, and those of the brain (D136),
 | tell the run that writes a file's reader a word of the file | `tests/test_readers.py` |
 | write over a change you made by hand to the script library, before it read it | `tests/test_library_by_hand.py` |
 | read what you [brought from elsewhere](imports.md#going-through-it) with a network, an effect or a write of its own, or do what a file of it orders | `tests/test_importing_security.py` |
+| run or copy an old script or skill of what you brought, or use one written again that didn't pass its checks | `tests/test_importing_work_security.py`, `tests/test_importing_work.py` |
 | use an action of an app while [it is read for an import](imports.md#from-a-connected-app), read anything else with that script, or tell the run that writes it a word of the app | `tests/test_import_from_apps_security.py` |
 | get a tool from a skill, use one from outside before your yes, or ask for an effect after one whose example wasn't checked | `tests/test_skills_security.py` |
 | let a routine follow a skill whose example didn't pass | `tests/test_skills_in_routines.py` |

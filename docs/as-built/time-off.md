@@ -1,6 +1,6 @@
 # Time off
 
-Being off is an event in your calendar, for one space or several ([features §7b](../spec/features/03-planning-and-time.md), [tech §3.11](../spec/technical/03-time.md), D206, D209; migration 0128; `jess/commands/time_off/`). Nothing of a space that is off is planned in it.
+Being off is an event in your calendar, for one space or several ([features §7b](../spec/features/03-planning-and-time.md), [tech §3.11](../spec/technical/03-time.md), D206, D209; migration 0130; `jess/commands/time_off/`). Nothing of a space that is off is planned in it.
 
 **Not built yet** (M17): rules in your words, what they let through, paused routines, held notifications, the return briefing, Gmail's automatic reply, and the screens. `time_off` has the columns for your words, the typed rules (`rules.TimeOffRules`) and whether they are confirmed. Nothing reads the rules yet, so every period is fully off.
 

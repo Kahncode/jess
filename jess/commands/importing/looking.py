@@ -25,6 +25,8 @@ _README = 20_000
 # Of a table: how many rows are shown, how many are looked at for what its columns hold, and how many values of each
 _ROWS_SHOWN, _ROWS_READ, _VALUES = 3, 2_000, 30
 _LONGEST_VALUE = 60
+# Of each row, when all are shown
+_ROW = 400
 _LINES_AT_ONCE = 50
 # How many sorts of tables, by their columns, are shown with what they hold: of the others, the columns alone
 _TABLES = 40
@@ -122,6 +124,13 @@ def _with_values(sort: _Sort) -> str:
         few = len(values) <= _VALUES
         said = f"only {', '.join(values)}" if few else f"such as {', '.join(values[:3])}"
         lines.append(f"- {name}: {said if values else 'empty'}")
+    names = list(sort.tables[0].row_refs()) if len(sort.tables) == 1 else []
+    if names and len(names) == len(rows):
+        # Each may belong with something else, as a job with its scripts
+        each_row = [
+            f"{ref}: {json.dumps(row, ensure_ascii=False)[:_ROW]}" for ref, row in zip(names, rows, strict=True)
+        ]
+        return "\n".join([*lines, "Its rows, each with its short name:", *each_row])
     first = [json.dumps(row, ensure_ascii=False)[:1_000] for row in rows[:_ROWS_SHOWN]]
     return "\n".join([*lines, "The first rows:", *first])
 

@@ -21,6 +21,7 @@ from jess.commands.calendars.jess_calendar import jess_calendar
 from jess.commands.calendars.writes import Noted, WritableCalendar
 from jess.commands.calendars.writing import hold_syncs
 from jess.commands.layer import Actor, Command, Done, execute
+from jess.commands.pace.changes import note_change
 from jess.commands.secrets.client import SecretsClient
 from jess.db.calendar_models import CalendarEventRow, CalendarSync
 from jess.db.calendar_write_models import CalendarWrite
@@ -69,6 +70,7 @@ class FollowGoogle(Command[None]):
             this = PlannedBlock.id == each.block_id
             if not each.deleted:
                 await keep_moved_on(session, each.block_id, each.starts_at)
+                await note_change(session, each.block_id, each.starts_at, each.ends_at)
                 values = each.model_dump(exclude={"block_id"}) | {"pinned": True}
                 await session.execute(update(PlannedBlock).where(this).values(**values))
                 continue

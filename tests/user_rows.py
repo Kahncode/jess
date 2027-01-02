@@ -57,6 +57,7 @@ from tests.conftest import signed_in_token
 from tests.home_desk import COMPUTER
 from tests.import_desk import fill_imports
 from tests.mail_rows import fill_mail
+from tests.pace_rows import PACE_ROWS
 from tests.push_desk import fill_push
 from tests.secrets_service import FakeVault, added, used
 from tests.source_rows import fill_sources, fill_workspace
@@ -173,6 +174,7 @@ PLANNING_ROWS: list[LiteralString] = [
         " VALUES (uuidv7(), jess_user_id(), :item, uuidv7(), '2027-01-04', now(), now() + interval '1 hour', false)"
     ),
     "INSERT INTO blocks (id, user_id, item_id, kind, on_date) VALUES (uuidv7(), jess_user_id(), :item, 'work', '2027-01-04')",
+    *PACE_ROWS,
 ]
 
 
@@ -285,10 +287,8 @@ async def fill_run_tables(session: AsyncSession, item_id: UUID) -> None:
             session, "people/Marta.md", "Prefers email", (RunAtWork(run_id, tainted=False, chat_id=None), None)
         )
     chat_id = (await session.execute(select(Chat.id).limit(1))).scalar_one()
-    in_chat = (
-        "INSERT INTO chat_cards (id, user_id, chat_id, decision_id) SELECT uuidv7(), user_id, :chat, id FROM decisions"
-    )
-    await session.execute(text(f"{in_chat} LIMIT 1"), {"chat": chat_id})
+    card = "INSERT INTO chat_cards (id, user_id, chat_id, decision_id)"
+    await session.execute(text(f"{card} SELECT uuidv7(), user_id, :chat, id FROM decisions LIMIT 1"), {"chat": chat_id})  # noqa: S608 - no input
     work = {"user_id": call["user_id"], "chat_id": chat_id, "run_id": run_id}
     await session.execute(insert(HandedWork).values(id=uuid.uuid7(), title="Skis", task="Compare", makes="It", **work))
     at_work = {"user_id": call["user_id"], "item_id": item_id, "run_id": run_id, "state": "working"}

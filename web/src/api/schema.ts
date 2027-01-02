@@ -4722,6 +4722,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plan/learned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Learned
+         * @description What you usually get done in a day, and how long things take against what was said, each with what it rests on.
+         */
+        get: operations["get_learned_api_plan_learned_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plan/replan": {
         parameters: {
             query?: never;
@@ -7072,7 +7092,7 @@ export interface components {
             /** Summary */
             summary: string;
         };
-        AnyBecomes: components["schemas"]["TaskBecomes"] | components["schemas"]["RuleBecomes"] | components["schemas"]["NoteBecomes"] | components["schemas"]["CoreBecomes"] | components["schemas"]["FileBecomes"];
+        AnyBecomes: components["schemas"]["TaskBecomes"] | components["schemas"]["RuleBecomes"] | components["schemas"]["NoteBecomes"] | components["schemas"]["CoreBecomes"] | components["schemas"]["FileBecomes"] | components["schemas"]["WorkBecomes"];
         AnyParameters: components["schemas"]["HoursRule"] | components["schemas"]["GapRule"] | components["schemas"]["NoGoRule"] | components["schemas"]["LimitDayRule"] | components["schemas"]["LimitWeekRule"] | components["schemas"]["LongestTaskRule"] | components["schemas"]["PreferredRule"] | components["schemas"]["LongestWithoutBreakRule"] | components["schemas"]["BreakPerHourRule"] | components["schemas"]["OwnWordsRule"];
         /**
          * Api
@@ -10493,8 +10513,6 @@ export interface components {
              */
             import_id: string;
             kind: components["schemas"]["PartKind"];
-            /** Not Yet */
-            not_yet: boolean;
             /** Pieces */
             pieces: number;
             /** Questions */
@@ -10530,8 +10548,6 @@ export interface components {
              */
             import_id: string;
             kind: components["schemas"]["PartKind"];
-            /** Not Yet */
-            not_yet: boolean;
             /** Pieces */
             pieces: number;
             /**
@@ -10571,6 +10587,9 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            making: components["schemas"]["MakingState"] | null;
+            /** Missing */
+            missing: string | null;
             outcome: components["schemas"]["jess__commands__importing__becoming__Outcome"];
             /** Page */
             page: string | null;
@@ -10622,6 +10641,8 @@ export interface components {
             /** Why */
             why: string | null;
         };
+        ImportedPart: components["schemas"]["OwnPart"] | components["schemas"]["ScriptPart"] | components["schemas"]["SkillPart"];
+        ImportedSchedule: components["schemas"]["AtTime"] | components["schemas"]["FollowsHours"] | components["schemas"]["StartsOnEvent"];
         /**
          * ImportedTaskNow
          * @description The task it is already, as it is now in Jess.
@@ -10841,6 +10862,8 @@ export interface components {
             place_id: string | null;
             /** Plan From */
             plan_from: string | null;
+            /** Planned Min */
+            planned_min: number | null;
             preset: components["schemas"]["Preset"];
             priority: components["schemas"]["Priority"] | null;
             progress: components["schemas"]["Progress"] | null;
@@ -11363,6 +11386,30 @@ export interface components {
             sender: string;
         };
         /**
+         * LearnedLength
+         * @description How long things take against what was said: 1.5 is half as long again. A project has one for each mode.
+         */
+        LearnedLength: {
+            mode?: components["schemas"]["Mode"] | null;
+            /**
+             * Of
+             * @enum {string}
+             */
+            of: "everything" | "mode" | "project";
+            /** Project Id */
+            project_id?: string | null;
+            /** Ratio */
+            ratio: number;
+            /** Tasks */
+            tasks: number;
+        };
+        /** LearnedPace */
+        LearnedPace: {
+            /** Lengths */
+            lengths: components["schemas"]["LearnedLength"][];
+            usual_day: components["schemas"]["UsualDay"] | null;
+        };
+        /**
          * Left
          * @description Why a write couldn't be taken back.
          * @enum {string}
@@ -11734,6 +11781,8 @@ export interface components {
             last_read_at?: string | null;
             problem?: components["schemas"]["Problem"] | null;
         };
+        /** @enum {string} */
+        MakingState: "waiting" | "writing" | "written" | "made" | "failed";
         /**
          * MapsKeyRefused
          * @description The Google Maps key typed into its field failed its test: what is missing. It wasn't saved.
@@ -13116,7 +13165,7 @@ export interface components {
          * @description Stored: never rename one. In the order they are gone through.
          * @enum {string}
          */
-        PartKind: "tasks" | "rules" | "notes" | "jobs" | "scripts" | "skills";
+        PartKind: "tasks" | "rules" | "notes" | "work";
         /**
          * PartRow
          * @description One thing a part shows, whole without any model.
@@ -14099,6 +14148,30 @@ export interface components {
             news: components["schemas"]["News"][];
         };
         /**
+         * ReminderBecomes
+         * @description A job that was to run once.
+         */
+        ReminderBecomes: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Kind
+             * @default reminder
+             * @constant
+             */
+            kind: "reminder";
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Title */
+            title: string;
+        };
+        /**
          * ReminderBeside
          * @description A reminder's task, when the reminder was set, and, when it came late, until when Jess was offline.
          */
@@ -14376,6 +14449,32 @@ export interface components {
             role: components["schemas"]["jess__commands__models__roles__Role"];
             /** Voice */
             voice?: string | null;
+        };
+        /**
+         * RoutineBecomes
+         * @description What ran by itself. A part names a script or a skill of the same card, or one Jess has.
+         */
+        RoutineBecomes: {
+            /**
+             * Changed In Jess
+             * @default false
+             */
+            changed_in_jess: boolean;
+            /** Does */
+            does: string;
+            /**
+             * Kind
+             * @default routine
+             * @constant
+             */
+            kind: "routine";
+            /** Name */
+            name: string;
+            /** Parts */
+            parts: components["schemas"]["ImportedPart"][];
+            /** Same As */
+            same_as?: string | null;
+            schedule: components["schemas"]["ImportedSchedule"];
         };
         /** RoutineListed */
         RoutineListed: {
@@ -14785,6 +14884,34 @@ export interface components {
             name?: string | null;
             /** Space Id */
             space_id?: string | null;
+        };
+        /** ScriptBecomes */
+        ScriptBecomes: {
+            /**
+             * Changed In Jess
+             * @default false
+             */
+            changed_in_jess: boolean;
+            /** Does */
+            does: string;
+            /**
+             * Kind
+             * @default script
+             * @constant
+             */
+            kind: "script";
+            /** Name */
+            name: string;
+            /**
+             * Tools
+             * @default []
+             */
+            tools: string[];
+            /**
+             * Update
+             * @default false
+             */
+            update: boolean;
         };
         /**
          * ScriptEdit
@@ -15379,6 +15506,29 @@ export interface components {
              */
             other_device: boolean;
         };
+        /** SkillBecomes */
+        SkillBecomes: {
+            /**
+             * Changed In Jess
+             * @default false
+             */
+            changed_in_jess: boolean;
+            /** Does */
+            does: string;
+            /**
+             * Kind
+             * @default skill
+             * @constant
+             */
+            kind: "skill";
+            /** Name */
+            name: string;
+            /**
+             * Update
+             * @default false
+             */
+            update: boolean;
+        };
         /** SkillDraft */
         SkillDraft: {
             /** Lines */
@@ -15819,6 +15969,16 @@ export interface components {
             seconds: number;
         };
         StartsOn: components["schemas"]["NewMail"] | components["schemas"]["FileAdded"] | components["schemas"]["MeetingEnded"] | components["schemas"]["ConditionMet"];
+        /** StartsOnEvent */
+        StartsOnEvent: {
+            /** Event */
+            event: components["schemas"]["NewMail"] | components["schemas"]["FileAdded"] | components["schemas"]["MeetingEnded"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "when_happens";
+        };
         /**
          * Status
          * @enum {string}
@@ -16562,6 +16722,24 @@ export interface components {
             name: string;
         };
         /**
+         * UsualDay
+         * @description With its meetings and breaks, as the daily limit counts them. It starts at that limit, and is never over it.
+         */
+        UsualDay: {
+            /** Days */
+            days: number;
+            /** Minutes */
+            minutes: number;
+            /** Modes */
+            modes: components["schemas"]["UsualMode"][];
+            /** Planned Minutes */
+            planned_minutes: number;
+            /** Weekdays */
+            weekdays: components["schemas"]["UsualWeekday"][];
+            /** Windows */
+            windows: components["schemas"]["UsualWindow"][];
+        };
+        /**
          * UsualHours
          * @description In your time zone, the same hours on each of these days (0 is Monday). An end at 00:00 is the day's end.
          */
@@ -16578,6 +16756,35 @@ export interface components {
              * Format: time
              */
             starts: string;
+        };
+        /** UsualMode */
+        UsualMode: {
+            /** Days */
+            days: number;
+            /** Minutes */
+            minutes: number;
+            mode: components["schemas"]["Mode"];
+        };
+        /** UsualWeekday */
+        UsualWeekday: {
+            /** Days */
+            days: number;
+            /** Minutes */
+            minutes: number;
+            /** Weekday */
+            weekday: number;
+        };
+        /** UsualWindow */
+        UsualWindow: {
+            /** Days */
+            days: number;
+            /** Minutes */
+            minutes: number;
+            /**
+             * Window Id
+             * Format: uuid
+             */
+            window_id: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -16883,6 +17090,7 @@ export interface components {
             /** Windows */
             windows: components["schemas"]["NamedWindow"][];
         };
+        WorkBecomes: components["schemas"]["ScriptBecomes"] | components["schemas"]["SkillBecomes"] | components["schemas"]["RoutineBecomes"] | components["schemas"]["ReminderBecomes"];
         /**
          * WorkBeside
          * @description The task Jess's work is on, and what came of it so far.
@@ -29127,6 +29335,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_learned_api_plan_learned_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearnedPace"];
                 };
             };
         };

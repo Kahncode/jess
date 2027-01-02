@@ -1,8 +1,8 @@
 """
 Time off in a space, tied to its event; the public holidays that count; and what a model said of events like it
 
-Revision ID: 0128
-Revises: 0127
+Revision ID: 0130
+Revises: 0129
 Create Date: 2027-01-02
 """
 
@@ -21,8 +21,8 @@ from jess.migrations.user_data import (
     user_id_column,
 )
 
-revision: str = "0128"
-down_revision: str | None = "0127"
+revision: str = "0130"
+down_revision: str | None = "0129"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -1,10 +1,16 @@
-"""How much of each task is left to plan (features §7): its length, less what its blocks took already."""
+"""
+How much of each task is left to plan (features §7): its length, less what its blocks took already.
+
+The length is Jess's own, from what was said and how long such things take you (D201). A block you gave another length
+keeps it (`jess.solver`: a pinned block of a task that isn't split is all it gets).
+"""
 
 from collections import defaultdict
 from collections.abc import Callable, Sequence
 from datetime import datetime
 from uuid import UUID
 
+from jess.commands.pace.ratios import corrected
 from jess.commands.planning.blocks import BlockNow
 from jess.commands.planning.tasks import Wanted
 
@@ -39,7 +45,8 @@ def lengths(  # noqa: C901 - one rule each for a task and for what it is under
                 of_whole(child)
         planned = [child for child in under[each.id] if child.id in found]
         gone = _minutes([b for b in mine[each.id] if _over(b, now) or _after(b, ends_at)])
-        rest = (each.estimate or 0) - each.elsewhere - gone - sum(child.estimate or 0 for child in under[each.id])
+        beyond = (each.estimate or 0) - each.elsewhere - sum(child.estimate or 0 for child in under[each.id])
+        rest = (corrected(beyond, each.ratio) if beyond > 0 else 0) - gone
         if skipped(each) or (rest <= 0 and not planned):
             return
         found[each.id] = max(0, rest) + sum(found[child.id] or 0 for child in planned) or None
@@ -98,7 +105,7 @@ def _to_plan(wanted: Wanted, blocks: Sequence[BlockNow], ends_at: datetime, now:
     later = [block for block in blocks if _after(block, ends_at)]
     if not later:
         return True
-    return wanted.splittable and (wanted.estimate or 0) > _minutes(
+    return wanted.splittable and (wanted.length or 0) > _minutes(
         [*later, *(block for block in blocks if _over(block, now))]
     )
 
@@ -109,10 +116,10 @@ def _of_task(wanted: Wanted, blocks: Sequence[BlockNow], ends_at: datetime, now:
 
     One that has had all its time and isn't finished slipped: its last block is planned again, as the whole of a task that isn't split is.
     """
-    if wanted.estimate is None or not wanted.splittable or wanted.repeats:
-        return wanted.estimate
+    if wanted.length is None or not wanted.splittable or wanted.repeats:
+        return wanted.length
     past = [block for block in blocks if _over(block, now)]
-    left = wanted.estimate - _minutes(past) - _minutes([block for block in blocks if _after(block, ends_at)])
+    left = wanted.length - _minutes(past) - _minutes([block for block in blocks if _after(block, ends_at)])
     if left > 0 or not past:
         return max(1, left)
     pinned = [block for block in blocks if block.pinned and not _over(block, now) and not _after(block, ends_at)]

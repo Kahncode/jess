@@ -18,7 +18,7 @@ from jess.db.base import Base, created_at_column, user_id_column
 class ImportPart(Base):
     __tablename__ = "import_parts"
     __table_args__ = (
-        CheckConstraint("kind IN ('tasks', 'rules', 'notes', 'jobs', 'scripts', 'skills')", name="kind"),
+        CheckConstraint("kind IN ('tasks', 'rules', 'notes', 'work')", name="kind"),
         CheckConstraint("length(title) BETWEEN 1 AND 200", name="title"),
         CheckConstraint("state IN ('waiting', 'preparing', 'prepared', 'asked')", name="state"),
         CheckConstraint("answer IS NULL OR (answer IN ('kept', 'skipped') AND state = 'asked')", name="answer"),
@@ -67,7 +67,7 @@ class ImportThing(Base):
     part_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("import_parts.id"))
     position: Mapped[int] = mapped_column(Integer)
     piece_ids: Mapped[list[UUID]] = mapped_column(ARRAY(Uuid))
-    # A task, a rule, a page… (`importing.becoming`); None: nothing was made of it
+    # A task, a rule, a page, a routine… (`importing.becoming`); None: nothing was made of it
     becomes: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     why: Mapped[str] = mapped_column(Text)
     # `skipped`: by you, or by Jess when you changed in Jess what it became
@@ -95,3 +95,32 @@ class ImportQuestion(Base):
     written_pieces: Mapped[list[UUID] | None] = mapped_column(ARRAY(Uuid))
     # The number of the option you picked
     answer: Mapped[int | None] = mapped_column(Integer)
+
+
+class ImportMaking(Base):
+    """
+    How far the writing of a script or a skill you kept is. Jess's own, in no change set.
+
+    What is to be written is told by the things you kept: one without a row wasn't begun.
+    """
+
+    __tablename__ = "import_makings"
+    __table_args__ = (
+        CheckConstraint("state IN ('waiting', 'writing', 'written', 'made', 'failed')", name="state"),
+        CheckConstraint("(state = 'writing') = (run_id IS NOT NULL)", name="run"),
+        CheckConstraint("(state = 'written') = (draft_id IS NOT NULL)", name="draft"),
+        CheckConstraint("(state = 'failed') = (missing IS NOT NULL) AND tries >= 0", name="missing"),
+    )
+
+    thing_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("import_things.id"), primary_key=True)
+    user_id: Mapped[UUID] = user_id_column()
+    # `written`: checked, and a change that waits to be used. `made`: it is in use. `failed`: you are asked about it
+    state: Mapped[str] = mapped_column(Text, server_default="waiting")
+    run_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("runs.id"))
+    # Kept by its run; no key to it, as it may be dropped by hand
+    draft_id: Mapped[UUID | None] = mapped_column(Uuid)
+    # Runs that were cut or that a limit stopped, and when the next may start. The tries at the code are one run's
+    tries: Mapped[int] = mapped_column(Integer, server_default="0")
+    next_try_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # What can't be made, in words about the task
+    missing: Mapped[str | None] = mapped_column(Text)

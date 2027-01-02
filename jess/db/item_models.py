@@ -101,7 +101,7 @@ class Item(Base):
     done_kind: Mapped[str] = mapped_column(Text)
     due: Mapped[date | None] = mapped_column(Date)
     estimate_min: Mapped[int | None] = mapped_column(Integer)
-    # How long it took beside that, as you said once it was done: kept, and used for nothing yet (M16)
+    # How long it took beside that, as you said once it was done: what is learned from it is in `jess.commands.pace`
     took: Mapped[str | None] = mapped_column(Text)
     mode: Mapped[str | None] = mapped_column(Text)
     place_id: Mapped[UUID | None] = mapped_column(

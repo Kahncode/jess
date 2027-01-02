@@ -1,7 +1,8 @@
 """
 Routines made of parts (features §10, tech §3.13, D156, D165), all of it yours.
 
-- `spec`: what a routine is, as you give it. `rows`: its rows. `commands`: adding, changing and removing one.
+- `spec`: what a routine is, as you give it. `rows`: its rows. `commands`: adding, changing and removing one. `in_use`: the
+  scripts and the skills its parts may run.
 - `kinds`: the parts built in, each a query registered in code. `schedule`: when a routine runs, from your `hours`;
   `following`: its next wake, moved as they change.
 - `running`: a routine as the time engine runs it, and the script of its run. `word_run`: the first lines, by a model.

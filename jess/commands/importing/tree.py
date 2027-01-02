@@ -14,6 +14,8 @@ from jess.db.import_models import ImportPiece
 _MOST_LINES = 600
 _FILES_SHOWN = 5
 PAGE = 200
+# Of a table with no more rows than this, each has a short name of its own: "T7.3" is its third
+ROWS_NAMED = 40
 
 
 @dataclass
@@ -30,6 +32,12 @@ class Node:
     @property
     def is_table(self) -> bool:
         return bool(self.pieces) and self.pieces[0].row_number is not None
+
+    def row_refs(self) -> dict[str, ImportPiece]:
+        """The short name of each row, when it has few enough."""
+        if not self.is_table or len(self.pieces) > ROWS_NAMED:
+            return {}
+        return {f"{self.ref}.{at}": each for at, each in enumerate(self.pieces, start=1)}
 
     def every(self) -> Iterator[ImportPiece]:
         yield from self.pieces
@@ -78,6 +86,10 @@ class Tree:
             self._folder(path.rpartition("/")[0], folders).under.append(there)
         return there
 
+    def knows(self, ref: str) -> bool:
+        table = self.nodes.get(ref.partition(".")[0])
+        return ref in self.nodes or (table is not None and ref in table.row_refs())
+
     @property
     def tables(self) -> list[Node]:
         return [each for each in self.nodes.values() if each.is_table]
@@ -101,7 +113,11 @@ class Tree:
 
         def give(node: Node, around: int | None) -> None:
             mine = group_of.get(node.ref, around)
-            if mine is not None:
+            rows = node.row_refs()
+            for ref, piece in rows.items():
+                if (own := group_of.get(ref, mine)) is not None:
+                    found[own].append(piece)
+            if mine is not None and not rows:
                 found[mine] += node.pieces
             for each in node.under:
                 give(each, mine)
@@ -115,6 +131,8 @@ class Tree:
         def left(node: Node) -> tuple[bool, list[Node]]:
             if node.ref in refs:
                 return False, []
+            if named := [ref for ref in node.row_refs() if ref in refs]:
+                return False, [] if len(named) == len(node.pieces) else [node]
             below = [left(each) for each in node.under]
             if all(whole for whole, _ in below):
                 return True, [node]

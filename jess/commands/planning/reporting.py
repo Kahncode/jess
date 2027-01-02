@@ -63,7 +63,8 @@ def result_of(
                 ends_at=each.ends_at,
             )
             for each in plan.relaxed
-            if each.ends_at > now
+            # A day over what you usually get done breaks no rule of yours
+            if each.ends_at > now and each.rule_id in origins
         ),
         collisions=tuple(
             PinnedOnSomething(

@@ -11,7 +11,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.importing.becoming import (
     BECOMES,
-    GONE_THROUGH,
     AnyBecomes,
     KeptOption,
     NoteBecomes,
@@ -21,6 +20,7 @@ from jess.commands.importing.becoming import (
 )
 from jess.commands.importing.columns import Columns
 from jess.commands.importing.keeping_notes import page_for
+from jess.commands.importing.making import STATE, MakingState, makings_of
 from jess.commands.importing.moving import parts_of
 from jess.commands.importing.proposing import get_part, paths_of, pieces_of, questions_of, things_of
 from jess.commands.imports.views import get_import
@@ -36,8 +36,6 @@ class ImportPartView(BaseModel):
     kind: PartKind
     # In someone else's words
     title: str
-    # Of a kind nothing goes through yet: it stays `waiting`
-    not_yet: bool
     # `waiting` for its turn. `prepared`: its card waits for room
     state: Literal["waiting", "preparing", "prepared", "asked"]
     pieces: int
@@ -65,6 +63,9 @@ class ImportThingView(BaseModel):
     paths: list[str]
     # None: nothing was made of it
     becomes: AnyBecomes | None
+    # Of a script or a skill you kept: how far its writing is, and why one couldn't be made
+    making: MakingState | None
+    missing: str | None
     there: ImportedTaskNow | None
     # Of a note: the page of the brain it is added to. None: it becomes a new one
     page: str | None
@@ -111,8 +112,7 @@ async def list_parts(session: AsyncSession, import_id: UUID) -> list[ImportPartV
 
 def _part(part: ImportPart, pieces: int) -> ImportPartView:
     names = ("id", "import_id", "kind", "title", "state", "failure", "why", "answer", "answered_at")
-    more = {"pieces": pieces, "not_yet": part.kind not in GONE_THROUGH}
-    return ImportPartView.model_validate({name: getattr(part, name) for name in names} | more)
+    return ImportPartView.model_validate({name: getattr(part, name) for name in names} | {"pieces": pieces})
 
 
 async def read_part(session: AsyncSession, part_id: UUID) -> ImportPartDetail:
@@ -133,6 +133,7 @@ async def read_part(session: AsyncSession, part_id: UUID) -> ImportPartDetail:
         )
         for each in await questions_of(session, part_id)
     ]
+    makings = await makings_of(session, [each.id for each in found]) if part.answer == "kept" else {}
     shown = [
         ImportThingView(
             id=each.id,
@@ -142,6 +143,8 @@ async def read_part(session: AsyncSession, part_id: UUID) -> ImportPartDetail:
             page=page_of.get(each.id),
             why=each.why,
             outcome=Outcome(each.outcome),
+            making=STATE.validate_python(makings[each.id].state) if each.id in makings else None,
+            missing=makings[each.id].missing if each.id in makings else None,
         )
         for each, becomes in things
     ]

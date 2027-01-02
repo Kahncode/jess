@@ -133,7 +133,10 @@ class SystemInstance:
         try:
             report = json.loads(completed.stdout)
             found = report["results"]
-            return {str(each["id"]): Checked(str(each["status"]), str(each["message"])) for each in found}
+            return {
+                str(each["id"]): Checked(str(each["status"]), str(each["message"]), bool(each["made"]))
+                for each in found
+            }
         except (ValueError, KeyError, TypeError) as error:
             reason = (completed.stderr.strip().splitlines() or [f"exit code {completed.code}"])[-1]
             msg = f"`{command} doctor` gave no results: {reason}"

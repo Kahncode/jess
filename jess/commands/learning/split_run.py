@@ -19,8 +19,9 @@ from jess.commands.costs.ledger import Purpose
 from jess.commands.injection.origins import outside_items, title_is_outside
 from jess.commands.items.at_work import leave_to_agents
 from jess.commands.items.common import OPEN_STATUSES
+from jess.commands.items.projects import nearest_project
 from jess.commands.layer import Actor, CommandError, NotFoundError, execute
-from jess.commands.learning.lengths import UsualLengths, nearest_project, usual_lengths
+from jess.commands.learning.lengths import UsualLengths, usual_lengths
 from jess.commands.learning.splitting import SplitItem, Step, in_order, to_split
 from jess.commands.models.roles import Role
 from jess.commands.runs.agents import agent_job, queue_run
