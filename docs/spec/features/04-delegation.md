@@ -33,6 +33,10 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 ## 9a. Talking about a card, and working together
 
 - **There is no session with Jess (D194).** What isn't urgent, an idea, an offer or finished work with a choice to make, is a card in the Inbox. It never notifies, and it can be left for later.
+- **The Inbox groups its cards by when they are needed (D210),** in days of your home time zone:
+  - **Today:** to decide by the end of today, or already late.
+  - **This week:** to decide by the end of Sunday, or within the three days after today, whichever is later. On a Friday that goes through Monday, so what Monday needs is seen before the weekend. A few cards with no time of their own are here too, such as the weekly review's.
+  - **No rush:** everything else.
 - **"Talk about it" is on every Inbox card.** It opens a chat with that card in it, and the same chat again the next time. The card stays while you talk, and can be answered there or in the Inbox. Once it is answered, the next card of the Inbox follows, so you can go through all of them in one chat.
 - **Code opens that chat and moves it on.** No model is called until you write something, or your answer gives Jess work.
 - **A task you do together** (owner "together") is planned like yours. Jess prepares its part before the time comes. At that time you get a notification, which opens a chat on the task with what is prepared beside it. If you don't come, the task slipped, like any other (§12).
