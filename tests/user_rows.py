@@ -72,6 +72,7 @@ from tests.writing_desk import fill_writing
 FILLING = [
     "agents.note_work",
     "agreement.save_soul",
+    "auto_reply.record",
     "backups.delete_old",
     "blocks.follow_google",
     "brain.ask_which",
@@ -217,10 +218,8 @@ async def fill(session: AsyncSession) -> None:
     await idempotency.store(session, "key", b"request", idempotency.StoredResponse(200, "application/json", b"{}"))
     await record_secret_events(session, FakeVault([added(user := await require_user(session)), used(user)]))
     happened_at = datetime(2026, 12, 20, 3, 2, tzinfo=UTC)
-    updated = {"outcome": "updated", "version": "0.2.0", "from_version": "0.1.0"}
-    await record_result(
-        session, ReportedResult.model_validate({"id": uuid.uuid7(), "happened_at": happened_at} | updated)
-    )
+    updated = {"outcome": "updated", "version": "0.2.0", "from_version": "0.1.0", "happened_at": happened_at}
+    await record_result(session, ReportedResult.model_validate({"id": uuid.uuid7(), **updated}))
     undone = {"action": Action.UNDO, "outcome": "done"}
     await record_going_back(session, ReportedGoBack(id=uuid.uuid7(), happened_at=happened_at, **undone))
     await record_restore_test(session, ReportedRestoreTest(id=uuid.uuid7(), outcome="passed", happened_at=happened_at))

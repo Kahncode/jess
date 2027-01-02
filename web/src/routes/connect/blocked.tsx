@@ -14,13 +14,14 @@ const IN_DRIVE: Record<Connection["drive"]["sees"], string> = {
 };
 
 function whatItDoes({ mail, drive }: Connection): string {
-  const { on, send, organize } = mail.choice;
+  const { on, send, organize, auto_reply } = mail.choice;
   const does = [
     on
       ? "It reads calendars, mail and contacts, writes email drafts"
       : "It reads calendars and contacts",
     on && send && ", sends email",
     on && organize && ", labels and archives email",
+    on && auto_reply && ", turns automatic replies on and off",
     ", keeps the files it makes in Drive",
     IN_DRIVE[drive.sees],
     drive.write && ", files things there",

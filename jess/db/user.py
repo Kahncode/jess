@@ -37,6 +37,8 @@ BOOKKEEPING_TABLES = frozenset(
         "time_off_asks",
         "time_off_looks",
         "time_off_offers",
+        # Found once both are there: a tie is no change to the reply, which can still be undone
+        "auto_reply_ties",
         "look_backs",
         # What reads a measure by itself, and the goals one was thought of for: the engine's, beside the measures
         "measure_looks",

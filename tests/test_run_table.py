@@ -37,7 +37,7 @@ from tests.meeting_notes_desk import Noting, notes
 from tests.model_run_rows import AGENT_JOBS, MODEL_RUNS, TESTED_APART, ModelRun
 from tests.offers_desk import offers, settled
 from tests.routine_desk import EVERY_DAY, GREETING, built_in
-from tests.run_rows import AGENT_RUNS, IN_SCRIPTS, OF_THEIR_OWN, WAY_OUT
+from tests.run_rows import AGENT_RUNS, AUTO_REPLY, IN_SCRIPTS, OF_THEIR_OWN, WAY_OUT
 from tests.sorting_desk import add, there
 from tests.sorting_model import found, thing
 from tests.source_desk import source_desk
@@ -66,7 +66,7 @@ def test_an_agents_run_gets_the_tools_and_the_way_out_of_its_row(trigger: str) -
     given = {name: commands[name] for name in grants_for(RunKind.AGENT, trigger)}
     assert given == row
     assert {name for name, commands in given.items() if "effects.request" in commands} == row.keys() & (
-        WAY_OUT.keys() | {"import_clean_up", "mail_write", "services_use", SERVICE_ACTIONS}
+        WAY_OUT.keys() | AUTO_REPLY.keys() | {"import_clean_up", "mail_write", "services_use", SERVICE_ACTIONS}
     )
 
 

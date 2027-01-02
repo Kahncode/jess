@@ -17,6 +17,8 @@ SCOPES = {
     Permission.MAIL_DRAFTS: f"{_AUTH}/gmail.drafts",
     Permission.MAIL_SEND: f"{_AUTH}/gmail.send",
     Permission.MAIL_ORGANIZE: f"{_AUTH}/gmail.messages.modify",
+    # Google has none for the automatic reply alone: this one is for filters and other settings too (D207)
+    Permission.MAIL_AUTO_REPLY: f"{_AUTH}/gmail.settings.basic",
     Permission.DRIVE_FILES: f"{_AUTH}/drive.file",
     Permission.DRIVE_MEET: f"{_AUTH}/drive.meet.readonly",
     # Of the whole Drive: Google has none for a folder. `drive_limits` keeps to what you picked
