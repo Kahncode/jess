@@ -37,6 +37,9 @@ _LISTED, _SOURCE, _PLACES = 200, 60, 3
 _CAME = {
     "task": "tasks",
     "rule": "lines on how to work with you",
+    "note": "pages of notes",
+    "core": "core facts",
+    "file": "files",
     "reminder": "reminders",
     "routine": "routines",
     "script": "scripts",
@@ -88,9 +91,8 @@ class AddCleanup(Command[None]):
 
 async def _notes(session: AsyncSession, row: ImportRow) -> str:
     """In code's words, with the names of the dump."""
-    kinds, places, waits = Counter[str](), dict[str, None](), False
+    kinds, places = Counter[str](), dict[str, None]()
     for part in await parts_of(session, row.id):
-        waits |= part.kind == PartKind.NOTES
         if part.answer != "kept":
             continue
         kept = [each for each in await things_of(session, part.id) if each.outcome == Outcome.PROPOSED]
@@ -114,8 +116,6 @@ async def _notes(session: AsyncSession, row: ImportRow) -> str:
         message.insert(2, "Keep your scheduled jobs running until I ask you to stop them, one by one.")
     if ours:
         message.append("Stop these scheduled jobs:\n" + _list([each.name for each in jobs if each.is_on]))
-    if waits:
-        said.append("The notes there haven't come over yet: keep them.")
     return "\n\n".join([*said, "To paste there:", "\n".join(f"> {line}" for line in "\n".join(message).splitlines())])
 
 

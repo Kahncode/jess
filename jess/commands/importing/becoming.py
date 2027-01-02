@@ -5,8 +5,10 @@ from enum import StrEnum
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, TypeAdapter
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, TypeAdapter
 
+from jess.commands.brain.known import one_line
+from jess.commands.brain.paths import PageKind, page_path
 from jess.commands.captures.reading import Day
 from jess.commands.importing.work import ReminderBecomes, RoutineBecomes, ScriptBecomes, SkillBecomes, WorkBecomes
 from jess.commands.items.common import Body, Priority, Title
@@ -15,6 +17,11 @@ from jess.commands.mail_sorting.reading import storable
 from jess.commands.series.commands import Rule
 
 MOST_THINGS, MOST_QUESTIONS = 100, 10
+# Why a text is left out without being read, and the longest that is, in characters
+HELD = "This seems to give me orders, so I took nothing from it. It has a card of its own"
+UNREAD = "I can't read any words in this file"
+TOO_LONG = "This is too long for me to go through"
+LONGEST = 400_000
 Why = Annotated[str, BeforeValidator(storable), StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 Heading = Annotated[
     str, BeforeValidator(storable), StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
@@ -32,10 +39,6 @@ class PartKind(StrEnum):
     NOTES = "notes"
     # What ran by itself, with its scripts and its skills
     WORK = "work"
-
-
-# Notes are grouped, and wait: what writes them isn't built yet
-GONE_THROUGH = (PartKind.TASKS, PartKind.RULES, PartKind.WORK)
 
 
 class Outcome(StrEnum):
@@ -81,9 +84,60 @@ class RuleBecomes(_Kept):
     ]
 
 
-type AnyBecomes = TaskBecomes | RuleBecomes | WorkBecomes
+class LeftLines(_Kept):
+    """Lines of a note that aren't on its page, as they were, and why."""
+
+    lines: Annotated[str, Field(min_length=1)]
+    why: Why
+
+
+class NoteBecomes(_Kept):
+    """
+    A page of the brain, of one note or of several that are one.
+
+    Whose words they are isn't here: only your answer to a question of code's says so (`importing.authors`).
+    """
+
+    kind: Literal["note"] = "note"
+    page: Literal[PageKind.PERSON, PageKind.COMPANY, PageKind.PROJECT, PageKind.NOTE]
+    name: Annotated[str, AfterValidator(lambda name: page_path(f"{name}.md").removesuffix(".md"))]
+    # The notes as they were, one after the other: what the page says but for what code adds when it is kept
+    text: str
+    # In a model's words
+    summary: Annotated[str, AfterValidator(one_line), Field(max_length=300)] = ""
+    links: Annotated[tuple[str, ...], Field(max_length=20)] = ()
+    left_out: tuple[LeftLines, ...] = ()
+    # Whose claim it stays, whatever you answer: a page of the web, or words that seemed to give orders
+    claimed_by: str | None = None
+    # The page an earlier import made of it: what is new is added there
+    page_id: UUID | None = None
+
+
+class CoreBecomes(_Kept):
+    """A line of the core facts. It is added by a yes of its own alone, so it starts skipped."""
+
+    kind: Literal["core"] = "core"
+    line: Annotated[str, BeforeValidator(storable), AfterValidator(one_line), Field(min_length=1, max_length=500)]
+
+
+class FileBecomes(_Kept):
+    """A file kept among the sources, and linked from the pages of the notes that show it."""
+
+    kind: Literal["file"] = "file"
+    name: Annotated[str, Field(min_length=1, max_length=255)]
+
+
+type AnyBecomes = TaskBecomes | RuleBecomes | NoteBecomes | CoreBecomes | FileBecomes | WorkBecomes
 type Becomes = Annotated[
-    TaskBecomes | RuleBecomes | ScriptBecomes | SkillBecomes | RoutineBecomes | ReminderBecomes,
+    TaskBecomes
+    | RuleBecomes
+    | NoteBecomes
+    | CoreBecomes
+    | FileBecomes
+    | ScriptBecomes
+    | SkillBecomes
+    | RoutineBecomes
+    | ReminderBecomes,
     Field(discriminator="kind"),
 ]
 BECOMES: TypeAdapter[AnyBecomes] = TypeAdapter(Becomes)

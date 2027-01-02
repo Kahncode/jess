@@ -12,6 +12,7 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstr
 
 from jess.commands.importing.becoming import MOST_THINGS, Heading, PartKind, Why
 from jess.commands.importing.columns import Columns
+from jess.commands.importing.notes_files import is_file
 from jess.commands.importing.tree import Tree, ids
 from jess.commands.mail_sorting.reading import storable
 from jess.db.import_models import ImportPiece
@@ -110,23 +111,45 @@ class NewPart(BaseModel):
 def parts_of(
     tree: Tree, said: Grouped, size_of: Callable[[ImportPiece], int], above: Mapping[UUID, UUID]
 ) -> list[NewPart]:
-    """In the order they are gone through, each small enough for one run. `above`: the row each step is of."""
-    # Those left out too: a name nearer to a piece wins, whichever says it
-    groups = tree.chosen(*(each.of for each in said.parts), *(each.of for each in said.left_out))
+    """
+    In the order they are gone through, each small enough for one run.
+
+    `above`: the row each step is of, and the note that shows each file.
+    """
+    groups = _groups(tree, said, above)
     explained = columns_said(tree, said)
     order = list(PartKind)
     found: list[NewPart] = []
     for part, pieces in sorted(zip(said.parts, groups, strict=False), key=lambda each: order.index(each[0].kind)):
         cut: list[NewPart] = []
-        most = WORK_BYTES if part.kind is PartKind.WORK else PART_BYTES
-        for some, columns in _cut(pieces, size_of, explained if part.kind is PartKind.TASKS else {}, above, most):
+        for some, columns in _cut(pieces, size_of, explained if part.kind is PartKind.TASKS else {}, above, part.kind):
             cut.append(NewPart(kind=part.kind, title=part.title, columns=columns, piece_ids=ids(some)))
         found += [each.named(number, len(cut)) for number, each in enumerate(cut, start=1)]
     return found
 
 
-def left_out_of(tree: Tree, said: Grouped) -> list[tuple[str, tuple[UUID, ...]]]:
+def _groups(tree: Tree, said: Grouped, above: Mapping[UUID, UUID]) -> list[list[ImportPiece]]:
+    """Of each part, then of each reason to leave out. A file goes with the note that shows it, unless it is of a part of work."""
+    # Those left out too: a name nearer to a piece wins, whichever says it
     groups = tree.chosen(*(each.of for each in said.parts), *(each.of for each in said.left_out))
+    kinds = [part.kind for part in said.parts]
+    in_notes = {
+        each.id: number
+        for number, (kind, pieces) in enumerate(zip(kinds, groups, strict=False))
+        if kind is PartKind.NOTES
+        for each in pieces
+    }
+    found: list[list[ImportPiece]] = [[] for _ in groups]
+    for number, pieces in enumerate(groups):
+        is_work = number < len(kinds) and kinds[number] is PartKind.WORK
+        for each in pieces:
+            note = above.get(each.id) if is_file(each) and not is_work else None
+            found[in_notes.get(note, number) if note else number].append(each)
+    return found
+
+
+def left_out_of(tree: Tree, said: Grouped, above: Mapping[UUID, UUID]) -> list[tuple[str, tuple[UUID, ...]]]:
+    groups = _groups(tree, said, above)
     reasons = zip(said.left_out, groups[len(said.parts) :], strict=True)
     return [(each.reason, ids(pieces)) for each, pieces in reasons if pieces]
 
@@ -140,7 +163,7 @@ def _cut(
     size_of: Callable[[ImportPiece], int],
     explained: Mapping[Table, Columns],
     above: Mapping[UUID, UUID],
-    most: int,
+    kind: PartKind,
 ) -> list[tuple[list[ImportPiece], Columns | None]]:
     """A table of tasks by its rows; the rest by how much a run may read."""
     rows: dict[Table, list[ImportPiece]] = {}
@@ -153,13 +176,26 @@ def _cut(
     found: list[tuple[list[ImportPiece], Columns | None]] = [
         (some, explained[table]) for table, all_rows in rows.items() for some in _batches(all_rows, above)
     ]
-    now, size = list[ImportPiece](), 0
+    # A script is read, and isn't a file beside notes
+    most = WORK_BYTES if kind is PartKind.WORK else PART_BYTES
+    kept_whole = set[UUID]() if kind is PartKind.WORK else {each.id for each in others if is_file(each)}
+    ids_there, shown = {each.id for each in others}, dict[UUID, list[ImportPiece]]()
     for each in others:
-        if now and (size + size_of(each) > most or len(now) == _PART_FILES):
+        if each.id in kept_whole and (note := above.get(each.id)) in ids_there and note is not None:
+            shown.setdefault(note, []).append(each)
+    beside = {each.id for some in shown.values() for each in some}
+    now, size, files = list[ImportPiece](), 0, 0
+    for each in others:
+        if each.id in beside:
+            continue
+        # No model reads a file kept as it is
+        own = 0 if each.id in kept_whole else size_of(each)
+        if now and (size + own > most or files == _PART_FILES):
             found.append((now, None))
-            now, size = [], 0
-        now.append(each)
-        size += size_of(each)
+            now, size, files = [], 0, 0
+        # A file that a note shows is on the card of the note
+        now += [each, *shown.get(each.id, ())]
+        size, files = size + own, files + 1
     return [*found, *([(now, None)] if now else [])]
 
 

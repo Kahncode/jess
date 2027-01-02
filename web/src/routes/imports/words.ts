@@ -109,18 +109,32 @@ function noteOf(format: Formatter, thing: PartThing): string {
 const fileName = (path: string) => path.split("/").at(-1) ?? path;
 
 function nameOf({ becomes, paths }: PartThing): string {
-  if (becomes?.kind === "rule") return becomes.line;
-  if (becomes?.kind === "routine") return becomes.name;
+  if (!becomes) return paths.map(fileName).join(", ") || "Something with no name";
   // Said by what it does: its name is one for code
-  if (becomes?.kind === "script" || becomes?.kind === "skill") return becomes.does;
-  if (becomes) return becomes.title;
-  return paths.map(fileName).join(", ") || "Something with no name";
+  if (becomes.kind === "script" || becomes.kind === "skill") return becomes.does;
+  if ("title" in becomes) return becomes.title;
+  return "line" in becomes ? becomes.line : becomes.name;
 }
 
-/** The heading a thing is under: its project, or the page its line goes on. */
+const NOTES = { person: "People", company: "Companies", project: "Projects", note: "Notes" };
+
+/** The heading a thing is under: its project, the page its line goes on, or what sort of page it becomes. */
 function groupOf(becomes: PartThing["becomes"]): string | null {
-  if (becomes?.kind === "rule") return PAGES[becomes.page];
-  return becomes?.kind === "task" ? (becomes.project ?? null) : null;
+  if (!becomes) return null;
+  switch (becomes.kind) {
+    case "task":
+      return becomes.project ?? null;
+    case "rule":
+      return PAGES[becomes.page];
+    case "note":
+      return NOTES[becomes.page];
+    case "core":
+      return "The core facts";
+    case "file":
+      return "Files";
+    default:
+      return null;
+  }
 }
 
 /** What Keep would make, grouped in the order they come; `left`: those Jess left out, which have a list of their own. */
@@ -197,7 +211,6 @@ export interface Where {
 /** Where a part is; `next`: it is the first of those to come. */
 export function whereIs(part: ImportPart, next: boolean): Where {
   if (part.answer) return part.answer === "kept" ? { word: "Kept", dot: "done" } : SKIPPED;
-  if (part.not_yet) return { word: "Not yet", dot: "idle" };
   if (waitsForYou(part)) return { word: "Waiting for you", dot: "soon" };
   if (part.state === "preparing") return { word: "Working on it", dot: "active" };
   if (part.failure) return { word: "I'll try again", dot: "failed", why: part.why ?? undefined };

@@ -15,7 +15,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.views import database_now
 from jess.commands.importing import in_chat
-from jess.commands.importing.becoming import GONE_THROUGH
 from jess.commands.imports.views import get_import
 from jess.commands.layer import Actor, execute
 from jess.commands.runs.leases import NewRun, RunKind
@@ -97,12 +96,11 @@ async def _next_part(session: AsyncSession, row: ImportRow) -> None:
             waiting += 1
             each.state = "asked"
     ahead = waiting + sum(each.state == "prepared" for each in parts)
-    ours = [each for each in parts if each.kind in GONE_THROUGH]
-    preparing = next((each for each in ours if each.state == "preparing"), None)
+    preparing = next((each for each in parts if each.state == "preparing"), None)
     if preparing is not None:
-        await _look_at(session, row, preparing, len(ours))
+        await _look_at(session, row, preparing, len(parts))
         return
-    following = next((each for each in ours if each.state == "waiting"), None)
+    following = next((each for each in parts if each.state == "waiting"), None)
     if following is None:
         if not ahead:
             await _end(session, row)
@@ -111,7 +109,7 @@ async def _next_part(session: AsyncSession, row: ImportRow) -> None:
             await note(session, row.id, going="parts")
         return
     if ahead < MOST_CARDS and await is_time(session, following.next_try_at):
-        await _prepare(session, row, following, len(ours))
+        await _prepare(session, row, following, len(parts))
 
 
 async def _ask(session: AsyncSession, part_id: UUID) -> None:

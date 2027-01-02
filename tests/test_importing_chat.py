@@ -28,7 +28,8 @@ async def desk(
 
 
 async def test_what_was_found_and_its_cost_are_said_once_in_the_chat(desk: GoingThrough) -> None:
-    desk.parts, desk.left_out = {("a.md",): "tasks", ("b.md",): "notes"}, ("cache.txt",)
+    desk.parts, desk.left_out = {("a.md",): "tasks", ("b.md",): "rules"}, ("cache.txt",)
+    desk.rules = ["Keep it short"]
     await desk.start({"a.md": b"Paint", "b.md": b"A boat", "cache.txt": b"old"})
     chat = await desk.get(f"/api/chats/{desk.importing.chat}")
     (said,) = [each["text"] for each in chat["messages"]]
@@ -36,12 +37,10 @@ async def test_what_was_found_and_its_cost_are_said_once_in_the_chat(desk: Going
     assert "1 task part: The tasks" in said
     assert "left out 1" in said
     assert "costs about {{amount:0.01 USD}}" in said
-    assert "those parts wait" in said
     # Both of its runs ended
     assert chat["work"] == []
-    (tasks, notes) = await desk.get(f"/api/imports/{(await desk.get('/api/imports'))[0]['id']}/parts")
-    assert (tasks["state"], notes["state"]) == ("asked", "waiting")
-    assert (tasks["not_yet"], notes["not_yet"]) == (False, True)
+    (tasks, rules) = await desk.get(f"/api/imports/{(await desk.get('/api/imports'))[0]['id']}/parts")
+    assert (tasks["state"], rules["state"]) == ("asked", "asked")
 
 
 async def test_a_chat_starts_its_import_and_stops_it(desk: GoingThrough) -> None:

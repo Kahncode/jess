@@ -6,7 +6,7 @@ wait for you: a part past those is `prepared`, and has its card once you answere
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import timedelta
 from typing import Annotated, Self
 from uuid import UUID
@@ -19,11 +19,11 @@ from jess.commands.decisions.raising import RaiseDecision
 from jess.commands.decisions.templates import ConfirmPayload
 from jess.commands.decisions.views import database_now
 from jess.commands.importing import in_chat
-from jess.commands.importing.becoming import NewCard
+from jess.commands.importing.becoming import NewCard, NoteBecomes
 from jess.commands.importing.grouping import NewPart
 from jess.commands.importing.moving import CARD, MATTER, MOST_CARDS, held, note, parts_of, queue_next
 from jess.commands.imports.deciding import Decided, decide
-from jess.commands.imports.views import Decision
+from jess.commands.imports.views import Decision, get_import
 from jess.commands.layer import Command, CommandError, Done, NotFoundError
 from jess.db.fencing import RunStoppedError
 from jess.db.import_models import ImportPiece
@@ -71,7 +71,10 @@ async def things_of(session: AsyncSession, part_id: UUID) -> list[ImportThing]:
 
 async def paths_of(session: AsyncSession, things: Sequence[ImportThing]) -> dict[UUID, str]:
     """Where their pieces are in the dump. One may be another part's too."""
-    ids = {piece_id for each in things for piece_id in each.piece_ids}
+    return await paths_by_id(session, {piece_id for each in things for piece_id in each.piece_ids})
+
+
+async def paths_by_id(session: AsyncSession, ids: Collection[UUID]) -> dict[UUID, str]:
     query = select(ImportPiece.id, ImportPiece.path).where(ImportPiece.id.in_(ids))
     return {each.id: each.path for each in await session.execute(query)}
 
@@ -159,6 +162,7 @@ class ProposePart(Command[None]):
         parts = [part.id, *await self._more_parts(session, part)]
         for part_id, card in zip(parts, self.cards, strict=True):
             await self._write(session, part.user_id, part_id, card)
+            await self._ask_who_wrote(session, part_id, card)
         ready = {"state": "prepared", "run_id": None, "failure": None, "why": None, "tries": 0, "next_try_at": None}
         await session.execute(update(ImportPart).where(ImportPart.id.in_(parts)).values(**ready))
         await in_chat.end(session, self.run_id)
@@ -200,6 +204,19 @@ class ProposePart(Command[None]):
         for position, question in enumerate(card.questions):
             values = {"id": uuid.uuid7(), "position": position, **question.model_dump(mode="json", exclude_unset=True)}
             await session.execute(insert(ImportQuestion).values(**shared, **values))
+
+    async def _ask_who_wrote(self, session: AsyncSession, part_id: UUID, card: NewCard) -> None:
+        """Of the notes that may be yours: one from the web stays its page's claim."""
+        from jess.commands.importing.authors import ask_who_wrote  # noqa: PLC0415 - it reads the questions
+
+        may_be_yours = {
+            piece_id
+            for each in card.things
+            if isinstance(each.becomes, NoteBecomes) and each.becomes.claimed_by is None
+            for piece_id in each.piece_ids
+        }
+        part = await get_part(session, part_id)
+        await ask_who_wrote(session, part, may_be_yours, (await get_import(session, part.import_id)).source)
 
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:

@@ -13,6 +13,7 @@ from jess.db.change_models import Change
 from jess.db.item_models import Item
 from jess.db.library_models import LibraryFile
 from jess.db.skill_models import SkillRow
+from jess.db.source_models import SourceRow
 from jess.skills.written import Content
 
 type Versions = Callable[[AsyncSession, list[UUID]], Awaitable[dict[UUID, str]]]
@@ -32,6 +33,12 @@ async def _items(session: AsyncSession, ids: list[UUID]) -> dict[UUID, str]:
 async def _pages(session: AsyncSession, ids: list[UUID]) -> dict[UUID, str]:
     query = select(BrainPage.id, BrainPage.version).where(BrainPage.id.in_(ids))
     return {each.id: each.version for each in await session.execute(query)}
+
+
+async def _sources(session: AsyncSession, ids: list[UUID]) -> dict[UUID, str]:
+    """A file never changes: its version is its content's hash."""
+    query = select(SourceRow.id, SourceRow.sha256).where(SourceRow.id.in_(ids), SourceRow.sha256.is_not(None))
+    return {each.id: each.sha256 for each in await session.execute(query)}
 
 
 async def _scripts(session: AsyncSession, ids: list[UUID]) -> dict[UUID, str]:
@@ -55,6 +62,7 @@ async def _routines(session: AsyncSession, ids: list[UUID]) -> dict[UUID, str]:
 KINDS: dict[str, Versions] = {
     "item": _items,
     "page": _pages,
+    "source": _sources,
     "script": _scripts,
     "skill": _skills,
     "routine": _routines,

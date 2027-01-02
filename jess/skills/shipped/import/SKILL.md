@@ -56,7 +56,9 @@ A part is what the user would decide together, in one sitting: "Tasks of the hou
 
 No old program ever runs here, and none is copied. After a yes, its scripts and skills are written and checked in the background; a routine that needs them can be tried once they are ready, and a card says so. When one can't be made, a card says what is missing and offers to leave it out.
 
-The parts of notes are found and wait for now: say so when the user asks for them, without a date.
+## Notes
+
+Notes come over whole: never reworded, only put on the right page, with links and a short summary. The card asks who wrote them. It matters: what the user wrote counts as said by them, and what an old assistant or a web page says stays its claim. Pictures and files go with the notes that show them, so put a folder of attachments with its notes.
 
 ## What to watch for
 

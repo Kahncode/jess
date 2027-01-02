@@ -13,7 +13,7 @@ from jess.commands.captures.knowing import refs
 from jess.commands.captures.matching import OpenItem
 from jess.commands.decisions.beside import FoundIn
 from jess.commands.going_through.knowing import Beside, known_beside
-from jess.commands.importing.becoming import BECOMES, KeptOption, Outcome, RuleBecomes, TaskBecomes
+from jess.commands.importing.becoming import BECOMES, CoreBecomes, KeptOption, Outcome, RuleBecomes, TaskBecomes
 from jess.commands.importing.looking import clear_words
 from jess.commands.importing.moving import parts_of
 from jess.commands.importing.proposing import questions_of, things_of
@@ -97,9 +97,9 @@ async def answers_so_far(session: AsyncSession, row: ImportRow) -> list[str]:
 
 def _title(becomes: object) -> str:
     read = BECOMES.validate_python(becomes)
-    if isinstance(read, RuleBecomes):
-        return read.line
-    return read.title if isinstance(read, TaskBecomes | ReminderBecomes) else read.name
+    if isinstance(read, TaskBecomes | ReminderBecomes):
+        return read.title
+    return read.line if isinstance(read, RuleBecomes | CoreBecomes) else read.name
 
 
 async def beside(gate: Gate, row: ImportRow, now: str) -> str:

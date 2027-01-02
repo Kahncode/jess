@@ -53,6 +53,16 @@ async def verdicts_of(session: AsyncSession, digests: Iterable[str]) -> dict[str
     }
 
 
+async def once_held(session: AsyncSession, texts: Iterable[str]) -> set[str]:
+    """Of these, those that seemed to give orders when they were checked, whatever you answered since."""
+    digests = {text: digest_of(text) for text in texts}
+    query = select(CheckedText.digest).where(
+        CheckedText.digest.in_(set(digests.values())), CheckedText.decision_id.is_not(None)
+    )
+    held = set((await session.execute(query)).scalars())
+    return {text for text, digest in digests.items() if digest in held}
+
+
 def _may_be_read(about: dict[str, Any], digest: str) -> bool:
     """You said so: of the card's one text, or of this one among those of a card about several."""
     of_several = any(each["digest"] == digest and each["read"] is True for each in about.get("found", ()))
