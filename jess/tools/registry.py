@@ -60,14 +60,13 @@ RUN_COMMANDS = frozenset(
         "conditions.watch",
         # What comes out of a part of a routine, on the page you gave it: the marked parts of one that has any
         "routines.keep",
-        # The weekly review, opened and settled in a chat, as you say there
+        # The weekly review and the goals review, opened and settled in a chat, as you say there
         "reviews.open",
         "reviews.correct",
         "reviews.answer",
         "reviews.keep",
         "reviews.finish",
         "reviews.skip",
-        # And the goals review
         "reviews.say_how_it_went",
         "reviews.keep_quarter",
         "reviews.end_goal",
@@ -99,6 +98,7 @@ RUN_COMMANDS = frozenset(
         "skills.write",
         # Questions to you: each has its own change set
         "plan.close_cards",
+        "auto_reply.close_cards",
         "decisions.raise",
         "decisions.raise_approval",
         # An import that is gone through ends, as you say in its chat

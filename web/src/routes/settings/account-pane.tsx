@@ -88,13 +88,14 @@ function DriveLine({ account }: { account: Connection }) {
 
 /** All that Google was asked for, with what is on. */
 function askedFor({ mail: { choice }, drive }: Connection): string {
-  const { on, send, organize } = choice;
+  const { on, send, organize, auto_reply } = choice;
   const mail = [
     "read mail",
     "write drafts",
     "make my labels",
     ...(send ? ["send mail"] : []),
     ...(organize ? ["label and archive"] : []),
+    ...(auto_reply ? ["turn on automatic replies"] : []),
   ];
   const all = [
     ...(on ? mail : []),

@@ -16,6 +16,7 @@ from pydantic import AwareDatetime, BeforeValidator, Field, StringConstraints
 from shared.calendar_contract import EventChange
 from shared.drive_contract import FileChange
 from shared.mail_contract import MailChange, MailSend
+from shared.reply_contract import AutoReply
 from shared.secrets_contract import Connection, Data
 from shared.tool_use import ToolUse
 
@@ -86,6 +87,8 @@ class Grant(Data):
     mail: MailChange | None = None
     # The one email it lets out
     send: MailSend | None = None
+    # The automatic reply, as it leaves it
+    reply: AutoReply | None = None
     # To a file: the one change it is for
     file: FileChange | None = None
     # The one use of a connected server's tool it lets out
@@ -110,6 +113,8 @@ class Claim(Data):
     mail: MailChange | None = None
     # The email it sends, compared in the same way
     send: MailSend | None = None
+    # The automatic reply as it leaves it, compared in the same way
+    reply: AutoReply | None = None
     # What it changes of a file, compared in the same way
     file: FileChange | None = None
     # The tool of a connected server it uses, compared in the same way

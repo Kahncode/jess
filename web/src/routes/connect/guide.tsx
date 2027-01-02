@@ -24,8 +24,9 @@ import { useConnect } from "@/routes/connect/use-connect";
 import { inSentence } from "@/routes/settings/device-names";
 import { useFormat } from "@/shell/format";
 
-// Suggested for a new account: reading and drafts. Sending and archiving are each turned on by you (D141)
-const AT_FIRST: MailChoice = { on: true, send: false, organize: false };
+// Suggested for a new account: reading, drafts and automatic replies. Sending and archiving are each
+// turned on by you (D141)
+const AT_FIRST: MailChoice = { on: true, send: false, organize: false, auto_reply: true };
 const CALLBACK = "/oauth/google/callback";
 
 export interface ConnectGuideProps {

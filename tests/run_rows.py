@@ -112,6 +112,8 @@ MAIL = {
     "mail_write": {"decisions.raise", "effects.request"},
     "message_hand_off": {"decisions.raise"},
 }
+# Gmail's automatic reply, as you ask in a chat: always a card
+AUTO_REPLY = dict.fromkeys(("mail_auto_reply", "mail_auto_reply_off"), frozenset({"effects.request"}))
 # Starts the reader on a file or a thread, which proposes on a card
 GO_THROUGH = {"sources_go_through": frozenset[str]()}
 # Code and the files of the task, in the sandbox. None is a way out by itself: a program reaches the hosts you allowed
@@ -256,6 +258,7 @@ AGENT_RUNS: dict[str, Tools | None] = {
     | CHANGE_ROUTINES
     | REVIEW
     | MAIL
+    | AUTO_REPLY
     | GO_THROUGH
     | HANDS_OVER
     | ON_TASKS

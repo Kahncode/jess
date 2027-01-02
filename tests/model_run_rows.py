@@ -49,6 +49,8 @@ MODEL_RUNS = {
     ("chats.same_task", "yours"): ModelRun(frozenset({"decisions.raise"})),
     # Whether an event you wrote looks like time off: a question at most
     ("time_off.look_run", "yours"): ModelRun(frozenset({"decisions.raise"})),
+    # Your automatic reply once your time off moved: always a card
+    ("auto_reply.follow_run", "yours"): ModelRun(frozenset({"effects.request", "auto_reply.close_cards"})),
     # What to do better next time. After someone else's words, a draft
     ("runs.look_back", "yours"): ModelRun(frozenset({"library.keep", "skills.write"})),
     ("runs.look_back", "shared"): ModelRun(frozenset({"library.keep_draft"}), tainted=True),
@@ -114,8 +116,8 @@ OF_IMPORTS = {"imports.part_run", "imports.write_run"}
 OF_MEETINGS = {"meetings.look_run"}
 # That of a watch, with the one that mends its script: tests/test_watching.py
 OF_WATCHES = {"conditions.look"}
-# That of the events that may be time off: tests/test_time_off_found.py
-OF_TIME_OFF = {"time_off.look_run"}
+# That of the events that may be time off: tests/test_time_off_found.py and tests/test_auto_reply.py
+OF_TIME_OFF = {"time_off.look_run", "auto_reply.follow_run"}
 # Those of your trips: tests/test_trips_security.py
 OF_TRIPS = {"trips.look_run", "trips.wait_run"}
 # Those of goals: tests/test_goal_measures.py

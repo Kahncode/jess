@@ -69,6 +69,7 @@ from tests.writing_desk import fill_writing
 FILLING = [
     "agents.note_work",
     "agreement.save_soul",
+    "auto_reply.record",
     "backups.delete_old",
     "blocks.follow_google",
     "brain.ask_which",

@@ -23,6 +23,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from jess.db import (  # noqa: F401 - so `Base.metadata` holds every table
     agent_models,
     agreement_models,
+    auto_reply_models,
     contact_models,
     goal_models,
     home_models,
