@@ -21,8 +21,34 @@ What there is to do, and when. Part of the [front end](frontend.md).
 - Ticking a repeating task finishes its current time: the row is drawn done, then the next time takes its place.
 - Each of these writes says its line in the voice's words, with Undo (`time-writes.ts`, `useWrite`'s `said`).
 - On a phone, Views and Filter above the list, and the page in its place.
-- Not yet: the timeline, planned times and the views that need them (M5), views made by asking, Talk, stopping a repeat
+- Beside Add, List or [Timeline](#the-timeline), which keeps the space, the project and the item open.
+- Not yet: planned times in the list and the views that need them (M5), views made by asking, Talk, stopping a repeat
   from the page, and files.
+
+## The timeline
+
+`web/src/routes/projects/timeline/`, from `plan-timeline.js` (features §19b, D220), at `/projects/timeline`: what comes
+after what, how far each can slip and what has no time yet, from [one read](scheduling.md#the-timeline). It only shows:
+a time changes in the Week, a link on the item's page.
+
+- **The chart** (`web/src/components/timeline.tsx`): a bar each from this week on, over 2 weeks by day, 5 weeks by week
+  or 3 months by month; lines from what each comes after, how far it can slip, its due date as a hollow diamond at the
+  day's end, and today. Something planned on a day alone is a filled diamond.
+  - What is outside the days shown keeps its row, with its day at the edge.
+  - Places are by the clock (`layout.ts`), so a day the clocks change on is as wide as the others.
+- **Nearly no room** is a day or less: amber on the bar, and said above the item open, with whose due date or held time
+  it is.
+- **No time yet**, beside the item open: each with its project, what it waits for and when it is due, and a project with
+  nothing in it. What was done before this week is left out.
+- **On a phone,** each project's items in their order, without the scale; No time yet opens above them, and an item
+  takes the page's place.
+- **As a list:** the names are buttons in lists, each saying its times, what it waits for, its due date and its room to
+  a screen reader (`words.ts`); the drawing is hidden from it. `j`, `k` and Enter go through all of them, those without
+  a time too.
+- The address holds the space, the project, the scale and the item open (`?space=&project=&scale=&open=`).
+- It follows the plan live, and is read again when the day changes.
+- Not yet: time off and trips as bands (M17), and the other filters (M18).
+- Tests: `timeline.test.tsx`.
 
 ## The page of an item
 

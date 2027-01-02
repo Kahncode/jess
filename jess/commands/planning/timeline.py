@@ -164,11 +164,11 @@ class _Items:
             on_date=time.on_date if time else None,
             waiting_on=row.who if row.status == Status.WAITING else None,
             due=self.due(item_id)[0],
-            after=[Before(id=each, title=self.rows[each].title, done=self._done(each)) for each in after],
+            after=[Before(id=each, title=self.rows[each].title, done=self.is_done(each)) for each in after],
             latest=None if latest is None else self._latest(latest),
         )
 
-    def _done(self, item_id: UUID) -> bool:
+    def is_done(self, item_id: UUID) -> bool:
         return self.rows[item_id].status == Status.DONE
 
     def _latest(self, latest: LatestEnd) -> Latest:
@@ -183,7 +183,7 @@ async def read_timeline(session: AsyncSession, where: ItemFilter, now: datetime)
     found = set((await session.execute(select(Item.id).where(*conditions(where)))).scalars())
     shown = [each for each in items.rows if each in found and _is_shown(items.rows[each], now)]
     tasks = [each for each in shown if items.rows[each].preset not in (Preset.PROJECT, *_GOALS)]
-    projects = {each for each in shown if items.rows[each].preset == Preset.PROJECT}
+    projects = {each for each in shown if items.rows[each].preset == Preset.PROJECT and not items.is_done(each)}
     projects |= {each for each in map(items.project_of, tasks) if each is not None}
     if where.project_id is not None and where.project_id in items.rows:
         projects.add(where.project_id)
