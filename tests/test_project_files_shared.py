@@ -102,6 +102,21 @@ async def test_what_changed_in_drive_is_read_first_and_never_saved_over(place: S
     assert place.drive.contents[there] == b"Yours again\n"
 
 
+async def test_a_new_file_where_others_see_the_folder_is_made_once_you_say_yes(place: Shared) -> None:
+    project = await place.in_drive("Hull")
+    await place.add(project, "plan.md", b"Sand it")
+    place.named("Hull")["shared"] = True
+    new = {"project_id": str(project), "path": "costs.md", "text": "900 a day"}
+    async with place.chat(project) as held:
+        assert (await _call(held, "project_files_save", **new))["error"] == "asks_first"
+        assert (await _call(held, "project_files_save_asking", **new))["state"] == "asked"
+    assert await place.desk.replies.yes(await place.desk.replies.card()) == "done"
+    assert place.named("costs.md")["parents"] == [place.named("Hull")["id"]]
+    async with place.chat(project) as held:
+        (listed,) = (await _call(held, "project_files_list"))["projects"]
+        assert ["costs.md" in str(each["path"]) for each in listed["files"]].count(True) == 1
+
+
 async def test_a_missing_permission_is_asked_for_with_a_card_until_it_is_given(place: Shared) -> None:
     project = await place.project("Hull")
     folder = {"project_id": str(project), "connection_id": place.connection, "folder": "ski"}

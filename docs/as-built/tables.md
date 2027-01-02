@@ -79,6 +79,8 @@ row-level security they are under: [the backend](backend.md).
 | `source_links` | [files and threads of emails](sources.md) |
 | `project_files` | [the files of a project](project-files.md) |
 | `file_places` | [the files of a project](project-files.md#places) |
+| `drive_folders` | [the files of a project](project-files.md#in-drive) |
+| `drive_versions` | [the files of a project](project-files.md#in-drive) |
 | `imports` | [imports](imports.md) |
 | `import_apps` | [imports](imports.md) |
 | `import_files` | [imports](imports.md) |

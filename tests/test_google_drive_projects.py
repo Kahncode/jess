@@ -122,13 +122,13 @@ async def test_what_others_see_is_never_saved_without_your_yes(bench: Bench, acc
     drive_of(bench).files["plan"]["shared"] = True
     assert await keep(bench, account, **_save("plan")) == OTHERS_SEE
     drive_of(bench).files["made"]["shared"] = True
-    new = {"action": "add", "folder": "made", "name": "a", "content": ""}
+    new: dict[str, Any] = {"action": "add", "folder": "made", "name": "a", "content": ""}
     assert await keep(bench, account, **new) == OTHERS_SEE
     assert writes(bench) == []
 
 
 async def test_a_run_puts_no_file_you_made_in_the_trash(bench: Bench, account: SignedInAccount) -> None:
-    yours = {"action": "remove", "file": "yours", "was": "rev1"}
+    yours: dict[str, Any] = {"action": "remove", "file": "yours", "was": "rev1"}
     with pytest.raises(RefusedAddressError):
         await keep(bench, account, in_run=True, **yours)
     assert writes(bench) == []
