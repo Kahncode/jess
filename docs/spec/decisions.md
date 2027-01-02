@@ -1022,6 +1022,13 @@ Evidence: [user B's interview](../research/user-research/user-b-interview.md).
 *Rejected:* two days, which still hides Monday's cards on a Friday; always seven days; the heading "Soon", since each card says when to decide by.
 *Became:* [features §9a].
 
+## Markdown (02/01/27)
+
+**D211. Every Markdown text in the app goes through one parser and one renderer, and follows GitHub's Markdown.** (02/01/27) The parser is `mdast-util-from-markdown` with its GitHub extension: CommonMark, tables, checkboxes, strikethrough and bare links. Jess's own code turns its tree into a fixed set of React elements; HTML in a text is shown as its characters, and an image is a link. A single line break is a new line everywhere. What you write in Markdown has one field, with Write and Preview. Words of outside sources stay plain text, never Markdown.
+*Why:* two renderers written by hand showed the same text differently, and neither followed a standard: `max_open_tasks` came out in italics, a nested list flat. A parser that follows the standard ends that, and building the elements ourselves keeps what may be shown and opened in Jess's hands.
+*Rejected:* our own parser, for the standard's many edge cases; `react-markdown`, more packages for elements we draw ourselves; an editor that formats as you type, which may rewrite the Markdown of the Brain's files when it saves; a line break read as a space, which runs short lines together.
+*Became:* [features §3], [tech §1.11, §1.16].
+
 ## Visual direction (06–13/12/26)
 
 Input to the design gate (plan, gate D). Superseded in part: the accent's value and the nod mark by D37, the paper by D43, what amber means by D44, the motion by D45.

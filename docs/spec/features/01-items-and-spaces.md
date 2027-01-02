@@ -57,6 +57,8 @@ Each time it comes is an **occurrence**, which can be moved, skipped or changed 
 
 **Body vs update log.** The body is the current truth about the item and gets rewritten. The update log is append-only history: status changes, progress notes, comments from you and Jess. If the body changed while you were editing it, your save is held and you see both versions.
 
+**Writing in Markdown.** Notes, pages of the Brain and skills are written in one field, with Write and Preview; the preview looks as the text will once saved. They follow GitHub's Markdown, and a line break is a new line (D211).
+
 **Proposals and validation.** New work comes from three sources: Jess's own breakdowns and plans, extraction from outside content (email, documents, meetings), and suggestions from patterns. Creating items follows the trust ladder per source and kind: e.g. Jess's breakdown of a project you gave is added directly with "added 8 tasks · undo"; items extracted from outside content start as **candidates** (no slot or priority) until confirmed; a line you type is one until it is sorted, with the priority you typed (§5), and so is what another agent of yours adds until you keep it, with the priority it gave (§18b) [user-c §2]. Jess tracks accept / edit / reject rates per source and kind and proposes raising trust when you always accept. Items that originate from outside content stay marked as such: an action they lead to that reaches someone shows a card, unless you allowed everyone it reaches by name (§18).
 
 **Progress.** Finite projects show progress against their known backlog (done vs total estimate), with an indicator when the backlog grows. Ongoing projects show throughput (done this week/month) instead of a percentage. Goals and objectives show their measures.
