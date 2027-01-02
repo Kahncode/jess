@@ -47,6 +47,7 @@ _NEVER = frozenset(
         "task_work",
         "theme_read",
         "theme_write",
+        "time_off_propose_rules",
         "web_download",
         # A run of its own is the model's to start, and what it found is the model's to choose from
         "connections_find",
@@ -92,6 +93,7 @@ _READS = {
     "settings_": "your settings",
     "sources_": "your files",
     "spaces_": "your labels",
+    "time_off_": "your calendars",
     "trips_": "your trips",
 }
 # Every script with a tool starts in their folder

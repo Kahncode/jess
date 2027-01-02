@@ -255,10 +255,13 @@ class _Planning:
         result: PlanResult = result_of(gathered, plan, changes, in_google, late)
         await end_run(session, self.of.id, result=result, change_set_id=change_set_id)
         if self._focus is None:
-            unplaced = [from_result(gathered, each, plan.blocks) for each in result.did_not_fit]
+            found = filter(None, (from_result(gathered, each, plan.blocks) for each in result.did_not_fit))
+            unplaced = {each.item_id: each for each in found}
             late_ids = {each.task_id for each in plan.blocks if each.late and due_soon(gathered, each.task_id)}
-            look = await follow_replan(session, [e for e in unplaced if e is not None], late_ids, gathered.week.now)
-            if look:
+            # What may ask for a time while you are off takes a search too
+            late_ids |= unplaced.keys() & gathered.asking.keys()
+            left = [each for each in unplaced.values() if each.item_id not in late_ids]
+            if await follow_replan(session, left, late_ids, gathered.week.now):
                 await defer(session, keep_up, daily=True)
             await looked_at(session, [each.id for each in gathered.week.tasks if each.minutes is not None])
 

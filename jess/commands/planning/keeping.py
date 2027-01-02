@@ -37,6 +37,7 @@ from jess.commands.planning.checking import Asked, look_over
 from jess.commands.planning.fresh import get_around, refresh
 from jess.commands.planning.gathering import Gathered, gather
 from jess.commands.planning.in_the_way import ask_what_is_in_the_way
+from jess.commands.planning.in_time_off import but_for, or_in_time_off, to_look_into
 from jess.commands.planning.offer_words import moved_words, planned_words
 from jess.commands.planning.offers import Offer, OfferedMove, for_conflicts, for_task, still_good
 from jess.commands.planning.own_answers import answered
@@ -49,6 +50,7 @@ from jess.commands.planning.slipping import for_slipped, new_times
 from jess.commands.planning.taking import changes_from, write_changes
 from jess.commands.planning.writing import PlanOutdatedError
 from jess.commands.secrets.client import SecretsClient
+from jess.commands.time_off.asks import look_into
 from jess.commands.zones import NoTimeZoneError
 from jess.jobs import Work, defer_at, long_job
 from jess.settings import get_settings
@@ -174,13 +176,15 @@ class _Keeping:
         return True
 
     async def _place(self, gathered: Gathered, item_id: UUID) -> bool:
-        found = await asyncio.to_thread(for_task, await self._around(gathered), item_id)
+        around = await self._around(gathered)
+        found = await asyncio.to_thread(lambda: or_in_time_off(around, item_id, for_task(around, item_id)))
         moves = found.moves if isinstance(found, Offer) and found.within_rules else ()
 
         async def then(session: AsyncSession, _: UUID | None) -> None:
             await arriving.looked_at(session, [item_id])
-            if found is not None and not moves:
-                await raise_about(session, found, gathered.week.now)
+            looking = await look_into(session, to_look_into(gathered, [item_id]))
+            for each in but_for([found] if found and not moves else [], looking):
+                await raise_about(session, each, gathered.week.now)
 
         said = planned_words(moves, gathered.horizon.zone, gathered.week.now)
         return await self._write(gathered, moves, said, then)
@@ -214,7 +218,8 @@ class _Keeping:
         offers = {}
         for item_id, each in slipped.items():
             was = When(starts_at=each.starts_at, ends_at=each.ends_at)
-            offers[item_id] = await asyncio.to_thread(for_slipped, around, item_id, was)
+            found = await asyncio.to_thread(for_slipped, around, item_id, was)
+            offers[item_id] = await asyncio.to_thread(or_in_time_off, around, item_id, found)
 
         async def then(session: AsyncSession, _: UUID | None) -> None:
             for item_id, offer in offers.items():
@@ -276,7 +281,8 @@ class _Keeping:
         what = Asked(conflicts=tuple(mine), tasks=every, also=frozenset(about), slipped=slipped)
         offers = await asyncio.to_thread(look_over, gathered, what)
         async with self.work.transaction() as session:
-            for each in offers:
+            looking = await look_into(session, to_look_into(gathered, gathered.asking if conflicts is None else ()))
+            for each in but_for(offers, looking):
                 before = cards.get(matter_of(each))
                 # An open card whose times were taken since shows the new ones
                 again = before is not None and before != each and not still_good(gathered, before)

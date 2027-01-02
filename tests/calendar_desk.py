@@ -27,6 +27,7 @@ from tests.calendar_copy import NOW, Copy
 from tests.connected_jess import connected_jess
 from tests.fake_calendar_writes import FakeWrites
 from tests.fake_google.accounts import Account
+from tests.fake_openrouter import FakeOpenRouter
 
 
 def content(title: str, hour: int = 9, item: UUID | None = None) -> EventContent:
@@ -106,10 +107,16 @@ class _Plan(LinkBlocks):
 
 
 @asynccontextmanager
-async def calendar_desk(
-    settings: JessSettings, database: Database, user_id: UUID, folder: Path, *, tells_guests: bool = False
+async def calendar_desk(  # noqa: PLR0913 - what a desk is made of
+    settings: JessSettings,
+    database: Database,
+    user_id: UUID,
+    folder: Path,
+    models: FakeOpenRouter | None = None,
+    *,
+    tells_guests: bool = False,
 ) -> AsyncIterator[Desk]:
-    async with connected_jess(settings, database, user_id, folder) as jess:
+    async with connected_jess(settings, database, user_id, folder, models) as jess:
         yield Desk(await Copy.connect(jess, database, user_id), "")
         # Google's default is to email the guests. A test of a change they are told of looks at it itself
         written = [each.url for each in jess.google.requests if each.method != "GET" and "/events" in each.url.path]

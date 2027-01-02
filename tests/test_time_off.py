@@ -10,7 +10,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from jess.commands.planning.allowed import where_allowed
+from jess.commands.planning.allowed import DuringOff, where_allowed
 from jess.commands.scheduling.can_happen import Book
 from jess.commands.scheduling.hours import Hours, WeeklyRange
 from jess.commands.scheduling.inheritance import HoursRules, Placed
@@ -148,11 +148,11 @@ def test_no_time_of_a_space_is_allowed_while_it_is_off(
     found = []
     for first, start, length in times:
         starts_at = START + timedelta(hours=start)
-        at_times = {"starts_at": starts_at, "ends_at": starts_at + timedelta(hours=length)}
-        found.append(Off(space_id=spaces[not first], space="", why=WhyOff.TIME_OFF, title="", **at_times))
+        ends_at, of = starts_at + timedelta(hours=length), spaces[not first]
+        found.append(Off(space_id=of, space="", why=WhyOff.TIME_OFF, title="", starts_at=starts_at, ends_at=ends_at))
     off = OffTimes(tuple(found), frozenset(spaces))
     for space_id in spaces:
-        allowed = where_allowed(book, Placed(uuid7(), space_id, None, None, ()), off)
+        allowed = where_allowed(book, Placed(uuid7(), space_id, None, None, ()), DuringOff(off, {}))
         assert meeting(allowed, off.of(space_id)) == ()
         # Nothing else is lost
         kept = meeting(book.asked.windows(book.every_window), off.of(space_id))

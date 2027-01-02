@@ -8,13 +8,14 @@ from datetime import time
 from typing import Annotated, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from jess.commands.items.common import Mode
 from jess.db.notification_models import NotificationKind
 
 type Minutes = Annotated[int, Field(ge=5, le=24 * 60)]
-_MOST = 20
+# Of each: all of them fit on the card that asks for your yes, so none is agreed to unseen
+_MOST, _NAMED = 4, 5
 
 
 class _Part(BaseModel):
@@ -49,7 +50,7 @@ class AllowedWindow(DailyHours):
 class ExceptionKind(_Part):
     """What may ask to be planned in the blocked time. Each time, only your yes allows it."""
 
-    words: Annotated[str, Field(min_length=1, max_length=200)]
+    words: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
     urgent_only: bool = True
     modes: tuple[Mode, ...] = ()
 
@@ -57,8 +58,8 @@ class ExceptionKind(_Part):
 class RoutineRules(_Part):
     """Those you named. The others follow what each one brings you."""
 
-    paused: tuple[UUID, ...] = ()
-    running: tuple[UUID, ...] = ()
+    paused: Annotated[tuple[UUID, ...], Field(max_length=_NAMED)] = ()
+    running: Annotated[tuple[UUID, ...], Field(max_length=_NAMED)] = ()
 
     @model_validator(mode="after")
     def _one_way(self) -> Self:

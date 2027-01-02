@@ -29,7 +29,8 @@ class NewTimeOff(BaseModel):
     """
     `first` and `last`: whole days, both off. `space_ids`: off work, off personal life, or both.
 
-    `words`: what the user said is fine meanwhile, in their words, when they said so.
+    `words`: what the user said is fine meanwhile, in their words, when they said so: Jess then asks them to confirm the
+    rules it makes of them.
     """
 
     model_config = ConfigDict(extra="forbid")

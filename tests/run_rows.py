@@ -29,6 +29,7 @@ READS: dict[str, frozenset[str]] = dict.fromkeys(
         "search_sources",
         "settings_read",
         "spaces_list",
+        "time_off_read",
         "trips_read",
     ),
     frozenset[str](),
@@ -88,6 +89,8 @@ TRIPS = dict.fromkeys(
 )
 # A planning rule in your own words, asked with a card: only with words you wrote in the run's chat
 OWN_RULES = {"rules_propose_own_words": {"decisions.raise_approval"}}
+# What is still fine while you are off, in the same way
+OWN_RULES |= {"time_off_propose_rules": {"decisions.raise_approval"}}
 # What runs by itself changes on your yes. Only a chat asks, and never one that is a part of a routine
 CHANGE_ROUTINES = {"routines_propose": {"decisions.raise_approval"}}
 # The weekly review and the goals review are yours to settle: only in a chat, as you say there
