@@ -76,11 +76,12 @@ RUN_COMMANDS = frozenset(
         "people.start_page",
         # How often to be in touch with someone, when you say so in a chat or a part of a routine
         "people.keep_in_touch",
+        # A file of the project it is about, from the version it read: every version is kept
+        "project_files.save",
         # What another agent of yours asked for in its chat, as the key's own and by its rights (tech §1.20)
         "agents.add_item",
         "agents.update_item",
-        # A view you asked for, once you say to keep it
-        "views.keep",
+        "views.keep",  # A view you asked for, once you say to keep it
         "labels.create",
         "labels.rename",
         "labels.add_to_item",
@@ -180,8 +181,7 @@ class Result:
     content: BaseModel
     # The card it raised for you
     decision_id: UUID | None = None
-    # The address of the app it opens for you, which only code writes: `/projects?…`
-    opens: str | None = None
+    opens: str | None = None  # The address of the app it opens for you, which only code writes: `/projects?…`
     # What the program it ran printed, for Show work: the model reads `content` alone
     output: str | None = None
     # It hasn't ended: `content` is only for the record

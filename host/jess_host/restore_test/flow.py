@@ -2,7 +2,8 @@
 The monthly restore test, in order (tech §2.8, D64).
 
 1. What a test cut short left is removed.
-2. The newest backups are fetched from the bucket, where the vault's snapshot must open with this server's key.
+2. The newest backups are fetched from the bucket, where the vault's snapshot must open with this server's key, and
+   every large file that the data folder's bundle points at must be found whole.
 3. The database is restored in a container of its own, without a network, down to the last change there is.
 4. The files you added that it names must be in the bucket, each found whole when the backups were fetched. One added
    in the last day may not be there yet.
@@ -34,10 +35,14 @@ class NotNowError(Exception):
 
 @dataclass(frozen=True)
 class Fetched:
-    """The full backup to start from, and the files you added that the bucket has whole, by their hash."""
+    """The full backup to start from, and the files that the bucket has whole, by their hash."""
 
     backup: str
+    # Those you added
     sources: frozenset[str]
+    # The large ones of the data folder, and those that the newest bundle of it points at
+    objects: frozenset[str] = frozenset()
+    named: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -130,6 +135,9 @@ def _test(server: Server) -> bool:
     fetched = server.fetch()
     if fetched is None:
         return False
+    if lost := fetched.named - fetched.objects:
+        msg = f"the bucket misses {len(lost)} of the files of your projects"
+        raise UpdateError(msg)
     server.journal(f"Restoring {fetched.backup}")
     restored = server.restore(fetched.backup)
     if not restored.rows.get(MARKER):

@@ -238,7 +238,7 @@ With firewalld, or another firewall, the review reports SSH and leaves it to you
 | `data/`, `backups/`, `captures/`, `sources/`, `imports/`, `workspaces/` | `jess:jess` | `2770` | setgid: new files get the group (tech §1.14) |
 | `backups/db/` | `999:jess` | `2750` | the database's backups, written by PostgreSQL's image user and read by the group (tech §2.8) |
 | `backups/vault/` | `jess:jess` | `700` | the vault's nightly snapshots, still encrypted, and those of the heartbeat's addresses |
-| `backups/data/` | `jess:jess` | `2770` | the nightly bundles of `data/` |
+| `backups/data/` | `jess:jess` | `2770` | the nightly bundles of `data/`, and in `lfs/` a copy of each large file they only point at |
 | `backups/sources/` | `jess:jess` | `2770` | a copy of each file of `sources/`, the files you added (tech §2.9) |
 | `db/` | `999:999` | `700` | PostgreSQL's image user; created once, never changed after |
 | `config/` | `root:jess` | `750` | |

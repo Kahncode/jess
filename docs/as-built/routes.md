@@ -241,6 +241,7 @@ The API's routes, by area and sorted by path. How a route is written: [the API](
 | Under `/api/imports` | [what you import](imports.md) |
 | Under `/api/library/drafts` | [the script library](scripts.md#changes-that-wait) |
 | `POST /api/library/services/take-back` | [taking back a service of scripts](scripts.md#services) |
+| Under `/api/project-files` | [the files of a project](project-files.md#the-api) |
 | `GET /api/sources` | [the files you add](sources.md#the-api) |
 | `GET /api/sources/{id}` | [the files you add](sources.md#the-api) |
 | `DELETE /api/sources/{id}` | [the files you add](sources.md#the-api) |

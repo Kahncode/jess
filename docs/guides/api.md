@@ -50,6 +50,11 @@ Every route under `/api` is behind `jess.api.guard.ApiGuard`, with nothing to ad
   `413`. What is over is read to the end and thrown away, up to 210 MB: a browser cut off while it sends sees a network
   that failed, never the `413`, and would send it again. A file is the body itself, never a multipart form, whose random
   boundary would make a resend another request.
+- **A file of any size:** a write declared `@takes_file`, below its route's decorator, has no limit but the disk's.
+  - The guard checks who asks, then streams the body to the disk; the route gets its path with `uploaded(request)`
+    (`jess/api/uploads.py`), and it is deleted after the answer. A full disk answers `507` `disk_full`,
+    at once when the disk has less than twice the length the request tells: a file is kept in its folder and in git.
+  - Its idempotency key goes with the hash of what came.
 - **Answers:** a write answers `Written`: the `change_set_id` it recorded, which Activity and
   `POST /api/activity/{id}/undo` take, its `summary`, which the app's undo line shows, and its `value`.
   `Written.of(done)` builds it from what `execute` returned.

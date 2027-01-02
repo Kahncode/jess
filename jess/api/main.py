@@ -61,6 +61,7 @@ from jess.api.onboarding import router as onboarding_router
 from jess.api.people import router as people_router
 from jess.api.places import router as places_router
 from jess.api.plan import router as plan_router
+from jess.api.project_files import router as project_files_router
 from jess.api.push import router as push_router
 from jess.api.reading import router as reading_router
 from jess.api.recovery_kit import router as recovery_kit_router
@@ -186,6 +187,7 @@ def _all_routes() -> APIRouter:
         people_router,
         places_router,
         plan_router,
+        project_files_router,
         push_router,
         scheduling_router,
         travel_router,
