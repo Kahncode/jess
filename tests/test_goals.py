@@ -118,7 +118,7 @@ async def test_a_measure_is_set_read_and_taken_back(api: AsyncClient, database: 
     await write(api, "POST", f"goals/{weight.id}/readings", {"value": "84.5", "at": "2027-03-01T08:00:00Z"})
 
     # An objective shows its key results
-    (shown,) = (await api.get("/api/goals")).json()
+    shown = await read(api, goal.id)
     assert [(each["title"], each["value"], each["going"]) for each in shown["key_results"]] == [
         ("Weigh less", 84.5, "on_track"),
         # None since January: it was done on the day this test runs, in another year
@@ -139,6 +139,23 @@ async def test_a_measure_is_set_read_and_taken_back(api: AsyncClient, database: 
     assert (await read(api, weight.id))["value"] == 84.5
     await write(api, "POST", f"activity/{set_runs['change_set_id']}/undo")
     assert (await read(api, runs.id))["measure"] is None
+
+
+async def test_every_open_goal_is_listed_however_deep_it_is(
+    api: AsyncClient, database: Database, user_id: UUID
+) -> None:
+    async with database.transaction(user_id=user_id) as session:
+        year = await item(session, "Year", preset=Preset.GOAL, space_id=await space(session, "Home"), **YEAR)
+        quarter = await item(session, "Quarter", preset=Preset.OBJECTIVE, parent_id=year.id, **YEAR)
+        result = await item(session, "Key result", preset=Preset.GOAL, parent_id=quarter.id, **YEAR)
+        await item(session, "A task", parent_id=result.id)
+
+    listed = (await api.get("/api/goals")).json()
+    assert [(each["title"], each["going"]) for each in listed] == [
+        ("Year", "behind"),
+        ("Quarter", "behind"),
+        ("Key result", "behind"),
+    ]
 
 
 async def test_without_a_start_the_line_begins_at_the_first_reading(

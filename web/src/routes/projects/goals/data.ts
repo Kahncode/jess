@@ -28,8 +28,7 @@ export const goalsQuery = liveQuery({
   queryKey: ["goals"],
   queryFn: async () => {
     const goals = dataOf(await api.GET("/api/goals"));
-    const all = goals.flatMap((goal): GoalNumber[] => [goal, ...goal.key_results]);
-    return new Map(all.map((goal) => [goal.id, goal]));
+    return new Map(goals.map((goal) => [goal.id, goal]));
   },
   tables: TABLES,
 });

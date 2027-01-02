@@ -225,6 +225,12 @@ async def list_goals(session: AsyncSession, statuses: Collection[Status] = OPEN_
     return [goals.view(each) for each, item in goals.items.items() if item.status in statuses and each not in inside]
 
 
+async def list_numbers(session: AsyncSession) -> list[GoalNumber]:
+    """Every open goal, whatever it is in, and what else is measured, the oldest first."""
+    goals = await read_all(session)
+    return [goals.number(each) for each, item in goals.items.items() if item.status in OPEN_STATUSES]
+
+
 async def read_goal(session: AsyncSession, item_id: UUID) -> GoalDetail:
     goals = await read_all(session)
     if item_id not in goals.items:

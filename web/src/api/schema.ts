@@ -1771,7 +1771,7 @@ export interface paths {
         };
         /**
          * Get Goals
-         * @description The open goals that are in no other, each with those in it.
+         * @description Every open goal, those in another one too, the oldest first.
          */
         get: operations["get_goals_api_goals_get"];
         put?: never;
@@ -10124,40 +10124,6 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            measure: components["schemas"]["MeasureView"] | null;
-            /** Nothing Serves */
-            nothing_serves: boolean;
-            /** Read At */
-            read_at: string | null;
-            /** Should Be */
-            should_be: number | null;
-            /** Start */
-            start: number | null;
-            /**
-             * Starts On
-             * Format: date
-             */
-            starts_on: string;
-            status: components["schemas"]["Status"];
-            /** Target */
-            target: number;
-            /** Title */
-            title: string;
-            /** Value */
-            value: number | null;
-        };
-        /** GoalView */
-        GoalView: {
-            /** Ends On */
-            ends_on: string | null;
-            going: components["schemas"]["jess__commands__goals__standing__Going"];
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Key Results */
-            key_results: components["schemas"]["GoalNumber"][];
             measure: components["schemas"]["MeasureView"] | null;
             /** Nothing Serves */
             nothing_serves: boolean;
@@ -22348,7 +22314,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GoalView"][];
+                    "application/json": components["schemas"]["GoalNumber"][];
                 };
             };
         };
