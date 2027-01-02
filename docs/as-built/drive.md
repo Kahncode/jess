@@ -34,8 +34,9 @@ D192, D193; migration 0107). Files are found, read and changed where they are, a
 
 ## What the vault lets through
 
-`secrets` keeps your choice in the vault's file (`drive_choices`). It goes with the account when you remove it. With
-none, only the files Jess makes are seen. [`drive.py`](../../jess_secrets/google/drive.py) writes every request to
+`secrets` keeps your choice in the vault's file (`drive_choices`), and the folders of yours that projects keep their
+files in (`drive_projects`). Both go with the account when you remove it. With no choice,
+only the files Jess makes are seen. [`drive.py`](../../jess_secrets/google/drive.py) writes every request to
 Google itself: of what `jess` asks, it takes only the file, the words and the event.
 
 - **Where a file is,** [`drive_limits.py`](../../jess_secrets/google/drive_limits.py) reads at Google for each request.
@@ -44,7 +45,9 @@ Google itself: of what `jess` asks, it takes only the file, the words and the ev
     folders at most: past that, what isn't known to be inside counts as outside;
   - attached to an event of a calendar you own that isn't cancelled. `jess` names the event, and `secrets` reads it;
   - made by Jess: `secrets` puts a mark on it (`appProperties`, private to your Google app), and refuses to let `jess`
-    write one.
+    write one;
+  - in a folder Jess made, however deep, whoever put it there. By default, when you let Jess see only the
+    files it makes, this doesn't apply.
 - **A shortcut** passes only when its file does, as its name is its file's.
 - **Outside, a file is answered as one that doesn't exist.** A search gives the files that pass, reads Google's pages
   itself (6 of 50 at most), and says neither how many it left out nor that it did. Where a file is, is never in an
@@ -75,7 +78,8 @@ project](project-files.md#in-drive).
 - **Written:** a folder, a new file, a new version, a name or a place, the trash and out of it. Only in the folders Jess
   made, or a folder of yours that a project points to (`projects` in what `secrets` is told), if you let Jess write
   there.
-- **Each names the revision it is of,** and is refused (412) when the file has another.
+- **Each change to a file names the revision it is of,** and is refused (412) when the file has another. Only bringing
+  one back from the trash names none.
 - **What others see is refused** (423): it takes an effect, with your yes. So no grant is needed for the rest.
 - **A run never puts a file you made in the trash.**
 
@@ -124,7 +128,8 @@ still does. Back from Google, it shows what each permission's test found.
 
 `tests/test_google_drive_broker.py` and `tests/test_google_drive_changes.py` (the limit and the changes, on the broker
 itself), `tests/test_drive_choice.py` (the choice and the test), `tests/test_drive_tools.py` and
-`tests/test_drive_changes.py` (the tools, no text kept, what asks). The fake Google has a Drive
-(`tests/fake_google/drive_api.py`).
+`tests/test_drive_changes.py` (the tools, no text kept, what asks). Those of a project's files are
+[with them](project-files.md#tests). The fake Google has a Drive (`tests/fake_google/drive_api.py`), with revisions and
+comments (`drive_history.py`).
 
 Whether `drive.meet.readonly` covers the notes attached to an event was not tried on a real account (tech §5.1).

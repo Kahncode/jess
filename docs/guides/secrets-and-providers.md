@@ -129,6 +129,9 @@ provider's:
 - **Files in Drive** are reached through `open_files` of `jess/commands/drive/opening.py`
   ([as built](../as-built/drive.md)), never `files_through` itself: it tells `secrets` what you chose first. What is in
   a file goes to no table and no log, and is always someone else's words.
+  - A project's files there are reached through its place (`place_of` of `jess/commands/project_files/places.py`,
+    [as built](../as-built/project-files.md#in-drive)), and the comments in an effect through `open_project_files`,
+    beside `open_files`.
 - **Contacts and places** are looked up when needed, through `jess/commands/places/`, and never kept as a list.
   - A contact's address the user picks is stored, marked untrusted.
   - All the contacts are read (`everyone()`) only to name

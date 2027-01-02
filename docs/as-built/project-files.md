@@ -14,6 +14,8 @@ place.
 
 - **To add one:** write the class, with `put_back` too, which an undo calls; register it with `register_place`, which
   makes its name a choice and has that test run on it; and add its name to the `place` constraint of the two tables.
+  Where they differ from the usual, also give `keeps_removed` (whether what is removed stays in its history),
+  `check_leaves` (what can't be moved away) and `outside` (the file's account and its comments).
 - **The choice** is a space's, or a project's own, which wins (`file_places`). Without one, it is in Jess. It says where
   new files go; those already kept stay where they are until moved. A space's goes with the space.
 - **Drive is suggested** (`suggested` in the API) once an account lets Jess keep files there, until you choose.
@@ -81,7 +83,7 @@ In a folder named "Jess" with one for each project, made with the first file, or
   as text, has no version to come back to, and is changed only by an effect. A file is 10 MB at most.
 - **The folder is listed again for each command and each read,** so what you changed there is known first. Two files of
   one name get two paths, a name that no path may have gets another, and nothing is renamed in Drive. A folder that is
-  gone is an error: its files are never taken for removed.
+  gone is an error: its files are never taken for removed. Only one Jess made, with no file known in it, is made again.
 - **Never saved over:** the version is compared by Jess, then by `secrets` just before it writes. Google can't compare
   it itself, so an edit in the instant between isn't seen; it stays in the file's history.
 - **Removed is in the trash**, for 30 days, from where an undo brings it back.
@@ -128,6 +130,7 @@ has none of them.
 - About something in a space but in no project, it reaches those of that space's projects. About nothing, none.
 - The tool checks it in the database at each call, and answers the same for a project that isn't the run's as for one
   that doesn't exist.
+- When Drive can't be looked at, the list gives the files as last seen, and says why (`unread`).
 - What is read is recorded in `run_sources` as the project's, and as a file in Drive when it is there.
 - Only text is read, 20,000 characters at a time. A file over twice `workspaces.max_mb` can't be taken (`too_large`), as
   a run holds the task's files in memory.

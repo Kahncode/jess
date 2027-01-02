@@ -89,7 +89,8 @@ its cause.
 
 **The fake Google** (`tests/fake_google/`) answers the sign-in, the tokens, the calendar list, events (pages, sync
 tokens and their 410, etags, writes), contacts and their search, mail with its history, labels (put on emails and taken
-off too), drafts and sending, files in Drive with their search, changes and sharing, and Google Maps.
+off too), drafts and sending, files in Drive with their search, changes, sharing, revisions and comments, and
+Google Maps.
 
 - A journey has an email arrive with `POST /control/accounts/{account}/emails`, and reads the drafts at
   `/control/accounts/{account}/drafts` and what was sent at `/control/accounts/{account}/sent`.
