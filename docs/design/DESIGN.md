@@ -129,12 +129,13 @@ phone, one part at a time.
 | Item row | Checkbox, time, name and note, duration. The next open item's time is circled |
 | Fact confidence | Said by you: no mark. Worked out: dashed underline. Claimed by a source: dotted. Always with the words |
 | Week blocks | Google events: their own color as a 20% tint, with normal text. Jess's blocks: a terracotta outline, grey once done. At the same time as an event: the outline in the `status-soon` color, with the warning icon. From a calendar that can't be read: a dashed border, and Jess's blocks from today on dashed and grey. Moved by you: a tack before the name. Where a block was before an appointment took its time: a dashed outline, the name struck through. Travel: hatched. Windows: a faint band. Time off: the whole day sunken |
+| Timeline | A bar for each item, in the Week's outline: filled once done, `status-active` under way, dashed while it waits on someone. Behind it, how far it can slip, in `status-soon` when that is less than two days, as is the bar's outline with none left. A filled diamond: planned on that day, at no time. A hollow one: due by the end of that day. Thin lines from what each comes after. The names beside it are the list a screen reader and the keyboard use |
 | Measure chart | A number over time: its readings as a line in the accent, then, when the target has a date, a dashed line to it. The last value is written on it, and a dated target too, never told by color alone; a screen reader gets one sentence, then each reading. Drawn narrower beside a list or on a phone, so its words keep their size |
 | Secret field | Shows when it was saved, and Replace. Replace opens a masked field with Save and Leave it. The value never comes back |
 | Code field | Text to take elsewhere as it is: a command, an address, a message, a file. Copy is an icon in its top right corner, never a link or a button beside it. A tick says it was copied |
 | Link to another site | In the sentence that needs it, on the page's name: "Open Google, Create a client". Never a button of its own, and never its address in a code field |
 | Chat | Your message on sunken paper, Jess's as plain text. "Show work" is closed |
-| Others | In the gallery: capture review, connections, budget meter, notification, undo, space switcher, chips, timeline graph |
+| Others | In the gallery: capture review, connections, budget meter, notification, undo, space switcher, chips |
 
 ## Motion
 
