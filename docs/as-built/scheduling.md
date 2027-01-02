@@ -1,4 +1,4 @@
-# Windows, scheduling rules, travel, the solver and planning
+# Windows, scheduling rules and the solver
 
 When things may happen ([features §7](../spec/features/03-planning-and-time.md), [tech §3.6](../spec/technical/03-time.md), [D85, D88 and D90](../spec/decisions.md); migrations 0034 and 0038): `jess/commands/scheduling/`, `jess/api/scheduling.py`.
 

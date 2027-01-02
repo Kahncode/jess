@@ -1,6 +1,6 @@
-# Stack and security self-check, as built
+# Stack, as built
 
-The production Compose file and the first version of `jess doctor --security`. The target: [tech §1.2, §1.10, §1.13, §1.14, §1.18](../spec/technical/01-backbone.md).
+The production Compose file, and the end-to-end stack. What checks a running one: [the security self-check](self-check.md). The target: [tech §1.2, §1.10, §1.13, §1.14, §1.18](../spec/technical/01-backbone.md).
 
 ## Compose stack
 
