@@ -58,7 +58,7 @@ test("you bring an export over, keep a part of it, undo it, and add it again", a
   await jess.goto("/today");
   await jess.getByRole("textbox", { name: "Ask Jess" }).fill(ASKED);
   await jess.getByRole("textbox", { name: "Ask Jess" }).press("Enter");
-  await expect(jess.getByText(REPLY)).toBeVisible(PLANNED);
+  await expect(jess.getByRole("paragraph").filter({ hasText: REPLY })).toBeVisible(PLANNED);
   const chat = jess.url();
 
   await models.next(GROUPED);
