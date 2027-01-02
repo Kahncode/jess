@@ -16,6 +16,7 @@ from jess.commands.items.links import LinkKind
 from jess.commands.items.lists import ItemSummary, Progress, labels_of, listed, progress_of, summaries
 from jess.commands.items.log import EventView
 from jess.commands.items.next_step import NextStep, next_steps
+from jess.commands.pace.reading import planned_length
 from jess.commands.people.views import with_people
 from jess.commands.places.views import PlaceView, read_place
 from jess.commands.scheduling.parts import NamedPerson
@@ -42,6 +43,8 @@ class WaitView(BaseModel):
 
 
 class ItemDetail(ItemView):
+    # How long a plan makes it, from `estimate_min`, which stays as it was said, and how long such things take you
+    planned_min: int | None
     labels: list[LabelView]
     parent: ItemRef | None
     children: list[ItemSummary]
@@ -118,6 +121,7 @@ async def read_item(session: AsyncSession, item_id: UUID) -> ItemDetail:
     ]
     return ItemDetail(
         **view(item).model_dump(),
+        planned_min=await planned_length(session, item),
         labels=(await labels_of(session, [item.id])).get(item.id, []),
         parent=None if parent is None else ItemRef(id=parent.id, title=parent.title),
         children=await summaries(session, list(children)),

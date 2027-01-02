@@ -27,3 +27,8 @@ async def projects_above(session: AsyncSession, item_id: UUID | None) -> list[tu
 async def project_of(session: AsyncSession, parent_id: UUID | None) -> str | None:
     """The title of the project the item is in, the nearest one up its parents; None: on its own."""
     return next((title for _, title in await projects_above(session, parent_id)), None)
+
+
+async def nearest_project(session: AsyncSession, item_id: UUID | None) -> UUID | None:
+    """The item itself when it is a project, or the first one above it."""
+    return next((each for each, _ in await projects_above(session, item_id)), None)

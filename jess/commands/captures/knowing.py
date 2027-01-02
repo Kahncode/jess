@@ -14,8 +14,9 @@ from jess.commands.captures.matching import OpenItem, open_items, shortlist
 from jess.commands.injection.origins import label_is_outside
 from jess.commands.items.common import Preset
 from jess.commands.items.labels import LabelState
+from jess.commands.items.projects import nearest_project
 from jess.commands.learning.areas import areas_named
-from jess.commands.learning.lengths import nearest_project, usual_lengths
+from jess.commands.learning.lengths import usual_lengths
 from jess.commands.objectives.weeks import WEEK, in_formats
 from jess.commands.people.naming import everyone
 from jess.commands.scheduling.windows import list_windows

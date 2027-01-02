@@ -57,6 +57,7 @@ from tests.conftest import signed_in_token
 from tests.home_desk import COMPUTER
 from tests.import_desk import fill_imports
 from tests.mail_rows import fill_mail
+from tests.pace_rows import PACE_ROWS
 from tests.push_desk import fill_push
 from tests.secrets_service import FakeVault, added, used
 from tests.source_rows import fill_sources, fill_workspace
@@ -168,6 +169,7 @@ PLANNING_ROWS: list[LiteralString] = [
         " VALUES (uuidv7(), jess_user_id(), :item, uuidv7(), '2027-01-04', now(), now() + interval '1 hour', false)"
     ),
     "INSERT INTO blocks (id, user_id, item_id, kind, on_date) VALUES (uuidv7(), jess_user_id(), :item, 'work', '2027-01-04')",
+    *PACE_ROWS,
 ]
 
 
