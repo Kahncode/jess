@@ -52,7 +52,7 @@ The production Compose file and the first version of `jess doctor --security`. T
 
 ## `jess doctor --security`
 
-In `host/jess_host/doctor/`. Each check is a function registered with `@check(id, group="security")` in `checks/`, which reads facts through `Host` and never calls Docker or the system itself; `SystemHost` does. Each result is a pass, a warning or a failure with what is wrong and how to fix it, under a stable id; `--json` prints them for the updater. Only failures make it exit 1. A check that can't read what it needs (Docker missing, Jess not running, no `config/.env`) fails, saying why.
+In `host/jess_host/doctor/`. Each check is a function registered with `@check(id, group="security")` in `checks/`, which reads facts through `Host` and never calls Docker or the system itself; `SystemHost` does. Each result is a pass, a warning or a failure with what is wrong and how to fix it, under a stable id; `--json` prints them for the updater. Only failures make it exit 1. A check that can't read what it needs (Docker missing, Jess not running, no `config/.env`) fails, saying why, with `made` false in the JSON. One that timed out is made once more, after all the others, before it counts.
 
 | Check | Result ids | Fails when | Warns when |
 | --- | --- | --- | --- |

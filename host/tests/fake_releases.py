@@ -6,12 +6,14 @@ from dataclasses import dataclass, field
 from jess_host.update.ports import Checked
 
 REPOSITORY = "ghcr.io/kahncode/jess"
+# When it fails, it is because it couldn't be made
+NOT_MADE = "sandbox"
 
 
 def self_check(failing: Iterable[str]) -> dict[str, Checked]:
     """The self-check of a server as it should be, but for what fails."""
     passing = {each: Checked("pass", f"{each} is right.") for each in ("shared-folders:data", "listeners")}
-    return passing | {each: Checked("failure", f"{each} is wrong.") for each in failing}
+    return passing | {each: Checked("failure", f"{each} is wrong.", made=each != NOT_MADE) for each in failing}
 
 
 def key(version: str) -> tuple[int, ...]:
