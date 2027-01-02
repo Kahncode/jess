@@ -9,6 +9,7 @@ import type { Status } from "@/components/surfaces";
 import type { Formatter } from "@/lib/format";
 import { howOften } from "@/routes/projects/repeats";
 import { dueDay } from "@/routes/projects/words";
+import { FOLLOWS, shortWhen } from "@/routes/routines/schedule";
 import { count } from "@/shell/adding/words";
 import { type ImportPart, type PartDetail, type PartThing, waitsForYou } from "./data";
 
@@ -76,6 +77,20 @@ function taskFacts(format: Formatter, task: Task): string[] {
   ].filter(Boolean);
 }
 
+/** What a job, a script or a skill becomes, and when it runs. */
+function workFacts(format: Formatter, becomes: Becomes): string[] {
+  if (becomes.kind === "script") return ["A script"];
+  if (becomes.kind === "skill") return ["A skill"];
+  if (becomes.kind === "reminder") return [`A reminder, ${format.when(becomes.at)}`];
+  if (becomes.kind !== "routine") return [];
+  const { schedule, does } = becomes;
+  const when =
+    schedule.kind === "follows_hours"
+      ? FOLLOWS[schedule.follows].said
+      : shortWhen(format, { schedule, usual_at: null });
+  return ["A routine, off until you try it", when, does];
+}
+
 /** The task there is already, when you changed it here since: both are shown. */
 function yours(format: Formatter, { becomes, there }: PartThing): string[] {
   if (becomes?.kind !== "task" || !becomes.changed_in_jess || !there) return [];
@@ -85,16 +100,20 @@ function yours(format: Formatter, { becomes, there }: PartThing): string[] {
 
 /** What it becomes, then why. */
 function noteOf(format: Formatter, thing: PartThing): string {
-  const facts = thing.becomes?.kind === "task" ? taskFacts(format, thing.becomes) : [];
+  const { becomes } = thing;
+  const facts = becomes?.kind === "task" ? taskFacts(format, becomes) : [];
+  if (becomes) facts.push(...workFacts(format, becomes));
   return [...facts, ...yours(format, thing), thing.why].join(" · ");
 }
 
 const fileName = (path: string) => path.split("/").at(-1) ?? path;
 
 function nameOf({ becomes, paths }: PartThing): string {
-  if (becomes?.kind === "task") return becomes.title;
-  if (becomes) return "line" in becomes ? becomes.line : becomes.name;
-  return paths.map(fileName).join(", ") || "Something with no name";
+  if (!becomes) return paths.map(fileName).join(", ") || "Something with no name";
+  // Said by what it does: its name is one for code
+  if (becomes.kind === "script" || becomes.kind === "skill") return becomes.does;
+  if ("title" in becomes) return becomes.title;
+  return "line" in becomes ? becomes.line : becomes.name;
 }
 
 const NOTES = { person: "People", company: "Companies", project: "Projects", note: "Notes" };
@@ -113,6 +132,8 @@ function groupOf(becomes: PartThing["becomes"]): string | null {
       return "The core facts";
     case "file":
       return "Files";
+    default:
+      return null;
   }
 }
 
@@ -190,7 +211,6 @@ export interface Where {
 /** Where a part is; `next`: it is the first of those to come. */
 export function whereIs(part: ImportPart, next: boolean): Where {
   if (part.answer) return part.answer === "kept" ? { word: "Kept", dot: "done" } : SKIPPED;
-  if (part.not_yet) return { word: "Not yet", dot: "idle" };
   if (waitsForYou(part)) return { word: "Waiting for you", dot: "soon" };
   if (part.state === "preparing") return { word: "Working on it", dot: "active" };
   if (part.failure) return { word: "I'll try again", dot: "failed", why: part.why ?? undefined };

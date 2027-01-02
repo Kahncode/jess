@@ -73,8 +73,12 @@ class DecidePieces(Command[None]):
         return cls(decided=[Decided(piece_id=piece_id, decision=Decision.REFUSED)])
 
 
-async def decide(session: AsyncSession, decided: list[Decided]) -> None:
-    """In the change set of the command that calls it: with what it made of the pieces, undone together."""
+async def decide(session: AsyncSession, decided: list[Decided], *, answers_too: bool = True) -> None:
+    """
+    In the change set of the command that calls it: with what it made of the pieces, undone together.
+
+    `answers_too`: False notes only what became of pieces answered before, so your answer can still be undone.
+    """
     ids = [each.piece_id for each in decided]
     sources = select(ImportRow.source).join(ImportPiece, ImportPiece.import_id == ImportRow.id)
     # Before the rows: a dump being read holds it as it refers to them
@@ -89,7 +93,9 @@ async def decide(session: AsyncSession, decided: list[Decided]) -> None:
     versions = await versions_now(session, became)
     answers: dict[UUID, _Answer] = {}
     for each in decided:
-        values: _Answer = {"decision": each.decision, "decided_at": now, "reason": each.reason}
+        values: _Answer = {}
+        if answers_too:
+            values |= {"decision": each.decision, "decided_at": now, "reason": each.reason}
         if each.became is not None:
             kind, ref = each.became.kind, str(each.became.id)
             if (version := versions.get((kind, ref))) is None:

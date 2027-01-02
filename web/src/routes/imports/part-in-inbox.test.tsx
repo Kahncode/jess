@@ -43,7 +43,7 @@ function inbox(more: Partial<Detail> = {}) {
   const { state, answers } = fakeImports(
     {
       imports: [bringing()],
-      parts: [asked, part("g", "Garden"), part("n", "Scripts", { kind: "scripts", not_yet: true })],
+      parts: [asked, part("g", "Garden")],
       details: { p: detail },
     },
     // "Leave them out" skips the second task
@@ -134,4 +134,32 @@ it("takes back a skip that couldn't be saved, and adds nothing then", async () =
   await screen.findByRole("button", { name: /^Add 2/ });
   await act(() => Promise.resolve());
   expect(jess.posted).toEqual([]);
+});
+
+it("says what a job and its script become, by what they do, and when the routine runs", async () => {
+  const written = { does: "Reads the price on a page", update: false, changed_in_jess: false };
+  const schedule = { kind: "at_time" as const, at: "09:00:00", days: [0], monthly: false };
+  inbox({
+    kind: "work",
+    things: [
+      aTask("s", "", { becomes: { kind: "script", name: "read_price", tools: [], ...written } }),
+      aTask("r", "", {
+        becomes: {
+          kind: "routine",
+          name: "Price watch",
+          does: "Tells you when a price falls",
+          schedule,
+          parts: [],
+          changed_in_jess: false,
+        },
+      }),
+    ],
+  });
+  await screen.findByRole("heading", { name: "Add these 2 things?" });
+  expect(screen.getByRole("button", { name: "Skip Reads the price on a page" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Skip Price watch" })).toBeVisible();
+  expect(
+    screen.getByText(/^A routine, off until you try it · Mon 09:00.* · Tells you/),
+  ).toBeVisible();
+  expect(screen.queryByText(/read_price/)).toBeNull();
 });

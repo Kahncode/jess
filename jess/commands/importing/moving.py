@@ -15,7 +15,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.views import database_now
 from jess.commands.importing import in_chat
-from jess.commands.importing.becoming import GONE_THROUGH
 from jess.commands.imports.views import get_import
 from jess.commands.layer import Actor, execute
 from jess.commands.runs.leases import NewRun, RunKind
@@ -36,7 +35,7 @@ _COSTLY, _MOST_TRIES = (
     ),
     5,
 )
-_CUT = Failure("cut", "I was cut off before the end")
+CUT = Failure("cut", "I was cut off before the end")
 
 
 async def held(session: AsyncSession, import_id: UUID) -> ImportRow:
@@ -60,8 +59,11 @@ async def queue_next(session: AsyncSession, import_id: UUID) -> None:
 
 async def look_after(session: AsyncSession) -> None:
     """In the worker's loop."""
+    from jess.commands.importing.making import imports_with_work  # noqa: PLC0415 - as below
+
     query = select(ImportRow.id).where(ImportRow.going.in_(AT_WORK)).order_by(ImportRow.id)
-    for each in (await session.execute(query)).scalars().all():
+    going = (await session.execute(query)).scalars().all()
+    for each in dict.fromkeys([*going, *await imports_with_work(session)]):
         await advance(session, each)
     from jess.commands.from_apps.moving import being_read, go_on_reading  # noqa: PLC0415 - it uses the imports
 
@@ -70,13 +72,23 @@ async def look_after(session: AsyncSession) -> None:
 
 
 async def advance(session: AsyncSession, import_id: UUID) -> None:
+    """The parts, then what you kept of them that is still to be written: that goes on once all of them are answered."""
+    from jess.commands.importing.made import after_making  # noqa: PLC0415 - both move the import on
+    from jess.commands.importing.making import make_next  # noqa: PLC0415
+
+    await _next_part(session, await held(session, import_id))
     row = await held(session, import_id)
+    await make_next(session, row)
+    await after_making(session, row)
+
+
+async def _next_part(session: AsyncSession, row: ImportRow) -> None:
     if row.going not in {*AT_WORK, "done"}:
         return
     if row.going == "grouping":
         await _group(session, row)
         return
-    parts = await parts_of(session, import_id)
+    parts = await parts_of(session, row.id)
     waiting = sum(each.state == "asked" and each.answer is None for each in parts)
     for each in parts:
         if each.state == "prepared" and waiting < MOST_CARDS:
@@ -84,12 +96,11 @@ async def advance(session: AsyncSession, import_id: UUID) -> None:
             waiting += 1
             each.state = "asked"
     ahead = waiting + sum(each.state == "prepared" for each in parts)
-    ours = [each for each in parts if each.kind in GONE_THROUGH]
-    preparing = next((each for each in ours if each.state == "preparing"), None)
+    preparing = next((each for each in parts if each.state == "preparing"), None)
     if preparing is not None:
-        await _look_at(session, row, preparing, len(ours))
+        await _look_at(session, row, preparing, len(parts))
         return
-    following = next((each for each in ours if each.state == "waiting"), None)
+    following = next((each for each in parts if each.state == "waiting"), None)
     if following is None:
         if not ahead:
             await _end(session, row)
@@ -98,7 +109,7 @@ async def advance(session: AsyncSession, import_id: UUID) -> None:
             await note(session, row.id, going="parts")
         return
     if ahead < MOST_CARDS and await is_time(session, following.next_try_at):
-        await _prepare(session, row, following, len(ours))
+        await _prepare(session, row, following, len(parts))
 
 
 async def _ask(session: AsyncSession, part_id: UUID) -> None:
@@ -128,7 +139,7 @@ async def _group(session: AsyncSession, row: ImportRow) -> None:
         if state == "stopped":
             await note(session, row.id, going="paused", go_run_id=None)
             return
-        if not await cant_group(session, row.id, _CUT):
+        if not await cant_group(session, row.id, CUT):
             return
     elif not await is_time(session, row.next_try_at):
         return
@@ -151,7 +162,7 @@ async def _look_at(session: AsyncSession, row: ImportRow, part: ImportPart, of: 
         await _part(session, part.id, state="waiting", run_id=None)
         await note(session, row.id, going="paused")
         return
-    if await cant_prepare(session, part, _CUT):
+    if await cant_prepare(session, part, CUT):
         await _prepare(session, row, part, of)
 
 
@@ -180,28 +191,28 @@ async def is_time(session: AsyncSession, at: object) -> bool:
 async def cant_group(session: AsyncSession, import_id: UUID, failure: Failure) -> bool:
     """Note it, for its next try. False: it waits for you now, as each try costs something, or none would help."""
     row = await get_import(session, import_id, lock=True)
-    ends = _gives_up(failure, row.go_tries)
+    ends = gives_up(failure, row.go_tries)
     values = {"stuck": failure.code, "stuck_why": failure.why, "go_tries": row.go_tries + 1, "go_run_id": None}
-    await note(session, import_id, **values, next_try_at=await _next(session, row.go_tries))
+    await note(session, import_id, **values, next_try_at=await next_time(session, row.go_tries))
     if ends:
         await note(session, import_id, going="paused")
     return not ends
 
 
 async def cant_prepare(session: AsyncSession, part: ImportPart, failure: Failure) -> bool:
-    ends = _gives_up(failure, part.tries)
+    ends = gives_up(failure, part.tries)
     values = {"state": "waiting", "run_id": None, "failure": failure.code, "why": failure.why, "tries": part.tries + 1}
-    await _part(session, part.id, **values, next_try_at=await _next(session, part.tries))
+    await _part(session, part.id, **values, next_try_at=await next_time(session, part.tries))
     if ends:
         await note(session, part.import_id, going="paused")
     return not ends
 
 
-def _gives_up(failure: Failure, tries: int) -> bool:
+def gives_up(failure: Failure, tries: int) -> bool:
     return not failure.again or (failure.code in _COSTLY and tries + 1 >= _MOST_TRIES)
 
 
-async def _next(session: AsyncSession, tries: int) -> object:
+async def next_time(session: AsyncSession, tries: int) -> object:
     wait: timedelta = BACKOFF[min(tries, len(BACKOFF) - 1)]
     return await database_now(session) + wait
 

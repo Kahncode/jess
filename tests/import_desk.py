@@ -115,4 +115,10 @@ async def fill_imports(session: AsyncSession) -> None:
             " SELECT id, 1, user_id, 'ideas.md', 1 FROM imports"
         )
     )
+    await session.execute(
+        text(
+            "INSERT INTO import_makings (thing_id, user_id, state)"
+            " SELECT id, user_id, 'waiting' FROM import_things ORDER BY id LIMIT 1"
+        )
+    )
     await session.execute(text("INSERT INTO import_apps (import_id, user_id) SELECT id, user_id FROM imports"))

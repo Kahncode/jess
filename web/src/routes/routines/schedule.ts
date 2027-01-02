@@ -73,7 +73,10 @@ export function choices(days: readonly { day: number; label: string }[]) {
 }
 
 /** In few words, on a button: "07:00", "Fri 16:00", "First Sat 10:00". Empty: your week has no time for it. */
-export function shortWhen(format: Formatter, { schedule, usual_at: at }: MadeRoutine): string {
+export function shortWhen(
+  format: Formatter,
+  { schedule, usual_at: at }: Pick<MadeRoutine, "schedule" | "usual_at">,
+): string {
   if (schedule.kind === "follows_hours") {
     if (!at) return "";
     if (schedule.follows !== "work_week_end") return format.time(at);

@@ -24,7 +24,7 @@ The version in use is kept in its row, so what a run reads never depends on a fi
 
 - **The index** is in the stable part of a chat, and of a run outside one: each name with when to use it, in 4 KB at most. When they don't all fit, those you pinned are kept first, then those read the most, and it says how many more there are. The rest is read on demand.
 - **The tools:** `skills_find`, `skills_read` and `skills_write`, and `skills_corrected` in a chat or a part of a routine. A [chat of another agent](agent-keys.md#talking-to-jess) has none of them, and no index, and a [script](scripts.md#the-tools) can't call them. A skill comes back as guidance, never as your words. It gives a run no tool: a run has those of its grants, whatever it reads.
-- **From outside:** what a run fetches is someone else's words, so the skill Jess writes from it, with its scripts, is a draft. Nothing is in use before your yes.
+- **From outside:** what a run fetches is someone else's words, so the skill Jess writes from it, with its scripts, is a draft. Nothing is in use before your yes. For one [from an import](imports.md#jobs-scripts-and-skills), that is your yes to its card.
 
 ## Before a routine or an effect relies on one
 

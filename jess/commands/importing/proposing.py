@@ -30,7 +30,7 @@ from jess.db.import_models import ImportPiece
 from jess.db.import_part_models import ImportPart, ImportQuestion, ImportThing
 
 # A suggestion that waits as long as it takes: this only says where the Inbox lists it
-_WITHIN = timedelta(days=2)
+CARD_WITHIN = timedelta(days=2)
 _TITLE = 120
 
 
@@ -251,7 +251,7 @@ class AskPart(Command[None]):
             kind=CARD,
             matter_key=f"{MATTER}{part.id}",
             payload=ConfirmPayload(title=title, yes_label="Keep", no_label="Skip"),
-            decide_by=await database_now(session) + _WITHIN,
+            decide_by=await database_now(session) + CARD_WITHIN,
         )
         await card.apply(session)
         return Done(f"Asked about a part of an import: {part.title}", None)
