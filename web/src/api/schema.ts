@@ -11929,6 +11929,10 @@ export interface components {
         };
         /** MeasureView */
         MeasureView: {
+            /** Arguments */
+            arguments: {
+                [key: string]: unknown;
+            } | null;
             asked_every: components["schemas"]["ReviewRhythm"] | null;
             /** Cannot Read */
             cannot_read: string | null;
@@ -13945,6 +13949,8 @@ export interface components {
             grew_min: number;
             /** Open */
             open: number;
+            /** Share Done */
+            share_done: number;
             /** Total */
             total: number;
         };
@@ -14339,6 +14345,8 @@ export interface components {
             kind: "reminder";
             /** Late Until */
             late_until: string | null;
+            /** Planned Min */
+            planned_min: number | null;
             /** Project */
             project: string | null;
             /**
@@ -17115,6 +17123,8 @@ export interface components {
              * Format: uuid
              */
             item_id: string;
+            /** Minutes */
+            minutes?: number | null;
             /** Title */
             title: string;
         };

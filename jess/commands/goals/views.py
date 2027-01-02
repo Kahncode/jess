@@ -5,6 +5,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from fractions import Fraction
+from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -33,6 +34,8 @@ class MeasureView(BaseModel):
     asked_every: ReviewRhythm | None
     page: str | None
     tool_id: UUID | None
+    # What that tool is asked for, to set the measure again as it is
+    arguments: dict[str, Any] | None
     every_min: int | None
     # Why its script read nothing at its last look: the value is then the one before. Null while it reads
     cannot_read: str | None
