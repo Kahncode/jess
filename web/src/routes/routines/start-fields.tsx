@@ -43,7 +43,7 @@ function Every({ typed, onType }: TimeProps) {
 
 /** Every which day, and at what time. */
 function TimeFields({ typed, onType }: TimeProps) {
-  const several = typed.every === "days" || typed.every === "first";
+  const several = ["days", "first", "quarter"].includes(typed.every);
   return (
     <>
       <div className="flex flex-wrap gap-3">

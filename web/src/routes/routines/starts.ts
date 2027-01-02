@@ -75,7 +75,7 @@ function eventOf(event: StartsOn): TypedEvent {
   return { ...NO_EVENT, on: event.on, who: event.who ?? "", project: event.project_id ?? "" };
 }
 
-/** The time it has, or one to start from: its next one, every day. */
+/** The time it has, or one to start from: its next one, as often as it comes now. */
 function timeFrom({ schedule, usual_at }: MadeRoutine): TypedTime {
   if (schedule.kind === "at_time") return typedOf(schedule);
   const at = usual_at ? new Date(usual_at) : null;
@@ -83,6 +83,8 @@ function timeFrom({ schedule, usual_at }: MadeRoutine): TypedTime {
   const time = at ? `${two(at.getHours())}:${two(at.getMinutes())}` : "09:00";
   if (at && schedule.kind === "follows_hours" && schedule.follows === "work_week_end")
     return { every: `day:${String((at.getDay() + 6) % 7)}`, days: [], at: time };
+  if (schedule.kind === "follows_hours" && schedule.follows === "quarter_end")
+    return { every: `quarter:${String(at ? (at.getDay() + 6) % 7 : 0)}`, days: [], at: time };
   return { every: "all", days: EVERY_DAY, at: time };
 }
 
