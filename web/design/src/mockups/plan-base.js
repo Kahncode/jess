@@ -28,22 +28,8 @@ const Plan = (() => {
     return `<div class="p-hours" style="height:${(end - start) * scale}px">${marks.join('')}</div>`;
   }
 
-  const inline = text => text.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\[(.+?)\]\((.+?)\)/g, '<a href="$2">$1</a>');
-  function table(lines) {
-    const cells = line => line.split('|').slice(1, -1).map(c => inline(c.trim())), [head, , ...body] = lines.map(cells);
-    return `<div class="p-scroll"><table class="p-table"><tr>${head.map(c => `<th>${c}</th>`).join('')}</tr>${body.map(r => `<tr>${r.map(c => `<td class="num">${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
-  }
-  /** The one document area of a page. Markdown in, a fixed set of tags out: paragraphs, headings, lists, tables, links. */
-  const markdown = text => text.trim().split(/\n\s*\n/).map(chunk => {
-    const lines = chunk.split('\n').map(l => l.trim());
-    if (lines[0].startsWith('|')) return table(lines);
-    if (lines[0].startsWith('- ')) return `<ul>${lines.map(l => `<li>${inline(l.slice(2))}</li>`).join('')}</ul>`;
-    if (lines[0].startsWith('## ')) return `<h3>${inline(lines[0].slice(3))}</h3>`;
-    return `<p>${inline(lines.join(' '))}</p>`;
-  }).join('');
-
   const facts = rows => `<dl class="p-facts">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
   const viewSwitch = on => `<span class="seg">${[['projects', 'List'], ['timeline', 'Timeline']].map(([id, name]) => `<button aria-pressed="${name === on}" onclick="location.hash='${id}'">${name}</button>`).join('')}</span>`;
   const dot = (kind, text) => `<span class="p-dot"><span class="dot ${kind}"></span>${text}</span>`;
-  return { event, column, hours, facts, viewSwitch, dot, clock, length, markdown };
+  return { event, column, hours, facts, viewSwitch, dot, clock, length };
 })();

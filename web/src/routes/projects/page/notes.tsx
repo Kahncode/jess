@@ -6,9 +6,10 @@ import { useState } from "react";
 
 import { ApiError } from "@/api/client";
 import { Button } from "@/components/button";
+import { Markdown } from "@/components/markdown";
+import { MarkdownField } from "@/components/markdown-field";
 import { Warning } from "@/components/surfaces";
 import type { Detail } from "../data";
-import { Markdown } from "../markdown";
 import { useItemWrites } from "../writes";
 import { type Draft, forgetDraft, keepDraft, readDraft } from "./drafts";
 import { Versions } from "./versions";
@@ -26,15 +27,12 @@ function Editor({
 }) {
   return (
     <section className="p-section" aria-label="Notes">
-      <h2>Notes</h2>
-      <textarea
-        className="p-notes-edit"
-        aria-label="Notes, in Markdown"
+      <MarkdownField
+        label="Notes"
+        heading={<h2>Notes</h2>}
         value={draft.body}
         autoFocus
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
+        onChange={onChange}
       />
       <div className="flex flex-wrap gap-2">
         <Button action="confirm" onClick={onSave}>
@@ -142,7 +140,7 @@ function Shown({ item, onEdit }: { item: Detail; onEdit: () => void }) {
           </Button>
         )}
       </div>
-      <Markdown text={item.body} />
+      <Markdown page text={item.body} />
     </section>
   );
 }

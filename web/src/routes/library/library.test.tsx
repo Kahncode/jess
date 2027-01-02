@@ -90,7 +90,7 @@ it("uses a change to a skill as you edited it", async () => {
   renderAt(QUOTE);
   const card = await screen.findByRole("region", { name: "One change waits for you" });
   fireEvent.click(await within(card).findByRole("button", { name: "Edit" }));
-  type("How I do it", "2. Give one price, with and without tax");
+  type("How I do it, in Markdown", "2. Give one price, with and without tax");
   press("Use it");
   await waitFor(() => {
     expect(library.writes).toEqual([
@@ -256,10 +256,10 @@ it("keeps what you typed when the skill changed meanwhile, and saves it over onl
   renderAt(QUOTE);
   await heading("Write a quote");
   press("Edit");
-  type("How I do it", "Mine");
+  type("How I do it, in Markdown", "Mine");
   press("Save");
   await screen.findByRole("alert");
-  expect(screen.getByRole("textbox", { name: "How I do it" })).toHaveValue("Mine");
+  expect(screen.getByRole("textbox", { name: "How I do it, in Markdown" })).toHaveValue("Mine");
   press("Save mine in its place");
   await screen.findByText(/^I'm updating/);
   press("Save mine in its place");

@@ -40,9 +40,18 @@
     return LINES[on] ? said(LINES[on](it)) : '';
   };
 
+  /** The notes being written, or as they will look. `side`: Write or Preview. */
+  const VISIT = '## Before the visit\n\nTwo quotes are **in**, one is ~~late~~ lost.\nAsk for the *total*.\n\n- [x] Measure the cupboard\n- [ ] Send the photos\n- Ask about\n  - the guarantee\n  - the `EN_12828` papers\n\n| | First | Second |\n| --- | --- | --- |\n| Guarantee | 2 years | 5 years |\n\n> We can come on Tuesday.';
+  const VISIT_SHOWN = `<h3>Before the visit</h3><p>Two quotes are <strong>in</strong>, one is <del>late</del> lost.<br>Ask for the <em>total</em>.</p>
+    <ul>${Md.task(true, 'Measure the cupboard')}${Md.task(false, 'Send the photos')}<li>Ask about<ul><li>the guarantee</li><li>the <code>EN_12828</code> papers</li></ul></li></ul>
+    <div class="table-scroll"><table><tr><th></th><th>First</th><th>Second</th></tr><tr><td>Guarantee</td><td>2 years</td><td>5 years</td></tr></table></div>
+    <blockquote><p>We can come on Tuesday.</p></blockquote>`;
+  Plan.writing = side => `<section class="p-section" data-from="fixed">${Md.field({ label: 'Notes', heading: '<h2>Notes</h2>', typed: VISIT, preview: VISIT_SHOWN, side })}
+    <div class="row"><button class="btn">${icon('check')}Save</button><button class="btn">${icon('close')}Cancel</button></div></section>`;
+
   /** Two versions of the same notes. Nothing is merged: the user picks, or edits both by hand. */
   Plan.conflict = () => {
-    const version = (title, note, text, keep) => `<div class="card"><div><h3>${title}</h3><p class="small muted">${note}</p></div><div class="p-doc">${Plan.markdown(text)}</div><div><button class="btn" data-more="kept">${icon('check')}${keep}</button></div></div>`;
+    const version = (title, note, text, keep) => `<div class="card"><div><h3>${title}</h3><p class="small muted">${note}</p></div>${Md.shown(text)}<div><button class="btn" data-more="kept">${icon('check')}${keep}</button></div></div>`;
     return `<section class="p-section"><h2>Notes</h2><p data-from="fixed">These notes changed while you were writing. Yours aren't saved yet: which do you keep?</p>
       <div class="p-versions">${version('Yours', 'Not saved', 'Two quotes are in. <ins>I prefer the second company: they answered the same day.</ins>\n\n**First step:** decide whether the longer guarantee is worth €170.', 'Keep yours')}
       ${version('Saved by Jess', 'Today 10:32', 'Two quotes are in. <ins>The first one now includes taking the old boiler away.</ins>\n\n**First step:** decide whether the longer guarantee is worth <ins>€450</ins>.', 'Keep this one')}</div>

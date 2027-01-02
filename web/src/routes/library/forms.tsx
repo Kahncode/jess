@@ -3,6 +3,7 @@
 import { type ReactNode, useId } from "react";
 
 import { Button } from "@/components/button";
+import { MarkdownField } from "@/components/markdown-field";
 import { Working } from "@/components/progress";
 import { Warning } from "@/components/surfaces";
 import type { SkillText } from "./data";
@@ -122,11 +123,10 @@ export function SkillForm(props: FormProps<SkillText> & { title: string }) {
           type({ description });
         }}
       />
-      <Area
+      <MarkdownField
         label="How I do it"
-        rows={16}
         value={edit.text.body}
-        onType={(body) => {
+        onChange={(body) => {
           type({ body });
         }}
       />

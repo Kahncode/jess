@@ -144,10 +144,10 @@ it("saves the text without showing its header, which the file keeps", async () =
   at(CONTOSO);
   await screen.findByRole("link", { name: "Marta" });
   press("Edit");
-  expect(screen.getByRole("textbox", { name: "Contoso" })).toHaveValue(
+  expect(screen.getByRole("textbox", { name: "Contoso, in Markdown" })).toHaveValue(
     "A client since October. Write to [[Marta]].",
   );
-  write("Contoso", "A client no more.");
+  write("Contoso, in Markdown", "A client no more.");
   press("Save");
   await screen.findByText("A client no more.");
   expect(brain.writes).toEqual([
@@ -163,13 +163,15 @@ it("shows both texts when the page changed meanwhile, and saves the one you keep
   at(CONTOSO);
   await screen.findByRole("link", { name: "Marta" });
   press("Edit");
-  write("Contoso", "Mine");
+  write("Contoso, in Markdown", "Mine");
   brain.pages.set(CONTOSO, { ...contoso(), text: `${HEADER}Theirs`, version: "v2" });
   press("Save");
   expect(await screen.findByRole("group", { name: "Yours" })).toHaveTextContent("Mine");
   expect(screen.getByRole("group", { name: "Saved since" })).toHaveTextContent("Theirs");
   press("Edit both together");
-  expect(screen.getByRole("textbox", { name: "Contoso" })).toHaveValue("Mine\n\nTheirs");
+  expect(screen.getByRole("textbox", { name: "Contoso, in Markdown" })).toHaveValue(
+    "Mine\n\nTheirs",
+  );
   press("Save");
   await waitFor(() => {
     expect(brain.pages.get(CONTOSO)?.text).toBe(`${HEADER}Mine\n\nTheirs`);
@@ -183,10 +185,12 @@ it("says how full the core facts are, and by how much a save is over", async () 
   const linked = screen.getByRole("group", { name: "Linked" });
   expect(within(linked).getByRole("link")).toHaveTextContent("How to work with meAlways in mind");
   press("Edit");
-  write("Core facts", "a".repeat(2012));
+  write("Core facts, in Markdown", "a".repeat(2012));
   press("Save");
   await screen.findByText(/12 characters too long/);
-  expect(screen.getByRole("textbox", { name: "Core facts" })).toHaveValue("a".repeat(2012));
+  expect(screen.getByRole("textbox", { name: "Core facts, in Markdown" })).toHaveValue(
+    "a".repeat(2012),
+  );
   expect(brain.pages.get(CORE)?.version).toBe("v1");
 });
 
@@ -254,7 +258,7 @@ it("adds a page and opens it", async () => {
   const { router } = renderAt("/brain?open=new");
   await screen.findByRole("heading", { name: "New page" });
   write("Name", "Boiler prices");
-  write("What you know", "About 3,000");
+  write("What you know, in Markdown", "About 3,000");
   press("Person");
   press("Add");
   await screen.findByRole("heading", { name: "Boiler prices", level: 1 });

@@ -269,6 +269,26 @@ A journey that fails leaves its trace, its screenshot and the containers' logs i
 - **The gallery** (`/gallery`, development only) shows every component and state, every pencil moment, the colors, type and contrast, with switches for the mode, the phone's width and reduced motion. A new component or variant goes into it in the same change. `web/tests/build.test.ts` checks it isn't in a production build.
 - **Themes.** `web/tests/styles.test.ts` checks that an unlayered theme (`web/tests/fixtures/theme.css`) can change the colors and fonts, a button's look, hide the pencil and animate a done item.
 
+## Markdown
+
+One parser, one renderer and one field serve every screen (D211). Never write another, or a pattern that reads Markdown.
+
+| For | Use |
+| --- | --- |
+| What Jess wrote, on a card or in a chat | `<Markdown text />` (`web/src/components/markdown.tsx`): one paragraph is its text alone, so it sits inside a line |
+| A text that stands by itself, such as notes | `<Markdown page text />`: always blocks. `other`, another version of it, marks the blocks the two don't share |
+| One line of a page, such as a fact | `<MarkdownLine text />`: its marks, never a list or a heading |
+| A row where marks don't fit, or a label | `plainText` and, for a line of the Brain, `plainLine` (`web/src/lib/markdown.ts`) |
+| Writing it | `<MarkdownField label value onChange />` (`web/src/components/markdown-field.tsx`): the draft, the save and its refusals stay the screen's |
+
+- **Dates and amounts** are written before parsing: `<Markdown text={written(format, text)} />`.
+- **A link to a page of the Brain**, `[[Marta]]`, is one only under `PageLinks` (`web/src/components/page-links.ts`),
+  which says which pages there are. Elsewhere it stays as typed.
+- **Outside words never go through it:** an email, a file, a web page, a passage or release notes are React's text.
+- **Nothing else is drawn:** the elements are a fixed set, built in React. A link opens only an `http`, `https` or
+  `mailto` address. The security test is in `markdown.test.tsx`; a screen that uses the renderer needs none of its own.
+- **Its look** is `.md` and `.md-field` in `components.css`. In the mockups, `Md` of `text-0-kit.js` draws both.
+
 ## The user's theme
 
 `web/src/lib/theme.ts` holds the theme of the tab: one `<link id="jess-theme">`, last in the head, to the live `theme.css` while the theme is on, or to the draft's during a preview. Only the frame starts it (`useTheme`, `web/src/shell/use-theme.ts`), so the sign-in screen never loads a theme. A preview's 15 seconds are a timeout of that module, never an effect of a component or an event a stylesheet can stop; Keep in the preview's bar (`web/src/shell/theme-preview.tsx`) ends it. `?theme=off` is read in `main.tsx`, before the router changes the address, and kept in sessionStorage. Nothing in a component may wait for a theme or read one of its styles.

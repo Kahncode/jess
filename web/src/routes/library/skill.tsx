@@ -4,8 +4,8 @@
 import { useState } from "react";
 
 import { Command } from "@/components/command";
+import { Markdown, MarkdownLine } from "@/components/markdown";
 import { Dot, Line, Lines, type Status, Warning } from "@/components/surfaces";
-import { Inline, Markdown } from "@/routes/projects/markdown";
 import { useFormat } from "@/shell/format";
 import { Changed } from "./changed";
 import type { SkillPage } from "./data";
@@ -84,9 +84,9 @@ function Body({ page, face }: { page: SkillPage; face: string }) {
       {page.text && (
         <div className="grid gap-3">
           <p className="read">
-            <Inline text={page.text.description} />
+            <MarkdownLine text={page.text.description} />
           </p>
-          <Markdown text={page.text.body} />
+          <Markdown page text={page.text.body} />
         </div>
       )}
       <CheckedAgainst example={page.example} />

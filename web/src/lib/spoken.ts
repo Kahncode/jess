@@ -2,7 +2,7 @@
 // for any voice. The words go to the API as they are here, since only the app knows your formats.
 
 import type { Formatter } from "@/lib/format";
-import { plainText } from "@/lib/markdown";
+import { wordLines } from "@/lib/markdown";
 import { type Writes, written } from "@/lib/markers";
 import { sayDate } from "@/lib/say-date";
 
@@ -14,25 +14,15 @@ const FIRST_CHARACTERS = 120;
 const ADDRESS = /<?\b(?:https?:\/\/|www\.)[^\s<>]*[^\s<>.,;:!?)\]}'"]>?/gi;
 const ISO = /\b(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2})(?::\d{2})?)?\b/g;
 const PICTOGRAM = /[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu;
-// A fence of code, a rule, or the line under a table's head
-const NO_WORDS = /^\s*(?:(?:```|~~~).*|(?:[-*_]\s*){3,}|\|?[\s:|-]*-[\s:|-]*\|[\s:|-]*)$/;
-// Of a heading, a quote or a list, one inside the other too
-const LEAD = /^\s*(?:(?:#{1,6}|>|[-*+]|\d+[.)])\s+)+(?:\[[ xX]\]\s+)?/;
 const ENDED = /[.!?…:;,。！？][)\]"'”»]*$/;
 // Up to the end of a sentence: a full stop inside "11.40" isn't one
 const SENTENCE = /.+?(?:[.!?…]+[)\]"'”»]*(?=\s|$)|[。！？]+|$)/gsu;
 
-function lineWords(line: string): string {
-  if (NO_WORDS.test(line)) return "";
-  const text = line
-    .replace(LEAD, "")
-    .replace(/!\[/g, "[")
-    .replace(/^\s*\||\|\s*$/g, "")
-    .replace(/\s*\|\s*/g, ", ");
-  const words = plainText(text)
+function sayable(line: string): string {
+  const words = line
+    .replace(/\s*\|\s*/g, ", ")
     .replace(ADDRESS, "")
     .replace(PICTOGRAM, "")
-    .replace(/~~/g, "")
     .replace(/\(\s*\)|\[\s*\]/g, "")
     .replace(/\s+/g, " ")
     .replace(/ (?=[.,;:!?)])/g, "")
@@ -49,7 +39,7 @@ export function spokenWords(format: Formatter, text: string): string {
     day: (at) => sayDate(format, at),
     when: (at) => `${sayDate(format, at)}, ${format.time(at)}`,
   };
-  const words = text.split("\n").map(lineWords).filter(Boolean).join(" ");
+  const words = wordLines(text).map(sayable).filter(Boolean).join(" ");
   // A date the model didn't mark is said as one too
   return written(says, written(says, words).replace(ISO, marked));
 }
