@@ -2,7 +2,7 @@
 
 Being off is an event in your calendar, for one space or several
 ([features §7b](../spec/features/03-planning-and-time.md), [tech §3.11](../spec/technical/03-time.md), D206, D209;
-migrations 0134 and 0136; `jess/commands/time_off/`). Nothing of a space that is off is planned in it, but for what
+migrations 0134 and 0137; `jess/commands/time_off/`). Nothing of a space that is off is planned in it, but for what
 [rules you confirmed](#what-is-still-fine) let through.
 
 **Not built yet** (M17): paused routines, held notifications, the return briefing, Gmail's automatic reply, and the

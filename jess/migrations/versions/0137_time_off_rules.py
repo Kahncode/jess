@@ -1,8 +1,8 @@
 """
 The rules of time off: the title they were confirmed with, your yes to one thing during it, and what Jess asked already
 
-Revision ID: 0136
-Revises: 0135
+Revision ID: 0137
+Revises: 0136
 Create Date: 2027-01-02
 """
 
@@ -20,8 +20,8 @@ from jess.migrations.user_data import (
     user_id_column,
 )
 
-revision: str = "0136"
-down_revision: str | None = "0135"
+revision: str = "0137"
+down_revision: str | None = "0136"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
