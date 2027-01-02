@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.items.common import get_item, quoted
 from jess.commands.items.create import example_item
 from jess.commands.layer import Actor, Command, CommandError, Done, NotFoundError, execute
+from jess.db.kept_view_models import KeptView
 from jess.db.models import ItemLabel, Label
 from jess.db.user import require_user
 
@@ -216,6 +217,9 @@ class MergeLabels(Command[LabelView]):
         has_both = select(ItemLabel.item_id).where(ItemLabel.label_id == into.id)
         await session.execute(delete(ItemLabel).where(ItemLabel.label_id == label.id, ItemLabel.item_id.in_(has_both)))
         await session.execute(update(ItemLabel).where(ItemLabel.label_id == label.id).values(label_id=into.id))
+        # The views you keep follow it
+        views = update(KeptView).where(KeptView.label_id == label.id)
+        await session.execute(views.values(label_id=into.id))
         await session.execute(delete(Label).where(Label.id == label.id))
         return Done(f'Merged the label "{label.name}" into "{into.name}"', _label_view(into))
 

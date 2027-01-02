@@ -50,6 +50,8 @@ _NEVER = frozenset(
         "theme_read",
         "theme_write",
         "time_off_propose_rules",
+        # It opens a screen for the user, who asks a chat
+        "views_show",
         "web_download",
         # A run of its own is the model's to start, and what it found is the model's to choose from
         "connections_find",

@@ -79,6 +79,7 @@ questions of a run. How to write one, or a tool: [the guide](../guides/agent-run
   - [people](people.md#names-said-in-words) (find, read when you were in touch, set who an item is with, and in a chat
     or a routine's part propose when they can be reached and set how often to be in touch),
   - labels and spaces,
+  - in a chat [the list or the week, opened on a filter](views.md#by-asking),
   - [the brain](brain.md#in-runs) (search, read, remember, link, correct, forget),
   - [your files and emails](sources.md#finding-it-again) (search, read, and in a chat
     [go through](sources.md#going-through-it) one),

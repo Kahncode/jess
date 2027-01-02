@@ -76,6 +76,7 @@ The screens: one file, or a folder (`activity/`), each.
   - What a routine is made of and when it runs in `routines/`.
   - How you write in `writing/`.
   - Skills and scripts in `library/`, which the Brain shows.
+  - The filters of a view and the views you keep in `views/`, which the list and the week share.
 - The scheduling rules are in `rules/`, whose words a project's page uses too.
 
 ### The code with no UI
@@ -247,6 +248,9 @@ Test with `fakeSound()` and `sound(seconds)` of `web/src/test/fake-sound.ts`.
     the bottom.
 - **Space switcher:** `<SpaceSwitcher />` (`web/src/shell/space-switcher.tsx`) in a list's filters, and `useSpace()`
   (`web/src/shell/space.ts`): the space chosen on this device, or null for all. Every list filters by it.
+- **A view's filters:** never write another filter for a view of items. `useView` and `<ViewBar />`
+  (`web/src/routes/views/`) give it the address, the filters and the views you keep; `finder()` says which items match
+  ([as built](../as-built/views.md)).
 
 ## Installing and offline
 

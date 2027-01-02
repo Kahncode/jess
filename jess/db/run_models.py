@@ -62,6 +62,8 @@ class ToolCall(Base):
     output: Mapped[str | None] = mapped_column(Text)
     # The card it raised for you
     decision_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("decisions.id", ondelete="SET NULL"))
+    # The address of the app it opens for you, as code wrote it
+    opens: Mapped[str | None] = mapped_column(Text)
     started_at: Mapped[datetime] = created_at_column()
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

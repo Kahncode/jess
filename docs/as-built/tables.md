@@ -67,6 +67,7 @@ row-level security they are under: [the backend](backend.md).
 | `labels` | |
 | `item_labels` | |
 | `item_events` | |
+| `kept_views` | [the views you keep](views.md#the-views-you-keep) |
 | `body_revisions` | |
 | `proposal_answers` | [what Jess learns](captures.md#usual-lengths) |
 | `item_areas` | [what Jess learns](captures.md#usual-lengths) |

@@ -99,6 +99,10 @@ In `jess/commands/`. Every write goes through a command.
 | `labels.suggest` | actor Jess: [a new label](captures.md#suggesting-a-label) |
 | `labels.add_suggested` | its card's answer: [a new label](captures.md#suggesting-a-label) |
 | `labels.decline` | its card's answer: [a new label](captures.md#suggesting-a-label) |
+| `views.keep` | [the views you keep](views.md#the-views-you-keep) |
+| `views.change` | [the views you keep](views.md#the-views-you-keep) |
+| `views.move` | [the views you keep](views.md#the-views-you-keep) |
+| `views.delete` | [the views you keep](views.md#the-views-you-keep) |
 | `captures.add_line` | [what a capture became](captures.md#sorting) |
 | `captures.sort` | actor Jess: [what a capture became](captures.md#sorting) |
 | `captures.propose` | actor Jess: [what a capture became](captures.md#sorting) |

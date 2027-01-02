@@ -118,6 +118,7 @@ FILLING = [
     "updates.offer",
     "work.offer",
     "workspaces.more_room",
+    "views.keep",
     "writing.add_part",
     "holidays.leave_out",
     "holidays.set_calendar",
@@ -211,8 +212,7 @@ async def fill(session: AsyncSession) -> None:
     await keep_listed(session, VoiceModel, [sayer])
     await turn_on(session, COMPUTER, "203.0.113.7", "198.51.100.4")
     await signed_in_token(session)
-    stored = idempotency.StoredResponse(200, "application/json", b"{}")
-    await idempotency.store(session, "key", b"request", stored)
+    await idempotency.store(session, "key", b"request", idempotency.StoredResponse(200, "application/json", b"{}"))
     await record_secret_events(session, FakeVault([added(user := await require_user(session)), used(user)]))
     happened_at = datetime(2026, 12, 20, 3, 2, tzinfo=UTC)
     await record_result(

@@ -14,7 +14,7 @@ from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel
-from sqlalchemy import Date, DateTime, Select, cast, func, or_, select
+from sqlalchemy import ColumnElement, Date, DateTime, Select, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -166,15 +166,26 @@ async def _blockers(session: AsyncSession, ids: Sequence[UUID]) -> dict[UUID, li
     return dict(found)
 
 
-async def _times(session: AsyncSession, ids: Sequence[UUID]) -> Iterable[_Row]:
-    """The blocks under way or to come, the earliest first; one with only its day comes last in it."""
-    block, now = PlannedBlock, cast(clock.now(), DateTime(timezone=True))
+def _now() -> ColumnElement[datetime]:
+    return cast(clock.now(), DateTime(timezone=True))
+
+
+def your_today() -> ColumnElement[date]:
+    """The day it is where you are."""
+    return func.jess_your_day(_now(), type_=Date)
+
+
+async def coming_times(session: AsyncSession, ids: Sequence[UUID] | None = None) -> Sequence[_Row]:
+    """The blocks under way or to come, of these items or of all, the earliest first; one with only its day comes last in it."""
+    block = PlannedBlock
     day = func.coalesce(block.on_date, func.jess_your_day(block.starts_at, type_=Date))
     query = (
-        select(block.item_id, block.starts_at, block.on_date)
-        .where(block.item_id.in_(ids), or_(block.ends_at > now, block.on_date >= func.jess_your_day(now, type_=Date)))
+        select(block.item_id, block.starts_at, block.on_date, (day == your_today()).label("today"))
+        .where(or_(block.ends_at > _now(), block.on_date >= your_today()))
         .order_by(day, block.starts_at.asc().nulls_last(), block.id)
     )
+    if ids is not None:
+        query = query.where(block.item_id.in_(ids))
     return (await session.execute(query)).all()
 
 
@@ -190,7 +201,7 @@ async def read_tree(session: AsyncSession, item_ids: Sequence[UUID] | None = Non
         query = query.where(Item.id.in_(_around(item_ids)))
     rows = (await session.execute(query)).all()
     ids = [row.id for row in rows if row.status in OPEN_STATUSES]
-    return Tree(rows, await _blockers(session, ids), await _times(session, ids))
+    return Tree(rows, await _blockers(session, ids), await coming_times(session, ids))
 
 
 async def next_steps(session: AsyncSession, item_ids: Sequence[UUID]) -> dict[UUID, NextStep]:

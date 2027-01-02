@@ -150,6 +150,8 @@ WRITES_SKILLS = {"skills_write": frozenset({"skills.write", "library.keep_draft"
 # You said what a skill gave is wrong, in your own words
 CORRECTS_SKILLS = {"skills_corrected": frozenset[str]()}
 # The draft of your look alone, when you ask in a chat
+# A list or the week opened on what you ask a chat to see, and kept once you say so there
+VIEWS = {"views_show": {"views.keep"}}
 THEME = {"theme_read": frozenset[str](), "theme_write": frozenset[str]()}
 KEEP_IN_ROUTINE = {"routine_keep": {"routines.keep"}}
 
@@ -263,6 +265,7 @@ AGENT_RUNS: dict[str, Tools | None] = {
     | HANDS_OVER
     | ON_TASKS
     | THEME
+    | VIEWS
     | IMPORTS
     | TELLS_WHEN
     | GOALS

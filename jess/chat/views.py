@@ -12,11 +12,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.chat.cards import has_card_in_hand, read_cards
 from jess.chat.changed import ChangedTask, needs_yes, not_undone, read_approvals, read_changed
 from jess.chat.pictures import PictureRef, picture_refs
-from jess.chat.runs_of import runs_behind
 from jess.chat.sending import GuideContext
 from jess.chat.started import PageFrom, Started, read_started
 from jess.chat.store import ChatNotFoundError, turn_at_work
 from jess.chat.together import TogetherView, read_together
+from jess.chat.tools_used import ToolUsed, tools_used, views_opened
 from jess.chat.work_views import Made, WorkView, lasted, read_made, read_work
 from jess.commands.brain.read import PageName, named
 from jess.commands.costs.limits import Target
@@ -28,22 +28,10 @@ from jess.commands.series import clock
 from jess.db.agent_models import AgentKeyRow
 from jess.db.chat_models import Chat, ChatItem, Message
 from jess.db.item_models import Item
-from jess.db.run_models import ToolCall
 from jess.db.time_models import Run
 from jess.outside.markers import unmarked
-from jess.tools.code import code_of
 
 _GIST_LENGTH = 120
-
-
-class ToolUsed(BaseModel):
-    tool: str
-    status: Literal["running", "done", "refused", "failed"]
-    # In a few words, or the code of what refused it
-    said: str | None
-    # The code it ran, and what that printed: maybe someone else's words
-    code: str | None
-    output: str | None
 
 
 class ReplyWork(BaseModel):
@@ -55,6 +43,8 @@ class ReplyWork(BaseModel):
     # In US dollars, with theirs
     cost: Decimal
     seconds: float | None
+    # The address of the app the last of its tools opened for you, such as a list with its filter
+    opens: str | None
     # It is what work handed over reports, not a turn's
     background: bool
     # When Jess prepared it, before this chat was opened at its task's time. None: it was said as it was made
@@ -245,27 +235,14 @@ async def _messages(session: AsyncSession, chat_id: UUID) -> list[MessageView]:
     started = await read_started(session, chat_id)
     pictures = await picture_refs(session, chat_id)
     took = await lasted(session, chat_id)
-    tools = await _tools(session, chat_id)
-    return [_message(row, tools, pictures, started, took) for row in rows]
+    tools, opened = await tools_used(session, chat_id), await views_opened(session, chat_id)
+    return [_message(row, tools, opened, pictures, started, took) for row in rows]
 
 
-async def _tools(session: AsyncSession, chat_id: UUID) -> dict[UUID, list[ToolUsed]]:
-    """By the turn or the work: what it called, and what the runs behind it did, in order."""
-    behind = runs_behind(chat_id)
-    calls = select(behind.c.said_by, ToolCall).join(ToolCall, ToolCall.run_id == behind.c.id).order_by(ToolCall.id)
-    tools: dict[UUID, list[ToolUsed]] = {}
-    for turn_id, call in (await session.execute(calls)).all():
-        used = ToolUsed.model_validate(
-            {"tool": call.tool, "status": call.status, "said": call.result or call.refusal}
-            | {"code": code_of(call.tool, call.arguments), "output": call.output and unmarked(call.output)}
-        )
-        tools.setdefault(turn_id, []).append(used)
-    return tools
-
-
-def _message(
+def _message(  # noqa: PLR0913, PLR0917 - what each part of it is read from
     row: Row[Message, Any, bool],
     tools: dict[UUID, list[ToolUsed]],
+    opened: dict[UUID, str],
     pictures: dict[UUID, list[PictureRef]],
     started: dict[UUID, Started],
     took: dict[UUID, float],
@@ -289,6 +266,7 @@ def _message(
             cost=run.cost + theirs.cost,
             seconds=took.get(run.id),
             background=run.works_for_id is not None,
+            opens=opened.get(run.id),
             prepared_at=run.finished_at if run.chat_id is None and run.works_for_id is None else None,
             change_set_id=run.change_set_id if changed else None,
         )
