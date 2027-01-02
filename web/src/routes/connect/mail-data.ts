@@ -12,12 +12,17 @@ const NEEDS: Record<MailPart, readonly Schemas["Permission"][]> = {
   on: ["mail_read", "mail_labels", "mail_drafts"],
   send: ["mail_send"],
   organize: ["mail_organize"],
+  auto_reply: ["mail_auto_reply"],
 };
 export const MAIL_PARTS = Object.keys(NEEDS) as MailPart[];
 
-/** The choice with one part turned on or off. Without mail, nothing else is on; with it, the rest waits for you. */
+/**
+ * The choice with one part turned on or off. Without mail, nothing else is on; with it, sending and filing wait for you.
+ */
 export function withPart(choice: MailChoice, part: MailPart, on: boolean): MailChoice {
-  return part === "on" ? { on, send: false, organize: false } : { ...choice, [part]: on };
+  return part === "on"
+    ? { on, send: false, organize: false, auto_reply: on }
+    : { ...choice, [part]: on };
 }
 
 /** Google hasn't allowed what this part needs. */

@@ -34,11 +34,13 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
 - `web`: a question for a researcher, and that one's two tools, to search and open a page.
 - `trips`: your trips, read, and asked to change by a card.
 - `task_work`: puts Jess to work on a task, from a chat.
+- `auto_reply`: Gmail's automatic reply while the user is away.
 - `writing`: the two tools of the interview about how you write.
 """
 
 from jess.tools import (
     asking,
+    auto_reply,
     blockers,
     brain,
     calendar,
@@ -98,6 +100,7 @@ from jess.tools import (
 
 __all__ = [
     "asking",
+    "auto_reply",
     "blockers",
     "brain",
     "calendar",

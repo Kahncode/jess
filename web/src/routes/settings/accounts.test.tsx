@@ -113,7 +113,10 @@ it("saves the app's new codes through a secure field, then goes to Google", asyn
     expect(leaveFor).toHaveBeenCalledWith(GOOGLE, null);
   });
   expect(google.writes).toEqual([
-    ["PUT /api/connections/home/mail", { on: false, send: false, organize: false }],
+    [
+      "PUT /api/connections/home/mail",
+      { on: false, send: false, organize: false, auto_reply: false },
+    ],
     ["POST /api/connections/home/client/fields", undefined],
     ["POST /api/secure-fields/google", { client_id: id, client_secret: "invented-secret" }],
     ["POST /api/connections/home/sign-in", undefined],

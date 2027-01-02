@@ -36,6 +36,7 @@ READ_PROBLEMS = f"problem IN {_PROBLEMS[:-1]}, 'rate_limited', 'unreachable', 'c
 _PERMISSIONS = (
     "ARRAY['calendars_list', 'events_read', 'jess_calendar', 'own_events_write', 'contacts_read',"
     " 'mail_read', 'mail_labels', 'mail_drafts', 'mail_send', 'mail_organize',"
+    " 'mail_auto_reply',"
     " 'drive_files', 'drive_meet', 'drive_read', 'drive_write']"
 )
 CONNECTION_CHECKS = {
@@ -44,7 +45,7 @@ CONNECTION_CHECKS = {
     "name": "length(name) BETWEEN 1 AND 320",
     "account": "length(account_id) BETWEEN 1 AND 255 AND (account_id IS NULL) = (project IS NULL)",
     "granted": f"granted <@ {_PERMISSIONS}",
-    "mail": "mail OR NOT (mail_send OR mail_organize)",
+    "mail": "mail OR NOT (mail_send OR mail_organize OR mail_auto_reply)",
     "drive": (
         "drive_sees IN ('made', 'meet', 'folders', 'all') AND (NOT drive_write OR drive_sees IN ('folders', 'all'))"
     ),
@@ -91,6 +92,7 @@ class Connection(Base):
     mail: Mapped[bool] = mapped_column(Boolean, server_default="false")
     mail_send: Mapped[bool] = mapped_column(Boolean, server_default="false")
     mail_organize: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    mail_auto_reply: Mapped[bool] = mapped_column(Boolean, server_default="false")
     # What it sees in Drive (`DriveChoice`), chosen in the same way: `secrets` keeps to it. The folders by the provider's ids
     drive_sees: Mapped[str] = mapped_column(Text, server_default="made")
     drive_write: Mapped[bool] = mapped_column(Boolean, server_default="false")
