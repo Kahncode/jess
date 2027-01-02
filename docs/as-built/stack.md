@@ -174,6 +174,8 @@ beside a development stack. It is emptied before each run and removed after.
   - Of the work Jess takes (M15): an offer said yes to with its tick, what it made on the task's page, the choice left
     answered in the Inbox, and the permission taken back in Settings.
   - Of trips (M17): flights in the calendar that raise one card, and after its yes the week in the time there.
+  - Of Jess's menu: Chats and Settings opened by pressing the android, whose size is checked in the header and in the
+    phone's top bar: only a browser that lays the page out can tell that a button has one.
   - Before each, the user's rows are deleted from the database, and the Brain's pages, the scripts, the skills and the
     page of how you write from the data folder, so each starts from a fresh instance; the vault stays, with nothing of
     the new user.
