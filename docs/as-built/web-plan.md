@@ -36,8 +36,9 @@ a time changes in the Week, a link on the item's page.
   day's end, and today. Something planned on a day alone is a filled diamond.
   - What is outside the days shown keeps its row, with its day at the edge.
   - Places are by the clock (`layout.ts`), so a day the clocks change on is as wide as the others.
-- **Nearly no room** is a day or less: amber on the bar, and said above the item open, with whose due date or held time
-  it is.
+- **Nearly no room** is one whole day at most, so less than two, or being late: amber on the bar, and said above the
+  item open, with whose due date or held time it is.
+- On a computer an item is always open beside the chart: the first one not done, until you choose another.
 - **No time yet**, beside the item open: each with its project, what it waits for and when it is due, and a project with
   nothing in it, nor in the projects it holds. What was done before this week is left out.
   - A project with a time or a due date has its heading on the chart, even with no item to draw under it.
