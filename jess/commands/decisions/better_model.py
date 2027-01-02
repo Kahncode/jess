@@ -5,11 +5,14 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from shared.models_contract import Place
+
 
 class ModelSide(BaseModel):
     """A model, its price in dollars, and what it makes of last month's use. None: it isn't known, or not of its kind."""
 
     model_config = ConfigDict(frozen=True)
+    place: Place
     model: str
     # The provider's words: only ever text
     name: str

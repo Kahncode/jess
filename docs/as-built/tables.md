@@ -152,6 +152,7 @@ row-level security they are under: [the backend](backend.md).
 | `chat_cards` | [chat](chat.md#chats-and-turns) |
 | `model_prices` | [models and costs](models.md#models-and-costs) |
 | `model_choices` | [models and costs](models.md#models-and-costs) |
+| `model_rests` | [what rests](models.md#models-and-costs) |
 | `cost_entries` | [models and costs](models.md#models-and-costs) |
 | `allowances` | [models and costs](models.md#models-and-costs) |
 | `trust_rules` | [effects](effects.md) |

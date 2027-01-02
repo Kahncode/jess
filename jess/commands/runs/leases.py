@@ -28,6 +28,7 @@ from jess.commands.runs.events import add_event
 from jess.commands.runs.of_agents import agent_of_run
 from jess.commands.runs.on_the_web import OnTheWeb
 from jess.commands.runs.one_service import OneService
+from jess.commands.runs.parking import RESTS_UNTIL
 from jess.commands.runs.policy import signature
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.secrets.client import SecretsClient
@@ -294,4 +295,5 @@ async def finish_in(
         await after_failed_run(session, held.id)
     from jess.commands.looking_back.quiet import after_run  # noqa: PLC0415 - so does it
 
-    await after_run(session, held, outcome.result)
+    if RESTS_UNTIL not in (state or {}):  # it isn't over: its models rest
+        await after_run(session, held, outcome.result)

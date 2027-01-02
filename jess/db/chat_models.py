@@ -36,6 +36,7 @@ class Chat(Base):
     __tablename__ = "chats"
     __table_args__ = (
         CheckConstraint("length(title) BETWEEN 1 AND 200", name="title"),
+        CheckConstraint("(place IS NULL) = (model IS NULL)", name="model"),
         Index("ix_chats_user_id_updated_at", "user_id", "updated_at"),
     )
 
@@ -45,7 +46,8 @@ class Chat(Base):
     agent_key_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("agent_keys.id"), index=True)
     # The start of its first message
     title: Mapped[str] = mapped_column(Text)
-    # Its own model; None: the one conversations use
+    # Its own model, and the place it comes from, tried before those conversations use. None: those alone
+    place: Mapped[str | None] = mapped_column(Text)
     model: Mapped[str | None] = mapped_column(Text)
     # The setup guide it was opened on: its steps, the one you are at, and what its last test found
     guide: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))

@@ -176,7 +176,8 @@ The tool `ask_user` raises a card of kind `runs.choose`, `runs.confirm` or `runs
 - **In any other run** (`parking.py`) the run keeps its state and ends with `needs_you`, so it holds no worker. Ten
   seconds after your answer, while it can be undone, a new run goes on from that state, once (`runs.resumes_run_id` is
   unique), with the same tools and sources. On a task that [something holds](own-tasks.md#what-holds-it), it goes on
-  once nothing does. From then on the answer can't be undone.
+  once nothing does. From then on the answer can't be undone. A run whose models all rest
+  [waits in the same way](models.md#models-and-costs), until the first is back.
 - **In a script** the program ends at the question, and
   [starts again with your answer](scripts.md#jesss-tools-in-a-script), doing nothing twice.
 - **Asked by Jess itself,** without a tool that waits (`BY_ITSELF`): whether to

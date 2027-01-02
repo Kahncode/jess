@@ -14,7 +14,7 @@ from jess.db.database import Database
 from jess.settings import JessSettings
 from tests.capture_desk import PNG, SHORT
 from tests.chat_desk import ChatDesk, chat_desk
-from tests.fake_openrouter import LARGE, calls, listed, says
+from tests.fake_openrouter import LARGE, calls, listed, picked, says
 
 SEES = {"input_modalities": ["text", "image"], "output_modalities": ["text"]}
 WHAT_I_SEE = {"media_type": "image/png", "content": base64.b64encode(PNG).decode()}
@@ -24,7 +24,7 @@ WHAT_I_SEE = {"media_type": "image/png", "content": base64.b64encode(PNG).decode
 async def desk(settings: JessSettings, database: Database, user_id: UUID, tmp_path: Path) -> AsyncIterator[ChatDesk]:
     async with chat_desk(settings, database, user_id, tmp_path) as desk:
         desk.outside.models[0] = listed(LARGE, "0.000004", "0.00002", context_length=200_000, architecture=SEES)
-        await desk.write("POST", "/models/key/test", {})
+        await desk.write("POST", "/models/places/openrouter/test", {})
         yield desk
 
 
@@ -86,6 +86,7 @@ async def test_a_picture_the_model_refuses_does_not_block_the_chat(desk: ChatDes
     await desk.talk("And now?", chat["id"])
     # One that failed for another reason is sent again
     await desk.talk("This one", chat["id"], pictures=[WHAT_I_SEE])
+    await desk.models.wake()
     await desk.talk("Try again", chat["id"])
 
     assert [len(seen(desk.asked(number))) for number in range(5)] == [1, 2, 0, 1, 1]
@@ -99,5 +100,5 @@ async def test_what_no_model_here_can_see_is_refused_and_leaves_nothing(desk: Ch
     for given in (recording, fake, photo):
         assert (await desk.say_refused(415, pictures=[given])) == "wrong_type"
     # The small one reads text alone
-    assert (await desk.say_refused(409, pictures=[WHAT_I_SEE], model="cedar/small")) == "no_vision"
+    assert (await desk.say_refused(409, pictures=[WHAT_I_SEE], model=picked("cedar/small").model_dump())) == "no_vision"
     assert (await desk.read("/chats"))["chats"] == []

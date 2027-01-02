@@ -92,4 +92,4 @@ async def try_run(held: HeldRun) -> Outcome | Parked:
         told = f"It is {now:%A %Y-%m-%d %H:%M}, {zone.key}.\n\n{await _what_to_try(session, part)}"
         name = await assistant_name(session, get_settings().data.root)
     stable = f"{prompt('routine-part', name)}\n\n{prompt('routine-try', name)}"
-    return await in_background(held, AgentTask(Role.CHAT, stable, told, PartSaid, outcome_of))
+    return await in_background(held, AgentTask(Role.CHAT, stable, told, PartSaid, outcome_of, parks=False))

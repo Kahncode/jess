@@ -17,7 +17,7 @@ from jess.commands.routines.first_run import show_first_run, show_first_runs
 from jess.commands.routines.found import found_before
 from jess.commands.routines.refusals import MadeRoutineNotFoundError
 from jess.commands.runs.leases import NewRun, RunKind
-from jess.commands.runs.parking import carry_sources
+from jess.commands.runs.parking import RESTS_UNTIL, carry_sources, rests_until
 from jess.db.routine_models import MadeRoutine, RoutineRun, RoutineRunPart
 from jess.db.time_models import Run
 
@@ -60,7 +60,7 @@ async def start_next(session: AsyncSession, run_id: UUID) -> None:
 
 
 def _holds(run: Run) -> bool:
-    return run.status == "stopped" or run.result == "needs_you"
+    return run.status == "stopped" or run.result == "needs_you" or rests_until(run) is not None
 
 
 async def try_again(session: AsyncSession, part_id: UUID) -> None:
@@ -70,6 +70,7 @@ async def try_again(session: AsyncSession, part_id: UUID) -> None:
     if await session.get(MadeRoutine, routine_run.routine_id) is None:
         raise MadeRoutineNotFoundError
     ended = select(Run.id).where(Run.status != "running", Run.result.is_distinct_from("needs_you"))
+    ended = ended.where(Run.state[RESTS_UNTIL].is_(None))
     mine = RoutineRunPart.id == part_id, RoutineRunPart.part_run_id.in_(ended)
     await session.execute(update(RoutineRunPart).where(*mine).values(state="next", gave=None))
     await start_next(session, routine_run.run_id)

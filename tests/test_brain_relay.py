@@ -11,10 +11,11 @@ from structlog.testing import capture_logs
 
 from jess.api.brain_relay import create_relay_app
 from jess.commands import Actor, execute
-from jess.commands.models.roles import Role, SetRoleModel
+from jess.commands.models.choosing import SetRoleModel
+from jess.commands.models.roles import Role
 from jess.db.database import Database
 from jess.settings import BrainSettings, JessSettings
-from tests.fake_openrouter import FINDER, KEY, SEEKER
+from tests.fake_openrouter import FINDER, KEY, SEEKER, picked
 from tests.model_desk import ModelDesk, model_desk
 
 TOKEN = "shared-with-the-brain"  # noqa: S105 - invented
@@ -39,7 +40,7 @@ async def brain(settings: JessSettings, desk: ModelDesk, tmp_path: Path) -> Asyn
 
 async def _pick(desk: ModelDesk, model: str | None) -> None:
     async with desk.database.transaction(user_id=desk.user) as session:
-        await execute(session, SetRoleModel(role=Role.EMBEDDINGS, model=model), actor=Actor.YOU)
+        await execute(session, SetRoleModel(role=Role.EMBEDDINGS, model=picked(model)), actor=Actor.YOU)
 
 
 async def test_a_call_goes_with_the_key_keeps_nothing_and_is_in_the_ledger(brain: AsyncClient, desk: ModelDesk) -> None:

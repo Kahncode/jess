@@ -26,6 +26,7 @@ from jess.commands.runs.registry import label_of
 from jess.commands.zones import zone_or_utc
 from jess.db.model_models import CostEntry, ModelPrice, SpeechModel
 from jess.db.models import Item, Space
+from shared.models_contract import Place
 
 
 class LimitView(BaseModel):
@@ -132,10 +133,10 @@ async def read_breakdown(session: AsyncSession, month: date | None = None) -> Br
     use = func.coalesce(CostEntry.routine, cast(CostEntry.project_id, Text), CostEntry.role)
     uses = await _lines(session, within, kind, use)
     spaces = await _lines(session, within, literal("space"), cast(CostEntry.space_id, Text))
-    models = await _lines(session, within, literal("model"), CostEntry.model)
+    models = await _lines(session, within, literal("model"), _of_place(CostEntry.place, CostEntry.model))
     projects = await _named(session, select(Item.id, Item.title).where(Item.id.in_(_ids(uses, "project"))))
     names = await _named(session, select(Space.id, Space.name).where(Space.id.in_(_ids(spaces, "space"))))
-    listed = await _named(session, select(ModelPrice.model, ModelPrice.name))
+    listed = await _named(session, select(_of_place(ModelPrice.place, ModelPrice.model), ModelPrice.name))
     listed |= await _named(session, select(SpeechModel.model, SpeechModel.name))
     routines = {line.key: await label_of(session, line.key) for line in uses if line.kind == "routine" and line.key}
     return Breakdown(
@@ -145,6 +146,11 @@ async def read_breakdown(session: AsyncSession, month: date | None = None) -> Br
         by_space=[_with_name(line, names) for line in spaces],
         by_model=[_with_name(line, listed) for line in models],
     )
+
+
+def _of_place(place: SQLColumnExpression[str], model: SQLColumnExpression[str]) -> SQLColumnExpression[str]:
+    """A model's line: its name there alone for OpenRouter's, which has its maker in it already."""
+    return case((place == Place.OPENROUTER.value, model), else_=func.concat(place, "/", model))
 
 
 def _with_name(line: CostLine, names: Mapping[Any, str]) -> CostLine:

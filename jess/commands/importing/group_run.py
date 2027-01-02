@@ -39,14 +39,13 @@ from jess.commands.importing.tree import Tree
 from jess.commands.imports.content import texts_of
 from jess.commands.imports.folder import Dumps
 from jess.commands.layer import Actor, execute
-from jess.commands.models.roles import Role, model_for
+from jess.commands.models.roles import Role, price_for
 from jess.commands.runs.agents import agent_job
 from jess.commands.runs.leases import HeldRun
 from jess.commands.runs.parking import Parked
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.db.fencing import RunStoppedError
 from jess.db.import_models import ImportPiece, ImportRow
-from jess.db.model_models import ModelPrice
 from jess.db.pause import JessIsUpdatingError
 from jess.parsing.archives import Sifting
 from jess.settings import get_settings
@@ -104,6 +103,8 @@ async def _group(held_run: HeldRun) -> Outcome:
         Grouped,
         lambda _: Outcome(result=RunResult.DELIVER, output="Grouped"),
         problem=lambda said: problem(tree, columns, said),
+        # The import tries again by itself
+        parks=False,
     )
     said = await attempt(held_run, task)
     # It has no tool that asks
@@ -199,8 +200,7 @@ async def _found(session: AsyncSession, said: GroupPieces, sizes: dict[UUID, int
 
 
 async def _cost(session: AsyncSession, parts: list[NewPart], sizes: dict[UUID, int]) -> str | None:
-    query = select(ModelPrice).where(ModelPrice.model == await model_for(session, Role.CLASSIFIER))
-    if (price := (await session.execute(query)).scalar_one_or_none()) is None:
+    if (price := await price_for(session, Role.CLASSIFIER)) is None:
         return None
     total = Decimal()
     for each in parts:

@@ -16,7 +16,7 @@ from jess.ai.failures import ModelCallError, UnreadableAnswerError
 from jess.ai.private import Answer, PrivateCalls
 from jess.commands.costs.ledger import Purpose, limit_reached
 from jess.commands.models.embeddings import embedding_model
-from jess.commands.models.key import models_key
+from jess.commands.models.places import place_key
 from jess.commands.models.roles import Role, model_for
 from jess.commands.secrets.client import SecretsClient
 from jess.db.database import Database
@@ -59,9 +59,9 @@ class BrainModel(BaseModel):
 
 
 async def brain_model(session: AsyncSession) -> BrainModel:
-    model = await model_for(session, Role.EMBEDDINGS)
-    ready = model is not None and await models_key(session) is not None
-    return BrainModel(model=model, ready=ready and await limit_reached(session, _PURPOSE) is None)
+    pick = await model_for(session, Role.EMBEDDINGS)
+    ready = pick is not None and await place_key(session, pick.place) is not None
+    return BrainModel(model=pick and pick.model, ready=ready and await limit_reached(session, _PURPOSE) is None)
 
 
 class EmbeddingCalls:

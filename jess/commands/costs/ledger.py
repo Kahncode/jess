@@ -19,6 +19,7 @@ from jess.commands.costs.warnings import warn
 from jess.commands.decisions.views import database_now
 from jess.commands.items.common import get_item
 from jess.commands.items.projects import projects_above
+from jess.commands.models.picks import Pick
 from jess.commands.models.roles import Role
 from jess.db.model_models import CostEntry
 from jess.db.time_models import Run
@@ -66,21 +67,28 @@ class OverLimit:
     limit: Limit
 
 
-async def reserve(
-    session: AsyncSession, purpose: Purpose, model: str, worst: Decimal, *, typed: bool
+async def reserve(  # noqa: PLR0913 - what the entry says
+    session: AsyncSession,
+    purpose: Purpose,
+    pick: Pick,
+    worst: Decimal | None,
+    *,
+    typed: bool,
+    instead: bool = False,
 ) -> Reserved | OverLimit:
     """
     Reserve the most the call can cost in every limit it counts against, or say which has no room.
 
+    `worst`: None for a call that costs nothing, which no limit stops. `instead`: it wasn't the first of its list.
     In a transaction of its own, committed before the call is sent: a refusal keeps its card.
     """
     user_id = await require_user(session)
     await session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": f"costs:{user_id}"})
     # The time once it is its turn: the transaction's own may be of the month before
     now = (await session.execute(select(func.clock_timestamp()))).scalar_one()
-    since, amount = await month_start(session, now), worst.quantize(_SMALLEST, ROUND_UP)
+    since, amount = await month_start(session, now), (worst or Decimal(0)).quantize(_SMALLEST, ROUND_UP)
     purpose, projects = await _charged_to(session, purpose)
-    if not typed:
+    if not typed and worst is not None:
         for limit in await _limits_on(session, purpose, projects):
             if await used_since(session, limit.target, since) + amount > limit.amount:
                 await warn(session, limit, since, stopped=True)
@@ -88,7 +96,8 @@ async def reserve(
     entry_id = uuid.uuid7()
     tags = {name: getattr(purpose, name) for name in ("space_id", "project_id", "item_id", "routine", "run_id")}
     tags["agent_key_id"] = purpose.agent_key_id
-    values = {"id": entry_id, "user_id": user_id, "model": model, "role": purpose.role.value, "created_at": now}
+    values = {"id": entry_id, "user_id": user_id, "role": purpose.role.value, "created_at": now}
+    values |= {"place": pick.place.value, "model": pick.model, "instead": instead}
     await session.execute(insert(CostEntry).values(**values, **tags, typed=typed, reserved=amount))
     return Reserved(entry_id)
 
