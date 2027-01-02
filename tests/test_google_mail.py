@@ -10,6 +10,7 @@ from jess.providers.google.mail import GoogleMail
 from jess.providers.google.mail_text import split_html, split_quoted
 from jess.providers.link import Answer
 from jess.providers.mail import MailProvider
+from jess.providers.problems import UnreachableError
 from tests.fake_google import PROJECT, answer
 from tests.fake_google.answers import RECORDINGS, recording
 from tests.mail_contract import KNOWN, MailContract, MailSituation
@@ -73,6 +74,21 @@ class TestGoogleMail(MailContract):
     @override
     def provider(self, situation: MailSituation) -> MailProvider:
         return GoogleMail(_Recorded(situation), PROJECT, KNOWN)
+
+
+async def test_no_content_is_an_empty_answer_unless_a_field_is_needed() -> None:
+    """Google's answer when it has none of the fields asked for."""
+
+    class NoContent(_Recorded):
+        @override
+        async def get(self, address: str, parameters: Mapping[str, str]) -> Answer:
+            return Answer(204, b"")
+
+    mail = GoogleMail(NoContent(MailSituation.MAILBOX), PROJECT, KNOWN)
+
+    assert await mail.search("from:nobody@example.com", 5) == ()
+    with pytest.raises(UnreachableError):
+        await mail.position()
 
 
 @pytest.mark.parametrize(

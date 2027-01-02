@@ -40,11 +40,18 @@ class _Refused(BaseModel):
     error: _Error
 
 
+def body_of(answer: Answer) -> bytes | None:
+    """What Google answered, None when it refused. With none of the fields asked for to give, it says 204, without a body."""
+    if answer.status == HTTPStatus.NO_CONTENT:
+        return b"{}"
+    return answer.body if answer.status == HTTPStatus.OK else None
+
+
 def read[T: BaseModel](answer: Answer, content: type[T], *, api: Api, needs: Permission, project: str) -> T:
     """The answer's content. `needs`: the permission the request rests on, named when it is missing."""
-    if answer.status == HTTPStatus.OK:
+    if (given := body_of(answer)) is not None:
         try:
-            return content.model_validate_json(answer.body)
+            return content.model_validate_json(given)
         except ValidationError as error:
             # Where, never what: the content is the user's
             places = [".".join(str(part) for part in each["loc"]) for each in error.errors(include_input=False)]
