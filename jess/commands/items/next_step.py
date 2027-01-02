@@ -14,7 +14,7 @@ from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, Date, DateTime, Select, cast, func, or_, select
+from sqlalchemy import ColumnElement, Date, DateTime, Select, cast, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -152,17 +152,28 @@ def _around(item_ids: Sequence[UUID]) -> Select[UUID]:
     return select(Item.id).where(or_(Item.id.in_(subtree(*item_ids)), Item.id.in_(select(above.c.id))))
 
 
-async def _blockers(session: AsyncSession, ids: Sequence[UUID]) -> dict[UUID, list[ItemRef]]:
-    """What each comes after that isn't finished."""
+async def open_blockers(session: AsyncSession, ids: Sequence[UUID]) -> dict[UUID, list[ItemRef]]:
+    """
+    What each comes after that isn't finished.
+
+    But for what is in it: a project that waits for a task of its own holds nothing else in it.
+    """
+    blocker, parent = aliased(Item), aliased(Item)
+    above = select(ItemLink.id.label("link_id"), blocker.parent_id.label("at"))
+    above = above.join(blocker, blocker.id == ItemLink.from_item_id)
+    above = above.where(ItemLink.kind == "blocks", ItemLink.to_item_id.in_(ids)).cte("blockers_above", recursive=True)
+    above = above.union(select(above.c.link_id, parent.parent_id).where(parent.id == above.c.at))
+    is_in_it = exists().where(above.c.link_id == ItemLink.id, above.c.at == ItemLink.to_item_id)
     query = (
         select(ItemLink.to_item_id, Item.id, Item.title)
         .join(Item, Item.id == ItemLink.from_item_id)
         .where(ItemLink.kind == "blocks", ItemLink.to_item_id.in_(ids), Item.status.in_(OPEN_STATUSES))
+        .where(~is_in_it)
         .order_by(Item.id)
     )
     found: dict[UUID, list[ItemRef]] = defaultdict(list)
-    for blocked, blocker, title in await session.execute(query):
-        found[blocked].append(ItemRef(id=blocker, title=title))
+    for blocked, blocker_id, title in await session.execute(query):
+        found[blocked].append(ItemRef(id=blocker_id, title=title))
     return dict(found)
 
 
@@ -201,7 +212,7 @@ async def read_tree(session: AsyncSession, item_ids: Sequence[UUID] | None = Non
         query = query.where(Item.id.in_(_around(item_ids)))
     rows = (await session.execute(query)).all()
     ids = [row.id for row in rows if row.status in OPEN_STATUSES]
-    return Tree(rows, await _blockers(session, ids), await coming_times(session, ids))
+    return Tree(rows, await open_blockers(session, ids), await coming_times(session, ids))
 
 
 async def next_steps(session: AsyncSession, item_ids: Sequence[UUID]) -> dict[UUID, NextStep]:

@@ -174,11 +174,11 @@ class ItemNotFoundError(NotFoundError):
 
 
 class QuotesItemError(CommandError):
-    """A refusal that holds words of an item, its title or its notes: a run that gets it has read that item."""
+    """A refusal that holds words of items, their titles or notes: a run that gets it has read those items."""
 
-    def __init__(self, item: Item, message: str) -> None:
+    def __init__(self, item: Item | ItemRef, message: str, *others: ItemRef) -> None:
         super().__init__(message)
-        self.item_id = item.id
+        self.item_ids = {item.id, *(each.id for each in others)}
 
 
 class ItemDroppedError(QuotesItemError):

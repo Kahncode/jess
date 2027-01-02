@@ -99,8 +99,8 @@ def _whole(model: BaseModel) -> set[UUID]:
 
 
 def loaded_in_refusal(error: CommandError) -> Loaded | None:
-    """A refusal is an answer too: one that quotes an item gives the run its words."""
-    return Loaded(items={error.item_id}, whole={error.item_id}) if isinstance(error, QuotesItemError) else None
+    """A refusal is an answer too: one that quotes items gives the run their words."""
+    return Loaded(items=set(error.item_ids), whole=set(error.item_ids)) if isinstance(error, QuotesItemError) else None
 
 
 def _models(value: object) -> Iterator[BaseModel]:

@@ -80,7 +80,8 @@ await queue_run(session, compare, new)
     - one that holds a page's text extends `LoadedPage` (`jess/commands/brain/loaded.py`),
     - one that quotes a file uses `SourceFile` and `SourcePassage` (`jess/commands/sources/views.py`),
     - [whose words it holds](#words-from-outside) is declared.
-  - A refusal that says an item's title or notes is a `QuotesItemError`, so it is recorded too.
+  - A refusal that says an item's title or notes is a `QuotesItemError`, given every item it quotes, so they are
+    recorded too.
 - **A tool that runs a program** calls `run_job(call, Job(command, hosts, key_id))` (`jess/tools/sandboxed.py`), and
   answers with its `Ran`: the task's files go with it and come back, and the taint is decided there
   ([as built](../as-built/workspaces.md)).

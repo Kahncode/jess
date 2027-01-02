@@ -9,9 +9,9 @@ from uuid import UUID
 from pydantic import BaseModel
 from sqlalchemy import delete, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased
 
-from jess.commands.items.common import Preset, count, get_item, lock_tree, quoted
+from jess.commands.items.circles import check_blocks
+from jess.commands.items.common import Preset, get_item, lock_tree, quoted
 from jess.commands.items.create import example_item
 from jess.commands.layer import Actor, Command, CommandError, Done, NotFoundError, execute
 from jess.db.models import ItemLink
@@ -31,13 +31,6 @@ class LinkView(BaseModel):
     created_at: datetime
 
 
-class BlocksLoopError(CommandError):
-    code = "blocks_loop"
-
-    def __init__(self) -> None:
-        super().__init__("An item can't block itself, even through others")
-
-
 class LinkItselfError(CommandError):
     code = "link_itself"
 
@@ -48,16 +41,6 @@ class LinkItselfError(CommandError):
 class LinkNotFoundError(NotFoundError):
     def __init__(self) -> None:
         super().__init__("No such link")
-
-
-async def _blocks(session: AsyncSession, item_id: UUID, other_id: UUID) -> bool:
-    """Whether the item blocks the other one, directly or through others."""
-    blocks = ItemLink.kind == LinkKind.BLOCKS
-    ahead = select(ItemLink.to_item_id.label("id")).where(ItemLink.from_item_id == item_id, blocks)
-    ahead = ahead.cte("ahead", recursive=True)
-    link = aliased(ItemLink)
-    ahead = ahead.union(select(link.to_item_id).where(link.from_item_id == ahead.c.id, link.kind == LinkKind.BLOCKS))
-    return bool(await count(session, select(ahead.c.id).where(ahead.c.id == other_id)))
 
 
 class Link(Command[LinkView]):
@@ -75,8 +58,8 @@ class Link(Command[LinkView]):
             # Locked first, so two requests can't make a loop together: the second one sees what the first did
             await lock_tree(session)
         source, target = await get_item(session, self.from_item_id), await get_item(session, self.to_item_id)
-        if self.kind == LinkKind.BLOCKS and await _blocks(session, target.id, source.id):
-            raise BlocksLoopError
+        if self.kind == LinkKind.BLOCKS:
+            await check_blocks(session, source.id, target.id)
         found = select(ItemLink).where(
             ItemLink.kind == self.kind, ItemLink.from_item_id == source.id, ItemLink.to_item_id == target.id
         )

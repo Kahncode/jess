@@ -6,7 +6,8 @@
 
 - **The step:** of the open items under it with nothing open under them, the first by its next planned time, then by
   priority, then the oldest, so each read gives the same one. Never one that waits, is set aside, isn't confirmed yet or
-  comes after something unfinished, nor one inside such an item. It comes with that time, if it has one; on the same
+  comes after something unfinished, nor one inside such an item, unless what that item comes after is inside it too.
+  It comes with that time, if it has one; on the same
   day, a time comes before a day alone.
 - **None now** (`state`): `waiting`, with whom, whoever to chase first first; else `blocked`, with what it comes after;
   else `set_aside`; else `none`: nothing is left and it isn't done, or what is left isn't confirmed yet.

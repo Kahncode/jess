@@ -32,6 +32,10 @@ One command reads the calendars, plans the week, writes it to the Jess calendar 
   blocks of its own only when it is an objective of these weeks. Nothing is placed while its space is
   [off](time-off.md#what-is-planned), but for what [you said is fine](time-off.md#what-is-still-fine), and the other
   spaces may then use that space's work windows. The past blocks of a task that can be split count as done.
+- **Blocked:** a task comes after all that [blocks it](commands.md#what-blocks-an-item), and what blocks what it is in.
+  - When one of those is to be planned but has no time, the task is among what didn't fit, with which (`waits_for`).
+  - When one isn't planned at all, as when it waits on someone, the task is left out of the plan, and its page says
+    what it waits for.
 - **Travel** (`trips.py`): the trips of your appointments and of the blocks that don't move are taken time. A task to be
   placed brings its way there and back from home, or from [where you stay on a trip](trips.md#getting-around-there) when
   that is nearer, asked about for noon the next day, and tasks within 2 km of each other may share a trip. Travel that

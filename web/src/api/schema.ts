@@ -2660,7 +2660,7 @@ export interface paths {
         get?: never;
         /**
          * Change Parent
-         * @description Refused with 409 `parent_loop` when the parent is the item or under it.
+         * @description Refused with 409 `parent_loop` when it is the item or under it, or `blocks_loop` or `blocks_what_is_in_it`.
          */
         put: operations["change_parent_api_items__item_id__parent_put"];
         post?: never;
@@ -2825,7 +2825,7 @@ export interface paths {
         get?: never;
         /**
          * Move To Space
-         * @description Moves the item out of its parent, if it has one, in the same change set.
+         * @description Moves it out of its parent too. Refused with 409 `blocks_loop` when something would then wait for itself.
          */
         put: operations["move_to_space_api_items__item_id__space_put"];
         post?: never;
@@ -3354,7 +3354,11 @@ export interface paths {
         put?: never;
         /**
          * Link
-         * @description Refused with 409 `blocks_loop` when the items would block each other, even through others.
+         * @description Refused with 409 `blocks_loop` when the items would block each other, even through others or what they are in.
+         *
+         *     `chain` says through which: each waits for the next, or is in it (`is_in_next`).
+         *
+         *     And with 409 `blocks_what_is_in_it` when the one that waits is in the other.
          */
         post: operations["link_api_links_post"];
         delete?: never;
@@ -11872,6 +11876,8 @@ export interface components {
             wait: components["schemas"]["WaitView"] | null;
             /** Waits */
             waits: components["schemas"]["WaitView"][];
+            /** Waits Above */
+            waits_above: components["schemas"]["WaitAbove"][];
         };
         /**
          * ItemHours
@@ -12588,7 +12594,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            item: components["schemas"]["ItemRef"];
+            item: components["schemas"]["LinkedItem"];
             kind: components["schemas"]["LinkKind"];
         };
         /**
@@ -12624,6 +12630,27 @@ export interface components {
              * Format: uuid
              */
             to_item_id: string;
+        };
+        /**
+         * LinkedItem
+         * @description The other item of a link, as it is now.
+         */
+        LinkedItem: {
+            /** Done At */
+            done_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** On Date */
+            on_date: string | null;
+            /** Starts At */
+            starts_at: string | null;
+            status: components["schemas"]["Status"];
+            /** Title */
+            title: string;
+            waiting_on: components["schemas"]["StepWait"] | null;
         };
         /** ListModels */
         ListModels: {
@@ -18581,6 +18608,14 @@ export interface components {
             what: string;
             /** Who */
             who: string;
+        };
+        /**
+         * WaitAbove
+         * @description Something the item is in waits for something unfinished, so the item does too.
+         */
+        WaitAbove: {
+            above: components["schemas"]["ItemRef"];
+            blocker: components["schemas"]["ItemRef"];
         };
         /** WaitView */
         WaitView: {

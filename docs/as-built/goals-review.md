@@ -54,6 +54,8 @@ calendar, where you stopped, its questions, done and skip are the same code. In 
   - `POST /{id}/next-year` adds another for the next calendar year, only in the review that sets its first quarter
     (`closes_the_year`; else 409 `not_the_last`).
   - What was still to do for the old goal moves to the one after it, or goes on by itself; its key results end with it.
+    Ending the goal is refused when something would then, once all of it has moved,
+    [wait for itself](commands.md#what-blocks-an-item).
 - **Its end:** `POST /{id}/done` also ends the goals whose year is over that you said nothing of, as their numbers have
   them. `/skip` ends none. Undone, all is back, with its card.
 

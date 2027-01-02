@@ -103,10 +103,20 @@ class _Items:
         return mine and not held and item_id not in self.asked_about
 
     def waits_for(self, item_id: UUID) -> frozenset[UUID]:
-        """The unfinished items it, or something it is under, comes after."""
-        lines = (item_id, *self.above(item_id))
-        found = {each for one in lines for each in self.blockers.get(one, ())}
-        return frozenset(each for each in found if each in self.rows and self.rows[each].status != Status.DONE)
+        """
+        The unfinished items it, or something it is under, comes after.
+
+        Something in a project that waits for a task of its own doesn't wait for that task: only the project does.
+        """
+        found = {each for each in self.blockers.get(item_id, ()) if self._is_open(each)}
+        for one in self.above(item_id):
+            waited = (each for each in self.blockers.get(one, ()) if self._is_open(each))
+            found |= {each for each in waited if one not in self.above(each)}
+        return frozenset(found)
+
+    def _is_open(self, item_id: UUID) -> bool:
+        """Dropped ones aren't among the rows."""
+        return item_id in self.rows and self.rows[item_id].status != Status.DONE
 
     def planned(self, repeating: dict[UUID, Any]) -> set[UUID]:
         """Without those that wait for something that isn't planned either: they are blocked."""

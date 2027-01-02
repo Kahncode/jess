@@ -13,9 +13,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands import Actor, Command, execute, undo
 from jess.commands.items.change import ChangeItem
+from jess.commands.items.circles import BlocksLoopError, BlocksWhatIsInItError
 from jess.commands.items.common import Owner, Preset, Status
 from jess.commands.items.lifecycle import BringBack, Complete, Drop, OpenItemsError
-from jess.commands.items.links import BlocksLoopError, Link, LinkKind
+from jess.commands.items.links import Link, LinkKind
 from jess.commands.items.structure import ChangeParent, MoveToSpace, ParentLoopError
 from jess.commands.items.waiting import SetWaiting
 from jess.commands.layer import ChangeSetRow, RuleBrokenError, recording
@@ -41,8 +42,11 @@ async def test_an_item_never_goes_inside_itself(database: Database, user_id: UUI
         a, b = await item(session, "A", parent_id=top.id), await item(session, "B", parent_id=top.id)
         await run(session, Link(kind=LinkKind.BLOCKS, from_item_id=a.id, to_item_id=b.id))
         await run(session, Link(kind=LinkKind.BLOCKS, from_item_id=b.id, to_item_id=bottom.id))
-        with pytest.raises(BlocksLoopError):
+        with pytest.raises(BlocksLoopError) as refused:
             await run(session, Link(kind=LinkKind.BLOCKS, from_item_id=bottom.id, to_item_id=a.id))
+        assert [each.title for each in refused.value.chain] == ["Bottom", "B", "A"]
+        with pytest.raises(BlocksWhatIsInItError):
+            await run(session, Link(kind=LinkKind.BLOCKS, from_item_id=top.id, to_item_id=bottom.id))
 
 
 def _parent(a: UUID, b: UUID) -> Command:

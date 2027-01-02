@@ -58,7 +58,8 @@ The item page, beside the list or whole:
 
 - Its state.
 - The More menu (wait for someone, repeat, remind me, [do it this week](weekly-objectives.md#the-objectives-tab), choose
-  a place, when it can happen, who it is with, add a subtask, [split it into steps](captures.md#splitting-a-big-task),
+  a place, when it can happen, who it is with, [what blocks it](#what-blocks-it), add a subtask,
+  [split it into steps](captures.md#splitting-a-big-task),
   move to another project or space, labels, set aside, finish, drop, and back again).
 - Facts and their editing, notes in Markdown.
 - The notes' conflict with both versions, kept on the device until one is chosen (`jess-notes-<id>`).
@@ -132,6 +133,20 @@ once with one Undo.
 - When their hours don't meet, or don't meet yours, a card on the page says so with each one's hours: Change who it's
   with, or Plan it anyway, which stops needing to reach them.
 - Tests: `people-panel.test.tsx`, and the journey `web/e2e/people.spec.ts`.
+
+### What blocks it
+
+`page/blocked.tsx`, from `plan-item-1-blocked.js`, D220: "Blocked by" and "It blocks", near the end of the page, below
+its notes and tasks. Each row leads to the other item's page, with its state and its time. Nothing shows when there is
+neither.
+
+- Edit, or Blocked by in the More menu of a task or a project, opens a field on each side: a part of a name, then Enter
+  or Add. Each link is saved at once, with its Undo.
+- It says how many it still waits for, and which item holds it when that is by what it is in. Jess's part names
+  them too.
+- A loop is refused in words, naming every item it goes through ([as built](commands.md#what-blocks-an-item)), also when
+  a move to another project would make it (`page/refused.ts`).
+- Tests: `blocked.test.tsx`.
 
 ### How a goal goes
 

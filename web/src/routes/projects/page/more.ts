@@ -1,5 +1,5 @@
 // The More menu of a page (plan-item-1-more.js) and what it opens under the page's buttons: waiting on someone,
-// repeating and reminding, the place, when it can happen, who it is with, the labels, moving, moving one time, and the question before finishing a project
+// repeating and reminding, the place, when it can happen, who it is with, what blocks it, the labels, moving, moving one time, and the question before finishing a project
 // with open tasks.
 
 import { useState } from "react";
@@ -11,6 +11,7 @@ import type { Choice, Entry } from "../menu";
 import type { Occurrence } from "../repeats";
 import { OPEN } from "../statuses";
 import type { Finish } from "../use-finish";
+import { refusedWords } from "./refused";
 import { canSplit, type Split } from "./split";
 import { type ItemWrites, useItemWrites } from "../writes";
 
@@ -24,10 +25,9 @@ export type Panel =
   | "place"
   | "can-happen"
   | "people"
+  | "blocked"
   | "measure"
   | null;
-
-const FAILED = "That didn't go through. Try again.";
 
 export interface More {
   panel: Panel;
@@ -50,8 +50,8 @@ export function useMore(): More {
   const [failed, setFailed] = useState<string | null>(null);
   const run = (write: (w: ItemWrites) => Promise<unknown>) => {
     setFailed(null);
-    write(writes).catch(() => {
-      setFailed(FAILED);
+    write(writes).catch((error: unknown) => {
+      setFailed(refusedWords(error));
     });
   };
   const moveOne = (occurrence: Occurrence) => {
@@ -134,7 +134,7 @@ function lifeEntries(
 export const hasHours = ({ preset }: Pick<Detail, "preset">) =>
   preset === "task" || preset === "project";
 
-/** Repeating, on a task or a project; reminding, where it happens and who it is with, on a task. */
+/** Repeating, on a task or a project; reminding, where it happens and who it is with, on a task; what blocks it. */
 function timeEntries(item: Detail, more: More): (Choice | false)[] {
   const open = OPEN.includes(item.status);
   return [
@@ -162,6 +162,11 @@ function timeEntries(item: Detail, more: More): (Choice | false)[] {
       item.preset === "task" &&
       choice("people", "Who it is with", "user", () => {
         more.setPanel("people");
+      }),
+    open &&
+      hasHours(item) &&
+      choice("blocked", "Blocked by", "right", () => {
+        more.setPanel("blocked");
       }),
   ];
 }

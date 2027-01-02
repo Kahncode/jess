@@ -35,21 +35,21 @@ const ask = (field: HTMLElement, text: string) => {
 
 /** The project "Ski week" on screen. */
 async function openProject() {
-  const project = item("p1", { title: "Ski week", preset: "project" });
-  const around = {
+  const project: Schemas["ItemDetail"] = {
+    ...item("p1", { title: "Ski week", preset: "project" }),
     place: null,
     people: [],
     parent: null,
     children: [],
     links: [],
+    waits_above: [],
+    planned_min: null,
+    wait: null,
     waits: [],
     log: [],
+    repeat: new FakeTimes().repeatOf("p1"),
   };
-  const repeat = new FakeTimes().repeatOf("p1");
-  const jess = fakeChats(
-    {},
-    { "GET /api/items/*": () => Response.json({ ...project, ...around, repeat }) },
-  );
+  const jess = fakeChats({}, { "GET /api/items/*": () => Response.json(project) });
   const { router } = renderAt("/projects/p1");
   // The app's first render, the slow part, is over before the wait for the page's own data starts
   await act(() => router.load());

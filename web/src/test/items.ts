@@ -1,6 +1,6 @@
 // A stateful stand-in for the items API, for the Projects tests: items, their notes with revisions, and finishing with
 // open items refused as the API refuses it; how they repeat, their times and reminders (fake-times.ts), and undoing a
-// write. Every write is recorded in `sent`.
+// write. What blocks what is in `links`, and every write is recorded in `sent`.
 
 import type { Schemas } from "@/api/client";
 import type { Place } from "@/routes/projects/places";
@@ -80,6 +80,10 @@ export class FakeItems {
   private before: () => void = () => undefined;
   readonly sent: { method: string; path: string; body: unknown }[] = [];
   private made = 0;
+  links: { id: string; from: string; to: string }[] = [];
+  /** Why the next link is refused: the chain it would close, and the one in it that is in the next. */
+  loop: string[] | null = null;
+  inNext: string | null = null;
   /** What the people of an item are called, by their ids. */
   readonly names: Record<string, string> = {};
 
@@ -99,11 +103,40 @@ export class FakeItems {
       ...stored,
       parent: parent ? { id: parent.id, title: parent.title } : null,
       children: this.under(stored.id),
-      links: [],
+      links: this.linksOf(stored.id),
+      waits_above: [],
       waits: [],
       log: [],
       repeat: this.times.repeatOf(stored.id),
     };
+  }
+
+  private linksOf(id: string): Schemas["LinkOut"][] {
+    return this.links.flatMap((link) => {
+      const other = this.items.get(link.from === id ? link.to : link.from);
+      if (!other || (link.from !== id && link.to !== id)) return [];
+      const waiting_on = other.wait && { item_id: other.id, who: other.wait.who };
+      const now = { starts_at: null, on_date: null, done_at: other.done_at, waiting_on };
+      const item = { id: other.id, title: other.title, status: other.status, ...now };
+      const direction = link.from === id ? "to" : "from";
+      return [{ id: link.id, kind: "blocks", direction, item }];
+    });
+  }
+
+  private link(method: string, id: string, body: unknown): Response {
+    if (method === "DELETE") {
+      this.links = this.links.filter((each) => each.id !== id);
+      return this.written(null, "Unlinked");
+    }
+    const chain = this.loop?.map((each) => ({
+      id: each,
+      title: this.items.get(each)?.title,
+      is_in_next: each === this.inNext,
+    }));
+    if (chain) return Response.json({ error: "blocks_loop", chain }, { status: 409 });
+    const { from_item_id: from, to_item_id: to } = body as Schemas["Link"];
+    this.links.push({ id: `link-${String(++this.made)}`, from, to });
+    return this.written(null, "Linked");
   }
 
   /** The item as a list shows it: a repeating one with its current time. */
@@ -115,7 +148,9 @@ export class FakeItems {
   private snapshot(): () => void {
     const items = structuredClone([...this.items.values()]);
     const times = this.times.snapshot();
+    const links = [...this.links];
     return () => {
+      this.links = links;
       this.items.clear();
       for (const one of items) this.items.set(one.id, one);
       times();
@@ -211,6 +246,7 @@ export class FakeItems {
       this.undoes.get(id)?.();
       return this.written(null, "Undone");
     }
+    if (scope === "links") return this.link(method, id, sent.body);
     if (scope !== "items")
       return this.timed(
         this.times.write(scope, id, method, action, sent.body) ??
@@ -256,7 +292,7 @@ export class FakeItems {
       get: (target, key: string) => {
         if (key in target) return target[key];
         const [method = "", path = ""] = key.split(" ");
-        if (!/^\/api\/(items|occurrences|reminders|activity)/.test(path)) return undefined;
+        if (!/^\/api\/(items|links|occurrences|reminders|activity)/.test(path)) return undefined;
         return (url: URL, sent: Sent) => this.answer(method, path, url, sent);
       },
     });

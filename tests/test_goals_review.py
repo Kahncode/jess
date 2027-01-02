@@ -175,30 +175,30 @@ async def test_what_you_keep_is_an_objective_of_the_quarter_for_its_goal(desk: R
 
 
 async def test_the_last_review_of_the_year_ends_its_goals_and_sets_the_next(desk: ReviewDesk) -> None:
-    plan = desk.plan
     fit, read, learn = [await goal(desk, title, **THIS_YEAR) for title in ("Be fit", "Read more", "Learn Dutch")]
-    await plan.task("Find a race", parent_id=fit)
-    await measured(desk, await goal(desk, "Run often", parent_id=fit), "Runs", 50, 20)
-    club = await plan.task("Join a club")
+    race, often = await desk.plan.task("Find a race", parent_id=fit), await goal(desk, "Run often", parent_id=fit)
+    await measured(desk, often, "Runs", 50, 20)
+    # Halfway through the move, the race would wait for itself: through its goal, and what ends with it
+    for blocker, blocked in ((often, race), (race, fit)):
+        await desk.plan.run(Link(kind=LinkKind.BLOCKS, from_item_id=blocker, to_item_id=blocked))
+    club = await desk.plan.task("Join a club")
     await serves(desk, club, fit)
     await measured(desk, read, "Books", 20, 20)
-    await plan.task("Book a course", parent_id=learn)
+    await desk.plan.task("Book a course", parent_id=learn)
     await desk.comes(MONDAY)
     assert (await desk.read())["closes_the_year"]
 
     after = {"title": "Run a marathon", "measure": {"name": "Longest run", "target": 42, "method": "derived"}}
     ended = await desk.send(f"year/{fit}", {"how": "partly_reached", "after": after})
-    await desk.send("next-year", {"space_id": str(plan.space), "goal": {"title": "Sing"}})
+    await desk.send("next-year", {"space_id": str(desk.plan.space), "goal": {"title": "Sing"}})
     done = await desk.send("done")
-
-    review = done["value"]
-    how = {each["goal"]["title"]: (each["how"], each["goal"]["status"]) for each in review["year"]}
+    how = {each["goal"]["title"]: (each["how"], each["goal"]["status"]) for each in done["value"]["year"]}
     assert how == {
         "Be fit": ("partly_reached", "done"),
         "Read more": ("reached", "done"),
         "Learn Dutch": ("not_reached", "done"),
     }
-    marathon, sing = review["next_year"]
+    marathon, sing = done["value"]["next_year"]
     assert [(each["title"], each["starts_on"], each["ends_on"]) for each in (marathon, sing)] == [
         ("Run a marathon", "2027-01-01", "2027-12-31"),
         ("Sing", "2027-01-01", "2027-12-31"),
