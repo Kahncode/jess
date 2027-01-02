@@ -173,9 +173,10 @@ async def test_what_it_adds_waits_for_your_yes_in_one_card(
         assert undo.status_code == 200, undo.text
         card = await _open_card(database, user_id)
         assert card is not None
-        listed = [each for each in (await api.get("/api/decisions")).json()["this_week"] if each["id"] == str(card.id)]
-        listed = listed or (await api.get("/api/decisions")).json()["today"]
-        assert [each["title"] for each in listed[0]["beside"]["items"]] == ["Renew", "Rename"]
+        # In any group: which one depends on the day of the week
+        inbox = (await api.get("/api/decisions")).json()
+        (listed,) = [each for group in inbox.values() for each in group if each["id"] == str(card.id)]
+        assert [each["title"] for each in listed["beside"]["items"]] == ["Renew", "Rename"]
 
         await _answer(api, card, confirmed=True, left_out=[left["item_id"]])
         assert (await waits(kept), await waits(left)) == ((False, "not_started"), (True, "dropped"))
