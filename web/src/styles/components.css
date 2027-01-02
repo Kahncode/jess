@@ -206,7 +206,7 @@ dialog.modal:not([open]) { display: none; }
 .phone-nav a { padding: 8px 0 10px; color: var(--ink-muted); display: grid; justify-items: center; gap: 4px; }
 .phone-nav a[aria-current="page"] { color: var(--accent-ink); font-weight: 600; }
 .phone-nav .icon { width: 20px; height: 20px; }
-.logo { position: relative; flex: none; width: 72px; height: 72px; }
+.logo { position: relative; display: block; flex: none; width: 72px; height: 72px; }
 .logo::before, .logo::after { content: ""; position: absolute; inset: 0; mask: url("../../design/assets/logo-accent.webp") center / contain no-repeat; background: var(--accent); }
 .logo::after { mask-image: url("../../design/assets/logo-line.webp"); background: var(--ink); }
 img.logo, img.pencil-image { object-fit: contain; }
