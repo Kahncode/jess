@@ -133,6 +133,8 @@ open tasks (`placing.py`), but for those under the trip's project:
   known, and says so (`no_base`).
 - **The first and the last day,** an appointment or a planned task nearer to home than to where you stay has its way
   from home, by your usual ways (`Ways.based`). Without a base address, that is what is in your city.
+  Between two that start from different ones, home and where you stay, no trip goes straight from one to the other, even
+  within three hours: each has its own way.
 - **On foot** up to the distance you walk, else **by public transport**, then a taxi when nothing else does
   (`on_a_trip`). By bike only when you said there is one. A trip by another mode you ask for stays so.
 - **A flight or a train of the trip** has its way there, from home or from where you stay, without your bike, and none
