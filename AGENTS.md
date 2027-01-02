@@ -105,7 +105,7 @@ Settled in `docs/spec/technical/01-backbone.md` §1.11. Don't substitute or add 
 | Backend    | Python, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic         | Built from the owner's `py-fastapi-template`           |
 | Database   | PostgreSQL                                                  | One instance per user; no Supabase (D13)               |
 | Jobs       | procrastinate (queue in Postgres)                           | Jobs are short: wake, think, act once, sleep (D6)      |
-| AI         | Pydantic AI under Jess's own harness, OpenRouter for models | Typed outputs that code applies; no LangChain (D7)     |
+| AI         | Pydantic AI under Jess's own harness; models from OpenRouter, OpenAI or Anthropic | Typed outputs that code applies; no LangChain (D7); no place is required (D212) |
 | Scheduling | OR-Tools CP-SAT                                             | A solver places time slots, never a model              |
 | Recordings | PyAV (FFmpeg's libraries)                                   | Decoded and cut on the server for any speech model (D114) |
 | Files      | pypdf, PDFium (pypdfium2), openpyxl; the standard library for the rest | Read in a process that can reach nothing (D152) |

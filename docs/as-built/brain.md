@@ -236,8 +236,9 @@ nothing else, in a run of kind `model` that has no tools. When the search finds 
   leaves the rest to read. Any other page that is [someone else's](#in-runs), by its name, a link or a claim elsewhere
   in it, is checked and marked whole. Each page is a source of the run, and taints it as in any other. When something
   was held back, or couldn't be checked, `left_out` says so.
-- **Refused:** 409 `over_limit` (it counts as background work), `no_model`, `no_model_key` or `model_gone`; 502 when the
-  model fails. The run's output keeps neither the question nor the answer, and a key in the question is taken out.
+- **Refused:** 409 `over_limit` (it counts as background work), `no_model`, `no_model_key` or `model_gone`; 503
+  `models_rest` when [all its models rest](models.md#models-and-costs); 502 when the model fails. The run's output keeps
+  neither the question nor the answer, and a key in the question is taken out.
 
 Tests: `tests/test_brain_answer.py`.
 

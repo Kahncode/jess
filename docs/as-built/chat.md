@@ -66,7 +66,8 @@ Talking with Jess, in the API: the agent loop, chats and their turns, questions,
   - What was exchanged is kept as `json`, not `jsonb`, which would reorder it and lose the cache.
   - A tool call that never got its result, as when you stop a turn at its question, is given one that says it was
     interrupted.
-- **Compaction** (`compaction.py`): once what was said fills half the model's context, or 300 KB, its start is distilled
+- **Compaction** (`compaction.py`): once what was said fills half the model's context (the smallest of
+  those that may answer), or 300 KB, its start is distilled
   into notes on its items, tasks, facts for [the brain](brain.md#in-runs) and a summary, by the model for summaries, or
   the chat's own when that one fails.
   - All are written in one transaction with its removal from the context.
@@ -130,7 +131,8 @@ A turn hands a long piece of work to a run of its own, and ends (features §9b; 
   so. Nothing the run writes afterwards is taken. An approval it already raised stays open.
 - **Restarts:** work still queued, or waiting for you, goes on. A run cut at work isn't started again, as it may have
   acted: the worker's next pass writes in the chat that it was cut.
-- **At a limit** it stops as background work does, and its message says which limit is used up.
+- **At a limit** it stops as background work does, and its message says which limit is used up. While
+  [all its models rest](models.md#models-and-costs) it waits, and goes on by itself.
 - **An import's runs** are shown the same way ([imports](imports.md#going-through-it)), with where they are. They report
   nothing: a part is a card, and an app that was read is said in a message. Stopping one stops the import, but for one
   whose [app is being read](imports.md#from-a-connected-app), refused here: `import_go` stops that.
