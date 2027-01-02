@@ -6,6 +6,7 @@ from uuid import UUID
 from jess.solver.first_plan import Builder
 from jess.solver.fitting import fitted
 from jess.solver.grid import STEP_MINUTES, meeting, moment_of, without
+from jess.solver.over import spans_over
 from jess.solver.placing import free_starts, inside, kept_by
 from jess.solver.problem import Problem, Unit, made_again, make_problem
 from jess.solver.rules import applying, concerns, spared
@@ -15,10 +16,12 @@ from jess.solver.types import (
     BreakPerHour,
     Exempt,
     Gap,
+    Limit,
     LongestTask,
     LongestWithoutBreak,
     NotPlaced,
     Outside,
+    OverLimit,
     Relaxed,
     Rule,
     Strength,
@@ -32,6 +35,11 @@ from jess.solver.types import (
 
 def _legal(problem: Problem, starts: Starts) -> bool:
     return all(each.cost is not None for each in broken_rules(problem, starts))
+
+
+def _holds_for(rule: Rule, unit: Unit) -> bool:
+    """It gives way for urgent work only, which this isn't."""
+    return isinstance(rule, Limit) and rule.only_for_urgent and not unit.rank.may_go_over
 
 
 class Explainer:
@@ -103,13 +111,13 @@ class Explainer:
         week = self._week.model_copy(update={"rules": rules, "exceptions": exceptions})
         return week, made_again(week, self._problem, unit)
 
-    def _must_hold(self, task: Task) -> list[Rule]:
+    def _must_hold(self, task: Task, unit: Unit) -> list[Rule]:
         """The rules nothing lets this task break."""
         return [
             rule
             for rule in self._week.rules
             if concerns(self._week, rule, task.id)
-            and rule.strength is not Strength.WHEN_POSSIBLE
+            and (rule.strength is not Strength.WHEN_POSSIBLE or _holds_for(rule, unit))
             and not spared(self._week, rule, task.id)
         ]
 
@@ -135,7 +143,7 @@ class Explainer:
         ]
         if enough:
             return tuple(enough)
-        rules = self._must_hold(task)
+        rules = self._must_hold(task, unit)
         needed = [r.id for r in rules if self._fits(*self._without(r, task, unit), unit, alone=True) is not None]
         return tuple(needed or [rule.id for rule in rules])
 
@@ -152,6 +160,11 @@ class Explainer:
             for each in sorted(broken, key=lambda each: (each.start, each.end, each.rule_id, each.units))
         ]
         return tuple(found)
+
+    def over_limit(self) -> tuple[OverLimit, ...]:
+        """Each span the plan makes longer than a limit for urgent work only, in order of time."""
+        blocks = blocks_of(self._problem, self._starts)
+        return spans_over(self._problem.limits, blocks, [each.task_id for each in self._problem.units])
 
     def _exceptions_used(self) -> list[Broken]:
         """What the limits would say, had you allowed none: an exempt task isn't counted by them."""

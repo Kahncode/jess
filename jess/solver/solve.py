@@ -24,6 +24,7 @@ def solve(week: Week) -> Plan:
         not_placed=explainer.not_placed(),
         relaxed=explainer.relaxed(),
         collisions=_collisions(week),
+        over_limit=explainer.over_limit(),
     )
 
 

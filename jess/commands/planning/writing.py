@@ -8,13 +8,14 @@ import uuid
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from itertools import zip_longest
 from typing import Any, Self
 from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from sqlalchemy import delete, insert, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.writes import EventWrite, WritableCalendar
@@ -25,7 +26,7 @@ from jess.commands.planning.examples import DAY, HOUR, example_blocks
 from jess.commands.planning.gathering import Gathered
 from jess.commands.planning.settled import settle
 from jess.db.item_models import Item
-from jess.db.planning_models import PlanException, PlannedBlock
+from jess.db.planning_models import KeptDay, PlanException, PlannedBlock
 from jess.db.user import require_user
 from jess.solver import Plan
 from jess.solver.types import Block, Why
@@ -94,6 +95,8 @@ class WritePlan(Command[None]):
     removed: tuple[RemovedBlock, ...] = ()
     at_risk: dict[UUID, bool] = Field(default_factory=dict)
     exception: AllowedException | None = None
+    # A day you keep to your limit: later replans do too
+    keep_day: date | None = None
 
     async def apply(self, session: AsyncSession) -> Done[None]:
         from jess.commands.planning.cards import follow_blocks  # noqa: PLC0415 - what a card offers is written here
@@ -124,6 +127,9 @@ class WritePlan(Command[None]):
         if self.exception is not None:
             ids = {"id": uuid.uuid7(), "user_id": user_id}
             await session.execute(insert(PlanException).values(**ids, **self.exception.model_dump()))
+        if self.keep_day is not None:
+            kept = pg_insert(KeptDay).values(id=uuid.uuid7(), user_id=user_id, day=self.keep_day)
+            await session.execute(kept.on_conflict_do_nothing())
         return Done(self._summary(), None)
 
     def _values(self, block: AddedBlock | MovedBlock) -> dict[str, Any]:
@@ -145,6 +151,8 @@ class WritePlan(Command[None]):
         parts = [f"{verb} {len(each)}" for each, verb in said if each]
         if self.exception is not None:
             return "Planned a task with the exception you allowed"
+        if self.keep_day is not None:
+            return f"Kept {self.keep_day:%d/%m} to your limit" + (f": {', '.join(parts)}" if parts else "")
         return f"Planned your week: {', '.join(parts)}" if parts else "Checked which due dates are at risk"
 
     @classmethod
@@ -162,6 +170,7 @@ class WritePlan(Command[None]):
             removed=(RemovedBlock(block_id=removed, was=then),),
             at_risk={items[moved]: True},
             exception=AllowedException(item_id=items[removed], rule_id=uuid.uuid7(), until=DAY + timedelta(days=7)),
+            keep_day=DAY.date(),
         )
 
 
@@ -230,6 +239,7 @@ def command_for(  # noqa: PLR0913 - what a plan is, and its line
     exception: AllowedException | None,
     *,
     said: str | None = None,
+    keep_day: date | None = None,
 ) -> WritePlan:
     """`events`: each block's calendar and event, once they are chosen."""
 
@@ -249,6 +259,7 @@ def command_for(  # noqa: PLR0913 - what a plan is, and its line
         removed=tuple(RemovedBlock(block_id=old.id, was=times(old.starts_at, old.ends_at)) for old in changes.removed),
         at_risk=at_risk,
         exception=exception,
+        keep_day=keep_day,
     )
 
 

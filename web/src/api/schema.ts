@@ -4718,6 +4718,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plan/days/{day}/keep-to-limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep Day To Limit
+         * @description Plan again with that day within your limit, whatever is urgent. Its change set undoes both.
+         *
+         *     409 `nothing_to_keep` for a day that isn't planned or is over, or when no daily limit is "when possible".
+         */
+        post: operations["keep_day_to_limit_api_plan_days__day__keep_to_limit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plan/exceptions": {
         parameters: {
             query?: never;
@@ -8848,6 +8870,28 @@ export interface components {
             day: string;
             /** Free Minutes */
             free_minutes: number;
+        };
+        /**
+         * DayOverLimit
+         * @description A day the plan made longer than a limit of yours, and why (D205).
+         */
+        DayOverLimit: {
+            /** Because */
+            because: components["schemas"]["WentOver"][];
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Minutes */
+            minutes: number | null;
+            /**
+             * Rule Id
+             * Format: uuid
+             */
+            rule_id: string;
+            /** Tasks */
+            tasks: number | null;
         };
         /**
          * DayTask
@@ -13699,6 +13743,11 @@ export interface components {
              * @default []
              */
             moved: components["schemas"]["PlannedBlock"][];
+            /**
+             * Over Limit
+             * @default []
+             */
+            over_limit: components["schemas"]["DayOverLimit"][];
             period: components["schemas"]["When"];
             /**
              * Relaxed
@@ -13741,6 +13790,8 @@ export interface components {
             id: string;
             /** Item Id */
             item_id: string | null;
+            /** Keep Day */
+            keep_day: string | null;
             /** Keeps */
             keeps: string | null;
             kind: components["schemas"]["PlanRunKind"];
@@ -13763,6 +13814,8 @@ export interface components {
             /** Displaced */
             displaced: components["schemas"]["Displaced"][];
             last: components["schemas"]["PlanRunView"] | null;
+            /** Over Limit */
+            over_limit: components["schemas"]["DayOverLimit"][] | null;
             running: components["schemas"]["PlanRunView"] | null;
             /** Titles */
             titles: {
@@ -17049,6 +17102,21 @@ export interface components {
              * Format: date
              */
             week: string;
+        };
+        /**
+         * WentOver
+         * @description A task a day is longer for: urgent, or due before there is time within your limit.
+         */
+        WentOver: {
+            /** Due */
+            due: string | null;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Title */
+            title: string;
         };
         /**
          * What
@@ -29437,6 +29505,51 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PlanDay"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_day_to_limit_api_plan_days__day__keep_to_limit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanRunView"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: `error` says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
