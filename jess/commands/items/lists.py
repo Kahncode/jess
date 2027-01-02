@@ -113,7 +113,7 @@ _ORDER: dict[Sort, tuple[ColumnElement[Any] | InstrumentedAttribute[Any], ...]] 
 }
 
 
-def _conditions(where: ItemFilter) -> list[ColumnElement[bool]]:
+def conditions(where: ItemFilter) -> list[ColumnElement[bool]]:
     found: list[ColumnElement[bool]] = [Item.status.in_(where.statuses or DEFAULT_STATUSES)]
     if where.space_id is not None:
         found.append(Item.space_id == where.space_id)
@@ -145,7 +145,7 @@ def listed() -> Select[Item, WaitingOn]:
 async def list_items(
     session: AsyncSession, where: ItemFilter, *, sort: Sort = Sort.CREATED, offset: int = 0, limit: int = 100
 ) -> ItemPage:
-    query = listed().where(*_conditions(where)).order_by(*_ORDER[sort]).offset(offset).limit(limit + 1)
+    query = listed().where(*conditions(where)).order_by(*_ORDER[sort]).offset(offset).limit(limit + 1)
     rows = list(await session.execute(query))
     page, more = rows[:limit], len(rows) > limit
     return ItemPage(await summaries(session, page), offset + limit if more else None)

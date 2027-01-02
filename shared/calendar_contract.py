@@ -43,6 +43,8 @@ class OwnEventAction(StrEnum):
     MOVE = "calendar.move"
     CHANGE = "calendar.change"
     CANCEL = "calendar.cancel"
+    # Being off: out of office where Google has it, else an event on whole days
+    CREATE_TIME_OFF = "calendar.create_time_off"
     # Google emails the guests, so what you allow for these is apart
     MOVE_WITH_GUESTS = "calendar.move_with_guests"
     CHANGE_WITH_GUESTS = "calendar.change_with_guests"
@@ -86,6 +88,8 @@ class EventChange(Data):
     starts: EventTime | None = None
     ends: EventTime | None = None
     busy: bool | None = None
+    # A new one that says you are out of office. Google declines no one for it
+    out_of_office: bool = False
     brings_back: bool = False
     deletes: bool = False
     # By address, in lower case and in order. Whoever else is invited stays, as they answered

@@ -43,6 +43,7 @@ _IN_A_TRY = frozenset(
         "days_read",
         "drive_find",
         "drive_read",
+        "holidays_read",
         "items_read",
         "items_search",
         "labels_list",

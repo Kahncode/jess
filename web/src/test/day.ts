@@ -12,6 +12,7 @@ export function dayView(more: Partial<DayView> = {}): DayView {
     trips: [],
     tasks: [],
     free: null,
+    off: [],
     ...more,
   };
 }

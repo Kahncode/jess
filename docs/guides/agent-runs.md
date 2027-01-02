@@ -232,7 +232,9 @@ async def move(call: Call, given: Move) -> Result:
   true also when nobody can be named, as for a public link. When in doubt, say it reaches others and can't be undone: it
   then asks.
 - **`target` names the thing, not the wording:** a no is kept for this action on this target, so a reworded one must
-  have the same. For something new, name what it is about, such as the thread or the recipient.
+  have the same. For something new, name what it is about, such as the thread or the recipient. When one target may be
+  several questions, `matter` in `Declared` is what the card and the no are about instead, as for [time
+  off](../as-built/effects.md#time-off) in each space.
 - **Everything outside goes through `doing.client`:** it names the effect on each write, and `secrets` refuses one that
   neither your yes nor a rule allows. A yes lets one write out, so an effect is one write. One that is many uses of a
   server's tool gives them all as `uses` in `Declared`, 500 at most, and makes each with `doing.client.for_use(use)`:

@@ -2,10 +2,10 @@
 
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Annotated, ClassVar, Literal
+from typing import Annotated, ClassVar, Literal, Self
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
+from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, model_validator
 
 from shared.calendar_contract import JESS_CALENDAR_NAME, JESS_PROPERTY, EventChange, EventTime
 from shared.secrets_contract import Data
@@ -104,16 +104,36 @@ def _time(when: _When | None) -> EventTime | None:
     return EventTime(on=read.on, at=read.at)
 
 
+class _OutOfOffice(Data):
+    """Google would decline every meeting of those days by itself, unless told not to: only you decline one."""
+
+    autoDeclineMode: Literal["declineNone"]  # noqa: N815
+
+
 class NewEvent(Change):
     id: Annotated[str, StringConstraints(pattern=r"^[a-v0-9]{5,1024}$")]
     start: _When  # pyright: ignore[reportGeneralTypeIssues, reportIncompatibleVariableOverride]
     end: _When  # pyright: ignore[reportGeneralTypeIssues, reportIncompatibleVariableOverride]
     # None: an event of yours, never one of Jess's own
     extendedProperties: _Properties | None = None  # noqa: N815  # pyright: ignore[reportIncompatibleVariableOverride]
+    # One of any other kind isn't Jess's to make
+    eventType: Literal["outOfOffice"] | None = None  # noqa: N815
+    outOfOfficeProperties: _OutOfOffice | None = None  # noqa: N815
+
+    @model_validator(mode="after")
+    def _out_of_office(self) -> Self:
+        said = {"eventType", "outOfOfficeProperties"} & self.model_fields_set
+        if not said:
+            return self
+        on_days = self.start.date is not None or self.end.date is not None
+        if self.eventType is None or self.outOfOfficeProperties is None or on_days or self.attendees or self.about_item:
+            msg = "An out of office is at times, yours alone, and declines nobody"
+            raise ValueError(msg)
+        return self
 
     def says(self) -> EventChange:
         added = tuple(sorted(each.address for each in self.attendees or ()))
-        return super().says().model_copy(update={"adds_guests": added})
+        return super().says().model_copy(update={"adds_guests": added, "out_of_office": self.eventType is not None})
 
 
 class NewCalendar(Data):

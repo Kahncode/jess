@@ -60,6 +60,7 @@ _PARAMETERS = {
     "gap": (("minutes",), ()),
     "no_go": (("starts", "ends"), ("days",)),
     "limit_day": ((), ("minutes", "tasks", "starts", "ends")),
+    "limit_travel_day": (("minutes",), ()),
     "limit_week": (("minutes",), ()),
     "longest_task": (("minutes",), ()),
     "preferred": (("starts", "ends"), ("days",)),
@@ -69,7 +70,15 @@ _PARAMETERS = {
 }
 _COLUMNS = ("minutes", "tasks", "break_minutes", "days", "starts", "ends", "words", "script", "version")
 # One of each for what it applies to: a second would contradict the first
-SINGLE_KINDS = ("hours", "gap", "limit_week", "longest_task", "longest_without_break", "break_per_hour")
+SINGLE_KINDS = (
+    "hours",
+    "gap",
+    "limit_travel_day",
+    "limit_week",
+    "longest_task",
+    "longest_without_break",
+    "break_per_hour",
+)
 
 
 def _parameters() -> str:

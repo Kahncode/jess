@@ -30,6 +30,8 @@ class Kind(StrEnum):
     GAP = "gap"
     NO_GO = "no_go"
     LIMIT_DAY = "limit_day"
+    # On the days you travel, as a trip says (features §7b)
+    LIMIT_TRAVEL_DAY = "limit_travel_day"
     LIMIT_WEEK = "limit_week"
     LONGEST_TASK = "longest_task"
     PREFERRED = "preferred"
@@ -129,6 +131,13 @@ class LimitDayRule(_Parameters):
         return self
 
 
+class LimitTravelDayRule(_Parameters):
+    """At most so long of planned tasks on a day you set off or come back. Without the meetings, nor the breaks."""
+
+    kind: Literal[Kind.LIMIT_TRAVEL_DAY] = Kind.LIMIT_TRAVEL_DAY
+    minutes: DayMinutes
+
+
 class LimitWeekRule(_Parameters):
     """At most so long a week."""
 
@@ -163,6 +172,7 @@ Parameters = Annotated[
     | GapRule
     | NoGoRule
     | LimitDayRule
+    | LimitTravelDayRule
     | LimitWeekRule
     | LongestTaskRule
     | PreferredRule
@@ -222,6 +232,8 @@ def words(parameters: Parameters | OwnWordsRule) -> str:  # noqa: C901, PLR0911 
         case LimitDayRule():
             most = _long(parameters.minutes) if parameters.minutes else f"{parameters.tasks} tasks"
             return f"at most {most} a day"
+        case LimitTravelDayRule():
+            return f"at most {_long(parameters.minutes)} on a day you travel"
         case LimitWeekRule():
             return f"at most {_long(parameters.minutes)} a week"
         case LongestTaskRule():

@@ -20,8 +20,8 @@ When things may happen ([features §7](../spec/features/03-planning-and-time.md)
   [a person](people.md#when-they-can-be-reached), always in their own time zone, with the same ranges and dates.
   `GET /api/opening-hours` leaves out people's.
 - **Rules:** `rules`, one row each, whichever page set it, so `GET /api/rules` lists them all.
-  - A rule has a kind with typed parameters (`hours`, `gap`, `no_go`, `limit_day`, `limit_week`, `longest_task`,
-    `preferred`, `longest_without_break`, `break_per_hour`, and `own_words` for
+  - A rule has a kind with typed parameters (`hours`, `gap`, `no_go`, `limit_day`, `limit_travel_day`, `limit_week`,
+    `longest_task`, `preferred`, `longest_without_break`, `break_per_hour`, and `own_words` for
     [one in your own words](#rules-in-your-own-words)), a strength (`always`, `ask_first`, `when_possible`, the default)
     and what it applies to: a space, an item with everything under it, a mode, or everything.
   - The database checks the parameters of each kind too.
@@ -51,8 +51,9 @@ When things may happen ([features §7](../spec/features/03-planning-and-time.md)
   - `POST` to the same address answers it for hours not saved yet (`if_it_said`), and writes nothing: the form's "So it
     can happen".
 - **Defaults:** `scheduling.start` writes them as rows with the user's first passkey: the windows Work, Deep work and
-  Personal, the first two for work (which [routines](routines.md#when-it-runs) follow), and the three rules of D85.
-  `starting.py` alone holds their values. Nothing else runs it.
+  Personal, the first two for work (which [routines](routines.md#when-it-runs) follow), the three rules of D85, and 2
+  hours of tasks on [a day you travel](trips.md#what-a-trip-changes-in-your-plan). `starting.py` alone holds their
+  values. Nothing else runs it.
 - **Refusals:** bad ranges and parameters answer 422 with the `type` of what is wrong (`range_order`, `ranges_overlap`,
   `date_twice`, `no_hours`, `time_of_day`, `zone_of_fixed`, `one_limit`, `whole_range`, `one_scope`, or Pydantic's own).
 - **Undo:** `windows`, `opening_hours` and `rules` have a `revision`, raised with each change of their hours or
@@ -136,9 +137,9 @@ call it.
 A daily limit that is "when possible" gives way for urgent work only
 ([features §7](../spec/features/03-planning-and-time.md), [D205](../spec/decisions/d201-d250.md)).
 
-- **Which limits:** every rule of the kind `limit_day` with that strength, on everything or on some tasks, for a whole
-  day or its evening, in time or in tasks (`Limit.only_for_urgent`, set by `rules.py`). One that is "ask first" or
-  "always" holds as it says, and a weekly limit "when possible" gives way as any soft rule.
+- **Which limits:** every rule of the kind `limit_day` or `limit_travel_day` with that strength, on everything or on
+  some tasks, for a whole day or its evening, in time or in tasks (`Limit.only_for_urgent`, set by `rules.py`). One that
+  is "ask first" or "always" holds as it says, and a weekly limit "when possible" gives way as any soft rule.
 - **For whom** (`Rank.may_go_over`): what is urgent by its priority, overdue, or due too soon to wait for the next
   weeks, and what such work waits for. Any other task is never put over the limit: it is left out, with the reason
   `full`, or `rules` when it is longer than the limit by itself.
@@ -209,6 +210,30 @@ like the others, of the kind `own_words` (migration 0099): your words, the scrip
   no second run, and rules that never end, take all memory or answer something else),
   `tests/test_planning_rule_scripts.py` (what a script may be, and the solver on random answers).
 
+## The timeline
+
+`GET /api/plan/timeline` ([features §19b](../spec/features/09-views-and-channels.md), D220) answers a project's
+items, or those of a filter (space, label, owner, goal), over time, for [the timeline](web-plan.md#the-timeline):
+`jess/commands/planning/timeline.py`. It changes nothing.
+
+- **The items:** the open ones, those done in the last 7 days, and the projects they are in. Goals aren't there.
+- **When** (`starts_at`, `ends_at`): from the first of its blocks of today or later to the last one; a day alone
+  also has `on_date`. Null: no time yet; a block of a day gone by plans nothing.
+  - While it waits, from then until the day to chase, or now once that has passed.
+  - Once done, from its last block begun to when it was done.
+  - Something with items under it and no time of its own has that of those not done.
+- **`after`:** what it, or something it is in, comes after, each with whether it is done.
+- **How far it can slip** (`latest`, `slack.py`, pure): the latest it can end before something is late, and whose due
+  date or held time says so, worked out back from the end over every open item, those outside the filter too.
+  - It ends by its own due date, by that of all it is in, and early enough for each item after it, which takes its
+    planned time, or its [length](#what-is-learned) while it has none.
+  - One after it may slip too, up to its own latest end. A pinned block, or one on a day alone, never moves: what comes
+    before it ends by its start.
+  - Null when no due date and no held time follows: nothing says when it has to end.
+  - It counts time alone, not whether your windows and calendars leave room there: a replan does.
+- **Tests:** `tests/test_slack.py` (a chain, two that meet, a blocker without a date, held times, what things are in),
+  `tests/test_timeline.py`.
+
 ## What is learned
 
 How long things take you, and how much you get done ([features §9c](../spec/features/04-delegation.md),
@@ -223,7 +248,7 @@ How long things take you, and how much you get done ([features §9c](../spec/fea
     much of it was over when it was done, the wrap's answer, and how often its blocks were moved, resized, split,
     slipped, or taken by an event.
   - `day_times`: where each past day's time went: done, slipped, slipped with an event in its place, and the minutes of
-    meetings. A day your calendars don't tell stays as it was.
+    meetings, of which [time off](time-off.md) is none. A day your calendars don't tell stays as it was.
   - `block_changes`: each block you move or give another length, in Jess or in Google, written and undone with the
     change itself (`changes.py`). A shorter block of a task that can be split is a split: it says nothing of the task's
     length.
@@ -249,12 +274,12 @@ How long things take you, and how much you get done ([features §9c](../spec/fea
   your daily limit. Each is less a buffer, a quarter of how far apart the lengths were, 20% at most. With nothing
   learned there is none of them, and no daily limit on the whole day and everything means none either.
 - **Days left out:** another part registers a function with `leave_out`, which gives the days nothing is learned from.
-  None does yet.
+  [Trips](trips.md#what-a-trip-changes-in-your-plan) do.
 - **The API:** `GET /api/plan/learned` has the usual day, what it is planned up to, and each ratio, with how many days
   or tasks each rests on.
 - **Tests:** `tests/test_pace.py` (ten weeks of writing that takes half as long again, one very late task, and property
   tests of the bounds), `tests/test_pace_plan.py` (from a block made longer to the next plan, an event in a task's
   place, a day filled up to what gets done).
 
-**Not yet:** days of overtime left out of what is learned ([tech §3.9](../spec/technical/03-time.md)), days off and
-trips left out (M17), and their screens.
+**Not yet:** days of overtime left out of what is learned ([tech §3.9](../spec/technical/03-time.md)), days off left out
+(M17), and their screens.

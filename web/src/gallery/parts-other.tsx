@@ -12,14 +12,14 @@ import { PencilImage } from "@/components/pencil-image";
 import { Segmented } from "@/components/segmented";
 import { Chip, Line, Lines, Meter, Warning } from "@/components/surfaces";
 import { Switch } from "@/components/switch";
-import { TimelineGraph } from "@/components/timeline";
 import { Week } from "@/components/week";
-import { CONNECTIONS, DAY, STEPS, TABS, WEEK } from "@/gallery/data";
+import { CONNECTIONS, DAY, TABS, WEEK } from "@/gallery/data";
 import { Part } from "@/gallery/frame";
 import { MeasureCharts } from "@/gallery/parts-chart";
 import { NoteParts } from "@/gallery/parts-found";
 import { ImportParts } from "@/gallery/parts-import";
 import { Listens } from "@/gallery/parts-listen";
+import { Timelines } from "@/gallery/parts-timeline";
 import { toggle } from "@/gallery/state";
 
 const ignore = () => undefined;
@@ -208,14 +208,7 @@ export function States() {
           </span>
         </div>
       </Part>
-      <Part name="Timeline graph">
-        <div className="card">
-          <TimelineGraph
-            label="Boiler: get quotes, then compare and ask the landlord, then book"
-            steps={STEPS}
-          />
-        </div>
-      </Part>
+      <Timelines />
     </>
   );
 }

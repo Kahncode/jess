@@ -45,6 +45,7 @@ from jess.commands.scheduling.scope import ScopeView
 from jess.commands.series.views import SeriesView
 from jess.commands.settings import SettingsView
 from jess.commands.spaces import SpaceListed
+from jess.commands.time_off.off import Off
 
 
 class Whose(StrEnum):
@@ -122,6 +123,8 @@ DECLARED: dict[type[BaseModel], Declared] = {
     LabelListed: Declared(Whose.NAME),
     SpaceListed: _YOURS,
     DayWindow: _YOURS,
+    # Its title may be a shared calendar's; the space is yours
+    Off: Declared(Whose.OUTSIDE, frozenset({"space"})),
     ScopeView: _ITEM,
     SettingsView: _YOURS,
     # Their names are those of your pages, which a run may have made

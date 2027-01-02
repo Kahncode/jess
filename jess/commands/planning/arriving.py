@@ -22,10 +22,13 @@ from jess.commands.planning.beside import Conflict, conflicts_among
 from jess.commands.planning.gathering import Horizon, in_weeks, task_block
 from jess.commands.planning.result import RefusedError
 from jess.commands.planning.sources import read_blocks
-from jess.commands.planning.taken import taken_time
+from jess.commands.planning.taken import for_every_space, taken_time
 from jess.commands.planning.tasks import Wanted, read_wanted
+from jess.commands.scheduling import spans
 from jess.commands.series import clock
+from jess.commands.time_off.off import off_times
 from jess.commands.zones import NoTimeZoneError
+from jess.db.models import Item
 from jess.db.planning_models import NewTask, PlanRun, SeenConflict
 from jess.db.user import require_user
 from jess.jobs import defer_at
@@ -136,7 +139,11 @@ async def _on_something_new(session: AsyncSession, horizon: Horizon, now: dateti
     here = [each for each in blocks if in_weeks(each, horizon)]
     if not here:
         return False
-    found = conflicts_among(here, await taken_time(session, horizon.starts_at, horizon.ends_at), now)
+    busy = for_every_space(await taken_time(session, horizon.starts_at, horizon.ends_at))
+    off = await off_times(session, spans.Span(horizon.starts_at, horizon.ends_at), horizon.zone)
+    query = select(Item.id, Item.space_id).where(Item.id.in_({each.item_id for each in here}))
+    spaces = {item_id: off.of(space_id) for item_id, space_id in await session.execute(query)}
+    found = conflicts_among(here, busy, now, spaces)
     return not {each.key for each in found} <= await seen(session, now)
 
 

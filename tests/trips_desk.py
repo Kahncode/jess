@@ -19,9 +19,12 @@ from tests.mail_sorting_desk import SortingMail
 
 PARIS, LISBON = ZoneInfo("Europe/Paris"), ZoneInfo("Europe/Lisbon")
 # That an event was read for trips, which a run notes
-READ_FOR_TRIPS: LiteralString = (
-    "INSERT INTO trip_looks (event_id, user_id, digest, looked_at)"
-    " SELECT id, user_id, repeat('0', 64), now() FROM calendar_events LIMIT 1"
+READ_FOR_TRIPS: tuple[LiteralString, ...] = (
+    (
+        "INSERT INTO trip_looks (event_id, user_id, digest, looked_at)"
+        " SELECT id, user_id, repeat('0', 64), now() FROM calendar_events LIMIT 1"
+    ),
+    "INSERT INTO trip_asks (trip_id, user_id, run_id) SELECT t.id, t.user_id, r.id FROM trips t, runs r LIMIT 1",
 )
 
 
@@ -61,6 +64,9 @@ class TripsDesk:
 
     async def look(self, *answers: Reply) -> None:
         """The routine, with what the model says each time it is asked."""
+        # Whether what was put for whole days is time off is asked apart, after the sync: not here
+        self.mail.models.answers = [calls("final_result", time_off=False)]
+        await self.mail.work()
         self.mail.models.answers = list(answers)
         async with self.mail.session() as session:
             await ROUTINE.script(session)

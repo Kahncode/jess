@@ -149,8 +149,10 @@ async def read_wanted(session: AsyncSession, first: date, weeks: int, zone: Zone
     # The dropped ones count for nothing; the finished ones took some of the time of what they are under
     query = select(*columns, *more).where(Item.status != Status.DROPPED).order_by(Item.id)
     rows = {row.id: row for row in await session.execute(query)}
-    items = _Items(rows, await _objectives(session, first, weeks), await _blockers(session), await asked_about(session))
-    repeating = await _occurrences(session)
+    items = _Items(
+        rows, await _objectives(session, first, weeks), await read_blockers(session), await asked_about(session)
+    )
+    repeating = await read_occurrences(session)
     planned, ratios = items.planned(repeating), await read_ratios(session)
     return [
         _wanted(items, rows[each], repeating.get(each), planned, zone, ratios)
@@ -209,7 +211,8 @@ async def _objectives(session: AsyncSession, first: date, weeks: int) -> dict[UU
     return {each: Objective.CARRIED_OVER if each in before else Objective.THIS_WEEK for each in here}
 
 
-async def _blockers(session: AsyncSession) -> dict[UUID, set[UUID]]:
+async def read_blockers(session: AsyncSession) -> dict[UUID, set[UUID]]:
+    """What each item comes after, by its own links, finished or not."""
     found: dict[UUID, set[UUID]] = defaultdict(set)
     query = select(ItemLink.from_item_id, ItemLink.to_item_id).where(ItemLink.kind == "blocks")
     for blocker, blocked in await session.execute(query):
@@ -217,7 +220,7 @@ async def _blockers(session: AsyncSession) -> dict[UUID, set[UUID]]:
     return found
 
 
-async def _occurrences(session: AsyncSession) -> dict[UUID, Any]:
+async def read_occurrences(session: AsyncSession) -> dict[UUID, Any]:
     """Each repeating item's current occurrence, its oldest open one, or None."""
     repeating = select(Series.item_id).where(Series.stopped_at.is_(None))
     found: dict[UUID, Any] = dict.fromkeys((await session.execute(repeating)).scalars())

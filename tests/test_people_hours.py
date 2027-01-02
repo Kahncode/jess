@@ -21,8 +21,9 @@ from jess.commands.brain.paths import PageKind
 from jess.commands.people.hours import ClaimPersonHours, SetPersonHours
 from jess.commands.people.items import SetItemPeople
 from jess.commands.people.views import at_page
+from jess.commands.planning.allowed import where_allowed
 from jess.commands.planning.result import DidNotFit
-from jess.commands.planning.rules import as_spans, where_allowed
+from jess.commands.planning.rules import as_spans
 from jess.commands.planning.runs import PlanRunView
 from jess.commands.scheduling.can_happen import Book
 from jess.commands.scheduling.hours import Hours, WeeklyRange
@@ -32,6 +33,7 @@ from jess.commands.scheduling.parts import NamedPerson, Side
 from jess.commands.scheduling.spans import Span
 from jess.commands.scheduling.windows import WindowView
 from jess.commands.series.engine import ZoneMode
+from jess.commands.time_off.off import OffTimes
 from jess.db.database import Database
 from jess.db.people_models import Person
 from jess.settings import JessSettings
@@ -100,7 +102,8 @@ def test_a_call_with_two_people_is_only_where_both_and_you_can(
     book = Book(ZoneInfo(you.zone), [window], HoursRules(), openings, Span(starts_at, ends_at))
     call = Placed(uuid7(), uuid7(), None, None, (), people)
 
-    task = solver.Task(id=call.id, minutes=60, allowed=as_spans(where_allowed(book, call)))
+    allowed = as_spans(where_allowed(book, call, OffTimes()))
+    task = solver.Task(id=call.id, minutes=60, allowed=allowed)
     plan = solve(Week(period=solver.Span(starts_at=starts_at, ends_at=ends_at), now=starts_at, tasks=(task,)))
 
     quarters = [starts_at + _QUARTER * index for index in range((ends_at - starts_at) // _QUARTER)]

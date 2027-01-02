@@ -20,7 +20,7 @@ plan, First use).
 5. Show words that may be someone else's (an email, an event, a name) as text, and a link that comes with them with
    `<OutsideLink>` (`web/src/components/outside-link.tsx`): it is a link only at an `https` address.
 
-`web/src/routes/activity/screen.tsx` is the example; `web/src/routes/projects/screen.tsx` has a second address. Test the
+`web/src/routes/activity/screen.tsx` is the example; `web/src/routes/projects/screen.tsx` has three addresses. Test the
 screen through the router (`renderAt` of `web/src/test/app.tsx`, with `serve` and `fakeEventSource` of
 `web/src/test/fakes.ts`).
 

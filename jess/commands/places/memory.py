@@ -45,7 +45,7 @@ class PlaceMemory:
     """One for each process, or for each piece of work. What Google Maps doesn't know is remembered too, as None."""
 
     def __init__(self) -> None:
-        self._at_address = Kept[str, Position | None]()
+        self._at_address = Kept[tuple[str, Position | None], Position | None]()
         self._at_id = Kept[str, Position | None]()
         self._shown = Kept[tuple[str, str | None], FoundPlace | None]()
 
@@ -59,7 +59,7 @@ class PlaceMemory:
             first = next(iter(await places.suggest(address, lookup, near=near)), None)
             return await places.locate(first.external_id, lookup) if first else None
 
-        return await self._at_address.get(address, now, ask)
+        return await self._at_address.get((address, near), now, ask)
 
     async def at_id(self, places: PlacesProvider, ref: str, now: datetime) -> Position | None:
         """Where a place of Google Maps is. Never by its words: a search could find another place."""

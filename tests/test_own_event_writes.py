@@ -1,14 +1,18 @@
 """Your own events (tech §5.1, D119): `secrets` changes one only as you allowed, whatever `jess` says of the request."""
 
+import base64
+import json
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from jess_secrets.errors import EffectNotAllowedError, RefusedAddressError
-from shared.calendar_contract import EventChange, EventTime, OwnEventAction
+from shared.calendar_contract import EventChange, EventTime, OwnEventAction, event_target
 from shared.effect_contract import Claim, Level, TrustRule, TrustRules
 from tests.own_event_writes_desk import (
+    API,
     END,
     EVERYBODY,
     MOVE,
@@ -16,6 +20,7 @@ from tests.own_event_writes_desk import (
     SAM,
     SHARED,
     SPACE,
+    START,
     TIMES,
     USER,
     WITH_GUESTS,
@@ -121,3 +126,51 @@ async def test_an_undo_needs_a_grant_of_its_own(desk: Desk) -> None:
     with pytest.raises(RefusedAddressError):
         await desk.move("dentist", claim)
     assert await desk.move("dentist", await desk.yes(claim)) == 200
+
+
+DECLINES_NOBODY = {"eventType": "outOfOffice", "outOfOfficeProperties": {"autoDeclineMode": "declineNone"}}
+ON_DAYS = {"start": {"date": "2027-01-04"}, "end": {"date": "2027-01-05"}}
+OFF = EventChange(title="Away", starts=EventTime(at=START), ends=EventTime(at=END), out_of_office=True)
+NOT_ASKED: dict[str, tuple[str, dict[str, Any], dict[str, Any]]] = {
+    "declining your meetings": (
+        "primary",
+        {"outOfOfficeProperties": {"autoDeclineMode": "declineAllConflictingInvitations"}},
+        {},
+    ),
+    "not saying that it declines nobody": ("primary", {"outOfOfficeProperties": None}, {}),
+    "on whole days": ("primary", ON_DAYS, {}),
+    "with a guest": ("primary", {"attendees": [{"email": SAM}]}, {}),
+    "in another calendar": (WORK, {}, {}),
+    "of another kind": ("primary", {"eventType": "focusTime"}, {}),
+    "under a yes to an ordinary event": ("primary", {}, {"action": OwnEventAction.CREATE}),
+}
+
+
+def away(desk: Desk, calendar: str, **given: Any) -> Claim:  # noqa: ANN401
+    target = event_target(calendar, None, OFF.starts)
+    said = {"action": OwnEventAction.CREATE_TIME_OFF, "target": target, "version": None, "event": OFF}
+    return desk.claim("dentist", **said | given)
+
+
+async def create(desk: Desk, calendar: str, claim: Claim | None, **more: Any) -> int:  # noqa: ANN401
+    body = {"id": "0123456789", "summary": "Away"} | TIMES | DECLINES_NOBODY | more
+    url, content = f"{API}/{calendar}/events?{NOBODY}", base64.b64encode(json.dumps(body).encode())
+    return await desk.bench.send(desk.account, method="POST", url=url, headers={}, body=content, effect=claim)
+
+
+async def test_an_out_of_office_is_yours_alone_and_declines_nobody(desk: Desk) -> None:
+    desk.bench.google.accounts["1001"].for_work = True
+    assert await create(desk, "primary", await desk.yes(away(desk, "primary"))) == 200
+    with pytest.raises(RefusedAddressError):
+        await create(desk, "primary", None, id="1234567890")
+    assert desk.sent == 1
+
+
+@pytest.mark.parametrize("why", NOT_ASKED)
+async def test_no_other_out_of_office_leaves(desk: Desk, why: str) -> None:
+    desk.bench.google.accounts["1001"].for_work = True
+    calendar, more, claimed = NOT_ASKED[why]
+    # Even with a yes to exactly what was claimed
+    with pytest.raises(RefusedAddressError):
+        await create(desk, calendar, await desk.yes(away(desk, calendar, **claimed)), **more)
+    assert desk.sent == 0

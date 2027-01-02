@@ -5,8 +5,8 @@ The calendars were synced just before (`replanning`). Read twice for one moment 
 equal: that is how a plan made meanwhile is known to be still right.
 """
 
-from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Collection, Mapping
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -14,14 +14,14 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.busy import BusyRange
 from jess.commands.objectives.weeks import WEEK, in_formats
+from jess.commands.planning.away import kept_off, until_home
 from jess.commands.planning.blocks import BlockNow
 from jess.commands.planning.capacity import read_capacity
 from jess.commands.planning.lengths import lengths, lengths_later
 from jess.commands.planning.rules import Hours, as_spans, read_hours
 from jess.commands.planning.sources import read_blocks, read_titles
-from jess.commands.planning.taken import avoided_times, taken_time
+from jess.commands.planning.taken import as_busy, for_every_space, taken_time
 from jess.commands.planning.tasks import Wanted, read_wanted
 from jess.commands.planning.trips import Places, read_places
 from jess.commands.scheduling import spans
@@ -114,6 +114,8 @@ class Gathered:
     places: Places
     # What your calendars have, never a trip Jess worked out: the week's taken time has those too, once it has travel
     events: tuple[Busy, ...]
+    # When the space of each item is off, for those whose space ever is
+    off: Mapping[UUID, tuple[spans.Span, ...]] = field(default_factory=dict)
 
 
 async def gather(  # noqa: PLR0913, PLR0917 - what a run is asked for
@@ -132,7 +134,6 @@ async def gather(  # noqa: PLR0913, PLR0917 - what a run is asked for
     Raises `UnansweredError` when a rule in your own words wasn't asked about this week yet (`own_answers.answered`).
 
     `week_asked`: plan from that week on, by its first day. What is planned before it stays, and nothing is added there.
-
     `keep_day`: this day is to be kept to your limit, whatever is urgent.
 
     `own_words`: with your rules in your own words. Without, none has to be asked, and nothing may be placed.
@@ -141,7 +142,7 @@ async def gather(  # noqa: PLR0913, PLR0917 - what a run is asked for
     first = horizon.first if week_asked is None else max(horizon.first, await in_formats(session, week_asked))
     from_at = max(now, comes_at(first, None, horizon.zone))
     weeks = max(1, (horizon.next - first) // WEEK)
-    every = {each.id: each for each in await read_wanted(session, first, weeks, horizon.zone)}
+    every = await until_home(session, await read_wanted(session, first, weeks, horizon.zone), now)
     blocks = await read_blocks(session, every, horizon.starts_at, now.astimezone(horizon.zone).date())
     minutes = lengths(list(every.values()), blocks, horizon.ends_at, now, skipped=lambda each: _later(each, horizon))
     # Never moved; or to do, with nothing to plan in these weeks: you put it on a day, or moved the rest to a later week
@@ -149,23 +150,25 @@ async def gather(  # noqa: PLR0913, PLR0917 - what a run is asked for
     movable = _movable(blocks, staying, held, horizon, from_at) if focus is None else ()
     staying_blocks = tuple(each for each in blocks if each not in movable and in_weeks(each, horizon))
     fixed = tuple(task_block(each) for each in staying_blocks)
-    further = _further(every, blocks, horizon, now) if focus is None else {}
+    later = lengths_later(list(every.values()), blocks, horizon.ends_at, now, lambda each: _later(each, horizon))
+    further = later if focus is None else {}
     if focus is not None:
         minutes = _only(focus, minutes, fixed, now)
     until = _look_until(every, horizon, now)
     ids = {*minutes, *(each.task_id for each in fixed)}
-    busy = await taken_time(session, horizon.starts_at, until)
+    events = await taken_time(session, horizon.starts_at, until)
     every_id = {*ids, *further}
     kept = {"keep_day": keep_day, "own_words": own_words}
-    hours = await read_hours(session, every_id, horizon.days, until, now, horizon.zone, busy, **kept)
+    hours = await read_hours(session, every_id, horizon.days, until, now, horizon.zone, events, **kept)
+    busy = for_every_space(events)
     taken = spans.merged(spans.Span(each.starts_at, each.ends_at) for each in busy)
     within = spans.Span(from_at, max(from_at, until)) if from_at > now else None
-    room = _Room(every, hours.allowed, horizon, taken, await avoided_times(session, now), within)
+    room = _Room(every, hours.allowed, horizon, taken, await kept_off(session, now), within)
     week = Week(
         period=Span(starts_at=horizon.starts_at, ends_at=horizon.ends_at),
         now=now,
         tasks=room.tasks(minutes),
-        busy=_as_busy(busy),
+        busy=as_busy(busy),
         pinned=fixed,
         current=tuple(task_block(each) for each in movable if each.item_id in minutes),
         rules=(*hours.rules, *await read_capacity(session, every, horizon.days, horizon.zone)),
@@ -174,19 +177,8 @@ async def gather(  # noqa: PLR0913, PLR0917 - what a run is asked for
     titles = await read_titles(session, {*ids, *(each.item_id for each in movable)})
     places = await read_places(session, week, {each.id: each.item_id for each in movable})
     left = room.tasks(further)
-    return Gathered(
-        horizon, week, left, every, titles, movable, staying_blocks, hours.origins, hours.unmet, places, week.busy
-    )
-
-
-def _further(every: dict[UUID, Wanted], blocks: Sequence[BlockNow], horizon: Horizon, now: datetime) -> dict[UUID, int]:
-    return lengths_later(list(every.values()), blocks, horizon.ends_at, now, lambda each: _later(each, horizon))
-
-
-def _as_busy(taken: Collection[BusyRange]) -> tuple[Busy, ...]:
-    return tuple(
-        Busy(starts_at=each.starts_at, ends_at=each.ends_at, is_meeting=not each.out_of_office) for each in taken
-    )
+    what = (horizon, week, left, every, titles, movable, staying_blocks)
+    return Gathered(*what, hours.origins, hours.unmet, places, week.busy, hours.off)
 
 
 def _later(wanted: Wanted, horizon: Horizon) -> bool:

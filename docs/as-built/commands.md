@@ -217,9 +217,16 @@ In `jess/commands/`. Every write goes through a command.
 | `trips.change` | [trips](trips.md) |
 | `trips.remove` | [trips](trips.md) |
 | `trips.follow` | actor Jess: [trips](trips.md) |
+| `trips.hold` | actor Jess: [trips](trips.md) |
 | `trips.close_cards` | actor Jess: [trips](trips.md) |
 | `trips.answer` | its card's answer: [trips](trips.md) |
+| `trips.answer_waits` | its card's answer: [trips](trips.md) |
 | `trips.follow_device` | its card's answer: [trips](trips.md) |
+| `time_off.record` | [time off a run added](effects.md#time-off) |
+| `time_off.follow` | actor Jess: [time off](time-off.md) |
+| `time_off.close_found` | actor Jess: [time off](time-off.md) |
+| `time_off.answer` | its card's answer: [time off](time-off.md) |
+| `holidays.*` | [public holidays](time-off.md#public-holidays) |
 
 ### Accounts, effects, runs and skills
 

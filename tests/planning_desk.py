@@ -21,6 +21,7 @@ from jess.commands.planning.replanning import plan
 from jess.commands.planning.runs import PlanRunView, read_run
 from jess.commands.planning.starting import start_replan
 from jess.commands.scheduling.windows import AddWindow
+from jess.commands.trips.commands import AddTrip
 from jess.db.database import Database
 from jess.db.models import PlannedBlock
 from jess.jobs import Work
@@ -29,7 +30,7 @@ from tests.calendar_copy import NOW
 from tests.calendar_desk import Desk, calendar_desk
 from tests.conftest import write_headers
 from tests.fake_calendar import ME, event
-from tests.items import item, run, space
+from tests.items import item, run
 
 BRUSSELS = ZoneInfo("Europe/Brussels")
 
@@ -37,6 +38,12 @@ BRUSSELS = ZoneInfo("Europe/Brussels")
 def at(day: int, hour: int, minute: int = 0) -> datetime:
     """In December 2026, where you live. It is Thursday the 24th, 11:00."""
     return datetime(2026, 12, day, hour, minute, tzinfo=BRUSSELS)
+
+
+def a_trip(starts_at: datetime, ends_at: datetime | None, **more: Any) -> AddTrip:  # noqa: ANN401
+    """To Lisbon, in home's time, so that every hour of a test is home's."""
+    given = {"place": "Lisbon", "time_zone": "Europe/Lisbon", "home_time": True}
+    return AddTrip.model_validate(given | {"starts_at": starts_at, "ends_at": ends_at} | more)
 
 
 @dataclass
@@ -60,8 +67,9 @@ class PlanningDesk:
 
     async def task(self, title: str, minutes: int | None = 60, **fields: Any) -> UUID:  # noqa: ANN401
         async with self.work.transaction() as session:
-            self.space = self.space or await space(session, "Work")
-            self.ids[title] = (await item(session, title, estimate_min=minutes, space_id=self.space, **fields)).id
+            # That of the account, so its time off is theirs
+            self.space = self.space or self.api.space
+            self.ids[title] = (await item(session, title, estimate_min=minutes, **{"space_id": self.space} | fields)).id
         return self.ids[title]
 
     async def run[T](self, command: Command[T]) -> T:
