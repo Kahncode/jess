@@ -115,6 +115,8 @@ MAIL = {
     "mail_write": {"decisions.raise", "effects.request"},
     "message_hand_off": {"decisions.raise"},
 }
+# Gmail's automatic reply, as you ask in a chat: always a card
+AUTO_REPLY = dict.fromkeys(("mail_auto_reply", "mail_auto_reply_off"), frozenset({"effects.request"}))
 # Starts the reader on a file or a thread, which proposes on a card
 GO_THROUGH = {"sources_go_through": frozenset[str]()}
 # Code and the files of the task, in the sandbox. None is a way out by itself: a program reaches the hosts you allowed
@@ -122,8 +124,7 @@ GO_THROUGH = {"sources_go_through": frozenset[str]()}
 CODE = dict.fromkeys(("code_git", "code_run", "files_add", "files_write"), frozenset({"decisions.raise_approval"})) | {
     "files_list": frozenset[str](),
     "files_read": frozenset[str](),
-    # A file of its own project, put with those of the task
-    "project_files_take": frozenset({"decisions.raise_approval"}),
+    "project_files_take": frozenset({"decisions.raise_approval"}),  # A file of its own project, put with the task's
 }
 # A file of its own project, a new version of one it read. Where others see it, and an answer to them: an effect
 PROJECT_FILES = {
@@ -265,6 +266,7 @@ AGENT_RUNS: dict[str, Tools | None] = {
     | CHANGE_ROUTINES
     | REVIEW
     | MAIL
+    | AUTO_REPLY
     | GO_THROUGH
     | HANDS_OVER
     | ON_TASKS

@@ -3,9 +3,11 @@
 from collections.abc import Mapping
 from datetime import date
 
+from jess.providers.auto_reply import AutoReplyProvider
 from jess.providers.calendars import CalendarProvider
 from jess.providers.contacts import ContactsProvider
 from jess.providers.files import FilesProvider
+from jess.providers.google.auto_reply import GoogleAutoReply
 from jess.providers.google.calendars import GoogleCalendars
 from jess.providers.google.contacts import GoogleContacts
 from jess.providers.google.drive import GoogleDrive
@@ -55,6 +57,12 @@ def mail_of(provider: Provider, link: Link, project: str, labels: Mapping[MailLa
             return GoogleMail(link, project, labels)
 
 
+def auto_reply_of(provider: Provider, link: Link, project: str) -> AutoReplyProvider:
+    match provider:
+        case Provider.GOOGLE:
+            return GoogleAutoReply(link, project)
+
+
 def places_of(link: Link) -> PlacesProvider:
     """The one that looks places up, with your Google Maps key: `link` sends it."""
     return GooglePlaces(link)
@@ -91,3 +99,10 @@ def mail_page(provider: Provider, thread_id: str, address: str) -> str:
     match provider:
         case Provider.GOOGLE:
             return page_for(f"https://mail.google.com/mail/#all/{thread_id}", address)
+
+
+def auto_reply_page(provider: Provider, address: str) -> str:
+    """The provider's page where you set the automatic reply yourself."""
+    match provider:
+        case Provider.GOOGLE:
+            return page_for("https://mail.google.com/mail/#settings/general", address)

@@ -39,7 +39,7 @@ export function connection(id: string, more: Partial<Connection> = {}): Connecti
       { id: "c3", name: "Jess", color: "#7986cb", role: "owner", main: false, jess: true },
     ],
     mail: {
-      choice: { on: false, send: false, organize: false },
+      choice: { on: false, send: false, organize: false, auto_reply: false },
       problem: null,
       can_send: null,
       last_read_at: null,
@@ -182,6 +182,7 @@ export function connectionAnswers(fake: FakeConnections): Record<string, Answer>
         ...(choice.on ? (["mail_read", "mail_labels", "mail_drafts"] as const) : []),
         ...(choice.send ? (["mail_send"] as const) : []),
         ...(choice.organize ? (["mail_organize"] as const) : []),
+        ...(choice.auto_reply ? (["mail_auto_reply"] as const) : []),
       ];
       const missing = isSignedIn(now) ? needs.filter((each) => !now.granted.includes(each)) : [];
       return written(change(id, { missing, mail: { ...now.mail, choice } }));

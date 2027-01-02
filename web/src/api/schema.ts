@@ -12696,6 +12696,11 @@ export interface components {
          */
         MailChoice: {
             /**
+             * Auto Reply
+             * @default false
+             */
+            auto_reply: boolean;
+            /**
              * On
              * @default false
              */
@@ -14537,7 +14542,7 @@ export interface components {
          * @description What Jess asks an account for, in its own terms. Stored: never rename one.
          * @enum {string}
          */
-        Permission: "calendars_list" | "events_read" | "jess_calendar" | "own_events_write" | "contacts_read" | "mail_read" | "mail_labels" | "mail_drafts" | "mail_send" | "mail_organize" | "drive_files" | "drive_meet" | "drive_read" | "drive_write";
+        Permission: "calendars_list" | "events_read" | "jess_calendar" | "own_events_write" | "contacts_read" | "mail_read" | "mail_labels" | "mail_drafts" | "mail_send" | "mail_organize" | "mail_auto_reply" | "drive_files" | "drive_meet" | "drive_read" | "drive_write";
         /** PersonHistory */
         PersonHistory: {
             /** Contacts */

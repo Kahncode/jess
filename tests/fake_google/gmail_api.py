@@ -17,7 +17,7 @@ from tests.fake_google.synced import Item
 GMAIL_HOST = "gmail.googleapis.com"
 _PREFIX = "/gmail/v1/users/me/"
 READ, LABELS, DRAFTS, SEND = "gmail.readonly", "gmail.labels", "gmail.drafts", "gmail.send"
-MODIFY = "gmail.messages.modify"
+MODIFY, SETTINGS = "gmail.messages.modify", "gmail.settings.basic"
 # As short as the calendar's, so whoever reads one page only is caught
 _PAGE = 2
 type _Answer = Callable[[httpx2.Request, Mailbox, tuple[str, ...]], httpx2.Response]
@@ -174,6 +174,19 @@ def _send_draft(request: httpx2.Request, box: Mailbox, _ids: tuple[str, ...]) ->
     return httpx2.Response(200, json={"id": "sent"})
 
 
+def _vacation(_request: httpx2.Request, box: Mailbox, _ids: tuple[str, ...]) -> httpx2.Response:
+    return httpx2.Response(200, json=box.vacation)
+
+
+def _set_vacation(request: httpx2.Request, box: Mailbox, _ids: tuple[str, ...]) -> httpx2.Response:
+    asked = json.loads(request.content)
+    says = asked.get("responseSubject") or asked.get("responseBodyPlainText") or asked.get("responseBodyHtml")
+    if asked.get("enableAutoReply") and not says:
+        return refused(400, "invalidArgument", "A response subject or body is required")
+    box.vacation = {name: value for name, value in asked.items() if value}
+    return httpx2.Response(200, json=box.vacation)
+
+
 _ID = r"([^/]+)"
 _ROUTES: tuple[tuple[str, str, set[str], _Answer], ...] = (
     ("GET", "profile", {READ, DRAFTS}, _profile),
@@ -191,4 +204,6 @@ _ROUTES: tuple[tuple[str, str, set[str], _Answer], ...] = (
     ("DELETE", f"drafts/{_ID}", {DRAFTS}, _delete_draft),
     ("POST", "messages/send", {SEND}, _send_message),
     ("POST", "drafts/send", {SEND}, _send_draft),
+    ("GET", "settings/vacation", {READ, SETTINGS}, _vacation),
+    ("PUT", "settings/vacation", {SETTINGS}, _set_vacation),
 )

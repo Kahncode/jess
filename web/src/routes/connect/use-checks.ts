@@ -38,6 +38,7 @@ const LEFT_OUT: Record<Schemas["Permission"], GoogleProblem> = {
   mail_labels: "labels_left_out",
   mail_send: "sending_left_out",
   mail_organize: "organizing_left_out",
+  mail_auto_reply: "auto_reply_left_out",
 };
 
 const OFF: Record<Schemas["Api"], GoogleProblem> = {
@@ -88,6 +89,7 @@ function mailFound({ mail, connection }: Tried): Checked["found"] {
     ...(left.has("mail_labels") && { labels: "labels_left_out" }),
     ...asked("mail_send", "sending"),
     ...(choice.organize && asked("mail_organize", "organizing")),
+    ...(choice.auto_reply && asked("mail_auto_reply", "autoReply")),
   };
 }
 
