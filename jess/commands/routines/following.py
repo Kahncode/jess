@@ -77,4 +77,4 @@ def _still_to_come(holds: Holds, now: datetime, ran_at: datetime | None) -> bool
     return ran_at is None or ran_at < holds.moved_from
 
 
-follow_tables({"windows", "time_ranges", "settings", "made_routines", "routine_parts"}, follow_hours)
+follow_tables({"windows", "time_ranges", "settings", "trips", "made_routines", "routine_parts"}, follow_hours)

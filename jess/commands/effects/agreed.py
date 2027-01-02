@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.busy import BusyRefused, copied_busy_time
 from jess.commands.decisions.message import MeetingChecked
-from jess.commands.series.engine import NoTimeZoneError
+from jess.commands.zones import NoTimeZoneError
 from jess.db.calendar_models import CalendarEventRow, CalendarSync
 from jess.db.connection_models import CalendarRow
 from jess.db.mail_meeting_models import MailMeeting

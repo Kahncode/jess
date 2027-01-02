@@ -89,6 +89,7 @@ _READS = {
     "settings_": "your settings",
     "sources_": "your files",
     "spaces_": "your labels",
+    "trips_": "your trips",
 }
 # Every script with a tool starts in their folder
 _TASK_FILES = "the files of its task"

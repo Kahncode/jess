@@ -8,12 +8,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.briefing.evening import wrapped_day
 from jess.commands.briefing.mail import mail_is_connected
-from jess.commands.calendars.days import starts, zone_or_utc
+from jess.commands.calendars.days import starts
 from jess.commands.decisions.kinds import KINDS
 from jess.commands.decisions.templates import PAYLOAD
 from jess.commands.decisions.views import DecisionState
 from jess.commands.planning.settled import IN_THE_WAY, TASK
 from jess.commands.routines.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
+from jess.commands.zones import zone_or_utc
 from jess.db.models import Decision
 from jess.db.notification_models import NotificationKind
 

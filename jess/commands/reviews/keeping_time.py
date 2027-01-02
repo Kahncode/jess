@@ -247,6 +247,16 @@ async def _is_there(session: AsyncSession, row: ReviewTime) -> bool:
 
 
 follow_tables(
-    {"routines", "windows", "time_ranges", "settings", "made_routines", "routine_parts", "jess_calendars", "spaces"},
+    {
+        "routines",
+        "windows",
+        "time_ranges",
+        "settings",
+        "trips",
+        "made_routines",
+        "routine_parts",
+        "jess_calendars",
+        "spaces",
+    },
     queue_time,
 )

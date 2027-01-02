@@ -16,7 +16,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
 from pydantic_ai.messages import ModelMessage, ModelRequest, UserPromptPart
@@ -41,9 +40,9 @@ from jess.commands.decisions.views import item_space
 from jess.commands.library.listing import script_index, spaces_of
 from jess.commands.runs.leases import HeldRun
 from jess.commands.scheduling.rules import list_rules
-from jess.commands.settings import read_settings
 from jess.commands.skills.listing import skill_index
 from jess.commands.writing.interviews import interview_of, interview_so_far
+from jess.commands.zones import zone_or_utc
 from jess.db.chat_models import Chat, Message
 from jess.jobs import Work
 from jess.outside.gate import Gate
@@ -133,7 +132,7 @@ async def true_now(
     session: AsyncSession, chat: Chat, about: Sequence[str], history: Sequence[ModelMessage], now: datetime
 ) -> list[str]:
     """What changed since it was last given, the time always. `about`: what the chat is on (`about_now`)."""
-    zone = ZoneInfo((await read_settings(session)).home_time_zone or "UTC")
+    zone = await zone_or_utc(session)
     given = [now.astimezone(zone).strftime(f"It is %A %Y-%m-%d %H:%M, {zone.key}.")]
     # A rule may name anyone, or a calendar of any space
     rules = [] if chat.agent_key_id else [_block("scheduling rules", _json(await list_rules(session)))]

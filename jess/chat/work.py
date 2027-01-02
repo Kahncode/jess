@@ -30,7 +30,6 @@ from jess.chat.runs_of import live_work
 from jess.chat.store import ChatNotFoundError, lock_chat
 from jess.chat.work_reports import MADE_LENGTH, WorkEnded, WorkReport, shown_of, tell
 from jess.chat.work_waiting import cards_waited_for
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.decisions.views import database_now
 from jess.commands.layer import CommandError
 from jess.commands.models.roles import Role
@@ -38,6 +37,7 @@ from jess.commands.runs.agents import agent_job, queue_run
 from jess.commands.runs.leases import HeldRun, NewRun, RunKind, finish_in
 from jess.commands.runs.parking import Parked, carry_sources
 from jess.commands.runs.registry import Outcome, RunResult
+from jess.commands.zones import zone_or_utc
 from jess.db.chat_models import Chat, HandedWork
 from jess.db.fencing import RunStoppedError, check_fence
 from jess.db.pause import JessIsUpdatingError

@@ -25,7 +25,7 @@ from jess.commands.planning.sources import read_blocks
 from jess.commands.planning.taken import taken_time
 from jess.commands.planning.tasks import Wanted, read_wanted
 from jess.commands.series import clock
-from jess.commands.series.engine import NoTimeZoneError
+from jess.commands.zones import NoTimeZoneError
 from jess.db.planning_models import NewTask, PlanRun, SeenConflict
 from jess.db.user import require_user
 from jess.jobs import defer_at

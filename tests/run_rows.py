@@ -28,6 +28,7 @@ READS: dict[str, frozenset[str]] = dict.fromkeys(
         "search_sources",
         "settings_read",
         "spaces_list",
+        "trips_read",
     ),
     frozenset[str](),
 )
@@ -78,6 +79,10 @@ PLAN = {
 }
 # When a person can be reached, asked with a card, and how often to be in touch: only as you say, in a chat or a routine
 OF_PEOPLE = {"people_keep_in_touch": {"people.keep_in_touch"}, "people_propose_hours": {"decisions.raise_approval"}}
+# Where you are moves your hours, your routines and your reminders, so a trip is asked with a card, in a chat or a routine
+TRIPS = dict.fromkeys(
+    ("trips_propose_add", "trips_propose_change", "trips_propose_remove"), frozenset({"decisions.raise_approval"})
+)
 # A planning rule in your own words, asked with a card: only with words you wrote in the run's chat
 OWN_RULES = {"rules_propose_own_words": {"decisions.raise_approval"}}
 # What runs by itself changes on your yes. Only a chat asks, and never one that is a part of a routine
@@ -175,7 +180,7 @@ SUB_RUN: Tools = READS | ITEMS | CODE | SCRIPTS | SKILLS | SERVICE_READS | SERVI
 ADDS = WRITES_SCRIPTS | WRITES_SKILLS | CONNECTS
 UNWATCHED: Tools = SUB_RUN | ASKS | BRAIN | WAY_OUT | OFFERS | REACHES | ADDS | SERVICE_ACTIONS | LOOKS_UP
 # With your words in it
-WATCHED: Tools = UNWATCHED | PLAN | OF_PEOPLE | OWN_RULES | CORRECTS_SKILLS
+WATCHED: Tools = UNWATCHED | PLAN | OF_PEOPLE | TRIPS | OWN_RULES | CORRECTS_SKILLS
 # A script's own calls: these alone, of those it declares and the run that started it has. No program, and no file of
 # the task: its hosts are declared, never asked for by it
 IN_SCRIPTS: Tools = (
@@ -187,6 +192,7 @@ IN_SCRIPTS: Tools = (
     | OFFERS
     | PLAN
     | OF_PEOPLE
+    | TRIPS
     | CHANGE_ROUTINES
     | REVIEW
     | KEEP_IN_ROUTINE

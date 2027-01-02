@@ -8,7 +8,7 @@ Conditions and reminders (tech §3.3, §3.4; features §3, §8).
   code. The engine's own, written on every check, so the command layer doesn't record it.
 - `reminders`: a reminder on an item, at a time, a number of days before it's due, or when a condition fires. Its
   wake (`wakes.reminder_id`) is kept by database triggers from the reminder, its item, the item's open occurrence and
-  the home time zone, so every command and every undo moves it: none while the item is done, dropped, or Jess is
+  the time zone you are in, trips included, so every command and every undo moves it: none while the item is done, dropped, or Jess is
   paused on it (`jess_paused`), which holds it until it is back.
 """
 
@@ -154,12 +154,14 @@ class Reminder(Base):
     item_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("items.id"), index=True)
     kind: Mapped[str] = mapped_column(Text)
     at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # Before it's due: so many days before, at this local time, in the home zone (or a fixed series' own)
+    # Before it's due: so many days before, at this local time, where you are (or in a fixed series' zone)
     days_before: Mapped[int | None] = mapped_column(SmallInteger)
     time_of_day: Mapped[time | None] = mapped_column(Time)
     condition_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("conditions.id"))
     snoozed_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # For one before an item's due date, that moment on your clock: a trip that moves it never brings it again
+    last_local: Mapped[datetime | None] = mapped_column(DateTime)
     occurrence_id: Mapped[UUID | None] = mapped_column(Uuid)
     late_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at_column()

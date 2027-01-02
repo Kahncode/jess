@@ -51,6 +51,7 @@ from jess.db import (  # noqa: F401 - so `Base.metadata` holds every table
     review_models,
     slow_burn_models,
     together_models,
+    trip_models,
     web_models,
     work_offer_models,
     writing_models,
@@ -103,6 +104,7 @@ from jess.db.settings_models import Shortcut, UserSettings
 from jess.db.skill_models import SkillCheck, SkillRow, SkillUse
 from jess.db.source_models import SourceLink, SourceRow, SourceSegment
 from jess.db.time_models import Routine, Run, Wake
+from jess.db.trip_models import Trip, TripEvent, TripLook
 from jess.db.update_models import UpdateOffer, UpdateResult
 from jess.db.workspace_models import CodeHost, Workspace, WorkspaceRoom
 
@@ -201,6 +203,9 @@ __all__ = [
     "TimeRange",
     "ToolCall",
     "TravelRulesRow",
+    "Trip",
+    "TripEvent",
+    "TripLook",
     "TrustRuleRow",
     "UpdateOffer",
     "UpdatePause",

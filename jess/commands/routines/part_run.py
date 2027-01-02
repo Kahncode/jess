@@ -19,7 +19,6 @@ from pydantic import BaseModel, field_validator
 from sqlalchemy import select, update
 
 from jess.assistant import assistant_name
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.decisions.views import database_now
 from jess.commands.layer import CommandError
 from jess.commands.models.roles import Role
@@ -30,6 +29,7 @@ from jess.commands.runs.agents import agent_job
 from jess.commands.runs.leases import HeldRun, finish_in
 from jess.commands.runs.parking import Parked
 from jess.commands.runs.registry import Outcome, RunResult
+from jess.commands.zones import zone_or_utc
 from jess.db.fencing import RunStoppedError
 from jess.db.pause import JessIsUpdatingError
 from jess.db.routine_models import RoutineRun, RoutineRunPart

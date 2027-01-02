@@ -15,11 +15,11 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.items.common import ItemRef, Owner, Preset, Priority
 from jess.commands.items.next_step import Step, Tree, read_tree
 from jess.commands.series import clock
 from jess.commands.slow_burn.touches import Touch, Touched, added_by_work, read_touches
+from jess.commands.zones import zone_or_utc
 from jess.db.models import Space
 from jess.db.series_models import Series
 from jess.db.slow_burn_models import SlowBurn
@@ -105,7 +105,7 @@ async def _read(session: AsyncSession) -> _Known:
     marks = await session.execute(select(SlowBurn.item_id, SlowBurn.passed_over, SlowBurn.left_alone))
     return _Known(
         tree=await read_tree(session),
-        touches=await read_touches(session, zone),
+        touches=await read_touches(session),
         spaces=frozenset(spaces),
         repeating=frozenset(repeating),
         marks={item_id: (passed_over, left_alone) for item_id, passed_over, left_alone in marks},

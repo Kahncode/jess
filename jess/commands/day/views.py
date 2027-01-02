@@ -11,17 +11,16 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.busy import BusyRefused, copied_busy_time
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.calendars.views import CalendarEventView, CalendarHealth, read_period
 from jess.commands.day.finished import Finished, read_finished
 from jess.commands.items.common import Preset, Status
 from jess.commands.items.projects import project_of
 from jess.commands.scheduling import spans
 from jess.commands.scheduling.windows import list_windows
-from jess.commands.series.engine import NoTimeZoneError
 from jess.commands.series.rules import comes_at
 from jess.commands.series.views import OccurrenceView, current_occurrences
 from jess.commands.travel.views import TripView, read_trips
+from jess.commands.zones import NoTimeZoneError, zone_or_utc
 from jess.db.item_models import Item
 from jess.db.planning_models import PlannedBlock
 from jess.providers.events import Period

@@ -15,10 +15,10 @@ from sqlalchemy import ColumnElement, and_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
-from jess.commands.conditions.words import zone
 from jess.commands.layer import Actor, Command, CommandError, Done, execute
 from jess.commands.series import clock
 from jess.commands.spaces import SpaceNotFoundError
+from jess.commands.zones import zone_or_utc
 from jess.db.models import Space
 
 
@@ -47,7 +47,7 @@ async def pause_values(session: AsyncSession, until: date | None) -> dict[str, o
     """The columns of a pause until that day starts at home, or until resumed. A day not after today is refused."""
     if until is None:
         return {"paused": True, "paused_until": None}
-    home = await zone(session)
+    home = await zone_or_utc(session)
     if until <= clock.now().astimezone(home).date():
         raise PauseOverError
     return {"paused": True, "paused_until": datetime.combine(until, time(), home)}
@@ -59,13 +59,13 @@ _DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 async def day(session: AsyncSession, at: datetime) -> str:
     """The day at home: "Mon 04/01"."""
-    local = at.astimezone(await zone(session))
+    local = at.astimezone(await zone_or_utc(session))
     return f"{_DAYS[local.weekday()]} {local:%d/%m}"
 
 
 async def day_and_time(session: AsyncSession, at: datetime) -> str:
     """The day and time at home: "Sat 19/12 10:00"."""
-    local = at.astimezone(await zone(session))
+    local = at.astimezone(await zone_or_utc(session))
     return f"{_DAYS[local.weekday()]} {local:%d/%m %H:%M}"
 
 

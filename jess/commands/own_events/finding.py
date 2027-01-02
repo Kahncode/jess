@@ -9,11 +9,11 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.calendars.writes import WritableCalendar
 from jess.commands.connections.views import vault_name
 from jess.commands.effects.your_words import titled_by_you
 from jess.commands.layer import CommandError, NotFoundError
+from jess.commands.zones import zone_or_utc
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.connection_models import CalendarRow, Connection
 from jess.providers.calendars import Role

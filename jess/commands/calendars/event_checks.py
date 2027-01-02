@@ -18,11 +18,11 @@ from datetime import datetime, timedelta
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars import journal
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.calendars.reading import MARGIN
 from jess.commands.conditions.event_copy import EVENT_CHANGED, EVENT_ENDED, EventCopy, copy_of
 from jess.commands.conditions.event_state import NEVER_SEEN, EventState, News, Seen, event_state
 from jess.commands.conditions.registry import Check, Checked, register_check
+from jess.commands.zones import zone_or_utc
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.calendar_write_models import CalendarWrite
 from jess.db.reminder_models import Condition

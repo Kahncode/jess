@@ -5,12 +5,12 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.objectives.weeks import first_weekday
 from jess.commands.routines.schedule import NamedHours, YourHours
 from jess.commands.routines.spec import RoutineView
 from jess.commands.scheduling.windows import list_windows
 from jess.commands.settings import read_settings
+from jess.commands.zones import zone_or_utc
 
 
 async def your_hours(session: AsyncSession) -> YourHours:

@@ -17,7 +17,6 @@ from pydantic import Field
 from sqlalchemy import delete, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.conditions.specs import OnCondition, TimePasses
 from jess.commands.items.common import OPEN_STATUSES, Preset, Status
 from jess.commands.items.create import CreateItem, example_space
@@ -27,6 +26,7 @@ from jess.commands.people.views import PersonView, example_person, get_person, l
 from jess.commands.reminders.views import MORNING
 from jess.commands.series import clock
 from jess.commands.series.rules import comes_at
+from jess.commands.zones import zone_or_utc
 from jess.db.connection_models import Connection
 from jess.db.contact_models import ContactMade, KeepInTouch
 from jess.db.models import Item, ItemPerson, Space

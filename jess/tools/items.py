@@ -9,7 +9,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.brain.in_runs import run_at_work
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.captures.matching import maybe_same, open_items
 from jess.commands.items.at_work import leave_to_agents
 from jess.commands.items.body import SaveBody
@@ -30,6 +29,7 @@ from jess.commands.objectives.commands import AddObjective
 from jess.commands.objectives.weeks import in_formats
 from jess.commands.people.items import SetItemPeople
 from jess.commands.people.naming import everyone, linked
+from jess.commands.zones import zone_or_utc
 from jess.db.time_models import Run
 from jess.tools.people import AddedThing, PersonName
 from jess.tools.registry import Call, Result, command_tool, tool

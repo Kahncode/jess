@@ -11,10 +11,10 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.conditions.mail_state import MAIL_REPLIED, ThreadState, thread_state
 from jess.commands.conditions.registry import Check, Checked, register_check
 from jess.commands.mail.threads import away_until, in_thread, is_unread, last_answer
+from jess.commands.zones import zone_or_utc
 from jess.db.connection_models import Connection
 from jess.db.mail_models import EmailRow
 from jess.db.reminder_models import Condition

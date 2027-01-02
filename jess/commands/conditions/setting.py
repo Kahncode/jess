@@ -25,10 +25,11 @@ from jess.commands.conditions.specs import (
     OnCondition,
     ReplyArrives,
 )
-from jess.commands.conditions.words import moment, waits_for, zone
+from jess.commands.conditions.words import moment, waits_for
 from jess.commands.items.common import get_item
 from jess.commands.layer import CommandError, NotFoundError
 from jess.commands.series import clock
+from jess.commands.zones import zone_or_utc
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.connection_models import CalendarRow, Connection
 from jess.db.mail_models import EmailRow
@@ -77,7 +78,7 @@ async def add_condition(session: AsyncSession, on: OnCondition) -> UUID:
     first = await run_check(session, condition, None, now)
     if first.fire:
         ended = event_state(first.state) if condition.event_id else None
-        what = said_news(ended, await zone(session), now) if ended else await waits_for(session, condition)
+        what = said_news(ended, await zone_or_utc(session), now) if ended else await waits_for(session, condition)
         raise ConditionMetError(what)
     state = {"condition_id": condition_id, "user_id": user_id, "state": first.state, "checked_at": now}
     await session.execute(insert(ConditionState).values(**state))

@@ -16,7 +16,7 @@ from uuid import UUID
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.conditions.words import at_moment, zone
+from jess.commands.conditions.words import at_moment
 from jess.commands.decisions.beside import Beside, ReminderBeside
 from jess.commands.decisions.kinds import AnyAnswer, CardWords, DecisionKind, register_kind
 from jess.commands.decisions.templates import ChooseAnswer, ChoosePayload, Option, Template
@@ -33,6 +33,7 @@ from jess.commands.reminders.views import MORNING, ReminderView, reminder_view
 from jess.commands.series import clock
 from jess.commands.series.engine import OccurrenceStatus, finish
 from jess.commands.series.rules import comes_at
+from jess.commands.zones import zone_or_utc
 from jess.db.models import Item
 from jess.db.notification_models import NotificationKind
 from jess.db.reminder_models import Reminder
@@ -95,7 +96,7 @@ class SnoozeReminder(Command[ReminderView]):
         if self.until == IN_AN_HOUR:
             at = now.replace(second=0, microsecond=0) + timedelta(hours=1)
         else:
-            home = await zone(session)
+            home = await zone_or_utc(session)
             at = comes_at(now.astimezone(home).date() + timedelta(days=1), MORNING, home)
         await session.execute(update(Reminder).where(Reminder.id == reminder.id).values(snoozed_until=at))
         snoozed = await reminder_view(session, reminder.id)

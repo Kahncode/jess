@@ -6,12 +6,12 @@ from uuid import UUID
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.decisions.effects import close
 from jess.commands.decisions.views import DecisionState
 from jess.commands.layer import Actor, Command, Done, execute
 from jess.commands.mail_meetings.matching import event_for, event_on
 from jess.commands.mail_meetings.settling import clocks_of
+from jess.commands.zones import zone_or_utc
 from jess.db.mail_meeting_models import MailMeeting
 from jess.db.models import Decision
 

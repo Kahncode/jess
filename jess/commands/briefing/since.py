@@ -7,10 +7,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from jess.commands.briefing.slipped import slipped_rows
-from jess.commands.calendars.days import starts, zone_or_utc
+from jess.commands.calendars.days import starts
 from jess.commands.items.common import OPEN_STATUSES, OriginKind
 from jess.commands.layer import Actor
 from jess.commands.routines.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
+from jess.commands.zones import zone_or_utc
 from jess.db.effect_models import EffectRow
 from jess.db.item_models import Item
 from jess.db.models import ChangeSet

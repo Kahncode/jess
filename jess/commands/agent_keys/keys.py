@@ -13,12 +13,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.agent_keys.letting_in import hash_of, new_token
 from jess.commands.agent_keys.views import AgentKeyView, get_key, view_key
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.costs.limits import Amount, SetLimit, Target
 from jess.commands.items.create import example_space
 from jess.commands.layer import Actor, Command, CommandError, Done, execute
 from jess.commands.series import clock
 from jess.commands.spaces import SpaceNotFoundError
+from jess.commands.zones import zone_or_utc
 from jess.db.agent_models import AgentKeyRow, AgentNote, AgentToken
 from jess.db.models import Space
 from jess.db.user import require_user

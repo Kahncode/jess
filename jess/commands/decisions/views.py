@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.decisions.beside import Beside
 from jess.commands.decisions.templates import ANSWER, PAYLOAD, Answer, Payload, Template, expiry_answer
 from jess.commands.layer import CommandError, NotFoundError
-from jess.commands.settings import read_settings
+from jess.commands.zones import zone_or_utc
 from jess.db.models import Decision, Item
 
 
@@ -181,7 +181,7 @@ def inbox_group(decide_by: datetime | None, now: datetime, zone: ZoneInfo) -> Gr
 async def read_inbox(session: AsyncSession, this_week: Collection[str] = ()) -> Inbox:
     """The open cards, by when they are needed; those of the `this_week` kinds, this week, after the others."""
     now = await database_now(session)
-    zone = ZoneInfo((await read_settings(session)).home_time_zone or "UTC")
+    zone = await zone_or_utc(session)
     statement = (
         select(Decision)
         .where(Decision.state == DecisionState.OPEN, func.coalesce(Decision.expires_at > now, True))

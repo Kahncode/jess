@@ -8,7 +8,7 @@ occurrence's wake queues when it comes, which keeps a series going on its own.
   far. After it was last done, only the next one, created when the last is done (D55).
 - **Missed (D56):** still needed stays open until done, and never moves the next. Skip if missed: once the next one has
   come, an earlier one still open becomes missed.
-- **Zones (tech §3.10):** follows me is the home zone until trips exist (M17), or the device's while none is set.
+- **Zones (tech §3.10):** follows me is where you are then (`jess.commands.zones`), a trip's zone while it lasts.
 """
 
 import uuid
@@ -22,10 +22,9 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import ColumnElement, and_, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.layer import CommandError
 from jess.commands.series import clock
 from jess.commands.series.rules import Slot, Unit, after_done, comes_at, slots
-from jess.commands.settings import read_settings
+from jess.commands.zones import current_zone
 from jess.db.series_models import Occurrence, Series
 from jess.db.user import require_user
 
@@ -62,25 +61,10 @@ class Exception_(StrEnum):
     CHANGED = "changed"
 
 
-class NoTimeZoneError(CommandError):
-    code = "no_time_zone"
-
-    def __init__(self) -> None:
-        super().__init__("Your home time zone isn't set: set it first, or give it a time zone of its own")
-
-
-async def home_zone(session: AsyncSession) -> ZoneInfo:
-    """Where "follows me" is: the home zone, or the device's while none is set. Never a guess: refused without."""
-    settings = await read_settings(session)
-    if (name := settings.home_time_zone or settings.time_zone) is None:
-        raise NoTimeZoneError
-    return ZoneInfo(name)
-
-
 async def zone_of(session: AsyncSession, series: Series) -> ZoneInfo:
     if series.zone_mode == ZoneMode.FIXED and series.time_zone is not None:
         return ZoneInfo(series.time_zone)
-    return await home_zone(session)
+    return await current_zone(session)
 
 
 async def active_series(session: AsyncSession, item_id: UUID, *, lock: bool = False) -> Series | None:

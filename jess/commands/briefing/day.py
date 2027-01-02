@@ -9,7 +9,6 @@ from zoneinfo import ZoneInfo
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.briefing.evening import wrapped_day
-from jess.commands.calendars.days import zone_or_utc
 from jess.commands.calendars.views import CalendarEventView
 from jess.commands.day.views import DayTask, DayView, read_day
 from jess.commands.injection.origins import outside_items
@@ -18,6 +17,7 @@ from jess.commands.research.routine import held_by_a_limit
 from jess.commands.routines.kinds import NoSettings, PartKind, PartRow, RowLink, register_part
 from jess.commands.routines.words import counted
 from jess.commands.travel.views import TripView
+from jess.commands.zones import zone_or_utc
 from jess.providers.events import Reply
 
 

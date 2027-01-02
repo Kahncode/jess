@@ -67,6 +67,8 @@ MODEL_RUNS = {
     ),
     # The reader once more: all it leaves is the notes, which no command writes and no tool answers
     ("calendar.notes_run", "shared"): ModelRun(frozenset(), tainted=True),
+    # Your travel events read for trips: a card, or one of its own closed (tests/test_trips_security.py)
+    ("trips.look_run", "shared"): ModelRun(frozenset({"decisions.raise", "trips.close_cards"}), tainted=True),
     # A reply you allowed: whether it is sent is decided by the trust rules, and the card of a draft sends nothing
     ("mail.write_run", "shared"): ModelRun(frozenset({"effects.request", "decisions.raise"}), tainted=True),
     # Which of your emails wait for an answer: it leaves nothing but that
@@ -103,8 +105,10 @@ OF_IMPORTS = {"imports.part_run", "imports.write_run"}
 OF_MEETINGS = {"meetings.look_run"}
 # That of a watch, with the one that mends its script: tests/test_watching.py
 OF_WATCHES = {"conditions.look"}
+# That of your trips: tests/test_trips_security.py
+OF_TRIPS = {"trips.look_run"}
 # Each has a test of its own, not the one of the others
-TESTED_APART = OF_MAIL | OF_ITS_WORK | OF_UPKEEP | OF_SOURCES | OF_IMPORTS | OF_WATCHES | OF_MEETINGS
+TESTED_APART = OF_MAIL | OF_ITS_WORK | OF_UPKEEP | OF_SOURCES | OF_IMPORTS | OF_WATCHES | OF_MEETINGS | OF_TRIPS
 # Agents' runs whose job isn't a routine's or a chat's own: their tools are those of the `routine` and `part_try` rows,
 # and of the `background` row for a chat's work and a task's, less what each may not (test_handed_work_security.py,
 # test_task_work_security.py). The one that groups an import has those of the `import` row, and the two that look up how

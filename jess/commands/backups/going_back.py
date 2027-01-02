@@ -8,7 +8,6 @@ on the server until Jess, in whichever database it then runs on, has it. Each is
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, StringConstraints
 from sqlalchemy import insert, select
@@ -16,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.decisions.views import database_now
 from jess.commands.layer import Actor, CommandError, record_entry, record_failure
-from jess.commands.settings import read_settings
+from jess.commands.zones import zone_or_utc
 from jess.db.go_back_models import GoBack
 from jess.db.user import require_user
 from shared.approval_contract import Action, Change
@@ -117,7 +116,6 @@ async def record_going_back(session: AsyncSession, result: ReportedGoBack) -> bo
 async def _line(session: AsyncSession, result: ReportedGoBack) -> str:
     if result.at is None:
         return "Undid going back" if result.outcome == "done" else "Going back wasn't undone: nothing changed"
-    settings = await read_settings(session)
-    zone = ZoneInfo(settings.time_zone or settings.home_time_zone or "UTC")
+    zone = await zone_or_utc(session)
     moment = f"{result.at.astimezone(zone):%a %d/%m %H:%M}"
     return f"Went back to {moment}" if result.outcome == "done" else f"Didn't go back to {moment}: nothing changed"

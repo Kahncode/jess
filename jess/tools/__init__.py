@@ -29,6 +29,7 @@ The tools a run may use (tech §1.4, §4.1): what is offered to a model, and wha
 - `sources`: the files you added, searched and read.
 - `drive`: files in Drive, found and read there. `drive_changes`: created, changed, moved, shared and deleted, as effects.
 - `web`: a question for a researcher, and that one's two tools, to search and open a page.
+- `trips`: your trips, read, and asked to change by a card.
 - `task_work`: puts Jess to work on a task, from a chat.
 - `writing`: the two tools of the interview about how you write.
 """
@@ -77,6 +78,7 @@ from jess.tools import (
     sources,
     task_work,
     theme,
+    trips,
     watching,
     ways_out,
     web,
@@ -127,6 +129,7 @@ __all__ = [
     "sources",
     "task_work",
     "theme",
+    "trips",
     "watching",
     "ways_out",
     "web",

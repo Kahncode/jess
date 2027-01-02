@@ -26,9 +26,9 @@ from jess.commands.planning.tasks import Wanted, read_wanted
 from jess.commands.planning.trips import Places, read_places
 from jess.commands.scheduling import spans
 from jess.commands.scheduling.parts import Unmet
-from jess.commands.series.engine import home_zone
 from jess.commands.series.rules import comes_at
 from jess.commands.settings import read_settings
+from jess.commands.zones import current_zone
 from jess.db.models import ChangeSet
 from jess.db.planning_models import PlanRun
 from jess.solver.types import Busy, Exempt, Span, Task, TaskBlock, Week
@@ -51,7 +51,7 @@ class Horizon:
     @classmethod
     async def read(cls, session: AsyncSession, now: datetime) -> Horizon:
         """Raises `NoTimeZoneError` without a time zone."""
-        zone = await home_zone(session)
+        zone = await current_zone(session)
         # `in_formats` finds the week whose middle is three days after the day it is given
         first = await in_formats(session, now.astimezone(zone).date() - timedelta(days=3))
         weeks = (await read_settings(session)).planning_weeks
