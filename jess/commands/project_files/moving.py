@@ -2,8 +2,7 @@
 A project's files, from the places they are in to another (features §15): all that the other can have, or none.
 
 Each is copied first, then the rows change, in one transaction: should anything fail, the copies are taken back and
-nothing moved. Only once that is committed does a job remove them from where they were, and it is tried until it is
-done. Their earlier versions stay in the history of the place they left, or go with them when it keeps none. What can't
+nothing moved. Only once that is committed does a job remove them from where they were. Their earlier versions stay in the history of the place they left, or go with them when it keeps none. What can't
 be moved, a file or a version, is said, and stays.
 """
 

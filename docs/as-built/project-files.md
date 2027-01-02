@@ -21,9 +21,11 @@ place.
   - Every file is copied first, then the rows change in the same transaction: a failure takes the copies back and moves
     nothing.
   - What the other place can't have stays where it is, still the project's, and the answer says which and why (`stay`):
-    a Google document, or a file over 10 MB on its way to Drive.
-  - Once that is committed, a job for each file removes it from the place it left, tried until it is done. It leaves a
-    file that changed there since.
+    a Google document, a file over 10 MB on its way to Drive, or one that others see there, which Jess never takes
+    away from them.
+  - From a folder of yours that Jess may only read, nothing moves: the answer names the permission it lacks.
+  - Once that is committed, a job for each file removes it from the place it left. It leaves a file that changed there
+    since.
   - From Jess, the earlier versions stay in its history (`history_in`). From Drive, whose trash is emptied, they come
     too, the oldest first. A file with one that can't be read stays in Drive as well, and the answer says so
     (`not_whole`).
@@ -73,12 +75,13 @@ In a folder named "Jess" with one for each project, made with the first file, or
 - **A version is a revision of Google's**, named `<file>:<revision>`. Each one Jess saves, and the one before it, is
   kept for good (`keepRevisionForever`): Google drops others after 30 days, or 100 revisions. It keeps 200 at most for a
   file, after which a save is refused.
-- **Who made each** is in `drive_versions`. One that isn't there is yours, with someone else's words.
+- **Who made each** is in `drive_versions`, also of what an effect wrote once you said yes. One that isn't there is
+  yours, with someone else's words.
 - **Files stay what they are:** a Word document isn't turned into a Google one. A Google document in the folder is read
   as text, has no version to come back to, and is changed only by an effect. A file is 10 MB at most.
 - **The folder is listed again for each command and each read,** so what you changed there is known first. Two files of
-  one name get two paths, and nothing is renamed in Drive. A folder that is gone is an error: its files are never taken
-  for removed.
+  one name get two paths, a name that no path may have gets another, and nothing is renamed in Drive. A folder that is
+  gone is an error: its files are never taken for removed.
 - **Never saved over:** the version is compared by Jess, then by `secrets` just before it writes. Google can't compare
   it itself, so an edit in the instant between isn't seen; it stays in the file's history.
 - **Removed is in the trash**, for 30 days, from where an undo brings it back.

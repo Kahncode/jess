@@ -1,6 +1,7 @@
 """A project's files in Drive (features §15, tech §4.9, D221): moved both ways, never saved over, in a folder of yours."""
 
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -9,11 +10,14 @@ import pytest
 from httpx2 import Response
 
 from jess.commands import Actor, execute
+from jess.commands.project_files.drive_listing import Listing
 from jess.commands.project_files.moving import MovedFiles, MoveProjectFiles
+from jess.commands.project_files.paths import checked_path
 from jess.commands.project_files.places import CantKeepError, OldVersionError, PlaceFailedError, place_of
 from jess.commands.project_files.reading import open_project_file
 from jess.commands.project_files.rows import find_row, rows_of, settle
 from jess.db.database import Database
+from jess.providers.project_files import FileInFolder
 from jess.settings import DataSettings, JessSettings
 from jess.worker.main import run_worker
 from tests.conftest import write_headers
@@ -60,9 +64,10 @@ async def test_files_go_to_drive_and_back_with_every_version_made_between(
     project = await desk.project("Hull")
     await desk.add(project, "hull/plan.md", b"Sand it")
     await desk.add(project, "film.mp4", bytes(10 * 1024 * 1024 + 1))
+    await desk.add(project, "offer.md", b"900 a day")
 
     went = await _move(desk, project, "drive")
-    assert (went.moved, [each.path for each in went.stay], went.history_in) == (1, ["film.mp4"], "jess")
+    assert (went.moved, [each.path for each in went.stay], went.history_in) == (2, ["film.mp4"], "jess")
 
     # What moved leaves where it was
     await run_worker(settings, wait=False, install_signal_handlers=False)
@@ -74,9 +79,12 @@ async def test_files_go_to_drive_and_back_with_every_version_made_between(
     desk.drive.put(
         "notes", "Notes", kind=DOCUMENT, parents=(desk.named("Hull")["id"],), appProperties={"jess": str(desk.user)}
     )
+    desk.named("offer.md")["shared"] = True
 
     came = await _move(desk, project, "jess")
-    assert (came.moved, [each.path for each in came.stay], came.not_whole) == (1, ["Notes"], [])
+    assert (came.moved, {each.path for each in came.stay}, came.not_whole) == (1, {"Notes", "offer.md"}, [])
+    there = await desk.rows("SELECT path FROM project_files WHERE place = 'drive'")
+    assert set(there) == {"Notes", "offer.md"}, "what others see is still the project's, where it is"
     assert await _history(desk, project, "hull/plan.md") == [
         (b"Sand it", "jess", False),
         (b"Sand it", "jess", False),
@@ -151,6 +159,37 @@ async def test_names_that_no_path_may_have_are_still_read(desk: DrivePlace) -> N
     assert {read["plan.md"], *(each for path, each in read.items() if path.startswith("plan ("))} == {b"First", b"same"}
 
 
+def test_a_name_that_a_path_may_have_is_listed_as_it_is() -> None:
+    long = "船" * 75 + ".md"
+    deep = ("a" * 200, "b" * 200)
+    kept = {long: ((), long), f"{'a' * 200}/{'b' * 200}/{'c' * 98}": (deep, "c" * 98)}
+    others = [
+        ((), long),
+        ((), "d" * 241),
+        ((), "d" * 250),
+        ((), f"e.{'f' * 238}"),
+        ((), f"e.{'f' * 238}"),
+        (deep, "g" * 99),
+    ]
+    at = datetime(2027, 1, 2, tzinfo=UTC)
+    files = [
+        FileInFolder(
+            external_id=f"{number:02d}{'x' * 20}",
+            name=name,
+            within=within,
+            kind="",
+            link="",
+            version="1",
+            modified_at=at,
+        )
+        for number, (within, name) in enumerate([*kept.values(), *others])
+    ]
+    listed = {each.external_id[:2]: path for path, each in Listing(files).files.items()}
+    assert len(listed) == len(files)
+    assert [checked_path(path) for path in listed.values()] == list(listed.values())
+    assert [listed["00"], listed["01"]] == list(kept)
+
+
 async def _point(desk: DrivePlace, project: UUID, folder: str | None) -> Response:
     body = {"project_id": str(project), "connection_id": desk.connection, "folder": folder}
     return await desk.jess.api.put(f"{FILES}/folder", headers=write_headers(), json=body)
@@ -182,6 +221,11 @@ async def test_a_project_keeps_its_files_in_a_folder_of_yours_among_those_jess_s
     listed = (await desk.jess.api.get(FILES, params={"project_id": str(project)})).json()
     assert [(each["path"], each["untrusted"]) for each in listed["files"]] == [("new.md", False), ("plan.md", True)]
     assert listed["folder"]["yours"] is True
+    # It couldn't take them away from there
+    await desk.let_see(sees="folders", write=False, folders=["boat"])
+    with pytest.raises(PlaceFailedError) as missing:
+        await _move(desk, project, "jess")
+    assert missing.value.details()["permission"] == "drive_write"
     assert (await _point(desk, project, None)).json()["error"] == "move_first"
 
 

@@ -54,6 +54,8 @@ class _File(BaseModel):
     modified: str = Field(default="1970-01-01T00:00:00Z", alias="modifiedTime")
     md5: str | None = Field(default=None, alias="md5Checksum")
     size: int = 0
+    shared: bool = False
+    drive: str | None = Field(default=None, alias="driveId")
 
 
 class _Inside(BaseModel):
@@ -198,6 +200,7 @@ def _stored(file: _File) -> FileInFolder:
         md5=file.md5,
         size=file.size,
         is_folder=file.kind == _FOLDER,
+        others_see=file.shared or file.drive is not None,
     )
 
 

@@ -13,6 +13,7 @@ from typing import Annotated, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.connections.drive_card import ask_for_permission
 from jess.commands.drive.answering import MOST_ANSWER, AnswerComment
@@ -22,8 +23,9 @@ from jess.commands.drive.views import FileRef
 from jess.commands.effects.requesting import RequestEffect
 from jess.commands.layer import CommandError, NotFoundError
 from jess.commands.project_files.at_work import AtWork, file_at_work, look_again
-from jess.commands.project_files.places import AsksFirstError, NotAllowedInDriveError, OldVersionError
+from jess.commands.project_files.places import AsksFirstError, Made, NotAllowedInDriveError, OldVersionError
 from jess.commands.project_files.rows import rows_of
+from jess.commands.workspaces.kept import is_tainted
 from jess.outside.sources import Whose, declare
 from jess.providers.project_files import FileComment
 from jess.tools.drive_changes import in_account, in_folder, of_file
@@ -135,8 +137,13 @@ async def asking_for_permission(call: Call) -> AsyncIterator[None]:
         raise
 
 
+async def made_by_run(session: AsyncSession, call: Call, *, outside: bool) -> Made:
+    """A version that the run makes. `outside`: someone else's words are in it."""
+    return Made("jess", untrusted=outside or await is_tainted(session, call.held))
+
+
 async def save_asking(  # noqa: PLR0913, PLR0917 - what a save is made of
-    call: Call, error: AsksFirstError, project_id: UUID, path: str, was: str | None, content: bytes
+    call: Call, error: AsksFirstError, project_id: UUID, path: str, was: str | None, content: bytes, made: Made
 ) -> Result:
     """As an effect, what `SaveProjectFile` can't save by itself."""
     try:
@@ -151,12 +158,14 @@ async def save_asking(  # noqa: PLR0913, PLR0917 - what a save is made of
             await look_again(session, project_id)
             if was not in {each.version for each in await rows_of(session, project_id) if each.path == path}:
                 raise NotReadError
-        return await run_effect(call, ChangeFile(**about, text=text, from_version=file.version))
+        return await run_effect(call, ChangeFile(**about, text=text, from_version=file.version, made=made))
     if error.folder_id is None:
         raise error
     ref = FileRef(connection_id=error.connection_id, file_id=error.folder_id)
     where = await in_account(call, ref.connection_id) | await in_folder(call, ref)
-    return await run_effect(call, CreateFile(**where, name=path.rpartition("/")[2], text=text, kind=FileKind.TEXT))
+    return await run_effect(
+        call, CreateFile(**where, name=path.rpartition("/")[2], text=text, kind=FileKind.TEXT, made=made)
+    )
 
 
 @tool(

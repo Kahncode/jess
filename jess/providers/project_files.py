@@ -46,6 +46,8 @@ class FileInFolder(_Data):
     md5: str | None = None
     size: int = 0
     is_folder: bool = False
+    # Writing in it, or taking it away, takes your yes
+    others_see: bool = False
 
 
 class FileVersion(_Data):

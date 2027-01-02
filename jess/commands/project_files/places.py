@@ -149,6 +149,8 @@ class Kept:
     path: str
     version: str
     size: int
+    # Of a version Jess knows the maker of. None: the caller knows, or it was made outside Jess
+    made: Made | None = None
 
 
 @dataclass(frozen=True)

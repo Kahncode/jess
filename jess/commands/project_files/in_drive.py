@@ -23,15 +23,14 @@ from jess.commands.project_files.drive_account import (
 )
 from jess.commands.project_files.drive_listing import Listing
 from jess.commands.project_files.drive_versions import (
-    OUTSIDE,
     all_versions,
     file_of,
     first_name,
     keep_version,
+    kept_now,
     known_versions,
     name_after_rename,
     revision_of,
-    version_now,
 )
 from jess.commands.project_files.in_jess import in_files
 from jess.commands.project_files.paths import checked_path
@@ -54,7 +53,7 @@ from jess.data_files import OpenFile
 from jess.db.database import on_failure
 from jess.db.project_file_models import ProjectFile
 from jess.providers.files import MOST_BYTES
-from jess.providers.project_files import GOOGLE_DOCUMENT, FileInFolder, SeenByOthersError
+from jess.providers.project_files import GOOGLE_DOCUMENT, FileInFolder, FileVersion, SeenByOthersError
 
 _SHARED = "Others see this in Drive, so I save there only once you said yes"
 _DOCUMENT = "This is a Google document, which has no version I can keep: I write in it only once you said yes"
@@ -76,8 +75,7 @@ class InDrive(Place):
         here = (await self._listing(project_id)).files
         rows = await known_versions(self._session, [each.external_id for each in here.values()])
         return [
-            Kept(path, version_now(each, rows.get(each.external_id, []), (known or {}).get(path)), each.size)
-            for path, each in here.items()
+            kept_now(path, each, rows.get(each.external_id, []), (known or {}).get(path)) for path, each in here.items()
         ]
 
     async def read(self, project_id: UUID, path: str, version: str | None = None) -> OpenFile:
@@ -100,10 +98,11 @@ class InDrive(Place):
     async def versions(self, project_id: UUID, path: str) -> list[Version]:
         file = await self._file(project_id, path)
         if file.own_document:
-            return [Version(first_name(file), file.modified_at, OUTSIDE, "changed in Google Docs")]
-        drive = await self._drive(project_id)
-        with drive.said():
-            there = await drive.files.versions(file.external_id)
+            there = (FileVersion(id=file.version, at=file.modified_at),)
+        else:
+            drive = await self._drive(project_id)
+            with drive.said():
+                there = await drive.files.versions(file.external_id)
         rows = (await known_versions(self._session, [file.external_id])).get(file.external_id, [])
         return all_versions(file.external_id, there, rows)
 
@@ -151,9 +150,14 @@ class InDrive(Place):
             await self._put(project_id, kept, file, content, made, summary)
 
     async def check_leaves(self, project_id: UUID, path: str) -> None:
-        if (await self._file(project_id, path)).own_document:
+        file, drive = await self._file(project_id, path), await self._drive(project_id)
+        if file.own_document:
             words = "It is a Google document, which is no file to move: it stays in Drive"
             raise CantKeepError(words)
+        if file.others_see:
+            words = "Others see it in Drive, and I take nothing away from them: it stays there"
+            raise CantKeepError(words)
+        drive.check_writes()
 
     async def outside(self, project_id: UUID, path: str) -> Outside:
         file, drive = await self._file(project_id, path), await self._drive(project_id)

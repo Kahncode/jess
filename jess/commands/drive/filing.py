@@ -24,7 +24,9 @@ from jess.commands.effects.actions import (
     register_effect,
 )
 from jess.commands.effects.limits import Limit
-from jess.commands.own_events.saying import named, plain
+from jess.commands.own_events.saying import BRIEF, named, named_briefly, plain
+from jess.commands.project_files.drive_versions import keep_version
+from jess.commands.project_files.places import Made
 from jess.providers.files import FileChangedError, FilesProvider, StoredFile
 from jess.providers.problems import PermissionMissingError, ProviderError, UnreachableError
 from jess.providers.writing import WriteError
@@ -41,18 +43,12 @@ from shared.effect_contract import Address
 from shared.secrets_contract import Connection
 from shared.sign_in_contract import Provider
 
-_SHOWN, _BRIEF = 200, 45
+_SHOWN = 200
 _ROLES = {
     ShareRole.READER: "Can read it",
     ShareRole.COMMENTER: "Can read it and comment",
     ShareRole.WRITER: "Can read and change it",
 }
-
-
-def _brief(name: str) -> str:
-    """For a title with two names."""
-    name = plain(name) or "Untitled"
-    return f'"{name if len(name) <= _BRIEF else name[: _BRIEF - 1].rstrip() + "…"}"'
 
 
 class Filing(Effect):
@@ -63,6 +59,8 @@ class Filing(Effect):
     account: PlainText
     # The file's, or the one a new file gets
     name: str
+    # Of a project's file: who makes this version, which is recorded once it is there
+    made: Made | None = None
 
     @abstractmethod
     def change(self) -> FileChange:
@@ -148,7 +146,7 @@ class Filing(Effect):
     async def perform(self, doing: Doing) -> None:
         files = await self._open(doing)
         try:
-            await files.change(self.change(), self.text_written())
+            written = await files.change(self.change(), self.text_written())
         except UnreachableError:
             raise NoAnswerFromDriveError from None
         except FileChangedError:
@@ -157,6 +155,9 @@ class Filing(Effect):
         except WriteError, ProviderError:
             words = "Google or my own rules don't let me do this in Drive. Look at what I see in Drive, in Connections"
             raise EffectFailedError(words) from None
+        if self.made is not None and written is not None:
+            async with doing.work.outside_run().transaction() as session:
+                await keep_version(session, written, self.made, f"save {self.name}")
 
 
 @register_effect
@@ -239,7 +240,7 @@ class MoveFile(OfFile):
         return self.folder_shared or super().others_see(target)
 
     def title(self) -> str:
-        return f"Move {_brief(self.name)} to {_brief(self.folder_name)}"
+        return f"Move {named_briefly(self.name)} to {named_briefly(self.folder_name)}"
 
     def lines(self) -> list[Fact]:
         return [Fact(label="To", value=plain(self.folder_name)[:_SHOWN] or "Untitled")]
@@ -267,7 +268,9 @@ class ShareFile(OfFile):
         return True
 
     def title(self) -> str:
-        return f"Share {_brief(self.name)} with {self.to if len(self.to) <= _BRIEF else self.to[: _BRIEF - 1] + '…'}"
+        return (
+            f"Share {named_briefly(self.name)} with {self.to if len(self.to) <= BRIEF else self.to[: BRIEF - 1] + '…'}"
+        )
 
     def lines(self) -> list[Fact]:
         whom = str(self.recipients()[0])

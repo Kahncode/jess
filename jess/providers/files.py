@@ -50,6 +50,15 @@ class StoredFile(BaseModel):
     leads_to: str | None = None
 
 
+class WrittenFile(BaseModel):
+    """A file once it was written. `version`: of what is in it, as `jess.providers.project_files` names it."""
+
+    model_config = ConfigDict(frozen=True)
+    external_id: str
+    version: str
+    md5: str | None = None
+
+
 @dataclass(frozen=True)
 class OfEvent:
     """An event a file is attached to, by the provider's ids. `calendar`: `primary` for the main one."""
@@ -83,9 +92,9 @@ class FilesProvider(Protocol):
         """How many files are in a folder, however deep. None: as above."""
         ...
 
-    async def change(self, change: FileChange, text: str | None) -> str | None:
+    async def change(self, change: FileChange, text: str | None) -> WrittenFile | None:
         """
-        Make this one change, of the version it was allowed for. The page of the file after it, None when it was only shared.
+        Make this one change, of the version it was allowed for. The file after it, None when it was only shared or answered on.
 
         Raises `FileChangedError` when it is another version, `WriteRefusedError` when it may not be made.
         """

@@ -20,10 +20,9 @@ from jess.commands.project_files.at_work import file_at_work, look_again
 from jess.commands.project_files.commands import SaveProjectFile, staged
 from jess.commands.project_files.of_runs import check_project, projects_of_run
 from jess.commands.project_files.paths import MAX_PATH
-from jess.commands.project_files.places import AsksFirstError, Made, OldVersionError, PlaceFailedError
+from jess.commands.project_files.places import AsksFirstError, OldVersionError, PlaceFailedError
 from jess.commands.project_files.reading import MadeBy, ProjectFileView, open_project_file
 from jess.commands.project_files.rows import project, rows_of
-from jess.commands.workspaces.kept import is_tainted
 from jess.commands.workspaces.room import MEGABYTE
 from jess.data_files import OpenFile
 from jess.outside.sources import Whose, declare
@@ -38,6 +37,7 @@ from jess.tools.project_files_shared import (
     WithFile,
     asking_for_permission,
     beside,
+    made_by_run,
     save_asking,
 )
 from jess.tools.registry import NOT_SUB_RUNS, Call, Result, tool
@@ -264,7 +264,9 @@ async def save_file_asking(call: Call, wanted: SaveWanted) -> Result:
     try:
         return await _saved(call, wanted, content, outside=outside)
     except AsksFirstError as error:
-        return await save_asking(call, error, wanted.project_id, wanted.path, wanted.from_version, content)
+        async with call.held.record.transaction() as session:
+            made = await made_by_run(session, call, outside=outside)
+        return await save_asking(call, error, wanted.project_id, wanted.path, wanted.from_version, content, made)
 
 
 async def _content(call: Call, wanted: SaveWanted) -> tuple[bytes, bool]:
@@ -279,7 +281,7 @@ async def _saved(call: Call, wanted: SaveWanted, content: bytes, *, outside: boo
     async with asking_for_permission(call), call.transaction() as session:
         await check_project(session, call.held, wanted.project_id)
         of_project = await project(session, wanted.project_id)
-        made = Made("jess", untrusted=outside or await is_tainted(session, call.held))
+        made = await made_by_run(session, call, outside=outside)
         path = await staged(session, content)
         try:
             new = SaveProjectFile(

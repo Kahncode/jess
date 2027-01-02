@@ -30,7 +30,7 @@ _DOCUMENT = "application/vnd.google-apps.document"
 _MARKDOWN = "text/markdown"
 _KEPT = "&keepRevisionForever=true"
 _JSON = "application/json; charset=UTF-8"
-_ANSWERED = "fields=id,name,version,webViewLink&supportsAllDrives=true"
+_ANSWERED = "fields=id,modifiedTime,headRevisionId,md5Checksum&supportsAllDrives=true"
 
 
 class _Thread(BaseModel):

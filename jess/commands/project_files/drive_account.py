@@ -58,9 +58,13 @@ class ProjectDrive:
             with problems_of(self.account):
                 yield
         except WriteRefusedError as error:
-            if self.yours and not drive_choice(self.account).write:
-                raise NotAllowedInDriveError(Permission.DRIVE_WRITE, self.account.id, self.account.name) from error
+            self.check_writes()
             raise PlaceFailedError(_REFUSED) from error
+
+    def check_writes(self) -> None:
+        """Raises when you let Jess only read the folder, one of yours."""
+        if self.yours and not drive_choice(self.account).write:
+            raise NotAllowedInDriveError(Permission.DRIVE_WRITE, self.account.id, self.account.name)
 
 
 _REFUSED = "Google or my own rules don't let me write in the project's folder in Drive"

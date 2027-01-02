@@ -76,7 +76,7 @@ def _as_kept(kept: Kept, made: Made) -> dict[str, object]:
 
 async def settle(session: AsyncSession, project_id: UUID, only: str | None = None) -> None:
     """
-    Record what its places have that Jess didn't do, as yours. Its files are this transaction's from now on.
+    Record what its places have that Jess didn't, as yours unless Jess made it by an effect. Its files are this transaction's from now on.
 
     `only`: in this place alone.
     """
@@ -97,9 +97,9 @@ async def settle(session: AsyncSession, project_id: UUID, only: str | None = Non
                     # What it was before it moved, or another of the same name: the project has one of each
                     continue
                 if (was := known.get(path)) is None:
-                    await add_row(session, project_id, name, kept, _YOURS)
+                    await add_row(session, project_id, name, kept, kept.made or _YOURS)
                 elif was.version != kept.version:
-                    await change_row(session, was.id, kept, _YOURS)
+                    await change_row(session, was.id, kept, kept.made or _YOURS)
             gone = [each.id for path, each in known.items() if path not in here]
             await session.execute(delete(ProjectFile).where(ProjectFile.id.in_(gone)))
 

@@ -6,7 +6,7 @@ from jess.commands.project_files.places import BadPathError
 
 MAX_PATH = 500
 # What a file system takes for one name, in bytes, with room left
-_MAX_NAME_BYTES = 240
+MAX_NAME_BYTES = 240
 
 
 def checked_path(given: str) -> str:
@@ -19,7 +19,7 @@ def checked_path(given: str) -> str:
     for name in path.split("/"):
         if name in {"", ".", ".."}:
             raise BadPathError("it must stay inside the project's folder")  # noqa: EM101, TRY003
-        if name != name.strip() or len(name.encode()) > _MAX_NAME_BYTES:
+        if name != name.strip() or len(name.encode()) > MAX_NAME_BYTES:
             raise BadPathError("a name in it is too long, or starts or ends with a space")  # noqa: EM101, TRY003
         if name.casefold().startswith(".git"):
             raise BadPathError("git keeps the names that start with .git for itself")  # noqa: EM101, TRY003

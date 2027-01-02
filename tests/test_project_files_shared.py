@@ -18,6 +18,7 @@ from tests.drive_desk import DriveDesk, drive_desk
 from tests.drive_place_desk import DrivePlace
 from tests.mail_replies_desk import shown
 
+DOCUMENT = "application/vnd.google-apps.document"
 KIND = "connections.drive_permission"
 
 
@@ -114,7 +115,30 @@ async def test_a_new_file_where_others_see_the_folder_is_made_once_you_say_yes(p
     assert place.named("costs.md")["parents"] == [place.named("Hull")["id"]]
     async with place.chat(project) as held:
         (listed,) = (await _call(held, "project_files_list"))["projects"]
-        assert ["costs.md" in str(each["path"]) for each in listed["files"]].count(True) == 1
+        assert [each["made_by"] for each in listed["files"] if "costs.md" in str(each["path"])] == ["jess"]
+
+
+async def test_what_jess_saves_once_you_say_yes_is_its_own_version(place: Shared) -> None:
+    project = await place.in_drive("Hull")
+    await place.add(project, "plan.md", b"Sand it")
+    folder, mine = place.named("Hull")["id"], {"jess": str(place.user)}
+    place.drive.put("notes", "Notes", kind=DOCUMENT, content=b"Sand it", parents=(folder,), appProperties=mine)
+    for name in ("plan.md", "Notes"):
+        place.named(name)["shared"] = True
+        async with place.chat(project) as held:
+            await _call(held, "project_files_list")
+            (file,) = await place.rows("SELECT id FROM project_files WHERE path = :path", path=name)
+            read = await _call(held, "project_files_read", file_id=str(file))
+            save = {"project_id": str(project), "path": name, "text": "Paint it", "from_version": read["version"]}
+            assert (await _call(held, "project_files_save_asking", **save))["state"] == "asked"
+        assert await place.desk.replies.yes(await place.desk.replies.card()) == "done"
+        async with place.chat(project) as held:
+            read = await _call(held, "project_files_read", file_id=str(file))
+            assert ("Paint it" in str(read["text"]), read["changes"]) == (True, None)
+        made = "SELECT made_by || ' ' || untrusted FROM project_files WHERE id = :id"
+        assert await place.rows(made, id=file) == ["jess true"], "the run had read the file"
+        versions = (await place.jess.api.get(f"/api/project-files/{file}/versions")).json()
+        assert versions[0]["made_by"] == "jess"
 
 
 async def test_a_missing_permission_is_asked_for_with_a_card_until_it_is_given(place: Shared) -> None:

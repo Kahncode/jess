@@ -12,9 +12,10 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.project_files.places import Made, Version
+from jess.commands.project_files.places import Kept, Made, Version
 from jess.db.project_drive_models import DriveVersion
 from jess.db.user import require_user
+from jess.providers.files import WrittenFile
 from jess.providers.project_files import FileInFolder, FileVersion
 
 OUTSIDE = Made("you", untrusted=True)
@@ -29,7 +30,7 @@ def revision_of(version: str) -> str:
     return version.partition(":")[2].partition(".")[0]
 
 
-def first_name(file: FileInFolder) -> str:
+def first_name(file: FileInFolder | WrittenFile) -> str:
     return f"{file.external_id}:{file.version}"
 
 
@@ -50,7 +51,14 @@ def version_now(file: FileInFolder, rows: Sequence[DriveVersion], known: str | N
     return next((row.version for row in reversed(rows) if row.version.partition(".")[0] == now), now)
 
 
-async def keep_version(session: AsyncSession, file: FileInFolder, made: Made, summary: str, name: str = "") -> str:
+def kept_now(path: str, file: FileInFolder, rows: Sequence[DriveVersion], known: str | None) -> Kept:
+    version = version_now(file, rows, known)
+    return Kept(path, version, file.size, next((_made(row) for row in rows if row.version == version), None))
+
+
+async def keep_version(
+    session: AsyncSession, file: FileInFolder | WrittenFile, made: Made, summary: str, name: str = ""
+) -> str:
     version = name or first_name(file)
     values = {"id": uuid.uuid7(), "user_id": await require_user(session), "file_id": file.external_id}
     values |= {"version": version, "md5": file.md5 or "", "summary": summary}
