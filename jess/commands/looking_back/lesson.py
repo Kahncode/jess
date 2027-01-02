@@ -17,6 +17,7 @@ from jess.commands.costs.ledger import Purpose
 from jess.commands.layer import Actor, CommandError, execute
 from jess.commands.library.changing import KeepFiles, ReadFirstError, Wanted, checked, keep
 from jess.commands.library.drafts import Different, DraftKind, Example, KeepDraft, Why
+from jess.commands.library.own_changes import InWords
 from jess.commands.library.recorded import Library
 from jess.commands.looking_back.material import Said, Step, Used, Work, read_work
 from jess.commands.models.roles import Role
@@ -130,7 +131,7 @@ async def _keep(held: HeldRun, said: Lesson, library: Library, skills: dict[str,
             return Outcome(result=RunResult.SILENT, output=f"What it wrote of {name} didn't pass its checks")
         files = {path: result.tree[path].decode() for path in _bytes(said)}
         if not waits:
-            wanted = Wanted(_bytes(said), str(said.why))
+            wanted = Wanted(_bytes(said), str(said.why), said=_in_words(said))
             await keep(bench, held.work(_TO_USE), wanted, library, made=result)
     if waits:
         await _to_wait(held, said, files)
@@ -146,8 +147,15 @@ async def _write_skill(held: HeldRun, name: str, said: Lesson, was: Content) -> 
         if now != was:
             # Its whole text is the model's: it would take away what you wrote meanwhile
             raise ReadFirstError([text_path(name)])
-        write = WriteSkill(name=name, text=(said.text or "").replace("\0", ""), recorded=now.example, why=str(said.why))
+        text, why = (said.text or "").replace("\0", ""), str(said.why)
+        write = WriteSkill(name=name, text=text, recorded=now.example, why=why, said=_in_words(said))
         await execute(session, write, actor=Actor.JESS)
+
+
+def _in_words(said: Lesson) -> InWords:
+    return InWords.model_validate(
+        {"source": "look_back"} | said.model_dump(include={"why", "different", "before", "after"})
+    )
 
 
 async def _to_wait(held: HeldRun, said: Lesson, files: dict[str, str | None]) -> None:

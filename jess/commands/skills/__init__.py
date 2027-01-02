@@ -9,11 +9,12 @@ Skills as Jess keeps them (tech §4.6): files in `skills/prose/` of the data rep
 - `uses`: which runs read one, which routines use it, which are parked, and which failed twice in a row.
 - `listing`: the index every conversation reads, and finding one by words.
 - `relying`: its recorded example, checked before a routine or an effect relies on it.
-- `asking`: the card before a routine runs with one that failed twice. `fixing`: the run that drafts a fix.
+- `fixing`: the run that mends one that failed twice. `tries`: which fixes didn't help, and which you took back.
+  `not_mended`: the card after three. `asking`: the card before a routine runs with one that still fails.
 
 As built: docs/as-built/skills.md.
 """
 
-from jess.commands.skills import asking, deciding, editing, fixing, merging, writing
+from jess.commands.skills import asking, deciding, editing, fixing, merging, not_mended, writing
 
-__all__ = ["asking", "deciding", "editing", "fixing", "merging", "writing"]
+__all__ = ["asking", "deciding", "editing", "fixing", "merging", "not_mended", "writing"]

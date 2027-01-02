@@ -151,6 +151,7 @@ export function iconOf(card: Card): IconName | undefined {
   if (PLAN.includes(card.kind) || besideOf(card, "rule") || isWeeklyReview(card)) return "cal";
   if (besideOf(card, "model") ?? besideOf(card, "allow")?.answers) return "sliders";
   if (besideOf(card, "home_route")) return "plug";
+  if (besideOf(card, "change")) return "edit";
   if (besideOf(card, "label") ?? besideOf(card, "allow") ?? besideOf(card, "agent")) return "plus";
   if (card.kind === FAILED || isRestoreTest(card) || isEnded(card)) return "warn";
   if (isInjection(card) || isUncertain(card)) return "warn";

@@ -14,6 +14,7 @@ import { AccountCard } from "@/routes/inbox/account-card";
 import { AgentAdded } from "@/routes/inbox/agent-card";
 import { ApproveCard } from "@/routes/inbox/approve-card";
 import { type Answer, type Answering, useCardKeys } from "@/routes/inbox/answering";
+import { ChangeCard } from "@/routes/inbox/change-card";
 import {
   type Card,
   isAccount,
@@ -260,6 +261,8 @@ export function InboxCard({
   if (isWeeklyReview(card)) return <WeeklyReview card={card} {...on} />;
   if (card.kind === FAILED || isRestoreTest(card) || isStuck(card))
     return <Failed card={card} {...on} />;
+  const change = besideOf(card, "change");
+  if (change) return <ChangeCard key={card.id} card={card} beside={change} onLater={onLater} />;
   const added = besideOf(card, "agent");
   if (added) return <Added card={card} beside={added} soon={soon} onLater={onLater} {...on} />;
   const asked = <Question card={card} soon={soon} across={across} onLater={onLater} {...on} />;

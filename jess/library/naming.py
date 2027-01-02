@@ -21,3 +21,9 @@ def names_of(paths: list[str]) -> list[str]:
     """The scripts and the skill among them. Empty: only what scripts share."""
     of = [path.split("/")[1] if path.startswith("prose/") else module_of(path) for path in paths]
     return list(dict.fromkeys(script_name(each) for each in of if "/" not in each or is_script(each)))
+
+
+def title_of(name: str) -> str:
+    """A name as you read it: "Write a quote" for "write-a-quote", "Invoice check" for "invoice_check"."""
+    words = name.replace("-", " ").replace("_", " ").strip()
+    return words[:1].upper() + words[1:]

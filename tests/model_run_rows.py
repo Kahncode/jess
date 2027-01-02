@@ -34,13 +34,13 @@ MODEL_RUNS = {
     ("agreement.read_strict", "yours"): ModelRun(frozenset({"decisions.raise"})),
     # A routine's first lines, from its rows
     ("routines.word_run", "yours"): ModelRun(frozenset()),
-    # A fix for a skill that went wrong twice: a draft, which waits for you
-    ("skills.fix_run", "yours"): ModelRun(frozenset({"library.keep_draft"})),
-    # The same, from what a run gave after reading someone else's words
+    # A fix for a skill that went wrong twice, in use at once, or the card once three didn't help
+    ("skills.fix_run", "yours"): ModelRun(frozenset({"skills.write", "decisions.raise"})),
+    # The second try, from what a run gave after reading someone else's words: a draft, which waits for you
     ("skills.fix_run", "shared"): ModelRun(frozenset({"library.keep_draft"}), tainted=True),
-    # The upkeep of the scripts and the skills, which are Jess's own: what changes how one works is a draft
-    ("library.upkeep_scripts_run", "yours"): ModelRun(frozenset({"library.keep", "library.keep_draft"})),
-    ("library.upkeep_skills_run", "yours"): ModelRun(frozenset({"library.keep", "library.keep_draft", "skills.merge"})),
+    # The upkeep of the scripts and the skills, which are Jess's own: in use once checked
+    ("library.upkeep_scripts_run", "yours"): ModelRun(frozenset({"library.keep"})),
+    ("library.upkeep_skills_run", "yours"): ModelRun(frozenset({"library.keep", "skills.merge", "skills.write"})),
     # A planning rule in your own words that broke: a fix that widens nothing, told nothing of what broke it
     ("scripts.mend_rule", "yours"): ModelRun(frozenset({"library.mend"})),
     # Whether you asked for the same before, from your words alone: a question at most

@@ -63,3 +63,15 @@ class SaidYes(BaseModel, frozen=True):
     # The task it was for
     title: str
     at: datetime
+
+
+class AllowBeside(BaseModel, frozen=True):
+    """What Jess offers to do without asking, in which space, and after how many yeses in a row."""
+
+    kind: Literal["allow"] = "allow"
+    # After "I": "add tasks from your pictures"
+    does: str
+    space: str
+    yeses: int
+    # Of a kind of work: the last ones, the latest first. None: of something else
+    answers: list[SaidYes] | None = None

@@ -7178,7 +7178,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ImportPartBeside"] | components["schemas"]["ImportBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["OfferBeside"] | components["schemas"]["WorkBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["HomeRouteBeside"] | components["schemas"]["ModelBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ImportPartBeside"] | components["schemas"]["ImportBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["ChangeBeside"] | components["schemas"]["OfferBeside"] | components["schemas"]["WorkBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["HomeRouteBeside"] | components["schemas"]["ModelBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -7656,6 +7656,41 @@ export interface components {
             chat_id: string;
         };
         /**
+         * ChangeBeside
+         * @description A change to a skill or a script that waits for you, in plain words. Someone else's may have shaped them.
+         */
+        ChangeBeside: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+            /** Different */
+            different: string;
+            /**
+             * Draft Id
+             * Format: uuid
+             */
+            draft_id: string;
+            /** From Outside */
+            from_outside: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "change";
+            /**
+             * Learned
+             * @enum {string}
+             */
+            learned: "script" | "skill";
+            /** Names */
+            names: string[];
+            /** Of Release */
+            of_release: boolean;
+            /** Why */
+            why: string;
+        };
+        /**
          * ChangeChat
          * @description What is given alone changes.
          */
@@ -7777,6 +7812,8 @@ export interface components {
             /** @default jess */
             web_search: components["schemas"]["WebSearch"];
         };
+        /** @enum {string} */
+        ChangeSource: "fix" | "look_back" | "upkeep" | "release" | "draft";
         /**
          * ChangeTravelRules
          * @description Change what is given; the rest stays.
@@ -8949,6 +8986,8 @@ export interface components {
             kind: components["schemas"]["DraftKind"];
             /** Names */
             names: string[];
+            /** Of Fix */
+            of_fix: boolean;
             /** Of Release */
             of_release: boolean;
             /** Paths */
@@ -9140,6 +9179,11 @@ export interface components {
              * @default []
              */
             notified: components["schemas"]["NotificationView"][];
+            /**
+             * Own Changes
+             * @default []
+             */
+            own_changes: components["schemas"]["OwnChange"][];
             /** Space Id */
             space_id: string | null;
             /** Summary */
@@ -10862,6 +10906,38 @@ export interface components {
             /** Wrong */
             wrong: string;
         };
+        /**
+         * LastChange
+         * @description The last one of a page, and its undo.
+         */
+        LastChange: {
+            /** After */
+            after: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Before */
+            before: string;
+            /** Can Undo */
+            can_undo: boolean;
+            /**
+             * Change Set Id
+             * Format: uuid
+             */
+            change_set_id: string;
+            /** Different */
+            different: string;
+            kind: components["schemas"]["DraftKind"];
+            /** Names */
+            names: string[];
+            source: components["schemas"]["ChangeSource"];
+            /** Why */
+            why: string;
+            /** With Others */
+            with_others: boolean;
+        };
         /** LastContact */
         LastContact: {
             /**
@@ -12379,6 +12455,24 @@ export interface components {
             target: components["schemas"]["Target"];
             /** Used */
             used: string;
+        };
+        /**
+         * OwnChange
+         * @description One, as Activity says it.
+         */
+        OwnChange: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+            /** Different */
+            different: string;
+            kind: components["schemas"]["DraftKind"];
+            /** Names */
+            names: string[];
+            source: components["schemas"]["ChangeSource"];
+            /** Why */
+            why: string;
         };
         /**
          * OwnPart
@@ -14266,6 +14360,7 @@ export interface components {
             edit: components["schemas"]["ScriptEdit"] | null;
             /** Failed */
             failed: number;
+            last_change: components["schemas"]["LastChange"] | null;
             /** Locked */
             locked: boolean;
             /** Name */
@@ -14822,7 +14917,7 @@ export interface components {
             /** More */
             more: number;
             /** Stays */
-            stays: string[];
+            stays: components["schemas"]["StaysYours"][];
             text: components["schemas"]["SkillText"] | null;
         };
         /**
@@ -14877,6 +14972,7 @@ export interface components {
             failing: boolean;
             /** File */
             file: string | null;
+            last_change: components["schemas"]["LastChange"] | null;
             /** Last Used */
             last_used: string | null;
             /** Locked */
@@ -15259,6 +15355,13 @@ export interface components {
          * @enum {string}
          */
         Status: "not_started" | "planned" | "in_progress" | "waiting" | "done" | "paused" | "dropped";
+        /** StaysYours */
+        StaysYours: {
+            /** Text */
+            text: string;
+            /** Wanted */
+            wanted: string | null;
+        };
         /** Step */
         "Step-Input": {
             /** Key */

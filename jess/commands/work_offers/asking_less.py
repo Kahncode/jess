@@ -10,10 +10,9 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.decisions.beside import AllowBeside
 from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
-from jess.commands.decisions.task_work import SaidYes
+from jess.commands.decisions.task_work import AllowBeside, SaidYes
 from jess.commands.decisions.templates import ConfirmAnswer, ConfirmPayload, Template
 from jess.commands.decisions.views import DecisionView
 from jess.commands.effects.actions import OWN

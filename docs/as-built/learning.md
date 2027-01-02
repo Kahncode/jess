@@ -45,9 +45,9 @@ Once for a chat, or for a run outside one that may write scripts and skills, aft
 
 - **Only when there is something** (`signs.py`, by code): you corrected it (`skills_corrected`, with or without a skill) or undid it, a tool failed and then worked, or it took 10 tool calls. It is looked at when a run ends, and when you undo what one did, which is only possible after its end. Otherwise nothing is queued and no model is asked.
 - **One typed answer** of the `chat` model, without tools (`lesson.py`): nothing, most of the time, or one change to a skill or a script. It reads what was said, the steps, and whole, the skills and scripts used. It can't change one it wasn't shown.
-- **How it is kept:** a script comes with a test and passes its checks, and reaches no service it didn't. A skill is held to [its limits](skills.md#a-skill). It is in use at once, with its line in Activity and its undo.
+- **How it is kept:** a script comes with a test and passes its checks, and reaches no service it didn't. A skill is held to [its limits](skills.md#a-skill). It is in use at once, and [Activity and its page](scripts.md#what-jess-changed-by-itself) say what is different, with Undo.
 - **After someone else's words** in the chat or the run, it is always [a draft](scripts.md#changes-that-wait), whatever your settings say.
-- **Off:** the setting `looks_back`, on by default (`PATCH /api/settings`). No screen has it yet.
+- **Off:** the setting `looks_back`, on by default (`PATCH /api/settings`): Learn from our work, in Settings, Skills and scripts.
 
 **No loop:** repairs, offers and looks back are runs of kind `model`. Only an agent's run is looked back on, only a chat's turn is compared, and no repair starts a script but the one that broke.
 

@@ -19,6 +19,7 @@ const draft = (id: string, more: Partial<Draft>): Draft => ({
   after: "",
   from_outside: false,
   of_release: false,
+  of_fix: false,
   space_id: null,
   created_at: AT,
   ...more,
@@ -67,28 +68,35 @@ function show(held: Partial<Library> = {}, more: Record<string, Answer> = {}) {
   const secrets = [
     { ...secret("k1", "Parcels key"), allowed_hosts: ["api.parcels.example"], saved_at: AT },
   ];
-  fakeSettings({ settings: { shortcuts: {}, region_override: "GB" }, secrets }, undefined, {
-    "GET /api/library/drafts": () => Response.json(library.drafts),
-    "GET /api/library/services": () => Response.json(library.services),
-    "GET /api/library/skills": () => Response.json(library.skills),
-    "GET /api/library/scripts": () =>
-      Response.json([{ name: "invoice_check", description: "", in_use: true }]),
-    "POST /api/library/drafts/*/use": write((url) => {
-      library.drafts = library.drafts.filter(({ id }) => id !== url.pathname.split("/")[4]);
-    }),
-    "POST /api/library/services/take-back": write((_, body) => {
-      const { host } = body as { host: string };
-      library.services = library.services.filter((each) => each.host !== host);
-    }),
-    "POST /api/library/skills/*/bring-back": write((url) => {
-      const name = url.pathname.split("/")[4];
-      library.skills = library.skills.map((each) =>
-        each.name === name ? { ...each, parked: false } : each,
-      );
-    }),
-    ...more,
-  });
-  return { ...renderAt("/settings/skills-and-scripts"), writes };
+  const settings = fakeSettings(
+    {
+      settings: { shortcuts: {}, region_override: "GB", upkeep: "weekly", looks_back: true },
+      secrets,
+    },
+    undefined,
+    {
+      "GET /api/library/drafts": () => Response.json(library.drafts),
+      "GET /api/library/services": () => Response.json(library.services),
+      "GET /api/library/skills": () => Response.json(library.skills),
+      "GET /api/library/scripts": () =>
+        Response.json([{ name: "invoice_check", description: "", in_use: true }]),
+      "POST /api/library/drafts/*/use": write((url) => {
+        library.drafts = library.drafts.filter(({ id }) => id !== url.pathname.split("/")[4]);
+      }),
+      "POST /api/library/services/take-back": write((_, body) => {
+        const { host } = body as { host: string };
+        library.services = library.services.filter((each) => each.host !== host);
+      }),
+      "POST /api/library/skills/*/bring-back": write((url) => {
+        const name = url.pathname.split("/")[4];
+        library.skills = library.skills.map((each) =>
+          each.name === name ? { ...each, parked: false } : each,
+        );
+      }),
+      ...more,
+    },
+  );
+  return { ...renderAt("/settings/skills-and-scripts"), writes, sent: settings.writes };
 }
 
 const section = (name: string) => screen.findByRole("region", { name });
@@ -172,6 +180,19 @@ it("brings a parked skill back, and counts them all", async () => {
   expect(writes.map(([path]) => path)).toEqual(["/api/library/skills/plan-a-move/bring-back"]);
 });
 
+it("changes how often it keeps things in order, and whether it learns from your work", async () => {
+  const { sent } = show();
+  const place = within(await section("Keeping things in order"));
+  expect(place.getByText(/Early on Sundays/)).toBeInTheDocument();
+  press("Monthly");
+  expect(await place.findByText(/first Sunday of the month/)).toBeInTheDocument();
+  const learn = within(place.getByRole("group", { name: "Learn from our work" }));
+  fireEvent.click(learn.getByRole("button", { name: "Off" }));
+  await waitFor(() => {
+    expect(sent.map(([, body]) => body)).toEqual([{ upkeep: "monthly" }, { looks_back: false }]);
+  });
+});
+
 it("opens a waiting change on its page in the Brain", async () => {
   const { router } = show({
     drafts: [
@@ -183,9 +204,7 @@ it("opens a waiting change on its page in the Brain", async () => {
   const waiting = await section("Waiting for you");
   expect(waiting).toHaveTextContent(/Write a quoteA skill\. Learned from someone else's words/);
   expect(waiting).toHaveTextContent(/Invoice check, and 1 moreA script\. It would do something/);
-  expect(waiting).toHaveTextContent(/Write a themeA skill that came with me\. I put the update/);
-  // What tidies up by itself comes in a later release
-  expect(screen.queryByText(/Keeping things in order|Learn from our work/)).toBeNull();
+  expect(waiting).toHaveTextContent(/Write a themeA skill that came with me\. You and the update/);
 
   press("Open: Invoice check");
   await waitFor(() => {

@@ -1,10 +1,11 @@
 """
 A release's version of a skill put together with yours (D173): from the one you started from, what is new is added.
 
-Where both changed the same thing, yours stays. Blocking: git puts them together.
+Where both changed the same thing, yours stays, and it is said (`clash`). Blocking: git puts them together.
 """
 
 import difflib
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
 from jess.library.merging import merged
@@ -24,6 +25,8 @@ class Together:
     # The first place where something is new, as it is and as it would be
     before: str
     after: str
+    # Both changed the same lines, or the example: yours are in it, and it is for you to say
+    clash: bool
 
 
 def together(base: Content, yours: Content, release: Content) -> Together:
@@ -31,6 +34,8 @@ def together(base: Content, yours: Content, release: Content) -> Together:
     ours, theirs = _plain(yours.text), _plain(release.text)
     text = merged(_plain(base.text), ours, theirs, ours_first=True)
     assert text is not None  # noqa: S101 - yours win, so nothing is left to choose
+    clash = merged(_plain(base.text), ours, theirs) is None
+    clash |= yours.example != base.example and release.example not in {base.example, yours.example}
     example = release.example if yours.example == base.example else yours.example
     content = Content(text.decode(), example)
     # What a card says of it: words, never a line of code
@@ -40,7 +45,28 @@ def together(base: Content, yours: Content, release: Content) -> Together:
         new.append("its recorded example")
     kept = [each[2:] for each in difflib.ndiff(_words(_plain(base.text).decode()), was) if each.startswith("+ ")]
     said = f"New in this release: {_said(new)}\nStays as you wrote it: {_said(kept)}"
-    return Together(content, said, before, after)
+    return Together(content, said, before, after, clash)
+
+
+def kept_against(base: list[str], yours: list[str], release: list[str]) -> Iterator[tuple[str, str | None]]:
+    """Each line you wrote, and what the release wanted in the place of it, when it wanted something there."""
+    theirs = [each for each in _opcodes(base, release) if each[0] != "equal"]
+    for tag, start, end, from_, to in _opcodes(base, yours):
+        if tag == "equal" or from_ == to:
+            continue
+        wanted = [
+            line
+            for _, first, last, new, until in theirs
+            if max(start, first) < min(end, last) or (start, end) == (first, last)
+            for line in release[new:until]
+        ]
+        lines = yours[from_:to]
+        yield from ((each, None) for each in lines[:-1])
+        yield lines[-1], " ".join(each.strip() for each in wanted) or None
+
+
+def _opcodes(was: list[str], now: list[str]) -> Sequence[tuple[str, int, int, int, int]]:
+    return difflib.SequenceMatcher(None, was, now, autojunk=False).get_opcodes()
 
 
 def _words(text: str) -> list[str]:
@@ -54,9 +80,7 @@ def _plain(text: str | None) -> bytes:
 
 
 def _new(was: list[str], now: list[str]) -> tuple[list[str], str, str]:
-    changes = [
-        each for each in difflib.SequenceMatcher(None, was, now, autojunk=False).get_opcodes() if each[0] != "equal"
-    ]
+    changes = [each for each in _opcodes(was, now) if each[0] != "equal"]
     new = [line for _, _, _, start, end in changes for line in now[start:end]]
     gone = [f"without “{line}”" for tag, start, end, _, _ in changes if tag == "delete" for line in was[start:end]]
     if not changes:

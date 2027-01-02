@@ -16,6 +16,7 @@ from jess.commands.library import changing
 from jess.commands.library.decided import ScriptNotFoundError, example_script, script_row
 from jess.commands.library.files import in_files, library_files
 from jess.commands.library.recorded import Library, LibraryCommand, keep_aside, settle, write_files
+from jess.commands.library.services import ask_for_changed
 from jess.commands.refused import NotFoundError
 from jess.db.fencing import fence_of
 from jess.library.bench import Bench
@@ -169,5 +170,5 @@ async def _keep(
             return None
         done = await execute(session, command, actor=Actor.YOU)
         if result.passed:
-            await changing.ask_for_changed(session, list(made))
+            await ask_for_changed(session, list(made))
         return done

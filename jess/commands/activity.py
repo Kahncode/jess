@@ -19,6 +19,7 @@ from jess.commands.activity_why import WhyCould, why_of
 from jess.commands.agent_keys.views import names_of
 from jess.commands.changes import ChangedSince, RecordedChange, changed_since, read_changes
 from jess.commands.layer import Actor
+from jess.commands.library.own_changes import OwnChange, own_changes_in
 from jess.commands.notifications.read import NotificationView, notified_in
 from jess.commands.undo import is_final
 from jess.db.models import Base, ChangeSet, EffectRow
@@ -81,6 +82,8 @@ class Entry:
     names: dict[UUID, str]
     # "Why did you ping me?": what it told you of, each with why. Empty for any other entry
     notified: list[NotificationView]
+    # What Jess changed by itself in its skills and scripts, before and after
+    own_changes: list[OwnChange]
 
 
 @dataclass(frozen=True)
@@ -172,6 +175,7 @@ async def _entry(session: AsyncSession, change_set: ChangeSet, changes: list[Rec
         why=await why_of(session, change_set, effect),
         names=await _names(session, changes),
         notified=[],
+        own_changes=own_changes_in(changes),
     )
 
 
