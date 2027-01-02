@@ -15,6 +15,7 @@ from jess_host.doctor.facts import (
     ApiRoute,
     Confined,
     Container,
+    FactTimedOutError,
     FactUnavailableError,
     Listener,
     Network,
@@ -160,7 +161,9 @@ class SystemHost:
             return error.code
         except (urllib.error.URLError, OSError) as error:
             msg = f"the API didn't answer {method} {url}: {error}"
-            raise FactUnavailableError(msg) from error
+            # Connecting, the timeout is wrapped; reading, it isn't
+            timed_out = isinstance(error, TimeoutError) or isinstance(getattr(error, "reason", None), TimeoutError)
+            raise (FactTimedOutError if timed_out else FactUnavailableError)(msg) from error
 
 
 def _files_under(folder: Path) -> list[Path]:
@@ -281,7 +284,7 @@ def _docker(
         raise FactUnavailableError(msg) from error
     except subprocess.TimeoutExpired as error:
         msg = f"`docker {args[0]}` didn't answer within {timeout} seconds"
-        raise FactUnavailableError(msg) from error
+        raise FactTimedOutError(msg) from error
     if completed.returncode != 0 and not (
         answers_on_failure and completed.returncode == 1 and completed.stdout.strip()
     ):

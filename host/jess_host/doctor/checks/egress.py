@@ -12,7 +12,7 @@ from pathlib import Path
 
 from jess_host.doctor.checks.closed import service_of
 from jess_host.doctor.checks.environment import holds_secret
-from jess_host.doctor.core import Result, Status, check
+from jess_host.doctor.core import Result, Status, check, could_not_check
 from jess_host.doctor.facts import Container, Context, FactUnavailableError
 from jess_host.install.layout import EGRESS_KEYS, RUN_TOKENS
 
@@ -59,7 +59,11 @@ def egress(context: Context) -> list[Result]:
         *shared(context, containers, _HOLDERS),
         *others_on(context, _NETWORKS),
     ]
-    return [_never_reached(context, proxy), _policies(context, services), _closed(wrong)]
+    try:
+        policies = _policies(context, services)
+    except FactUnavailableError as error:
+        policies = could_not_check("egress:policies", error)
+    return [_never_reached(context, proxy), policies, _closed(wrong)]
 
 
 def _closed(wrong: list[str]) -> Result:
