@@ -5,8 +5,7 @@ and *how*; this log says *why*, so a choice isn't reversed without seeing what i
 
 Rules for this log:
 - The entries are in the files below, by number. A new one goes at the end of the last file, under a heading with its
-  topic
-  and date. A new file starts every 50, and gets its row below.
+  topic and date. A new file starts every 50, and gets its row below and in the [spec README](README.md).
 - Add an entry when a decision closes off a real alternative. Keep it to a few lines.
 - Never edit an old entry to change its meaning. Supersede it with a new entry and mark the old one **Superseded by
   Dn**.
