@@ -1,6 +1,6 @@
 # Captures
 
-What you add, kept until it is sorted ([features §5](../spec/features/02-onboarding-and-capture.md), [tech §1.16](../spec/technical/01-backbone.md), [§6.3](../spec/technical/06-providers.md); D105, D108 to D111, D114, D115; migrations 0045, 0047 and 0052). `jess/commands/captures/`, `/api/captures`, table `captures`. Part of the [backend](backend.md). `tests/test_captures.py`, `tests/test_transcribing.py`, `tests/test_sorting.py`, `tests/test_sorting_answers.py`, `tests/test_sorting_outside.py`, `tests/test_learning.py`.
+What you add, kept until it is sorted ([features §5](../spec/features/02-onboarding-and-capture.md), [tech §1.16](../spec/technical/08-interface-and-checks.md), [§6.3](../spec/technical/06-providers.md); D105, D108 to D111, D114, D115; migrations 0045, 0047 and 0052). `jess/commands/captures/`, `/api/captures`, table `captures`. Part of the [backend](backend.md). `tests/test_captures.py`, `tests/test_transcribing.py`, `tests/test_sorting.py`, `tests/test_sorting_answers.py`, `tests/test_sorting_outside.py`, `tests/test_learning.py`.
 
 - **Once:** the device gives the id, which is also its idempotency key. The same id again answers what is there, whatever its key, and two at once take turns.
 - **A typed line** (`POST /api/captures`) makes a candidate item in the same command (`captures.add_line`), with its project, labels and priority. The capture keeps them too, as said by you. Undoing it removes both. A text of several lines or over 500 characters, and any text pasted or shared, waits as one capture, with no item.

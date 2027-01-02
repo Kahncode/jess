@@ -4,7 +4,7 @@ When the [solver](scheduling.md#the-solver) runs, and what is done with what it 
 
 ## Replanning
 
-One command reads the calendars, plans the week, writes it to the Jess calendar and says what changed ([features §7](../spec/features/03-planning-and-time.md), [tech §3.6](../spec/technical/03-time.md), [D79, D84](../spec/decisions.md); migration 0039): `jess/commands/planning/`, `jess/api/plan.py`. The [Week](web-plan.md#the-plan-on-the-week) calls it.
+One command reads the calendars, plans the week, writes it to the Jess calendar and says what changed ([features §7](../spec/features/03-planning-and-time.md), [tech §3.6](../spec/technical/03-time.md), [D79, D84](../spec/decisions/d051-d100.md); migration 0039): `jess/commands/planning/`, `jess/api/plan.py`. The [Week](web-plan.md#the-plan-on-the-week) calls it.
 
 - **A run:** `POST /api/plan/replan` answers 202 with its run, kept in `plan_runs`, and queues the job `plan.run`.
   - One at a time: a second request gets the replan under way, or 409 `planning_now` while an exception is placed or a [first plan](#the-first-plan) is made or written. One asked for a coming week gets that 409 too while a replan that isn't for that week is under way.
@@ -42,7 +42,7 @@ Shown before it is written, the only one that is ([features §4b, §7](../spec/f
 
 ## Between replans
 
-New tasks take free time, appointments push blocks aside, and the rest is asked about ([features §7](../spec/features/03-planning-and-time.md), [tech §3.6](../spec/technical/03-time.md), [D86](../spec/decisions.md); migration 0041): `jess/commands/planning/`.
+New tasks take free time, appointments push blocks aside, and the rest is asked about ([features §7](../spec/features/03-planning-and-time.md), [tech §3.6](../spec/technical/03-time.md), [D86](../spec/decisions/d051-d100.md); migration 0041): `jess/commands/planning/`.
 
 - **One job**, `plan.keep_up` (`keeping.py`), a `long_job` like a replan's: it syncs every account, gathers, searches with no transaction open, then holds the syncs and gathers again before it writes. A calendar that can't be read, or a [rule in your own words](scheduling.md#rules-in-your-own-words) that doesn't answer, ends it there, with nothing placed, moved or asked. It does nothing before your first replan, or the [first plan](#the-first-plan) you kept.
 - **What queues it** (`arriving.py`): an item you add, change or choose for a week, 15 seconds later; a sync, when a block is on something not dealt with yet or a new task for these weeks is ready.

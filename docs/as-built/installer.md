@@ -1,6 +1,6 @@
 # Installer
 
-What `jess install` and `jess restore` do today. How to use it, and what it writes where: the [installing guide](../guides/installing.md). The target: [tech §1.9, §1.10, §1.13, §1.14](../spec/technical/01-backbone.md).
+What `jess install` and `jess restore` do today. How to use it, and what it writes where: the [installing guide](../guides/installing.md). The target: [tech §1.9, §1.10, §1.13](../spec/technical/01-backbone.md), [§1.14](../spec/technical/08-interface-and-checks.md).
 
 - **Built (M0):**
   - the system check (Ubuntu LTS 22.04+, Debian 12 and 13; amd64, arm64; root),

@@ -1,6 +1,6 @@
 # Releasing
 
-How the owner publishes a release: one button, one approval. The target design is in the [technical spec](../spec/technical/01-backbone.md) (§1.10, §1.17) and [D41](../spec/decisions.md); the one-time GitHub settings are in [issue #7](https://github.com/Kahncode/jess/issues/7), not here.
+How the owner publishes a release: one button, one approval. The target design is in the [technical spec](../spec/technical/01-backbone.md) (§1.10, [§1.17](../spec/technical/08-interface-and-checks.md)) and [D41](../spec/decisions/d001-d050.md); the one-time GitHub settings are in [issue #7](https://github.com/Kahncode/jess/issues/7), not here.
 
 ## Release
 
@@ -64,7 +64,7 @@ GitHub never lets a `GITHUB_TOKEN` tag a commit whose files under `.github/workf
 
 The **publish** job has `contents: write` for that branch and for its last step, and runs only once the owner approved it in the `release` environment. It checks out with `persist-credentials: false`, so the build never sees a token that can write to the repository.
 
-The tag is created with the workflow's own `GITHUB_TOKEN`, with no app, key or secret to keep ([D60](../spec/decisions.md)). It is bookkeeping: servers never trust a git tag. The updater reads the image's tags from the registry and installs only an image signed by this workflow on `main` (below). The `v*` tag ruleset, `version tags`, restricts updates and deletions, not creations, and has no bypass list: on a repository owned by a personal account, a ruleset can't let the GitHub Actions identity bypass a restriction on creations.
+The tag is created with the workflow's own `GITHUB_TOKEN`, with no app, key or secret to keep ([D60](../spec/decisions/d051-d100.md)). It is bookkeeping: servers never trust a git tag. The updater reads the image's tags from the registry and installs only an image signed by this workflow on `main` (below). The `v*` tag ruleset, `version tags`, restricts updates and deletions, not creations, and has no bypass list: on a repository owned by a personal account, a ruleset can't let the GitHub Actions identity bypass a restriction on creations.
 
 ## The signature
 

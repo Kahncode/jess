@@ -1,6 +1,6 @@
 # Sandbox
 
-Where Jess runs programs, in a container that holds nothing of yours, each run cut off from the others and from the server (M11b). The target: [tech §1.6, §1.8](../spec/technical/01-backbone.md), [D26, D169 and D185](../spec/decisions.md); what was tried first: [sandbox-spikes.md](../research/sandbox-spikes.md). What the agents' tools do with it: [code and files](workspaces.md), and [the script library](scripts.md).
+Where Jess runs programs, in a container that holds nothing of yours, each run cut off from the others and from the server (M11b). The target: [tech §1.6, §1.8](../spec/technical/01-backbone.md), [D26](../spec/decisions/d001-d050.md), [D169 and D185](../spec/decisions/d151-d200.md); what was tried first: [sandbox-spikes.md](../research/sandbox-spikes.md). What the agents' tools do with it: [code and files](workspaces.md), and [the script library](scripts.md).
 
 | Where | What |
 | --- | --- |

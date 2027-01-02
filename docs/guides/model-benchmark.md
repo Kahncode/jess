@@ -1,6 +1,6 @@
 # The model benchmark
 
-How Jess's developers see how well a model does Jess's own jobs, and what it costs ([tech §1.17](../spec/technical/01-backbone.md), [D122](../spec/decisions.md)). Started by hand only: never at night, never required to merge, never on a user's server. Nothing is stored, and the image holds none of it.
+How Jess's developers see how well a model does Jess's own jobs, and what it costs ([tech §1.17](../spec/technical/08-interface-and-checks.md), [D122](../spec/decisions/d101-d150.md)). Started by hand only: never at night, never required to merge, never on a user's server. Nothing is stored, and the image holds none of it.
 
 [scripts/model_benchmark.py](../../scripts/model_benchmark.py) asks each model the saved cases with Jess's own prompts and types, and code judges each answer: no model judges another.
 

@@ -1,6 +1,6 @@
 # Services
 
-Any MCP server, on the web by its address or [in the sandbox](#in-the-sandbox) from its configuration, and [any API](#an-api) from its description, with no code for any one of them (M14). The target: [tech §5.2 and §5.8](../spec/technical/05-connectors.md), [features §18b](../spec/features/07-security-and-connectors.md), [D179 and D182](../spec/decisions.md). [Finding how a service connects](#finding-one) starts from what you ask. The screens: [web-connections.md](web-connections.md#connecting-an-app-by-asking-for-it). Migrations 0094, 0102, 0104, 0121 (`links_only`) and 0127.
+Any MCP server, on the web by its address or [in the sandbox](#in-the-sandbox) from its configuration, and [any API](#an-api) from its description, with no code for any one of them (M14). The target: [tech §5.2 and §5.8](../spec/technical/05-connectors.md), [features §18b](../spec/features/07-security-and-connectors.md), [D179 and D182](../spec/decisions/d151-d200.md). [Finding how a service connects](#finding-one) starts from what you ask. The screens: [web-connections.md](web-connections.md#connecting-an-app-by-asking-for-it). Migrations 0094, 0102, 0104, 0121 (`links_only`) and 0127.
 
 | Where | What |
 | --- | --- |

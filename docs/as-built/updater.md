@@ -1,6 +1,6 @@
 # Updater
 
-What `jess update`, `jess go-back`, `jess restore --test`, `jess status` and `jess layout` do today. The target: [tech §1.10, §1.14, §1.18](../spec/technical/01-backbone.md), [D40 and D41](../spec/decisions.md). How to use them: the [installing guide](../guides/installing.md#updates). The code is in [host/jess_host/update/](../../host/jess_host/update/).
+What `jess update`, `jess go-back`, `jess restore --test`, `jess status` and `jess layout` do today. The target: [tech §1.10](../spec/technical/01-backbone.md), [§1.14, §1.18](../spec/technical/08-interface-and-checks.md), [D40 and D41](../spec/decisions/d001-d050.md). How to use them: the [installing guide](../guides/installing.md#updates). The code is in [host/jess_host/update/](../../host/jess_host/update/).
 
 ## When it runs
 

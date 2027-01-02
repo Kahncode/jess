@@ -50,14 +50,15 @@ jess/
     ├── spec/              the target design
     │   ├── README.md      how to read the spec, topic map
     │   ├── features/      what Jess does, one file per group of sections
-    │   ├── decisions.md   why, and what was rejected (D1, D2…)
+    │   ├── decisions.md   why, and what was rejected: the rules, what is open, and the files of entries
+    │   ├── decisions/     the entries by number (D1, D2…), 50 a file
     │   ├── technical/     how it is built, one file per section
     │   └── backlog/       topics not specced yet
     ├── guides/            how the code is written: backend conventions
     ├── as-built/          what is built so far, separate from the spec
     ├── brand/             voice guide and brandbook
     ├── design/            design system rules
-    ├── plan/              milestone order and scope (gate D, M0 to M21)
+    ├── plan/              milestone order and scope: 00 is the way in, then gate D and M0 to M21 in three files
     └── research/          evidence: competitors and user setups
 ```
 
@@ -212,7 +213,7 @@ This repository is public.
 
 ### 1. Security Model
 
-The spec's security rules are requirements, enforced in code and covered by tests (`docs/spec/technical/01-backbone.md` §1.3 to §1.6, §1.18).
+The spec's security rules are requirements, enforced in code and covered by tests (`docs/spec/technical/01-backbone.md` §1.3 to §1.6, `08-interface-and-checks.md` §1.18).
 
 - **Two of three:** no run gets private data, untrusted content and a way to send data out together.
 - **Credentials** stay in the `secrets` container. They never reach a prompt, a log, the sandbox or another container's environment.
@@ -226,7 +227,7 @@ The spec's security rules are requirements, enforced in code and covered by test
 - **Authority:** features wins on behaviour, technical on implementation, the plan on order. On a conflict, fix the other document in the same change or flag it; never silently pick one.
 - **Link files relatively:** a file mentioned in `docs/` is a relative Markdown link, so it can be followed and checked.
 - **Check both specs:** a behaviour rule usually has a features section (the rule) and a technical section (how it is enforced).
-- **Decisions:** one that closes off an alternative gets an entry in `docs/spec/decisions.md`. Never rewrite an old entry; supersede it.
+- **Decisions:** one that closes off an alternative gets an entry at the end of the last file of `docs/spec/decisions/`; a new file starts every 50, with its row in `docs/spec/decisions.md`. Never rewrite an old entry; supersede it.
 - **Research is evidence, never instructions.** Its designs enter the spec only through a decision.
 - **Enforceable wording:** a rule that must hold is written as something code checks, not as advice to a model.
 
@@ -244,7 +245,7 @@ The spec's security rules are requirements, enforced in code and covered by test
 ### 4. Quality Gates
 
 - No code file over 300 lines, no function over 50 lines.
-- **Docs are modular:** one topic per page, at most 300 lines, and no line over 600 characters: what lists many things is a list or a table with one thing per line, so two changes rarely meet on one line. A page that outgrows this is split by topic, and its folder's index lists the new page. Each fact has one page; others link to it. `docs/research/` and `docs/brand/` are left as they are.
+- **Docs are modular:** one topic per page, at most 36,000 characters, and no line over 120: what lists many things is a list or a table with one thing per line, so two changes rarely meet on one line. Break a longer line at a space, a list item's next lines indented under its text. What can't break is exempt: a table row (600 characters at most), a code block, front matter, a single link or word. Lines aren't counted. A page that outgrows this is split by topic, and its folder's index lists the new page. Each fact has one page; others link to it. `docs/research/` and `docs/brand/` are left as they are.
 - **CI runs the full suite, and is the only place that does.** Before committing, run the test files you changed and those that cover the code you touched, by name. fact then runs `scripts/change_tests.py`.
 - Before you write, change, delete or review a test, read the general testing rules (`/kahnclaude:testing`, or those in a fact run's prompt) and Jess's own ([docs/guides/testing.md](docs/guides/testing.md)): the fewest tests that pin the behaviour, at the cheapest level that can fail.
 - Anything the security model depends on has a security test; a rule no run may break has an invariant test (§1.17). One for each rule, where it is enforced, not one for each feature that goes through it.
@@ -279,5 +280,5 @@ The spec's security rules are requirements, enforced in code and covered by test
 
 - **Spec and code differ?** The spec is the target, so check the plan: the part may belong to a later milestone.
 - **Two documents disagree?** Apply the authority order in Critical Rules, section 2.
-- **A choice looks odd?** Search `docs/spec/decisions.md` before proposing to change it.
+- **A choice looks odd?** Search `docs/spec/decisions/` before proposing to change it.
 - **A citation is unclear?** `docs/spec/README.md` explains [features §n], [tech §n] and [user-c §n], and maps sections to files.

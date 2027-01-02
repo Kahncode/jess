@@ -1,6 +1,6 @@
 # Backend conventions
 
-How the Python side of Jess is laid out and written: the API, the worker and the host tools. The target design is in the [technical spec](../spec/technical/01-backbone.md) (§1.8, §1.11, §1.14, §1.17) and its [data principles](../spec/technical/02-data.md) (§2.1); this guide is how the code follows it.
+How the Python side of Jess is laid out and written: the API, the worker and the host tools. The target design is in the [technical spec](../spec/technical/01-backbone.md) (§1.8, §1.11, [§1.14, §1.17](../spec/technical/08-interface-and-checks.md)) and its [data principles](../spec/technical/02-data.md) (§2.1); this guide is how the code follows it.
 
 ## Package layout
 

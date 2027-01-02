@@ -1,6 +1,6 @@
 # Windows, scheduling rules and the solver
 
-When things may happen ([features §7](../spec/features/03-planning-and-time.md), [tech §3.6](../spec/technical/03-time.md), [D85, D88 and D90](../spec/decisions.md); migrations 0034 and 0038): `jess/commands/scheduling/`, `jess/api/scheduling.py`.
+When things may happen ([features §7](../spec/features/03-planning-and-time.md), [tech §3.6](../spec/technical/03-time.md), [D85, D88 and D90](../spec/decisions/d051-d100.md); migrations 0034 and 0038): `jess/commands/scheduling/`, `jess/api/scheduling.py`.
 
 - The [routes](routes.md#windows-rules-and-the-plan) and [commands](commands.md#time-and-the-plan) are listed with the backend's.
 - The [solver](#the-solver) places tasks in time, for a [replan](replanning.md#replanning) and [between two of them](replanning.md#between-replans).
@@ -30,7 +30,7 @@ When things may happen ([features §7](../spec/features/03-planning-and-time.md)
 
 ## The solver
 
-Places tasks in time ([features §7](../spec/features/03-planning-and-time.md), [tech §3.6](../spec/technical/03-time.md), [D83 to D86, D91](../spec/decisions.md)): `jess/solver/`, on OR-Tools CP-SAT. [Replanning](replanning.md#replanning) and [planning between replans](replanning.md#between-replans) call it.
+Places tasks in time ([features §7](../spec/features/03-planning-and-time.md), [tech §3.6](../spec/technical/03-time.md), [D83 to D86, D91](../spec/decisions/d051-d100.md)): `jess/solver/`, on OR-Tools CP-SAT. [Replanning](replanning.md#replanning) and [planning between replans](replanning.md#between-replans) call it.
 
 - **To plan:** `solve(week) -> Plan` of `jess.solver`, a pure function. import-linter keeps every other module of Jess out of the package ([backend guide](../guides/backend.md)). It takes a few seconds of processor time, so async code calls it in a thread.
 - **What goes in** (`types.py`): the period and now; the tasks, each with what is left to do, its due date, priority, objective, what it waits for and the spans it is allowed; taken time, which counts as work when it is a meeting; the pinned blocks; the current plan; the rules; and the exceptions you allowed, each one rule for one task.
@@ -50,7 +50,7 @@ Places tasks in time ([features §7](../spec/features/03-planning-and-time.md), 
 
 ### Days longer than your limit
 
-A daily limit that is "when possible" gives way for urgent work only ([features §7](../spec/features/03-planning-and-time.md), [D205](../spec/decisions.md)).
+A daily limit that is "when possible" gives way for urgent work only ([features §7](../spec/features/03-planning-and-time.md), [D205](../spec/decisions/d201-d250.md)).
 
 - **Which limits:** every rule of the kind `limit_day` with that strength, on everything or on some tasks, for a whole day or its evening, in time or in tasks (`Limit.only_for_urgent`, set by `rules.py`). One that is "ask first" or "always" holds as it says, and a weekly limit "when possible" gives way as any soft rule.
 - **For whom** (`Rank.may_go_over`): what is urgent by its priority, overdue, or due too soon to wait for the next weeks, and what such work waits for. Any other task is never put over the limit: it is left out, with the reason `full`, or `rules` when it is longer than the limit by itself.
@@ -81,7 +81,7 @@ A rule no kind says ("no calls on Friday afternoons") is a script of [the librar
 
 ## What is learned
 
-How long things take you, and how much you get done ([features §9c](../spec/features/04-delegation.md), [tech §3.8, §3.9](../spec/technical/03-time.md), [D201, D202](../spec/decisions.md); migration 0129): `jess/commands/pace/`. Statistics alone: no model is called.
+How long things take you, and how much you get done ([features §9c](../spec/features/04-delegation.md), [tech §3.8, §3.9](../spec/technical/03-time.md), [D201, D202](../spec/decisions/d201-d250.md); migration 0129): `jess/commands/pace/`. Statistics alone: no model is called.
 
 - **When:** the routine `plan.learn` (`learning.py`), turned on with the daily check, each day at 03:30 UTC, before it. Turned off, it stays off, and plans go on with what was learned last.
 - **What happened** is kept first (`keeping.py`, `happened.py`), the last 14 days anew each night, so what you say or undo a little later still counts:

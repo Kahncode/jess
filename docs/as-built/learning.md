@@ -1,6 +1,6 @@
 # Learning from its work
 
-What is repeated is kept, once you say so. What breaks is mended without asking you about code. And Jess looks back on its work for one thing to do better (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §2](../spec/features/00-overview.md), D161, D164, D170 and D171 in [the decisions](../spec/decisions.md). Migrations 0113 and 0119; tables `script_repairs`, `asked_tasks` and `look_backs`, which are bookkeeping: they are in no change set.
+What is repeated is kept, once you say so. What breaks is mended without asking you about code. And Jess looks back on its work for one thing to do better (M12). The target: [tech §4.6](../spec/technical/04-ai.md), [features §2](../spec/features/00-overview.md), [D161, D164, D170 and D171](../spec/decisions/d151-d200.md). Migrations 0113 and 0119; tables `script_repairs`, `asked_tasks` and `look_backs`, which are bookkeeping: they are in no change set.
 
 | Where | What |
 | --- | --- |

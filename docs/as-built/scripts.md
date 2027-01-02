@@ -2,7 +2,7 @@
 
 The code Jess writes for you, kept in one Python project where nothing is used before it passed its checks (M12).
 
-- The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D22, D161, D163, D166, D167, D170, D171, D187, D198](../spec/decisions.md).
+- The target: [tech §4.6](../spec/technical/04-ai.md), [features §17](../spec/features/06-brain-and-skills.md), [D22](../spec/decisions/d001-d050.md), [D161, D163, D166, D167, D170, D171, D187, D198](../spec/decisions/d151-d200.md).
 - How a script is written: [the guide](../guides/scripts.md).
 - `jess/library/`, `jess/commands/library/`, `jess/tools/scripts.py`, `scripts_writing.py`, `scripts_running.py`, `script_calls.py`, `in_scripts.py` and `deciding.py`; `jess/api/library_*.py`; migrations 0095, 0109 and 0123; tables `library_files`, `library_checks`, `library_reads`, `library_drafts`, `library_draft_files` and `library_changes`.
 

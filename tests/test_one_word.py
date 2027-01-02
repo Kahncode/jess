@@ -6,7 +6,7 @@ from pathlib import Path
 _ROOT = Path(__file__).parents[1]
 _OLD = "rit" + "ual"
 # Old decisions are never rewritten, and research is what was said then
-_HISTORY = ("docs/research/", "docs/spec/decisions.md")
+_HISTORY = ("docs/research/", "docs/spec/decisions.md", "docs/spec/decisions/")
 
 
 def test_the_old_word_is_nowhere() -> None:

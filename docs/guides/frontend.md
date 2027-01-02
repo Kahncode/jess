@@ -1,6 +1,6 @@
 # Front-end conventions
 
-How the web app in `web/` is laid out and written. The target design is in the [technical spec](../spec/technical/01-backbone.md) (§1.11, §1.16, §1.19) and [D51](../spec/decisions.md); the look is in [DESIGN.md](../design/DESIGN.md), which you read before any UI change.
+How the web app in `web/` is laid out and written. The target design is in the [technical spec](../spec/technical/01-backbone.md) (§1.11, [§1.16, §1.19](../spec/technical/08-interface-and-checks.md)) and [D51](../spec/decisions/d051-d100.md); the look is in [DESIGN.md](../design/DESIGN.md), which you read before any UI change.
 
 The rest of the guide:
 

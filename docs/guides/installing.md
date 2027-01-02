@@ -1,6 +1,6 @@
 # Installing
 
-How to turn a server into a running Jess, reachable only over your tailnet, with one command. The target design is in the [technical spec](../spec/technical/01-backbone.md) (§1.9 access, §1.10 updates, §1.13 the disk, §1.14 file ownership) and [D41](../spec/decisions.md) (signed images only). The code is in [host/jess_host/install/](../../host/jess_host/install/).
+How to turn a server into a running Jess, reachable only over your tailnet, with one command. The target design is in the [technical spec](../spec/technical/01-backbone.md) (§1.9 access, §1.10 updates, §1.13 the disk, [§1.14](../spec/technical/08-interface-and-checks.md) file ownership) and [D41](../spec/decisions/d001-d050.md) (signed images only). The code is in [host/jess_host/install/](../../host/jess_host/install/).
 
 ## Before you start
 

@@ -1,6 +1,6 @@
 # The security self-check, as built
 
-What `jess doctor --security` checks on a running [stack](stack.md). The target: [tech §1.18](../spec/technical/01-backbone.md).
+What `jess doctor --security` checks on a running [stack](stack.md). The target: [tech §1.18](../spec/technical/08-interface-and-checks.md).
 
 ## `jess doctor --security`
 

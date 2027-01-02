@@ -4,7 +4,7 @@ How long it takes to get somewhere, and the time kept for it in the plan. The ot
 
 ## Travel times
 
-How long it takes to go from one place to another, and which way you would go ([tech §3.7](../spec/technical/03-time.md), [D89](../spec/decisions.md); migration 0036): `jess/commands/travel/`, `jess/providers/routes.py`, `jess/api/travel.py`. The [travel blocks](#travel-blocks) and a [replan](replanning.md#replanning) ask.
+How long it takes to go from one place to another, and which way you would go ([tech §3.7](../spec/technical/03-time.md), [D89](../spec/decisions/d051-d100.md); migration 0036): `jess/commands/travel/`, `jess/providers/routes.py`, `jess/api/travel.py`. The [travel blocks](#travel-blocks) and a [replan](replanning.md#replanning) ask.
 
 - **To ask:** `travel_time(travel, trip, mode)` of `times.py`, by one mode, or `choose_mode(travel, trip, available)` of `choosing.py`, by your rules. `Travel` holds what the question needs, with a `RouteMemory` and a `PlaceMemory` that whoever asks keeps from one to the next. A trip is two positions and a moment, when you leave or when you must be there.
 - **The time:** the route and a buffer, apart: waiting for a taxi (which is the drive), parking the bike. By public transport the route counts the wait, until the first departure or after arriving ahead of time, so leaving that long before is enough. By car it counts the traffic usual at the moment given, also when that is when you must be there.
@@ -18,7 +18,7 @@ How long it takes to go from one place to another, and which way you would go ([
 
 ## Travel blocks
 
-The way to and from anything with a place, in your main calendar as busy ([features §7](../spec/features/03-planning-and-time.md), [tech §3.7](../spec/technical/03-time.md), [D80, D92](../spec/decisions.md); migrations 0040 and 0051): `jess/commands/travel/`, `jess/api/travel.py`. The [Week](web-plan.md#the-week) shows them, and [Today](web-today.md#today) those that have a time.
+The way to and from anything with a place, in your main calendar as busy ([features §7](../spec/features/03-planning-and-time.md), [tech §3.7](../spec/technical/03-time.md), [D80, D92](../spec/decisions/d051-d100.md); migrations 0040 and 0051): `jess/commands/travel/`, `jess/api/travel.py`. The [Week](web-plan.md#the-week) shows them, and [Today](web-today.md#today) those that have a time.
 
 - **What gets travel** (`stops.py`): a busy event at times, in a calendar of your own, that you made or accepted, and a planned block whose task has a place. Not an event Jess wrote, one on whole days, one Google made from a mail, nor the same meeting twice when two of your calendars have it. `physical.py` cuts an event's place down to an address, and drops links, phone numbers, the names of calling services and rooms. It works from a list of words, so a rare place may be missed.
 - **From where to where** (`between.py`, `working_out.py`): each day, the place before and the place after, on any calendar, else home, the one default place Settings has. With less than 3 hours between two places there is one trip, straight from one to the other; with more, home and back out when both trips fit. When a passing failure leaves that unknown, neither is written, and both are tried again. What began on an earlier day and still goes on keeps its way back. Within 150 m is the same place, with no trip. A place inside another appointment somewhere else has no trip and is flagged.
