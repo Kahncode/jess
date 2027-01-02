@@ -5,7 +5,6 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid7
 
-import psycopg
 import pytest
 from httpx2 import AsyncClient
 from sqlalchemy import insert, select
@@ -30,25 +29,10 @@ from jess.db.user import require_user
 from tests.conftest import write_headers
 from tests.databases import ScratchDatabase
 from tests.items import item, run, space
+from tests.passing_days import days_pass
 
 type Ids = dict[str, UUID]
 type Arrange = Callable[[AsyncSession, Ids], Awaitable[Any]]
-
-AGES = {
-    "items": ("created_at", "done_at"),
-    "change_sets": ("created_at",),
-    "item_events": ("created_at",),
-}
-
-
-def days_pass(database: ScratchDatabase, days: int) -> None:
-    """All that happened so far is that much older. As a superuser, with no trigger acting on it."""
-    url = database.admin_url.set(drivername="postgresql").render_as_string(hide_password=False)
-    with psycopg.connect(url) as connection:
-        connection.execute("SET LOCAL session_replication_role = replica")
-        for table, columns in AGES.items():
-            older = ", ".join(f"{column} = {column} - make_interval(days => {days})" for column in columns)
-            connection.execute(f"UPDATE {table} SET {older}".encode())  # noqa: S608 - the names above
 
 
 @pytest.fixture

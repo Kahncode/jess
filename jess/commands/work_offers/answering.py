@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.captures.views import Outcome
 from jess.commands.decisions.kinds import AnyAnswer, DecisionKind, register_kind
+from jess.commands.decisions.task_work import OfferBeside
 from jess.commands.decisions.templates import ChooseAnswer, Template
 from jess.commands.decisions.views import DecisionView
 from jess.commands.effects.actions import OWN
@@ -16,7 +17,7 @@ from jess.commands.effects.work_actions import work_action
 from jess.commands.layer import Actor, Command, CommandError, Done, execute
 from jess.commands.series import clock
 from jess.commands.work_offers.asking_less import offer_to_stop_asking
-from jess.commands.work_offers.cards import DO, MINE, OFFER, matter_of, title_of
+from jess.commands.work_offers.cards import DO, MINE, OFFER, matter_of, offer_beside, title_of
 from jess.commands.work_offers.kinds import seen_by_you
 from jess.commands.work_offers.offering import OfferWork, become_task, begin
 from jess.commands.work_offers.standing import is_over, task_it_is
@@ -108,6 +109,11 @@ class WorkOffered(DecisionKind):
             return None
         given = {"answer": answer.option, "dont_ask_again": bool(answer.dont_ask_again)}
         return AnswerOffer.model_validate({"offer_id": card.matter_key.removeprefix(matter_of("")), **given})
+
+    @override
+    async def beside(self, session: AsyncSession, card: DecisionView) -> OfferBeside | None:
+        offer = await session.get(WorkOffer, UUID(card.matter_key.removeprefix(matter_of(""))))
+        return None if offer is None else await offer_beside(session, offer)
 
 
 register_kind(WorkOffered())

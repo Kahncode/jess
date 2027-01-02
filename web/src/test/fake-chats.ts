@@ -52,6 +52,7 @@ export const work = (more: Partial<Schemas["ReplyWork"]> = {}): Schemas["ReplyWo
   change_set_id: null,
   tools: [],
   background: false,
+  prepared_at: null,
   ...more,
 });
 
@@ -72,6 +73,7 @@ export const chat = (id: string, more: Partial<Chat> = {}): Chat => ({
   changed: [],
   work: [],
   made: null,
+  together: null,
   ...more,
 });
 
@@ -85,6 +87,7 @@ export const listed = (
   agent: null,
   gist: "",
   state: null,
+  together_until: null,
   updated_at: "2026-12-17T09:40:00Z",
   ...more,
 });

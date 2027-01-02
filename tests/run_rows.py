@@ -247,6 +247,8 @@ OF_THEIR_OWN: dict[str, Tools] = {
     "interview": INTERVIEW,
     "researcher": RESEARCHER,
     "import": IMPORTER,
+    # It looks for a meeting's notes in one connected service
+    "notes_finder": SERVICE_READS,
     "import_app": APP_IMPORTER,
     # In a chat of another agent of yours: what you ask for there, and what it asks for, as its key's own
     "agents_chat": AGENTS_CHAT | {name: each for name, each in ITEMS.items() if name in YOURS_THERE},

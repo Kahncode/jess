@@ -15,6 +15,7 @@ from jess.commands.costs.ledger import room_left
 from jess.commands.decisions.templates import QuestionPayload
 from jess.commands.item_work.holding import purpose_of
 from jess.commands.item_work.keeping_up import MOST_IN_A_ROW, change, give_up, look_again
+from jess.commands.item_work.together import Prepared, keep_prepared
 from jess.commands.items.common import Owner, get_item
 from jess.commands.items.lifecycle import Complete
 from jess.commands.items.log import EntryKind, write_to_log
@@ -23,10 +24,12 @@ from jess.commands.layer import Actor, CommandError, execute
 from jess.commands.runs.leases import HeldRun, finish_in
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.series import clock
+from jess.commands.slow_burn.leaving import LeaveSteps, StepLeft, StepsLeft, may_leave_steps
 from jess.db.fencing import RunStoppedError, fenced
 from jess.db.item_work_models import ItemWork
 from jess.db.models import ItemEvent
 from jess.db.plain import plain
+from jess.db.time_models import Run
 from jess.outside.markers import unmarked
 
 _NOTE_LENGTH = 9_000
@@ -34,6 +37,9 @@ _THREE = "I got further three times in a row without finishing it. What I found 
 _NO_FURTHER = "I found nothing more than the last time. What I found is on the task."
 
 type Words = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1_000)]
+# What Jess says first, in the chat a task done together opens
+SAYS_LENGTH = 2_000
+
 type Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
 
@@ -43,16 +49,33 @@ class Wait(BaseModel):
     look_again: date
 
 
+class Opening(BaseModel):
+    """Of a task done together: how Jess's part is shown, once the task's time comes."""
+
+    # What `result` is, in a few words: "The exercises"
+    makes: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+    # What it says first in the chat, `result` beside it
+    says: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=SAYS_LENGTH)]
+    # The same in one short sentence or two, for the notification
+    line: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+
+
 class TaskEnd(BaseModel):
     how: Literal["done", "progress", "needs_you", "waiting", "failed"]
     # What came of it, as Markdown: kept on the task
     result: Annotated[str, Field(max_length=_NOTE_LENGTH)] = ""
+    # Only with `done`, on a task the user never gets to: what only they can do
+    left: StepsLeft = ()
     # Only with `needs_you`
     question: QuestionPayload | None = None
+    # Only with `needs_you`: what was asked is prepared, and their choice is all that is left
+    ready: bool = False
     # Only with `waiting`
     wait: Wait | None = None
     # Only with `failed`
     why: Words | None = None
+    # Only with `done`, of a part prepared for a task done together
+    opening: Opening | None = None
 
     @model_validator(mode="after")
     def _says_all_it_must(self) -> Self:
@@ -64,10 +87,21 @@ class TaskEnd(BaseModel):
         if self.how in {"done", "progress"} and not self.result.strip():
             msg = f"`{self.how}` needs `result`: what came of it"
             raise ValueError(msg)
-        if broken := broken_markers(self.result):
+        if self.left and self.how != "done":
+            msg = "`left` goes with `done`: what is left once the rest is prepared"
+            raise ValueError(msg)
+        shown = [self.result] + ([self.opening.says, self.opening.line] if self.opening else [])
+        if broken := [each for said in shown for each in broken_markers(said)]:
             msg = f"These markers can't be read: {', '.join(broken)}"
             raise ValueError(msg)
         return self
+
+
+def wrong_together(end: TaskEnd) -> str | None:
+    """What is wrong with how a part prepared for a task done together ends, for the model."""
+    if end.how not in {"done", "failed"}:
+        return "End with `done` or `failed`: what you need from the user, ask in `opening.says`, once you are together"
+    return "`done` needs `opening`" if end.how == "done" and end.opening is None else None
 
 
 _RESULTS = {"done": RunResult.DELIVER, "progress": RunResult.SILENT, "waiting": RunResult.SILENT}
@@ -97,9 +131,12 @@ async def apply_end(held: HeldRun, end: TaskEnd) -> None:
         repeats = await _said_before(session, work, end.result)
         if not repeats:
             await note(session, held, work, end.result)
+        if work.together and end.opening is not None:
+            await keep_prepared(session, work, _shown(held, end, end.opening))
         match end.how:
             case "done":
                 await _done(session, work)
+                await _leave(session, held, work, end.left)
             case "waiting" if end.wait is not None:
                 await _wait(session, held, work, end.wait)
             case "progress":
@@ -110,6 +147,14 @@ async def apply_end(held: HeldRun, end: TaskEnd) -> None:
         # Never its words, which are on the task
         await finish_in(session, held, Outcome(result=result, output=f"Ended: {end.how}"))
         await look_again(session)
+
+
+def _shown(held: HeldRun, end: TaskEnd, opening: Opening) -> Prepared:
+    def clean(text: str) -> str:
+        return unmarked(plain(text)).strip()
+
+    says = "\n\n".join([clean(opening.says), *missing(held)])
+    return Prepared(makes=clean(opening.makes), made=clean(end.result), says=says, line=clean(opening.line))
 
 
 async def _said_before(session: AsyncSession, work: ItemWork, text: str) -> bool:
@@ -130,6 +175,25 @@ async def _done(session: AsyncSession, work: ItemWork) -> None:
         await give_up(session, work, f"It isn't finished yet: {error}.")
         return
     await change(session, work, finished_by=finished.change_set_id)
+
+
+async def _leave(session: AsyncSession, held: HeldRun, work: ItemWork, left: StepsLeft) -> None:
+    """What only the user can do: the task's steps. Once they got to it, only a note, as it may have its time already."""
+    titles = [(unmarked(plain(each.title)).strip(), each.minutes) for each in left]
+    steps = tuple(StepLeft(title=title, minutes=minutes) for title, minutes in titles if title)
+    if not steps:
+        return
+    if not await leaves_steps(session, work):
+        await note(session, held, work, "Left for you:\n" + "\n".join(f"- {each.title}" for each in steps))
+        return
+    tainted = bool(await session.scalar(select(Run.tainted).where(Run.id == held.id)))
+    with fenced(session, replace(held.fence, commands=frozenset({LeaveSteps.command}))):
+        await execute(session, LeaveSteps(item_id=work.item_id, steps=steps, tainted=tainted), actor=Actor.JESS)
+
+
+async def leaves_steps(session: AsyncSession, work: ItemWork) -> bool:
+    """Whether what is left becomes steps: of work Jess offered on something of yours you never get to."""
+    return work.prepares and work.offer_id is not None and await may_leave_steps(session, work.item_id)
 
 
 async def _wait(session: AsyncSession, held: HeldRun, work: ItemWork, wait: Wait) -> None:

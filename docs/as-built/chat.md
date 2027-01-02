@@ -56,6 +56,10 @@ Any card of the Inbox can be talked about, and the whole Inbox gone through in o
 - **What a turn knows:** the card, what is beside it, and what was answered so far, in blocks of `context.py`. It can't answer a card or put it away: no run has those commands.
 - **Outside words:** a card taints its chat for good unless its kind says whose its words are ([`words`](../guides/backend.md#decision-cards)), or when its item holds someone else's. A turn reads such a card through the [gate](outside-words.md), once answered too: it is judged by every item it names, as while it was open.
 
+## A task you do together
+
+Its time opens a chat on it, by code alone ([as built](own-tasks.md#a-task-you-do-together); `together.py`). The chat's `together` says which task, when, and whether it is done; `made` is what was prepared, until work in the chat makes something else. A message told from a preparation says when that was ready (`prepared_at`); one said with nothing prepared has no run. The list says until when it goes on (`together_until`).
+
 ## Questions
 
 The tool `ask_user` raises a card of kind `runs.choose`, `runs.confirm` or `runs.fill_in` (`jess/commands/runs/questions.py`).

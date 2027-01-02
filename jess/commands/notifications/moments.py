@@ -40,7 +40,7 @@ def _off(settings: SettingsView) -> frozenset[NotificationKind]:
         NotificationKind.FAILURE: settings.notify_failures,
         NotificationKind.ASKED: settings.notify_asked,
         NotificationKind.CHECK_IN: settings.notify_check_ins,
-        NotificationKind.SESSION: settings.notify_sessions,
+        NotificationKind.TOGETHER: settings.notify_together,
     }
     return frozenset(kind for kind, is_on in on.items() if not is_on)
 

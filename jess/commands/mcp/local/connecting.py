@@ -86,8 +86,14 @@ async def connect_read(
 async def _add(session: AsyncSession, client: SecretsClient, space_id: UUID, found: Found | FoundOnTheWeb) -> UUID:
     if isinstance(found, FoundOnTheWeb):
         way = await _way_of(client, found)
-        key = {"key_header": found.key_header, "key_prefix": found.key_prefix}
-        web = AddServer(name=found.name, address=found.address, space_id=space_id, way=way, **key)
+        web = AddServer(
+            name=found.name,
+            address=found.address,
+            space_id=space_id,
+            way=way,
+            key_header=found.key_header,
+            key_prefix=found.key_prefix,
+        )
         return (await execute(session, web, actor=Actor.YOU)).value
     server = AddLocalServer(
         name=found.name,

@@ -110,3 +110,5 @@ class WorkLook(Base):
     # The looks at it that failed, and when it is looked at again. None: it isn't
     tries: Mapped[int] = mapped_column(Integer, server_default="0")
     again_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When it was last looked at again as something you never get to (`jess.commands.slow_burn.preparing`)
+    never_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

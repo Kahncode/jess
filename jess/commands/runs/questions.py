@@ -17,6 +17,7 @@ from sqlalchemy.orm import InstrumentedAttribute
 from jess.commands.decisions.answering import AnswerDecision, DismissDecision
 from jess.commands.decisions.kinds import AnyAnswer, CardWords, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
+from jess.commands.decisions.task_work import WorkBeside
 from jess.commands.decisions.templates import (
     ANSWER,
     PAYLOAD,
@@ -32,9 +33,11 @@ from jess.commands.decisions.templates import (
 from jess.commands.decisions.views import Answered, DecisionState, DecisionView, database_now, get_decision
 from jess.commands.keys import KeyInAnswerError
 from jess.commands.layer import Actor, Command, CommandError, Done, Executed, execute
+from jess.commands.runs.leases import RunKind
 from jess.commands.runs.parking import UNDO_FOR, resume_run
 from jess.commands.secrets.client import SecretsClient
 from jess.db.models import Decision
+from jess.db.time_models import Run
 from jess.jobs import defer_at
 from jess.parsing.keys import find_keys
 
@@ -47,6 +50,8 @@ class Asked(BaseModel):
     # Of a chat: its turn waits for the answer
     chat_id: UUID | None = None
     used_by: UUID | None = None
+    # Of work on a task: it is done, and only this choice is left
+    ready: bool = False
 
 
 @dataclass(frozen=True)
@@ -105,6 +110,15 @@ class _Question(DecisionKind):
             at = {"decision_id": str(card.id), "answered_at": now.isoformat()}
             await defer_at(session, now + UNDO_FOR, resume_run, **at)
         return None
+
+    async def beside(self, session: AsyncSession, card: DecisionView) -> WorkBeside | None:
+        """Of a run that works on a task."""
+        from jess.commands.item_work.views import work_beside  # noqa: PLC0415 - work on tasks asks these questions
+
+        about = Asked.model_validate((await get_decision(session, card.id)).about)
+        on_task = select(Run.item_id).where(Run.id == about.run_id, Run.kind == RunKind.AGENT)
+        item_id = await session.scalar(on_task)
+        return None if item_id is None else await work_beside(session, item_id, "ready" if about.ready else "asks")
 
 
 class RunChoose(_Question):

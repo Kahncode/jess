@@ -13,7 +13,7 @@ import { Section } from "@/routes/settings/section";
 import { ApiOffer } from "@/routes/settings/service-api";
 import { ServiceKeys } from "@/routes/settings/service-keys";
 import { WhatRuns } from "@/routes/settings/service-local";
-import { MayDo, MayRead } from "@/routes/settings/service-tools";
+import { MayDo, MayRead, ServiceCopies } from "@/routes/settings/service-tools";
 import { AppCodes, WhereItIs } from "@/routes/settings/service-web";
 import {
   isApi,
@@ -208,6 +208,7 @@ export function ServicePane({
         <div className="page">
           <MayDo {...part} />
           {works && itself}
+          <ServiceCopies {...part} />
           <WhoWrites
             onlyYou={service.only_you_write}
             onChange={(only_you_write) => void writes.change({ only_you_write })}

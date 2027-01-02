@@ -12,6 +12,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from jess.commands.decisions.better_model import ModelBeside
+from jess.commands.decisions.changed import ChangeBeside
 from jess.commands.decisions.day_email import MailDayBeside
 from jess.commands.decisions.found import FoundBeside
 from jess.commands.decisions.imported import AgentBeside, ImportBeside, ImportPartBeside
@@ -19,6 +20,7 @@ from jess.commands.decisions.message import AskedIn, MeetingChecked, MessageBesi
 from jess.commands.decisions.own_rule import OwnRuleBeside
 from jess.commands.decisions.planned import MovesBeside, NoFitBeside, PutOffBeside
 from jess.commands.decisions.recipient import RecipientBeside
+from jess.commands.decisions.task_work import AllowBeside, OfferBeside, WorkBeside
 from jess.commands.decisions.templates import Fact
 from jess.commands.decisions.thread import ThreadBeside, ThreadRead
 from jess.commands.scheduling.kinds import Parameters
@@ -157,16 +159,6 @@ class LabelBeside(_Beside):
     items: list[LabelFor]
 
 
-class AllowBeside(_Beside):
-    """What Jess offers to do without asking, in which space, and after how many yeses in a row."""
-
-    kind: Literal["allow"] = "allow"
-    # After "I": "add tasks from your pictures"
-    does: str
-    space: str
-    yeses: int
-
-
 class RuleBeside(_Beside):
     """The schedule rule a line you wrote would be, and the parameters of the one it takes the place of."""
 
@@ -282,6 +274,9 @@ type Beside = Annotated[
     | AgentBeside
     | LabelBeside
     | AllowBeside
+    | ChangeBeside
+    | OfferBeside
+    | WorkBeside
     | RuleBeside
     | OwnRuleBeside
     | InjectionBeside

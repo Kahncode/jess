@@ -95,7 +95,7 @@ LABELS = {
     "notify_failures": "notifications of failures",
     "notify_asked": "notifications you asked for",
     "notify_check_ins": "notifications of your check-ins",
-    "notify_sessions": "notifications of our sessions",
+    "notify_together": "notifications of tasks we do together",
     "notify_limit": "most notifications a day",
     "web_search": "web search",
     "upkeep": "keeping your scripts and skills in order",
@@ -130,7 +130,7 @@ class SettingsView(BaseModel):
     notify_failures: bool = True
     notify_asked: bool = True
     notify_check_ins: bool = True
-    notify_sessions: bool = True
+    notify_together: bool = True
     notify_limit: int | None = None
     # Never the paid one but by your choice (D181)
     web_search: WebSearch = WebSearch.JESS
@@ -169,7 +169,7 @@ class ChangeSettings(Command[SettingsView]):
     notify_failures: bool = True
     notify_asked: bool = True
     notify_check_ins: bool = True
-    notify_sessions: bool = True
+    notify_together: bool = True
     notify_limit: NotifyLimit | None = None
     web_search: WebSearch = WebSearch.JESS
     upkeep: Upkeep = Upkeep.WEEKLY

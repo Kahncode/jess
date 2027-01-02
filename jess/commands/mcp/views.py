@@ -63,6 +63,8 @@ class ServerView(BaseModel):
     key_prefix: str
     # Only you write in it: what it answers isn't someone else's words
     only_you_write: bool
+    # Of what I go through in it, such as a meeting's notes, I keep a link, and no copy
+    links_only: bool
     health: Health
     problem: ServerProblem | None
     broken_since: datetime | None
@@ -225,7 +227,7 @@ def _view(
 
 _COPIED = (
     *("id", "space_id", "name", "address", "transport", "way", "key_header", "key_prefix"),
-    *("only_you_write", "problem", "broken_since"),
+    *("only_you_write", "links_only", "problem", "broken_since"),
 )
 
 

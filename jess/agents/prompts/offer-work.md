@@ -9,6 +9,8 @@ Most tasks have nothing to offer: `offer` is then null. Offer work only when all
 
 A quick thing to do oneself has nothing to offer: a call, an errand, a chore, an appointment to go to, a message of two lines. "Call the bank", "Water the plants", "Pay the rent" and "Dentist at 3" have none. "Renew the car insurance" has one: compare insurers. "Book a hotel in Porto for May" has one: find three hotels.
 
+When the user never gets to the task, what would get it moving is worth offering even when it is small: all that can be made ready, so that only what needs them in person is left. "Renew the passport" then has one: fill in the form and list the documents.
+
 When there is one:
 
 - `does`: what {name} would do, in a few words that finish "Should I …?": "compare three car insurers". Specific to this task, starting with a verb, with no final mark.

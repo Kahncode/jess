@@ -101,6 +101,9 @@ def grants_for(kind: RunKind, trigger: str) -> frozenset[str]:
     """The names of the tools such a run gets, for `NewRun.grants`. Only an agent's run has any."""
     if kind is not RunKind.AGENT:
         return frozenset()
+    if trigger == "notes_finder":
+        # No trigger of its own: a sub-run, which looks in one connected service alone
+        return frozenset({"services_find", SERVICE_READS})
     if trigger == "part_try":
         return _IN_A_TRY
     if trigger == "agents_chat":

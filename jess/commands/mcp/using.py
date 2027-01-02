@@ -128,18 +128,22 @@ def _road(
     return session(client, tool.server, transport)
 
 
-async def read(work: Work, client: SecretsClient, tool: Usable, arguments: dict[str, Any]) -> ServiceAnswer:
-    """Use a tool that only reads. Its answer is someone else's words, unless you said only you write there."""
+async def read_whole(work: Work, client: SecretsClient, tool: Usable, arguments: dict[str, Any]) -> tuple[str, bool]:
+    """Use a tool that only reads: all it says, and whether it failed."""
     if tool.pin.acts:
         raise ToolNotUsableError
     async with opened(work, client, tool) as server:
         answer = await server.use(tool.name, arguments)
-    text = _said(answer)
+    return _said(answer), answer.is_error is True
+
+
+def answer_of(tool: Usable, text: str, *, failed: bool) -> ServiceAnswer:
+    """As a run reads it. It is someone else's words, unless you said only you write there."""
     return ServiceAnswer(
         server_id=tool.server_id,
         service=tool.service,
         text=text[:LONGEST_ANSWER],
-        failed=answer.is_error is True,
+        failed=failed,
         cut=len(text) > LONGEST_ANSWER,
         untrusted=not tool.only_you_write,
     )

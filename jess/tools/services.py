@@ -20,10 +20,11 @@ from jess.commands.mcp.acting import UseTool
 from jess.commands.mcp.apis.asking import check_arguments
 from jess.commands.mcp.client import ToolRefusedError
 from jess.commands.mcp.searching import check_given
-from jess.commands.mcp.using import ServiceAnswer, Usable, read, usable_tools
+from jess.commands.mcp.using import ServiceAnswer, Usable, answer_of, read_whole, usable_tools
 from jess.commands.refused import CommandError
 from jess.commands.runs.leases import HeldRun
 from jess.commands.runs.on_the_web import OnTheWeb
+from jess.commands.runs.one_service import ServiceSaid
 from jess.commands.settings import WebSearch, read_settings
 from jess.db.chat_models import ChatItem
 from jess.db.item_models import Item
@@ -85,6 +86,8 @@ async def service_tools(held: HeldRun) -> list[ServiceTool]:
         except NoResultFound:
             return []  # its item was removed meanwhile: no space is known to be its own
         usable = await usable_tools(session, space_id=space_id)
+    if held.service is not None:
+        usable = [each for each in usable if each.server_id == held.service.server_id]
     return [_as_tool(each) for each in usable if (SERVICE_ACTIONS if each.pin.acts else SERVICE_READS) in held.grants]
 
 
@@ -136,7 +139,7 @@ def _as_tool(usable: Usable) -> ServiceTool:
     acts = usable.pin.acts
     asks = " It does something outside Jess: it asks the user first, unless they allowed it." if acts else ""
     return ServiceTool(
-        name=f"{_slug(usable.service, _SERVICE)}_{_slug(usable.name, _TOOL)}_{usable.tool_id.hex[-_ID:]}",
+        name=_name(usable),
         description=f"{usable.pin.title}, in {usable.service}, a service the user connected.{asks}\n"
         f"{usable.pin.description}",
         arguments=_Arguments,
@@ -149,6 +152,10 @@ def _as_tool(usable: Usable) -> ServiceTool:
     )
 
 
+def _name(usable: Usable) -> str:
+    return f"{_slug(usable.service, _SERVICE)}_{_slug(usable.name, _TOOL)}_{usable.tool_id.hex[-_ID:]}"
+
+
 def _function(usable: Usable) -> Any:  # noqa: ANN401 - a tool's function
     async def use(call: Call, given: _Arguments) -> Result:
         required = usable.pin.input.get("required", [])
@@ -159,8 +166,10 @@ def _function(usable: Usable) -> Any:  # noqa: ANN401 - a tool's function
             return await _search(call, call.held.web, usable, given.root)
         if usable.pin.acts:
             return await run_effect(call, UseTool.of(usable, given.root))
-        answer = await read(call.held.record, call.held.client, usable, given.root)
-        return Result(f"Read from {usable.service}", answer)
+        text, failed = await read_whole(call.held.record, call.held.client, usable, given.root)
+        if call.held.service is not None and not failed:
+            call.held.service.answers.append(ServiceSaid(_name(usable), usable.name, given.root, text))
+        return Result(f"Read from {usable.service}", answer_of(usable, text, failed=failed))
 
     return use
 
@@ -169,11 +178,12 @@ async def _search(call: Call, web: OnTheWeb, usable: Usable, arguments: dict[str
     """For a researcher: what it answers gives the addresses it may open next, as any search's results do."""
     check_given(web, arguments)
     try:
-        answer = await read(call.held.record, call.held.client, usable, arguments)
+        text, failed = await read_whole(call.held.record, call.held.client, usable, arguments)
     except CommandError:
         web.refused += 1
         raise
-    if answer.failed:
+    answer = answer_of(usable, text, failed=failed)
+    if failed:
         web.refused += 1
     else:
         web.searched += 1

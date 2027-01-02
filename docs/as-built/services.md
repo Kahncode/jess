@@ -1,6 +1,6 @@
 # Services
 
-Any MCP server, on the web by its address or [in the sandbox](#in-the-sandbox) from its configuration, and [any API](#an-api) from its description, with no code for any one of them (M14). The target: [tech §5.2 and §5.8](../spec/technical/05-connectors.md), [features §18b](../spec/features/07-security-and-connectors.md), [D179 and D182](../spec/decisions.md). [Finding how a service connects](#finding-one) starts from what you ask. The screens: [frontend.md](frontend.md). Migrations 0094, 0102, 0104 and 0121.
+Any MCP server, on the web by its address or [in the sandbox](#in-the-sandbox) from its configuration, and [any API](#an-api) from its description, with no code for any one of them (M14). The target: [tech §5.2 and §5.8](../spec/technical/05-connectors.md), [features §18b](../spec/features/07-security-and-connectors.md), [D179 and D182](../spec/decisions.md). [Finding how a service connects](#finding-one) starts from what you ask. The screens: [frontend.md](frontend.md). Migrations 0094, 0102, 0104, 0121 (`links_only`) and 0126.
 
 | Where | What |
 | --- | --- |
@@ -58,6 +58,7 @@ After a sign-in, or `POST …/try`, the tools are listed. When a new vault lost 
 - **Grants:** `services.read` for every run but a tried part of a routine and the interview; `services.act` not for a sub-run either. A researcher has `services.search` too, and with it only the tools that [search the web](#searching-the-web-with-one).
 - **How many:** up to 24,000 characters of descriptions, in one order. The others are found with `services_find`, and offered from the next step on.
 - **A read** answers `ServiceAnswer`, cut at 20,000 characters, an image only mentioned. For [an import](imports.md#from-a-connected-app), all of it is kept, by a script. It is someone else's words, marked, checked for orders and tainting the run, unless you said that only you write there (`only_you_write`). The run's sources name the server, so a text that goes elsewhere warns that it uses what the service answered.
+- **Notes of meetings** ([after a meeting](after-meetings.md)): what Jess goes through in a service is copied, or only linked with `links_only`, which you set with `PATCH /api/mcp/servers/{id}`, or with "Keep a copy" on its page.
 - **An action** is an effect, `mcp.call` or `mcp.call_deletes`. Code can't tell whom it reaches, so it counts as reaching someone and as not undoable: a run that read outside words always asks, whatever you allowed. Its card shows every argument: the short ones as facts, the others quoted whole. The safety checker is told their lengths, never their words. The run learns that it was done, not what the server answered. A call the server doesn't take, by MCP's own error, failed and did nothing.
 - **What I can do alone** lists each action by itself, "use "Add a note" in Notes". A rule is for one tool in one space, never for a recipient. It is forgotten when you accept a change to the tool, or its server moves to another space.
 

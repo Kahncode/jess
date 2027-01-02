@@ -139,3 +139,10 @@ class TakeBackHost(LibraryCommand[list[str]]):
         allow: Command[None] = await AllowHost.example(session)
         await execute(session, allow, actor=Actor.YOU)
         return cls(host="api.example.com")
+
+
+async def ask_for_changed(session: AsyncSession, files: Collection[str]) -> None:
+    """A card for each host that what you put in use yourself waits for, by hand or from a draft."""
+    library = await settle(session)
+    if waits := await hosts_waited_for(session, library, files):
+        await ask_for_hosts(session, library.in_use, waits)

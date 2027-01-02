@@ -18,7 +18,7 @@ _SENT = {
     NotificationKind.FAILURE: NotificationReason.FAILED,
     NotificationKind.ASKED: NotificationReason.ASKED,
     NotificationKind.CHECK_IN: NotificationReason.CHECK_IN,
-    NotificationKind.SESSION: NotificationReason.SESSION,
+    NotificationKind.TOGETHER: NotificationReason.TOGETHER,
 }
 
 

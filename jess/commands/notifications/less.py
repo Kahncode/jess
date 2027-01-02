@@ -49,7 +49,7 @@ class LessNotFoundError(NotFoundError):
 
 class LessView(BaseModel):
     id: UUID
-    # `card:<kind>`, `routine:<name>` or `connection:<id>`
+    # `card:<kind>`, `routine:<name>`, `connection:<id>` or `together`
     sort: str
     # The routine or the account, or the title of the card you said it on
     name: str
@@ -68,7 +68,7 @@ async def _name(session: AsyncSession, sort: str, title: str) -> str:
     if of == "connection":
         query = select(Connection.name).where(Connection.id == UUID(which))
         return (await session.execute(query)).scalar_one_or_none() or title
-    return title
+    return "Tasks we do together" if of == "together" else title
 
 
 class SayLess(Command[str]):

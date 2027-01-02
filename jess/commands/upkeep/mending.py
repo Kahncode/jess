@@ -12,7 +12,7 @@ from dataclasses import dataclass, field, replace
 
 from jess.commands.library.changing import checked, checked_whole
 from jess.commands.upkeep.scripts import MOST_MODULES, may_be_told, named_in
-from jess.commands.upkeep.working import Tidied, Work, ask, files_of, new_among, note, use_or_draft, what_differs
+from jess.commands.upkeep.working import Tidied, Work, ask, files_of, new_among, note, use_what_passed, what_differs
 from jess.library.graph import users_of
 from jess.library.tree import digest_of, is_script, module_of
 
@@ -50,17 +50,17 @@ class _Mending:
         return found
 
     async def mend(self, paths: Sequence[str]) -> bool:
-        """Whether these were dealt with: used, kept for you, or waiting for the others."""
+        """Whether these were dealt with: used, or waiting for the others."""
         work = self.work
         self.failing |= {path: _as_failing(work, path) for path in paths if path in work.shelf.free}
-        before = work.changed, work.drafts, dict(self.waiting)
+        before = work.changed, dict(self.waiting)
 
         async def act(answer: Tidied) -> str | None:
             return await self._act(paths, answer) if answer.files else None
 
         reasons = [f"{self.reason}:\n" + "\n\n".join(self.problems)]
         await ask(work, paths, reasons, act, self.waiting)
-        return before != (work.changed, work.drafts, self.waiting)
+        return before != (work.changed, self.waiting)
 
     async def _act(self, paths: Sequence[str], answer: Tidied) -> str | None:
         work, files = self.work, {**self.waiting, **files_of(answer)}
@@ -78,7 +78,7 @@ class _Mending:
         if not result.passed:
             self.waiting, self.problems = files, problems
             return None
-        if (why := await use_or_draft(work, answer, together, result)) is None:
+        if (why := await use_what_passed(work, answer, together, result)) is None:
             self.waiting = {}
             # Their tests ran with it, and passed
             await self._settle({module_of(path) for path in users_of(files, result.tree)})
@@ -107,14 +107,14 @@ async def mend(work: Work, problems: Sequence[str], reason: str, beside: Mapping
     """Whether everything in use passes in the end. `beside`: used with what is mended, or not at all."""
     mending = _Mending(work, reason, beside, may_be_told(problems, work.library.in_use))
     while paths := await mending.part():
-        used = work.changed, work.drafts
+        used = work.changed
         if not await mending.mend(paths):
             if beside:
                 return False
             mending.rounds.update(dict.fromkeys(paths, _ROUNDS))
             continue
         mending.rounds.update(paths)
-        if (work.changed, work.drafts) != used and (beside or await mending.passes()):
+        if work.changed != used and (beside or await mending.passes()):
             return True
     return False
 

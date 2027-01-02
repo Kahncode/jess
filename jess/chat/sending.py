@@ -168,7 +168,7 @@ async def _open(session: AsyncSession, new: NewChat, checked: _Checked | None) -
         else "New chat"
     )
     kept = None if guide is None else guide.model_dump(mode="json")
-    chat = Chat(user_id=await require_user(session), title=_title(title), model=new.model, guide=kept, page=new.page)
+    chat = Chat(user_id=await require_user(session), title=title_of(title), model=new.model, guide=kept, page=new.page)
     chat.id = uuid7()
     session.add(chat)
     await session.flush()
@@ -176,7 +176,7 @@ async def _open(session: AsyncSession, new: NewChat, checked: _Checked | None) -
     return chat.id
 
 
-def _title(text: str) -> str:
+def title_of(text: str) -> str:
     line = text.splitlines()[0].strip()
     return line if len(line) <= _TITLE_LENGTH else line[: _TITLE_LENGTH - 1].rstrip() + "…"
 
@@ -195,7 +195,7 @@ async def _send(session: AsyncSession, client: SecretsClient, chat_id: UUID, che
     await drop_questions(session, chat_id=chat_id)
     at_work = await turn_at_work(session, chat_id)
     run_id = at_work or await open_turn(session, chat)
-    await touch(session, chat_id, **({"title": _title(checked.text)} if untitled else {}))
+    await touch(session, chat_id, **({"title": title_of(checked.text)} if untitled else {}))
     if checked.servers:
         # Last: a message refused for another reason leaves no key in the vault, and a vault that doesn't answer no message
         await connect_pasted(session, client, chat_id, await _space_for(session, chat_id), checked.servers)

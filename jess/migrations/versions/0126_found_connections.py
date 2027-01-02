@@ -1,8 +1,8 @@
 """
 What Jess found to connect when you asked for it, and the tools of a connection that search the web
 
-Revision ID: 0121
-Revises: 0120
+Revision ID: 0126
+Revises: 0125
 Create Date: 2026-12-31
 """
 
@@ -20,8 +20,8 @@ from jess.migrations.user_data import (
     user_id_column,
 )
 
-revision: str = "0121"
-down_revision: str | None = "0120"
+revision: str = "0126"
+down_revision: str | None = "0125"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

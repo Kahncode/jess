@@ -4,6 +4,7 @@
 import { ImportAside } from "@/routes/imports/part-in-inbox";
 import { AddedAside } from "@/routes/inbox/added-card";
 import { AccountAside } from "@/routes/inbox/account-card";
+import { ChangeAside } from "@/routes/inbox/change-card";
 import { HomeRouteAside } from "@/routes/inbox/home-route-aside";
 import { KitAside } from "@/routes/inbox/kit-card";
 import { CleanupAside } from "@/routes/inbox/backup-cards";
@@ -16,6 +17,7 @@ import { PlanAside } from "@/routes/inbox/plan-cards";
 import { ThreadAside } from "@/routes/inbox/thread-aside";
 import { TimeAside } from "@/routes/inbox/beside";
 import { UpdateAside } from "@/routes/inbox/update-card";
+import { WorkAside } from "@/routes/inbox/work-cards";
 import { ReviewAside } from "@/routes/review/aside";
 import type { Card } from "@/routes/inbox/data";
 
@@ -30,6 +32,7 @@ export function CardAsides({ card }: { card: Card }) {
       <ModelAside card={card} />
       <HomeRouteAside card={card} />
       <LearningAside card={card} />
+      <ChangeAside card={card} />
       <OwnRuleAside card={card} />
       <AddedAside card={card} />
       <ImportAside card={card} />
@@ -38,6 +41,7 @@ export function CardAsides({ card }: { card: Card }) {
       <EffectAside card={card} />
       <MailAside card={card} />
       <ThreadAside card={card} />
+      <WorkAside card={card} />
     </>
   );
 }

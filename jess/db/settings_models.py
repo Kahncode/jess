@@ -52,7 +52,7 @@ class UserSettings(Base):
     notify_failures: Mapped[bool] = mapped_column(Boolean, server_default=true())
     notify_asked: Mapped[bool] = mapped_column(Boolean, server_default=true())
     notify_check_ins: Mapped[bool] = mapped_column(Boolean, server_default=true())
-    notify_sessions: Mapped[bool] = mapped_column(Boolean, server_default=true())
+    notify_together: Mapped[bool] = mapped_column(Boolean, server_default=true())
     notify_limit: Mapped[int | None] = mapped_column(Integer)
     # What searches the web: Jess itself, or the model provider
     web_search: Mapped[str] = mapped_column(Text, server_default=text("'jess'"))

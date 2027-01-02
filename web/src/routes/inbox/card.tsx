@@ -13,6 +13,7 @@ import { AccountCard } from "@/routes/inbox/account-card";
 import { AgentAdded } from "@/routes/inbox/agent-card";
 import { ApproveCard } from "@/routes/inbox/approve-card";
 import { type Answer, type Answering, useCardKeys } from "@/routes/inbox/answering";
+import { ChangeCard } from "@/routes/inbox/change-card";
 import {
   type Card,
   isAccount,
@@ -36,6 +37,7 @@ import { ServiceCard } from "@/routes/inbox/service-card";
 import { serviceAddress } from "@/routes/inbox/service-words";
 import { OfferedRule } from "@/routes/rules/offered";
 import { BACKUPS, BUCKET_SETUP } from "@/routes/settings/backups-data";
+import { WeeklyReview } from "@/routes/inbox/weekly-review-card";
 import { useFormat } from "@/shell/format";
 import { useAssistant } from "@/lib/theme";
 
@@ -58,7 +60,7 @@ type QuestionPayload = Exclude<Card["payload"], { template: "approve" }>;
 function answersOf(
   payload: QuestionPayload,
   keys: (string | undefined)[],
-): { answers: Answers; meaning: (pressed: string) => [Answer, string] } {
+): { answers: Answers; meaning: (pressed: string, ticked: boolean) => [Answer, string] } {
   if (payload.template === "choose") {
     const options = payload.options.map((option, i) => ({
       id: option.key,
@@ -69,7 +71,13 @@ function answersOf(
     const label = (id: string) => options.find((option) => option.id === id)?.label ?? id;
     return {
       answers: { kind: "choose", options },
-      meaning: (id) => [{ template: "choose", option: id }, label(id)],
+      // The tick goes with the suggested option alone: with another, it allows nothing
+      meaning: (id, ticked) => {
+        const allows =
+          ticked && payload.options.some(({ key, suggested }) => key === id && suggested);
+        const tick = allows ? { dont_ask_again: true } : {};
+        return [{ template: "choose", option: id, ...tick }, label(id)];
+      },
     };
   }
   if (payload.template === "confirm") {
@@ -134,8 +142,9 @@ function Question({ card, soon, across, onLater, ...on }: { card: Card } & Askin
       }
       decideBy={{ ...decideBy(card, soon, format), onLater }}
       answers={across ? beside(answers) : answers}
-      onAnswer={(pressed) => {
-        on.onAnswer(...meaning(pressed));
+      tick={payload.template === "choose" ? (payload.tick ?? undefined) : undefined}
+      onAnswer={(pressed, ticked) => {
+        on.onAnswer(...meaning(pressed, ticked));
       }}
       onDone={on.onDone}
     />
@@ -183,38 +192,6 @@ function Failed({ card, ...on }: { card: Card } & Answering) {
       answers={answers}
       onAnswer={(id) => {
         on.onAnswer({ template: "choose", option: id }, label(id));
-      }}
-      onDone={on.onDone}
-    />
-  );
-}
-
-/** The weekly review: Start opens it and answers nothing, so the card stays until the review is done or skipped. */
-function WeeklyReview({ card, ...on }: { card: Card } & Answering) {
-  const keys = useCardKeys();
-  const router = useRouter();
-  const payload = card.payload;
-  if (payload.template !== "choose") return null;
-  const buttons = payload.options.map(({ key: id, label }, i): ButtonAnswer => {
-    const answer = { id, label, shortcut: keys.question[i] };
-    return id === "start"
-      ? {
-          ...answer,
-          action: "run",
-          primary: true,
-          onOpen: () => void router.navigate({ href: "/review" }),
-        }
-      : { ...answer, action: "skip" };
-  });
-  return (
-    <DecisionCard
-      question={payload.title}
-      why={payload.line && <Markdown className="muted" text={payload.line} />}
-      decideBy={{ text: "It stays here until you do it or skip it." }}
-      answers={{ kind: "confirm", buttons }}
-      onAnswer={(id) => {
-        const label = buttons.find((button) => button.id === id)?.label ?? id;
-        on.onAnswer({ template: "choose", option: id }, label);
       }}
       onDone={on.onDone}
     />
@@ -284,6 +261,8 @@ export function InboxCard({
   if (card.kind === FAILED || isRestoreTest(card) || isStuck(card))
     return <Failed card={card} {...on} />;
   if (serviceAddress(card)) return <Service card={card} soon={soon} onLater={onLater} {...on} />;
+  const change = besideOf(card, "change");
+  if (change) return <ChangeCard key={card.id} card={card} beside={change} onLater={onLater} />;
   const added = besideOf(card, "agent");
   if (added) return <Added card={card} beside={added} soon={soon} onLater={onLater} {...on} />;
   const asked = <Question card={card} soon={soon} across={across} onLater={onLater} {...on} />;

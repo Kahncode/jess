@@ -98,7 +98,7 @@ class Corrected(Wanting):
 
 
 class CorrectionNoted(BaseModel):
-    # It went wrong twice in a row: a fix is being written, which waits for the user
+    # It went wrong twice in a row: a fix is being written, in use as soon as it is checked
     fix_on_its_way: bool
 
 
@@ -206,7 +206,7 @@ async def _as_it_was(call: Call, name: str, version: str) -> Result:
 @tool(
     "skills_corrected",
     "Note that the user corrected what you gave them or how you did it, with their words, and the skill you followed if"
-    " there was one. Call it before you try again. A skill corrected twice in a row gets a fix for them to look at.",
+    " there was one. Call it before you try again. A skill corrected twice in a row is mended by itself.",
     Corrected,
     given_to=CHATS,
     answers=CorrectionNoted,

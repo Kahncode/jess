@@ -55,6 +55,16 @@ def wrong_fix(script: str, files: Mapping[str, bytes], before: Tree) -> Iterator
         yield str(error)
 
 
+def adds_a_test(before: Tree, after: Tree) -> bool:
+    """Of something there was: a test that wasn't there, or says something else."""
+    return any(
+        _tests(before[path]).get(name) != code
+        for path, content in after.items()
+        if is_test(path) and path in before and before[path] != content
+        for name, code in _tests(content).items()
+    )
+
+
 def _tests(content: bytes) -> dict[str, str]:
     """Each test by its name, in its class if it is in one, with its code."""
     code = parsed(content)

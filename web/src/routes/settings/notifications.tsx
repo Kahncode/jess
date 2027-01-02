@@ -23,7 +23,7 @@ import { settingsQuery } from "@/shell/queries";
 import { useSay, useWrite } from "@/shell/undo-context";
 
 type KindSetting = keyof Settings &
-  `notify_${"decisions" | "failures" | "asked" | "check_ins" | "sessions"}`;
+  `notify_${"decisions" | "failures" | "asked" | "check_ins" | "together"}`;
 
 const KINDS: { setting: KindSetting; what: string; when: string }[] = [
   {
@@ -42,7 +42,11 @@ const KINDS: { setting: KindSetting; what: string; when: string }[] = [
     when: "A reminder, or anything in the list below",
   },
   { setting: "notify_check_ins", what: "Your check-ins", when: "At the times you chose" },
-  { setting: "notify_sessions", what: "A session with me starts", when: "When it starts" },
+  {
+    setting: "notify_together",
+    what: "A task we do together starts",
+    when: "At its time in your week",
+  },
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;

@@ -1,5 +1,7 @@
 """What the item commands share: the facets' values, the item as the API shows it, and reading items and trees."""
 
+import hashlib
+import json
 import uuid
 from datetime import date, datetime
 from enum import StrEnum
@@ -77,6 +79,8 @@ class ReviewRhythm(StrEnum):
 class OriginKind(StrEnum):
     YOU = "you"
     JESS_BREAKDOWN = "jess_breakdown"
+    # What is left for you of something you never get to, once Jess prepared the rest
+    JESS_LEFT = "jess_left"
     EXTRACTED = "extracted"
     IMPORT = "import"
     # Another agent of yours, whose key `origin_ref` is
@@ -228,6 +232,11 @@ async def count(session: AsyncSession, query: Select[Any]) -> int:
 
 def quoted(title: str) -> str:
     return f'"{title}"'
+
+
+def words_digest(item: Item) -> str:
+    """Of its title and notes: another once the task says something else."""
+    return hashlib.sha256(json.dumps([item.title, item.body]).encode()).hexdigest()
 
 
 def items_word(number: int) -> str:

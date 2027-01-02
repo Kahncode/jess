@@ -75,11 +75,12 @@ class FileAdded(_Schedule):
 
 
 class MeetingEnded(_Schedule):
-    """A meeting with other people ended: any, or only with someone or with the people of a project."""
+    """A meeting with other people ended: any, or only one of a calendar, with someone or with the people of a project."""
 
     on: Literal["meeting_ended"] = "meeting_ended"
     who: Who | None = None
     project_id: UUID | None = None
+    calendar_id: UUID | None = None
 
 
 class ConditionMet(_Schedule):

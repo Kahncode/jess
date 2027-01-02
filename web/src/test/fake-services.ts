@@ -43,6 +43,7 @@ export function service(more: Partial<Server> = {}): Server {
     key_header: "Authorization",
     key_prefix: "Bearer ",
     only_you_write: false,
+    links_only: false,
     health: "working",
     problem: null,
     broken_since: null,

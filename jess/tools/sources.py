@@ -6,6 +6,7 @@ A thread is read in its mailbox each time: its text isn't kept.
 All of it is someone else's words, so either taints the run, and each passage is recorded as read (`run_sources`).
 """
 
+from collections.abc import Sequence
 from itertools import zip_longest
 from typing import Annotated, Self
 from uuid import UUID
@@ -14,11 +15,13 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 
 from jess.commands.effects.emails import ThreadRef
 from jess.commands.going_through.live import Quoted, ThreadPassage, read_live, search_live
+from jess.commands.going_through.meeting_text import NotesPassage, read_linked
 from jess.commands.going_through.starting import ThreadNotFoundError, go_through, go_through_thread
 from jess.commands.sources.search import search_sources
 from jess.commands.sources.views import (
     Position,
     SourceFile,
+    SourceKind,
     SourcePassage,
     SourceState,
     as_file,
@@ -67,7 +70,7 @@ class ReadWanted(BaseModel):
 class SourceRead(BaseModel):
     # None for emails
     file: SourceFile | None
-    passages: list[Quoted]
+    passages: list[Quoted | NotesPassage]
     # Where to go on reading; null: that was the end
     next_position: int | None
 
@@ -97,6 +100,7 @@ class GoingThrough(BaseModel):
 declare(SourceFile, Whose.ROW, "media_type", "link")
 declare(SourcePassage, Whose.ROW, "link")
 declare(ThreadPassage, Whose.ROW, "link")
+declare(NotesPassage, Whose.ROW)
 declare(GoingThrough, Whose.YOURS)
 
 
@@ -123,19 +127,22 @@ async def search(call: Call, wanted: SearchWanted) -> Result:
 
 @tool(
     "read_source",
-    "Read a file the user added (`source_id`) or a thread of emails with its attachments (`thread`), some passages at a"
-    " time, from a position a search gave or from the start.",
+    "Read a file the user added or the notes of a meeting (`source_id`), or a thread of emails with its attachments"
+    " (`thread`), some passages at a time, from a position a search gave or from the start.",
     ReadWanted,
     answers=SourceRead,
 )
 async def read(call: Call, wanted: ReadWanted) -> Result:
     thread, file, position = wanted.thread, None, wanted.from_position
-    passages: list[Quoted] = []
-    following = None
+    passages: Sequence[Quoted | NotesPassage] = []
+    following, linked = None, None
     if wanted.source_id is not None:
         async with call.transaction() as session:
             source = await get_source(session, wanted.source_id)
-            if source.connection_id is not None and source.external_id is not None:
+            if source.kind == SourceKind.MEETING and source.linked:
+                linked = source
+                file = as_file(source)
+            elif source.connection_id is not None and source.external_id is not None:
                 thread = ThreadRef(connection_id=source.connection_id, thread_id=source.external_id)
             else:
                 file = as_file(source)
@@ -143,10 +150,12 @@ async def read(call: Call, wanted: ReadWanted) -> Result:
                 if source.state == SourceState.READY:
                     rows, following = await passages_from(session, source.id, position, _PASSAGES_READ)
                     passages = [as_passage(source.name, each) for each in rows]
+    if linked is not None:
+        passages, following = await read_linked(call.held, linked, position, _PASSAGES_READ)
     if thread is not None:
         passages, following = await read_live(call.held, thread, position, _PASSAGES_READ)
     said = "Read a file" if thread is None else "Read emails"
-    return Result(said, SourceRead(file=file, passages=passages, next_position=following))
+    return Result(said, SourceRead(file=file, passages=list(passages), next_position=following))
 
 
 @tool(

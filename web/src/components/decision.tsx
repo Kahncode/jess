@@ -5,6 +5,7 @@ import { AnswerButtons } from "@/components/answer-buttons";
 import { Button, LinkButton } from "@/components/button";
 import { Field } from "@/components/field";
 import { Dot } from "@/components/surfaces";
+import { Tick } from "@/components/tick";
 import { useAnswer } from "@/components/use-answer";
 import { colorIn, uncolor } from "@/pencil/moments";
 import { useDrawn } from "@/pencil/use-marks";
@@ -64,8 +65,10 @@ export interface DecisionProps {
   decideBy?: DecideByProps | undefined;
   /** A quiet answer under the others, for a question that needs none: "Leave it". */
   dismiss?: Pick<Choice, "id" | "label"> | undefined;
-  /** Runs on the press: the answer counts at once. A filled-in value is its text. */
-  onAnswer: (answer: string) => void;
+  /** What the tick allows from now on, in the API's exact words. */
+  tick?: string | undefined;
+  /** Runs on the press: the answer counts at once. A filled-in value is its text. `ticked`: whatever the answer. */
+  onAnswer: (answer: string, ticked: boolean) => void;
   /** Runs once the beat has played: the next question takes this one's place. */
   onDone?: ((answer: string) => void) | undefined;
   /** In a list of cards: the answered card is ticked and folds away, rather than stepping out. */
@@ -205,9 +208,16 @@ function Choices({
 }
 
 export function DecisionCard(props: DecisionProps) {
-  const { question, why, answers, decideBy, dismiss, onAnswer, onDone, fold } = props;
+  const { question, why, answers, decideBy, dismiss, tick, onAnswer, onDone, fold } = props;
   const title = useId();
-  const { card, answer, beat, press } = useAnswer(onAnswer, onDone, fold);
+  const [ticked, setTicked] = useState(false);
+  const { card, answer, beat, press } = useAnswer(
+    (id: string) => {
+      onAnswer(id, tick !== undefined && ticked);
+    },
+    onDone,
+    fold,
+  );
   const state = { answer, beat, onPress: press };
   return (
     <section ref={card} className="card decision" aria-labelledby={title}>
@@ -220,6 +230,7 @@ export function DecisionCard(props: DecisionProps) {
       )}
       {answers.kind === "choose" && <Choices answers={answers} {...state} />}
       {answers.kind === "confirm" && <AnswerButtons answers={answers.buttons} {...state} />}
+      {tick && <Tick text={tick} ticked={ticked} onTick={setTicked} />}
       {decideBy && <DecideBy {...decideBy} />}
       {dismiss && (
         <p className="small">

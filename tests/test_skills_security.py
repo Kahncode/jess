@@ -135,8 +135,17 @@ async def test_a_skill_from_outside_changes_nothing_before_your_yes(desk: SkillD
     assert await desk.routines.rows("SELECT 1 FROM skills WHERE name = 'minutes'") == []
     (draft,) = await desk.drafts()
     assert draft["from_outside"] is True
+    # One card, which doesn't notify, and answers through the draft alone
+    (card,) = (await chats.read("/decisions"))["no_rush"]
+    assert (card["kind"], card["beside"]["draft_id"], card["beside"]["from_outside"]) == (
+        "library.change",
+        draft["id"],
+        True,
+    )
+    assert await desk.routines.rows("SELECT 1 FROM notifications") == []
 
     await desk.use(draft)
+    assert (await chats.read("/decisions"))["no_rush"] == []
     assert desk.path().read_text(encoding="utf-8") == skill(ORDERS)
 
 

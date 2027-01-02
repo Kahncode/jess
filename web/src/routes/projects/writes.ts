@@ -29,8 +29,8 @@ export function openItems(error: unknown): number | null {
 function contentWrites(send: Send) {
   return {
     create: (body: NewItem) => send((init) => api.POST("/api/items", { body, ...init })),
-    change: (id: string, body: Changes) =>
-      send((init) => api.PATCH("/api/items/{item_id}", { ...path(id), body, ...init })),
+    change: (id: string, body: Changes, said?: () => string) =>
+      send((init) => api.PATCH("/api/items/{item_id}", { ...path(id), body, ...init }), said),
     /** Refused with `body_changed`, and both versions, when the notes changed since `base`. */
     saveBody: (id: string, body: string, base: string | null) =>
       send((init) =>
@@ -148,8 +148,8 @@ function lifeWrites(send: Send) {
     /** It may be brought up again as something you never get to: "Leave it alone", taken back. */
     bringUpAgain: (id: string) =>
       send((init) => api.POST("/api/items/{item_id}/bring-up-again", { ...path(id), ...init })),
-    wait: (id: string, body: Wait) =>
-      send((init) => api.POST("/api/items/{item_id}/wait", { ...path(id), body, ...init })),
+    wait: (id: string, body: Wait, said?: () => string) =>
+      send((init) => api.POST("/api/items/{item_id}/wait", { ...path(id), body, ...init }), said),
   };
 }
 

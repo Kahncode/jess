@@ -15,6 +15,7 @@ import { type InterviewChat, questionOf } from "@/routes/writing/interview-chat"
 import { useChats } from "@/shell/chats-context";
 import { useFormat } from "@/shell/format";
 import { Listen } from "@/shell/listen";
+import { useNow } from "@/shell/now";
 import { useUndo } from "@/shell/undo-context";
 import { CapCard } from "./cap-card";
 import { ChatCard } from "./chat-card";
@@ -32,6 +33,7 @@ import {
   endedWords,
   inBackground,
   inHand,
+  preparedWords,
   ranIn,
   toConnect,
   workSteps,
@@ -68,9 +70,10 @@ export function Yours({
 function Replied({ message, last }: { message: Message; last: boolean }) {
   const format = useFormat();
   const undo = useUndo();
+  const now = useNow();
   const { text, work } = message;
   const ended = endedWords(message);
-  const background = inBackground(work);
+  const background = inBackground(work) ?? preparedWords(format, work, now);
   const changeSet = work?.change_set_id;
   return (
     <>
