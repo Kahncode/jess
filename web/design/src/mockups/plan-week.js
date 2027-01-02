@@ -34,6 +34,10 @@
       days[3].spare = 'No time spare';
       days[5].events.unshift(j(8.5, 9.5, 'Slides, second pass'));
     }
+    if (state === 'Overtime') {
+      days[3].events = [g(9, 10, 'Contoso kickoff', 'client'), j(10.25, 12.25, 'Contoso quote'), j(13, 15, 'Slides, second pass'), j(15.25, 17.25, 'Contoso quote'), j(17.5, 19, 'Contoso quote')];
+      days[3].spare = 'Overtime, 8 h 30';
+    }
     if (state === 'Nothing planned') days.forEach(d => { d.events = d.events.filter(e => e.kind !== 'jess'); d.spare = ''; });
     if (state === "Can't read a calendar") days.forEach(d => { d.spare = ''; d.muted = !d.past; });
     return days;
@@ -41,6 +45,7 @@
 
   const bar = (text, buttons, kind) => `<div class="p-notice" data-from="fixed">${kind ? `<span class="dot ${kind}"></span>` : ''}<p class="grow">${text}</p><span class="row">${buttons}</span></div>`;
   const NOTICES = {
+    Overtime: bar('<b>Thursday is 8 h 30.</b> The Contoso quote is due Friday and takes 5 h 30. The rest of the week stays within your 6 h a day.', `<button class="btn sm">Keep it to 6 h</button>`),
     Conflict: bar('Marta booked Wednesday 09:30, so I moved the first pass of the slides to Thursday 10:30 and the second to Saturday.', `<button class="btn sm">${icon('undo')}Undo</button>`),
     "Can't read a calendar": bar("<b>I can't read your work calendar.</b> I've stopped planning until I can. This is the week as of 08:12 today.", '<button class="btn primary">Reconnect</button>', 'failed'),
   };
@@ -82,7 +87,7 @@
       <section class="p-section" data-from="fixed"><h3>Move it to</h3><div class="row">${fits.map(f => `<button class="btn sm num">${f}</button>`).join('')}<button class="btn sm">Another time</button></div><p class="small muted">Or drag it in the week. Nothing else moves until you replan.</p></section>
       <div data-from="setup">${Plan.facts([['Project', `<a href="#item">${project}</a>`], ['Takes', Plan.length(e.to - e.from)]])}</div>`;
   }
-  const firstOf = state => ({ 'A block open': '2.0', 'Notes for a meeting': '3.0', 'A block you moved': '5.0', Travel: '1.2', Conflict: '2.1' }[state] || '1.1');
+  const firstOf = state => ({ 'A block open': '2.0', 'Notes for a meeting': '3.0', 'A block you moved': '5.0', Travel: '1.2', Conflict: '2.1', Overtime: '3.1' }[state] || '1.1');
   const at = (days, key) => { const [d, i] = key.split('.').map(Number); return [days[d].events[i], days[d]]; };
 
   /** What the pane holds in a state that isn't about one block. */
@@ -106,7 +111,7 @@
     return `<div class="body full"><div class="p-split calendar"><div class="p-scroller">${title}${calendar}</div><div class="p-scroller p-pane">${NOTICES[state] || ''}<div class="p-main" data-detail>${paneFor(days, state)}</div></div></div></div>`;
   }
   function phone(state) {
-    const days = daysFor(state), i = { 'A block open': 2, 'Notes for a meeting': 3, Conflict: 2, 'A block you moved': 5 }[state] ?? 1, d = days[i], open = ['A block open', 'Notes for a meeting', 'A block you moved', 'Travel'].includes(state);
+    const days = daysFor(state), i = { 'A block open': 2, 'Notes for a meeting': 3, Conflict: 2, Overtime: 3, 'A block you moved': 5 }[state] ?? 1, d = days[i], open = ['A block open', 'Notes for a meeting', 'A block you moved', 'Travel'].includes(state);
     const fresh = state === 'Nothing planned';
     if (PANES[state] && !fresh) return `<button class="p-crumb small" data-pane-home>${icon('left')}This week</button><div class="p-main" data-detail>${PANES[state]()}</div>`;
     if (state === 'An objective open') return `<button class="p-crumb small" data-tabto="Objectives">${icon('left')}Objectives</button><div class="p-main" data-detail>${Plan.objectives.pane(Plan.objectives.STATES[state])}</div>`;
@@ -143,6 +148,6 @@
   screen({
     id: 'week', group: 'Plan', name: 'Week', tab: 'Week',
     note: 'Your calendars and the blocks I placed around them, and beside them what you want done this week. Pick a block to see why it is there. Move what you like, then replan: what you moved stays where you put it.',
-    states: ['Plan', 'A block open', 'Notes for a meeting', 'A block you moved', 'Just replanned', 'Objectives', 'An objective open', 'Adding an objective', 'Objectives, next week', 'No objectives yet', 'A new week', 'Travel', 'Nothing planned', 'Conflict', "Can't read a calendar", 'Next week'], desktop, phone, ready,
+    states: ['Plan', 'A block open', 'Notes for a meeting', 'A block you moved', 'Just replanned', 'Overtime', 'Objectives', 'An objective open', 'Adding an objective', 'Objectives, next week', 'No objectives yet', 'A new week', 'Travel', 'Nothing planned', 'Conflict', "Can't read a calendar", 'Next week'], desktop, phone, ready,
   });
 })();

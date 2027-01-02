@@ -23,14 +23,22 @@ Part of the features spec. `§n` = features section, whichever file it is in; th
 - **Evening wrap:** what got done, what slipped and where it went (§12), first thing next, and the send list.
 - **Weekly review,** a page of its own, one part after the other. Jess prepares it, you decide, and you can stop and go on later:
   1. last week: its objectives, each done, partly done or not touched, with what shows it. A block in the calendar shows a plan, not that it was done;
-  2. loose ends: projects with no next step (§3), and one thing you never get to (§11);
+  2. loose ends: goals whose number only you know, when it is time to ask; projects with no next step (§3), and one thing you never get to (§11);
   3. next week's objectives (§7), those not done first, then what Jess suggests. One you take out isn't suggested the next week;
-  4. plan my week, which runs the planner.
+  4. coaching (§9c): what the numbers say about your week, and what to try in the next;
+  5. plan my week, which runs the planner.
 
   Your own parts go where you want among them. Jess keeps 30 minutes for it in its calendar, which you can move.
 - **The weekly review doesn't go away by itself.** From its time on, it is a card in the Inbox until you do it or skip that week (D125). The Week's Replan works meanwhile.
 - **Briefings can be read aloud** (§22).
-- Quarterly objectives review: auto-booked, with a prep brief (progress per objective and key result, at-risk items, stalled key results, questions).
+- **Goals review,** every three months: where you look at your **yearly goals** (D208). A page like the weekly one, with its parts one after the other:
+  1. your year: each yearly goal, where it is and where it should be by now;
+  2. last quarter: how each of its objectives ended, with what shows it;
+  3. what stalled: a key result that didn't move, a goal nothing serves. One question each;
+  4. next quarter's objectives, each for a yearly goal, those not reached first.
+
+  The last one of the year also closes the year, and the goals of the next are set there. It comes in the last week of the quarter and keeps 2 hours in your calendar. Its time, its rhythm, its length and its parts are yours, as for any routine. Without a yearly goal, it doesn't come.
+- **Your other goals** (a run of 10 km by June) are reviewed in the weekly review, each at its own rhythm, every week unless you say otherwise.
 - Return briefing after time off (§7b).
 
 ## 11. Slow-burn work: what you never get to

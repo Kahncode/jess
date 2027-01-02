@@ -32,7 +32,7 @@ Body holds substance (research, drafts, links); comments hold the shared log bet
 **Named types are presets:**
 - **Task**: done state, effort, maybe a slot. It can hold smaller tasks and stays a task: having steps inside never makes it a project (D123).
 - **Project**: has children; finite (a trip) or ongoing (Jess itself). Ideas are projects not started. Occasions (birthday, wedding) are projects. Each client is a project.
-- **Goal**: a measure (sometimes qualitative), serves-links, review rhythm. A lens across projects, not a level in the hierarchy.
+- **Goal**: a measure, serves-links, review rhythm. A lens across projects, not a level in the hierarchy.
 - **Objective (OKR)**: a goal with a time box. Key results are child items with measures. Initiatives are projects that serve it.
 - **Routine**: an item with recurrence that Jess runs (the morning brief, sorting mail). A task of yours can repeat too (an oil change); it stays a task, in your lists.
 - **Follow-up**: an item with a wake condition ("when the room is booked, or Friday").
@@ -60,6 +60,10 @@ Each time it comes is an **occurrence**, which can be moved, skipped or changed 
 **Proposals and validation.** New work comes from three sources: Jess's own breakdowns and plans, extraction from outside content (email, documents, meetings), and suggestions from patterns. Creating items follows the trust ladder per source and kind: e.g. Jess's breakdown of a project you gave is added directly with "added 8 tasks · undo"; items extracted from outside content start as **candidates** (no slot or priority) until confirmed; a line you type is one until it is sorted, with the priority you typed (§5), and so is what another agent of yours adds until you keep it, with the priority it gave (§18b) [user-c §2]. Jess tracks accept / edit / reject rates per source and kind and proposes raising trust when you always accept. Items that originate from outside content stay marked as such: an action they lead to that reaches someone shows a card, unless you allowed everyone it reaches by name (§18).
 
 **Progress.** Finite projects show progress against their known backlog (done vs total estimate), with an indicator when the backlog grows. Ongoing projects show throughput (done this week/month) instead of a percentage. Goals and objectives show their measures.
+
+**Every goal has a number (D204).** You say the goal in your words, and Jess proposes on a card how to measure it: counted from your tasks, read by a script from a connected app or a page, or asked at the review. With nothing better, it is the work done of all that serves it or is under it, by the time each task takes.
+
+**At risk.** Code compares where a goal is with a straight line from its start to its target date. The next steps of one that is behind are suggested first for the week (§10). They never go ahead of due dates.
 
 **Next step.** Anything with open tasks inside (a project, an objective, a task) shows its next step beside its progress: the first of them that isn't blocked or waiting, the earliest planned first, then by priority (D123). Code picks it, never a model. When all that is left is waiting, it says on whom. When nothing is left to do but it isn't done, it has no next step: it says so, and the weekly review asks what comes next (§10).
 
