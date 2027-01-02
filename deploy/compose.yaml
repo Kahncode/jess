@@ -629,7 +629,7 @@ services:
   # run may reach, puts the keys in the place of their placeholders, and calls no private address (egress/config.yaml).
   # A new release is a change of its own: tests/test_egress_proxy.py tries it, and says what Jess relies on
   egress: &egress
-    image: ironsh/iron-proxy:0.65.0@sha256:f27364d022e255a3454f997679f1d8a0eb103eeac56bd58735e20a46ac9488fe
+    image: ironsh/iron-proxy:0.67.0@sha256:87fed0c6589777f3cecbe0874b2202b0b063a3a8a637daded3a0880dca883bb9
     entrypoint: ["sh", "/etc/jess/egress/start.sh"]
     user: "${JESS_UID:?set JESS_UID in config/.env}:${JESS_GID:?set JESS_GID in config/.env}"
     read_only: true
