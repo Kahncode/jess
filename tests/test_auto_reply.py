@@ -177,6 +177,35 @@ async def test_shorter_time_off_asks_to_change_it_and_no_answer_leaves_it(desk: 
     assert "enableAutoReply" not in desk.at_google
 
 
+async def test_a_reply_set_before_its_time_off_follows_it_and_can_still_be_undone(desk: Desk) -> None:
+    desk.mail.box.vacation = YOURS
+    await desk.ask("Back after a week.")
+    assert await desk.yes() == "done"
+    await desk.off()
+    assert await desk.mail.cards("effects.approve") == []
+
+    sooner = LAST - timedelta(days=3)
+    await desk.moves(sooner, "Back sooner.")
+    assert shown(await desk.card())["Until"] == f"{sooner:%a %d/%m/%y}, 23:59"
+
+    undone = await desk.undo()
+    assert undone.status_code == 200, undone.text
+    assert desk.at_google == YOURS
+
+
+async def test_what_you_wrote_in_gmail_since_is_on_the_card_and_is_what_changes(desk: Desk) -> None:
+    await desk.off()
+    await desk.ask("Back after a week.")
+    assert await desk.yes() == "done"
+    formatted = {"responseBodyPlainText": "", "responseBodyHtml": "<b>Call Sam</b> instead", "responseSubject": "Away"}
+    desk.mail.box.vacation = desk.at_google | formatted
+
+    await desk.moves(LAST - timedelta(days=3), "Call Sam instead, back sooner.")
+
+    assert '"Away: Call Sam instead"' in shown(await desk.card())["In Gmail now"]
+    assert "Call Sam instead" in str(desk.mail.models.calls[-1].content)
+
+
 async def test_without_the_permission_you_get_the_text_and_gmails_page(desk: Desk) -> None:
     await desk.mail.choose(on=True, auto_reply=False)
 

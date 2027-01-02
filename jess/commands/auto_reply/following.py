@@ -3,7 +3,8 @@ The automatic reply when the time off it is for changes (features §7b, D207): a
 
 Nothing changes in Gmail before your yes, so no answer leaves the reply as it is. Each new time is asked about once. A
 card whose times are no longer those of the time off closes by itself. What can't be looked at now is looked at again
-in an hour, while the reply still answers.
+in an hour, while the reply still answers. Either may come first: a reply without a time off is tied to the one that
+comes.
 """
 
 from dataclasses import dataclass
@@ -11,14 +12,14 @@ from datetime import datetime, timedelta
 from typing import Self
 from uuid import UUID, uuid7
 
-from sqlalchemy import exists, or_, select
-from sqlalchemy.dialects.postgresql import distinct_on
+from sqlalchemy import Select, exists, or_, select
+from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.auto_reply.away import Away, time_off_of
-from jess.commands.auto_reply.effects import TurnOffReply, TurnOnReply
+from jess.commands.auto_reply.away import Away, away_during, time_off_of
+from jess.commands.auto_reply.effects import REPLY_MAX, TurnOffReply, TurnOnReply
 from jess.commands.auto_reply.opening import open_auto_reply
-from jess.commands.auto_reply.saying import Audience, answers_at, days
+from jess.commands.auto_reply.saying import Audience, answers_at, days, words_of
 from jess.commands.auto_reply.writing import Wish, write_reply
 from jess.commands.calendars.days import times_of
 from jess.commands.connections.views import vault_name
@@ -34,11 +35,12 @@ from jess.commands.runs.agents import agent_job, queue_run
 from jess.commands.runs.leases import HeldRun, NewRun, RunKind
 from jess.commands.runs.registry import Outcome, RunResult
 from jess.commands.zones import zone_or_utc
-from jess.db.auto_reply_models import AutoReplyRow
+from jess.db.auto_reply_models import AutoReplyRow, AutoReplyTie
 from jess.db.connection_models import Connection
 from jess.db.effect_models import Decline
 from jess.db.models import Decision
 from jess.db.time_off_models import TimeOff
+from jess.db.user import require_user
 from jess.jobs import defer_at, job
 from jess.providers.problems import PermissionMissingError, ProviderError
 from shared.core.logging import get_logger
@@ -58,17 +60,36 @@ class _Moved:
     now: TimeOff | None
 
 
-async def _moved(session: AsyncSession, at: datetime) -> list[_Moved]:
-    """Of each account, the last thing Jess did to its reply, when that still answers for a time off that changed."""
-    row = AutoReplyRow
+def _answering(at: datetime) -> Select[AutoReplyRow, AutoReplyTie]:
+    """Of each account, the last thing Jess did to its reply, when that still answers, with its tie or None."""
+    row, tie = AutoReplyRow, AutoReplyTie
     last = select(row.id).ext(distinct_on(row.connection_id)).order_by(row.connection_id, row.id.desc()).subquery()
-    query = select(row).join(last, last.c.id == row.id).where(row.answers_until > at, row.event_id.is_not(None))
-    found = list[_Moved]()
-    for each in (await session.execute(query.execution_options(populate_existing=True))).scalars().all():
+    query = select(row, tie).join(last, last.c.id == row.id).outerjoin(tie, tie.reply_id == row.id)
+    return query.where(row.answers_until > at).execution_options(populate_existing=True)
+
+
+async def _tie(session: AsyncSession, at: datetime) -> None:
+    """Each reply without a time off, to the one that now shares its days."""
+    zone = await zone_or_utc(session)
+    for each, tie in (await session.execute(_answering(at))).all():
         account = await session.get(Connection, each.connection_id)
-        if account is None:
+        after = AutoReply.model_validate(each.after)
+        if tie is not None or account is None or after.starts_at is None or after.ends_at is None:
             continue
-        was = Away.of(each)
+        away = await away_during(session, account.space_id, after.starts_at, after.ends_at, zone)
+        if away is not None:
+            ids = {"reply_id": each.id, "user_id": await require_user(session)}
+            await session.execute(insert(AutoReplyTie).values(**ids, **away.model_dump()).on_conflict_do_nothing())
+
+
+async def _moved(session: AsyncSession, at: datetime) -> list[_Moved]:
+    """The replies that answer for a time off that changed."""
+    found = list[_Moved]()
+    for each, tie in (await session.execute(_answering(at))).all():
+        account = await session.get(Connection, each.connection_id)
+        if account is None or tie is None:
+            continue
+        was = Away.of(tie)
         now = await time_off_of(session, account.space_id, was)
         if now is None or Away.of(now) != was:
             found.append(_Moved(each, account, now))
@@ -78,6 +99,7 @@ async def _moved(session: AsyncSession, at: datetime) -> list[_Moved]:
 async def queue_following(session: AsyncSession) -> None:
     """After your time off or a reply changed, in the same transaction."""
     at = await database_now(session)
+    await _tie(session, at)
     if await _moved(session, at) or await _open_cards(session):
         await queue_run(session, follow, NewRun(RunKind.MODEL, "background"))
 
@@ -193,8 +215,8 @@ async def _wanted(held: HeldRun, moved: _Moved) -> TurnOnReply | TurnOffReply | 
             "starts_at": starts_at,
             "ends_at": ends_at,
             "audience": Audience.CONTACTS if there.contacts_only else only,
-            # Written in Gmail since, it may have the other form alone
-            "text": there.text.strip() or AutoReply.model_validate(row.after).text,
+            # Written in Gmail since, it may have no words, or more than Jess writes
+            "text": words_of(there)[:REPLY_MAX] or AutoReply.model_validate(row.after).text,
             "away": Away.of(moved.now),
         }
     )

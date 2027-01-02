@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.calendars.days import times_of
-from jess.db.auto_reply_models import AutoReplyRow
+from jess.db.auto_reply_models import AutoReplyTie
 from jess.db.time_off_models import TimeOff
 
 
@@ -26,7 +26,7 @@ class Away(BaseModel):
     ends_on: date | None = None
 
     @classmethod
-    def of(cls, row: TimeOff | AutoReplyRow) -> Self:
+    def of(cls, row: TimeOff | AutoReplyTie) -> Self:
         return cls.model_validate({name: getattr(row, name) for name in cls.model_fields})
 
 

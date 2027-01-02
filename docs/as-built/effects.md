@@ -380,7 +380,10 @@ Gmail's own automatic reply while you are away (features §7b, D207; migration 0
   since refuses it (`changed_since`); a mailbox that can't be changed answers 409 `auto_reply_not_put_back`.
 - **When the time off changes** (`following.py`): a reply is tied to the space's time off that shares its days. When
   that one moves, ends early or is gone, the run `auto_reply.follow_run` raises a card.
+  - Either may come first. The tie is a row of `auto_reply_ties`, apart from the reply, so a later tie never keeps the
+    reply from being undone.
   - It asks to change the dates, with the text written again, or to turn it off when the time off is over or gone.
+  - What you wrote in Gmail since is what gets changed, its formatting left out, and the card shows it with its subject.
   - Nothing changes before your yes. Each new time is asked about once, and a card that no longer fits closes.
   - When the mailbox doesn't answer, it looks again in an hour. A reply you turned off in Gmail is left alone, and so is
     one Jess never set.

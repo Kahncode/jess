@@ -171,6 +171,8 @@ row-level security they are under: [the backend](backend.md).
 | `approval_grants` | [effects](effects.md) |
 | `declines` | [effects](effects.md) |
 | `effects` | [effects](effects.md) |
+| `auto_replies` | [the automatic reply](effects.md#the-automatic-reply) |
+| `auto_reply_ties` | [the automatic reply](effects.md#the-automatic-reply) |
 | `notifications` | [notifications](notifications.md) |
 | `less_of_this` | [notifications](notifications.md) |
 | `app_notices` | [notifications](notifications.md) |

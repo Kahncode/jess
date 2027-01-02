@@ -5,6 +5,7 @@ from enum import StrEnum
 from zoneinfo import ZoneInfo
 
 from jess.commands.own_events.saying import day_name, plain
+from jess.parsing.words import of_html
 from shared.reply_contract import AutoReply
 
 _SHOWN = 100
@@ -51,11 +52,16 @@ def answers_at(reply: AutoReply, now: datetime) -> bool:
     return reply.on and (reply.ends_at is None or reply.ends_at > now)
 
 
+def words_of(reply: AutoReply) -> str:
+    """What people read: the formatted text goes in place of the plain one."""
+    return (of_html(reply.html) or reply.text).strip()
+
+
 def said_now(reply: AutoReply, zone: ZoneInfo, now: datetime) -> str:
     """What is there, in a line."""
     if not answers_at(reply, now):
         return "None"
     ends = f"On until {until(reply.ends_at, zone)}" if reply.ends_at else "On, with no end"
-    text = plain(reply.text or reply.subject)
+    text = ": ".join(filter(None, (plain(reply.subject), plain(words_of(reply)))))
     text = text if len(text) <= _SHOWN else f"{text[: _SHOWN - 1].rstrip()}…"
     return f'{ends}: "{text}"' if text else ends

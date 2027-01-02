@@ -22,7 +22,7 @@ from jess.commands.secrets.calling import Sent
 from jess.commands.secrets.client import SecretsClient
 from jess.commands.secrets.refusals import EffectNotAllowedError, SecretsUnavailableError, VaultCannotOpenError
 from jess.commands.undo import ChangedSinceError
-from jess.db.auto_reply_models import AutoReplyRow
+from jess.db.auto_reply_models import AutoReplyRow, AutoReplyTie
 from jess.db.change_models import Change
 from jess.db.connection_models import Connection
 from jess.db.user import require_user
@@ -55,20 +55,24 @@ class RecordReply(Command[None]):
     space_id: UUID
     before: AutoReply
     after: AutoReply
+    # None: `following` ties it, now or once there is some
     away: Away | None = None
     # What was done, in plain words
     summary: str
 
     async def apply(self, session: AsyncSession) -> Done[None]:
-        ids = {"id": uuid.uuid7(), "user_id": await require_user(session), "effect_id": self.effect_id}
+        reply_id, user_id = uuid.uuid7(), await require_user(session)
+        ids = {"id": reply_id, "user_id": user_id, "effect_id": self.effect_id}
         values = {
             "connection_id": self.connection_id,
             "before": self.before.model_dump(mode="json"),
             "after": self.after.model_dump(mode="json"),
             "answers_until": self.after.ends_at if self.after.on else None,
         }
-        away = self.away.model_dump() if self.away else {}
-        await session.execute(insert(AutoReplyRow).values(**ids, **values, **away))
+        await session.execute(insert(AutoReplyRow).values(**ids, **values))
+        if self.away:
+            tie = insert(AutoReplyTie).values(reply_id=reply_id, user_id=user_id, **self.away.model_dump())
+            await session.execute(tie)
         return Done(self.summary, None, space_id=self.space_id)
 
     @classmethod
@@ -76,13 +80,14 @@ class RecordReply(Command[None]):
         from jess.commands.mail.choosing import ChooseMail  # noqa: PLC0415 - only its example
 
         connection = await read_row(session, (await ChooseMail.example(session)).connection_id)
-        ends_at = datetime(2027, 2, 11, tzinfo=UTC)
+        starts_at, ends_at = datetime(2027, 2, 3, tzinfo=UTC), datetime(2027, 2, 11, tzinfo=UTC)
         return cls(
             effect_id=uuid.uuid7(),
             connection_id=connection.id,
             space_id=connection.space_id,
             before=AutoReply(on=False),
-            after=AutoReply(on=True, text="I am away.", starts_at=datetime(2027, 2, 3, tzinfo=UTC), ends_at=ends_at),
+            after=AutoReply(on=True, text="I am away.", starts_at=starts_at, ends_at=ends_at),
+            away=Away(calendar_id="alex@example.com", event_id="away", starts_at=starts_at, ends_at=ends_at),
             summary="Turned on an automatic reply",
         )
 

@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 from pydantic import AwareDatetime, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.auto_reply.away import Away, away_during
+from jess.commands.auto_reply.away import Away
 from jess.commands.auto_reply.opening import open_auto_reply
 from jess.commands.auto_reply.recording import RecordReply, target_of
 from jess.commands.auto_reply.saying import Audience, days, moment, said_now, until, who
@@ -32,7 +32,6 @@ from jess.commands.effects.actions import (
 from jess.commands.effects.limits import Limit
 from jess.commands.layer import Actor, execute
 from jess.commands.mail.organizing_effects import NoAnswerFromMailError
-from jess.commands.zones import zone_or_utc
 from jess.providers.auto_reply import AutoReplyProvider
 from jess.providers.problems import PermissionMissingError, ProviderError, UnreachableError
 from jess.providers.registry import auto_reply_page
@@ -42,7 +41,8 @@ from shared.secrets_contract import Connection
 from shared.sign_in_contract import Provider
 
 _NOW = "In Gmail now"
-ReplyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+REPLY_MAX = 4000
+ReplyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=REPLY_MAX)]
 
 
 class _Replying(Effect):
@@ -145,18 +145,13 @@ class _Replying(Effect):
         after = await _write(provider, self.reply(before))
         # Whatever became of the run: it changed, so there is something to undo
         async with doing.work.outside_run().transaction() as session:
-            away = self._away()
-            if away is None and after.on and after.starts_at and after.ends_at:
-                # Written after the reply was asked for, as when its own card waited
-                zone = await zone_or_utc(session)
-                away = await away_during(session, self.space_id, after.starts_at, after.ends_at, zone)
             said = RecordReply(
                 effect_id=UUID(doing.key),
                 connection_id=self.connection_id,
                 space_id=self.space_id,
                 before=before,
                 after=after,
-                away=away,
+                away=self._away(),
                 summary=self._done(),
             )
             await execute(session, said, actor=Actor.JESS)

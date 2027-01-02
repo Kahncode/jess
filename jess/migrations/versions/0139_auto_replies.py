@@ -26,16 +26,15 @@ down_revision: str | None = "0138"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-REPLIES = "auto_replies"
+REPLIES, TIES = "auto_replies", "auto_reply_ties"
 _BEFORE = (
     "'calendars_list', 'events_read', 'jess_calendar', 'own_events_write', 'contacts_read',"
     " 'mail_read', 'mail_labels', 'mail_drafts', 'mail_send', 'mail_organize',"
     " 'drive_files', 'drive_meet', 'drive_read', 'drive_write'"
 )
 _AWAY = (
-    "(calendar_id IS NULL) = (event_id IS NULL)"
-    " AND num_nonnulls(starts_at, ends_at, starts_on, ends_on) = CASE WHEN event_id IS NULL THEN 0 ELSE 2 END"
-    " AND (starts_at IS NULL) = (ends_at IS NULL)"
+    "(starts_at IS NULL) = (ends_at IS NULL) AND (starts_on IS NULL) = (ends_on IS NULL)"
+    " AND (starts_at IS NULL) <> (starts_on IS NULL)"
 )
 
 
@@ -57,21 +56,32 @@ def upgrade() -> None:
         sa.Column("before", postgresql.JSONB(), nullable=False),
         sa.Column("after", postgresql.JSONB(), nullable=False),
         sa.Column("answers_until", sa.DateTime(timezone=True), nullable=True),
-        sa.Column("calendar_id", sa.Text(), nullable=True),
-        sa.Column("event_id", sa.Text(), nullable=True),
+        created_at_column(),
+        user_fk(REPLIES),
+        sa.PrimaryKeyConstraint("id", name=op.f(f"pk_{REPLIES}")),
+    )
+    op.create_table(
+        TIES,
+        sa.Column("reply_id", sa.Uuid(), nullable=False),
+        user_id_column(),
+        sa.Column("calendar_id", sa.Text(), nullable=False),
+        sa.Column("event_id", sa.Text(), nullable=False),
         sa.Column("starts_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("ends_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("starts_on", sa.Date(), nullable=True),
         sa.Column("ends_on", sa.Date(), nullable=True),
-        created_at_column(),
-        sa.CheckConstraint(_AWAY, name=op.f(f"ck_{REPLIES}_away")),
-        user_fk(REPLIES),
-        sa.PrimaryKeyConstraint("id", name=op.f(f"pk_{REPLIES}")),
+        sa.CheckConstraint(_AWAY, name=op.f(f"ck_{TIES}_away")),
+        sa.ForeignKeyConstraint(
+            ["reply_id"], [f"{REPLIES}.id"], name=op.f(f"fk_{TIES}_reply_id_{REPLIES}"), ondelete="CASCADE"
+        ),
+        user_fk(TIES),
+        sa.PrimaryKeyConstraint("reply_id", name=op.f(f"pk_{TIES}")),
     )
-    run_sql_script(protect_user_rows(REPLIES) + record_changes(REPLIES))
+    run_sql_script(protect_user_rows(REPLIES) + record_changes(REPLIES) + protect_user_rows(TIES))
 
 
 def downgrade() -> None:
+    op.drop_table(TIES)
     op.drop_table(REPLIES)
     _replace("mail", "mail OR NOT (mail_send OR mail_organize)")
     op.drop_column("connections", "mail_auto_reply")
