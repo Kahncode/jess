@@ -68,8 +68,9 @@ If the server was down when something should have fired (during an update, a cra
 - **Windows:** named weekly ranges with exceptions, inherited space → project → mode → item. Reachability windows attach to places or modes (e.g. bank opening hours), to an item itself while its place has none (D90), and to people (§2.2): they count for an item that needs to reach its people, all of them together, and a person without any limits nothing (D140). An item left with no time at all isn't placed, and its reason names whose hours don't meet. Code intersects allowed and reachability windows before solving; the result is the "when it can happen" line on each item. The windows and days a level allows are a rule like the others, on that level (D88); where no level says anything, any of your windows is allowed. Each window also says whether it is for work, as the user sets it (Work and Deep work are, to start with; a new one isn't): only what follows the end of work reads it (§3.13, and what slipped [features §12]), never the solver or "when it can happen".
 - **Rule vocabulary:** common rules are built-in types with parameters (work hours, buffers, gaps, blackouts, daily and evening caps, preferred windows, per-project weekly caps, maximum task length, allowed modes). **Custom rules** described in plain words become small Python functions that Jess writes and tests in the script library (§4.6); they **run in the sandbox**, never inside the solver, and return data (allowed, refused or penalised time ranges) that the solver consumes. Each runs at the version you said yes to (D189). One that crashes is repaired like any script (§4.6, D171); until then the current plan stays, whatever the rule's strength.
 - **Between replans**, a new task is placed in free time only when it is due by the end of the planned week or was said to be for it (D111). The others are left to the next replan.
-- **Capacity:** plans to your realistic capacity plus a buffer (§3.9), not to all free calendar time. Until that is learned, to the daily limit rule.
+- **Capacity:** plans to your realistic capacity plus a buffer (§3.9), not to all free calendar time. It starts at the daily limit rule, which stays its ceiling.
 - **The daily limit and breaks are rules of the vocabulary**, with their values and strength in your settings: 6 h a day (tasks, breaks and meetings), a break of 10 minutes after 2 h at most, 5 minutes of break per hour of work [features §7]. No such number is written in the solver.
+- **Overtime (D205):** the daily limit, when it is "when possible", and the learned capacity (§3.9) are exceeded only for a task that is urgent or would otherwise miss its due date. The plan gives each such day with the task that caused it.
 - **Pinned blocks:** a block you moved, in Jess or in Google, is fixed for the solver until you unpin it. One that collides with an appointment is never moved by itself: it is reported.
 - **Output:** blocks with a reason each; items it couldn't place with the reason; rules it relaxed. Google writes are atomic, read back and compared, with undo [user-c §10.3]: each is noted first, a failure takes back those already made and names what it couldn't, and one cut short is checked against Google, never made again (D79).
 - **Tests:** properties checked on every run (no collisions, never in the past, hard rules respected); regression scenarios taken from real Hermes weeks; summer-time, trip and time-off cases (§1.17).
@@ -92,52 +93,61 @@ If the server was down when something should have fired (during an update, a cra
 - **Learning without your help**, from signals: blocks done as planned, moved, split or extended; time between start and done; you changing a block's length in Google; how often a kind of task slips.
 - **Optional quick feedback** in the evening wrap: "took longer / about right / quicker" for a few items, never all.
 - Corrections are computed by scripts (a ratio per mode and project); more uncertainty means a bigger buffer.
+- **From the first signal (D202):** each ratio starts at 1 and moves towards what was seen, by how much was seen. A project with little of its own takes its mode's ratio, and a mode with little takes that of everything. No minimum number of weeks or tasks.
+- **The corrected length is what is planned (D201),** whoever gave the estimate. `estimate_min` keeps what was said and its origin, and the correction is never written over it, so ratios are always worked out against what was said. A block whose length you set yourself keeps it.
 
 ### 3.9 Capacity statistics
-- A nightly script compares planned with done per weekday, mode and window over the last few weeks, and separates slips caused by outside events (a meeting added) from overcommitment [features §9c]. Trip and time-off days are excluded from the baseline.
-- The solver plans to the typical amount you actually complete, plus a buffer.
-- Drift (chronic slipping, estimates far off) is an Inbox card, never a notification.
+- A nightly script compares planned with done per weekday, mode and window over the last few weeks, and separates slips caused by outside events (a meeting added) from overcommitment [features §9c]. Trip and time-off days, and days of overtime (§3.6), are excluded from the baseline.
+- The solver plans to the typical amount you actually complete, less a buffer, and never above the daily limit rule (§3.6). It starts from that limit and moves towards what is seen, as estimates do (§3.8).
+- Done work is counted by its corrected length (§3.8), so a wrong estimate isn't taken for a lower capacity too.
+- Drift (chronic slipping, estimates far off, a goal behind) is given by a query to the coaching part of a routine (§3.13, D203), never as a card or a notification.
 
 ### 3.10 Time zones and trips
 - **Every window, routine and reminder has a time-zone mode:**
   - **Follows me** (default for work hours, personal windows, morning brief, evening wrap, personal routines and reminders): "7:00" means 7:00 wherever you are.
   - **Fixed zone** (meetings with others, reachability windows such as a bank's hours or a contact's working day, deadlines set by others): stays in its own zone.
-- **Your current zone** comes from, in order: an active trip; otherwise your home zone. The app reports the device's time zone; a change that doesn't match a trip prompts a card.
+- **Your current zone** comes from, in order: an active trip; otherwise your home zone. The app reports the device's time zone; a change that doesn't match a trip prompts a card, and home's zone stays until it is answered.
 - **Trips** (`trips` table: place, zone, start, end, base address):
   - **Detected** from calendar events with places (flights, hotel stays) or a device zone change, and **confirmed with one card** ("You're in Lisbon Mon–Fri: plan in Lisbon time?"). Never applied silently.
-  - Travel days get reduced capacity (a default, adjustable).
-  - **Items tied to a home place** (errands, home tasks) are held until you're back and listed in the trip summary.
+  - **At least one night away** makes a trip, whatever the zone.
+  - Travel days get reduced capacity: 2 h by default, a rule like the daily limit.
+  - **Items tied to home** are held until you're back and listed on the trip's card: those with a place in your city by code, those without a place by one typed call, which you can untick.
   - **Travel modes switch** to the trip's defaults (bike off unless you say so; transit and walking instead).
   - The trip's base address is the default start and end point for travel blocks.
-- Trips are projects with a place, so packing lists, bookings and prep tasks live under them like any other project.
+- Trips are projects with a place, one that exists already when it is the same trip, so packing lists, bookings and prep tasks live under them like any other project.
 
 ### 3.11 Time off (out of office)
-What's acceptable during time off differs for every person and every trip (a ski trip: nothing during the day, small tasks fine in the evening; a beach holiday: different again). So there are no fixed modes: **each time-off period carries its own rules, described in your words.**
-- **Creating a period:** you tell Jess ("off skiing 3–10 Feb; nothing during the day, I can do small things in the evening, client calls only if really urgent"), or Jess detects an out-of-office event on your calendar and asks you to describe it, offering your saved profiles.
+Time off belongs to a space, and its event in the calendar says when (D206). What's acceptable differs for every person and every trip, so there are no fixed modes: a period can carry **its own rules, described in your words.**
+- **Where it comes from:** an event of the kind out of office on the main calendar of an account of the space. Two spaces off at once are two events. One that covers less than all of that day's work windows is busy time, nothing more.
+- **Where Google has no such event** (its documentation has them for work and school accounts, on the main calendar, at times and never all day), time off is an ordinary event, tied to its `time_off` row. Jess writes one when asked. For one of yours, code picks the candidates (your own, of a whole day or more, not a birthday) and one narrow typed call says whether it looks like time off. The answer only raises a card, once for each event.
+- **The event decides the dates.** Moved or made longer, the period follows; deleted, it ends. Jess's own changes to it are an event of yours without guests (D119). It always writes `declineNone`: Google never declines anyone for Jess.
+- **Public holidays (D209):** the whole-day events of a public holidays calendar, which Google shares as a read-only calendar of its own, make a day off for work, with no `time_off` row. Which calendars count, and the holidays left out, are kept by calendar and by the holiday's name, so next year's follow. A working day said in a chat leaves out that date alone. Only the planner reads them: work isn't planned, and personal items may use the work windows. Routines, notifications and decisions don't change, and no briefing follows.
 - **From description to rules** (principle "code enforces, prose advises" [features §2]): a structured-output call turns the description into typed rules, which are all code ever acts on:
   - **blocked time** (e.g. 08:00–18:00 every day): hard;
   - **allowed windows** with limits: maximum task length, allowed modes (e.g. quick, email), a daily cap in minutes;
   - **exception kinds**: what may *ask* to break the blocked time (e.g. urgent client calls); each exception always needs your approval;
   - **routines:** which pause, which keep running;
-  - **notifications:** what may reach you (default: failures and reminders you explicitly asked for);
-  - **spaces affected** (e.g. Work only).
-- **Confirmation card:** Jess shows the rules back in plain words with a preview of a typical day ("Daytime: nothing. Evenings 19:00–21:00: up to 3 small tasks, 30 min max. Urgent client calls: I'll ask you first."). You correct by talking; nothing applies until you confirm.
-- **If you say nothing:** fully off (everything blocked, routines of affected spaces paused, only failures and explicit reminders notify).
-- **Saved profiles:** a confirmed set of rules can be saved under a name ("ski trip", "beach") and reused or adapted next time.
+  - **notifications:** what may reach you (default: failures and reminders you explicitly asked for).
+- **Confirmation card:** Jess shows the rules back in plain words with a preview of a typical day ("Daytime: nothing. Evenings 19:00–21:00: up to 3 small tasks, 30 min max. Urgent client calls: I'll ask you first."). You correct by talking; the rules apply once you confirm.
+- **Without rules, or until they are confirmed:** fully off in that space.
+- **Last time's rules:** the card offers those of the most recent period of the space with a similar title, else of the most recent one. They are copied, then yours to change.
 - **During time off:**
-  - The solver places only what your allowed windows permit; anything else that can't fit before or after produces an approval card ("This only fits during your time off: Wed 15:00. Allow?"), and only for the exception kinds you listed. Nothing lands outside what you allowed without your yes.
-  - Paused routines are skipped, not caught up.
-  - Decisions are held until you return, except those your rules let through.
+  - **The other spaces** are planned as usual, and their items may also use the windows that the space that is off has for work. The daily limit holds.
+  - The solver places only what your allowed windows permit; anything else of that space that can't fit before or after produces an approval card ("This only fits during your time off: Wed 15:00. Allow?"), and only for the exception kinds you listed. Nothing lands outside what you allowed without your yes.
+  - **Routines:** those that bring you something (a brief, a wrap, a review, a part you answer) pause when they are about that space alone, or when every space is off. Otherwise they leave that space out. Those that work quietly, such as sorting mail, go on. What is paused is skipped, not caught up.
+  - **Jess's own work goes on** (§3.13). What it ends with waits.
+  - Decisions about that space are held until you return, except those your rules let through.
   - Meeting invitations are never accepted for you; they're flagged in the return briefing.
-  - The first day back starts with a **return briefing**: what happened, what was held, what needs you.
+  - The first day back starts with a **return briefing**, in place of the brief: what happened, what was held, what needs you, invitations.
+- **The automatic reply (D207)** is Gmail's own (`users.settings.updateVacation`), with the permission `gmail.settings.basic`. It reaches whoever writes, so it is an effect: a card with its text, its dates and who gets it, and a grant for exactly that (§1.5). `secrets` lets through reading and changing the automatic reply alone: Google's permission covers filters and other mail settings too, which it refuses. Time off that ends early or moves raises a card to change it.
 - **Combined with trips:** a holiday abroad is a trip plus time off; both apply.
-- Out-of-office events are read from the calendar and fail closed: if the calendar can't be read, Jess doesn't plan [user-c §3.5].
-- Table: `time_off` (start, end, description, typed rules, profile used) and `time_off_profiles` (name, description, typed rules).
+- Time-off events are read from the calendar and fail closed: if the calendar can't be read, Jess doesn't plan [user-c §3.5].
+- Table: `time_off` (space, start, end, its event, description, typed rules, whether they are confirmed).
 
 ### 3.12 Notifications
 - **Only five kinds can push** [features §22]: a decision whose deadline would pass before your next check-in; a failure of something you depend on; something you asked to be told about, at a time or on a condition (§3.3); your check-in times; a task you do together with Jess starting. Everything else goes to the inbox only. The kinds are an enum in code; no model can create a new kind.
 - **Gate in code**, applied to every candidate notification:
-  1. **Time off** (§3.11): only what the period's rules let through.
+  1. **Time off** (§3.11): for what is about a space that is off, only what the period's rules let through. What is about no space is held only when every space is off.
   2. **Quiet hours** (outside your personal and work windows, in your current zone, §3.10): held until they end, except explicit reminders and check-ins (D162).
   3. **Daily limit**, none unless you set one (D157): explicit reminders and check-ins don't count. Over it, items go to the inbox and the next check-in, and the last push of the day says how many wait and the earliest decide-by.
   4. **Decision deadlines:** pushed only if the next check-in comes after the decide-by; Jess picks a time outside quiet hours before the deadline.
@@ -161,6 +171,7 @@ What's acceptable during time off differs for every person and every trip (a ski
 - **A page from your template:** a copy of a brain page you named, a new one per time. Jess writes only inside the parts marked for it; code refuses a write that changes anything else.
 - **Default times** come from the windows, and work ends with those that are for work (§3.6): a routine keeps `follows hours` or a time and days of its own. A change of windows moves the next wake.
 - **What a routine showed is kept** with its run, so an earlier brief can be read again. What was answered in it is on the cards and items themselves.
+- **The goals review** (D208) is a routine like the weekly one, on the first work day of the last week of the quarter unless you set its time, with its event in the calendar. It takes goals whose time box is a year, and objectives whose time box is the quarter. Every other goal comes in the weekly review by its `review_rhythm`, weekly when none is set.
 - **The weekly review** keeps where you stopped and what you settled. Its objectives are proposals until you keep them (`week_objectives`, §3.5). One that is open or skipped for a week is one row, and its card follows it (D125).
 - **Slow burn** (D158) is a query: open items of yours in a space that has it on, with no block, objective, step done or edit of yours for 4 weeks, not waiting, blocked or left alone. How often each was passed over is kept with it. Once a week the best of it is looked at for work Jess could do (D195, D196). What its work adds under it, the steps left for you included, doesn't count as something that happened to it.
 - **Put off** (D159) counts, for an item, the times a block of its passed without it being done and was moved, by Jess or by you, since it was last worked on. An event that took its place doesn't count.
