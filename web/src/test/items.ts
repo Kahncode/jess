@@ -55,6 +55,8 @@ export function item(id: string, more: Partial<Stored> = {}): Stored {
     next_step: null,
     wait: null,
     occurrence: null,
+    planned: null,
+    serves: [],
     body: "",
     body_revision_id: null,
     left_alone: false,

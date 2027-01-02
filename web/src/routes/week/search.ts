@@ -1,6 +1,9 @@
-// What a Week address holds: its tab, the day it shows, or the week around it, and the event, block or objective open.
+// What a Week address holds: its tab, the day it shows, or the week around it, the event, block or objective open, and
+// the view with its filter, as the list's (routes/views/filter.ts).
 
-export interface WeekSearch {
+import { parseView, type ViewAddress } from "@/routes/views/filter";
+
+export interface WeekSearch extends ViewAddress {
   /** Left out: the calendar. */
   tab?: "objectives" | undefined;
   /** YYYY-MM-DD. Left out: today, also once tomorrow comes. */
@@ -20,5 +23,5 @@ export function parseSearch(raw: Record<string, unknown>): WeekSearch {
   const day = dayOf(raw.day);
   const open = typeof raw.open === "string" && raw.open.length <= 100 ? raw.open : undefined;
   const tab = raw.tab === "objectives" ? raw.tab : undefined;
-  return { ...(tab && { tab }), ...(day && { day }), ...(open && { open }) };
+  return { ...parseView(raw), ...(tab && { tab }), ...(day && { day }), ...(open && { open }) };
 }

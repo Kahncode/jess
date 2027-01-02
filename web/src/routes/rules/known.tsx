@@ -6,7 +6,7 @@ import { useId, useState } from "react";
 
 import { Button } from "@/components/button";
 import { isProject, itemsQuery } from "@/routes/projects/data";
-import { OPEN } from "@/routes/projects/search";
+import { OPEN } from "@/routes/projects/statuses";
 import { spacesQuery } from "@/shell/queries";
 import type { Kind, Rules, Scope } from "./data";
 import { RuleForm } from "./form";

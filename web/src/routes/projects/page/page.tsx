@@ -19,7 +19,7 @@ import { ServingPart } from "../goals/serving";
 import { standing } from "../goals/words";
 import { MenuButton } from "../menu";
 import { repeatState } from "../repeats";
-import { OPEN } from "../search";
+import { OPEN } from "../statuses";
 import type { Finish } from "../use-finish";
 import { stateOf } from "../words";
 import { AtWork } from "./at-work";

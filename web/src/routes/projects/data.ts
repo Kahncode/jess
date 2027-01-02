@@ -4,7 +4,8 @@
 
 import { api, dataOf, type Schemas } from "@/api/client";
 import { liveQuery } from "@/shell/live";
-import { narrowed, OPEN, type ProjectsSearch, type Status, type ViewId } from "./search";
+import { type Dates, type Filter, finder, isSet } from "@/routes/views/filter";
+import { OPEN, type Status } from "./statuses";
 
 export type Item = Schemas["ItemSummary"];
 export type Detail = Schemas["ItemDetail"];
@@ -41,6 +42,10 @@ export const itemsQuery = (withDropped: boolean) =>
       "series",
       "occurrences",
       "blocks",
+      // The windows its planned times are in
+      "windows",
+      "time_ranges",
+      "settings",
     ],
   });
 
@@ -73,26 +78,9 @@ export interface Group {
 export interface Arranged {
   groups: Group[];
   goals: Item[];
-  /** The items each view finds in the space, whatever the other filters. */
-  counts: Record<ViewId, number>;
   /** Every row, in the order shown: for moving with the keys. */
   order: Item[];
 }
-
-/** The last day of the month of `today`, YYYY-MM-DD. */
-export function endOfMonth(today: string): string {
-  const [year = 0, month = 0] = today.split("-").map(Number);
-  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  return `${today.slice(0, 8)}${String(last).padStart(2, "0")}`;
-}
-
-const VIEW_TESTS: Record<ViewId, (item: Item, monthEnd: string) => boolean> = {
-  all: () => true,
-  waiting: (item) => item.status === "waiting",
-  jess: (item) => item.owner === "jess",
-  // What is due by the end of the month, overdue included
-  due: (item, monthEnd) => item.due !== null && item.due <= monthEnd,
-};
 
 class Tree {
   private readonly byId: Map<string, Item>;
@@ -108,62 +96,37 @@ class Tree {
     }
     return null;
   }
-
-  /** Whether the item is under `id`, at any depth. */
-  isUnder(item: Item, id: string): boolean {
-    for (let up = this.byId.get(item.parent_id ?? ""); up; up = this.byId.get(up.parent_id ?? "")) {
-      if (up.id === id) return true;
-    }
-    return false;
-  }
 }
 
 interface Context {
-  search: ProjectsSearch;
-  space: string | null;
-  monthEnd: string;
+  filter: Filter;
+  dates: Dates;
   /** Items ticked while the list shows: they stay where they are. */
   kept: ReadonlySet<string>;
 }
 
-function shownStatus(item: Item, { search, kept }: Context): boolean {
-  if (search.status) return item.status === search.status;
-  return OPEN.includes(item.status) || kept.has(item.id);
-}
-
-function matches(item: Item, tree: Tree, context: Context): boolean {
-  const { search, space, monthEnd } = context;
-  if (space !== null && item.space_id !== space) return false;
-  if (!shownStatus(item, context)) return false;
-  if (search.project && !tree.isUnder(item, search.project)) return false;
-  if (search.label && !item.labels.some((label) => label.id === search.label)) return false;
-  if (search.who && item.owner !== search.who) return false;
-  return VIEW_TESTS[search.view ?? "all"](item, monthEnd);
-}
-
-function countViews(items: readonly Item[], space: string | null, monthEnd: string) {
-  const counts: Record<ViewId, number> = { all: 0, waiting: 0, jess: 0, due: 0 };
-  for (const item of items) {
-    if (isProject(item) || isGoal(item) || !OPEN.includes(item.status)) continue;
-    if (space !== null && item.space_id !== space) continue;
-    for (const view of Object.keys(counts) as ViewId[])
-      if (VIEW_TESTS[view](item, monthEnd)) counts[view]++;
-  }
-  return counts;
+/** How many open tasks each of these filters finds, in their order. */
+export function countTasks(
+  items: readonly Item[],
+  filters: readonly Filter[],
+  dates: Dates,
+): number[] {
+  const tasks = items.filter((item) => !isProject(item) && !isGoal(item));
+  return filters.map((filter) => tasks.filter(finder(items, filter, dates)).length);
 }
 
 /** The list as shown: the tasks found, by project, then the goals. */
-export function arrange(items: readonly Item[], context: Context): Arranged {
+export function arrange(items: readonly Item[], { filter, dates, kept }: Context): Arranged {
   const tree = new Tree(items);
-  const whole = !narrowed(context.search);
+  const matches = finder(items, filter, dates, kept);
+  const whole = !isSet(filter, "space");
   const groups = new Map<string | null, Group>();
   // Projects first, in their order, so an empty one shows too while nothing narrows the list
   for (const item of items) {
-    if (isProject(item) && whole && matches(item, tree, context))
-      groups.set(item.id, { project: item, rows: [] });
+    if (isProject(item) && whole && matches(item)) groups.set(item.id, { project: item, rows: [] });
   }
   for (const item of items) {
-    if (isProject(item) || isGoal(item) || !matches(item, tree, context)) continue;
+    if (isProject(item) || isGoal(item) || !matches(item)) continue;
     const project = tree.projectOf(item);
     const key = project?.id ?? null;
     const group = groups.get(key) ?? { project, rows: [] };
@@ -173,11 +136,10 @@ export function arrange(items: readonly Item[], context: Context): Arranged {
   const alone = groups.get(null);
   groups.delete(null);
   const list = [...groups.values(), ...(alone ? [alone] : [])];
-  const goals = whole ? items.filter((item) => isGoal(item) && matches(item, tree, context)) : [];
+  const goals = whole ? items.filter((item) => isGoal(item) && matches(item)) : [];
   return {
     groups: list,
     goals,
-    counts: countViews(items, context.space, context.monthEnd),
     order: [...list.flatMap((group) => group.rows), ...goals],
   };
 }

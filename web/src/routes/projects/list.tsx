@@ -21,11 +21,18 @@ export interface RowActions {
   onToggle: (item: Item) => void;
 }
 
-/** Waiting: when to chase. Jess at work: now. */
-function whenOf(item: Item, day: (date: string) => string): string {
+const NO_TIME = "No time yet";
+
+/** Waiting: when to chase. Jess at work: now. Else its next planned time, or that yours has none yet. */
+function whenOf(item: Item, day: (date: string) => string, at: (time: string) => string): string {
   if (item.status === "waiting" && item.wait) return `Chase ${day(item.wait.chase_on)}`;
   if (item.owner === "jess" && item.status === "in_progress") return "Working now";
-  return "";
+  const { planned } = item;
+  if (planned?.starts_at) return at(planned.starts_at);
+  if (planned?.on_date) return day(planned.on_date);
+  const yours =
+    item.owner !== "jess" && ["not_started", "planned", "in_progress"].includes(item.status);
+  return yours ? NO_TIME : "";
 }
 
 /** The task's name, with who and when under it on a phone. Enter on the row open shows its whole page. */
@@ -90,7 +97,7 @@ const Row = memo(function Row({ item, current, ticked, actions }: RowProps) {
   const day = (date: string) => dueDay(format, date);
   const { name } = useAssistant();
   const who = whoOf(item, name);
-  const when = whenOf(item, day);
+  const when = whenOf(item, day, (time) => format.when(time));
   const done = item.status === "done" || ticked;
   const mine = item.owner === "you" && item.status !== "waiting";
   const due = item.occurrence?.due_on ?? item.due;
@@ -122,7 +129,7 @@ const Row = memo(function Row({ item, current, ticked, actions }: RowProps) {
         actions={actions}
       />
       <span className={mine ? "muted" : undefined}>{who}</span>
-      <span className="num">{when}</span>
+      <span className={when === NO_TIME ? "num muted" : "num"}>{when}</span>
       <span className="num muted">{due ? day(due) : ""}</span>
       <span className="num muted">{item.estimate_min ? length(item.estimate_min) : ""}</span>
     </div>

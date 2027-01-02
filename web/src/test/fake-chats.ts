@@ -50,6 +50,7 @@ export const work = (more: Partial<Schemas["ReplyWork"]> = {}): Schemas["ReplyWo
   cost: "0.02",
   seconds: 14,
   change_set_id: null,
+  opens: null,
   tools: [],
   background: false,
   prepared_at: null,
