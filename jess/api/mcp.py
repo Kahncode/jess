@@ -53,6 +53,7 @@ class ServerChange(BaseModel):
     name: ServerName | None = None
     space_id: UUID | None = None
     only_you_write: bool | None = None
+    links_only: bool | None = None
 
 
 class ChosenWay(BaseModel):
@@ -95,7 +96,7 @@ async def add_server(request: Request, session: Session, body: AddServer) -> Wri
 
 @router.patch("/servers/{server_id}", responses=_REFUSED)
 async def change_server(request: Request, session: Session, server_id: UUID, body: ServerChange) -> Written[ServerView]:
-    """Its name, its space, or whether only you write in it."""
+    """Its name, its space, whether only you write in it, or whether what I go through in it is only linked."""
     changed = ChangeServer(server_id=server_id, **body.model_dump())
     done = await change(session, _client(request), server_id, changed)
     return Written(change_set_id=done.change_set_id, value=await read_server(session, server_id))

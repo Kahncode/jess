@@ -51,7 +51,10 @@ export const answerWord = (answer: boolean | number | string): string =>
 export const testsWord = (count: number) => `${String(count)} ${count === 1 ? "test" : "tests"}`;
 
 /** Why a change waits, after Jess's own reason. */
-export function whyAsked({ from_outside, of_release }: Draft): string {
+export function whyAsked({
+  from_outside,
+  of_release,
+}: Pick<Draft, "from_outside" | "of_release">): string {
   if (of_release) return "Until you choose, I use yours as it was.";
   if (from_outside) return "I learned this from someone else's words, so I ask first.";
   return "";

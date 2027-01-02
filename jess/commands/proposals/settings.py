@@ -51,7 +51,7 @@ class SettingsWanted(BaseModel):
     notify_failures: bool = True
     notify_asked: bool = True
     notify_check_ins: bool = True
-    notify_sessions: bool = True
+    notify_together: bool = True
     # Null: no limit
     notify_limit: NotifyLimit | None = None
     # How often the scripts and skills are kept in order

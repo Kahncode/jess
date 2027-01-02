@@ -1,6 +1,6 @@
 # Imports
 
-What you bring from another assistant or app: a dump of any structure, taken in safely, with each thing in it known and what became of it remembered once the dump is gone ([tech §4.8](../spec/technical/04-ai.md); D152, D177; migrations 0091, 0111, 0117 and 0121). Part of the [backend](backend.md); its screens are [a chat and the Inbox](frontend.md#bringing-things-over).
+What you bring from another assistant or app: a dump of any structure, taken in safely, with each thing in it known and what became of it remembered once the dump is gone ([tech §4.8](../spec/technical/04-ai.md); D152, D177; migrations 0091, 0111, 0117 and 0126). Part of the [backend](backend.md); its screens are [a chat and the Inbox](frontend.md#bringing-things-over).
 
 | Where | What |
 | --- | --- |

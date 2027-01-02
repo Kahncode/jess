@@ -25,6 +25,7 @@ from jess.commands.items.lifecycle import Complete
 from jess.commands.items.next_step import NextState, Tree, read_tree
 from jess.commands.layer import Command, CommandError, Done, NotFoundError
 from jess.commands.reviews.asking import ANSWERS, About, LooseEndSaid
+from jess.commands.reviews.prepared import Prepared, read_prepared
 from jess.commands.reviews.rows import get_open, previous
 from jess.commands.settings import read_settings
 from jess.commands.slow_burn.commands import LeaveAlone, PassOver, start_again
@@ -54,6 +55,8 @@ class QuestionView(BaseModel):
     step: ItemRef | None
     # Of what you never get to: since when, what is left, when to start. None once you got to it
     never: NeverGotTo | None
+    # What Jess prepared on it, and what is left for you
+    prepared: Prepared | None
 
 
 class WrongAnswerError(CommandError):
@@ -147,15 +150,19 @@ async def read_loose_ends(session: AsyncSession, review: WeeklyReview) -> list[Q
     tree = await read_tree(session, [each.item_id for each in rows])
     stands = frozenset(without_step(tree))
     never = {each.item.id: each for each in await never_got_to(session)}
+    asked = [each.item_id for each in rows if each.about != About.NO_STEP and each.item_id in tree.rows]
+    prepared = await read_prepared(session, tree, asked)
     views = []
     for each in rows:
         settled = each.item_id not in (stands if each.about == About.NO_STEP else never)
         if each.item_id in tree.rows and (each.answer is not None or not settled):
-            views.append(_view(each, tree.rows, never.get(each.item_id)))
+            views.append(_view(each, tree.rows, never.get(each.item_id), prepared.get(each.item_id)))
     return views
 
 
-def _view(row: ReviewQuestion, items: Mapping[UUID, object], never: NeverGotTo | None) -> QuestionView:
+def _view(
+    row: ReviewQuestion, items: Mapping[UUID, object], never: NeverGotTo | None, prepared: Prepared | None
+) -> QuestionView:
     def ref(item_id: UUID | None) -> ItemRef | None:
         found = None if item_id is None else items.get(item_id)
         return None if found is None else ItemRef.model_validate(found, from_attributes=True)
@@ -171,6 +178,7 @@ def _view(row: ReviewQuestion, items: Mapping[UUID, object], never: NeverGotTo |
         answer=None if row.answer is None else LooseEndSaid(row.answer),
         step=ref(row.step_id),
         never=None if about is About.NO_STEP else never,
+        prepared=prepared,
     )
 
 

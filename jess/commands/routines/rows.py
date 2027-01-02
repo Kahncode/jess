@@ -15,6 +15,7 @@ from jess.commands.brain.pages import read_content
 from jess.commands.brain.paths import CORE_FACTS, BadPathError
 from jess.commands.brain.read import PageNotFoundError
 from jess.commands.layer import CommandError, NotFoundError
+from jess.commands.routines.in_use import in_use
 from jess.commands.routines.kinds import PART_KINDS, part_kind
 from jess.commands.routines.schedule import (
     AtTime,
@@ -43,9 +44,7 @@ from jess.commands.routines.spec import (
 from jess.commands.skills.recorded import now_named
 from jess.commands.skills.uses import merged_skills
 from jess.db.brain_models import BrainPage
-from jess.db.library_models import LibraryFile
 from jess.db.routine_models import MadeRoutine, RoutinePart
-from jess.db.skill_models import SkillRow
 from jess.db.time_models import Routine
 from jess.db.user import require_user
 from jess.library.tree import script_path
@@ -103,6 +102,7 @@ _STARTS_ON: TypeAdapter[StartsOn] = TypeAdapter(StartsOn)
 def schedule_of(row: MadeRoutine) -> Schedule:
     if row.event is not None:
         given = {"who": row.event_who, "project_id": row.event_project_id, "condition": row.event_condition}
+        given |= {"calendar_id": row.event_calendar_id}
         event = _STARTS_ON.validate_python({"on": row.event} | {key: each for key, each in given.items() if each})
         return WhenHappens(event=event)
     if row.follows is not None:
@@ -147,13 +147,6 @@ async def get_routine(session: AsyncSession, routine_id: UUID, *, lock: bool = F
     if found is None:
         raise MadeRoutineNotFoundError
     return found
-
-
-async def in_use(session: AsyncSession) -> set[str]:
-    """The scripts, by their paths, and the skills, by their names."""
-    scripts = (await session.execute(select(LibraryFile.path).where(LibraryFile.in_use.is_not(None)))).scalars()
-    skills = (await session.execute(select(SkillRow.name).where(SkillRow.text.is_not(None)))).scalars()
-    return {*scripts, *skills}
 
 
 def _library_part(row: RoutinePart, there: set[str], merged: Mapping[str, str]) -> RoutinePartView | None:
@@ -227,7 +220,8 @@ async def write_routine(  # noqa: PLR0913 - the routine, and what it is to be
 
 
 def _time_values(schedule: Schedule) -> dict[str, Any]:
-    columns = ("follows", "at", "days", "event", "event_who", "event_project_id", "event_condition")
+    columns = ("follows", "at", "days", "event", "event_who", "event_project_id", "event_calendar_id")
+    columns += ("event_condition",)
     none: dict[str, Any] = dict.fromkeys(columns) | {"monthly": False}
     if isinstance(schedule, FollowsHours):
         return none | {"follows": schedule.follows.value}
@@ -237,6 +231,8 @@ def _time_values(schedule: Schedule) -> dict[str, Any]:
     values = none | {"event": event.on}
     if isinstance(event, NewMail | MeetingEnded):
         values |= {"event_who": event.who, "event_project_id": event.project_id}
+    if isinstance(event, MeetingEnded):
+        values["event_calendar_id"] = event.calendar_id
     elif isinstance(event, ConditionMet):
         values["event_condition"] = event.condition.model_dump(mode="json")
     return values

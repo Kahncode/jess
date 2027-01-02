@@ -16,7 +16,7 @@ from jess.commands.layer import CommandError
 from jess.commands.runs.leases import HeldRun
 from jess.commands.sources.passages import passages
 from jess.parsing import ParseError, parse
-from jess.providers.files import FileTooLargeError, FileUnreadableError
+from jess.providers.files import FileTooLargeError, FileUnreadableError, OfEvent, StoredFile
 
 
 class CantReadFileError(CommandError):
@@ -32,6 +32,16 @@ async def read_file(
         connection_id, event = await event_named(held, event_id)
         if connection_id != ref.connection_id:
             raise NotInDriveError
+    file, parts = await parts_of(held, ref, event)
+    said = [
+        DrivePassage(position=number, label=each.label, text=each.text) for number, each in enumerate(passages(parts))
+    ]
+    last = position + limit
+    return DriveFile.of(ref.connection_id, file), said[position:last], last if last < len(said) else None
+
+
+async def parts_of(held: HeldRun, ref: FileRef, event: OfEvent | None) -> tuple[StoredFile, list[tuple[str, str]]]:
+    """All its text, each part with where it is. `event`: one it is attached to."""
     files, file = await find_file(held, ref, event)
     try:
         content = await answered(lambda opened: opened.read(file, event), files)
@@ -43,12 +53,7 @@ async def read_file(
         raise CantReadFileError(words) from None
     if content is None:
         raise NotInDriveError
-    said = [
-        DrivePassage(position=number, label=each.label, text=each.text)
-        for number, each in enumerate(passages(await _text_of(content)))
-    ]
-    last = position + limit
-    return DriveFile.of(ref.connection_id, file), said[position:last], last if last < len(said) else None
+    return file, await _text_of(content)
 
 
 async def _text_of(content: bytes) -> list[tuple[str, str]]:

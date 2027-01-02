@@ -20,6 +20,21 @@ export const STATES: Record<NonNullable<Listed["state"]>, { word: string; dot: S
   interrupted: { word: "Cut off", dot: "idle" },
 };
 
+/** Where a chat is, in the list: what waits for you or goes on first, then its task's time. null: nothing to say. */
+export function stateOf(format: Formatter, { state, together_until: until }: Listed, now: Date) {
+  if (state) return STATES[state];
+  if (!until || Date.parse(until) <= now.getTime()) return null;
+  return { word: `Together, until ${format.time(until)}`, dot: "active" as const };
+}
+
+/** "Today 14:00 to 15:00"; undefined: it has no time. */
+export const timeOf = (
+  format: Formatter,
+  now: Date,
+  { starts_at, ends_at }: Schemas["TogetherView"],
+) =>
+  starts_at && ends_at ? `${format.when(starts_at, now)} to ${format.time(ends_at)}` : undefined;
+
 export const gistOf = (format: Formatter, chat: Listed) => plainText(written(format, chat.gist));
 
 const DOING: [RegExp, string][] = [
@@ -57,6 +72,16 @@ export const inBackground = (work: Work | null): string | null =>
     ? `Worked in the background${work.seconds === null ? "" : ` for ${lasted(work.seconds)}`}`
     : null;
 
+/** Over what it prepared before the chat was opened: "Prepared this morning"; null for any other reply. */
+export function preparedWords(format: Formatter, work: Work | null, now: Date): string | null {
+  if (!work?.prepared_at) return null;
+  const day = format.day(work.prepared_at, now);
+  if (day !== "Today") return `Prepared ${format.when(work.prepared_at, now)}`;
+  return format.clock(work.prepared_at) < 12
+    ? "Prepared this morning"
+    : `Prepared at ${format.time(work.prepared_at)}`;
+}
+
 /** What became of a call that was refused or failed, by its tool and its code. */
 const NOT_DONE: Record<string, string> = {
   "web_search no_search": "No search engine answered",
@@ -65,8 +90,13 @@ const NOT_DONE: Record<string, string> = {
   "web_open page_unread": "Couldn't read a page",
 };
 
+type Took = Pick<Work, "seconds"> & {
+  cost: string | number;
+  tools: Pick<Work["tools"][number], "tool" | "status" | "said">[];
+};
+
 /** Behind Show work: each step, then how long it took and its cost. */
-export function workSteps(format: Formatter, { tools, seconds, cost }: Work): string[] {
+export function workSteps(format: Formatter, { tools, seconds, cost }: Took): string[] {
   const steps = tools.map(({ tool, status, said }) =>
     status === "done"
       ? (said ?? tool)

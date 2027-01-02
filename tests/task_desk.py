@@ -51,3 +51,9 @@ async def cards(desk: ChatDesk) -> list[dict[str, Any]]:
     """The open ones, from the Inbox."""
     ids = await found(desk, "SELECT id FROM decisions WHERE state = 'open' ORDER BY id")
     return [await desk.read(f"/decisions/{card_id}") for (card_id,) in ids]
+
+
+async def beside(desk: ChatDesk) -> list[tuple[str, str | None]]:
+    """What the Inbox shows beside the cards of its work."""
+    shown = [each["beside"] for each in (await desk.read("/decisions"))["no_rush"]]
+    return [(each["state"], each["found"]) for each in shown]

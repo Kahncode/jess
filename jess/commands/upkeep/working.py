@@ -10,10 +10,10 @@ from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
-from jess.commands.layer import Actor, execute
-from jess.commands.library.changing import KeepFiles, Wanted, differences, keep, look_over
+from jess.commands.library.changing import KeepFiles, Wanted, keep, look_over
 from jess.commands.library.decided import kept_as_they_are
-from jess.commands.library.drafts import Different, DraftKind, Example, KeepDraft, Why, plain_text
+from jess.commands.library.drafts import Different, Example, Why, plain_text
+from jess.commands.library.own_changes import InWords
 from jess.commands.library.recorded import Library
 from jess.commands.runs.leases import HeldRun
 from jess.commands.upkeep.asking import Asked, in_tries
@@ -23,9 +23,10 @@ from jess.commands.upkeep.scripts import Shelf, look
 from jess.library.bench import Bench
 from jess.library.checks import Checked
 from jess.library.described import misshapen
+from jess.library.mended import adds_a_test, widened
 from jess.library.tree import SHARED, Tree, is_module, is_script, module_of, test_of
 
-_COMMANDS = frozenset({KeepFiles.command, KeepDraft.command})
+_COMMANDS = frozenset({KeepFiles.command})
 
 
 class FileWritten(BaseModel):
@@ -58,13 +59,11 @@ class Work:
     library: Library
     shelf: Shelf
     changed: int = 0
-    drafts: int = 0
     # What it couldn't do, in words
     left: list[str] = field(default_factory=list)
 
     def __str__(self) -> str:
-        said = f"Changed the scripts {self.changed} times, and kept {self.drafts} changes for you"
-        return ". ".join([said, *self.left])
+        return ". ".join([f"Changed the scripts {self.changed} times", *self.left])
 
 
 async def look_now(held: HeldRun, bench: Bench) -> tuple[Library, Shelf]:
@@ -115,8 +114,10 @@ async def what_differs(work: Work, result: Checked) -> list[str]:
     return not_the_same(work.library.in_use, was, result)
 
 
-async def use_or_draft(work: Work, answer: Tidied, files: Mapping[str, bytes | None], result: Checked) -> str | None:
-    """What passed is used when every script does what it did, and waits for you otherwise. Why it can't, if so."""
+async def use_what_passed(work: Work, answer: Tidied, files: Mapping[str, bytes | None], result: Checked) -> str | None:
+    """In use, with what is different in plain words when a script no longer does all it did. Why it can't be, if so."""
+    if more := widened(work.library.in_use, result.tree):
+        return f"No script gets a tool, a host or a key that it didn't have: {', '.join(more)}"
     if not (more := await what_differs(work, result)):
         await use(work, Wanted(files, answer.why), result)
         return None
@@ -125,10 +126,12 @@ async def use_or_draft(work: Work, answer: Tidied, files: Mapping[str, bytes | N
             f"This changes more than how it is written: {'; '.join(more)}. Keep all of that as it was. If it can't be,"
             " say in `different`, `before` and `after` what the user would see"
         )
-    made = {path: content for path, content in differences(work.library, result.tree).items() if is_module(path)}
-    texts = {path: None if content is None else content.decode() for path, content in made.items()}
-    said = {"why": answer.why, "different": answer.different, "before": answer.before, "after": answer.after}
-    await keep_apart(work, KeepDraft.model_validate({"kind": DraftKind.SCRIPT, "files": texts, **said}))
+    if not adds_a_test(work.library.in_use, result.tree):
+        return f"This changes more than how it is written: {'; '.join(more)}. Add a test that shows what is different"
+    said = InWords(
+        source="upkeep", why=answer.why, different=answer.different, before=answer.before, after=answer.after
+    )
+    await use(work, Wanted(files, answer.why, said=said), result)
     return None
 
 
@@ -136,12 +139,6 @@ async def use(work: Work, wanted: Wanted, made: Checked | None = None) -> None:
     _, changed = await keep(work.bench, work.held.work(_COMMANDS), wanted, work.library, made=made)
     work.changed += changed
     work.library, work.shelf = await look_now(work.held, work.bench)
-
-
-async def keep_apart(work: Work, draft: KeepDraft) -> None:
-    async with work.held.work(_COMMANDS).transaction() as session:
-        await execute(session, draft, actor=Actor.JESS)
-    work.drafts += 1
 
 
 async def new_among(work: Work, digests: Mapping[str, str]) -> set[str]:

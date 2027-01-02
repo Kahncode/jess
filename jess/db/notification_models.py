@@ -27,8 +27,8 @@ class NotificationKind(StrEnum):
     # What you asked to be told about, at a time or when it happens
     ASKED = "asked"
     CHECK_IN = "check_in"
-    # A working session with Jess starts
-    SESSION = "session"
+    # The time of a task you do together with Jess came
+    TOGETHER = "together"
 
 
 class NotificationState(StrEnum):
@@ -48,7 +48,7 @@ class NotificationReason(StrEnum):
     FAILED = "failed"
     ASKED = "asked"
     CHECK_IN = "check_in"
-    SESSION = "session"
+    TOGETHER = "together"
     # Held
     GATHERING = "gathering"
     TIME_OFF = "time_off"

@@ -6,6 +6,8 @@ Starting runs (tech §3.1): claiming due wakes, test-firing a routine, and findi
 - An open occurrence's wake (`jess.db.series_models`) queues the job that brings its series up to date, and goes.
 - A reminder's wake queues the job that delivers it, and goes; a condition's queues its check, and moves to the next
   (`jess.commands.reminders.delivery`, `jess.commands.conditions.polling`).
+- The wake of a task you do together queues the job that opens its chat and tells you, and goes
+  (`jess.commands.notifications.together`).
 - A routine's wake that its pause, its space's or a skip holds is first moved past what holds it, with no run: what a
   pause skips is never caught up, and never missed (`jess.commands.runs.holds`).
 - A test-fire records a run the same way, with no wake: the run turns the routine on when it works.
@@ -208,8 +210,11 @@ async def claim_due_wakes(session: AsyncSession, now: datetime, restart: Restart
 
     A routine's on time gets its run and its job; a late one, the same within its late limit and while there is room
     for a catch-up, or its place in the missed card past it. An occurrence's gets the job that brings its series up
-    to date; a reminder's, the job that delivers it; a condition's, its check.
+    to date; a reminder's, the job that delivers it; a condition's, its check; that of a task you do together, the
+    job that opens its chat.
     """
+    from jess.commands.notifications.together import claim_together  # noqa: PLC0415 - it reads the routines
+
     await pass_held_routines(session, now, CLAIM_BATCH)
     held: list[str] = []
     if now < restart.models_from:
@@ -226,6 +231,7 @@ async def claim_due_wakes(session: AsyncSession, now: datetime, restart: Restart
         taken += await _catch_up(session, now, late, slots, restart.up_since)
     taken += await _claim_occurrences(session, now, CLAIM_BATCH)
     taken += await claim_reminders(session, now, CLAIM_BATCH)
+    taken += await claim_together(session, now, CLAIM_BATCH)
     return taken + await claim_conditions(session, now, CLAIM_BATCH)
 
 

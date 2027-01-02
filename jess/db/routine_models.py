@@ -44,6 +44,7 @@ ROUTINE_CHECKS = {
     # It follows your hours, or runs at a time you set, or starts on an event
     "time": "num_nonnulls(follows, at, event) = 1 AND (at IS NULL) = (days IS NULL) AND (at IS NOT NULL OR NOT monthly)",
     "event": f"event IN {EVENTS} AND (event IS NOT NULL OR num_nonnulls(event_who, event_project_id) = 0)"
+    " AND (event_calendar_id IS NULL OR event IS NOT DISTINCT FROM 'meeting_ended')"
     " AND (event = 'condition') = (event_condition IS NOT NULL)",
     "days": "cardinality(days) BETWEEN 1 AND 7 AND days <@ ARRAY[0, 1, 2, 3, 4, 5, 6]::smallint[]",
 }
@@ -88,6 +89,8 @@ class MadeRoutine(Base):
     event_who: Mapped[str | None] = mapped_column(Text)
     # Only from, or with, the people of a project. Not a key: undo may remove the project, and nothing then starts it
     event_project_id: Mapped[UUID | None] = mapped_column(Uuid)
+    # Only the meetings of one calendar. Not a key either
+    event_calendar_id: Mapped[UUID | None] = mapped_column(Uuid)
     # Of a condition: what its check reads, as `jess.commands.conditions` names it
     event_condition: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     # Asked for in a chat: once it ran, a card shows you what it gave, and it goes on with your yes

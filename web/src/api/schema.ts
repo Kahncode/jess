@@ -3384,7 +3384,7 @@ export interface paths {
         head?: never;
         /**
          * Change Server
-         * @description Its name, its space, or whether only you write in it.
+         * @description Its name, its space, whether only you write in it, or whether what I go through in it is only linked.
          */
         patch: operations["change_server_api_mcp_servers__server_id__patch"];
         trace?: never;
@@ -6647,6 +6647,11 @@ export interface components {
              * @default Bearer
              */
             key_prefix: string;
+            /**
+             * Links Only
+             * @default false
+             */
+            links_only: boolean;
             /** Name */
             name: string;
             /**
@@ -6859,6 +6864,8 @@ export interface components {
          * @description What Jess offers to do without asking, in which space, and after how many yeses in a row.
          */
         AllowBeside: {
+            /** Answers */
+            answers?: components["schemas"]["SaidYes"][] | null;
             /** Does */
             does: string;
             /**
@@ -7172,7 +7179,7 @@ export interface components {
              */
             kind: "before_due";
         };
-        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ImportPartBeside"] | components["schemas"]["ImportBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["HomeRouteBeside"] | components["schemas"]["ModelBeside"];
+        Beside: components["schemas"]["ReminderBeside"] | components["schemas"]["MissedBeside"] | components["schemas"]["FailureBeside"] | components["schemas"]["CleanupBeside"] | components["schemas"]["ConnectionBeside"] | components["schemas"]["ServerBeside"] | components["schemas"]["NoFitBeside"] | components["schemas"]["MovesBeside"] | components["schemas"]["PutOffBeside"] | components["schemas"]["CaptureBeside"] | components["schemas"]["ImportPartBeside"] | components["schemas"]["ImportBeside"] | components["schemas"]["ThreadBeside"] | components["schemas"]["AgentBeside"] | components["schemas"]["LabelBeside"] | components["schemas"]["AllowBeside"] | components["schemas"]["ChangeBeside"] | components["schemas"]["OfferBeside"] | components["schemas"]["WorkBeside"] | components["schemas"]["RuleBeside"] | components["schemas"]["OwnRuleBeside"] | components["schemas"]["InjectionBeside"] | components["schemas"]["StrangersBeside"] | components["schemas"]["MailDayBeside"] | components["schemas"]["EffectBeside"] | components["schemas"]["MessageBeside"] | components["schemas"]["UncertainBeside"] | components["schemas"]["HomeRouteBeside"] | components["schemas"]["ModelBeside"];
         /** BlockPlace */
         BlockPlace: {
             /** After */
@@ -7650,6 +7657,41 @@ export interface components {
             chat_id: string;
         };
         /**
+         * ChangeBeside
+         * @description A change to a skill or a script that waits for you, in plain words. Someone else's may have shaped them.
+         */
+        ChangeBeside: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+            /** Different */
+            different: string;
+            /**
+             * Draft Id
+             * Format: uuid
+             */
+            draft_id: string;
+            /** From Outside */
+            from_outside: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "change";
+            /**
+             * Learned
+             * @enum {string}
+             */
+            learned: "script" | "skill";
+            /** Names */
+            names: string[];
+            /** Of Release */
+            of_release: boolean;
+            /** Why */
+            why: string;
+        };
+        /**
          * ChangeChat
          * @description What is given alone changes.
          */
@@ -7734,10 +7776,10 @@ export interface components {
             /** Notify Limit */
             notify_limit?: number | null;
             /**
-             * Notify Sessions
+             * Notify Together
              * @default true
              */
-            notify_sessions: boolean;
+            notify_together: boolean;
             /**
              * Planning Weeks
              * @default 1
@@ -7771,6 +7813,8 @@ export interface components {
             /** @default jess */
             web_search: components["schemas"]["WebSearch"];
         };
+        /** @enum {string} */
+        ChangeSource: "fix" | "look_back" | "upkeep" | "release" | "draft";
         /**
          * ChangeTravelRules
          * @description Change what is given; the rest stays.
@@ -7928,6 +7972,8 @@ export interface components {
             state: ("question" | "replying" | "needs_yes" | "working" | "reported_back" | "stopped" | "failed" | "interrupted") | null;
             /** Title */
             title: string;
+            /** Together Until */
+            together_until: string | null;
             /**
              * Updated At
              * Format: date-time
@@ -7984,6 +8030,7 @@ export interface components {
             replying: string | null;
             /** Title */
             title: string;
+            together: components["schemas"]["TogetherView"] | null;
             /** Work */
             work: components["schemas"]["WorkView"][];
         };
@@ -8940,6 +8987,8 @@ export interface components {
             kind: components["schemas"]["DraftKind"];
             /** Names */
             names: string[];
+            /** Of Fix */
+            of_fix: boolean;
             /** Of Release */
             of_release: boolean;
             /** Paths */
@@ -9131,6 +9180,11 @@ export interface components {
              * @default []
              */
             notified: components["schemas"]["NotificationView"][];
+            /**
+             * Own Changes
+             * @default []
+             */
+            own_changes: components["schemas"]["OwnChange"][];
             /** Space Id */
             space_id: string | null;
             /** Summary */
@@ -10388,8 +10442,11 @@ export interface components {
              */
             id: string;
             jess_at_work: components["schemas"]["JessAtWork"] | null;
+            jess_made: components["schemas"]["JessMade"] | null;
             /** Jess Paused */
             jess_paused: boolean;
+            /** Jess Paused Since */
+            jess_paused_since: string | null;
             /** Labels */
             labels: components["schemas"]["LabelView"][];
             /** Left Alone */
@@ -10697,6 +10754,19 @@ export interface components {
             state: "ready" | "made" | "ask" | "elsewhere" | "problem";
         };
         /**
+         * JessMade
+         * @description What its last work on the task came to, or has so far.
+         */
+        JessMade: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Text */
+            text: string;
+        };
+        /**
          * JoinProblem
          * @description Why `home-exit` isn't in your tailnet, once it was given a key.
          * @enum {string}
@@ -10840,6 +10910,38 @@ export interface components {
             why: string;
             /** Wrong */
             wrong: string;
+        };
+        /**
+         * LastChange
+         * @description The last one of a page, and its undo.
+         */
+        LastChange: {
+            /** After */
+            after: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Before */
+            before: string;
+            /** Can Undo */
+            can_undo: boolean;
+            /**
+             * Change Set Id
+             * Format: uuid
+             */
+            change_set_id: string;
+            /** Different */
+            different: string;
+            kind: components["schemas"]["DraftKind"];
+            /** Names */
+            names: string[];
+            source: components["schemas"]["ChangeSource"];
+            /** Why */
+            why: string;
+            /** With Others */
+            with_others: boolean;
         };
         /** LastContact */
         LastContact: {
@@ -11320,9 +11422,11 @@ export interface components {
         };
         /**
          * MeetingEnded
-         * @description A meeting with other people ended: any, or only with someone or with the people of a project.
+         * @description A meeting with other people ended: any, or only one of a calendar, with someone or with the people of a project.
          */
         MeetingEnded: {
+            /** Calendar Id */
+            calendar_id?: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -12071,13 +12175,13 @@ export interface components {
          * @description The only five reasons to interrupt you (features §22). Stored: never rename one.
          * @enum {string}
          */
-        NotificationKind: "decision" | "failure" | "asked" | "check_in" | "session";
+        NotificationKind: "decision" | "failure" | "asked" | "check_in" | "together";
         /**
          * NotificationReason
          * @description Why it was sent, held or refused. Stored: never rename one.
          * @enum {string}
          */
-        NotificationReason: "before_check_in" | "failed" | "asked" | "check_in" | "session" | "gathering" | "time_off" | "quiet_hours" | "next_check_in" | "kind_off" | "less_of_this" | "daily_limit" | "told_at_check_in" | "no_device" | "settled";
+        NotificationReason: "before_check_in" | "failed" | "asked" | "check_in" | "together" | "gathering" | "time_off" | "quiet_hours" | "next_check_in" | "kind_off" | "less_of_this" | "daily_limit" | "told_at_check_in" | "no_device" | "settled";
         /**
          * NotificationState
          * @enum {string}
@@ -12180,6 +12284,22 @@ export interface components {
              */
             series_id: string;
             status: components["schemas"]["OccurrenceStatus"];
+        };
+        /**
+         * OfferBeside
+         * @description The task an offer is for, and what Jess would do: alone, and with your yes.
+         */
+        OfferBeside: {
+            /** Asks Before */
+            asks_before: string | null;
+            /** Does */
+            does: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "offer";
+            task: components["schemas"]["WorkTask"];
         };
         /**
          * OfferedApi
@@ -12331,7 +12451,7 @@ export interface components {
          * OriginKind
          * @enum {string}
          */
-        OriginKind: "you" | "jess_breakdown" | "extracted" | "import" | "agent";
+        OriginKind: "you" | "jess_breakdown" | "jess_left" | "extracted" | "import" | "agent";
         /**
          * OverLimit
          * @description You are over this limit: the turn was answered all the same (D99).
@@ -12342,6 +12462,24 @@ export interface components {
             target: components["schemas"]["Target"];
             /** Used */
             used: string;
+        };
+        /**
+         * OwnChange
+         * @description One, as Activity says it.
+         */
+        OwnChange: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+            /** Different */
+            different: string;
+            kind: components["schemas"]["DraftKind"];
+            /** Names */
+            names: string[];
+            source: components["schemas"]["ChangeSource"];
+            /** Why */
+            why: string;
         };
         /**
          * OwnPart
@@ -13110,6 +13248,15 @@ export interface components {
              */
             starts: string;
         };
+        /** Prepared */
+        Prepared: {
+            /** Left */
+            left: components["schemas"]["ItemRef"][];
+            /** Ready */
+            ready: string[];
+            /** Untrusted */
+            untrusted: boolean;
+        };
         /**
          * Preset
          * @enum {string}
@@ -13229,6 +13376,7 @@ export interface components {
             item: components["schemas"]["ItemRef"];
             never: components["schemas"]["NeverGotTo"] | null;
             parent: components["schemas"]["ItemRef"] | null;
+            prepared: components["schemas"]["Prepared"] | null;
             step: components["schemas"]["ItemRef"] | null;
         };
         /** QuietTime */
@@ -13695,6 +13843,8 @@ export interface components {
             change_set_id: string | null;
             /** Cost */
             cost: string;
+            /** Prepared At */
+            prepared_at: string | null;
             /**
              * Run Id
              * Format: uuid
@@ -14127,6 +14277,19 @@ export interface components {
             /** Question */
             question: string;
         };
+        /**
+         * SaidYes
+         * @description A yes of yours to work of a kind.
+         */
+        SaidYes: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Title */
+            title: string;
+        };
         /** SamePerson */
         SamePerson: {
             /**
@@ -14282,6 +14445,7 @@ export interface components {
             edit: components["schemas"]["ScriptEdit"] | null;
             /** Failed */
             failed: number;
+            last_change: components["schemas"]["LastChange"] | null;
             /** Locked */
             locked: boolean;
             /** Name */
@@ -14533,6 +14697,8 @@ export interface components {
          * @description What to change. None: as it is.
          */
         ServerChange: {
+            /** Links Only */
+            links_only?: boolean | null;
             /** Name */
             name?: string | null;
             /** Only You Write */
@@ -14570,6 +14736,8 @@ export interface components {
             key_header: string;
             /** Key Prefix */
             key_prefix: string;
+            /** Links Only */
+            links_only: boolean;
             local: components["schemas"]["LocalView"] | null;
             /** Name */
             name: string;
@@ -14682,10 +14850,10 @@ export interface components {
             /** Notify Limit */
             notify_limit?: number | null;
             /**
-             * Notify Sessions
+             * Notify Together
              * @default true
              */
-            notify_sessions: boolean;
+            notify_together: boolean;
             /**
              * Planning Weeks
              * @default 1
@@ -14857,7 +15025,7 @@ export interface components {
             /** More */
             more: number;
             /** Stays */
-            stays: string[];
+            stays: components["schemas"]["StaysYours"][];
             text: components["schemas"]["SkillText"] | null;
         };
         /**
@@ -14912,6 +15080,7 @@ export interface components {
             failing: boolean;
             /** File */
             file: string | null;
+            last_change: components["schemas"]["LastChange"] | null;
             /** Last Used */
             last_used: string | null;
             /** Locked */
@@ -15093,12 +15262,12 @@ export interface components {
          * Source
          * @enum {string}
          */
-        Source: "typed" | "voice" | "pasted" | "picture" | "shared" | "mail" | "file";
+        Source: "typed" | "voice" | "pasted" | "picture" | "shared" | "mail" | "file" | "meeting";
         /**
          * SourceKind
          * @enum {string}
          */
-        SourceKind: "document" | "photo" | "recording" | "thread";
+        SourceKind: "document" | "photo" | "recording" | "thread" | "meeting";
         /**
          * SourceState
          * @enum {string}
@@ -15125,6 +15294,8 @@ export interface components {
             kind: components["schemas"]["SourceKind"];
             /** Link */
             link: string | null;
+            /** Linked */
+            linked: boolean;
             /** Media Type */
             media_type: string;
             /** Name */
@@ -15158,6 +15329,8 @@ export interface components {
              */
             id: string;
             kind: components["schemas"]["SourceKind"];
+            /** Linked */
+            linked: boolean;
             /** Media Type */
             media_type: string;
             /** Name */
@@ -15300,6 +15473,13 @@ export interface components {
          * @enum {string}
          */
         Status: "not_started" | "planned" | "in_progress" | "waiting" | "done" | "paused" | "dropped";
+        /** StaysYours */
+        StaysYours: {
+            /** Text */
+            text: string;
+            /** Wanted */
+            wanted: string | null;
+        };
         /** Step */
         "Step-Input": {
             /** Key */
@@ -15661,6 +15841,25 @@ export interface components {
              * @enum {string}
              */
             kind: "time.passed";
+        };
+        /**
+         * TogetherView
+         * @description The task a chat was opened for, at its time.
+         */
+        TogetherView: {
+            /** Block Id */
+            block_id: string | null;
+            /** Done */
+            done: boolean;
+            /** Ends At */
+            ends_at: string | null;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Starts At */
+            starts_at: string | null;
         };
         /**
          * Took
@@ -16322,6 +16521,62 @@ export interface components {
             windows: components["schemas"]["NamedWindow"][];
         };
         WorkBecomes: components["schemas"]["ScriptBecomes"] | components["schemas"]["SkillBecomes"] | components["schemas"]["RoutineBecomes"] | components["schemas"]["ReminderBecomes"];
+        /**
+         * WorkBeside
+         * @description The task Jess's work is on, and what came of it so far.
+         */
+        WorkBeside: {
+            /** Found */
+            found: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "work";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "asks" | "stuck";
+            task: components["schemas"]["WorkTask"];
+            took: components["schemas"]["WorkTook"];
+        };
+        /** WorkStep */
+        WorkStep: {
+            /** Said */
+            said: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "done" | "refused" | "failed";
+            /** Tool */
+            tool: string;
+        };
+        /** WorkTask */
+        WorkTask: {
+            /** Due */
+            due: string | null;
+            /** Item Id */
+            item_id: string | null;
+            owner: components["schemas"]["Owner"];
+            /** Space */
+            space: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * WorkTook
+         * @description Behind "Show work": what its runs did, with those they started.
+         */
+        WorkTook: {
+            /** Cost */
+            cost: number;
+            /** Seconds */
+            seconds: number;
+            /** Tools */
+            tools: components["schemas"]["WorkStep"][];
+        };
         /**
          * WorkView
          * @description Stopped by `POST /api/chats/{chat_id}/work/{id}/stop`.

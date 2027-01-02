@@ -1,5 +1,5 @@
-// Settings, Skills and scripts (setup-skills.js; features §17): the changes that wait for you, the services scripts may
-// use, and the skills parked. What each one is, and what can be done with it, is on its page in the Brain.
+// Settings, Skills and scripts (setup-skills.js; features §17): the changes that wait for you, how often Jess keeps them in
+// order, the services scripts may use, and the skills parked. What each one is, and what can be done with it, is on its page in the Brain.
 
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -19,6 +19,7 @@ import {
 import { Said } from "@/routes/library/waiting";
 import { whyAsked } from "@/routes/library/words";
 import { Section } from "@/routes/settings/parts";
+import { InOrder } from "@/routes/settings/in-order";
 import { Services } from "@/routes/settings/script-services";
 import { useSending } from "@/routes/settings/use-sending";
 import { useFormat } from "@/shell/format";
@@ -28,7 +29,7 @@ const counted = (many: number, one: string) => `${String(many)} ${one}${many ===
 
 /** Why it waits, in a line. */
 function whyItWaits({ kind, from_outside: outside, of_release: ofRelease }: Draft): string {
-  if (ofRelease) return `A ${kind} that came with me. I put the update into your version`;
+  if (ofRelease) return `A ${kind} that came with me. You and the update changed the same line`;
   if (outside) return `A ${kind}. Learned from someone else's words, so I ask first`;
   return kind === "script"
     ? "A script. It would do something new"
@@ -114,7 +115,7 @@ function Waiting() {
   return (
     <Section
       title="Waiting for you"
-      sub="Changes I want to make. What is in use stays as it is until you choose."
+      sub="I use my own changes at once. These need you, and are in your Inbox too."
     >
       {drafts.length ? (
         <Lines>
@@ -185,6 +186,7 @@ export function SkillsAndScripts() {
     <div className="two">
       <div className="page">
         <Waiting />
+        <InOrder />
       </div>
       <div className="page">
         <Services />

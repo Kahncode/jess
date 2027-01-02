@@ -92,3 +92,8 @@ COMMIT;
 export function ageMail(days: number): void {
   inDatabase(AGE_THE_MAIL, `by=${String(days * 24)} hours`);
 }
+
+/** The words of every task seen so far stayed the same for an hour: what Jess waits for before it looks for work. */
+export function settleTasks(): void {
+  inDatabase("UPDATE work_looks SET seen_at = seen_at - interval '1 hour';");
+}

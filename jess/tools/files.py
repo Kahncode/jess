@@ -232,6 +232,6 @@ async def keep_file(call: Call, wanted: KeepFileWanted) -> Result:
     async with call.transaction() as session:
         if (item := await session.get(Item, wanted.item_id)) is None:
             raise ItemNotFoundError
-        source = await add_source(session, wanted.name, content, item.space_id, item.id)
+        source = await add_source(session, wanted.name, content, item.space_id, item_id=item.id)
         file = as_file(source)
     return Result("Kept a file with the task", Kept(file=file))

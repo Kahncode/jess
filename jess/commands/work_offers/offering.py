@@ -264,7 +264,7 @@ async def become_task(session: AsyncSession, offer: WorkOffer) -> UUID:
 
 
 async def keep_in_step(session: AsyncSession) -> None:
-    """At the end of each change set that touches a task: an offer on one that is done, gone or Jess's is over."""
+    """At the end of each change set that touches a task: an offer on one that is done, gone, left alone or Jess's is over."""
     if agent_of(session) is not None:
         return  # it can't read all of it: the worker's next pass does
     for offer in await _unanswered(session, is_over()):
@@ -286,4 +286,4 @@ async def forget_kinds(session: AsyncSession, space_id: UUID) -> None:
     await session.execute(delete(WorkKind).where(WorkKind.space_id == space_id))
 
 
-follow_tables({"items", "work_offers"}, keep_in_step)
+follow_tables({"items", "slow_burn", "work_offers"}, keep_in_step)

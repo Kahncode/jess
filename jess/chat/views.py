@@ -16,12 +16,14 @@ from jess.chat.runs_of import runs_behind
 from jess.chat.sending import GuideContext
 from jess.chat.started import PageFrom, Started, read_started
 from jess.chat.store import ChatNotFoundError, turn_at_work
+from jess.chat.together import TogetherView, read_together
 from jess.chat.work_views import Made, WorkView, lasted, read_made, read_work
 from jess.commands.brain.read import PageName, named
 from jess.commands.costs.limits import Target
 from jess.commands.decisions.views import DecisionView, read_decision
 from jess.commands.items.common import ItemRef
 from jess.commands.runs.questions import open_question
+from jess.commands.series import clock
 from jess.db.agent_models import AgentKeyRow
 from jess.db.chat_models import Chat, ChatItem, Message
 from jess.db.item_models import Item
@@ -54,6 +56,8 @@ class ReplyWork(BaseModel):
     seconds: float | None
     # It is what work handed over reports, not a turn's
     background: bool
+    # When Jess prepared it, before this chat was opened at its task's time. None: it was said as it was made
+    prepared_at: datetime | None
     # What undoes all it changed (`POST /api/activity/{id}/undo`); None: it changed nothing, or you undid it
     change_set_id: UUID | None
 
@@ -114,7 +118,9 @@ class ChatView(BaseModel):
     messages: list[MessageView]
     # What it handed over and hasn't reported yet, the oldest first
     work: list[WorkView]
-    # What the last of its work makes
+    # It was opened for this task, which you do together. None: for none
+    together: TogetherView | None
+    # What the last of its work makes, or what Jess prepared for the task you do together
     made: Made | None
     # The turn at work: its stream is `GET /api/runs/{id}/events`
     replying: UUID | None
@@ -138,6 +144,8 @@ class ChatListed(BaseModel):
     )
     # The start of the last message; while work goes on, where that is
     gist: str
+    # The end of the time of the task you do together, while it lasts. None: it is for none, or not now
+    together_until: datetime | None
     updated_at: datetime
 
 
@@ -181,9 +189,15 @@ async def _listed(session: AsyncSession, chat: Chat) -> ChatListed:
             "agent": None if (agent := await _agent(session, chat)) is None else agent.name,
             "state": state,
             "gist": unmarked(gist)[:_GIST_LENGTH],
+            "together_until": await _together_until(session, chat.id),
             "updated_at": chat.updated_at,
         }
     )
+
+
+async def _together_until(session: AsyncSession, chat_id: UUID) -> datetime | None:
+    at = await read_together(session, chat_id)
+    return at.ends_at if at and at.starts_at and at.ends_at and at.starts_at <= clock.now() < at.ends_at else None
 
 
 async def _agent(session: AsyncSession, chat: Chat) -> ChatOf | None:
@@ -208,6 +222,7 @@ async def read_chat(session: AsyncSession, chat_id: UUID) -> ChatView:
         items=[ItemRef(id=i, title=title) for i, title in (await session.execute(items.order_by(ChatItem.id))).all()],
         messages=await _messages(session, chat_id),
         work=await read_work(session, chat_id),
+        together=await read_together(session, chat_id),
         made=await read_made(session, chat_id),
         replying=await turn_at_work(session, chat_id),
         question=None if card is None else await read_decision(session, card),
@@ -243,13 +258,14 @@ async def _tools(session: AsyncSession, chat_id: UUID) -> dict[UUID, list[ToolUs
 
 
 def _message(
-    row: Row[Message, Run, bool],
+    row: Row[Message, Any, bool],
     tools: dict[UUID, list[ToolUsed]],
     pictures: dict[UUID, list[PictureRef]],
     started: dict[UUID, Started],
     took: dict[UUID, float],
 ) -> MessageView:
-    message, run, changed = row
+    message, changed = row[0], row[2]
+    run: Run | None = row[1]
     said: dict[str, Any] = {
         name: getattr(message, name) for name in ("id", "author", "text", "created_at", "ended", "reason", "over_limit")
     }
@@ -257,7 +273,8 @@ def _message(
     said["text"] = unmarked(message.text)
     said["pictures"] = pictures.get(message.id, [])
     work, pages = None, []
-    if message.author == "jess":
+    # Without a run, no model was called: Jess had nothing prepared yet
+    if message.author == "jess" and run is not None:
         theirs = started.get(run.id, Started())
         pages = theirs.pages
         work = ReplyWork(
@@ -266,6 +283,7 @@ def _message(
             cost=run.cost + theirs.cost,
             seconds=took.get(run.id),
             background=run.works_for_id is not None,
+            prepared_at=run.finished_at if run.chat_id is None and run.works_for_id is None else None,
             change_set_id=run.change_set_id if changed else None,
         )
     waits = message.author == "you" and message.run_id is None

@@ -4,7 +4,7 @@ What may interrupt you: made from the cards of the Inbox, at the end of each cha
 No code asks for a notification. A kind of card says in code which of the five reasons it is of (`DecisionKind.notifies`),
 and an open card is a candidate once for its matter in a state: raised with the same one, or failing again in the same
 incident, it is the same. One whose card is no longer open is settled, and never goes out. A check-in is a routine that
-says it is one (`Routine.check_in`). A session will be a candidate with M15.
+says it is one (`Routine.check_in`), a task you do together one whose time came (`together`).
 """
 
 import uuid
@@ -23,6 +23,7 @@ from jess.commands.decisions.views import DecisionState
 from jess.commands.followers import follow_tables
 from jess.commands.notifications.gate import Verdict
 from jess.commands.notifications.passing import look_again, look_at
+from jess.commands.notifications.settling import settle
 from jess.commands.notifications.words import plain
 from jess.commands.series import clock
 from jess.db.models import Decision
@@ -75,20 +76,20 @@ async def follow_cards(session: AsyncSession) -> None:
     cards = await _open_cards(session, now)
     matters = {matter for matter, _ in cards}
     row = NotificationRow
-    of_cards = row.kind != NotificationKind.CHECK_IN.value
+    of_cards = row.kind.not_in([NotificationKind.CHECK_IN.value, NotificationKind.TOGETHER.value])
     query = select(row).where(of_cards, (row.state == NotificationState.HELD) | row.matter.in_(matters))
     # Locked in the order of a pass, so that one of them waits for the other, and what went out meanwhile is seen as sent
     locked = query.order_by(row.created_at, row.id).with_for_update().execution_options(populate_existing=True)
     known = {(each.matter, each.material): each for each in (await session.execute(locked)).scalars()}
     over = [each.id for key, each in known.items() if each.state == NotificationState.HELD and key not in cards]
     if over:
-        await _settle(session, over)
+        await settle(session, over)
     came: list[datetime] = []
     for key, card in cards.items():
         was = known.get(key)
         at = now if card.values["kind"] == NotificationKind.ASKED else now + GATHER
         if was is None:
-            await _add(session, card.matter, card.material, card.values, at)
+            await add_candidate(session, card.matter, card.material, card.values, at)
             came.append(at)
         elif was.state == NotificationState.SETTLED:  # open again, as once its answer was undone
             await _change(session, was.id, card.values | _waiting(at))
@@ -106,17 +107,14 @@ def _waiting(at: datetime) -> dict[str, Any]:
     return held | {"why": words, "look_at": at, "since": clock.now()}
 
 
-async def _settle(session: AsyncSession, ids: list[UUID]) -> None:
-    said = {"reason": NotificationReason.SETTLED.value, "why": "It was settled before I could tell you."}
-    over = update(NotificationRow).where(NotificationRow.id.in_(ids), NotificationRow.state == NotificationState.HELD)
-    await session.execute(over.values(state=NotificationState.SETTLED.value, look_at=None, **said))
-
-
 async def _change(session: AsyncSession, id_: UUID, values: dict[str, Any]) -> None:
     await session.execute(update(NotificationRow).where(NotificationRow.id == id_).values(**values))
 
 
-async def _add(session: AsyncSession, matter: str, material: str, values: dict[str, Any], at: datetime) -> None:
+async def add_candidate(
+    session: AsyncSession, matter: str, material: str, values: dict[str, Any], at: datetime
+) -> None:
+    """Once for its matter and material."""
     ids = {"id": uuid.uuid7(), "user_id": await require_user(session), "matter": matter, "material": material}
     new = insert(NotificationRow).values(**ids, **values, **_waiting(at), created_at=clock.now())
     await session.execute(new.on_conflict_do_nothing(index_elements=["user_id", "matter", "material"]))
@@ -127,7 +125,7 @@ async def note_check_in(session: AsyncSession, routine: str, title: str, run_id:
     values = {"kind": NotificationKind.CHECK_IN.value, "title": title, "opens": "/"}
     values["line"] = line or "It's ready."
     now = clock.now()
-    await _add(session, f"check_in:{routine}", str(run_id), values, now)
+    await add_candidate(session, f"check_in:{routine}", str(run_id), values, now)
     await look_at(session, now)
 
 

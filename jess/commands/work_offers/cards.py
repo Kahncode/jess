@@ -7,8 +7,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jess.commands.captures.reading import Reading
+from jess.commands.decisions.task_work import OfferBeside, WorkTask
 from jess.commands.decisions.templates import ChoosePayload, Option
-from jess.commands.items.common import get_item, quoted
+from jess.commands.item_work.views import task_of
+from jess.commands.items.common import Owner, get_item, quoted
 from jess.commands.runs.cards import as_markdown
 from jess.db.capture_models import CaptureThing
 from jess.db.models import Space
@@ -33,8 +35,13 @@ async def title_of(session: AsyncSession, offer: WorkOffer) -> str:
     """The task's name, or what the source calls it."""
     if offer.item_id is not None:
         return (await get_item(session, offer.item_id)).title
+    return (await _reading(session, offer)).title
+
+
+async def _reading(session: AsyncSession, offer: WorkOffer) -> Reading:
+    """What was read of it in its source."""
     reading = await session.scalar(select(CaptureThing.reading).where(CaptureThing.id == offer.thing_id))
-    return Reading.model_validate(reading).title
+    return Reading.model_validate(reading)
 
 
 async def offer_card(session: AsyncSession, offer: WorkOffer, kind: WorkKind) -> dict[str, Any]:
@@ -52,3 +59,16 @@ async def offer_card(session: AsyncSession, offer: WorkOffer, kind: WorkKind) ->
         tick=f"Don't ask again to {kind.name}, in {space}",
     )
     return {"kind": OFFER, "matter_key": matter_of(offer.id), "payload": payload}
+
+
+async def offer_beside(session: AsyncSession, offer: WorkOffer) -> OfferBeside | None:
+    """None: its space was removed, which closes its card."""
+    if offer.item_id is not None:
+        task = await task_of(session, offer.item_id)
+    else:
+        named = select(Space.name).join(WorkKind, WorkKind.space_id == Space.id).where(WorkKind.id == offer.kind_id)
+        if (space := await session.scalar(named)) is None:
+            return None
+        reading = await _reading(session, offer)
+        task = WorkTask(item_id=None, title=reading.title, owner=Owner.YOU, due=reading.due, space=space)
+    return OfferBeside(task=task, does=offer.does, asks_before=offer.asks_before)

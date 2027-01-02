@@ -83,6 +83,16 @@ export function useService(service: Service) {
           api.PUT("/api/mcp/servers/{server_id}/hosts", { ...at, body: { hosts }, ...init }),
         ),
       ),
+    setCopies: (copies: boolean) =>
+      run("Saving it", () =>
+        send((init) =>
+          api.PATCH("/api/mcp/servers/{server_id}", {
+            ...at,
+            body: { links_only: !copies },
+            ...init,
+          }),
+        ),
+      ),
     pick: ({ id }: Tool, on: boolean) =>
       run("Saving it", () =>
         send((init) =>

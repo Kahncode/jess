@@ -48,6 +48,8 @@ async def test_a_job_with_its_scripts_and_its_skill_is_one_routine_off_until_it_
     routine = (await desk.routines())["Bills"]
     assert (routine["is_on"], len(routine["parts"])) == (False, 3)
     assert not any(each["part_gone"] for each in routine["parts"])
+    # Keep was the yes to them: no change was asked about again
+    assert list(await desk.run("SELECT id FROM decisions WHERE kind = 'library.change'")) == []
 
     # Told once, however often the worker looks
     await desk.going.look_after()

@@ -2,7 +2,7 @@
 Whether a change to the library keeps what every script does (tech §4.6): what code can tell, and nothing else.
 
 Every test there was is there word for word, and passed. What each script says of itself, takes, gives and needs is the
-same. Anything else is said in words, and the change waits for you.
+same. Anything else is said in words: it takes a new test, and Activity says what is different.
 """
 
 from collections.abc import Iterator, Mapping

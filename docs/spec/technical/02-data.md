@@ -14,7 +14,7 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 - **Identity:** `id`, `space_id`, `parent_id` (*contains*), `title`, `body` (markdown, rewritten over time), `preset`.
 - **Lifecycle:** `state` (candidate / active), separate from `status` (not started, planned, in progress, waiting, done, paused, dropped). Nothing is deleted or archived: an unwanted item is dropped, with its children, in one change set.
 - **Facets as columns:** `priority`, `owner`, `done_kind` (finite / ongoing), `due`, `estimate_min`, `mode`, `place_id`, `splittable`, `fixed`, `time_box`, `review_rhythm`, `jess_paused` (no work, chasing or reminders from Jess on this item).
-- **Origin (immutable):** `origin_kind` (you, Jess breakdown, extracted, import, another agent), `origin_ref` (for extracted items, the source segment it came from, §2.9; for an agent's, its key, §1.20), `tainted`. Later links to sources (an item updated or supported by another source) go in `source_links`.
+- **Origin (immutable):** `origin_kind` (you, Jess breakdown, what Jess left for you, extracted, import, another agent), `origin_ref` (for extracted items, the source segment it came from, §2.9; for an agent's, its key, §1.20), `tainted`. Later links to sources (an item updated or supported by another source) go in `source_links`.
 
 **Hierarchy:** at most one parent per item, so *contains* forms a tree and progress rolls up simply. Anything cross-cutting uses *serves*. Links work across spaces; *contains* doesn't: an item always has its parent's space, and moving it to another space moves everything under it.
 

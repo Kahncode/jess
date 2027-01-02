@@ -7,6 +7,7 @@ import { Command } from "@/components/command";
 import { Dot, Line, Lines, type Status, Warning } from "@/components/surfaces";
 import { Inline, Markdown } from "@/routes/projects/markdown";
 import { useFormat } from "@/shell/format";
+import { Changed } from "./changed";
 import type { SkillPage } from "./data";
 import { SkillForm } from "./forms";
 import { Head, History, LearnedLink, Name, TellMe, UsedBy } from "./parts";
@@ -154,6 +155,7 @@ export function SkillPane({ page }: { page: SkillPage }) {
         <div className="page">
           {sending.refused && <Warning>{sending.refused}</Warning>}
           <Waiting kind="skill" name={name} />
+          <Changed change={page.last_change} sending={sending} />
           <NotInUse page={page} />
           {history && (
             <History

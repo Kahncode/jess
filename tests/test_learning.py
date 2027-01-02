@@ -109,7 +109,8 @@ async def test_a_kind_goes_from_asking_to_added_without_asking_and_back(desk: Ca
     assert await inbox(desk) == []
     await shared(desk, FIVE[4])
     (card,) = await inbox(desk)
-    assert card["beside"] == {"kind": "allow", "does": "add tasks from what you share", "space": "Work", "yeses": 5}
+    allowed = {"does": "add tasks from what you share", "space": "Work", "yeses": 5, "answers": None}
+    assert card["beside"] == {"kind": "allow", **allowed}
 
     await answer(desk, "trust.offer", yes=True)
     seen = await share(desk, "Foxtrot")

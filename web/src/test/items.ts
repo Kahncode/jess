@@ -13,6 +13,8 @@ interface Stored extends Item {
   left_alone: boolean;
   agent_at_work: Schemas["AgentAtWork"] | null;
   jess_at_work: Schemas["JessAtWork"] | null;
+  jess_made: Schemas["JessMade"] | null;
+  jess_paused_since: string | null;
   place?: Schemas["PlaceView"] | null;
   people?: Schemas["NamedPerson"][];
 }
@@ -58,6 +60,8 @@ export function item(id: string, more: Partial<Stored> = {}): Stored {
     left_alone: false,
     agent_at_work: null,
     jess_at_work: null,
+    jess_made: null,
+    jess_paused_since: null,
     ...more,
   };
 }
@@ -165,6 +169,10 @@ export class FakeItems {
     }
     if (action === "bring-up-again") stored.left_alone = false;
     if (method === "PATCH" && action === "") Object.assign(stored, answer.body);
+    if (method === "PATCH" && "jess_paused" in answer.body)
+      stored.jess_paused_since = stored.jess_paused ? new Date().toISOString() : null;
+    if (method === "POST" && action === "wait")
+      stored.wait = { ...stored.wait, ...answer.body } as never;
     if (method === "PATCH" && "place_id" in answer.body) stored.place = null;
     return this.written(stored);
   }

@@ -12,10 +12,10 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.decisions.beside import AllowBeside
 from jess.commands.decisions.effects import close
 from jess.commands.decisions.kinds import AnyAnswer, CardWords, DecisionKind, register_kind
 from jess.commands.decisions.raising import RaiseDecision
+from jess.commands.decisions.task_work import AllowBeside
 from jess.commands.decisions.templates import ConfirmAnswer, ConfirmPayload, Template
 from jess.commands.decisions.views import DecisionState, DecisionView
 from jess.commands.effects.actions import OWN, OWN_ACTIONS, OwnAction
@@ -31,7 +31,7 @@ from shared.effect_contract import Level
 OFFER = "trust.offer"
 ENOUGH_YESES = 5
 _SOURCES = {"pasted": "text you paste", "picture": "your pictures", "shared": "what you share", "mail": "your mail"}
-_SOURCES |= {"file": "the files you add"}
+_SOURCES |= {"file": "the files you add", "meeting": "the notes of your meetings"}
 _KINDS = {
     "task": "tasks",
     "project": "projects",

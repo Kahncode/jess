@@ -7,7 +7,7 @@ Changing the library, with its checks (tech §4.6): in the sandbox, with no tran
 The commands themselves refuse what no check passed (`recorded.write_files`), whoever calls them.
 """
 
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Self
 from uuid import UUID
@@ -17,7 +17,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jess.commands.brain.in_runs import run_at_work
 from jess.commands.layer import Actor, ChangeSetRow, Done, execute, recording
 from jess.commands.library.decided import limit, not_limited, refuse_locked
+from jess.commands.library.drafts import DraftKind
 from jess.commands.library.installing import installed, vet, with_packages
+from jess.commands.library.own_changes import InWords, note_own_change
 from jess.commands.library.published import PackageRefusedError
 from jess.commands.library.recorded import (
     Library,
@@ -28,11 +30,13 @@ from jess.commands.library.recorded import (
     settle,
     write_files,
 )
+from jess.commands.library.services import ask_for_changed
 from jess.commands.refused import CommandError
 from jess.jobs import Work
 from jess.library.bench import Bench
 from jess.library.checks import Checked, Described, check
 from jess.library.described import misshapen
+from jess.library.naming import names_of
 from jess.library.tree import LOCK, PROJECT, Tree, digest_of, test_of, units
 
 # How often a change is made again on what someone else changed while it was checked
@@ -110,6 +114,7 @@ class KeepFiles(LibraryCommand[list[str]]):
     # The one space the scripts among `limited` are for from now on, whether their text changes or not
     space_id: UUID | None = None
     limited: tuple[str, ...] = ()
+    said: InWords | None = None
 
     async def apply(self, session: AsyncSession) -> Done[list[str]]:
         run = await run_at_work(session)
@@ -119,6 +124,8 @@ class KeepFiles(LibraryCommand[list[str]]):
         files = {path: None if text is None else text.encode() for path, text in self.files.items()}
         await write_files(session, files, self.scripts, self.summary)
         await limit(session, self.limited, self.space_id)
+        if self.said is not None:
+            await note_own_change(session, DraftKind.SCRIPT, names_of([*self.limited]), self.said)
         return Done(f"Changed the scripts: {self.summary}", sorted(files), self.space_id)
 
     def is_safe_from_outside(self) -> bool:
@@ -142,6 +149,7 @@ class Wanted:
     files: Mapping[str, bytes | None]
     summary: str
     space_id: UUID | None = None
+    said: InWords | None = None
 
 
 async def checked(bench: Bench, library: Library, files: Mapping[str, bytes | None], *, tidy: bool = False) -> Checked:
@@ -218,6 +226,7 @@ async def keep(  # noqa: PLR0913 - a change, and how it is kept
             summary=wanted.summary,
             space_id=wanted.space_id,
             limited=tuple(limited),
+            said=wanted.said,
         )
         async with work.transaction() as session:
             now = await settle(session)
@@ -268,15 +277,6 @@ async def _take_in(bench: Bench, library: Library) -> Library:
                     await note_problem(session, sorted(edits), problem, digest_of(now.with_files(edits)))
     now = await _settled(bench)
     return await _take_in(bench, now) if now.edits and now.in_use != library.in_use else now
-
-
-async def ask_for_changed(session: AsyncSession, files: Collection[str]) -> None:
-    """A card for each host that what you put in use yourself waits for, by hand or from a draft."""
-    from jess.commands.library.services import ask_for_hosts, hosts_waited_for  # noqa: PLC0415 - which settles it too
-
-    library = await settle(session)
-    if waits := await hosts_waited_for(session, library, files):
-        await ask_for_hosts(session, library.in_use, waits)
 
 
 async def _settled(bench: Bench) -> Library:

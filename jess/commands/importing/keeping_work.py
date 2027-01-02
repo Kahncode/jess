@@ -27,7 +27,8 @@ from jess.commands.items.common import OriginKind
 from jess.commands.items.create import CreateItem
 from jess.commands.reminders.commands import AddReminder
 from jess.commands.reminders.views import At
-from jess.commands.routines.rows import get_routine, in_use, write_routine
+from jess.commands.routines.in_use import in_use
+from jess.commands.routines.rows import get_routine, write_routine
 from jess.commands.routines.schedule import WhenHappens
 from jess.commands.routines.spec import OwnPart, RoutinePartSpec, RoutineSpec, RoutineView, ScriptPart, SkillPart
 from jess.db.import_part_models import ImportMaking, ImportThing

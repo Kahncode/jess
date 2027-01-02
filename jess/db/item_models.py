@@ -68,7 +68,9 @@ class Item(Base):
             "(time_box_start IS NULL) = (time_box_end IS NULL) AND time_box_start <= time_box_end", name="time_box"
         ),
         CheckConstraint("review_rhythm IN ('weekly', 'monthly', 'quarterly', 'yearly')", name="review_rhythm"),
-        CheckConstraint("origin_kind IN ('you', 'jess_breakdown', 'extracted', 'import', 'agent')", name="origin_kind"),
+        CheckConstraint(
+            "origin_kind IN ('you', 'jess_breakdown', 'jess_left', 'extracted', 'import', 'agent')", name="origin_kind"
+        ),
         CheckConstraint("origin_kind <> 'extracted' OR tainted", name="extracted_is_tainted"),
         # A candidate has no priority yet (features §3), but the one you typed with it (D109), or your agent gave
         CheckConstraint("state = 'active' OR priority IS NULL OR origin_kind IN ('you', 'agent')", name="candidate"),
