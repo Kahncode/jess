@@ -1,4 +1,4 @@
-// The end-to-end journeys (docs/guides/frontend.md): the real stack against a fake Google, on a computer and on a phone.
+// The end-to-end journeys (docs/guides/end-to-end.md): the real stack against a fake Google, on a computer and on a phone.
 // `uv run scripts/e2e.py` starts the stack and runs them; never `playwright test` alone.
 
 import { defineConfig, devices } from "@playwright/test";

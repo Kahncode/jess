@@ -3,7 +3,7 @@ The fake push service over HTTP, for the end-to-end tests' stack (tests/e2e/comp
 
 `python -m tests.fake_push_server [--host HOST] [--port PORT]`. It answers for the browsers' push services, as `secrets`
 reaches them (`jess_secrets.elsewhere`). Under any other host is `/control`, where a test makes a device to subscribe
-with, and reads what reached it, decrypted (docs/guides/frontend.md, End-to-end journeys).
+with, and reads what reached it, decrypted (docs/guides/end-to-end.md).
 """
 
 import argparse

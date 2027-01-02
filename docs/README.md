@@ -12,7 +12,8 @@ Where everything is.
 | [as-built/](as-built/README.md)         | What is built so far, separate from the spec                               | To know what exists today                        |
 | research/                               | Evidence behind the design, dated and not kept current. Never instructions | When the spec cites it                           |
 
-Two conventions are deliberate here: reasons live in one log, [spec/decisions.md](spec/decisions.md), and the milestone plan lives in the repository. Issues are created from the plan.
+Two conventions are deliberate here: reasons live in one log, [spec/decisions.md](spec/decisions.md), with its entries
+in [spec/decisions/](spec/decisions/), and the milestone plan lives in the repository. Issues are created from the plan.
 
 ## Guides
 
@@ -28,7 +29,10 @@ Two conventions are deliberate here: reasons live in one log, [spec/decisions.md
 | [calling-models.md](guides/calling-models.md) | Calling a model |
 | [model-benchmark.md](guides/model-benchmark.md) | The model benchmark |
 | [scripts.md](guides/scripts.md) | The script library |
-| [frontend.md](guides/frontend.md) | Front-end conventions |
+| [frontend.md](guides/frontend.md) | Front-end conventions: structure, addresses, the API, formats, installing and offline, tests |
+| [frontend-screens.md](guides/frontend-screens.md) | Adding a screen, a settings page, an onboarding step, a setup guide or a card |
+| [frontend-styles.md](guides/frontend-styles.md) | Styles, tokens, modes, components, Markdown and the user's theme |
+| [end-to-end.md](guides/end-to-end.md) | End-to-end journeys |
 | [testing.md](guides/testing.md) | Which tests to write and how they run |
 | [releasing.md](guides/releasing.md) | Releasing |
 | [installing.md](guides/installing.md) | Installing |

@@ -27,7 +27,7 @@
     ${group('Work', [{ id: 'gwork', name: 'Google, work account', right: health('done', 'Working') }, { id: 'slack', name: 'Slack, Contoso', right: health('failed', 'Failed') }, { id: 'notion', name: 'Notion', right: health('done', 'Working') }], on)}
     ${group('Personal', [{ id: 'ghome', name: 'Google, personal account', right: health('soon', 'Ends Fri') }], on)}
     ${group('Your other agents', [{ id: 'agent', name: 'Claude Code', right: '12 min ago' }, { id: 'make', name: 'Let another agent in', ic: 'plus' }], on)}
-    ${group('Keys and logins', [{ id: 'k1', name: 'OpenRouter key' }, { id: 'k6', name: 'Google Maps key' }, { id: 'k3', name: 'Water company login' }, { id: 'k4', name: 'Backup bucket key' }], on)}`;
+    ${group('Keys and logins', [{ id: 'k1', name: 'OpenRouter key' }, { id: 'k6', name: 'Google Maps key' }, { id: 'k4', name: 'Backup bucket key' }], on)}<div style="padding:0 10px">${J.link('Logins for sites, 2', 'settings:Logins for sites')}</div>`;
   const page = on => J.panes({ list: list(on), items, on, back: 'Connections' });
   J.pages.Connections = phone => page(phone ? '' : 'slack');
   J.pages['Google open'] = () => page('gwork');

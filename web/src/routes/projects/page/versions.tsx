@@ -2,7 +2,7 @@
 // Nothing is merged: you keep one, or edit both together.
 
 import { Button } from "@/components/button";
-import { Markdown } from "../markdown";
+import { Markdown } from "@/components/markdown";
 
 interface VersionProps {
   title: string;
@@ -21,7 +21,7 @@ function Version({ title, note, text, other, keep, onKeep }: VersionProps) {
         <h3>{title}</h3>
         <p className="small muted">{note}</p>
       </div>
-      <Markdown text={text} other={other} />
+      <Markdown page text={text} other={other} />
       <div>
         <Button action="confirm" onClick={onKeep}>
           {keep}

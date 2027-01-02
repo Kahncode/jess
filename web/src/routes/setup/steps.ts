@@ -1,6 +1,6 @@
 // The onboarding's steps and the features worth trying, fixed in each release (features §4b). A milestone adds its step
 // here, and nothing else changes: the wizard, its count, Settings, You and the Inbox's card read this list
-// (docs/guides/frontend.md, Adding an onboarding step).
+// (docs/guides/frontend-screens.md, Adding an onboarding step).
 
 import { AboutYouStep } from "@/routes/setup/about-you-step";
 import { BackupsStep } from "@/routes/setup/backups-step";

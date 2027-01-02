@@ -4,22 +4,29 @@ How to write a command or a card: [commands and decision cards](../guides/comman
 
 ## Items
 
-- **Presets** (task, project, goal, objective) only fill in default facets, and behaviour reads facets: finishing is refused while anything under the item is open, whatever its preset.
+- **Presets** (task, project, goal, objective) only fill in default facets, and behaviour reads facets: finishing is
+  refused while anything under the item is open, whatever its preset.
 - **Rules that span rows** are kept by the database, checked when each command ends:
-  - no item inside itself, and no loop of `blocks` links (both under a lock per user, so two requests can't build one together);
+  - no item inside itself, and no loop of `blocks` links (both under a lock per user, so two requests can't build one
+    together);
   - an item in its parent's space (a deferred key);
   - an open wait exactly while an item waits.
-- **History:** the app account can't change an item's origin (`origin_kind`, `origin_ref`, `tainted`), nor update or delete a row of the update log, `item_events`, where the database writes every status change, an undo's included.
-- **Nothing is deleted:** dropping marks the open items under the item with one `drop_id`, and bringing it back restores exactly those, waits included.
+- **History:** the app account can't change an item's origin (`origin_kind`, `origin_ref`, `tainted`), nor update or
+  delete a row of the update log, `item_events`, where the database writes every status change, an undo's included.
+- **Nothing is deleted:** dropping marks the open items under the item with one `drop_id`, and bringing it back restores
+  exactly those, waits included.
 
 ## The command layer
 
 In `jess/commands/`. Every write goes through a command.
 
-- Notes and comments go to the update log with a change set that has no changes, so Activity shows them and they are never undone.
-- A database trigger records each value before and after in the command's change set and refuses a write outside a command; undo follows D53.
+- Notes and comments go to the update log with a change set that has no changes, so Activity shows them and they are
+  never undone.
+- A database trigger records each value before and after in the command's change set and refuses a write outside a
+  command; undo follows D53.
 - `change_sets` and `changes` are append-only for `jess_app`.
-- In a [run](runs.md) of a model or an agent, a command is refused once the run's fence token isn't current, or when it isn't one the run may use (403 `not_for_runs`).
+- In a [run](runs.md) of a model or an agent, a command is refused once the run's fence token isn't current, or when it
+  isn't one the run may use (403 `not_for_runs`).
 
 ### Spaces, settings and the instance
 
@@ -265,21 +272,34 @@ In `jess/commands/`. Every write goes through a command.
 
 In `jess/commands/decisions/`.
 
-- **Templates:** four (choose, approve, confirm, fill in), each with its own payload and answer schema in the OpenAPI document; a payload holds plain text and Markdown without HTML, and an unknown field is refused.
-- **Kinds:** code registers each kind of card (`register_kind`) with its template and the command each answer runs; a kind nothing registered is refused, when raised and when answered.
-- **Approvals:** one is raised with `approval(kind, action, ...)`: its kind writes the card from the action, and a yes runs exactly that action.
-- **Answers:** an answer locks the card and names its version: a card that changed, expired or was closed refuses it with 409 `stale_decision`, its `reason` and the `current` card. The answer and what it runs are one change set, so Undo reopens the card with its effect undone, under D53.
-- **Answers that write in a calendar** (a kind's `carry_out`) are refused with 409 `calendar_unread` or `calendar_write_failed`; one that came too late may succeed with no change set, its card still open with new words.
-- **Expiry:** a card past its expiry reads as expired at once, and an approval or confirmation as a no; the job `decisions.expire`, queued for its expiry, then marks it.
-- **One open card for a matter** (`matter_key`): raising it again with the same `material` changes nothing, with another it updates the open card as a new version, or raises a new one once the last was closed.
-- **The update card:** the kind `updates.install` (`jess/commands/updates/`), whose yes is for one offer, a version and its image, and whose expiry answers nothing.
-- **A run's:** a card of a [run's question](chat.md#questions) lets the run go on. An [effect](effects.md)'s card is raised by its own code alone, after its decision; dismissing it is a no.
+- **Templates:** four (choose, approve, confirm, fill in), each with its own payload and answer schema in the OpenAPI
+  document; a payload holds plain text and Markdown without HTML, and an unknown field is refused.
+- **Kinds:** code registers each kind of card (`register_kind`) with its template and the command each answer runs; a
+  kind nothing registered is refused, when raised and when answered.
+- **Approvals:** one is raised with `approval(kind, action, ...)`: its kind writes the card from the action, and a yes
+  runs exactly that action.
+- **Answers:** an answer locks the card and names its version: a card that changed, expired or was closed refuses it
+  with 409 `stale_decision`, its `reason` and the `current` card. The answer and what it runs are one change set, so
+  Undo reopens the card with its effect undone, under D53.
+- **Answers that write in a calendar** (a kind's `carry_out`) are refused with 409 `calendar_unread` or
+  `calendar_write_failed`; one that came too late may succeed with no change set, its card still open with new words.
+- **Expiry:** a card past its expiry reads as expired at once, and an approval or confirmation as a no; the job
+  `decisions.expire`, queued for its expiry, then marks it.
+- **One open card for a matter** (`matter_key`): raising it again with the same `material` changes nothing, with another
+  it updates the open card as a new version, or raises a new one once the last was closed.
+- **The update card:** the kind `updates.install` (`jess/commands/updates/`), whose yes is for one offer, a version and
+  its image, and whose expiry answers nothing.
+- **A run's:** a card of a [run's question](chat.md#questions) lets the run go on. An [effect](effects.md)'s card is
+  raised by its own code alone, after its decision; dismissing it is a no.
 - An open card that can't wait [reaches your devices](notifications.md).
 
 ## The time engine's cards in the Inbox
 
-- **Beside a card** (`jess/commands/decisions/beside.py`, `inbox.py`): `GET /api/decisions` gives each card the data its kind keeps elsewhere, `beside`, typed by its `kind` and never text: the app writes the words, and the device keeps it with the Inbox, so it reads offline. A kind gives it with `DecisionKind.beside`, [below](#what-sits-beside-each-card).
-- **An answer's line:** `DecisionKind.said` gives the line an answer shows, with Undo, in place of its command's summary, also for an answer that runs no command (Stop reminding me, Skip them).
+- **Beside a card** (`jess/commands/decisions/beside.py`, `inbox.py`): `GET /api/decisions` gives each card the data its
+  kind keeps elsewhere, `beside`, typed by its `kind` and never text: the app writes the words, and the device keeps it
+  with the Inbox, so it reads offline. A kind gives it with `DecisionKind.beside`, [below](#what-sits-beside-each-card).
+- **An answer's line:** `DecisionKind.said` gives the line an answer shows, with Undo, in place of its command's
+  summary, also for an answer that runs no command (Stop reminding me, Skip them).
 
 ### What sits beside each card
 

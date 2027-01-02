@@ -232,7 +232,8 @@ kbd { font: 600 12px/18px var(--font-code); color: var(--ink-muted); border: 1px
   .line.wrap { grid-template-columns: minmax(0, 1fr); }
   .rule { grid-template-columns: minmax(0, 1fr) auto; }
   .rule > .seg { grid-column: 1 / -1; justify-self: start; }
-  .rule .seg button, .windows-edit > .seg button { height: 36px; }
+  .rule .seg button, .windows-edit > .seg button, .md-field .seg button { height: 36px; }
+  .md-field + div > .btn { min-height: 44px; }
   .rule .btn.sm, .day-pick .btn.sm { min-height: 44px; }
   .line .btn.sm { min-height: 44px; }
   .line .btn.sm.square { width: 44px; }

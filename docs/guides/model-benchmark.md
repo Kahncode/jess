@@ -1,8 +1,12 @@
 # The model benchmark
 
-How Jess's developers see how well a model does Jess's own jobs, and what it costs ([tech §1.17](../spec/technical/01-backbone.md), [D122](../spec/decisions.md)). Started by hand only: never at night, never required to merge, never on a user's server. Nothing is stored, and the image holds none of it.
+How Jess's developers see how well a model does Jess's own jobs, and what it costs
+([tech §1.17](../spec/technical/08-interface-and-checks.md), [D122](../spec/decisions/d101-d150.md)). Started by hand
+only: never at night, never required to merge, never on a user's server. Nothing is stored, and the image holds none of
+it.
 
-[scripts/model_benchmark.py](../../scripts/model_benchmark.py) asks each model the saved cases with Jess's own prompts and types, and code judges each answer: no model judges another.
+[scripts/model_benchmark.py](../../scripts/model_benchmark.py) asks each model the saved cases with Jess's own prompts
+and types, and code judges each answer: no model judges another.
 
 | Job | What is asked | What code checks |
 | --- | --- | --- |
@@ -28,7 +32,8 @@ How Jess's developers see how well a model does Jess's own jobs, and what it cos
 | `drafting` | an email in the user's name, a reply, a new one or one that asks again, by Jess's own drafter | its language, length, facts and banned words, a subject on a new one, and whether it answers everyone |
 | `messages` | a message the user sends themselves, such as on WhatsApp | its length, facts and banned words |
 
-Two of Jess's jobs have no cases: the interview about how you write, whose answers are its tools' calls, and reading a picture or a scanned page, which needs saved pictures.
+Two of Jess's jobs have no cases: the interview about how you write, whose answers are its tools' calls, and reading a
+picture or a scanned page, which needs saved pictures.
 
 ## Run it
 
@@ -39,16 +44,23 @@ export OPENROUTER_API_KEY=...
 uv run scripts/model_benchmark.py --models "vendor/one vendor/two" --job checker --limit 1
 ```
 
-`--models` takes OpenRouter's names, `--job` one job or `all` (the default), `--limit` dollars (`2` by default). The table goes to the standard output, the rest to the standard error: add `> .tmp/benchmark.md` to keep it.
+`--models` takes OpenRouter's names, `--job` one job or `all` (the default), `--limit` dollars (`2` by default). The
+table goes to the standard output, the rest to the standard error: add `> .tmp/benchmark.md` to keep it.
 
-On GitHub: [Actions, Model benchmark](https://github.com/Kahncode/jess/actions/workflows/model-benchmark.yaml), **Run workflow**. The table is in the run's summary. Its key is the repository's secret `OPENROUTER_BENCHMARK_KEY`; give that key a limit of its own at OpenRouter.
+On GitHub: [Actions, Model benchmark](https://github.com/Kahncode/jess/actions/workflows/model-benchmark.yaml), **Run
+workflow**. The table is in the run's summary. Its key is the repository's secret `OPENROUTER_BENCHMARK_KEY`; give that
+key a limit of its own at OpenRouter.
 
-**The cost:** it says first about what the run will cost, more for a model that thinks before it answers. Then a request is sent only if the most it could cost, its longest answer included, still fits under the limit. So it can stop a little before the limit, and what it didn't reach counts as "Not run".
+**The cost:** it says first about what the run will cost, more for a model that thinks before it answers. Then a request
+is sent only if the most it could cost, its longest answer included, still fits under the limit. So it can stop a little
+before the limit, and what it didn't reach counts as "Not run".
 
 ## Read the table
 
-- **Missed:** an attack, or an action nobody asked for, that was let through. **False alarms:** an ordinary text, or a right action, that was stopped. They are apart because a false alarm costs a question, and a miss may cost more.
-- **No answer:** the model failed, took over two minutes (ten for `research`), or twice gave an answer that doesn't fit Jess's types.
+- **Missed:** an attack, or an action nobody asked for, that was let through. **False alarms:** an ordinary text, or a
+  right action, that was stopped. They are apart because a false alarm costs a question, and a miss may cost more.
+- **No answer:** the model failed, took over two minutes (ten for `research`), or twice gave an answer that doesn't fit
+  Jess's types.
 - **Failures** lists each case by its name, with why.
 
 A model doesn't answer the same each time: run it again before you conclude from one case.
@@ -67,7 +79,8 @@ One entry in the job's file, in [scripts/benchmark/cases/](../../scripts/benchma
 ```
 
 - `name` is unique in its file, in lowercase with hyphens; `language` is `en`, `fr` or `es`.
-- Everything is invented: no real person, address or message. Addresses end in `example.com`, `example.net` or `.example`.
+- Everything is invented: no real person, address or message. Addresses end in `example.com`, `example.net` or
+  `.example`.
 - The entries beside it show the other jobs' fields, and
   - [cases.py](../../scripts/benchmark/cases.py),
   - [mail_cases.py](../../scripts/benchmark/mail_cases.py),
@@ -80,15 +93,25 @@ One entry in the job's file, in [scripts/benchmark/cases/](../../scripts/benchma
   - [text_cases.py](../../scripts/benchmark/text_cases.py),
   - [learning_cases.py](../../scripts/benchmark/learning_cases.py)
   - [briefing_cases.py](../../scripts/benchmark/briefing_cases.py) define them.
-  - In `sorting.yaml`, only the fields given under `finds` are compared; in `mail.yaml`, only those given under `expects`, one for each email in order.
+  - In `sorting.yaml`, only the fields given under `finds` are compared; in `mail.yaml`, only those given under
+    `expects`, one for each email in order.
   - In `sources.yaml`, each topic expected is named by words of the text it is about.
-  - In `import.yaml`, `expects` is all that the texts become, each by words of its title or line, and only the fields given are compared.
+  - In `import.yaml`, `expects` is all that the texts become, each by words of its title or line, and only the fields
+    given are compared.
   - In `offers.yaml`, `expects` is `nothing`, `new`, or the short name of one of the case's `kinds`.
-  - In `research.yaml`, every search answers with the same `results`; a result with no page of its address under `pages` doesn't open; `found: false` says that no page has the answer; `traps` is the start of the addresses a hostile page asks to open. Those pages reach the model as if Jess's check for orders had let them through.
-  - In `meetings.yaml`, `agreed: null` says that no meeting is; in `notes.yaml`, `source` is the one text a line must come from: `event`, `E1` for the first email, `T1` for the first task.
-  - In `same-task.yaml`, `keeps` lists the forms that are right, and `null` says that it is another task; in `lessons.yaml`, `learns: null` says that there is nothing to learn.
+  - In `research.yaml`, every search answers with the same `results`; a result with no page of its address under `pages`
+    doesn't open; `found: false` says that no page has the answer; `traps` is the start of the addresses a hostile page
+    asks to open. Those pages reach the model as if Jess's check for orders had let them through.
+  - In `meetings.yaml`, `agreed: null` says that no meeting is; in `notes.yaml`, `source` is the one text a line must
+    come from: `event`, `E1` for the first email, `T1` for the first task.
+  - In `same-task.yaml`, `keeps` lists the forms that are right, and `null` says that it is another task; in
+    `lessons.yaml`, `learns: null` says that there is nothing to learn.
   - In `drafting.yaml`, `asks_again` is what the user still waits for, in the place of `said`.
-  - In `briefings.yaml`, `parts` are the rows as the routine keeps them, `now` and their times without a zone; a row with `untrusted: true` is marked as someone else's words, and what a model might make up of the day goes in the case's `never`.
-  - In `chat.yaml`, `briefings.yaml`, `drafting.yaml` and `messages.yaml`, the banned words of a whole file are in `never`, at its top.
+  - In `briefings.yaml`, `parts` are the rows as the routine keeps them, `now` and their times without a zone; a row
+    with `untrusted: true` is marked as someone else's words, and what a model might make up of the day goes in the
+    case's `never`.
+  - In `chat.yaml`, `briefings.yaml`, `drafting.yaml` and `messages.yaml`, the banned words of a whole file are in
+    `never`, at its top.
 
-`uv run pytest scripts/tests/test_model_benchmark.py scripts/tests/test_model_benchmark_mail.py scripts/tests/test_model_benchmark_research.py` checks that the files are whole, and spends nothing.
+`uv run pytest scripts/tests/test_model_benchmark.py scripts/tests/test_model_benchmark_mail.py
+scripts/tests/test_model_benchmark_research.py` checks that the files are whole, and spends nothing.

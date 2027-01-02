@@ -2,7 +2,7 @@
 J.brain = (() => {
   const decide = '<button class="btn sm">Confirm</button><button class="btn sm">Delete</button>';
   const fact = (text, kind, how, actions = '') => J.line(`<span class="sure ${kind}">${text}</span>`, how, actions, true);
-  const md = html => J.from('jess', html, 'j-md');
+  const md = html => Md.html(html, 'jess');
   const section = (title, rows) => J.section(title, J.from('setup', J.lines(rows)));
   const good = text => `<span class="row small"><span class="dot done"></span>${text}</span>`;
   const plain = (path, name, kind, text, links = []) => ({ path, name, kind, page: md(`<p>${text}</p>`), links });
@@ -29,7 +29,7 @@ J.brain = (() => {
   };
   const skill = {
     path: 'Skills', name: 'Write a quote', kind: 'Skill, used 11 times. Changed on 12/12/26, after you shortened a quote', links: ['contoso', 'quote'],
-    page: `${md('<p>What to ask first, how to set out the price, and what you always want in a quote. I follow it when you or a client ask for one.</p><h3>Steps</h3><ol style="margin:0;padding-left:20px"><li>Read the last two quotes for this client, and the notes since.</li><li>One page: what they get, the price, the dates.</li><li>Give one price. Offer an option only when they asked.</li><li>Never carry a discount over from another client.</li></ol>')}
+    page: `${md('<p>What to ask first, how to set out the price, and what you always want in a quote. I follow it when you or a client ask for one.</p><h3>Steps</h3><ol><li>Read the last two quotes for this client, and the notes since.</li><li>One page: what they get, the price, the dates.</li><li>Give one price. Offer an option only when they asked.</li><li>Never carry a discount over from another client.</li></ol>')}
       ${section('Checked against', [J.line('The October quote for Contoso', 'Same price and dates', good('Passes')), J.line('A quote with a discount from someone else', 'It must refuse', good('Passes'))])}`,
     raw: '---\nname: write-a-quote\nuse_when: you or a client ask for a quote\n---\n1. Read the last two quotes for this client, and the notes since.\n2. One page: what they get, the price, the dates.\n3. Give one price. Offer an option only when they asked.\n4. Never carry a discount over from another client.',
   };

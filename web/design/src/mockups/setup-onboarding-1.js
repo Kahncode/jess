@@ -19,15 +19,16 @@
   };
   const { step, secret } = J.guide;
   const models = {
-    html: say('Give me a model to think with', 'I need one to talk with you and to sort what you tell me. You pay the provider directly.')
-      + step(1, 'Make a key at OpenRouter', '', `Add a little ${J.out('credit')}, then make a key in ${J.out('Keys')}. Which companies may see your data is in its ${J.out('privacy settings')}.`)
-      + step(2, 'Bring it here', secret('Key'))
+    html: say('Give me a model to think with', 'I need one to talk with you and to sort what you tell me.')
+      + step(1, 'Where from?', `<div class="opts">${choice('OpenRouter', 'Most models, one key. You pay by use')}${choice('A plan you have', 'Claude or ChatGPT')}${choice('OpenAI or Anthropic', 'With your key. You pay by use')}</div>`, 'Start with one. You can add the others in Settings.')
+      + step(2, 'Make a key at OpenRouter', '', `Add a little ${J.out('credit')}, then make a key in ${J.out('Keys')}. Which companies may see your data is in its ${J.out('privacy settings')}.`)
+      + step(3, 'Bring it here', secret('Key'))
       + `<div class="card">${J.lines([J.line('Main model', 'Talks with you and plans. You pick it next.'), J.line('Cheap model', 'Sorts and sums up. You pick it next.')])}</div>`,
     go: 'Check the key', to: 'Models to pick', skipNote: "Until then I can't talk, or sort what you tell me.",
   };
   /* Once the key works. It is part of the step, so the count doesn't move. */
   const pick = {
-    html: say('Give me a model to think with', 'I need one to talk with you and to sort what you tell me. You pay the provider directly.')
+    html: say('Give me a model to think with', 'I need one to talk with you and to sort what you tell me.')
       + J.section('The key works', '<div><a class="link" href="#onboarding" data-go="onboarding:Models">Use another key</a></div>')
       + `<div class="card">${J.lines([J.line('Main model', 'Talks with you and plans. About $4 per million words read, $20 written', '<button class="btn sm">Cedar Large</button>'), J.line('Cheap model', 'Sorts and sums up. About $0.30 per million words read, $1.40 written', '<button class="btn sm">Cedar Small</button>'), J.line('Brain search', 'Finds your notes by what they mean. Without it, by the words in them', '<button class="btn sm">Pick one</button>'), J.line('Spending limit', 'For my models and searches. What I do by myself stops when it is reached.', '<button class="btn sm num">$20 a month</button>')])}</div>`,
     go: 'Continue', to: 'What to help with', back: 'Models', skipNote: "Until then I can't talk, or sort what you tell me.",

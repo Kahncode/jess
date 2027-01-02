@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { ApiError } from "@/api/client";
 import { Button } from "@/components/button";
+import { MarkdownField } from "@/components/markdown-field";
 import { Warning } from "@/components/surfaces";
 import type { Draft } from "@/routes/projects/page/drafts";
 import { Versions } from "@/routes/projects/page/versions";
@@ -46,12 +47,15 @@ export function Editing({ page, draft }: { page: Page; draft: PageDraft }) {
   const written = draft.value;
   if (!written) return null;
   const saved = splitHeader(page.text).body;
+  const heading = (
+    <div>
+      <p className="small muted">{folderOf(page)}</p>
+      <h1>{page.name}</h1>
+    </div>
+  );
   return (
     <>
-      <div>
-        <p className="small muted">{folderOf(page)}</p>
-        <h1>{page.name}</h1>
-      </div>
+      {written.conflict && heading}
       {written.conflict ? (
         <Versions
           question="This page changed while you were writing. Yours isn't saved yet: which do you keep?"
@@ -73,14 +77,13 @@ export function Editing({ page, draft }: { page: Page; draft: PageDraft }) {
             if (!saving) void save(written);
           }}
         >
-          <textarea
-            className="write"
-            rows={16}
-            aria-label={page.name}
+          <MarkdownField
+            label={page.name}
+            heading={heading}
             autoFocus
             value={written.body}
-            onChange={(event) => {
-              draft.set({ ...written, body: event.target.value });
+            onChange={(body) => {
+              draft.set({ ...written, body });
             }}
           />
           <p className="small muted">

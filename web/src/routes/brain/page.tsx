@@ -8,10 +8,10 @@ import { useState } from "react";
 import { ApiError } from "@/api/client";
 import { Button } from "@/components/button";
 import { Command } from "@/components/command";
+import { Markdown, MarkdownLine } from "@/components/markdown";
+import { PageLinks } from "@/components/page-links";
 import { Segmented } from "@/components/segmented";
 import { Line, Lines } from "@/components/surfaces";
-import { Inline, Markdown } from "@/routes/projects/markdown";
-import { PageLinks } from "@/routes/projects/page-links";
 import { useFormat } from "@/shell/format";
 import { historyQuery, type Page, pageQuery } from "./data";
 import { Editing, Gone } from "./editing";
@@ -121,7 +121,9 @@ function Before({ page }: { page: Page }) {
       <Lines>
         {page.history.map((entry, i) => {
           const { said, on } = splitDay(entry);
-          return <Line key={i} main={<Inline text={said} />} note={on && dateWord(format, on)} />;
+          return (
+            <Line key={i} main={<MarkdownLine text={said} />} note={on && dateWord(format, on)} />
+          );
         })}
       </Lines>
     </section>
@@ -133,7 +135,7 @@ function Read({ page }: { page: Page }) {
   const empty = !text && !page.facts.length && !page.history.length;
   return (
     <div className="page">
-      {text && <Markdown text={text} />}
+      {text && <Markdown page text={text} />}
       {empty && <p className="muted">Nothing is written here yet.</p>}
       {page.kind === "person" && <PersonOfPage path={page.path} />}
       <Facts page={page} />

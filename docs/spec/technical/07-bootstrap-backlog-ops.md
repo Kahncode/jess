@@ -1,26 +1,36 @@
 # Jess — Technical spec: bootstrap, backlog and operating notes
 
-Part of the technical spec; see [00-overview.md](00-overview.md) for the file map and glossary. `§n` = technical spec section; [features §n] is explained in the [spec README](../README.md).
+Part of the technical spec; see [00-overview.md](00-overview.md) for the file map and glossary. `§n` = technical spec
+section; [features §n] is explained in the [spec README](../README.md).
 
 ## Bootstrap tasks
 1. Diff fact's FastAPI backend against the owner's FastAPI template; backport the good parts into the template.
 2. Create the `jess` repo from the updated template.
 3. Onboard the repo into fact, including the CI pipeline (§1.17).
-4. Set up the host with the Python install script: Tailscale, Docker Compose, the `jess` host user and folder permissions (§1.14), the updater timer, the `/srv/jess/` folder layout.
+4. Set up the host with the Python install script: Tailscale, Docker Compose, the `jess` host user and folder
+   permissions (§1.14), the updater timer, the `/srv/jess/` folder layout.
 5. Create the backup bucket (R2) with its lock rule and the outside heartbeat checks, and save the recovery kit.
 
 ## Backlog and spikes
-- **Build order and milestones:** settled in [00-implementation-plan.md](../../plan/00-implementation-plan.md) (design gate first, then M0–M21; stretch listed there). Each spike below is scheduled in the milestone that needs it. The plan was updated on 15/12/26 to place this revision's items (its decision 13).
+- **Build order and milestones:** settled in [00-implementation-plan.md](../../plan/00-implementation-plan.md) (design
+  gate first, then M0–M21; stretch listed there). Each spike below is scheduled in the milestone that needs it. The plan
+  was updated on 15/12/26 to place this revision's items (its decision 13).
 - **Google account tests:** done on 01/01/27, see [google-setup.md](../../research/google-setup.md), section 9.
-- **Egress and sandbox isolation spikes:** done on 27/12/26: iron-proxy and bubblewrap ([sandbox-spikes.md](../../research/sandbox-spikes.md), D169). Left: Playwright under per-run namespaces.
-- **Claude adapter spike:** one role (drafting) through `claude-bridge`; measure latency and reliability.
-- **Codex adapter:** same pattern, after the Claude spike (stretch).
+- **Egress and sandbox isolation spikes:** done on 27/12/26: iron-proxy and bubblewrap
+  ([sandbox-spikes.md](../../research/sandbox-spikes.md), D169). Left: Playwright under per-run namespaces.
+- **Plans as models:** `claude -p` tried on 02/01/27 ([model-subscriptions.md](../../research/model-subscriptions.md)).
+  Left, in M21: tool calls given back, and both programs in the sandbox (§4.3).
 - **Brain spike:** done on 26/12/26: GBrain kept ([gbrain-trial.md](../../research/gbrain-trial.md), D137).
 - **CI:** adapt §1.17 to what fact already provides.
 - **Budget discussion:** parked ideas in [budget-notes.md](../backlog/budget-notes.md).
-- **Payments spec and spike:** research notes in [payments-notes.md](../backlog/payments-notes.md); virtual cards / agent payment programs usable by an individual in Spain (stretch).
-- **Home route spike:** done on 30/12/26 ([home-route-spike.md](../../research/home-route-spike.md)): the exit works, but iron-proxy doesn't check the target once it forwards to another proxy, so Tailscale's rule keeps the route out of the tailnet ([D191](../decisions.md)). Left: a real tailnet. Before M19, Playwright through the same route (§5.5).
-- **Messages spike** (before M20): Baileys linked to a real account for two weeks (reconnections, history received, restrictions); Unipile for both services; what LinkedIn's EU data-access API gives (§5.7).
+- **Payments:** specced on 02/01/27 (§6.4). Left: a payment system made for agents that a person in Spain can use
+  (stretch).
+- **Home route spike:** done on 30/12/26 ([home-route-spike.md](../../research/home-route-spike.md)): the exit works,
+  but iron-proxy doesn't check the target once it forwards to another proxy, so Tailscale's rule keeps the route out of
+  the tailnet ([D191](../decisions/d151-d200.md)). Left: a real tailnet. Before M19, Playwright through the same route
+  (§5.5).
+- **Messages spike** (before M20): Baileys linked to a real account for two weeks (reconnections, history received,
+  restrictions); Unipile for both services; what LinkedIn's EU data-access API gives (§5.7).
 - **Live conversation spike** (before M20): delay and microphone behaviour (§6.5).
 - **Office files comparison** (in M18): the same real deck made by Jess and by Claude Code, to improve the skill (§4.9).
 - **CRM spec** (after 1.0): [crm-notes.md](../backlog/crm-notes.md).
@@ -30,9 +40,13 @@ Part of the technical spec; see [00-overview.md](00-overview.md) for the file ma
 ---
 
 ## Appendix: Operating notes (for humans, not build requirements)
-- **VPS size:** about 4 vCPU and 8 GB RAM for comfortable use (Postgres, GBrain, Playwright in the sandbox and parallel agent runs); 4 GB is a tight minimum. About 40 GB of disk to start; local backups and workspaces are the parts that grow.
+- **VPS size:** about 4 vCPU and 8 GB RAM for comfortable use (Postgres, GBrain, Playwright in the sandbox and parallel
+  agent runs); 4 GB is a tight minimum. About 40 GB of disk to start; local backups and workspaces are the parts that
+  grow.
 - **Provider:** any VPS where you can run Docker and Tailscale; keep the backup bucket at a different provider.
 - **Your login on the VPS:** add your user to the `jess` group to read and edit the shared folders (§1.14).
-- **Outside heartbeat:** make sure the alert goes to a channel you'll actually see when Jess is down (email or phone), not to Jess.
+- **Outside heartbeat:** make sure the alert goes to a channel you'll actually see when Jess is down (email or phone),
+  not to Jess.
 - **Model data policy:** review OpenRouter's privacy and provider-routing settings for your account (§4.3).
-- **Security self-check:** if `jess doctor --security` reports a setting you weakened on purpose, it keeps reporting it while it's on; that's intended (§1.18).
+- **Security self-check:** if `jess doctor --security` reports a setting you weakened on purpose, it keeps reporting it
+  while it's on; that's intended (§1.18).

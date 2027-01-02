@@ -1,5 +1,5 @@
 // @vitest-environment node
-// The built CSS keeps every rule in a cascade layer, so a theme in none wins (tech §1.19, docs/guides/frontend.md).
+// The built CSS keeps every rule in a cascade layer, so a theme in none wins (tech §1.19, docs/guides/frontend-styles.md).
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 

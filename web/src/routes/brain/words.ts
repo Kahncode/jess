@@ -2,7 +2,6 @@
 
 import { ApiError } from "@/api/client";
 import type { Formatter } from "@/lib/format";
-import { plainText } from "@/lib/markdown";
 import type { Answer, Fact, Folder, Kind, PageName } from "./data";
 
 const FOLDERS: Record<string, string> = {
@@ -68,15 +67,6 @@ export function howSure({ confidence, source }: Answer): string {
 }
 
 export const filesWord = (count: number) => `${String(count)} ${count === 1 ? "file" : "files"}`;
-
-/** A line of a page without its marks, for a row: `[[people/Marta|her]]` is "her". */
-export const lineWords = (text: string) =>
-  plainText(
-    text.replace(
-      /\[\[([^[\]|\n]+)(?:\|([^[\]\n]*))?\]\]/g,
-      (_, name: string, as?: string) => as ?? name,
-    ),
-  );
 
 const NOT_ANSWERED: Record<string, string> = {
   over_limit: "This would go over your spending limit, so I haven't answered.",

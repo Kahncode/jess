@@ -1,8 +1,10 @@
 # CRM: notes (not specced)
 
-Status: **parked**, probably until after 1.0. Jess has a light CRM: people, one history across channels, last contact, keep in touch [features §16c] (D128).
+Status: **parked**, probably until after 1.0. Jess has a light CRM: people, one history across channels, last contact,
+keep in touch [features §16c] (D128).
 
-**Direction:** growing into a proper CRM fits Jess's design. Everyone needs one, if only to keep track of relationships, and more people now build theirs than buy one. Nothing should be designed in a way that closes this off.
+**Direction:** growing into a proper CRM fits Jess's design. Everyone needs one, if only to keep track of relationships,
+and more people now build theirs than buy one. Nothing should be designed in a way that closes this off.
 
 To spec one day:
 - Deals: stages, amounts, expected dates. Probably items with their own facets, like everything else.

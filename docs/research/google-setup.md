@@ -1,6 +1,6 @@
 # Connecting Google accounts: research for Jess
 
-Researched 2026-12-16 from documentation only: no Google project was created and no account was used. It covers the "Google setup spike" of [M0](../plan/00-implementation-plan.md) as far as documents can, for [tech §5.1](../spec/technical/05-connectors.md) and [tech §1.5 and §1.9](../spec/technical/01-backbone.md).
+Researched 2026-12-16 from documentation only: no Google project was created and no account was used. It covers the "Google setup spike" of [M0](../plan/01-gate-d-to-m5.md) as far as documents can, for [tech §5.1](../spec/technical/05-connectors.md) and [tech §1.5 and §1.9](../spec/technical/01-backbone.md).
 
 **Every source was read on 2026-12-16.** Each claim is marked:
 
@@ -350,4 +350,4 @@ Proposals only; nothing has been changed.
 6. **[tech §5.1](../spec/technical/05-connectors.md), Drive:** "folders you share with it" needs a chosen method, since `drive.file` doesn't seem to cover it. It can wait for M14.
 7. **[tech §1.9](../spec/technical/01-backbone.md), redirects:** name the localhost paste flow as the fallback, and note that the device flow is ruled out. Note that the machine name becomes public.
 8. **A decision on REST or Google's MCP servers** in [decisions.md](../spec/decisions.md) before M4 starts, given section 7. It affects §5.1's "built in, not MCP".
-9. **[The plan](../plan/00-implementation-plan.md), M0 spike:** reduce it to tests A to E.
+9. **[The plan](../plan/01-gate-d-to-m5.md), M0 spike:** reduce it to tests A to E.
