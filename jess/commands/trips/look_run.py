@@ -5,7 +5,7 @@ An event's words may be anyone's, as an invitation's are. So whatever they say, 
 close one of its own that isn't so any more: a trip, and the time zone that follows it, comes only of your yes.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime
 from typing import TYPE_CHECKING
 from uuid import UUID
@@ -36,6 +36,7 @@ from jess.commands.trips.cards import (
     matter_of,
     open_found,
     project_for,
+    was_closed_by_code,
 )
 from jess.commands.trips.commands import TripView, list_trips
 from jess.commands.trips.finding import SaidTrip, SaidTrips, Travel, parts_of, problem, travels
@@ -142,7 +143,9 @@ async def _propose(
         return False
     travel = [found[each.number] for each in said.events]
     if (trip := _yours(await list_trips(session), travel, when, there, now)) is not None:
-        return await _propose_change(session, trip, TripTimes(trip_id=trip.id, **dict(when), events=parts), home, now)
+        to = TripTimes(trip_id=trip.id, **dict(when), events=parts)
+        new = {each.event.id for each in travel if each.trip_id != trip.id}
+        return not _is_during(trip, to, new) and await _propose_change(session, trip, to, home, now)
     first = next(each for each in travel if each.event.id == parts[0].event_id)
     project = await project_for(session, said.place)
     trip_found = FoundTrip(
@@ -156,8 +159,10 @@ async def _propose(
         untrusted=any(each.event.untrusted for each in travel),
         events=parts,
     )
-    await _close_stale(session, {each.event_id for each in parts}, matter_of(parts[0].event_id))
+    matter = matter_of(parts[0].event_id)
+    await _close_stale(session, {each.event_id for each in parts}, matter)
     card = found_card(trip_found, home, project[1] if project else None, now)
+    card = card.model_copy(update={"again": await was_closed_by_code(session, matter)})
     return (await execute(session, card, actor=Actor.JESS)).value is not None
 
 
@@ -181,12 +186,19 @@ def _yours(
     )
 
 
+def _is_during(trip: TripView, to: TripTimes, new: Collection[UUID]) -> bool:
+    """Whether it changes nothing of when you are away, as a hotel for one of its nights. A new way there or back does."""
+    if to.ends_at is None or trip.ends_at is None or to.starts_at < trip.starts_at or to.ends_at > trip.ends_at:
+        return False
+    ways = {each.part for each in to.events or () if each.event_id in new}
+    leaves_later = Part.GOES in ways and to.starts_at != trip.starts_at
+    return not leaves_later and not (Part.RETURNS in ways and to.ends_at != trip.ends_at)
+
+
 async def _propose_change(session: AsyncSession, trip: TripView, to: TripTimes, home: ZoneInfo, now: datetime) -> bool:
-    """A trip you said yes to gets longer only on another yes: what makes it so may be someone else's invitation."""
+    """A trip you said yes to changes only on another yes: what makes it so may be someone else's invitation."""
     if to.ends_at is None or to.events is None or (to.starts_at, to.ends_at) == (trip.starts_at, trip.ends_at):
         return False
-    if trip.ends_at is not None and trip.starts_at <= to.starts_at and to.ends_at <= trip.ends_at:
-        return False  # something during it, such as a hotel for one of its nights
     days = days_words(Away(starts_at=to.starts_at, ends_at=to.ends_at), to.events, home, ZoneInfo(trip.time_zone))
     return (await execute(session, changed_card(trip, to, days, now), actor=Actor.JESS)).value is not None
 

@@ -42,9 +42,9 @@ A trip runs from setting off to being back, and its time zone applies all along:
 After each sync (`following.py`), with no model:
 
 - **A flight or a stay that moved** moves the trip and what follows it, and `trips.moved` says so, with Put it back. Times you set yourself stay.
-- **An invitation that moved,** or new events that make the trip longer, only ask (`trips.changed`): they may be someone else's words.
+- **An invitation that moved,** or new events that make the trip longer, or a new way there or back at another time, only ask (`trips.changed`): they may be someone else's words. A stay within the trip changes nothing.
 - **All its events are gone:** `trips.off` asks whether it is off. The trip stays until then.
-- **A card you didn't answer** closes when one of its events goes, and what is left is read again.
+- **A card you didn't answer** closes when one of its events goes, and what is left is read again: the same trip is then asked anew.
 
 ## The device's time zone
 

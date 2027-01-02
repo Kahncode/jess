@@ -19,6 +19,7 @@ from jess.commands.trips.cards import (
     changed_card,
     close_found,
     days_words,
+    in_title,
     moved_card,
     off_card,
     open_found,
@@ -84,7 +85,7 @@ async def _follow(
     if (times.starts_at, times.ends_at) == (trip.starts_at, trip.ends_at):
         await execute(session, command, actor=Actor.JESS)
         return
-    days = trip.place
+    days = in_title(trip.place)
     if times.ends_at is not None:
         days = days_words(Away(starts_at=times.starts_at, ends_at=times.ends_at), tuple(new), home, there)
     if any(_is_invitation(events[each]) for each in moved):

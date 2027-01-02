@@ -216,7 +216,7 @@ async def _ask(held: HeldRun, meeting: MailMeeting, when: When, found: Found) ->
         connection=found.connection,
         space_id=found.space_id,
         calendar=found.calendar,
-        zone=found.zone.key,
+        zone=found.zone_at(when.starts_at),
         name=meeting.title,
         calendar_name=found.calendar_name,
         place=meeting.place,

@@ -2,25 +2,30 @@
 
 import uuid
 from collections.abc import AsyncIterator
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import httpx2
 import pytest
 
+from jess.commands import Actor, execute
 from jess.commands.decisions.beside import UncertainBeside
 from jess.commands.decisions.inbox import read_inbox_beside
 from jess.commands.effects.doing import make_approved
+from jess.commands.series import clock
+from jess.commands.trips.commands import AddTrip
 from jess.db.calendar_write_models import CalendarWrite
 from jess.db.connection_models import CalendarRow
 from jess.db.database import Database
 from jess.db.effect_models import EffectRow
 from jess.settings import JessSettings
 from jess.tools.executor import call_tool
+from tests.calendar_copy import NOW
 from tests.fake_calendar import ME, SAM
 from tests.own_events_desk import Yours, january, own_events_desk
 
+DAY = timedelta(days=1)
 ANNA = "anna@example.org"
 PAGE = "https://www.google.com/calendar/event?eid=dentist"
 GUESTS: dict[str, Any] = {"attendees": [{"email": ME}, {"email": SAM}]}
@@ -127,6 +132,21 @@ async def test_guests_are_named_on_a_card_and_emailed_only_after_your_yes_and_it
     # They were emailed: nothing takes that back
     (noted,) = await yours.desk.rows(CalendarWrite)
     assert (await yours.desk.undo(noted.change_set_id)).status_code == 409
+
+
+async def test_a_card_says_each_time_on_the_clock_you_have_then_with_a_trip_between(
+    yours: Yours, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(clock, "now", lambda: NOW)
+    yours.put(**GUESTS)
+    async with yours.effects.work.transaction() as session:
+        away = AddTrip(place="Tokyo", time_zone="Asia/Tokyo", starts_at=NOW - DAY, ends_at=NOW + 20 * DAY)
+        await execute(session, away, actor=Actor.YOU)
+
+    await yours.move(to=january(25, 9))
+
+    facts = dict(await yours.facts())
+    assert (facts["From"], facts["To"]) == ("Mon 04/01, 23:00 to Tue 05/01, 00:00", "Mon 25/01, 10:00 to 11:00")
 
 
 @pytest.mark.parametrize(

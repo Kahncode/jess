@@ -36,6 +36,8 @@ THERE, HOME_TIME, NOT_GOING = "there", "home_time", "not_going"
 CHANGE, LEAVE = "change", "leave"
 GOOD, BACK = "good", "back"
 GONE, STILL_ON = "gone", "still_on"
+# Of a place in a title, which holds 120 characters: the longest has 55 of its own, or the place twice
+_PLACE_IN_TITLE = 45
 
 
 class FoundTrip(BaseModel):
@@ -148,6 +150,11 @@ def days_words(when: Away, parts: tuple[PartOfTrip, ...], home: ZoneInfo, there:
     return f"{day_words(first)} to {day_words(last)}"
 
 
+def in_title(place: str) -> str:
+    """Cut short: a place may be as long as someone else wrote it, and a card's title may not."""
+    return place if len(place) <= _PLACE_IN_TITLE else f"{place[: _PLACE_IN_TITLE - 1].rstrip()}…"
+
+
 def matter_of(first_event: UUID) -> str:
     """A trip that is found is known by its first event, until you answer."""
     return f"{FOUND}:{first_event}"
@@ -157,10 +164,10 @@ def found_card(trip: FoundTrip, home: ZoneInfo, project: str | None, now: AwareD
     there, when = ZoneInfo(trip.time_zone), Away(starts_at=trip.starts_at, ends_at=trip.ends_at)
     days = days_words(when, trip.events, home, there)
     if same_clock(home, there, now):
-        title = f"A trip to {trip.place}, {days}?"
+        title = f"A trip to {in_title(trip.place)}, {days}?"
         options = [Option(key=THERE, label="Yes, a trip")]
     else:
-        title = f"You're in {trip.place} {days}: plan in its time?"
+        title = f"You're in {in_title(trip.place)} {days}: plan in its time?"
         options = [
             Option(key=THERE, label=f"Plan in {trip.place} time"),
             Option(key=HOME_TIME, label="Keep home time"),
@@ -192,7 +199,7 @@ def changed_card(trip: TripView, to: TripTimes, days: str, now: AwareDatetime) -
         matter_key=f"{CHANGED}:{trip.id}",
         material=days,
         payload=ChoosePayload(
-            title=f"Is your trip to {trip.place} {days} now?",
+            title=f"Is your trip to {in_title(trip.place)} {days} now?",
             line="Your calendar says something else than when you said yes. Until you answer, the trip stays as it is.",
             options=[Option(key=CHANGE, label="Change the trip"), Option(key=LEAVE, label="Leave it")],
         ),
@@ -207,7 +214,7 @@ def moved_card(was: TripView, days: str, material: str) -> RaiseDecision:
         matter_key=f"{MOVED}:{was.id}",
         material=material,
         payload=ChoosePayload(
-            title=f"Your trip to {was.place} moved: {days}",
+            title=f"Your trip to {in_title(was.place)} moved: {days}",
             line="Its flight or its stay moved in your calendar, so what follows your time moved with it.",
             options=[Option(key=GOOD, label="Good"), Option(key=BACK, label="Put it back")],
         ),
@@ -221,7 +228,7 @@ def off_card(trip: TripView, now: AwareDatetime) -> RaiseDecision:
         kind=OFF,
         matter_key=f"{OFF}:{trip.id}",
         payload=ChoosePayload(
-            title=f"Is your trip to {trip.place} off?",
+            title=f"Is your trip to {in_title(trip.place)} off?",
             line="Its flights and its stay are gone from your calendar. Until you answer, the trip stays.",
             options=[Option(key=GONE, label="It's off"), Option(key=STILL_ON, label="I'm still going")],
         ),
@@ -240,16 +247,18 @@ async def open_found(session: AsyncSession) -> list[tuple[Decision, FoundTrip]]:
 async def project_for(session: AsyncSession, place: str) -> tuple[UUID, str] | None:
     """An open project of yours with the place in its title, when there is one alone that no trip has."""
     query = select(Item.id, Item.title).where(Item.preset == Preset.PROJECT, Item.status.in_(OPEN_STATUSES))
-    query = query.where(Item.title.icontains(place, autoescape=True), Item.id.not_in(select(Trip.project_id)))
-    words = place.casefold().split()
-    named = [(each.id, each.title) for each in await session.execute(query) if _has(each.title, words)]
+    query, words = query.where(Item.id.not_in(select(Trip.project_id))), _words(place)
+    named = [(each.id, each.title) for each in await session.execute(query) if _has(_words(each.title), words)]
     return named[0] if len(named) == 1 else None
 
 
-def _has(title: str, words: list[str]) -> bool:
+def _words(text: str) -> list[str]:
+    return "".join(each if each.isalnum() else " " for each in text.casefold()).split()
+
+
+def _has(said: list[str], words: list[str]) -> bool:
     """As whole words: "Nice" isn't in "A nicer kitchen"."""
-    said = "".join(each if each.isalnum() else " " for each in title.casefold()).split()
-    return any(said[at : at + len(words)] == words for at in range(len(said)))
+    return bool(words) and any(said[at : at + len(words)] == words for at in range(len(said)))
 
 
 class CloseFoundTrips(Command[int]):
@@ -269,6 +278,12 @@ class CloseFoundTrips(Command[int]):
     @classmethod
     async def example(cls, session: AsyncSession) -> Self:
         return cls(decision_ids=((await AnswerTripCard.example(session)).decision_id,))
+
+
+async def was_closed_by_code(session: AsyncSession, matter: str) -> bool:
+    """Whether the last card on it closed without you, as its events changed: the same trip may then be asked again."""
+    query = select(Decision.state).where(Decision.matter_key == matter).order_by(Decision.id.desc()).limit(1)
+    return (await session.execute(query)).scalar_one_or_none() == DecisionState.EXPIRED
 
 
 async def settled_events(session: AsyncSession) -> set[UUID]:

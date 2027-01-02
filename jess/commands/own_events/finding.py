@@ -13,7 +13,7 @@ from jess.commands.calendars.writes import WritableCalendar
 from jess.commands.connections.views import vault_name
 from jess.commands.effects.your_words import titled_by_you
 from jess.commands.layer import CommandError, NotFoundError
-from jess.commands.zones import zone_or_utc
+from jess.commands.zones import YourClock, zone_or_utc
 from jess.db.calendar_models import CalendarEventRow
 from jess.db.connection_models import CalendarRow, Connection
 from jess.providers.calendars import Role
@@ -72,6 +72,11 @@ class Found:
     def yours(self) -> CalendarEventRow:
         assert self.event is not None  # noqa: S101 - what `find_event` gives
         return self.event
+
+    def zone_at(self, moment: datetime | None) -> str:
+        """Of the clock you read a moment on, for a card: a trip's or home's. None, a whole day: the one now."""
+        zone = self.zone.at(moment) if moment is not None and isinstance(self.zone, YourClock) else self.zone
+        return zone.key
 
     def id_of(self, part: Part | None) -> str:
         """The provider's id of what is changed. Raises `SayWhichError`."""

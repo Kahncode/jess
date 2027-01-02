@@ -6,8 +6,13 @@ from uuid import UUID
 
 import pytest
 
+from jess.commands.items.common import Preset
+from jess.commands.items.create import CreateItem
+from jess.commands.trips.cards import project_for
 from jess.db.database import Database
 from jess.settings import JessSettings
+from tests.fake_calendar import ME
+from tests.items import run
 from tests.mail_sorting_desk import sorting_mail
 from tests.trips_desk import LISBON, PARIS, TripsDesk, trip
 
@@ -94,9 +99,70 @@ async def test_a_trip_gone_from_the_calendar_is_asked_about_and_stays_until_then
     (card,) = await desk.mail.cards("trips.found")
     await desk.mail.answer(card, option="there")
     for name in ("Flight to Lisbon", "Flight to Paris"):
-        desk.mail.jess.google.events.delete("alex.example@gmail.com", name)
+        desk.mail.jess.google.events.delete(ME, name)
     await desk.sync()
     (off,) = await desk.mail.cards("trips.off")
     assert len(await desk.trips()) == 1
     await desk.mail.answer(off, option="gone")
     assert await desk.trips() == []
+
+
+async def test_a_trip_whose_hotel_is_replaced_before_you_answer_is_asked_again(desk: TripsDesk) -> None:
+    await fly(desk)
+    await desk.put("Hotel Exemplo", desk.at(10, 15), desk.at(14, 11), location="Rua Um 1")
+    found = trip("Lisbon", "Europe/Lisbon", (desk.day(10), desk.day(14)), "goes", "stays", "returns")
+    await desk.look(found)
+    desk.mail.jess.google.events.delete(ME, "Hotel Exemplo")
+    await desk.put("Hotel Novo", desk.at(10, 15), desk.at(14, 11), location="Rua Dois 2")
+    assert await desk.mail.cards("trips.found") == []
+
+    await desk.look(found)
+    (card,) = await desk.mail.cards("trips.found")
+    await desk.mail.answer(card, option="there")
+    assert [each["base_address"] for each in await desk.trips()] == ["Rua Dois 2"]
+
+
+async def test_a_return_booked_anew_for_an_earlier_day_asks_and_a_hotel_within_the_trip_does_not(
+    desk: TripsDesk,
+) -> None:
+    await fly(desk)
+    await desk.look(trip("Lisbon", "Europe/Lisbon", (desk.day(10), desk.day(14)), "goes", "returns"))
+    (card,) = await desk.mail.cards("trips.found")
+    await desk.mail.answer(card, option="there")
+
+    await desk.put("Hotel Exemplo", desk.at(10, 15), desk.at(11, 11))
+    await desk.look(trip("Lisbon", "Europe/Lisbon", (desk.day(10), desk.day(11)), "goes", "stays"))
+    assert await desk.mail.cards("trips.changed") == []
+
+    desk.mail.jess.google.events.delete(ME, "Flight to Paris")
+    await desk.put("Flight home", desk.at(12, 18), desk.at(12, 21))
+    await desk.look(trip("Lisbon", "Europe/Lisbon", (desk.day(10), desk.day(12)), "goes", "stays", "returns"))
+    (changed,) = await desk.mail.cards("trips.changed")
+    assert [each["ends_at"] for each in await desk.trips()] == [desk.at(14, 21)]
+    await desk.mail.answer(changed, option="change")
+    assert [each["ends_at"] for each in await desk.trips()] == [desk.at(12, 21)]
+
+
+async def test_a_place_as_long_as_it_may_be_fits_every_card(desk: TripsDesk) -> None:
+    await fly(desk)
+    await desk.look(trip("L" * 80, "Europe/Lisbon", (desk.day(10), desk.day(14)), "goes", "returns"))
+    (card,) = await desk.mail.cards("trips.found")
+    await desk.mail.answer(card, option="there")
+    await desk.put("Flight to Paris", desk.at(15, 18), desk.at(15, 21))
+    assert len(await desk.mail.cards("trips.moved")) == 1
+
+
+@pytest.mark.parametrize(
+    ("place", "title"),
+    [
+        ("Aix-en-Provence", "Aix-en-Provence weekend"),
+        ("L'Aquila", "Spring in L\u2019Aquila"),
+    ],
+)
+async def test_the_project_you_have_for_a_place_is_known_by_its_whole_words(
+    desk: TripsDesk, place: str, title: str
+) -> None:
+    async with desk.mail.session() as session:
+        made = await run(session, CreateItem(title=title, preset=Preset.PROJECT, space_id=desk.mail.jess.space))
+        found = await project_for(session, place)
+    assert found == (made.id, title)
