@@ -96,6 +96,18 @@
 .p-field textarea, .p-notes-edit { font: inherit; color: var(--ink); background: var(--paper-sunken); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; min-height: 200px; resize: vertical; width: 100%; }
 .p-notes-edit:focus, .p-field select:focus { background: var(--paper-raised); border-color: var(--ink-muted); outline: 0; }
 .p-big { display: grid; grid-template-columns: minmax(0, 280px) auto; gap: 16px; align-items: center; justify-content: start; }
+/* A goal's number: its way from a start to a target, and its readings over time */
+.p-measure { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 12px; }
+.p-goal .p-dot { margin-left: 8px; }
+.p-chart { margin: 0; min-width: 0; }
+.p-chartline { display: block; width: 100%; fill: none; font: var(--text-small) var(--font-body); font-variant-numeric: tabular-nums; }
+.p-chartline text { fill: var(--ink-muted); }
+.p-chartline .strong { fill: var(--ink); font-weight: 600; }
+.p-chartline .rule { stroke: var(--line); }
+.p-chartline .ahead { stroke: var(--ink-muted); stroke-width: 2; stroke-dasharray: 5 6; }
+.p-chartline .been { stroke: var(--accent); stroke-width: 2.5; }
+.p-chartline .reading { fill: var(--accent); }
+.p-chartline .target { fill: var(--paper); stroke: var(--ink); stroke-width: 2; }
 .p-entry { padding: 10px 0; border-top: 1px solid var(--line); }
 .p-entry:first-child { border-top: 0; }
 .p-entry p { white-space: pre-line; }

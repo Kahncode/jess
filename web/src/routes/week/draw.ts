@@ -4,6 +4,7 @@ import type { AcrossEntry, Band, TimedEntry, WeekEntry, WeekProps } from "@/comp
 import type { Formatter } from "@/lib/format";
 import { arrange, type Clash, clockOn, daysOf, type Entry, timesOf } from "./arrange";
 import type { PlanDay } from "./data";
+import { type LongDay, overtimeOf } from "./plan/over";
 import { dayName, hoursOf, nameOf, readAt, spareOf, whenOf } from "./words";
 
 export interface Shown {
@@ -15,6 +16,8 @@ export interface Shown {
   unsure: boolean;
   /** Your windows and the time left, of the days known. */
   plan: PlanDay[];
+  /** The days over your limit. */
+  over: LongDay[];
 }
 
 /** What its look says, in words. */
@@ -79,7 +82,12 @@ export function weekProps(
   const { across, columns, start, end } = arrange(shown.entries, shown.days, format);
   const today = format.dayKey(now);
   const plan = new Map(shown.plan.map((day) => [day.day, day]));
-  const spare = (day: string) => plan.get(day)?.spare_minutes ?? null;
+  const headOf = (day: string) => {
+    const long = shown.over.find((each) => each.day === day);
+    const spare = plan.get(day)?.spare_minutes ?? null;
+    if (shown.unsure || (!long && spare === null)) return undefined;
+    return long ? overtimeOf(long) : spareOf(spare ?? 0);
+  };
   return {
     times: (from, to) => `${format.timeOfDay(from)} to ${format.timeOfDay(to)}`,
     start,
@@ -100,7 +108,7 @@ export function weekProps(
       weekend: isWeekend(day),
       now: day === today ? format.clock(now) : undefined,
       muted: shown.unsure && day >= today,
-      spare: spare(day) === null || shown.unsure ? undefined : spareOf(spare(day) ?? 0),
+      spare: headOf(day),
       bands: bandsOf(day, plan.get(day), format),
       entries: (columns[n] ?? []).map(({ entry, ...place }): TimedEntry => ({
         ...drawn(entry, shown, format, now),

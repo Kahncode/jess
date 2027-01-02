@@ -1,6 +1,6 @@
 # Goals
 
-Every goal has a number: where it is, where it should be by now, and how it goes (features §3; D204). The code is `jess/commands/goals/`, its tables `jess/db/goal_models.py` (migration 0130), the chat's tools `jess/tools/goals.py`. In the API and in chats.
+Every goal has a number: where it is, where it should be by now, and how it goes (features §3; D204). The code is `jess/commands/goals/`, its tables `jess/db/goal_models.py` (migration 0130), the chat's tools `jess/tools/goals.py`. In the API, in chats and [on screen](frontend.md).
 
 ## Where the number comes from
 
@@ -41,15 +41,15 @@ Two minutes after a goal is added without a measure, and only on its first day, 
 ## In chats and the API
 
 - **Tools,** for a chat alone: `goals_read`, `goals_measure`, `goals_add_reading`, and `goals_serve`, which links what serves a goal or takes the link away. A goal itself is an item, added and changed as any other. An address has the rules of [Tell me when](watching.md#asking).
-- **Routes:** `GET /api/goals` (the open ones, key results in theirs), `GET /api/goals/{id}` (with its last 100 readings), `PUT` and `DELETE /api/goals/{id}/measure`, `POST /api/goals/{id}/readings`.
+- **Routes:** `GET /api/goals` (the number of every open one, in a flat list: those in another goal too, at any depth), `GET /api/goals/{id}` (with its last 100 readings), `PUT` and `DELETE /api/goals/{id}/measure`, `POST /api/goals/{id}/readings`.
 - **[The goals review](goals-review.md)** goes through the goals for the year. **The weekly review** goes through [the others](weekly-review.md#what-is-in-it), asks for the numbers only you know, and suggests the next steps of goals that are behind [right after what is due](weekly-review.md).
 
 ## Progress of projects
 
-`progress` of an item (`jess/commands/items/lists.py`): done against total time, and `grew_min`, how much more open work it has than four weeks ago, or than at the end of its first week for a newer one; 0 when it has no more. A task split since counts as it was then. Projects says it on a project with an end. An ongoing one has what was done in the last week and month.
+`progress` of an item (`jess/commands/items/lists.py`): done against total time, `share_done`, the share of the work done by the time it takes (a task without a length counts for 30 minutes), and `grew_min`, how much more open work it has than four weeks ago, or than at the end of its first week for a newer one; 0 when it has no more. A task split since counts as it was then. Projects says it on a project with an end. An ongoing one has what was done in the last week and month.
 
 ## Tests
 
 `tests/test_goals.py`: the line, the work done, measures with their undo, and a project that grew. `tests/test_goal_measures.py`, on an invented web and a fake model: a number that comes in by itself and one that can't be read, a page's words that can do nothing else, the card, and a chat. The order of the suggestions is in `tests/test_weekly_review.py`.
 
-**Not yet:** screens (M16).
+**Not yet:** the screens of [the goals review](goals-review.md) (M16).

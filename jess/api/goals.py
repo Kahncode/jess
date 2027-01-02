@@ -11,7 +11,7 @@ from jess.api.written import Written
 from jess.commands.goals.common import Number
 from jess.commands.goals.measuring import NewMeasure, RemoveMeasure, SetMeasure
 from jess.commands.goals.readings import AddReading
-from jess.commands.goals.views import GoalDetail, GoalView, list_goals, read_goal
+from jess.commands.goals.views import GoalDetail, GoalNumber, list_numbers, read_goal
 
 router = APIRouter(prefix="/goals", tags=["goals"])
 
@@ -24,9 +24,9 @@ class NewReading(BaseModel):
 
 
 @router.get("")
-async def get_goals(session: Session) -> list[GoalView]:
-    """The open goals that are in no other, each with those in it."""
-    return await list_goals(session)
+async def get_goals(session: Session) -> list[GoalNumber]:
+    """Every open goal, those in another one too, the oldest first."""
+    return await list_numbers(session)
 
 
 @router.get("/{item_id}", responses=REFUSED)

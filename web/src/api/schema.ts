@@ -1771,7 +1771,7 @@ export interface paths {
         };
         /**
          * Get Goals
-         * @description The open goals that are in no other, each with those in it.
+         * @description Every open goal, those in another one too, the oldest first.
          */
         get: operations["get_goals_api_goals_get"];
         put?: never;
@@ -12192,6 +12192,10 @@ export interface components {
         };
         /** MeasureView */
         MeasureView: {
+            /** Arguments */
+            arguments: {
+                [key: string]: unknown;
+            } | null;
             asked_every: components["schemas"]["ReviewRhythm"] | null;
             /** Cannot Read */
             cannot_read: string | null;
@@ -12202,6 +12206,8 @@ export interface components {
             name: string;
             /** Page */
             page: string | null;
+            /** Start */
+            start: number | null;
             /** Tool Id */
             tool_id: string | null;
             /** Unit */
@@ -14273,6 +14279,8 @@ export interface components {
             grew_min: number;
             /** Open */
             open: number;
+            /** Share Done */
+            share_done: number;
             /** Total */
             total: number;
         };
@@ -14701,6 +14709,8 @@ export interface components {
             kind: "reminder";
             /** Late Until */
             late_until: string | null;
+            /** Planned Min */
+            planned_min: number | null;
             /** Project */
             project: string | null;
             /**
@@ -17506,6 +17516,8 @@ export interface components {
              * Format: uuid
              */
             item_id: string;
+            /** Minutes */
+            minutes?: number | null;
             /** Title */
             title: string;
         };
@@ -22757,7 +22769,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GoalView"][];
+                    "application/json": components["schemas"]["GoalNumber"][];
                 };
             };
         };

@@ -104,6 +104,8 @@ class WentOver(_Kept):
     item_id: UUID
     title: str
     due: date | None
+    # What was left to do of it. None: a plan kept before this was said
+    minutes: int | None = None
 
 
 class DayOverLimit(_Kept):

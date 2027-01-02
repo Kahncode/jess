@@ -23,6 +23,7 @@ from jess.db.item_models import Item
 
 _BY_WORK = "work"
 _TITLE, _LABEL = 80, 200
+_WHY = "Every goal needs a number, so I can tell you when it falls behind."
 _ASKS = {
     ReviewRhythm.WEEKLY: "I ask you each week",
     ReviewRhythm.MONTHLY: "I ask you each month",
@@ -113,11 +114,11 @@ def proposal_card(
         Option(key=key, label=_label(way, services), suggested=at == 0) for at, (key, way) in enumerate(keyed.items())
     ]
     options.append(Option(key=_BY_WORK, label="The work done on it, by the time its tasks take"))
-    title = f"How do we measure “{_cut(plain_line(item.title), _TITLE)}”?"
+    title = f"How do I know “{_cut(plain_line(item.title), _TITLE)}” is going well?"
     return RaiseDecision(
         kind=PROPOSES,
         matter_key=proposal_matter(item.id),
-        payload=ChoosePayload(title=title, options=options),
+        payload=ChoosePayload(title=title, line=_WHY, options=options),
         item_id=item.id,
         about=_Proposed(ways=keyed, outside=outside).model_dump(mode="json"),
     )

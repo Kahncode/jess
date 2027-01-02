@@ -12,7 +12,11 @@ import { usePhone } from "@/lib/phone";
 import { useThisWeek } from "@/routes/week/objectives/this-week";
 import { useFormat } from "@/shell/format";
 import { spacesQuery } from "@/shell/queries";
-import { type Detail, itemQuery } from "../data";
+import { type Detail, isGoal, itemQuery } from "../data";
+import { useGoal } from "../goals/data";
+import { GoalProgress } from "../goals/progress";
+import { ServingPart } from "../goals/serving";
+import { standing } from "../goals/words";
 import { MenuButton } from "../menu";
 import { repeatState } from "../repeats";
 import { OPEN } from "../search";
@@ -51,10 +55,12 @@ export interface PageProps {
   onBack: () => void;
 }
 
-/** Its state, with its dot: a repeating one's from its current time while it is open. */
+/** Its state, with its dot: while it is open, a goal's from its number and a repeating one's from its current time. */
 function useItemState(item: Detail): { dot: Status; words: string } {
   const format = useFormat();
+  const goal = useGoal(item);
   const repeating = ["not_started", "planned", "in_progress"].includes(item.status);
+  if (goal && repeating) return standing(format, goal);
   const found = repeating ? repeatState(format, item) : null;
   if (found) return { dot: found.late ? "soon" : "idle", words: found.words };
   return stateOf(item);
@@ -124,7 +130,7 @@ function Actions({ item, more, finish, split }: OpenedProps) {
         Done
       </Button>
     );
-  else if (item.preset === "project" && open)
+  else if ((item.preset === "project" || isGoal(item)) && open)
     main = (
       <Button
         action="add"
@@ -180,14 +186,30 @@ function Opened({ item, more, finish, split }: OpenedProps) {
 }
 
 /** Its times, what Jess made, its notes, progress and what is under it. */
-function Middle(props: { item: Detail; more: More; finish: Finish; onOpen: (id: string) => void }) {
-  const { item, more, finish, onOpen } = props;
+function Middle(props: {
+  item: Detail;
+  more: More;
+  finish: Finish;
+  narrow: boolean;
+  onOpen: (id: string) => void;
+}) {
+  const { item, more, finish, narrow, onOpen } = props;
   return (
     <>
       <TimesPart item={item} more={more} />
       <MadePart item={item} />
       <Notes key={item.id} item={item} />
-      <ProgressPart item={item} />
+      {isGoal(item) ? (
+        <GoalProgress
+          item={item}
+          narrow={narrow}
+          onMeasure={() => {
+            more.setPanel("measure");
+          }}
+        />
+      ) : (
+        <ProgressPart item={item} />
+      )}
       <TasksPart
         item={item}
         adding={more.adding}
@@ -197,6 +219,7 @@ function Middle(props: { item: Detail; more: More; finish: Finish; onOpen: (id: 
           more.setAdding(false);
         }}
       />
+      {isGoal(item) && <ServingPart item={item} onOpen={onOpen} />}
     </>
   );
 }
@@ -214,9 +237,12 @@ function Loaded({ item, mode, finish, onOpen, onBack }: { item: Detail } & Omit<
       <Opened item={item} more={more} finish={finish} split={split} />
     </>
   );
-  const middle = <Middle item={item} more={more} finish={finish} onOpen={onOpen} />;
+  const columns = mode === "full" && !phone;
+  const middle = (
+    <Middle item={item} more={more} finish={finish} narrow={!columns} onOpen={onOpen} />
+  );
   // On a phone, one column: what Jess does on it comes before the rest, as beside the list
-  if (mode === "full" && !phone)
+  if (columns)
     return (
       <div className="p-full">
         <div className="p-scroller p-main">
@@ -228,7 +254,7 @@ function Loaded({ item, mode, finish, onOpen, onBack }: { item: Detail } & Omit<
         </div>
         <div className="p-scroller">
           <JessPart item={item} />
-          <Facts item={item} />
+          <Facts item={item} more={more} />
           <SourcesPart item={item} />
           <CostPart item={item} />
         </div>
@@ -238,7 +264,7 @@ function Loaded({ item, mode, finish, onOpen, onBack }: { item: Detail } & Omit<
     <div className="p-main">
       {top}
       <JessPart item={item} />
-      <Facts item={item} />
+      <Facts item={item} more={more} />
       <SourcesPart item={item} />
       <CostPart item={item} />
       {middle}

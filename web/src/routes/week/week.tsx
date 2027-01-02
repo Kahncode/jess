@@ -22,12 +22,13 @@ import { PlanTools } from "./plan/tools";
 import type { WeekSearch } from "./search";
 import { PANES } from "./use-planned";
 import { useWeek, type WeekState } from "./use-week";
-import { dayName, spareOf } from "./words";
+import { dayName } from "./words";
 
 function useCalendar(week: WeekState) {
   const format = useFormat();
   const { entries, days, clashes, unread, moving, planned } = week;
-  const shown = { entries, days, clashes, unsure: unread.length > 0, plan: planned.days };
+  const unsure = unread.length > 0;
+  const shown = { entries, days, clashes, unsure, plan: planned.days, over: planned.over };
   return {
     ...weekProps(shown, format, week.now),
     open: week.opened?.id,
@@ -190,7 +191,7 @@ function PhoneDay({ week }: { week: WeekState }) {
   const format = useFormat();
   const calendar = useCalendar(week);
   const at = `${week.day}T12:00:00`;
-  const spare = week.planned.days.find(({ day }) => day === week.day)?.spare_minutes ?? null;
+  const head = calendar.days[0]?.spare;
   return (
     <Swiped moves={week} className="p-phone-day">
       <Tabs shown={week} tab="calendar" />
@@ -202,7 +203,7 @@ function PhoneDay({ week }: { week: WeekState }) {
           <p className="small muted num">
             {format.date(at)}
             {week.day === week.today && ", today"}
-            {spare !== null && !week.stopped && `, ${spareOf(spare)}`}
+            {head && !week.stopped && `, ${head}`}
           </p>
         </div>
         <Moves moves={week} step="Day" keys />
