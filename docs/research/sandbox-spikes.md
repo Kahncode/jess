@@ -53,6 +53,7 @@ machine that refuses user namespaces.
 | 1 GB for each process | **Works** |
 | Without a font or its settings, as a run sees no `/etc/fonts` | Chromium ends at the first page with text |
 | With `FONTCONFIG_FILE` naming settings under `/usr` | **Works** |
+| Debian's Chromium 156 with the same Playwright, in the sandbox's image | **Works**: a page's text and its picture |
 
 **Memory of a session**, all its processes together, as the sandbox counts it (`jess_sandbox/watch.py`), every quarter
 of a second:
