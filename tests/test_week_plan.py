@@ -106,6 +106,12 @@ async def test_a_day_has_its_windows_and_the_time_left_over_both_clock_changes(d
     days = await read(desk, "/plan/days", first="2026-12-23", last="2026-12-26")
     assert [each["spare_minutes"] for each in days] == [None, 120, 180, 60]
 
+    # One for a day of a week alone says nothing of the same day a week later
+    friday = {"kind": "limit_day", "minutes": 60, "days": [4], "week": "2026-12-21"}
+    await desk.api.write("/api/rules", {"parameters": friday, "applies_to": {}})
+    days = await read(desk, "/plan/days", first="2026-12-24", last="2027-01-01")
+    assert [days[index]["spare_minutes"] for index in (0, 1, 8)] == [120, 60, 180]
+
 
 async def test_a_block_an_appointment_displaced_is_told_until_it_is_undone(desk: PlanningDesk) -> None:
     await desk.task("Slides", 60)

@@ -167,7 +167,8 @@ export function subOf(review: Review, { kind }: ShownPart): string {
 }
 
 /** Whether a part has something to say now. */
-export function isShown(review: Review, { kind }: ShownPart): boolean {
+export function isShown(review: Review, { kind, state }: ShownPart): boolean {
+  if (kind === "coaching") return state !== "nothing";
   if (kind === "review.last_week") return review.objectives.length > 0;
   return kind !== "review.loose_ends" || review.loose_ends.length > 0;
 }

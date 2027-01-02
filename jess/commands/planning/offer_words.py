@@ -23,6 +23,7 @@ from jess.commands.scheduling.kinds import (
     NoGoRule,
     OwnWordsRule,
     PreferredRule,
+    counted_tasks,
 )
 from jess.commands.scheduling.rules import RuleView, list_rules
 from jess.commands.scheduling.windows import list_windows
@@ -51,8 +52,9 @@ async def rule_words(session: AsyncSession, rule: RuleView) -> str:  # noqa: C90
             what = f"rather from {starts:%H:%M} to {ends:%H:%M}{days}"
         case GapRule(minutes=minutes):
             what = f"a gap of {length_words(minutes)}"
-        case LimitDayRule(minutes=minutes, tasks=tasks):
-            what = f"at most {length_words(minutes) if minutes else f'{tasks} tasks'} a day"
+        case LimitDayRule(minutes=minutes, tasks=tasks, week=week):
+            what = f"at most {length_words(minutes) if minutes else counted_tasks(tasks or 0)} a day{days}"
+            what += f", in the week of {week:%d/%m}" if week else ""
         case LimitWeekRule(minutes=minutes):
             what = f"at most {length_words(minutes)} a week"
         case LongestTaskRule(minutes=minutes):

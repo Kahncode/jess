@@ -24,12 +24,20 @@ from jess.commands.planning.end_of_day import is_looking
 from jess.commands.routines.chaining import start_next
 from jess.commands.routines.first_run import show_first_run
 from jess.commands.routines.hours import next_run, your_hours
-from jess.commands.routines.kinds import Moment, PartKind, PartRow, part_kind
+from jess.commands.routines.kinds import PART_KINDS, Moment, PartKind, PartRow, part_kind
 from jess.commands.routines.result import result_line
 from jess.commands.routines.rows import PREFIX, list_routines
 from jess.commands.routines.schedule import WhenHappens
 from jess.commands.routines.shipped import late_limit, own_script, quiet_line, title_of
-from jess.commands.routines.spec import BuiltInPart, OwnPart, RoutinePartView, RoutineView, ScriptPart, SkillPart
+from jess.commands.routines.spec import (
+    BuiltInPart,
+    OwnPart,
+    PartSpec,
+    RoutinePartView,
+    RoutineView,
+    ScriptPart,
+    SkillPart,
+)
 from jess.commands.routines.watching import take_events
 from jess.commands.runs.leases import NewRun, RunKind
 from jess.commands.runs.registry import Kept, Outcome, Routine, RunResult, register_kept
@@ -38,6 +46,9 @@ from jess.db.fencing import RunStoppedError, fence_of
 from jess.db.routine_models import RoutinePart, RoutineRun, RoutineRunPart
 from jess.db.user import require_user
 from shared.core.logging import get_logger
+
+# A part that says what it says in a run of its own: shown or failed, it is no news of the routine
+_APART = "apart"
 
 
 async def read_routines(session: AsyncSession) -> dict[str, Routine]:
@@ -120,7 +131,7 @@ async def show_parts(session: AsyncSession, routine: RoutineView, run_id: UUID) 
             shown = {"kind": part.part.kind, "state": "nothing", "rows": []}
         else:
             shown = {"kind": part.part.kind, **await _built_in(session, part, part.part, moment, told)}
-        told.states.append(shown["state"])
+        told.states.append(_APART if _is_apart(part.part) and shown["state"] != "nothing" else shown["state"])
         ids = {"id": uuid.uuid7(), "user_id": user_id, "run_id": run_id, "part_id": part.id}
         await session.execute(insert(RoutineRunPart).values(**ids, position=position, name=part.name, **shown))
     await start_next(session, run_id)
@@ -147,7 +158,7 @@ def outcome_of(told: Told) -> Outcome:
         return Outcome(result=RunResult.SILENT, output="Nothing to say")
     failed = states.count("failed")
     more = f". {failed} could not be read" if failed else ""
-    said = len(states) - states.count("nothing") - failed
+    said = len(states) - states.count("nothing") - states.count(_APART) - failed
     return Outcome(result=RunResult.DELIVER, output=f"{said} parts{more}" if said != 1 else f"1 part{more}")
 
 
@@ -169,8 +180,16 @@ async def _built_in(
     except Exception as error:  # noqa: BLE001 - whatever stops one part, the others go on
         get_logger().exception("A part of a routine failed", part=view.name, kind=part.kind)
         return {"state": "failed", "rows": [], "problem": type(error).__name__}
+    if said and kind.worded_by is not None:
+        worded = await kind.worded_by(session, any(each.untrusted for each in rows))
+        return {"state": "shown", "rows": said, "part_run_id": worded}
     told.rows.append((kind, rows))
     return {"state": "shown" if said else "nothing", "rows": said}
+
+
+def _is_apart(part: PartSpec) -> bool:
+    kind = PART_KINDS.get(part.kind) if isinstance(part, BuiltInPart) else None
+    return kind is not None and kind.worded_by is not None
 
 
 async def _with_a_run(

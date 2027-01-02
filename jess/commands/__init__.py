@@ -75,6 +75,7 @@ from jess.commands import (
     workspaces,
     writing,
 )
+from jess.commands.coaching import rows as coaching
 from jess.commands.layer import COMMANDS, Actor, Command, CommandError, Done, Executed, NotFoundError, execute
 from jess.commands.pace import learning as pace
 from jess.commands.undo import undo
@@ -96,6 +97,7 @@ __all__ = [
     "briefing",
     "calendars",
     "captures",
+    "coaching",
     "connections",
     "costs",
     "day",

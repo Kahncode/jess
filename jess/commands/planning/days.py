@@ -142,7 +142,7 @@ class _Limits:
     def spare(self, day: date, zone: ZoneInfo, free: _Spans, work: _Spans) -> int:
         """The free time, and no more than each limit leaves for work with the breaks it earns."""
         most = _minutes(free)
-        for each in self.days:
+        for each in (each for each in self.days if each.holds_on(day)):
             starts_at = comes_at(day, each.starts or MIDNIGHT, zone)
             ends = each.ends or MIDNIGHT
             ends_at = comes_at(day + _DAY if ends == MIDNIGHT else day, ends, zone)

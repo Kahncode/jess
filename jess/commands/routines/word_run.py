@@ -75,16 +75,17 @@ async def first_lines(model: Model, instructions: str, told: RowsToWord) -> Word
 async def _read(held: HeldRun) -> tuple[RoutineRun, RowsToWord]:
     async with held.record.transaction() as session:
         routine = (await session.execute(select(RoutineRun).where(RoutineRun.wording_run_id == held.id))).scalar_one()
-        query = select(RoutineRunPart).where(RoutineRunPart.run_id == routine.run_id, RoutineRunPart.state == "shown")
+        shown = RoutineRunPart.state == "shown", RoutineRunPart.part_run_id.is_(None)
+        query = select(RoutineRunPart).where(RoutineRunPart.run_id == routine.run_id, *shown)
         parts = (await session.execute(query.order_by(RoutineRunPart.position))).scalars().all()
         zone = await zone_or_utc(session)
     # Each part's name is its kind's, and the routine's is yours
-    said = [PartToWord(part=each.name, rows=[_here(row, zone) for row in each.rows]) for each in parts]
+    said = [PartToWord(part=each.name, rows=[row_here(row, zone) for row in each.rows]) for each in parts]
     now = routine.created_at.astimezone(zone).replace(tzinfo=None, microsecond=0)
     return routine, RowsToWord(routine=routine.name, now=now, parts=said)
 
 
-def _here(kept: dict[str, Any], zone: ZoneInfo) -> PartRow:
+def row_here(kept: dict[str, Any], zone: ZoneInfo) -> PartRow:
     row = PartRow.model_validate(kept)
     times = {"at": row.at, "ends_at": row.ends_at}
     here = {name: at.astimezone(zone).replace(tzinfo=None) for name, at in times.items() if at is not None}

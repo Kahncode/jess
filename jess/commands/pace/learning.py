@@ -50,14 +50,18 @@ def leave_out(days: DaysOff) -> DaysOff:
     return days
 
 
+async def days_left_out(session: AsyncSession, first: date, last: date) -> set[date]:
+    return {day for days in _LEFT_OUT for day in await days(session, first, last)}
+
+
 async def learn(session: AsyncSession, now: datetime) -> None:
     """Raises `NoTimeZoneError` without a time zone."""
     zone = await home_zone(session)
     await keep_what_happened(session, now, zone)
     today = now.astimezone(zone).date()
     first = today - _LOOKS_BACK
-    left_out = {day for days in _LEFT_OUT for day in await days(session, first, today)}
-    ratios = learn_ratios([each for each in await _finished(session, first) if each.day not in left_out], today)
+    left_out = await days_left_out(session, first, today)
+    ratios = learn_ratios([each for each in await finished_since(session, first) if each.day not in left_out], today)
     amounts = await _amounts(session, ratios, today, zone, left_out)
     user = {"user_id": await require_user(session)}
     for table, rows in ((LearnedRatio, _ratio_rows(ratios)), (LearnedCapacity, _amount_rows(amounts))):
@@ -66,7 +70,7 @@ async def learn(session: AsyncSession, now: datetime) -> None:
             await session.execute(insert(table), [{"id": uuid.uuid7()} | user | each for each in rows])
 
 
-async def _finished(session: AsyncSession, first: date) -> list[Finished]:
+async def finished_since(session: AsyncSession, first: date) -> list[Finished]:
     row = FinishedTask
     return [
         Finished(

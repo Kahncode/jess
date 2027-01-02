@@ -12,6 +12,8 @@ export interface Draft {
   minutes: string;
   breaks: string;
   tasks: string;
+  /** The only week a day's limit holds for, by its first day; null for every week. */
+  week: string | null;
   /** What a day's limit counts. */
   counts: "time" | "tasks";
   /** Its part of the day, or the whole of it. */
@@ -26,6 +28,7 @@ const EMPTY: Draft = {
   minutes: "",
   breaks: "",
   tasks: "",
+  week: null,
   counts: "time",
   part: "whole",
 };
@@ -48,6 +51,7 @@ export function draftOf(parameters?: Parameters): Draft {
     minutes: rest ? String(rest) : "",
     breaks: String(number("break_minutes") ?? ""),
     tasks: String(number("tasks") ?? ""),
+    week: parameters.kind === "limit_day" ? (parameters.week ?? null) : null,
     counts: number("tasks") === null ? "time" : "tasks",
     part: from ? "part" : "whole",
   };
@@ -70,7 +74,15 @@ function dayLimit(draft: Draft): Parameters | null {
   const tasks = draft.counts === "tasks" ? whole(Number(draft.tasks), MOST_TASKS) : null;
   const range = draft.part === "part" ? typedRange(draft.times) : null;
   if ((minutes ?? tasks) === null || (draft.part === "part" && !range)) return null;
-  return { kind: "limit_day", minutes, tasks, ...(range && hoursOf(range)) };
+  const days = draft.days.length ? [...draft.days] : null;
+  return {
+    kind: "limit_day",
+    minutes,
+    tasks,
+    days,
+    week: draft.week,
+    ...(range && hoursOf(range)),
+  };
 }
 
 /** The parameters it makes; null while something is missing or out of bounds. */

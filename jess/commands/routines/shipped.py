@@ -17,7 +17,7 @@ from uuid import UUID
 from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jess.commands.layer import Actor, Command, CommandError, Done, execute
+from jess.commands.layer import Actor, ChangeSetRow, Command, CommandError, Done, execute, recording
 from jess.commands.onboarding.progress import MarkState, OnboardingView, mark, read_onboarding
 from jess.commands.routines.hours import next_run, your_hours
 from jess.commands.routines.rows import get_routine, list_routines, write_routine
@@ -30,6 +30,8 @@ from jess.db.models import Change
 from jess.db.time_models import Routine, Wake
 from jess.db.user import require_user
 
+# The part a later release added to the weekly review (`jess.commands.coaching`)
+COACHING = "coaching"
 # The onboarding's step (web/src/routes/setup/steps.ts)
 STEP = "routines"
 
@@ -77,7 +79,7 @@ SHIPS = {
     Shipped.WEEKLY_REVIEW: _Ships(
         "Weekly review",
         FollowsHours(follows=Follows.WORK_WEEK_END),
-        ("review.last_week", "review.loose_ends", "review.objectives", "review.plan"),
+        ("review.last_week", "review.loose_ends", "review.objectives", COACHING, "review.plan"),
         answered=True,
     ),
 }
@@ -150,9 +152,56 @@ async def _never_shipped(session: AsyncSession) -> list[Shipped]:
     return [each for each in SHIPS if each.value not in there]
 
 
+class AddCoaching(Command[None]):
+    """
+    The coaching, in the weekly review of an instance set up before it, in its place.
+
+    Once, and never in a review whose parts you changed: you add it on its page, with the other parts there are.
+    """
+
+    command = "routines.add_coaching"
+
+    async def apply(self, session: AsyncSession) -> Done[None]:
+        if (review := await _review_without_coaching(session)) is None:
+            return Done("Nothing to add", None)
+        await get_routine(session, review.id, lock=True)
+        parts = {each.part.kind: each for each in review.spec.parts if isinstance(each.part, BuiltInPart)}
+        new = RoutinePartSpec(part=BuiltInPart(kind=COACHING))
+        now = tuple(parts.get(each, new) for each in SHIPS[Shipped.WEEKLY_REVIEW].parts)
+        await write_routine(session, review.spec.model_copy(update={"parts": now}), review)
+        return Done(f'Added "Coaching" to the routine "{review.name}"', None)
+
+    @classmethod
+    async def example(cls, session: AsyncSession) -> Self:
+        before = tuple(
+            each for each in SHIPS[Shipped.WEEKLY_REVIEW].spec.parts if each.part != BuiltInPart(kind=COACHING)
+        )
+        spec = SHIPS[Shipped.WEEKLY_REVIEW].spec.model_copy(update={"parts": before})
+        async with recording(session, ChangeSetRow(actor=Actor.JESS, summary="Prepared the weekly review")):
+            await write_routine(session, spec, None, Shipped.WEEKLY_REVIEW)
+        return cls()
+
+
+async def _review_without_coaching(session: AsyncSession) -> RoutineView | None:
+    """As an earlier release shipped it, and nobody changed its parts, nor ever had this one in it."""
+    review = await shipped_routine(session, Shipped.WEEKLY_REVIEW)
+    before = [BuiltInPart(kind=each) for each in SHIPS[Shipped.WEEKLY_REVIEW].parts if each != COACHING]
+    if (
+        review is None
+        or [each.part for each in review.parts if each.is_on] != before
+        or len(review.parts) != len(before)
+    ):
+        return None
+    was = select(Change.id).where(Change.table_name == "routine_parts", Change.after["kind"].astext == COACHING)
+    return None if (await session.execute(was.limit(1))).first() else review
+
+
 async def ship(session: AsyncSession) -> None:
+    """What this release brings, once."""
     if await _never_shipped(session):
         await execute(session, ShipRoutines(), actor=Actor.JESS)
+    if await _review_without_coaching(session) is not None:
+        await execute(session, AddCoaching(), actor=Actor.JESS)
 
 
 class NotShippedError(CommandError):

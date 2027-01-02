@@ -11,6 +11,7 @@ type Row = Schemas["PartRow"];
 export const row = (text: string, more: Partial<Row> = {}): Row => ({
   text,
   untrusted: false,
+  days: [],
   ...more,
 });
 

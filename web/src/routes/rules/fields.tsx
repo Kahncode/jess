@@ -217,7 +217,12 @@ export function RuleFields({ kind, draft, set }: FieldsProps & { kind: Kind }) {
         </>
       );
     case "limit_day":
-      return <DayLimit {...props} />;
+      return (
+        <>
+          <DayLimit {...props} />
+          <Days {...props} label="On these days, or every day with none" />
+        </>
+      );
     case "limit_week":
       return <Length {...props} most={168} />;
     case "longest_without_break":

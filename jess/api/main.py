@@ -27,6 +27,7 @@ from jess.api.calendar import router as calendar_router
 from jess.api.capture_review import router as capture_review_router
 from jess.api.captures import router as captures_router
 from jess.api.chats import router as chats_router
+from jess.api.coaching import router as coaching_router
 from jess.api.connections import router as connections_router
 from jess.api.costs import router as costs_router
 from jess.api.day import router as day_router
@@ -161,6 +162,7 @@ def _all_routes() -> APIRouter:
         automations_router,
         routines_router,
         reviews_router,
+        coaching_router,
         send_list_router,
         runs_router,
         run_events_router,

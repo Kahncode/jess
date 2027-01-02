@@ -139,6 +139,8 @@ class Limit(_Rule):
     minutes: Minutes | None = None
     max_tasks: Minutes | None = None
     counts_meetings: bool = False
+    # Whether the days after these weeks have it too: not one on some days, or for one week
+    always: bool = True
 
     @model_validator(mode="after")
     def _one_limit(self) -> Self:

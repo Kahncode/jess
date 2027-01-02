@@ -170,6 +170,8 @@ GOALS = {
     "goals_read": set[str](),
     "goals_serve": {"items.link", "items.unlink"},
 }
+# What your weeks show, and what to try of it, as you say there. A limit for a week is a card, by the tool of any rule
+COACHING = {"coaching_read": set[str](), "objectives_choose": {"objectives.choose"}}
 MEASURES = {"goals_measure": {"measures.remove", "measures.set"}}
 # The run that looks at a dump and groups it: its two tools read that dump, and nothing leaves (test_importing_security.py)
 IMPORTER: Tools = dict.fromkeys(("import_list", "import_read"), frozenset[str]())
@@ -241,7 +243,8 @@ AGENT_RUNS: dict[str, Tools | None] = {
     | IMPORTS
     | TELLS_WHEN
     | GOALS
-    | MEASURES,
+    | MEASURES
+    | COACHING,
     # A part of your own in a routine, by itself or as a chat
     "routine_part": WATCHED | KEEP_IN_ROUTINE,
     # A part tried before it is saved: it changes nothing
