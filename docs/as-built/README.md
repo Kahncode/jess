@@ -50,7 +50,7 @@ differ, the [plan](../plan/00-implementation-plan.md) says whether the differenc
 | [Travel](travel.md) | How long it takes to get somewhere, which way you go, and the travel blocks in your calendar |
 | [Planning the week](replanning.md) | The replan, the first plan, planning between replans, and new times for what slipped |
 | [Days and the week](days-and-week.md) | Free times to offer for a meeting, what the Week reads, and a day |
-| [Time off](time-off.md) | Being off in a space, from an event of your calendar or asked for in a chat, what is planned then, and public holidays |
+| [Time off](time-off.md) | Being off in a space, from an event of your calendar or asked for in a chat, what is planned then, what is still fine in your words, and public holidays |
 | [Services](services.md) | Any app you ask to connect, as an MCP server or an API, with its tools and its health |
 | [Keys for your other agents](agent-keys.md) | What another agent may do by MCP or the API, with a key of its own |
 | [Sandbox](sandbox.md) | Where Jess runs programs: the `sandbox` container, its limits, and what a run can't do |

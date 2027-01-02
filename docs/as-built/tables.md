@@ -135,6 +135,9 @@ row-level security they are under: [the backend](backend.md).
 | `learned_capacities` | [what is learned](scheduling.md#what-is-learned) |
 | `time_off` | [time off](time-off.md) |
 | `time_off_looks` | [time off](time-off.md) |
+| `time_off_yeses` | [time off](time-off.md#what-may-ask) |
+| `time_off_offers` | [time off](time-off.md#what-is-still-fine) |
+| `time_off_asks` | [time off](time-off.md#what-may-ask) |
 | `holiday_calendars` | [public holidays](time-off.md#public-holidays) |
 | `holidays_left_out` | [public holidays](time-off.md#public-holidays) |
 | `holidays_worked` | [public holidays](time-off.md#public-holidays) |

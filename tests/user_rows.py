@@ -61,6 +61,7 @@ from tests.pace_rows import PACE_ROWS
 from tests.push_desk import fill_push
 from tests.secrets_service import FakeVault, added, used
 from tests.source_rows import fill_sources, fill_workspace
+from tests.time_off_rows import TIME_OFF_ROWS
 from tests.trips_desk import READ_FOR_TRIPS
 from tests.writing_desk import fill_writing
 
@@ -160,7 +161,6 @@ _LEARNED: list[LiteralString] = [
     "INSERT INTO look_backs (id, user_id, chat_id, run_id) SELECT uuidv7(), c.user_id, c.id, r.id FROM chats c, runs r LIMIT 1",
 ]
 PLANNING_ROWS: list[LiteralString] = [
-    "INSERT INTO time_off_looks (id, user_id, calendar_id, event_id, title) VALUES (uuidv7(), jess_user_id(), 'a', 'b', 'c')",
     # What a rule in your own words answered, kept by the plan that asked it
     "INSERT INTO rule_answers (user_id, digest, answers) SELECT user_id, repeat('0', 64), '{}' FROM items WHERE id = :item",
     "INSERT INTO seen_conflicts (id, user_id, key, until) VALUES (uuidv7(), jess_user_id(), 'a', now())",
@@ -170,6 +170,7 @@ PLANNING_ROWS: list[LiteralString] = [
     ),
     "INSERT INTO blocks (id, user_id, item_id, kind, on_date) VALUES (uuidv7(), jess_user_id(), :item, 'work', '2027-01-04')",
     *PACE_ROWS,
+    *TIME_OFF_ROWS,
 ]
 # What reads a measure by itself, and a goal one was thought of for, which no command writes
 _GOALS: list[LiteralString] = [
@@ -211,8 +212,7 @@ async def fill(session: AsyncSession) -> None:
     await keep_listed(session, VoiceModel, [sayer])
     await turn_on(session, COMPUTER, "203.0.113.7", "198.51.100.4")
     await signed_in_token(session)
-    stored = idempotency.StoredResponse(200, "application/json", b"{}")
-    await idempotency.store(session, "key", b"request", stored)
+    await idempotency.store(session, "key", b"request", idempotency.StoredResponse(200, "application/json", b"{}"))
     await record_secret_events(session, FakeVault([added(user := await require_user(session)), used(user)]))
     happened_at = datetime(2026, 12, 20, 3, 2, tzinfo=UTC)
     await record_result(

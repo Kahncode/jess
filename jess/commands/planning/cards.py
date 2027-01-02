@@ -64,6 +64,8 @@ def _decide_by(about: Offer | NoPlace, now: datetime) -> datetime:
     else:
         times = [time for each in (*about.moves, *about.stuck) for time in (each.was, each.now) if time]
         first = [now + _A_DAY] if about.slipped and not about.moves else [each.starts_at - _AHEAD for each in times]
+        # Before you leave, while you are still here to answer
+        first += [about.off_from] if about.off_from is not None and about.off_from > now else []
     return max(now, min(first))
 
 
@@ -85,6 +87,7 @@ async def _question(
     )
     if note:
         payload = payload.model_copy(update={"line": f"{note} {payload.line or ''}".strip()})
+    during = isinstance(about, Offer) and about.why is WhyOffered.TIME_OFF
     return RaiseDecision(
         kind=NO_FIT if no_fit else MOVES,
         matter_key=matter_of(about),
@@ -92,6 +95,8 @@ async def _question(
         payload=payload,
         item_id=about.item_id,
         decide_by=_decide_by(about, now),
+        # No answer keeps your time off
+        expires_at=_decide_by(about, now) if during else None,
         about=about.model_dump(mode="json"),
         again=again,
     )
